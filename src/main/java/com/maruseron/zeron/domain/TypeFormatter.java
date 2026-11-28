@@ -19,6 +19,7 @@ public final class TypeFormatter {
             case StringDescriptor _ -> "String";
             case NullDescriptor _ -> "null";
             case InferDescriptor _ -> "<inferred>";
+            case SelfDescriptor _ -> "Self";
             case NominalDescriptor nominal -> nominal.name();
             case TypeParameterDescriptor parameter ->
                     parameter.name() + (parameter.isHigherKinded() ? "<_>" : "");

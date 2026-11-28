@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Proposed |
-| ZEPs | [ZEP-0095](../../zeps/ZEP-0095.md), [ZEP-0096](../../zeps/ZEP-0096.md), [ZEP-0180](../../zeps/ZEP-0180.md), [ZEP-0181](../../zeps/ZEP-0181.md), [ZEP-0182](../../zeps/ZEP-0182.md), [ZEP-0183](../../zeps/ZEP-0183.md) |
+| ZEPs | [ZEP-0095](../../zeps/ZEP-0095.md), [ZEP-0096](../../zeps/ZEP-0096.md), [ZEP-0180](../../zeps/ZEP-0180.md), [ZEP-0181](../../zeps/ZEP-0181.md), [ZEP-0182](../../zeps/ZEP-0182.md), [ZEP-0183](../../zeps/ZEP-0183.md), [ZEP-0187](../../zeps/ZEP-0187.md) |
 
 ## Mission
 
@@ -21,6 +21,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
 | 5 | [ZEP-0182](../../zeps/ZEP-0182.md) | Hidden-class anonymous constants: object literals, handler values, named handler declarations, class-byte embedding, and named/lambda fallbacks | 4 | Draft | — |
 | 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, and chain fallback | 1; coordinates with 5 | Draft | — |
+| 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
 
 ## Sequencing
 

@@ -71,6 +71,7 @@ final class TypeResolver {
                                          final Token where,
                                          final java.util.Set<TypeParameterDescriptor> visitedParameters) {
         switch (type) {
+            case SelfDescriptor _ -> { }
             case NominalDescriptor nominal ->
                     nominal.resolveName(resolveTypeName(context, nominal.name(), where, false));
             case GenericDescriptor generic -> {
@@ -321,6 +322,7 @@ final class TypeResolver {
 
     static void validateType(final ResolutionContext context, final TypeDescriptor type, final Token where) {
         switch (type) {
+            case SelfDescriptor _ -> { }
             case NominalDescriptor nominal -> {
                 nominal.resolveName(resolveTypeName(context, nominal.name(), where));
                 MemberInteropResolver.validateStarTypeAmbiguity(context, nominal.name(), where);

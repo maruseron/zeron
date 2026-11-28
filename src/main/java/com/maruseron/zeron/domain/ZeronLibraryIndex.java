@@ -2418,6 +2418,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             case ByteArrayDescriptor _ -> output.writeByte(16);
             case LongDescriptor _ -> output.writeByte(17);
             case CharDescriptor _ -> output.writeByte(20);
+            case SelfDescriptor self -> {
+                output.writeByte(25);
+                output.writeUTF(self.name());
+            }
             case NominalDescriptor nominal -> {
                 output.writeByte(8);
                 output.writeUTF(nominal.name());
@@ -2511,6 +2515,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             case 6 -> TypeDescriptor.ofBoolean();
             case 7 -> TypeDescriptor.ofString();
             case 8 -> TypeDescriptor.ofName(input.readUTF());
+            case 25 -> new SelfDescriptor(input.readUTF());
             case 9 -> {
                 // Type-parameter references are resolved through ReadContext, so an open effect
                 // application is rebound to the declaring parameter and an unbound reference is

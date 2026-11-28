@@ -69,6 +69,44 @@ a read-only requirement can be met by either a read-only or writable property.
 Contracts describe what an object lets other code do, not how it stores its information. They
 cannot add fields to a class.
 
+## `Self` results
+
+A contract can use `Self` as the complete result of a method or read-only property. The type means
+the final class that declares conformance:
+
+```zeron
+contract Cloneable {
+    duplicate(): Self;
+    property copy: Self;
+}
+
+class File is Cloneable {
+    public constructor new;
+    public duplicate(): Self = this;
+    public property copy: Self;
+}
+```
+
+For `File`, the requirement becomes `File duplicate()` and `File copy`. The generated contract
+interface still returns `Cloneable`, because it cannot name the implementing class; the class
+method returns `File` and the ordinary covariant-return bridge supplies the interface method. A
+call through a `Cloneable` value therefore sees a `Cloneable` result, while a call through `File`
+sees `File`.
+
+`Self` may appear under `&` or `?` at the top level: `&Self`, `Self?`, and `&Self?` are accepted.
+It is not allowed in parameters, nested type arguments such as `Array<Self>`, mutable property
+setters, or static contract members in version 1. A contract default method may return `this` for
+a `Self` result:
+
+```zeron
+contract Readable {
+    default view(): Self = this;
+}
+```
+
+The body still sees only the contract's members, so `Self` does not expose the concrete class's
+private API.
+
 ## Default methods
 
 Sometimes every conforming class should share the same implementation of an operation. A contract

@@ -158,6 +158,32 @@ this.count = 0;       // required
 count = 0;            // rejected, or the local named count
 ```
 
+### `Self`
+
+Inside a class body, `Self` is another name for the enclosing class applied to its own type
+parameters. It is useful when a method should return or accept the receiver's type without
+repeating a long generic name:
+
+```zeron
+public class Box<T> {
+    public property value: T;
+    public constructor new;
+
+    public put(value: T): Self = this;
+    public copy(source: Self): Self = source;
+    public maybe(): Self? = null;
+}
+```
+
+For `Box<T>`, every `Self` means `Box<T>`; for a concrete `Box<String>`, its `put` method returns
+`Box<String>`. `Self` expands before type checking and API export, so it has no runtime
+representation and can appear in fields, parameters, results, locals, arrays, and type arguments.
+It may also be used in static member signatures, where it still names the enclosing class.
+
+`Self` is contextual: it is a type name only inside a class or contract body. Extensions have no
+single enclosing type and must name their receiver explicitly. A class, contract, or type
+parameter cannot be named `Self`.
+
 ## Public and private members
 
 `public` means other code may use the class member; `private` means it is reserved for use inside

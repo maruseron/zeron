@@ -146,6 +146,13 @@ final class DeclarationResolver {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         method.name(), "Contract method name '" + method.name().lexeme() + "' is already declared."));
             }
+            if (ContractSelf.contains(method.typeDescriptor())
+                    && (method.isStatic() || ContractSelf.containsOutsideResult(method.typeDescriptor()))) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                        method.name(), "Contract 'Self' is allowed only as a method's complete result, "
+                                + "optionally under '&' or '?'. It cannot appear in parameters, type "
+                                + "arguments, effects, bounds, or static members."));
+            }
             TypeResolver.validateFunctionTypes(context, method.typeDescriptor(), method.name());
             TypeResolver.validateTypeParameterBounds(context, method.typeDescriptor(), method.name());
             if (method.isDefault() || !method.defaultValues().isEmpty()) {
@@ -158,6 +165,12 @@ final class DeclarationResolver {
                     || !methodNames.add(property.name().lexeme())) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         property.name(), "Duplicate contract member."));
+            }
+            if (ContractSelf.contains(property.type())
+                    && (property.isMutating() || !ContractSelf.isTopLevelResult(property.type()))) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                        property.name(), "Contract 'Self' is allowed only as a read-only property type, "
+                                + "optionally under '&' or '?'; setters and nested self types are not allowed."));
             }
             TypeResolver.validateType(context, property.type(), property.name());
         }
@@ -357,18 +370,15 @@ final class DeclarationResolver {
         context.activeTypeSubstitutions = owner.higherKinded() && method.isDefault()
                 ? HktDefaultSupport.ownerParameterSubstitutions(context.contracts, owner)
                 : Map.of();
+        final var ownerType = ContractSelf.contractType(owner);
         beginScope(context);
-        context.frame.expectedReturnTypes.push(methodType.returnType());
+        context.frame.expectedReturnTypes.push(ContractSelf.result(methodType.returnType(), ownerType));
         final var enclosingFlow = context.frame.flowState;
         final var enclosingLoopDepth = context.frame.loopDepth;
         context.frame.flowState = new FlowState();
         context.frame.loopDepth = 0;
         final var thisToken = new Token(TokenType.THIS, "this", null, method.name().span());
         if (!owner.higherKinded()) {
-            final TypeDescriptor ownerType = owner.typeParameters().isEmpty()
-                    ? TypeDescriptor.of(owner.name().lexeme())
-                    : TypeDescriptor.genericOf(TypeDescriptor.ofName(owner.name().lexeme()),
-                            owner.typeParameters().stream().map(parameter -> (TypeDescriptor) parameter).toList());
             final var thisType = method.isMutating()
                     ? new ReferenceDescriptor(ownerType)
                     : ownerType;
@@ -394,7 +404,8 @@ final class DeclarationResolver {
             if (method.isDefault()) {
                 resolveStmts(context, method.body());
                 final var resolvedReturn = ensureReturns(
-                        context, method.name(), methodType.returnType(), method.body());
+                        context, method.name(), ContractSelf.result(methodType.returnType(), ownerType),
+                        method.body());
                 ensureReturnsOnAllPaths(context, method.name(), resolvedReturn);
                 RaisedEffectFlow.verifyCallable(context, methodType.raisedEffects(), method.name());
             }
@@ -1243,12 +1254,13 @@ final class DeclarationResolver {
         for (int i = 0; i < contract.typeParameters().size(); i++) {
             substitutions.put(contract.typeParameters().get(i), contractUse.typeArguments().get(i));
         }
+        final var implementationType = ContractSelf.classType(declaration);
         final var methodErrors = new ArrayList<ResolutionError>();
         ResolutionError firstMethodError = null;
         var firstMethodErrorIndex = -1;
         for (final var required : contract.methods()) {
-            final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
-                    required.typeDescriptor(), substitutions);
+            final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
+                    required.typeDescriptor(), substitutions), implementationType);
             if (required.isStatic()) {
                 final var staticImplementation = declaration.staticFunctions().stream()
                         .filter(function -> function.name().lexeme().equals(required.name().lexeme()))
@@ -1370,7 +1382,8 @@ final class DeclarationResolver {
                     .filter(property -> property.name().lexeme().equals(required.name().lexeme()))
                     .findFirst()
                     .orElse(null);
-            final var requiredType = TypeSubstitution.substitute(required.type(), substitutions);
+            final var requiredType = ContractSelf.result(
+                    TypeSubstitution.substitute(required.type(), substitutions), implementationType);
             if (implementation == null || !implementation.isPublic()
                     || (required.isMutating() && !implementation.isMutating())
                     || !requiredType.equals(implementation.type())) {
@@ -1458,8 +1471,9 @@ final class DeclarationResolver {
             for (final var required : applied.declaration().methods()) {
                 if (ContractComposition.isShadowedByAncestor(context, rootContractUse,
                         applied.use(), required.name().lexeme())) continue;
-                final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
-                        required.typeDescriptor(), applied.substitutions());
+                final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
+                        required.typeDescriptor(), applied.substitutions()),
+                        ContractSelf.classType(declaration));
                 final var implementation = declaration.methods().stream()
                         .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
                         .filter(method -> method.isPublic() && method.isMutating() == required.isMutating()
@@ -1508,8 +1522,8 @@ final class DeclarationResolver {
                                                             final Stmt.ContractUse requiredUse,
                                                             final Stmt.ContractMethod required) {
         final var substitutions = contractSubstitutions(context, requiredUse);
-        final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
-                required.typeDescriptor(), substitutions);
+        final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
+                required.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
         final var matches = defaultMethodsFor(context, declaration, requiredType, required.variadic());
         return matches.size() == 1
                 && matches.getFirst().method().isMutating() == required.isMutating()
@@ -1534,8 +1548,8 @@ final class DeclarationResolver {
                     if (!seen.add(key)) continue;
                 if (!candidate.isDefault()
                         || !candidate.name().lexeme().equals(requiredType.name())) continue;
-                final var candidateType = (FunctionDescriptor) TypeSubstitution.substitute(
-                        candidate.typeDescriptor(), substitutions);
+                final var candidateType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
+                        candidate.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
                 if (compatibleMethodSignatures(context, requiredType, requiredVariadic,
                         candidateType, candidate.variadic())) {
                     matches.add(new Resolver.DefaultMethodSelection(candidateContract.name().lexeme(), candidate,
@@ -1565,8 +1579,8 @@ final class DeclarationResolver {
                         && method.minimumArity()
                             == Stmt.fixedArity(method.parameters(), method.variadic()))
                         || !method.name().lexeme().equals(methodName)) continue;
-                final var type = (FunctionDescriptor) TypeSubstitution.substitute(
-                        method.typeDescriptor(), substitutions);
+                final var type = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
+                        method.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
                 matches.add(new Resolver.DefaultMethodSelection(contract.name().lexeme(), method, type));
                 }
             }

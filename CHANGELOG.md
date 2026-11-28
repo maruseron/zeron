@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Compiler and language work
+
+- Implemented ZEP-0184's nominal `Self`. A class body expands `Self` to the enclosing nominal type
+  applied to its own type parameters, including under `&`, `?`, arrays, and generic arguments;
+  extensions and top-level declarations reject it. Contracts accept `Self` only as a complete
+  result, optionally under `&` or `?`, substitute the final implementing class at conformance, and
+  erase the result to the contract type in generated interfaces. Contract defaults type `this` as
+  the contract receiver and may return it as `Self`. The API index records the self result marker
+  under schema version 18.
+
 ## [0.9.0] - 2026, 25 NOV
 
 ### Standard library

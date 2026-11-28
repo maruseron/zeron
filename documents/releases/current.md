@@ -16,7 +16,7 @@ commitment to ship. See [ZEP-0179](../zeps/ZEP-0179.md) and the [release-plan po
 
 | Part | ZEP | Workstream | Next gate | Depends on | Owner | Last reviewed | Disposition |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| scoped-resources 1 | [ZEP-0184](../zeps/ZEP-0184.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Implementation | — | — | 2026-11-27 | Candidate |
+| scoped-resources 1 | [ZEP-0184](../zeps/ZEP-0184.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation | — | — | 2026-11-28 | Candidate |
 | scoped-resources 2 | [ZEP-0160](../zeps/ZEP-0160.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Implementation | scoped-resources 1 | — | 2026-11-27 | Candidate |
 | scoped-resources 3 | [ZEP-0161](../zeps/ZEP-0161.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Implementation | scoped-resources 1–2 | — | 2026-11-27 | Candidate |
 | scoped-resources 4 | [ZEP-0185](../zeps/ZEP-0185.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Implementation | scoped-resources 1–3 | — | 2026-11-27 | Candidate |
@@ -48,10 +48,11 @@ the scope-freeze checkpoint.
 
 - The slate spans five workstreams; scope freeze should select a coherent subset rather than all 16
   candidates.
-- Scoped-resources parts 1–4 are accepted: `Self`, the scoped value attribute, class receiver
-  methods, and contract/extension forms. Part 5 is the resource block and needs parts 1–3; it cannot
-  become `Ready` before the core is implemented and its cleanup questions are resolved. Part 4 can
-  land in parallel with part 5. Generic and container scoping (ZEP-0162) is outside this plan.
+- Scoped-resources part 1 (`Self`) is implemented. Parts 2–4 are accepted: the scoped value
+  attribute, class receiver methods, and contract/extension forms. Part 5 is the resource block and
+  needs parts 1–3; it cannot become `Ready` before the core is implemented and its cleanup questions
+  are resolved. Part 4 can land in parallel with part 5. Generic and container scoping (ZEP-0162) is
+  outside this plan.
 - Model-metadata part 3’s core no longer depends on part 1: `via` names values rather than
   annotations. Only its reuse of adapters in serialization derivation waits for the annotation
   model.
@@ -72,8 +73,9 @@ the scope-freeze checkpoint.
   interop inventory, and the later generic scoped layer. These need splitting or earlier
   dependencies before they are credible release candidates. The numeric-surface parts are deferred by
   priority, not readiness; see Dropped or deferred.
-- The release remains compatible with the current `0.9.0` API-index and standard-library versions.
-  The scoped and `Self` slices share one consolidated API-index schema bump.
+- Part 1 raises the API-index schema to 18 for the contract `Self` result marker. Scoped signature
+  flags in parts 2–4 must reuse schema 18 rather than increment it again in this release cycle. The
+  standard-library API version remains unchanged unless a bundled signature adopts `Self`.
 
 ## Release engineering
 

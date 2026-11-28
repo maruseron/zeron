@@ -22,6 +22,7 @@ import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
 import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.StringDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
@@ -65,6 +66,11 @@ public final class Parser {
     private String sourcePath;
     private final List<ImportDeclaration> imports = new ArrayList<>();
     private Map<String, TypeParameterDescriptor> activeTypeParameters = Map.of();
+    /// The enclosing class type that a contextual `Self` expands to, or null when the parser is
+    /// outside a class body. Contracts do not set it: their `Self` is late-bound and handled by
+    /// the resolver rather than expanded while parsing.
+    private TypeDescriptor activeSelfType;
+    private boolean parsingTypeParameterBound;
     private TypeDescriptor bundleTarget;
     private List<TypeParameterDescriptor> bundleTypeParameters = List.of();
     private boolean bundleDefaultMembers;
@@ -1002,7 +1008,9 @@ public final class Parser {
         final var declarationName = previous();
         final var extensionTypeParameters = typeParameterDeclaration(declarationName, true);
         final var enclosingTypeParameters = activeTypeParameters;
+        final var enclosingSelfType = activeSelfType;
         activeTypeParameters = extensionTypeParameters;
+        activeSelfType = null;
         try {
             final var receiverType = collectType();
             final var receiverBase = receiverType instanceof GenericDescriptor generic
@@ -1105,6 +1113,7 @@ public final class Parser {
                     methods);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
+            activeSelfType = enclosingSelfType;
         }
     }
 
@@ -1555,6 +1564,10 @@ public final class Parser {
                 }
             }
             final var parameter = consume(IDENTIFIER, "Expect type parameter name.");
+            if (parameter.lexeme().equals("Self")) {
+                error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                        "'Self' is a contextual type name and cannot be declared as a type parameter.");
+            }
             if (parameters.containsKey(parameter.lexeme())) {
                 error(parameter, DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT, "Duplicate type parameter.");
             }
@@ -1595,7 +1608,13 @@ public final class Parser {
                                     "Type-parameter bounds are supported only on generic classes, contracts, "
                                             + "sum types, functions, methods, and witnesses.");
                         }
-                        parsedBounds.add(collectType());
+                        final var enclosingBound = parsingTypeParameterBound;
+                        parsingTypeParameterBound = true;
+                        try {
+                            parsedBounds.add(collectType());
+                        } finally {
+                            parsingTypeParameterBound = enclosingBound;
+                        }
                     } while (match(PLUS) && !isAdmitsClause());
                 }
                 activeTypeParameters = enclosingTypeParameters;
@@ -1790,9 +1809,12 @@ public final class Parser {
                                             final boolean isEffect,
                                             final boolean isDataClass) {
         final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect class name."));
+        rejectSelfDeclarationName(name, "Class");
         final var typeParameters = typeParameterDeclaration(name, true, false, true);
         final var enclosingTypeParameters = activeTypeParameters;
+        final var enclosingSelfType = activeSelfType;
         activeTypeParameters = typeParameters;
+        activeSelfType = classType(name, List.copyOf(typeParameters.values()));
         try {
             final var dataComponents = new ArrayList<Stmt.ProductComponent>();
             if (isDataClass) {
@@ -2068,7 +2090,20 @@ public final class Parser {
                     responseType);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
+            activeSelfType = enclosingSelfType;
         }
+    }
+
+    private void rejectSelfDeclarationName(final Token name, final String kind) {
+        if (simpleName(name.lexeme()).equals("Self")) {
+            error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    kind + " declarations cannot be named 'Self'; it is a contextual type name.");
+        }
+    }
+
+    private static String simpleName(final String qualifiedName) {
+        final var separator = qualifiedName.lastIndexOf('.');
+        return separator < 0 ? qualifiedName : qualifiedName.substring(separator + 1);
     }
 
     private boolean isDataClassInitializerStart(final Token className) {
@@ -2380,6 +2415,7 @@ public final class Parser {
     private Stmt.ContractDecl contractDeclaration(final boolean isTopLevelPublic,
                                                   final boolean isSealed) {
         final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect contract name."));
+        rejectSelfDeclarationName(name, "Contract");
         final var typeParameters = typeParameterDeclaration(name, true, false, true);
         final var higherKindedParameters = typeParameters.values().stream()
                 .filter(TypeParameterDescriptor::isHigherKinded).count();
@@ -2390,7 +2426,9 @@ public final class Parser {
         }
         final var isHigherKinded = higherKindedParameters == 1;
         final var enclosingTypeParameters = activeTypeParameters;
+        final var enclosingSelfType = activeSelfType;
         activeTypeParameters = typeParameters;
+        activeSelfType = new SelfDescriptor(name.lexeme());
         try {
             final var requiredContracts = new ArrayList<Stmt.ContractUse>();
             if (isSoftKeyword("requires")) {
@@ -2505,6 +2543,7 @@ public final class Parser {
                         isHigherKinded, permittedClasses);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
+            activeSelfType = enclosingSelfType;
         }
     }
 
@@ -2686,6 +2725,8 @@ public final class Parser {
         } else {
             final var firstTypeName = consume(IDENTIFIER, "Expect bind name.");
             final var qualifiedTypeName = unresolvedTypeToken(firstTypeName);
+            final var isSelf = qualifiedTypeName.lexeme().equals("Self");
+            final var isOuterSelf = qualifiedTypeName.lexeme().endsWith(".Self");
 
             var isGeneric = false;
             List<TypeDescriptor> inner = null;
@@ -2695,11 +2736,35 @@ public final class Parser {
                 consume(GREATER, "Expect '>' after type.");
             }
 
-            type = qualifiedTypeName.lexeme().indexOf('.') < 0
-                ? activeTypeParameters.get(qualifiedTypeName.lexeme())
-                : null;
-            if (type == null) type = TypeDescriptor.of(qualifiedTypeName.lexeme());
-            if (isGeneric) {
+            if (isOuterSelf) {
+                error(firstTypeName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        "Outer-type qualification such as 'Outer.Self' is not supported; 'Self' names "
+                                + "the nearest enclosing class body.");
+            }
+            if (isSelf) {
+                type = activeSelfType;
+                if (type == null) {
+                    error(firstTypeName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "'Self' is available only inside a class body; extensions and top-level "
+                                    + "declarations must name the receiver type explicitly.");
+                }
+                if (parsingTypeParameterBound) {
+                    error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                            "'Self' cannot be used as a type-parameter bound.");
+                }
+                if (isGeneric) {
+                    error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                            "'Self' already names the enclosing class applied to its type parameters "
+                                    + "and cannot take type arguments.");
+                }
+                if (type == null) type = TypeDescriptor.ofName("Self");
+            } else {
+                type = qualifiedTypeName.lexeme().indexOf('.') < 0
+                    ? activeTypeParameters.get(qualifiedTypeName.lexeme())
+                    : null;
+                if (type == null) type = TypeDescriptor.of(qualifiedTypeName.lexeme());
+            }
+            if (isGeneric && !isSelf) {
                 if (type instanceof TypeParameterDescriptor parameter && parameter.isHigherKinded()) {
                     if (inner.size() != 1) {
                         error(firstTypeName, DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,

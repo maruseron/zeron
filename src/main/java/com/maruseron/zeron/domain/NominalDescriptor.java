@@ -2,7 +2,7 @@ package com.maruseron.zeron.domain;
 
 import java.util.Objects;
 
-public final class NominalDescriptor implements TypeDescriptor {
+public non-sealed class NominalDescriptor implements TypeDescriptor {
     private QualifiedName qualifiedName;
     public NominalDescriptor(String name) {
         this.qualifiedName = QualifiedName.parse(name);

@@ -206,9 +206,10 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0181](./ZEP-0181.md) | Bootstrapped Constants and Shared Bytecode Runtime | Draft | Unscheduled | — |
 | [ZEP-0182](./ZEP-0182.md) | Hidden-Class Anonymous Constants | Draft | Unscheduled | — |
 | [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Draft | Unscheduled | — |
-| [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Accepted | Unscheduled | — |
+| [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Implemented | Unscheduled | — |
 | [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Accepted | Unscheduled | — |
 | [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Accepted | Unscheduled | — |
+| [ZEP-0187](./ZEP-0187.md) | Concrete Instance Dispatch to Static NestMate Methods | Draft | Unscheduled | — |
 
 ## Release history
 

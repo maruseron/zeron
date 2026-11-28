@@ -23,6 +23,10 @@ The goal is to establish useful object semantics before adding class inheritance
   expressions check the permitted set explicitly; sealing alone does not make arbitrary branches
   exhaustive.
 - Parameterized nominal types retain source-level identity but erase to one raw JVM class or interface per declaration. Generic contract bridges adapt differing erased signatures.
+- Nominal `Self` is implemented under [ZEP-0184](../zeps/ZEP-0184.md): class-side `Self` expands to the
+  enclosing applied nominal type, while a contract `Self` result is late-bound, substituted with the
+  conforming class, and erased to the contract type in the generated interface. The API index
+  records the contract result marker under schema version 18.
 - Named constructors are static factories with expression or block bodies and an implicit mutable class-reference result. Omitted canonical declarations synthesize public construction; `private constructor new;` restricts it.
 - Contracts describe instance behavior and do not require named constructors or other class-side factories; generic construction uses higher-kinded evidence or an explicit factory.
 - `Iterator<T>` and `Iterable<T>` are ordinary bundled contracts. `Iterator<T>.next()` returns

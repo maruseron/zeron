@@ -95,22 +95,28 @@ public final class TypeSubstitution {
                 final var effects = function.raisedEffects().stream()
                         .map(effect -> substitute(effect, substitutions)).toList();
                 if (function.isHandler()) {
-                    yield TypeDescriptor.handlerOf(returnType,
+                    yield inheritScopedSignature(TypeDescriptor.handlerOf(returnType,
                             function.handledEffects().stream()
-                                    .map(effect -> substitute(effect, substitutions)).toList(), effects);
+                                    .map(effect -> substitute(effect, substitutions)).toList(), effects), function);
                 }
                 if (function.receiverType() != null) {
-                    yield TypeDescriptor.receiverFunctionOf(function.name(),
+                    yield inheritScopedSignature(TypeDescriptor.receiverFunctionOf(function.name(),
                             substitute(function.receiverType(), substitutions), returnType,
                             parameters, typeParameters, effects)
-                            .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount());
+                            .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount()), function);
                 }
-                yield TypeDescriptor.functionWithEffectsOf(function.name(), returnType,
+                yield inheritScopedSignature(TypeDescriptor.functionWithEffectsOf(function.name(), returnType,
                         parameters, typeParameters, effects)
-                        .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount());
+                        .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount()), function);
             }
             default -> type;
         };
+    }
+
+    private static FunctionDescriptor inheritScopedSignature(final FunctionDescriptor copy,
+                                                              final FunctionDescriptor source) {
+        return copy.withScopedSignature(source.scopedParameterFlags(),
+                source.scopedReceiver(), source.scopedResult());
     }
 
     /** Maps a declaration's type parameters to the arguments of an applied use of that declaration. */
@@ -144,7 +150,7 @@ public final class TypeSubstitution {
             case TypeProjectionDescriptor projection -> erase(projection.bound());
             case CapturedTypeDescriptor capture -> erase(capture.upperBound());
             case EffectRowDescriptor _ -> EffectRowDescriptor.empty();
-            case FunctionDescriptor function -> function.isHandler()
+            case FunctionDescriptor function -> inheritScopedSignature(function.isHandler()
                     ? TypeDescriptor.handlerOf(erase(function.returnType()),
                             function.handledEffects().stream().map(TypeSubstitution::erase).toList(),
                             function.raisedEffects().stream().map(TypeSubstitution::erase).toList())
@@ -158,7 +164,7 @@ public final class TypeSubstitution {
                                     function.name(), erase(function.returnType()),
                                     function.parameters().stream().map(TypeSubstitution::erase).toList(),
                                     List.of(), function.raisedEffects().stream().map(TypeSubstitution::erase).toList())
-                                    .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount());
+                                    .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount()), function);
             default -> type;
         };
     }

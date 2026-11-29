@@ -148,6 +148,7 @@ final class ExpressionFlowResolver {
             endSuccessfulSumCaseTestScope(context, matchBindings);
         }
         thenFlow = context.frame.flowState.copy();
+        final var thenOrigin = context.scopedFlow.originOf(iff.thenExpr);
         context.frame.flowState = conditionFlows.whenFalse().copy();
         final var elseBindings = beginSuccessfulSumCaseTestScope(context, iff.condition, false);
         final TypeDescriptor elseType;
@@ -159,8 +160,10 @@ final class ExpressionFlowResolver {
             endSuccessfulSumCaseTestScope(context, elseBindings);
         }
         final var elseFlow = context.frame.flowState.copy();
+        final var elseOrigin = context.scopedFlow.originOf(iff.elseExpr);
         final var commonType = ensureCommonParent(context, iff.paren, thenType, elseType);
         context.frame.flowState = FlowState.join(thenFlow, elseFlow);
+        context.scopedFlow.joinBranchOrigins(iff, iff.paren, thenOrigin, elseOrigin);
         iff.setType(commonType);
         return commonType;
     }
@@ -380,6 +383,8 @@ final class ExpressionFlowResolver {
                 yield resolved;
             }
             case Expr.PropertyAssignment assignment -> {
+                context.scopedFlow.rejectStore(assignment.value, assignment.property.name,
+                        "field or property '" + assignment.property.name.lexeme() + "'");
                 MutationTracking.markRoot(context, assignment.property.receiver);
                 if (assignment.property.safeNavigation()) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
@@ -574,6 +579,7 @@ final class ExpressionFlowResolver {
                 yield operation.resultType();
             }
             case Expr.Index index -> {
+                context.scopedFlow.rejectIndexing(index.array, SYNTHETIC_IDENTIFIER);
                 final var receiverType = resolve(context, index.array);
                 requireNullCheckForTypeParameter(context, index.array, receiverType, SYNTHETIC_IDENTIFIER);
                 final var indexType = resolve(context, index.index);
@@ -590,6 +596,9 @@ final class ExpressionFlowResolver {
                 yield operation.resultType();
             }
             case Expr.IndexAssignment assignment -> {
+                context.scopedFlow.rejectIndexing(assignment.array, SYNTHETIC_IDENTIFIER);
+                context.scopedFlow.rejectStore(assignment.value, assignment.operator,
+                        "an array slot");
                 MutationTracking.markRoot(context, assignment.array);
                 final var receiverType = resolve(context, assignment.array);
                 MemberInteropResolver.ensureMutationThroughThisFieldAllowed(
@@ -617,6 +626,8 @@ final class ExpressionFlowResolver {
                     yield resultType;
             }
             case Expr.Assignment assignment -> {
+                context.scopedFlow.rejectStore(assignment.value, assignment.name,
+                        "binding '" + assignment.name.lexeme() + "'");
                 context.mutableUses.add(assignment.name);
                 final var symbolName = context.symbols.containsSymbol(assignment.name)
                         ? assignment.name : MemberInteropResolver.resolveTopLevelValueSymbol(context, assignment.name);
@@ -902,6 +913,9 @@ final class ExpressionFlowResolver {
             case Expr.Match match -> resolveMatch(context, match);
             case Expr.SumCaseTest test -> resolveSumCaseTest(context, test);
             case Expr.Raise perform -> {
+                // The payload is checked before the effect expression is typed so a scoped payload
+                // is reported as an escape rather than as an ordinary argument mismatch.
+                context.scopedFlow.rejectRaisedPayload(perform);
                 final var effectType = resolve(context, perform.effect);
                 final var nominalType = effectType instanceof ReferenceDescriptor reference
                         ? reference.baseType() : effectType;
@@ -2287,6 +2301,7 @@ final class ExpressionFlowResolver {
         boolean rootCovered = false;
         final var incomingFlow = context.frame.flowState.copy();
         final var armFlows = new ArrayList<FlowState>();
+        final var armOrigins = new ArrayList<ScopedFlow.Origin>();
         TypeDescriptor resultType = null;
 
         for (final var arm : match.arms) {
@@ -2345,6 +2360,7 @@ final class ExpressionFlowResolver {
                     ensureAssignable(context, TypeDescriptor.ofBoolean(), guardType, arm.keyword());
                 }
                 final var armResultType = resolve(context, arm.expression());
+                armOrigins.add(context.scopedFlow.originOf(arm.expression()));
                 resultType = resultType == null
                         ? armResultType
                         : ensureCommonParent(context, arm.keyword(), resultType, armResultType);
@@ -2417,6 +2433,8 @@ final class ExpressionFlowResolver {
         var joinedFlow = FlowState.unreachable();
         for (final var armFlow : armFlows) joinedFlow = FlowState.join(joinedFlow, armFlow);
         context.frame.flowState = joinedFlow;
+        context.scopedFlow.joinBranchOrigins(match, match.keyword,
+                armOrigins.toArray(ScopedFlow.Origin[]::new));
         match.setType(resultType);
         return resultType;
     }

@@ -33,9 +33,9 @@ class FileByteReader is Reader, Disposable {
         return Option.Some(count);
     }
 
-    public mut dispose(): Unit performs DisposeFailure {
+    public scoped mut dispose(): Unit performs DisposeFailure {
         handle (this.input.close()) with {
-            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause);
+            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause, null, []);
         };
     }
 }
@@ -57,17 +57,17 @@ class FileByteWriter is Writer, Disposable {
 
     private mut closeAfterFlushFailure(cause: java.io.IOException): Unit performs DisposeFailure {
         handle (this.output.close()) with {
-            case IoFailure.cause(closeCause) -> perform DisposeFailure.new(closeCause);
+            case IoFailure.cause(closeCause) -> perform DisposeFailure.new(closeCause, null, []);
         };
-        perform DisposeFailure.new(cause);
+        perform DisposeFailure.new(cause, null, []);
     }
 
-    public mut dispose(): Unit performs DisposeFailure {
+    public scoped mut dispose(): Unit performs DisposeFailure {
         handle (this.output.flush()) with {
             case IoFailure.cause(cause) -> this.closeAfterFlushFailure(cause);
         };
         handle (this.output.close()) with {
-            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause);
+            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause, null, []);
         };
     }
 }

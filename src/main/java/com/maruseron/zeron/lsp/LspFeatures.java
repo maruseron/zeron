@@ -57,7 +57,7 @@ final class LspFeatures {
             "handle", "if", "implement", "import", "in", "is", "let", "loop",
             "match", "mut", "namespace", "newtype", "not", "null", "object", "or",
             "package", "pattern", "property", "public", "perform", "performs", "responds", "return", "sealed",
-            "super", "this", "throw", "true", "try", "type", "unsafe", "using", "var", "while",
+            "scoped", "super", "this", "throw", "true", "try", "type", "unsafe", "using", "var", "while",
             "witness");
     private LspFeatures() {}
 

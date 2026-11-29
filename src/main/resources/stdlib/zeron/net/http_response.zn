@@ -51,7 +51,7 @@ public class HttpResponse is Disposable {
         return HttpResponse.new(httpResponseStatus(response), headers, version, body);
     }
 
-    public mut dispose(): Unit performs DisposeFailure {
+    public scoped mut dispose(): Unit performs DisposeFailure {
         this.body.dispose();
     }
 }

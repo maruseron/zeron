@@ -46,6 +46,11 @@ final class FunctionResolutionFrame {
     String currentClassName;
     String currentMethodName;
     Stmt.ClassDecl currentMethodOwner;
+    ScopedFlow.Origin scopedReceiverOrigin;
+    boolean scopedReturnAllowed;
+    /// True inside a lambda whose receiver is a scoped block receiver; only scoped members are
+    /// callable through that receiver, unlike a scoped method body where `this` is the owner.
+    boolean scopedBlockReceiver;
     final Deque<ReceiverScope> receiverScopes = new ArrayDeque<>();
     int nextReceiverScopeId;
     List<Stmt.Field> initializerVisibleFields;

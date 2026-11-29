@@ -16,15 +16,15 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0184](../../zeps/ZEP-0184.md) | Nominal `Self` in class bodies and contract results | — | Implemented | — |
-| 2 | [ZEP-0160](../../zeps/ZEP-0160.md) | `scoped` non-escape attribute, origin tokens, sealing, and escape checking | 1 | Accepted | — |
-| 3 | [ZEP-0161](../../zeps/ZEP-0161.md) | Class `scoped fn` / `scoped mut fn`, explicit `scoped Self` results, and sealing call rules | 1, 2 | Accepted | — |
-| 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Accepted | — |
+| 2 | [ZEP-0160](../../zeps/ZEP-0160.md) | `scoped` non-escape attribute, origin tokens, sealing, and escape checking | 1 | Implemented | — |
+| 3 | [ZEP-0161](../../zeps/ZEP-0161.md) | Class `scoped fn` / `scoped mut fn`, explicit `scoped Self` results, and sealing call rules | 1, 2 | Implemented | — |
+| 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Implemented | — |
 | 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Draft | — |
 | 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Generic admissibility for scoped values beyond the first slice | 2, 3, 5 | Draft | — |
 
 ## Sequencing
 
-Parts 1–4 are the accepted language foundation. Part 1 supplies the receiver name; part 2 supplies
+Parts 1–4 are the implemented language foundation. Part 1 supplies the receiver name; part 2 supplies
 the non-escape attribute and the escape checker; part 3 supplies class receiver methods and
 receiver-tied results; part 4 extends the same semantics to contracts, defaults, overrides, and
 extensions. Each is independently reviewable and testable. Part 1 is generally useful outside this

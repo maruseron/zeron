@@ -33,7 +33,7 @@ public class TextWriter is Disposable {
         this.writer.flush();
     }
 
-    public mut dispose(): Unit performs DisposeFailure = this.writer.dispose();
+    public scoped mut dispose(): Unit performs DisposeFailure = this.writer.dispose();
 }
 
 public class TextReader is Disposable {
@@ -64,7 +64,7 @@ public class TextReader is Disposable {
         perform IoFailure.new(unsafe java.io.IOException.new("UTF-8 charset unavailable"));
     }
 
-    public mut dispose(): Unit performs DisposeFailure = this.reader.dispose();
+    public scoped mut dispose(): Unit performs DisposeFailure = this.reader.dispose();
 }
 
 public fn readText(path: Path): String performs IoFailure =

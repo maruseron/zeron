@@ -11,6 +11,31 @@
   erase the result to the contract type in generated interfaces. Contract defaults type `this` as
   the contract receiver and may return it as `Self`. The API index records the self result marker
   under schema version 18.
+- Implemented ZEP-0160 scoped values and ZEP-0161 scoped receiver methods. Parameters of functions,
+  methods, lambdas, and function types accept `scoped &T?`; immutable locals inherit the origin,
+  and returns, assignments, field writes, argument passing, iteration, indexing, and ordinary member
+  access reject an escape. Conditional and `match` results keep one origin, so a scoped branch cannot
+  be joined with an ordinary or differently-originated value, and a lambda capture or raised-effect
+  payload that carries a scoped value is rejected. Scoped values are sealed to `scoped` methods. Classes may declare
+  `scoped fn` and `scoped mut fn`, whose `this` keeps internal member access but cannot escape;
+  `scoped Self` results are receiver-tied. The API index reuses schema version 18 for the parameter,
+  receiver, and result flags, and the runtime descriptor is unchanged.
+- Implemented the compiler surface of ZEP-0158. Receiver function types accept a scoped receiver,
+  `(scoped &File).() -> T`, and a trailing block argument against such a parameter runs with the
+  resource as a sealed block receiver: only `scoped` members are callable through it, field and
+  property reads are rejected, the receiver cannot be returned, and a block that is not written
+  inline at the call site is rejected. `DisposeFailure` grows `bodyFailure` and `suppressed`
+  alongside `cause`, and the standard-library construction sites pass them. `Disposable.dispose`
+  and every implementer are now `scoped mut dispose`, so a sealed handle can release itself while
+  member values read through `this` stay usable for host interop. Standard-library block entry
+  points are not part of this change.
+- Implemented ZEP-0185. Contract requirements and defaults accept `scoped fn` and `scoped mut fn`;
+  a class implementation may strengthen the receiver or parameter flags but cannot weaken them, and
+  the result flag must match exactly. A scoped default types `this` as receiver-tied, so
+  `scoped Self` is the canonical view and plain `Self` is an escape, and a scoped result must derive
+  from `this`. Ordinary extensions accept scoped methods whose receiver is the first parameter;
+  `scoped` on contract properties, static members, generic contracts or extensions, and
+  `scoped extension` containers is rejected. The API index reuses the existing flag encoding.
 
 ## [0.9.0] - 2026, 25 NOV
 

@@ -78,7 +78,7 @@ class GeneratorImpl<T admits nullable + mutable> is Generator<T> {
 
     public mut cancel(): Unit performs DisposeFailure {
         let failure = this.runtime.cancel();
-        if (failure != null) perform DisposeFailure.new(failure);
+        if (failure != null) perform DisposeFailure.new(null, failure, []);
     }
 
     public mut close(): Unit = this.runtime.close();

@@ -34,8 +34,8 @@ public class HttpResponseBody is Reader, Disposable {
         return Option.Some(count);
     }
 
-    public mut dispose(): Unit performs DisposeFailure {
+    public scoped mut dispose(): Unit performs DisposeFailure {
         let failure = httpResponseDispose(this.response);
-        if (failure != null) perform DisposeFailure.new(failure);
+        if (failure != null) perform DisposeFailure.new(null, failure, []);
     }
 }

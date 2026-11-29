@@ -11,10 +11,17 @@ import static org.junit.Assert.assertTrue;
 public final class GeneratedDocumentationTest {
     @Test
     public void checkedInReferencePagesMatchTheSharedMetadata() throws Exception {
-        assertEquals(Files.readString(TestPaths.projectFile("guide", "39-command-reference.md")),
-                DocumentationGenerator.renderCommandReference());
-        assertEquals(Files.readString(TestPaths.projectFile("guide", "40-manifest-reference.md")),
-                DocumentationGenerator.renderManifestReference());
+        assertEquals(normalizeNewlines(Files.readString(
+                        TestPaths.projectFile("guide", "39-command-reference.md"))),
+                normalizeNewlines(DocumentationGenerator.renderCommandReference()));
+        assertEquals(normalizeNewlines(Files.readString(
+                        TestPaths.projectFile("guide", "40-manifest-reference.md"))),
+                normalizeNewlines(DocumentationGenerator.renderManifestReference()));
+    }
+
+    /** Generated pages are pinned to LF, but a CRLF checkout must not fail the comparison. */
+    private static String normalizeNewlines(final String content) {
+        return content.replace("\r\n", "\n");
     }
 
     @Test

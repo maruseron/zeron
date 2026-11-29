@@ -375,6 +375,8 @@ final class DeclarationResolver {
         context.frame.expectedReturnTypes.push(ContractSelf.result(methodType.returnType(), ownerType));
         final var enclosingFlow = context.frame.flowState;
         final var enclosingLoopDepth = context.frame.loopDepth;
+        final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
+        final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
         context.frame.flowState = new FlowState();
         context.frame.loopDepth = 0;
         final var thisToken = new Token(TokenType.THIS, "this", null, method.name().span());
@@ -400,6 +402,11 @@ final class DeclarationResolver {
                     BindingMutability.IMMUTABLE);
             define(context, parameter);
         }
+        if (methodType.scopedReceiver() && !owner.higherKinded()) {
+            context.frame.scopedReceiverOrigin =
+                    context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
+        }
+        context.frame.scopedReturnAllowed = methodType.scopedResult();
         try {
             if (method.isDefault()) {
                 resolveStmts(context, method.body());
@@ -415,6 +422,8 @@ final class DeclarationResolver {
             endScope(context);
             context.frame.loopDepth = enclosingLoopDepth;
             context.frame.flowState = enclosingFlow;
+            context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
+            context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
             context.activeTypeSubstitutions = previousTypeSubstitutions;
             if (enclosingEffects != null) RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
@@ -1136,6 +1145,8 @@ final class DeclarationResolver {
         final var enclosingFlow = context.frame.flowState;
         final var enclosingMethodOwner = context.frame.currentMethodOwner;
         final var enclosingMethodName = context.frame.currentMethodName;
+        final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
+        final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
         context.frame.currentMethodOwner = owner;
         context.frame.currentMethodName = method.name().lexeme();
         context.frame.flowState = new FlowState();
@@ -1146,6 +1157,11 @@ final class DeclarationResolver {
             : ownerType;
         declare(context, SYNTHETIC_VAR, thisToken, thisType, BindingMutability.IMMUTABLE);
         define(context, thisToken);
+        if (method.typeDescriptor().scopedReceiver()) {
+            context.frame.scopedReceiverOrigin =
+                    context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
+        }
+        context.frame.scopedReturnAllowed = method.typeDescriptor().scopedResult();
         context.frame.receiverScopes.push(
                 new FunctionResolutionFrame.ReceiverScope(thisType, thisToken));
         for (final var field : owner.fields()) {
@@ -1166,6 +1182,9 @@ final class DeclarationResolver {
             }
             declare(context, SYNTHETIC_VAR, parameter, method.typeDescriptor().parameters().get(i), BindingMutability.IMMUTABLE);
             define(context, parameter);
+            if (method.typeDescriptor().isScopedParameter(i)) {
+                context.scopedFlow.bindParameter(parameter, parameter.lexeme());
+            }
         }
         try {
             resolveStmts(context, method.body());
@@ -1190,6 +1209,8 @@ final class DeclarationResolver {
             context.frame.flowState = enclosingFlow;
             context.frame.currentMethodOwner = enclosingMethodOwner;
             context.frame.currentMethodName = enclosingMethodName;
+            context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
+            context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
             context.exitInferableReifiedScope(exported, typeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
@@ -1447,17 +1468,20 @@ final class DeclarationResolver {
         final var genericParameters = genericEnd < 0 ? "" : formattedType.substring(0, genericEnd + 1);
         final var parameters = new ArrayList<String>();
         for (var index = 0; index < required.parameters().size(); index++) {
-            parameters.add(required.parameters().get(index).lexeme() + ": "
+            parameters.add((requiredType.isScopedParameter(index) ? "scoped " : "")
+                    + required.parameters().get(index).lexeme() + ": "
                     + TypeFormatter.format(requiredType.parameters().get(index)));
         }
         final var effects = requiredType.raisedEffects().isEmpty()
                 ? ""
                 : " performs " + requiredType.raisedEffects().stream()
                         .map(TypeFormatter::format).collect(java.util.stream.Collectors.joining(", "));
-        return "public " + (required.isMutating() ? "mut " : "") + required.name().lexeme()
+        return "public " + (requiredType.scopedReceiver() ? "scoped " : "")
+                + (required.isMutating() ? "mut " : "") + required.name().lexeme()
                 + genericParameters + parameters.stream().collect(
                         java.util.stream.Collectors.joining(", ", "(", ")"))
-                + ": " + TypeFormatter.format(requiredType.returnType()) + effects
+                + ": " + (requiredType.scopedResult() ? "scoped " : "")
+                + TypeFormatter.format(requiredType.returnType()) + effects
                 + " {\n    // TODO: Implement.\n}";
     }
 
@@ -1605,8 +1629,15 @@ final class DeclarationResolver {
                                                final FunctionDescriptor implementation,
                                                final boolean implementationVariadic) {
         if (requiredVariadic != implementationVariadic
+                || required.scopedReceiver() && !implementation.scopedReceiver()
+                || required.scopedResult() != implementation.scopedResult()
                 || required.typeParameters().size() != implementation.typeParameters().size()
                 || required.arity() != implementation.arity()) return false;
+        for (int i = 0; i < required.arity(); i++) {
+            // A requirement's restriction cannot be removed by an implementation, but an
+            // implementation may restrict itself further than the requirement asks.
+            if (required.isScopedParameter(i) && !implementation.isScopedParameter(i)) return false;
+        }
         final var methodSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         for (int i = 0; i < required.typeParameters().size(); i++) {
             methodSubstitutions.put(required.typeParameters().get(i),

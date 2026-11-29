@@ -131,6 +131,7 @@ final class MemberInteropResolver {
 
     static TypeDescriptor resolveProperty(final ResolutionContext context, final Expr.Property property) {
         final var resolved = resolveProperty(context, property, null, false);
+        context.scopedFlow.checkProperty(property);
         return applyStableMemberFact(context, property, resolved);
     }
 
@@ -465,8 +466,10 @@ final class MemberInteropResolver {
     }
 
     static TypeDescriptor resolveMemberCall(final ResolutionContext context, final Expr.MemberCall call) {
-        return withWitnessSelection(context, call,
+        final var result = withWitnessSelection(context, call,
                 () -> resolveMemberCall(context, call, null));
+        context.scopedFlow.checkMemberCall(call);
+        return result;
     }
 
     private static TypeDescriptor withWitnessSelection(final ResolutionContext context,

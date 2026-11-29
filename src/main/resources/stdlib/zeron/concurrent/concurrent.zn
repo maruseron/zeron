@@ -54,7 +54,7 @@ class ConcurrentBlock is Disposable {
             case Await as awaited, k -> k.resume(awaited.pending.awaitDone());
         };
 
-    public mut dispose(): Unit {
+    public scoped mut dispose(): Unit {
         this.scope.cancel();
         this.scope.dispose();
     }

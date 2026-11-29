@@ -78,6 +78,8 @@ final class CallResolver {
         }
         for (int index = 0; index < invoke.arguments.size(); index++) {
             final var expected = function.parameters().get(index);
+            context.scopedFlow.checkArgument(invoke.arguments.get(index),
+                    function.isScopedParameter(index), invoke.paren);
             Resolver.ensureAssignable(context, expected,
                     MemberInteropResolver.resolveArgument(context, invoke.arguments.get(index), expected),
                     invoke.paren);
@@ -205,6 +207,7 @@ final class CallResolver {
             context.recordReference(call.callee, declaration.name(), declaration.typeDescriptor());
             descriptor = declaration.typeDescriptor();
         }
+        context.scopedFlow.checkArguments(call.callee, call.arguments, descriptor);
         if (descriptor.isGeneric()) {
             final var resultType = resolveGenericCall(call, descriptor);
             attachIntrinsicOperation(call);

@@ -15,6 +15,9 @@ public final class FunctionDescriptor implements TypeDescriptor {
     private final boolean handlerShape;
     private int hiddenEvidenceCount;
     private int hiddenDescriptorCount;
+    private List<Boolean> scopedParameters = List.of();
+    private boolean scopedReceiver;
+    private boolean scopedResult;
 
     FunctionDescriptor(String name, TypeDescriptor returnType, List<TypeDescriptor> parameters) {
         this(name, returnType, parameters, List.of(), List.of(), List.of());
@@ -127,6 +130,38 @@ public final class FunctionDescriptor implements TypeDescriptor {
         return this;
     }
 
+    /// Scopedness is source-level flow metadata, not part of the JVM descriptor. Keeping it off
+    /// descriptor equality lets a scoped and an unscoped declaration share overload identity while
+    /// call validation still compares the flags explicitly.
+    public FunctionDescriptor withScopedSignature(final List<Boolean> parameterFlags,
+                                                   final boolean scopedReceiver,
+                                                   final boolean scopedResult) {
+        if (parameterFlags.size() != parameters.size()) {
+            throw new IllegalArgumentException("Scoped parameter flags must match the parameter count.");
+        }
+        scopedParameters = List.copyOf(parameterFlags);
+        this.scopedReceiver = scopedReceiver;
+        this.scopedResult = scopedResult;
+        return this;
+    }
+
+    public List<Boolean> scopedParameterFlags() {
+        if (!scopedParameters.isEmpty()) return scopedParameters;
+        return java.util.Collections.nCopies(parameters.size(), false);
+    }
+
+    public boolean isScopedParameter(final int index) {
+        return index >= 0 && index < scopedParameters.size() && scopedParameters.get(index);
+    }
+
+    public boolean scopedReceiver() {
+        return scopedReceiver;
+    }
+
+    public boolean scopedResult() {
+        return scopedResult;
+    }
+
     /// Type parameters a caller may write explicitly. Lowered anonymous existentials are part of
     /// the signature and ABI, but they are inferred from arguments rather than supplied by the
     /// caller.
@@ -152,7 +187,7 @@ public final class FunctionDescriptor implements TypeDescriptor {
 
     FunctionDescriptor asHandler() {
         return new FunctionDescriptor(name, null, returnType, parameters, typeParameters, raisedEffects,
-                handledEffects, true);
+                handledEffects, true).withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult);
     }
 
     public boolean isGeneric() {
@@ -169,7 +204,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
 
     public FunctionDescriptor toReturnType(final TypeDescriptor returnType) {
         return new FunctionDescriptor(name, receiverType, returnType, parameters, typeParameters, raisedEffects,
-                handledEffects, handlerShape).withHiddenSlots(hiddenEvidenceCount, hiddenDescriptorCount);
+                handledEffects, handlerShape).withHiddenSlots(hiddenEvidenceCount, hiddenDescriptorCount)
+                .withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult);
     }
 
     @Override

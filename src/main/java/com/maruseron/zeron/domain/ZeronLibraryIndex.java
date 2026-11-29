@@ -2289,6 +2289,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var parameter : function.parameters()) writeType(output, parameter, context);
         output.writeInt(function.raisedEffects().size());
         for (final var effect : function.raisedEffects()) writeType(output, effect, context);
+        for (final var scoped : function.scopedParameterFlags()) output.writeBoolean(scoped);
+        output.writeBoolean(function.scopedReceiver());
+        output.writeBoolean(function.scopedResult());
     }
 
     private static FunctionDescriptor readFunction(final DataInputStream input,
@@ -2301,10 +2304,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (int i = 0, count = readCount(input); i < count; i++) parameters.add(readType(input, context));
         final var effects = new ArrayList<TypeDescriptor>();
         for (int i = 0, count = readCount(input); i < count; i++) effects.add(readType(input, context));
-        return receiverType == null
+        final var scopedParameters = new ArrayList<Boolean>();
+        for (int i = 0; i < parameters.size(); i++) scopedParameters.add(input.readBoolean());
+        final var scopedReceiver = input.readBoolean();
+        final var scopedResult = input.readBoolean();
+        final var function = receiverType == null
                 ? TypeDescriptor.functionWithEffectsOf(name, returnType, parameters, typeParameters, effects)
                 : TypeDescriptor.receiverFunctionOf(name, receiverType, returnType,
                         parameters, typeParameters, effects);
+        return function.withScopedSignature(scopedParameters, scopedReceiver, scopedResult);
     }
 
     private static void writeTypeParameters(final DataOutputStream output,

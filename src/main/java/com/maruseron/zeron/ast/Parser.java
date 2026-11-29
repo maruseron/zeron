@@ -1029,8 +1029,13 @@ public final class Parser {
                 final var memberDocumentation = documentationBefore(peek());
                 final var memberAnnotations = annotationApplications();
                 final var methodPublic = match(PUBLIC);
+                final var isScoped = matchSoftKeyword("scoped");
                 final var isMutating = match(MUT);
                 if (match(PROPERTY)) {
+                    if (isScoped) {
+                        error(previous(), DiagnosticCatalog.INVALID_PROPERTY_DECLARATION,
+                                "Extension properties cannot be scoped; declare a scoped method instead.");
+                    }
                     if (isMutating) {
                         error(previous(), DiagnosticCatalog.INVALID_PROPERTY_DECLARATION,
                                 "Extension properties cannot be mutable.");
@@ -1058,15 +1063,21 @@ public final class Parser {
                     }
                     continue;
                 }
-                consume(FN, "Extension methods must be declared with 'fn'.");
+                consume(FN, isScoped
+                        ? "Expect 'fn' after 'scoped'."
+                        : "Extension methods must be declared with 'fn'.");
                 final var methodName = consumeMemberName("Expect extension method name.");
+                if (isScoped && !extensionTypeParameters.isEmpty()) {
+                    error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "Scoped extension methods are not supported on generic extensions.");
+                }
                 final var methodTypeParameters = typeParameterDeclaration(methodName, true, true);
                 final var enclosingMethodParameters = activeTypeParameters;
                 activeTypeParameters = new LinkedHashMap<>(enclosingMethodParameters);
                 activeTypeParameters.putAll(methodTypeParameters);
                 try {
                     final var parsed = methodSignature(methodName, false,
-                            List.copyOf(methodTypeParameters.values()));
+                            List.copyOf(methodTypeParameters.values()), isScoped);
                     if (parsed.receiverParameter()) {
                         error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Extension methods already have an implicit receiver.");
@@ -1084,6 +1095,13 @@ public final class Parser {
                     final var functionType = TypeDescriptor.functionWithEffectsOf(methodName.lexeme(),
                             parsed.typeDescriptor().returnType(), functionParameters, allTypeParameters,
                             parsed.typeDescriptor().raisedEffects());
+                    // An extension has no `Self`; its receiver is the first invocation parameter, so
+                    // the scoped receiver flag is expressed as that parameter's flag.
+                    final var scopedParameters = new ArrayList<Boolean>(parsed.scopedParameters().size() + 1);
+                    scopedParameters.add(isScoped);
+                    scopedParameters.addAll(parsed.scopedParameters());
+                    functionType.withScopedSignature(List.copyOf(scopedParameters), false,
+                            parsed.scopedResult());
                     final var parameterTokens = new ArrayList<Token>();
                     parameterTokens.add(new Token(THIS, "this", null, methodName.span()));
                     parameterTokens.addAll(parsed.parameters());
@@ -1421,6 +1439,7 @@ public final class Parser {
         try {
             final var parameterNames = new ArrayList<Token>();
             final var parameterTypes = new ArrayList<TypeDescriptor>();
+            final var scopedParameters = new ArrayList<Boolean>();
             final var defaultValues = new ArrayList<Expr>();
             final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
             final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -1442,8 +1461,15 @@ public final class Parser {
                         parameterAnnotations.add(annotationApplications());
                         parameterNames.add(consume(IDENTIFIER, "Expect parameter name."));
                         consume(COLON, "Expect ':' after parameter name.");
+                        final var scoped = matchSoftKeyword("scoped");
                         final var parameterType = collectType();
                         variadic = match(ELLIPSIS);
+                        if (variadic && scoped) {
+                            error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "A variadic parameter cannot be scoped.");
+                        }
+                        if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
+                        scopedParameters.add(scoped);
                         final var effectiveParameterType = variadic
                                 ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                         validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -1497,14 +1523,18 @@ public final class Parser {
             final var allTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters.values());
             allTypeParameters.addAll(anonymousTypeParameters);
             final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType, parameterTypes,
-                    allTypeParameters, raisedEffects);
+                    allTypeParameters, raisedEffects)
+                    .withScopedSignature(scopedParameters, false, false);
             final var targetName = annotationTargetName(name.lexeme());
             for (var index = 0; index < parameterAnnotations.size(); index++) {
                 recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER, targetName, descriptor.descriptor(),
                         index, isPublic, parameterAnnotations.get(index));
             }
-            return new Stmt.Function(name, parameterNames, descriptor, body, isPublic, List.copyOf(defaultValues),
+            final var function = new Stmt.Function(name, parameterNames, descriptor, body, isPublic,
+                    List.copyOf(defaultValues),
                     parameterNames.size() - (variadic ? 1 : 0) - defaultValues.size(), variadic);
+            function.typeDescriptor().withScopedSignature(scopedParameters, false, false);
+            return function;
         } finally {
             levelMarker = enclosingLevelMarker;
             parsingDataClassInitializer = wasParsingInitializer;
@@ -1962,11 +1992,17 @@ public final class Parser {
                             documentedMemberName = named.name();
                         }
                     } else {
+                        final var isScoped = matchSoftKeyword("scoped");
                         final var isMutating = match(MUT);
+                        if (isScoped) match(FN);
                         if (match(STATIC)) {
                             if (isMutating) {
                                 error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                         "Static functions cannot be marked mut.");
+                            }
+                            if (isScoped) {
+                                error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Static functions cannot be scoped.");
                             }
                             consume(FN, "Expect 'fn' after 'static'.");
                             if (isEffect || isDataClass) {
@@ -1984,10 +2020,14 @@ public final class Parser {
                         } else if (match(PATTERN)) {
                             if (isMutating) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Patterns cannot be marked mut.");
+                            if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Patterns cannot be scoped.");
                             final var pattern = classPattern(isPublic);
                             patterns.add(pattern);
                             documentedMemberName = pattern.name();
                         } else if (match(PROPERTY)) {
+                            if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Properties cannot be scoped.");
                             final var propertyName = consume(IDENTIFIER, "Expect property name.");
                             consume(COLON, "Expect ':' after property name.");
                             properties.add(classProperty(propertyName, isPublic, isMutating));
@@ -1998,7 +2038,11 @@ public final class Parser {
                             documentedMemberName = propertyName;
                         } else {
                             final var memberName = consumeMemberName("Expect method name or 'property'.");
-                            final var method = classMethod(isPublic, isMutating, memberName, name,
+                            if (isScoped && (!typeParameters.isEmpty() || isEffect || isDataClass)) {
+                                error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Scoped methods are not supported on generic, effect, or data classes.");
+                            }
+                            final var method = classMethod(isPublic, isMutating, isScoped, memberName, name,
                                     isTopLevelPublic);
                             methods.add(method);
                             memberTarget = Stmt.AnnotationTarget.METHOD;
@@ -2011,11 +2055,17 @@ public final class Parser {
                     error(previous(), DiagnosticCatalog.INVALID_VISIBILITY,
                             "Constructors must declare 'public' or 'private' visibility.");
                 } else {
+                    final var isScoped = matchSoftKeyword("scoped");
                     final var isMutating = match(MUT);
+                    if (isScoped) match(FN);
                     if (match(STATIC)) {
                         if (isMutating) {
                             error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Static functions cannot be marked mut.");
+                        }
+                        if (isScoped) {
+                            error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Static functions cannot be scoped.");
                         }
                         consume(FN, "Expect 'fn' after 'static'.");
                         if (isEffect || isDataClass) {
@@ -2030,6 +2080,8 @@ public final class Parser {
                         memberSignature = function.typeDescriptor().descriptor();
                         documentedMemberName = memberName;
                     } else if (match(PROPERTY)) {
+                        if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "Properties cannot be scoped.");
                         final var propertyName = consume(IDENTIFIER, "Expect property name.");
                         consume(COLON, "Expect ':' after property name.");
                         properties.add(classProperty(propertyName, false, isMutating));
@@ -2039,7 +2091,11 @@ public final class Parser {
                         documentedMemberName = propertyName;
                     } else if (isClassMethodStart()) {
                         final var memberName = consumeMemberName("Expect method name.");
-                        final var method = classMethod(false, isMutating, memberName, name,
+                        if (isScoped && (!typeParameters.isEmpty() || isEffect || isDataClass)) {
+                            error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Scoped methods are not supported on generic, effect, or data classes.");
+                        }
+                        final var method = classMethod(false, isMutating, isScoped, memberName, name,
                                 isTopLevelPublic);
                         methods.add(method);
                         memberTarget = Stmt.AnnotationTarget.METHOD;
@@ -2048,6 +2104,9 @@ public final class Parser {
                     } else if (isMutating) {
                         throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "'mut' must precede a method or property.");
+                    } else if (isScoped) {
+                        throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "'scoped' must precede a class method.");
                     } else {
                         final var fieldName = consume(IDENTIFIER,
                                 "Expect field name or method name.");
@@ -2202,8 +2261,39 @@ public final class Parser {
         return new Stmt.Pattern(name, outputs, condition, body, isPublic);
     }
 
+    private void validateScopedType(final TypeDescriptor type, final Token where,
+                                    final boolean allowSelf) {
+        var base = type;
+        while (true) {
+            if (base instanceof NullableDescriptor nullable) {
+                base = nullable.baseType();
+                continue;
+            }
+            if (base instanceof ReferenceDescriptor reference) {
+                base = reference.baseType();
+                continue;
+            }
+            break;
+        }
+        if (allowSelf && base instanceof SelfDescriptor) return;
+        if (!(base instanceof NominalDescriptor)) {
+            error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "A scoped type must be a non-generic class or contract type, optionally with "
+                            + "'&' or '?'. Generic, function, built-in, and array scoped types are not supported.");
+        }
+    }
+
     private Stmt.Method classMethod(final boolean isPublic,
                                     final boolean isMutating,
+                                    final Token name,
+                                    final Token className,
+                                    final boolean classIsPublic) {
+        return classMethod(isPublic, isMutating, false, name, className, classIsPublic);
+    }
+
+    private Stmt.Method classMethod(final boolean isPublic,
+                                    final boolean isMutating,
+                                    final boolean isScoped,
                                     final Token name,
                                     final Token className,
                                     final boolean classIsPublic) {
@@ -2213,7 +2303,7 @@ public final class Parser {
         activeTypeParameters.putAll(methodTypeParameters);
         try {
             final var signature = methodSignature(name, false,
-                    List.copyOf(methodTypeParameters.values()));
+                    List.copyOf(methodTypeParameters.values()), isScoped);
             if (signature.receiverParameter()) {
                 error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                         "Class methods do not declare receiver parameters.");
@@ -2225,10 +2315,13 @@ public final class Parser {
                             index, classIsPublic && isPublic, signature.parameterAnnotations().get(index));
                 }
             }
-            return new Stmt.Method(name, signature.parameters(), signature.typeDescriptor(),
+            final var method = new Stmt.Method(name, signature.parameters(), signature.typeDescriptor(),
                     isPublic, isMutating, signature.body(), signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
                             - signature.defaultValues().size(), signature.variadic());
+            method.typeDescriptor().withScopedSignature(signature.scopedParameters(),
+                    isScoped, signature.scopedResult());
+            return method;
         } finally {
             activeTypeParameters = enclosingTypeParameters;
         }
@@ -2469,8 +2562,10 @@ public final class Parser {
                 final var memberDocumentation = documentationBefore(peek());
                 final var memberAnnotations = annotationApplications();
                 final var isDefault = match(DEFAULT);
+                final var isScoped = matchSoftKeyword("scoped");
                 final var isMutating = match(MUT);
                 final var isStatic = match(STATIC);
+                if (isScoped) match(FN);
                 if (match(CONSTRUCTOR)) {
                     throw error(previous(), DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "Contract constructor requirements were removed; pass a factory explicitly "
@@ -2484,6 +2579,10 @@ public final class Parser {
                     if (isDefault) error(previous(), DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "Contract properties cannot have default implementations.");
                     final var propertyName = consume(IDENTIFIER, "Expect property name.");
+                    if (isScoped) {
+                        error(propertyName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                                "Contract properties cannot be scoped; declare a scoped method instead.");
+                    }
                     consume(COLON, "Expect ':' after property name.");
                     final var propertyType = collectStoredType();
                     properties.add(new Stmt.ContractProperty(propertyName, propertyType, isMutating));
@@ -2495,6 +2594,14 @@ public final class Parser {
                     continue;
                 }
                 final var methodName = consumeMemberName("Expect contract method name.");
+                if (isScoped && isStatic) {
+                    error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                            "Static contract methods cannot be scoped.");
+                }
+                if (isScoped && !typeParameters.isEmpty()) {
+                    error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "Scoped contract methods are not supported on generic contracts.");
+                }
                 if (isHigherKinded && isDefault && isStatic) {
                     error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "HKT contract default methods cannot be static.");
@@ -2505,7 +2612,7 @@ public final class Parser {
                 activeTypeParameters.putAll(methodTypeParameters);
                 try {
                     final var signature = methodSignature(methodName, !isDefault,
-                            List.copyOf(methodTypeParameters.values()));
+                            List.copyOf(methodTypeParameters.values()), isScoped);
                     if (signature.receiverParameter() && !isHigherKinded) {
                         error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Only HKT contract methods may declare a receiver parameter.");
@@ -2551,14 +2658,23 @@ public final class Parser {
                                 com.maruseron.zeron.domain.FunctionDescriptor typeDescriptor,
                                 List<Stmt> body, List<Expr> defaultValues, boolean variadic,
                                 boolean receiverParameter,
-                                List<List<Stmt.AnnotationApplication>> parameterAnnotations) {}
+                                List<List<Stmt.AnnotationApplication>> parameterAnnotations,
+                                List<Boolean> scopedParameters, boolean scopedResult) {}
 
     private ParsedMethod methodSignature(final Token name,
                                          final boolean isContract,
                                          final List<TypeParameterDescriptor> typeParameters) {
+        return methodSignature(name, isContract, typeParameters, false);
+    }
+
+    private ParsedMethod methodSignature(final Token name,
+                                         final boolean isContract,
+                                         final List<TypeParameterDescriptor> typeParameters,
+                                         final boolean scopedMethod) {
         consume(LEFT_PAREN, "Expect '(' after method name.");
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
+        final var scopedParameters = new ArrayList<Boolean>();
         final var defaultValues = new ArrayList<Expr>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
         final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -2590,12 +2706,23 @@ public final class Parser {
                         parameterNames.add(consume(IDENTIFIER, "Expect parameter name."));
                     }
                     consume(COLON, "Expect ':' after parameter name.");
+                    final var scoped = matchSoftKeyword("scoped");
                     final var parameterType = collectType();
                     variadic = match(ELLIPSIS);
                     if (receiverParameter && (variadic || check(EQUAL))) {
                         error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "The receiver parameter cannot be variadic or have a default.");
                     }
+                    if (receiverParameter && scoped) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A receiver parameter cannot be scoped.");
+                    }
+                    if (variadic && scoped) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A variadic parameter cannot be scoped.");
+                    }
+                    if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
+                    scopedParameters.add(scoped);
                     final var effectiveParameterType = variadic
                             ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                     validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -2631,18 +2758,25 @@ public final class Parser {
         final var allTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters);
         allTypeParameters.addAll(anonymousTypeParameters);
         final var hasReturnType = match(COLON);
+        final var scopedResult = hasReturnType && matchSoftKeyword("scoped");
         final var returnType = hasReturnType ? collectType() : TypeDescriptor.ofUnit();
         final var raisedEffects = parseRaisedEffects();
         if (!hasReturnType) error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                 "Class and contract methods require an explicit return type.");
+        if (scopedResult && !scopedMethod) {
+            error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "Only a scoped method can declare a scoped result.");
+        }
+        if (scopedResult) validateScopedType(returnType, name, true);
 
         final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
-                parameterTypes, allTypeParameters, raisedEffects);
+                parameterTypes, allTypeParameters, raisedEffects)
+                .withScopedSignature(scopedParameters, scopedMethod, scopedResult);
         if (isContract) {
             consume(SEMICOLON, "Expect ';' after contract method signature.");
             return new ParsedMethod(List.copyOf(parameterNames), descriptor, List.of(),
                     List.copyOf(defaultValues), variadic, receiverParameter,
-                    List.copyOf(parameterAnnotations));
+                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
         }
 
         levelMarker = new LevelMarker(levelMarker);
@@ -2653,9 +2787,10 @@ public final class Parser {
             levelMarker = levelMarker.enclosing();
             return new ParsedMethod(List.copyOf(parameterNames),
                     TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
-                            parameterTypes, allTypeParameters, raisedEffects),
+                            parameterTypes, allTypeParameters, raisedEffects)
+                            .withScopedSignature(scopedParameters, scopedMethod, scopedResult),
                     body, List.copyOf(defaultValues), variadic, receiverParameter,
-                    List.copyOf(parameterAnnotations));
+                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
         }
 
         consume(LEFT_BRACE, "Expect '{' before method body.");
@@ -2663,7 +2798,7 @@ public final class Parser {
         levelMarker = levelMarker.enclosing();
         return new ParsedMethod(List.copyOf(parameterNames), descriptor, body,
                 List.copyOf(defaultValues), variadic, receiverParameter,
-                List.copyOf(parameterAnnotations));
+                List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
     }
 
     private TypeDescriptor collectType() {
@@ -2685,6 +2820,7 @@ public final class Parser {
     private TypeDescriptor collectType(final boolean allowUnaryFunctionArrow) {
         final var isMutable = match(AMPERSAND);
         TypeDescriptor type;
+        var scopedReceiverType = false;
 
         if (check(LEFT_BRACE)) {
             if (isMutable) {
@@ -2701,9 +2837,13 @@ public final class Parser {
             allowStoredAnonymousTypeParameters = false;
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
+                final var scopedParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
+                        final var scoped = matchSoftKeyword("scoped");
+                        scopedParameters.add(scoped);
                         parameters.add(collectType());
+                        if (scoped) validateScopedType(parameters.getLast(), previous(), false);
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after lambda parameter types.");
@@ -2711,8 +2851,17 @@ public final class Parser {
                     final var returnType = collectType();
                     final var raisedEffects = parseRaisedEffects();
                     type = TypeDescriptor.functionWithEffectsOf("", returnType, parameters,
-                            List.of(), raisedEffects);
+                            List.of(), raisedEffects).withScopedSignature(scopedParameters, false, false);
+                } else if (parameters.size() == 1 && !(check(DOT) && checkNext(LEFT_PAREN))) {
+                    if (scopedParameters.getFirst()) {
+                        error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A scoped parameter is only valid in a function type.");
+                    }
+                    type = parameters.getFirst();
                 } else if (parameters.size() == 1) {
+                    // `(scoped &File).() -> T`: the parenthesized type is the receiver of a
+                    // receiver function type, so the scoped marker applies to the receiver.
+                    scopedReceiverType = scopedParameters.getFirst();
                     type = parameters.getFirst();
                 } else {
                     error(previous(), DiagnosticCatalog.EXPECTED_SYNTAX,
@@ -2805,8 +2954,11 @@ public final class Parser {
                 consume(RIGHT_PAREN, "Expect ')' after receiver function parameter types.");
                 consume(ARROW, "Expect '->' after receiver function parameter types.");
                 final var returnType = collectType();
-                return TypeDescriptor.receiverFunctionOf("", type, returnType, parameters,
-                        List.of(), parseRaisedEffects());
+                final var receiverFunction = TypeDescriptor.receiverFunctionOf("", type, returnType,
+                        parameters, List.of(), parseRaisedEffects());
+                return scopedReceiverType
+                        ? receiverFunction.withScopedSignature(List.of(), true, false)
+                        : receiverFunction;
             } finally {
                 allowStoredAnonymousTypeParameters = previousStored;
             }
@@ -2850,16 +3002,21 @@ public final class Parser {
             allowStoredAnonymousTypeParameters = false;
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
+                final var scopedParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
+                        final var scoped = matchSoftKeyword("scoped");
+                        scopedParameters.add(scoped);
                         parameters.add(collectType());
+                        if (scoped) validateScopedType(parameters.getLast(), previous(), false);
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after polymorphic function parameter types.");
                 consume(ARROW, "Expect '->' after polymorphic function parameter types.");
                 final var returnType = collectType();
                 return TypeDescriptor.functionWithEffectsOf("", returnType, parameters,
-                        List.copyOf(binders.values()), parseRaisedEffects());
+                        List.copyOf(binders.values()), parseRaisedEffects())
+                        .withScopedSignature(scopedParameters, false, false);
             } finally {
                 allowStoredAnonymousTypeParameters = previousStored;
             }

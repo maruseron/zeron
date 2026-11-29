@@ -41,6 +41,17 @@ try {
         throw "Expected bootstrap compiler JAR was not produced: $bootstrapCompilerJar"
     }
 
+    Write-Output "Regenerating the shared-metadata reference pages..."
+    & java -cp (Join-Path $repositoryRoot "target\classes") `
+        com.maruseron.zeron.DocumentationGenerator (Join-Path $repositoryRoot "guide")
+    if ($LASTEXITCODE -ne 0) { throw "Reference-page generation failed with exit code $LASTEXITCODE." }
+    foreach ($referencePage in @("39-command-reference.md", "40-manifest-reference.md")) {
+        $referencePagePath = Join-Path $repositoryRoot "guide\$referencePage"
+        if (-not (Test-Path -LiteralPath $referencePagePath -PathType Leaf)) {
+            throw "Reference-page generation did not produce guide\$referencePage."
+        }
+    }
+
     New-Item -ItemType Directory -Path (Join-Path $testInstallationRoot "bin") -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $testInstallationRoot "lib") -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $testInstallationRoot "share\zeron\errorcode") -Force | Out-Null

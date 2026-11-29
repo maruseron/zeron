@@ -78,6 +78,7 @@ final class ResolutionContext {
     final TopLevelValuePlanner topLevelValuePlanner;
     final DeclarationRegistry declarationRegistrar;
     final FunctionResolutionFrame frame = new FunctionResolutionFrame();
+    final ScopedFlow scopedFlow = new ScopedFlow(this);
     final StatementResolver statementResolver;
     final CallResolver callResolver;
     String packageName;

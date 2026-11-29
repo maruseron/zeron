@@ -134,6 +134,7 @@ final class StatementResolver {
             }
             case Stmt.For(Token iterationBind, Token _, Expr iterable, Stmt body) -> {
                 context.symbols.beginScope();
+                context.scopedFlow.rejectIteration(iterable, iterationBind);
                 final var iterableType = resolve(iterable);
                 final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind);
                 context.iterationElementTypes.put(iterationBind, elementType);
@@ -222,6 +223,7 @@ final class StatementResolver {
                 final var returnType = value == null
                         ? TypeDescriptor.ofUnit()
                         : MemberInteropResolver.resolveArgument(context, value, expectedReturnType);
+                context.scopedFlow.checkReturn(value, location);
                 if (context.containsEscapingOpeningBinder(returnType)) {
                     Zeron.resolutionError(new ResolutionError(
                             DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, location,
@@ -317,6 +319,10 @@ final class StatementResolver {
                     "Cannot infer type from declaration."));
         }
         context.recordDeclarationType(var.name(), resolvedType);
+        if (var.initializer() != null) {
+            context.scopedFlow.initializeLocal(var.name(), var.initializer(),
+                    var.mutability(), globalToken != null);
+        }
         if (!context.activeOpeningBinders().isEmpty()
                 && context.symbols.containsSymbol(var.name())
                 && context.symbols.getSymbol(var.name()).lvt() != SymbolTable.GLOBAL) {

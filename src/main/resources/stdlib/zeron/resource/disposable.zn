@@ -1,9 +1,14 @@
 package zeron.resource;
 
+/// Raised when a resource cannot be released. `cause` is the host failure; `bodyFailure` carries
+/// the unhandled block or body value when cleanup also failed; `suppressed` records earlier cleanup
+/// failures in nested scopes.
 public effect DisposeFailure {
     public property cause: Any?;
+    public property bodyFailure: Any?;
+    public property suppressed: Array<Any?>;
 }
 
 public contract Disposable {
-    mut dispose(): Unit performs DisposeFailure;
+    scoped mut dispose(): Unit performs DisposeFailure;
 }

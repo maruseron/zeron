@@ -63,3 +63,49 @@ is the only reference to its array, or that a read-only reference prevents some 
 from changing it. The same permission distinction applies to class instances and to methods marked
 `mut`; classes and methods are introduced in
 [classes and constructors](09-classes-and-constructors.md).
+
+## Scoped values
+
+`scoped` is a declaration attribute, not a type. It promises that a callee will not let its argument
+escape, so a caller can lend a value without publishing it:
+
+```zeron
+fn checksum(file: scoped &File): Long = file.checksum();
+```
+
+A scoped value is sealed. It may be passed to another `scoped` parameter, used as the receiver of a
+`scoped` method, tested for null or type, compared by reference identity, or bound to an immutable
+local. Reading a field or property, indexing it, iterating it, and calling an ordinary method are
+rejected. A `var` cannot be initialized from a scoped value.
+
+```zeron
+fn inspect(file: scoped &File): Long {
+    let alias = file;          // alias inherits the scoped origin
+    return alias.checksum();   // checksum must be a scoped method
+}
+```
+
+A conditional or `match` result may carry a scoped value only when every branch keeps the same
+origin; a scoped branch cannot be joined with an ordinary value or with a value from another origin.
+A lambda cannot capture a scoped value, and a raised effect cannot carry one as a payload, because
+both would outlive the origin.
+
+The modifier is allowed on parameters of functions, methods, lambdas, and function types. Version 1
+restricts the base to a non-generic class or contract, optionally under `&` or `?`; scoped
+parameters cannot cross the host boundary.
+
+A class can declare a `scoped fn` or `scoped mut fn`. Inside its body, `this` keeps ordinary member
+access but cannot escape, be stored, captured by an escaping closure, or passed to an unscoped
+parameter. A receiver-tied result is written `scoped Self`, `scoped &Self`, `scoped Self?`, or
+`scoped &Self?`; a plain `Self` result means an ordinary same-type value and may not be `this`.
+
+```zeron
+class File {
+    public scoped fn view(): scoped Self = this;
+    public scoped fn checksum(): Long = 0L;
+}
+```
+
+A receiver-tied result stays sealed and carries the receiver's origin. Contract requirements,
+contract defaults, overrides, and extension methods intentionally reject `scoped` in this slice;
+they are tracked by ZEP-0185.

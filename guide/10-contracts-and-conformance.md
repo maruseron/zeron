@@ -107,6 +107,26 @@ contract Readable {
 The body still sees only the contract's members, so `Self` does not expose the concrete class's
 private API.
 
+## Scoped requirements
+
+A contract can promise that a method does not let its receiver escape with `scoped fn` or
+`scoped mut fn`:
+
+```zeron
+contract Readable {
+    scoped fn checksum(): Long;
+    default scoped fn view(): scoped Self = this;
+}
+```
+
+An implementation may add the restriction when the requirement does not ask for it, but it may not
+remove one: an unscoped class method cannot satisfy a `scoped` requirement. A scoped result must
+match exactly, because a caller relies on getting a receiver-tied value back. Inside a `scoped`
+default, `this` is receiver-tied: returning it as `scoped Self` is the canonical view, while
+returning it as plain `Self` is rejected as an escape. In this slice `scoped` is not allowed on
+contract properties or static members, or on generic contracts; see
+[references and mutation](08-references-and-mutation.md) for the underlying rules.
+
 ## Default methods
 
 Sometimes every conforming class should share the same implementation of an operation. A contract

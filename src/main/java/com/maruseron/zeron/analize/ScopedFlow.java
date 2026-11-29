@@ -1,0 +1,376 @@
+package com.maruseron.zeron.analize;
+
+import com.maruseron.zeron.Zeron;
+import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.scan.Token;
+import com.maruseron.zeron.scan.TokenType;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+/// Tracks the internal origin tokens for ZEP-0160 scoped values. Origins are identity-only and
+/// never enter a `TypeDescriptor`; aliases share the same token so the checker can distinguish a
+/// receiver-tied result from a scoped parameter from another origin.
+final class ScopedFlow {
+    record Origin(Token token, String description) {}
+
+    private final ResolutionContext context;
+    /// Origins of expressions whose value is scoped even though the expression itself is not a
+    /// binding, such as a scoped member-call result or a conditional that joins one origin.
+    private final IdentityHashMap<Expr, Origin> results = new IdentityHashMap<>();
+    /// One frame per lambda under resolution. The frame carries the origins that are visible from
+    /// enclosing callables so a capture can be recognised and reported when the lambda ends.
+    private final Deque<CaptureFrame> captures = new ArrayDeque<>();
+    private IdentityHashMap<Token, Origin> visibleOuter = new IdentityHashMap<>();
+
+    private static final class CaptureFrame {
+        final Token where;
+        final IdentityHashMap<Token, Origin> enclosing;
+        final LinkedHashSet<Origin> used = new LinkedHashSet<>();
+
+        CaptureFrame(final Token where, final IdentityHashMap<Token, Origin> enclosing) {
+            this.where = where;
+            this.enclosing = enclosing;
+        }
+    }
+
+    ScopedFlow(final ResolutionContext context) {
+        this.context = context;
+    }
+
+    /// Begins a lambda body. Enclosing origins stay reachable by declaration token so that a
+    /// reference to a scoped value owned by an enclosing callable is recognised as a capture.
+    void enterLambda(final Token where) {
+        final var enclosing = visibleOuter;
+        final var frame = new CaptureFrame(where, enclosing);
+        visibleOuter = new IdentityHashMap<>(enclosing);
+        visibleOuter.putAll(context.frame.flowState.scopedOrigins());
+        captures.push(frame);
+    }
+
+    void exitLambda() {
+        final var frame = captures.pop();
+        try {
+            for (final var origin : frame.used) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        frame.where, "A scoped value from " + origin.description()
+                                + " is captured by a lambda. Scoped values cannot outlive their "
+                                + "origin, so an escaping closure cannot capture one."));
+            }
+        } finally {
+            visibleOuter = frame.enclosing;
+        }
+    }
+
+    Origin originOf(final Expr expression) {
+        return switch (expression) {
+            case null -> null;
+            case Expr.Variable variable -> isReceiver(variable) && context.frame.scopedReceiverOrigin != null
+                    // `this` denotes the receiver origin directly. The token-based lookup cannot see
+                    // it, because the synthetic receiver token is never recorded as a reference.
+                    ? context.frame.scopedReceiverOrigin
+                    : originOfDeclaration(declarationOf(variable));
+            case Expr.Grouping grouping -> originOf(grouping.expression);
+            // A member value read through `this` is not the receiver: sealing it would make every
+            // field projection of a scoped receiver unusable, including the host interop calls a
+            // disposal body must make. Reads through any other sealed value stay sealed, so an
+            // alias still cannot publish the receiver's state, and a `scoped` result is the way a
+            // library author marks a receiver-tied view.
+            case Expr.Property property -> isReceiver(property.receiver)
+                    ? null
+                    : originOf(property.receiver);
+            case Expr.MemberCall call -> results.get(call);
+            case Expr.If iff -> results.get(iff);
+            case Expr.Match match -> results.get(match);
+            case Expr.Cast cast -> originOf(cast.value);
+            case Expr.Unsafe unsafe -> originOf(unsafe.expression);
+            case Expr.ValueBlock block -> originOf(block.value);
+            case Expr.Coalesce coalesce -> originOf(coalesce.right);
+            default -> null;
+        };
+    }
+
+    /// Resolves the declaration a variable use refers to. Lexemes alone are not enough: two
+    /// bindings that share a name must not share an origin.
+    private Token declarationOf(final Expr.Variable variable) {
+        final var target = context.referenceTargets.get(variable.name);
+        if (target != null) return target;
+        if (context.symbols.containsSymbol(variable.name)) {
+            return context.symbols.getSymbol(variable.name).name();
+        }
+        if (context.symbols.containsAnySymbol(variable.name)) {
+            final var binding = context.symbols.getAnySymbol(variable.name);
+            return binding == null ? null : binding.name();
+        }
+        return null;
+    }
+
+    private Origin originOfDeclaration(final Token declaration) {
+        if (declaration == null) return null;
+        final var local = context.frame.flowState.scopedOrigin(declaration);
+        if (local != null) return local;
+        if (captures.isEmpty()) return null;
+        final var outer = visibleOuter.get(declaration);
+        if (outer == null) return null;
+        captures.peek().used.add(outer);
+        return outer;
+    }
+
+    /// Records the origin of a conditional or match result. Every branch must either be unscoped
+    /// or produce a value from the same scoped origin; anything else would let one scoped value
+    /// masquerade as another once the branches converge.
+    void joinBranchOrigins(final Expr result, final Token where, final Origin... branchOrigins) {
+        Origin agreed = null;
+        boolean sawUnscoped = false;
+        for (final var origin : branchOrigins) {
+            if (origin == null) {
+                sawUnscoped = true;
+                continue;
+            }
+            if (agreed == null) {
+                agreed = origin;
+            } else if (agreed.token() != origin.token()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        where, "Branches join scoped values from " + agreed.description() + " and "
+                                + origin.description()
+                                + "; a scoped branch result must keep a single origin."));
+                return;
+            }
+        }
+        if (agreed == null) return;
+        if (sawUnscoped) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    where, "A branch produces a scoped value from " + agreed.description()
+                            + " while another branch is unscoped; every branch of a scoped "
+                            + "result must share one origin."));
+            return;
+        }
+        results.put(result, agreed);
+    }
+
+    /// Rejects a raised effect whose payload carries a scoped value. A raised effect is stored in
+    /// its handler and outlives the scoped origin that produced it.
+    void rejectRaisedPayload(final Expr.Raise perform) {
+        switch (perform.effect) {
+            case Expr.MemberCall call -> rejectPayloadArguments(call.arguments, perform.keyword);
+            case Expr.Call call -> {
+                rejectPayloadArguments(call.arguments, perform.keyword);
+                if (call.implicitMemberCall() != null) {
+                    rejectPayloadArguments(call.implicitMemberCall().arguments, perform.keyword);
+                }
+            }
+            case Expr.Invoke invoke -> rejectPayloadArguments(invoke.arguments, perform.keyword);
+            case Expr.SuffixedLiteral literal -> {
+                if (literal.factoryCall() != null) {
+                    rejectPayloadArguments(literal.factoryCall().arguments, perform.keyword);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private void rejectPayloadArguments(final List<Expr> arguments, final Token where) {
+        for (final var argument : arguments) {
+            final var origin = originOf(argument);
+            if (origin != null) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        where, "A scoped value from " + origin.description()
+                                + " cannot be raised as an effect payload; the payload outlives "
+                                + "the scoped origin."));
+            }
+        }
+    }
+
+    boolean isSealed(final Expr expression) {
+        return originOf(expression) != null && !isReceiver(expression);
+    }
+
+    boolean isReceiverDerived(final Expr expression) {
+        final var origin = originOf(expression);
+        final var receiver = context.frame.scopedReceiverOrigin;
+        return origin != null && receiver != null && origin.token() == receiver.token();
+    }
+
+    private static boolean isReceiver(final Expr expression) {
+        return expression instanceof Expr.Variable variable
+                && (variable.name.type() == TokenType.THIS
+                        || variable.name.lexeme().equals("this"));
+    }
+
+    void bindParameter(final Token parameter, final String name) {
+        context.frame.flowState.putScopedOrigin(parameter,
+                new Origin(parameter, "parameter '" + name + "'"));
+    }
+
+    /// Registers the receiver of a `scoped` method. The origin is keyed by the synthetic `this`
+    /// token, so it is visible to the method body and invisible to any lambda that captures it.
+    Origin bindReceiver(final Token receiverToken, final String methodName) {
+        final var origin = new Origin(receiverToken, "receiver of '" + methodName + "'");
+        context.frame.flowState.putScopedOrigin(receiverToken, origin);
+        return origin;
+    }
+
+    void initializeLocal(final Token local, final Expr initializer,
+                         final BindingMutability mutability, final boolean global) {
+        final var origin = originOf(initializer);
+        if (origin == null) return;
+        if (global) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    local, "A scoped value cannot be stored in a global."));
+            return;
+        }
+        if (mutability.isReassignable()) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    local, "A scoped value can initialize only an immutable 'let' binding."));
+        }
+        context.frame.flowState.putScopedOrigin(local, origin);
+    }
+
+    void checkReturn(final Expr value, final Token where) {
+        if (value == null) return;
+        if (value instanceof Expr.Literal literal && literal.getType() instanceof NullDescriptor) return;
+        final var origin = originOf(value);
+        if (origin == null) {
+            if (context.frame.scopedReturnAllowed) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        where, "A 'scoped' result is receiver-tied and must be derived from 'this'."));
+            }
+            return;
+        }
+        if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                "A scoped value from " + origin.description()
+                        + " escapes through the return type. Only a receiver-tied 'scoped' result "
+                        + "may leave a scoped method."));
+    }
+
+    void checkArgument(final Expr argument, final boolean scopedParameter, final Token where) {
+        if (argument == null || scopedParameter) return;
+        final var origin = originOf(argument);
+        if (origin != null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                    "A scoped value from " + origin.description()
+                            + " cannot be passed to an unscoped parameter."));
+        }
+    }
+
+    void checkArguments(final Token where, final List<Expr> arguments,
+                        final FunctionDescriptor descriptor) {
+        checkArguments(where, arguments, descriptor, 0);
+    }
+
+    /// @param offset descriptor positions consumed by the receiver, so an extension method's
+    ///               first parameter is not compared with its first argument.
+    void checkArguments(final Token where, final List<Expr> arguments,
+                        final FunctionDescriptor descriptor, final int offset) {
+        if (descriptor == null) return;
+        for (int index = 0; index < arguments.size() && index + offset < descriptor.arity(); index++) {
+            final var parameterIndex = index + offset;
+            if (descriptor.parameters().get(parameterIndex) instanceof FunctionDescriptor function
+                    && function.scopedReceiver()
+                    && !(arguments.get(index) instanceof Expr.Lambda)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                        "A scoped receiver block must be written inline at the call site."));
+            }
+            checkArgument(arguments.get(index), descriptor.isScopedParameter(parameterIndex), where);
+        }
+    }
+
+    void rejectStore(final Expr value, final Token where, final String destination) {
+        final var origin = originOf(value);
+        if (origin != null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                    "A scoped value from " + origin.description()
+                            + " cannot be stored in " + destination + "."));
+        }
+    }
+
+    void rejectIndexing(final Expr value, final Token where) {
+        final var origin = originOf(value);
+        if (origin != null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                    "A scoped value from " + origin.description() + " cannot be indexed."));
+        }
+    }
+
+    void rejectIteration(final Expr iterable, final Token where) {
+        final var origin = originOf(iterable);
+        if (origin != null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                    "A scoped value from " + origin.description()
+                            + " cannot be iterated or ranged over."));
+        }
+    }
+
+    void checkMemberCall(final Expr.MemberCall call) {
+        final var receiverOrigin = originOf(call.receiver);
+        final var descriptor = resolvedDescriptor(call);
+        // An extension method carries its receiver as the first invocation parameter, so the
+        // scoped receiver flag lives there and the remaining flags shift by one.
+        final var extension = call.resolvedExtensionMethod() != null;
+        final var receiverScoped = descriptor != null && (extension
+                ? descriptor.isScopedParameter(0)
+                : descriptor.scopedReceiver());
+        if (context.frame.scopedBlockReceiver && isReceiver(call.receiver) && !receiverScoped) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+                    "Only 'scoped' members are callable on a scoped block receiver."));
+        }
+        if (receiverOrigin != null && isSealed(call.receiver)) {
+            if (!receiverScoped) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        call.name, "A scoped value can only be used through 'scoped' members; '"
+                                + call.name.lexeme() + "' is not scoped."));
+            } else if (call.resolvedSourceMethod() != null
+                    && call.resolvedSourceMethod().isMutating()
+                    && !isMutableView(call.receiver.getType())) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        call.name, "A mutating scoped method requires a sealed '&T' value."));
+            }
+        }
+        if (descriptor != null) {
+            checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
+            if (descriptor.scopedResult()) {
+                results.put(call, receiverOrigin != null
+                        ? receiverOrigin
+                        : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
+            }
+        }
+    }
+
+    void checkProperty(final Expr.Property property) {
+        if (context.frame.scopedBlockReceiver && isReceiver(property.receiver)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    property.name, "A scoped block receiver cannot read field or property '"
+                            + property.name.lexeme() + "'; only scoped members are callable."));
+        }
+        if (isSealed(property.receiver)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    property.name, "A scoped value cannot read field or property '"
+                            + property.name.lexeme() + "'."));
+        }
+    }
+
+    private static FunctionDescriptor resolvedDescriptor(final Expr.MemberCall call) {
+        if (call.resolvedDescriptor() != null) return call.resolvedDescriptor();
+        if (call.resolvedSourceMethod() != null) return call.resolvedSourceMethod().typeDescriptor();
+        if (call.resolvedContractMethod() != null) return call.resolvedContractMethod().typeDescriptor();
+        if (call.resolvedExtensionMethod() != null) return call.resolvedExtensionMethod().typeDescriptor();
+        return null;
+    }
+
+    private static boolean isMutableView(final TypeDescriptor type) {
+        var base = type;
+        if (base instanceof NullableDescriptor nullable) base = nullable.baseType();
+        return base instanceof ReferenceDescriptor;
+    }
+}

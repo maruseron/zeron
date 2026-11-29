@@ -46,12 +46,16 @@ record FlowPath(Token root, List<String> members) {
 final class FlowState {
     private final HashMap<FlowPath, FlowFact> facts = new HashMap<>();
     private final IdentityHashMap<Token, Integer> writeCounts = new IdentityHashMap<>();
+    /// Scoped origins keyed by the declaration token of the scoped binding. Keying by declaration
+    /// rather than by name keeps branch-local and shadowed bindings distinct through joins.
+    private final IdentityHashMap<Token, ScopedFlow.Origin> scopedOrigins = new IdentityHashMap<>();
     private boolean reachable = true;
 
     FlowState copy() {
         final var copy = new FlowState();
         copy.facts.putAll(facts);
         copy.writeCounts.putAll(writeCounts);
+        copy.scopedOrigins.putAll(scopedOrigins);
         copy.reachable = reachable;
         return copy;
     }
@@ -61,7 +65,21 @@ final class FlowState {
         facts.putAll(source.facts);
         writeCounts.clear();
         writeCounts.putAll(source.writeCounts);
+        scopedOrigins.clear();
+        scopedOrigins.putAll(source.scopedOrigins);
         reachable = source.reachable;
+    }
+
+    ScopedFlow.Origin scopedOrigin(final Token declaration) {
+        return scopedOrigins.get(declaration);
+    }
+
+    void putScopedOrigin(final Token declaration, final ScopedFlow.Origin origin) {
+        scopedOrigins.put(declaration, origin);
+    }
+
+    IdentityHashMap<Token, ScopedFlow.Origin> scopedOrigins() {
+        return scopedOrigins;
     }
 
     static FlowState unreachable() {
@@ -140,17 +158,31 @@ final class FlowState {
             final var rightCount = right.writeCount(name);
             joined.writeCounts.put(name, leftCount == rightCount ? leftCount : -1);
         }
+        // Only a binding that both branches still carry with the same origin survives the join.
+        // A branch-local scoped binding is out of scope afterwards, and a differing origin is
+        // reported by ScopedFlow at the branch site.
+        for (final var entry : left.scopedOrigins.entrySet()) {
+            final var rightOrigin = right.scopedOrigins.get(entry.getKey());
+            if (rightOrigin != null && rightOrigin.token() == entry.getValue().token()) {
+                joined.scopedOrigins.put(entry.getKey(), entry.getValue());
+            }
+        }
         return joined;
     }
 
     boolean sameAs(final FlowState other) {
         if (reachable != other.reachable || facts.size() != other.facts.size()
-                || writeCounts.size() != other.writeCounts.size()) return false;
+                || writeCounts.size() != other.writeCounts.size()
+                || scopedOrigins.size() != other.scopedOrigins.size()) return false;
         for (final var entry : facts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.facts.get(entry.getKey()))) return false;
         }
         for (final var entry : writeCounts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.writeCounts.get(entry.getKey()))) return false;
+        }
+        for (final var entry : scopedOrigins.entrySet()) {
+            final var otherOrigin = other.scopedOrigins.get(entry.getKey());
+            if (otherOrigin == null || otherOrigin.token() != entry.getValue().token()) return false;
         }
         return true;
     }

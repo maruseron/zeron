@@ -83,7 +83,7 @@ public class ConcurrentScope is Disposable {
     ///
     /// In fail-fast mode, close reports the first genuine task failure that no join observed. The
     /// report is a runtime safety net rather than a statically required effect.
-    public mut dispose(): Unit {
+    public scoped mut dispose(): Unit {
         ScopeSupport.dispose(this.runtime);
     }
 }

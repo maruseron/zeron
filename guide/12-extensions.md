@@ -108,6 +108,24 @@ This follows the convention from [packages, namespaces, and imports](11-packages
 of placing helper functions in a namespace named after the class or contract they support. Both
 the namespace functions and the extension methods can be imported using that shared name.
 
+## Scoped extension methods
+
+An extension method can be marked `scoped` to promise that it will not let its receiver escape.
+An extension has no `Self`, so a receiver-tied result is written out and must be derived from
+`this`:
+
+```zeron
+extension File {
+    public scoped fn checksum(): Long = this.checksum();
+    public scoped fn readerView(): scoped &Reader = this.reader;
+}
+```
+
+A sealed scoped value can call a `scoped` extension method on its type, but not an ordinary one.
+`scoped extension` is not a declaration form: the modifier belongs on each method. Scoped methods
+on generic extensions are deferred. See [references and mutation](08-references-and-mutation.md)
+for the scoped value rules.
+
 An extension is a good fit for an operation that naturally reads as something done to a value.
 When an operation needs to be available through a contract for every conforming class, declare it
 as a contract method instead; see [contracts and conformance](10-contracts-and-conformance.md).

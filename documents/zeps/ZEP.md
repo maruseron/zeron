@@ -180,10 +180,10 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0155](./ZEP-0155.md) | Binary Buffers and Encodings | Implemented | Shipped | 0.9.0 |
 | [ZEP-0156](./ZEP-0156.md) | Text Formatting and Regular Expressions | Implemented | Shipped | 0.9.0 |
 | [ZEP-0157](./ZEP-0157.md) | Collection Building APIs | Implemented | Shipped | 0.9.0 |
-| [ZEP-0158](./ZEP-0158.md) | Lambda Resource Handles with Scoped Receivers | Draft | Unscheduled | — |
+| [ZEP-0158](./ZEP-0158.md) | Lambda Resource Handles with Scoped Receivers | Accepted | Unscheduled | — |
 | [ZEP-0159](./ZEP-0159.md) | Generated Standard-Library Reference | Draft | Unscheduled | — |
-| [ZEP-0160](./ZEP-0160.md) | Scoped Values and Non-Escape Checking | Accepted | Unscheduled | — |
-| [ZEP-0161](./ZEP-0161.md) | Scoped Receiver Methods | Accepted | Unscheduled | — |
+| [ZEP-0160](./ZEP-0160.md) | Scoped Values and Non-Escape Checking | Implemented | Unscheduled | — |
+| [ZEP-0161](./ZEP-0161.md) | Scoped Receiver Methods | Implemented | Unscheduled | — |
 | [ZEP-0162](./ZEP-0162.md) | Scoped Generic Admissibility | Draft | Unscheduled | — |
 | [ZEP-0163](./ZEP-0163.md) | Mutable-Reference Admission for Inherited Generic Method Binders | Accepted | Unscheduled | — |
 | [ZEP-0164](./ZEP-0164.md) | Erased `Await` Carrier and Blocking Entry Handler | Implemented | Shipped | 0.9.0 |
@@ -207,7 +207,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0182](./ZEP-0182.md) | Hidden-Class Anonymous Constants | Draft | Unscheduled | — |
 | [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Draft | Unscheduled | — |
 | [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Implemented | Unscheduled | — |
-| [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Accepted | Unscheduled | — |
+| [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Implemented | Unscheduled | — |
 | [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Accepted | Unscheduled | — |
 | [ZEP-0187](./ZEP-0187.md) | Concrete Instance Dispatch to Static NestMate Methods | Draft | Unscheduled | — |
 

@@ -49,7 +49,7 @@ public class HttpClient is Disposable {
         return HttpResponse.from(response);
     }
 
-    public mut dispose(): Unit performs DisposeFailure {
+    public scoped mut dispose(): Unit performs DisposeFailure {
         httpClientDispose(this.clientHandle);
     }
 }

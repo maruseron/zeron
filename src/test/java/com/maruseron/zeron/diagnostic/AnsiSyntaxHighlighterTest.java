@@ -274,6 +274,20 @@ public class AnsiSyntaxHighlighterTest {
         assertFalse(highlighted.contains(AnsiColor.apply("string", "35")));
     }
 
+    @Test
+    public void highlightsScopedMarkersInModifierAndTypePositions() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                class File {
+                    public scoped fn size(): Long = 1L;
+                    public scoped mut fn advance(): Unit = ();
+                }
+                fn take(body: (scoped &File).() -> Long): scoped File = null;
+                let scoped = 1;
+                """);
+
+        assertEquals(4, occurrences(highlighted, AnsiColor.apply("scoped", "35")));
+    }
+
     private static int occurrences(final String source, final String value) {
         var count = 0;
         var index = source.indexOf(value);

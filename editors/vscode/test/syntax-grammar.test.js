@@ -14,8 +14,21 @@ const dataClassPattern = grammar.repository.declarations.patterns
   .find(pattern => pattern.match.includes('(data)') && pattern.match.includes('(class)'));
 const dataClassInitializerPattern = grammar.repository.declarations.patterns
   .find(pattern => pattern.match.includes('(performs)'));
+const scopedPattern = grammar.repository['contextual-keywords'].patterns
+  .find(pattern => (pattern.match || '').includes('(scoped)'));
 const characterPattern = grammar.repository.characters;
 const stringPattern = grammar.repository.strings;
+
+test('highlights scoped markers in modifier and type positions', () => {
+  assert.ok(scopedPattern);
+  const matcher = new RegExp(scopedPattern.match);
+
+  assert.ok(matcher.test('public scoped fn size(): Long'));
+  assert.ok(matcher.test('public scoped mut fn advance(): Unit'));
+  assert.ok(matcher.test('fn take(body: (scoped &File).() -> Long)'));
+  assert.ok(matcher.test('fn view(): scoped Self'));
+  assert.ok(!matcher.test('let scoped = 1'));
+});
 
 test('highlights character literals before double-quoted strings', () => {
   assert.ok(characterPattern);

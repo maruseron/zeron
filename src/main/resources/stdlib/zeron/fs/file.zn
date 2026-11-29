@@ -1,0 +1,47 @@
+package zeron.fs;
+
+import zeron.io.IoFailure;
+import zeron.io.Reader;
+import zeron.io.openReader;
+import zeron.io.text.TextReader;
+import zeron.resource.Disposable;
+import zeron.resource.DisposeFailure;
+
+/// An open file handle.
+///
+/// A handle is obtained from a block entry point such as `File.read(path) { file -> ... }`. Inside
+/// the block the handle is sealed: only its `scoped` members are callable, and the handle is
+/// disposed when the block ends. A sealed handle cannot be stored, captured, or returned, so the
+/// open file cannot outlive the block that opened it.
+public class File is Disposable {
+    readerValue: &Reader;
+    textValue: &TextReader;
+
+    private constructor new;
+
+    /// Wraps an already-open reader. The handle owns the reader and disposes it.
+    /// Prefer `File.read`, which opens and closes the file around a block.
+    public constructor from(reader: &Reader) = File.new(reader, TextReader.fromReader(reader));
+
+    /// Opens `path` for reading and runs `body` with a sealed handle.
+    ///
+    /// Raises `IoFailure` when the file cannot be opened, and `DisposeFailure` when the handle
+    /// cannot be released after the block finishes.
+    public static fn read<T>(path: Path, body: (scoped &File).() -> T performs IoFailure): T
+            performs IoFailure, DisposeFailure {
+        using (let file: &File = File.from(openReader(path))) {
+            return file.body();
+        }
+    }
+
+    /// Returns the handle's byte reader as a receiver-tied view.
+    public scoped fn bytes(): scoped &Reader = this.readerValue;
+
+    /// Returns the handle's text reader as a receiver-tied view.
+    public scoped fn text(): scoped &TextReader = this.textValue;
+
+    /// Reads the rest of the file as UTF-8 text.
+    public scoped mut fn readAll(): String performs IoFailure = this.textValue.readAll();
+
+    public scoped mut dispose(): Unit performs DisposeFailure = this.readerValue.dispose();
+}

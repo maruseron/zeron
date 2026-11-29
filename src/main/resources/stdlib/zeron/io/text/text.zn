@@ -24,12 +24,12 @@ public class TextWriter is Disposable {
 
     public constructor fromWriter(writer: &Writer) = TextWriter.new(writer);
 
-    public mut write(value: String): Unit performs IoFailure {
+    public scoped mut write(value: String): Unit performs IoFailure {
         let bytes = stringGetBytes(value, StandardCharsets.UTF_8);
         this.writer.write(bytes, 0, bytes.length);
     }
 
-    public mut flush(): Unit performs IoFailure {
+    public scoped mut flush(): Unit performs IoFailure {
         this.writer.flush();
     }
 
@@ -43,7 +43,11 @@ public class TextReader is Disposable {
 
     public constructor fromReader(reader: &Reader) = TextReader.new(reader);
 
-    public mut readAll(): String performs IoFailure {
+    /// Returns the underlying character reader. The result is receiver-tied: a view handed out by
+    /// a handle cannot outlive the handle that owns it.
+    public scoped fn source(): scoped &Reader = this.reader;
+
+    public scoped mut readAll(): String performs IoFailure {
         let mut buffer: &ByteArray = allocateByteArray(4096);
         let output = ByteArrayOutputStream.new();
         let mut complete = false;

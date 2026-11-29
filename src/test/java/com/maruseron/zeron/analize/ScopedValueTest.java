@@ -371,6 +371,39 @@ public final class ScopedValueTest {
                     return open(file, work);
                 }
                 """, "must be written inline at the call site");
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                    public scoped fn size(): Long = 1L;
+                }
+                fn open<T>(file: &File, body: (scoped &File).() -> T): T = file.body();
+                fn nested(file: &File): (() -> Long) = open(file) { () -> this.size() };
+                """, "cannot be captured by a nested lambda");
+    }
+
+    @Test
+    public void publishesReceiverMemberValuesAsScopedViews() {
+        assertNoResolutionErrors("""
+                class View {
+                    public constructor new;
+                }
+                class Holder {
+                    view: &View;
+                    public constructor from(view: &View) = Holder.new(view);
+                    public scoped fn peek(): scoped &View = this.view;
+                }
+                """);
+        assertResolutionErrorContaining("""
+                class View {
+                    public constructor new;
+                }
+                fn makeView(): &View = View.new();
+                class Holder {
+                    view: &View;
+                    public constructor from(view: &View) = Holder.new(view);
+                    public scoped fn fresh(): scoped &View = makeView();
+                }
+                """, "must be derived from 'this'");
     }
 
     @Test

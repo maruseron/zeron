@@ -332,6 +332,18 @@ final class ExpressionFlowResolver {
         return new java.math.BigInteger(digits, literal.info().radix());
     }
 
+    /// A block receiver exists only for the duration of its block. A nested lambda that reaches it
+    /// as `this` would outlive it, so the reference is reported instead of resolving silently.
+    private static boolean capturesScopedBlockReceiver(
+            final ResolutionContext context,
+            final FunctionResolutionFrame.ReceiverScope receiverScope) {
+        final var blockToken = context.frame.scopedBlockReceiverToken;
+        if (blockToken == null || receiverScope.token() != blockToken) return false;
+        final var ownReceiver = context.frame.callableReceivers.isEmpty()
+                ? null : context.frame.callableReceivers.getLast();
+        return ownReceiver != blockToken;
+    }
+
     private static FunctionResolutionFrame.ReceiverScope enclosingReceiverScope(
             final ResolutionContext context, final Token qualifiedThis) {
         final var receiverTypeName = qualifiedThis.lexeme().substring(
@@ -1124,6 +1136,12 @@ final class ExpressionFlowResolver {
                             ? context.frame.receiverScopes.peek()
                             : enclosingReceiverScope(context, variable.name);
                     if (receiverScope != null) {
+                        if (capturesScopedBlockReceiver(context, receiverScope)) {
+                            Zeron.resolutionError(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_MEMBER_ACCESS, variable.name,
+                                    "A scoped block receiver cannot be captured by a nested lambda. "
+                                            + "Pass it as a 'scoped' parameter instead."));
+                        }
                         variable.setResolvedSymbolToken(receiverScope.token());
                         variable.setType(receiverScope.type());
                         context.recordReference(variable.name, receiverScope.token(), receiverScope.type());

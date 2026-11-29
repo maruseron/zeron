@@ -51,6 +51,12 @@ final class FunctionResolutionFrame {
     /// True inside a lambda whose receiver is a scoped block receiver; only scoped members are
     /// callable through that receiver, unlike a scoped method body where `this` is the owner.
     boolean scopedBlockReceiver;
+    /// The scoped block receiver token of the innermost enclosing block lambda. Nested lambdas
+    /// inherit it so a captured receiver can be reported instead of silently resolved.
+    Token scopedBlockReceiverToken;
+    /// One entry per callable being resolved: the receiver token that callable declared itself, or
+    /// null when it declared none. Only a lambda's own receiver may be reached as `this`.
+    final List<Token> callableReceivers = new java.util.ArrayList<>();
     final Deque<ReceiverScope> receiverScopes = new ArrayDeque<>();
     int nextReceiverScopeId;
     List<Stmt.Field> initializerVisibleFields;

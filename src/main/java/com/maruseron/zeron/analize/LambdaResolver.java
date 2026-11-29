@@ -292,6 +292,7 @@ final class LambdaResolver {
         context.scopedFlow.enterLambda(lambda.arrow);
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.callableReceivers.add(null);
         context.frame.loopDepth = 0;
         context.frame.flowState = new FlowState();
         context.frame.unsafeDepth = 0;
@@ -329,6 +330,7 @@ final class LambdaResolver {
         } finally {
             endScope(context);
             context.scopedFlow.exitLambda();
+            context.frame.callableReceivers.removeLast();
             context.frame.loopDepth = enclosingLoopDepth;
             context.frame.flowState = enclosingFlow;
             context.frame.unsafeDepth = enclosingUnsafeDepth;
@@ -698,14 +700,18 @@ final class LambdaResolver {
         // A lambda body is its own callable: the enclosing receiver is neither its `this` nor its
         // receiver-tied result.
         final var enclosingScopedBlockReceiver = context.frame.scopedBlockReceiver;
+        final var enclosingScopedBlockReceiverToken = context.frame.scopedBlockReceiverToken;
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
         context.frame.scopedBlockReceiver = false;
+        // A nested lambda inherits the enclosing block receiver token but declares no receiver of
+        // its own, which is exactly the capture the resolver reports.
+        var receiverToken = (Token) null;
+        context.frame.callableReceivers.add(null);
         context.frame.loopDepth = 0;
         context.frame.flowState = new FlowState();
         context.frame.unsafeDepth = 0;
         beginScope(context);
-        Token receiverToken = null;
         try {
             if (expectedType.receiverType() != null) {
                 receiverToken = new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER,
@@ -721,7 +727,10 @@ final class LambdaResolver {
                     context.frame.scopedReceiverOrigin =
                             context.scopedFlow.bindReceiver(receiverToken, "scoped block");
                     context.frame.scopedBlockReceiver = true;
+                    context.frame.scopedBlockReceiverToken = receiverToken;
                 }
+                context.frame.callableReceivers.set(
+                        context.frame.callableReceivers.size() - 1, receiverToken);
             }
             for (int i = 0; i < lambdaParameters.size(); i++) {
                 final var parameter = lambdaParameters.get(i);
@@ -802,12 +811,14 @@ final class LambdaResolver {
             if (receiverToken != null) context.frame.receiverScopes.pop();
             endScope(context);
             context.scopedFlow.exitLambda();
+            context.frame.callableReceivers.removeLast();
             context.frame.loopDepth = enclosingLoopDepth;
             context.frame.flowState = enclosingFlow;
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
             context.frame.scopedBlockReceiver = enclosingScopedBlockReceiver;
+            context.frame.scopedBlockReceiverToken = enclosingScopedBlockReceiverToken;
             context.exitInferableReifiedScope(false, lambdaTypeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }

@@ -36,9 +36,9 @@ public final class Level3ContinuationTest {
                 class FailingResource is Disposable {
                     state: &Array<Int>;
                     public constructor new;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         this.state[0] = this.state[0] + 1;
-                        perform DisposeFailure.new("cleanup");
+                        perform DisposeFailure.new("cleanup", null, []);
                     }
                 }
 
@@ -184,12 +184,12 @@ public final class Level3ContinuationTest {
                 public effect Ask<T> responds T {}
                 public class Waits is Disposable {
                     public constructor new;
-                    public mut dispose(): Unit performs DisposeFailure, Await {
+                    public scoped mut dispose(): Unit performs DisposeFailure, Await {
                     }
                 }
                 public class Captures is Disposable {
                     public constructor new;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         handle (perform Ask<Int>()) with {
                             case Ask<Int>, k -> {
                                 let resumed = k.resume(1);

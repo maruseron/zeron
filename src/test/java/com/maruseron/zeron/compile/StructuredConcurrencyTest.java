@@ -129,7 +129,7 @@ public final class StructuredConcurrencyTest {
                 public effect Boom {}
                 class Cleanup is Disposable {
                     state: &Array<Int>;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         this.state[0] = this.state[0] + 1;
                     }
                 }
@@ -174,8 +174,8 @@ public final class StructuredConcurrencyTest {
                     };
                 }
                 class FailingCleanup is Disposable {
-                    public mut dispose(): Unit performs DisposeFailure {
-                        perform DisposeFailure.new("cleanup");
+                    public scoped mut dispose(): Unit performs DisposeFailure {
+                        perform DisposeFailure.new("cleanup", null, []);
                     }
                 }
                 fn failingCleanupTask(): Int performs Boom, DisposeFailure {

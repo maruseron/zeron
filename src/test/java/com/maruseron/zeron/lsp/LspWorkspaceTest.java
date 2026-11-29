@@ -71,6 +71,43 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void hoverShowsScopedMethodModifiersAndScopedReceivers() throws Exception {
+        final var source = """
+                public contract Resource {
+                    scoped mut dispose(): Unit;
+                }
+
+                public class Handle is Resource {
+                    private constructor new;
+
+                    public scoped mut fn dispose(): Unit {
+                        this.close();
+                    }
+
+                    private mut close(): Unit { }
+                }
+
+                fn run(body: (scoped &Handle).() -> Unit): Unit = ();
+                """;
+        final var project = project(source);
+        final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+
+        final var methodHover = hoverAt(snapshot, project.entry(), source,
+                "scoped mut fn dispose", "scoped mut fn ".length());
+        assertTrue("Unexpected method hover: " + methodHover,
+                methodHover.contains("scoped fn dispose()"));
+
+        final var receiverHover = hoverAt(snapshot, project.entry(), source, "this.close()", 1);
+        assertTrue("Unexpected receiver hover: " + receiverHover,
+                receiverHover.contains("value this: scoped &Handle"));
+
+        final var parameterHover = hoverAt(snapshot, project.entry(), source,
+                "body: (scoped &Handle)", 1);
+        assertTrue("Unexpected parameter hover: " + parameterHover,
+                parameterHover.contains("(scoped &Handle).() -> Unit"));
+    }
+
+    @Test
     public void builtinTypeHoverShowsActivePrimitiveEvidence() throws Exception {
         final var source = """
                 fn inspect(value: Int): Int = value;

@@ -31,11 +31,11 @@ public final class UsingResourceTest {
                     id: Int;
                     fail: Boolean;
                     public readId(): Int = this.id;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         this.state[this.state[0] + 1] = this.id;
                         this.state[0] = this.state[0] + 1;
                         if (this.fail) {
-                            perform DisposeFailure.new(this.id);
+                            perform DisposeFailure.new(this.id, null, []);
                         }
                     }
                 }

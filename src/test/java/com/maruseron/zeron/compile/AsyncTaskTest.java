@@ -324,7 +324,7 @@ public final class AsyncTaskTest {
                 import zeron.resource.DisposeFailure;
                 class Cleanup is Disposable {
                     state: &Array<Int>;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         this.state[0] = this.state[0] + 1;
                     }
                 }

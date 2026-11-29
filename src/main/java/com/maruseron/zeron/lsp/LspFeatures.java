@@ -752,6 +752,8 @@ final class LspFeatures {
                 ? null : javaExternalFunctionDetail(snapshot, symbol.token());
         if (symbol == null && type == null && callSiteType == null && javaDetails.isEmpty()
                 && javaFunctionDetail == null) return null;
+        final var scopedReceiver = target != null && target.type() == TokenType.THIS
+                && Boolean.TRUE.equals(scopedReceiverFor(symbols.unitFor(path), target));
         final var symbolModel = symbol != null && symbol.detail().startsWith("model ");
         final var modelDetail = symbolModel ? symbol.detail()
                 : type == null ? null : symbols.modelDetail(type);
@@ -803,9 +805,14 @@ final class LspFeatures {
             if (details.stream().noneMatch(detail -> detail.contains(formatted))) {
                 details.add(isDeclaration
                         ? "value " + token.lexeme() + ": " + formatted
-                        : "type: " + formatted);
+                        : "type: " + (scopedReceiver ? "scoped " : "") + formatted);
             }
             details.addAll(typeParameterDetails(type));
+        }
+        if (scopedReceiver) {
+            details.replaceAll(detail -> detail.startsWith("value this: ")
+                    ? "value this: scoped " + detail.substring("value this: ".length())
+                    : detail);
         }
         details.replaceAll(detail -> formatHoverText(
                 formatWitnessMethodName(detail, target, token), resolution));
@@ -912,6 +919,37 @@ final class LspFeatures {
         contents.setValue(contents.getValue() + "\n\n[Go to definition]("
                 + location.getUri() + "#L" + line + ")");
         return hover;
+    }
+
+    /// A scoped receiver is not part of the receiver's type, so the declaration that bound the
+    /// synthetic `this` token is the only place to recover the marker for a hover.
+    private static Boolean scopedReceiverFor(final CompilationUnit unit, final Token target) {
+        if (unit == null || target == null) return null;
+        for (final var declaration : unit.declarations()) {
+            switch (declaration) {
+                case Stmt.ClassDecl clazz -> {
+                    for (final var method : clazz.methods()) {
+                        if (method.name().span().equals(target.span())) {
+                            return method.typeDescriptor().scopedReceiver();
+                        }
+                    }
+                }
+                case Stmt.ContractDecl contract -> {
+                    for (final var method : contract.methods()) {
+                        if (method.name().span().equals(target.span())) {
+                            return method.typeDescriptor().scopedReceiver();
+                        }
+                    }
+                }
+                case Stmt.ExtensionMethod extension -> {
+                    if (extension.name().span().equals(target.span())) {
+                        return extension.typeDescriptor().scopedReceiver();
+                    }
+                }
+                default -> { }
+            }
+        }
+        return null;
     }
 
     private static String formatHoverType(final TypeDescriptor type,
@@ -3392,15 +3430,20 @@ final class LspFeatures {
                 final var parameterName = index < names.size() ? names.get(index) : null;
                 parameters.add((parameterName == null || parameterName.isBlank()
                         ? "" : parameterName + ": ")
+                        + (descriptor.isScopedParameter(index) ? "scoped " : "")
                         + TypeFormatter.format(descriptor.parameters().get(index)));
             }
             final var receiver = descriptor.receiverType() == null ? ""
                     : TypeFormatter.format(descriptor.receiverType()) + ".";
             final var parameterList = String.join(", ", parameters);
-            final var signature = unqualifyTypeNames("fn " + receiver + name
+            // `scoped` on a method scopes its receiver, so it reads as a modifier before `fn` for
+            // both class methods and extensions (ZEP-0185 rejects `scoped extension`).
+            final var signature = unqualifyTypeNames(
+                    (descriptor.scopedReceiver() ? "scoped " : "") + "fn " + receiver + name
                     + formatTypeParameters(descriptor.typeParameters())
                     + "(" + parameterList + ")"
-                    + " -> " + TypeFormatter.format(descriptor.returnType()) + performs);
+                    + " -> " + (descriptor.scopedResult() ? "scoped " : "")
+                    + TypeFormatter.format(descriptor.returnType()) + performs);
             return signature.length() <= SIGNATURE_HOVER_LINE_LIMIT
                     ? signature : wrapDelimited(signature, signature.indexOf('('));
         }

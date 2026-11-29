@@ -7,9 +7,6 @@ import zeron.control.Functor;
 import zeron.control.Applicative;
 import zeron.control.Monad;
 
-// fn applyResultFunction<A admits mutable, B admits mutable>(
-//     transform: (A) -> B, value: A): B = transform(value);
-
 /// The outcome of an operation that can fail.
 ///
 /// - `Ok` holds a successful value of type `T`.

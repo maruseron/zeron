@@ -78,8 +78,26 @@ public final class AnsiSyntaxHighlighter {
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
             case "delegating" -> followsDelegatingDeclaration(tokens, index);
+            case "scoped" -> followsScopedMarker(tokens, index);
             default -> false;
         };
+    }
+
+    /// `scoped` is a soft keyword: a method modifier (`scoped fn`, `scoped mut fn`), a parameter or
+    /// receiver marker in a function type (`(scoped &File) -> T`, `(scoped &File).() -> T`), or a
+    /// scoped result (`scoped Self`). A binding or call that happens to be named `scoped` is not.
+    private static boolean followsScopedMarker(final List<Token> tokens, final int index) {
+        final var next = nextSignificantIndex(tokens, index);
+        if (next < 0) return false;
+        return switch (tokens.get(next).type()) {
+            case FN, MUT, AMPERSAND -> true;
+            case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme());
+            default -> false;
+        };
+    }
+
+    private static boolean describeScopedTypeName(final String lexeme) {
+        return !lexeme.isEmpty() && Character.isUpperCase(lexeme.charAt(0));
     }
 
     private static boolean followsDelegatingDeclaration(final List<Token> tokens, final int index) {

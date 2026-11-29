@@ -259,6 +259,14 @@
     "contextual-keywords": {
       "patterns": [
         {
+          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|Self|[A-Z][A-Za-z0-9_]*))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.scoped.zeron"
+            }
+          }
+        },
+        {
           "match": "\\b(responds)\\b(?=\\s+[^{};\\n=]*?(?:\\{|deriving\\b))",
           "captures": {
             "1": {

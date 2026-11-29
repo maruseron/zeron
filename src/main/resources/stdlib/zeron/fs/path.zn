@@ -1,6 +1,6 @@
 package zeron.fs;
 
-import java.io.File;
+import java.io.File as JavaFile;
 import java.nio.file.Files;
 import java.nio.file.Path as JavaPath;
 
@@ -19,7 +19,7 @@ public class Path is Eq<Path>, Display {
 
     public constructor from(value: String) = Path.new(value);
 
-    private toJavaPath(): &JavaPath = File.new(this.value).toPath();
+    private toJavaPath(): &JavaPath = JavaFile.new(this.value).toPath();
 
     public toString(): String = this.value;
 
@@ -50,11 +50,11 @@ public class Path is Eq<Path>, Display {
         return Option.Some(Path.from(parent.toString()));
     }
 
-    public exists(): Boolean = File.new(this.value).exists();
+    public exists(): Boolean = JavaFile.new(this.value).exists();
 
-    public isFile(): Boolean = File.new(this.value).isFile();
+    public isFile(): Boolean = JavaFile.new(this.value).isFile();
 
-    public isDirectory(): Boolean = File.new(this.value).isDirectory();
+    public isDirectory(): Boolean = JavaFile.new(this.value).isDirectory();
 
     /// Returns this directory's immediate children, in no specified order.
     ///

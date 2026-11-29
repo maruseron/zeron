@@ -48,7 +48,9 @@ public final class TypeFormatter {
                             + (function.raisedEffects().isEmpty() ? ""
                                     : " performs " + formatEffectSet(function.raisedEffects()));
             case FunctionDescriptor function -> (function.receiverType() == null ? ""
-                    : format(function.receiverType()) + ".")
+                    : (function.scopedReceiver()
+                            ? "(scoped " + format(function.receiverType()) + ")."
+                            : format(function.receiverType()) + "."))
                     + (function.explicitTypeParameters().isEmpty() ? "" :
                     function.explicitTypeParameters().stream()
                             .map(parameter -> (parameter.isReified() ? "reified " : "")
@@ -64,13 +66,16 @@ public final class TypeFormatter {
 
     private static String formatParameters(final FunctionDescriptor function) {
         if (function.receiverType() == null && function.typeParameters().isEmpty()
-                && function.parameters().size() == 1
+                && function.parameters().size() == 1 && !function.isScopedParameter(0)
                 && canUseUnaryShorthand(function.parameters().getFirst())) {
             return format(function.parameters().getFirst()) + " -> ";
         }
-        return function.parameters().stream()
-                .map(TypeFormatter::format)
-                .collect(Collectors.joining(", ", "(", ") -> "));
+        final var parameters = new java.util.ArrayList<String>();
+        for (var index = 0; index < function.parameters().size(); index++) {
+            parameters.add((function.isScopedParameter(index) ? "scoped " : "")
+                    + format(function.parameters().get(index)));
+        }
+        return parameters.stream().collect(Collectors.joining(", ", "(", ") -> "));
     }
 
     private static boolean canUseUnaryShorthand(final TypeDescriptor parameter) {

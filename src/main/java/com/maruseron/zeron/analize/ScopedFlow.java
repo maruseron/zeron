@@ -201,6 +201,18 @@ final class ScopedFlow {
         return origin != null && receiver != null && origin.token() == receiver.token();
     }
 
+    /// Whether the expression is a member value reached only through `this`, such as `this.reader`
+    /// or `this.header.reader`.
+    private static boolean isReceiverMemberRead(final Expr expression) {
+        return switch (expression) {
+            case Expr.Property property -> isReceiver(property.receiver)
+                    || isReceiverMemberRead(property.receiver);
+            case Expr.Grouping grouping -> isReceiverMemberRead(grouping.expression);
+            case Expr.Cast cast -> isReceiverMemberRead(cast.value);
+            default -> false;
+        };
+    }
+
     private static boolean isReceiver(final Expr expression) {
         return expression instanceof Expr.Variable variable
                 && (variable.name.type() == TokenType.THIS
@@ -241,6 +253,10 @@ final class ScopedFlow {
         if (value instanceof Expr.Literal literal && literal.getType() instanceof NullDescriptor) return;
         final var origin = originOf(value);
         if (origin == null) {
+            // A member value read through `this` is not itself sealed (a disposal body must still
+            // be able to call host methods on it), but it is owned by the receiver, so publishing
+            // it as a receiver-tied result is exactly the view the author asked for.
+            if (context.frame.scopedReturnAllowed && isReceiverMemberRead(value)) return;
             if (context.frame.scopedReturnAllowed) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
                         where, "A 'scoped' result is receiver-tied and must be derived from 'this'."));

@@ -24,6 +24,7 @@ public final class FileSystemTextIoTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-fs-");
         final var unit = parse("Main.zn", """
                 package %s;
+                import zeron.fs.File;
                 import zeron.fs.Path;
                 import zeron.io.IoFailure;
                 import zeron.io.Reader;
@@ -123,6 +124,8 @@ public final class FileSystemTextIoTest {
                         writer.write("café");
                     }
                 }
+                public fn readScoped(value: String): String performs IoFailure, DisposeFailure =
+                    File.read(Path.from(value)) { readAll() };
                 public fn readOrMissing(value: String): String =
                     handle (readText(Path.from(value))) with {
                         case IoFailure.cause(_) -> "missing";
@@ -188,6 +191,8 @@ public final class FileSystemTextIoTest {
                 assertEquals(content, Files.readString(textFile));
                 assertEquals(content, main.getMethod("read", String.class).invoke(null, textFile.toString()));
                 assertEquals(content, main.getMethod("strictReadOrInvalid", String.class)
+                        .invoke(null, textFile.toString()));
+                assertEquals(content, main.getMethod("readScoped", String.class)
                         .invoke(null, textFile.toString()));
                 final var bytesFile = nested.resolve("bytes.bin");
                 final byte[] payload = {(byte) 0x00, (byte) 0x80, (byte) 0xFF};

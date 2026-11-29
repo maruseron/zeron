@@ -39,7 +39,7 @@ public final class GeneratorTest {
                 class Tracker is Disposable {
                     state: &Array<Int>;
                     public constructor new;
-                    public mut dispose(): Unit performs DisposeFailure {
+                    public scoped mut dispose(): Unit performs DisposeFailure {
                         this.state[0] = this.state[0] + 1;
                     }
                 }
@@ -211,7 +211,7 @@ public final class GeneratorTest {
                         }
                     };
                     for (let value in generator<Int>(body)) {
-                        perform DisposeFailure.new("boom");
+                        perform DisposeFailure.new("boom", null, []);
                     }
                     return -1;
                 }

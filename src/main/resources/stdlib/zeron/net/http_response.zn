@@ -30,9 +30,9 @@ public class HttpResponse is Disposable {
         get = this.versionValue;
     }
 
-    public property body: &Reader {
-        get = this.bodyValue;
-    }
+    /// Returns the response body reader. The result is receiver-tied: the body belongs to the
+    /// response and cannot outlive it, so only `scoped` members are callable through the view.
+    public scoped fn body(): scoped &Reader = this.bodyValue;
 
     public constructor from(response: Any?) performs HttpFailure {
         if (not httpIsResponseHandle(response)) {
@@ -52,6 +52,6 @@ public class HttpResponse is Disposable {
     }
 
     public scoped mut dispose(): Unit performs DisposeFailure {
-        this.body.dispose();
+        this.body().dispose();
     }
 }

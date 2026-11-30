@@ -2079,7 +2079,30 @@ final class ExpressionFlowResolver {
                             + " does not match the inferred result type "
                             + TypeFormatter.format(type) + "."));
         }
+        if (doExpression.comprehensionShape() && isConcreteStream(doExpression, type)) {
+            Zeron.warning(doExpression.keyword, DiagnosticCatalog.DO_OVER_STREAM,
+                    "A 'do' block over 'Stream' is a collection comprehension; use a "
+                            + "for-expression with 'yield'. Use 'do' when sequencing an 'Option', "
+                            + "a 'Result', or a type parameter bounded by 'Monad'.");
+        }
         return type;
+    }
+
+    private static boolean isConcreteStream(final Expr.Do doExpression, final TypeDescriptor type) {
+        final var declared = doExpression.constructorType();
+        if (declared != null) return simpleTypeName(declared.name()).equals("Stream");
+        final var uncovered = type instanceof NullableDescriptor nullable ? nullable.baseType() : type;
+        return switch (uncovered) {
+            case GenericDescriptor generic -> generic.baseType().qualifiedName().simpleName()
+                    .equals("Stream");
+            case NominalDescriptor nominal -> nominal.name().equals("Stream");
+            default -> false;
+        };
+    }
+
+    private static String simpleTypeName(final String name) {
+        final var separator = name.lastIndexOf('.');
+        return separator < 0 ? name : name.substring(separator + 1);
     }
 
     static TypeDescriptor resolveEmptyArrayLiteral(final ResolutionContext context,

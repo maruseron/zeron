@@ -337,3 +337,7 @@
 - `Contract name conflicts with generated program class: {name}`
 - `Class name conflicts with generated program class: {name}`
 - `Top-level value initialization cycle: {path}.`
+
+## Warnings
+
+- `A 'do' block over 'Stream' is a collection comprehension; use a for-expression with 'yield'. Use 'do' when sequencing an 'Option', a 'Result', or a type parameter bounded by 'Monad'.`

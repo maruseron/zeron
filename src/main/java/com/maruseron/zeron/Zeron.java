@@ -1000,7 +1000,7 @@ public class Zeron {
 
     /// Starts a fresh warning collection without disturbing error state, used by repeated
     /// language-server analyses that parse several files before resolving them.
-    static void clearWarnings() {
+    public static void clearWarnings() {
         warnings.clear();
         warningKeys.clear();
         hadWarning = false;

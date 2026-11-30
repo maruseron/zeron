@@ -56,6 +56,79 @@ final class TypeUnifier {
         unify(pattern, actual, substitutions, where, rows, true, projector, true);
     }
 
+    /// Binds a contract method's receiver against the call's receiver.
+    ///
+    /// A read-only binder that the receiver fixes positionally accepts the receiver's top-level
+    /// mutable reference unchanged: `F<&Point>` solves `A` as `&Point`, not `Point`. The receiver
+    /// is the only position that gets this admission; arguments and explicit type arguments keep
+    /// the ordinary admissibility rule.
+    static java.util.Set<TypeParameterDescriptor> unifyReceiver(
+            final TypeDescriptor pattern,
+            TypeDescriptor actual,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final Token where,
+            final RowInference rows,
+            final TypeProjector projector) {
+        final var admitted = new LinkedHashSet<TypeParameterDescriptor>();
+        bindReceiverMutableReferences(pattern, actual, substitutions, where, admitted);
+        unify(pattern, actual, substitutions, where, rows, true, projector, false);
+        return admitted;
+    }
+
+    private static void bindReceiverMutableReferences(
+            final TypeDescriptor pattern,
+            final TypeDescriptor actual,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final Token where,
+            final java.util.Set<TypeParameterDescriptor> admitted) {
+        switch (pattern) {
+            case TypeParameterDescriptor parameter -> {
+                if (parameter.admitsMutableArguments() || parameter.admitsNullableArguments()
+                        || parameter.isEffectKind() || parameter.isEffectRowKind()) return;
+                // A nullable receiver keeps the ordinary rule; only a top-level `&T` is admitted.
+                if (actual instanceof ReferenceDescriptor && !actual.isNullable()
+                        && substitutions.putIfAbsent(parameter, actual) == null) {
+                    admitted.add(parameter);
+                }
+            }
+            case NullableDescriptor nullable -> bindReceiverMutableReferences(
+                    nullable.baseType(), actual, substitutions, where, admitted);
+            case ReferenceDescriptor reference -> bindReceiverMutableReferences(
+                    reference.baseType(), actual, substitutions, where, admitted);
+            case AppliedConstructorDescriptor applied -> {
+                if (!(actual instanceof AppliedConstructorDescriptor actualApplied)
+                        || !applied.constructor().equals(actualApplied.constructor())) {
+                    return;
+                }
+                bindReceiverMutableReferences(applied.argument(), actualApplied.argument(),
+                        substitutions, where, admitted);
+            }
+            case GenericDescriptor generic -> {
+                if (!(actual instanceof GenericDescriptor actualGeneric)
+                        || !generic.baseType().equals(actualGeneric.baseType())
+                        || generic.typeParameters().size() != actualGeneric.typeParameters().size()) {
+                    return;
+                }
+                for (int index = 0; index < generic.typeParameters().size(); index++) {
+                    bindReceiverMutableReferences(generic.typeParameters().get(index),
+                            actualGeneric.typeParameters().get(index), substitutions, where, admitted);
+                }
+            }
+            case TypeConstructorDescriptor constructor -> {
+                if (!(actual instanceof TypeConstructorDescriptor actualConstructor)
+                        || !constructor.baseType().equals(actualConstructor.baseType())
+                        || constructor.arguments().size() != actualConstructor.arguments().size()) {
+                    return;
+                }
+                for (int index = 0; index < constructor.arguments().size(); index++) {
+                    bindReceiverMutableReferences(constructor.arguments().get(index),
+                            actualConstructor.arguments().get(index), substitutions, where, admitted);
+                }
+            }
+            default -> {}
+        }
+    }
+
     /// Binds the row variables of `patternEffects` from `actualEffects`.
     ///
     /// A pattern without a row variable contributes no constraint: a pure function value satisfies

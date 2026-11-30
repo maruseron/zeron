@@ -55,6 +55,54 @@ public final class ClassContractTest {
     }
 
     @Test
+    public void acceptsCovariantReturnOnARedeclaredContractMethod() {
+        final var base = Parser.of(Scanner.from("""
+                package test.contracts;
+                public contract Source<T> {
+                    value(): T?;
+                }
+                """).scanTokens()).parseCompilationUnit("test/contracts/Source.zn");
+        final var refined = Parser.of(Scanner.from("""
+                package test.contracts;
+                public contract StrictSource<T> requires Source<T> {
+                    value(): T;
+                }
+                """).scanTokens()).parseCompilationUnit("test/contracts/StrictSource.zn");
+
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(base, refined), "test.contracts.Test", "test.contracts",
+                List.of(), false, List.of());
+        final var resolution = compiler.resolveWithDiagnostics();
+
+        assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
+    }
+
+    @Test
+    public void rejectsWidenedReturnOnARedeclaredContractMethod() {
+        final var base = Parser.of(Scanner.from("""
+                package test.contracts;
+                public contract Source<T> {
+                    value(): T;
+                }
+                """).scanTokens()).parseCompilationUnit("test/contracts/Source.zn");
+        final var widened = Parser.of(Scanner.from("""
+                package test.contracts;
+                public contract LooseSource<T> requires Source<T> {
+                    value(): T?;
+                }
+                """).scanTokens()).parseCompilationUnit("test/contracts/LooseSource.zn");
+
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(base, widened), "test.contracts.Test", "test.contracts",
+                List.of(), false, List.of());
+        final var resolution = compiler.resolveWithDiagnostics();
+
+        assertTrue(resolution.errors().toString(), resolution.errors().stream()
+                .anyMatch(diagnostic -> diagnostic.message()
+                        .contains("is not a subtype of inherited return")));
+    }
+
+    @Test
     public void getAndSetAreIdentifiersExceptInPropertyAccessorBlocks() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var programName = "SoftAccessorProgram" + suffix;

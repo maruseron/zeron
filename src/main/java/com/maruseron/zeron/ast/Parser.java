@@ -4995,7 +4995,9 @@ public final class Parser {
             lowered = new Expr.Invoke(lambda, keyword, keyword, List.of(),
                     TypeDescriptor.ofInfer(), false);
         }
-        return new Expr.Do(keyword, declaredConstructor, lowered);
+        final var doExpression = new Expr.Do(keyword, declaredConstructor, lowered);
+        doExpression.setComprehensionShape(!monadicResult && leadingStatements.isEmpty());
+        return doExpression;
     }
 
     /// Wraps a guarded bind's source in one witness-dispatched `filter` call per guard, in source

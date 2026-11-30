@@ -30,6 +30,18 @@ final class MemberInteropResolver {
                 TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType));
     }
 
+    /// The contract-level receiver of a default method, projected onto the concrete owner. It still
+    /// carries the method's own binders, so solving it against the call receiver fixes them.
+    private static TypeDescriptor instantiateDefaultReceiverPattern(
+            final ResolutionContext context,
+            final Stmt.ClassDecl owner,
+            final TypeDescriptor receiverType,
+            final Resolver.DefaultMethodSelection selection) {
+        if (selection.receiverPattern() == null) return null;
+        return TypeSubstitution.substitute(selection.receiverPattern(),
+                TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType));
+    }
+
     static TypeDescriptor resolveImplicitFieldRead(final ResolutionContext context, final Expr.Variable variable) {
         final var receiverScope = context.frame.receiverScopes.peek();
         final var receiverLambdaType = receiverScope == null
@@ -1061,8 +1073,11 @@ final class MemberInteropResolver {
                 final var variadic = defaultMethod.method().variadic();
                 final var fixedArity = Stmt.fixedArity(defaultMethod.method().parameters(), variadic);
                 if (descriptor.isGeneric()) {
-                    return resolveGenericMemberCall(
-                            context, call, descriptor, defaultMethod.method().minimumArity(), variadic, fixedArity);
+                    final var receiverPattern = instantiateDefaultReceiverPattern(
+                            context, owner, receiverType, defaultMethod);
+                    return resolveGenericMemberCall(context, call, descriptor,
+                            defaultMethod.method().minimumArity(), variadic, fixedArity,
+                            receiverPattern, receiverPattern == null ? null : receiverWithoutOuterReference(receiverType));
                 }
                 if (!call.explicitTypeArguments.isEmpty()) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
@@ -1108,9 +1123,11 @@ final class MemberInteropResolver {
                     final var variadic = defaultMethod.method().variadic();
                     final var fixedArity = Stmt.fixedArity(defaultMethod.method().parameters(), variadic);
                     if (descriptor.isGeneric()) {
-                        return resolveGenericMemberCall(
-                                context, call, descriptor, defaultMethod.method().minimumArity(),
-                                variadic, fixedArity);
+                        final var receiverPattern = instantiateDefaultReceiverPattern(
+                                context, owner, receiverType, defaultMethod);
+                        return resolveGenericMemberCall(context, call, descriptor,
+                                defaultMethod.method().minimumArity(), variadic, fixedArity,
+                                receiverPattern, receiverPattern == null ? null : receiverWithoutOuterReference(receiverType));
                     }
                     if (!call.explicitTypeArguments.isEmpty()) {
                         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
@@ -1344,6 +1361,10 @@ final class MemberInteropResolver {
             ensureAssignable(context, expected,
                     resolveArgument(context, call.arguments.get(index), expected), call.name);
         }
+    }
+
+    private static TypeDescriptor receiverWithoutOuterReference(final TypeDescriptor receiverType) {
+        return receiverType instanceof ReferenceDescriptor reference ? reference.baseType() : receiverType;
     }
 
     private static TypeDescriptor resolveWitnessMethodCall(final ResolutionContext context,
@@ -2317,9 +2338,12 @@ final class MemberInteropResolver {
             TypeResolver.validateType(context, explicitType, call.name);
             substitutions.put(explicitTypeParameters.get(i), explicitType);
         }
-        if (receiverParameter != null) {
-            TypeUnifier.unify(receiverParameter, receiverType, substitutions, call.name, rowInference, context.typeCompatibility);
-        }
+        // Inherited contract methods solve their binders from the receiver, so a read-only binder
+        // may take the receiver's top-level mutable reference unchanged (ZEP-0163).
+        final var admittedBinders = receiverParameter == null
+                ? java.util.Set.<TypeParameterDescriptor>of()
+                : TypeUnifier.unifyReceiver(receiverParameter, receiverType, substitutions, call.name,
+                        rowInference, context.typeCompatibility);
 
         SpreadSupport.requireVariadic(
                 new SpreadSupport.Spread(call.spreadArgumentIndex(), call.spreadToken()),
@@ -2385,8 +2409,13 @@ final class MemberInteropResolver {
                                     + "'; provide an explicit type argument."));
                 }
             }
-            substitutions.put(parameter, TypeResolver.validateTypeArgument(
-                    context, parameter, substitutions.get(parameter), call.name));
+            final var inferred = substitutions.get(parameter);
+            // A receiver-admitted binder already carries `&T`; re-validating it against the
+            // read-only binder's ordinary admission rule would undo the admission.
+            if (!admittedBinders.contains(parameter) || !(inferred instanceof ReferenceDescriptor)) {
+                substitutions.put(parameter, TypeResolver.validateTypeArgument(
+                        context, parameter, inferred, call.name));
+            }
             for (final var bound : parameter.bounds()) {
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 final var actualType = substitutions.get(parameter);

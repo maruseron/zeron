@@ -19,7 +19,8 @@ public final class Resolver {
     public record SinkProtocol(String sinkName, String addName) {}
 
     public record DefaultMethodSelection(String ownerName, Stmt.ContractMethod method,
-                                         FunctionDescriptor instantiatedType) {}
+                                         FunctionDescriptor instantiatedType,
+                                         TypeDescriptor receiverPattern) {}
 
     static final AtomicInteger LAMBDA_TYPE_SCOPES = new AtomicInteger(Integer.MIN_VALUE + 1_000);
 

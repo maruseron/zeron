@@ -142,6 +142,13 @@ operation that supports mutation. The `nullable` marker independently permits nu
 so `T admits nullable + mutable` accepts both nullable types and mutable-reference types. Ordinary
 contract bounds stay in the `:` list, so `T: Render admits nullable` combines both.
 
+A contract method's receiver fixes its own binders. When a read-only binder is solved from the
+receiver's argument, a top-level mutable reference is admitted even though the binder has no
+`admits mutable`: for `points: F<&Point>`, `points.map(...)` solves `A` as `&Point`, and the lambda
+receives a read-only view. The admission stops at the receiver position. Ordinary arguments, nested
+arguments such as `F<Option<&Point>>`, nullable receivers, and explicit type arguments keep the
+ordinary rule, so `points.map<&Point, String>(...)` is still rejected.
+
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the
 [generic type-system design](../documents/design_documents/design-document-19_generic-type-system.md).

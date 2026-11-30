@@ -36,6 +36,20 @@
   from `this`. Ordinary extensions accept scoped methods whose receiver is the first parameter;
   `scoped` on contract properties, static members, generic contracts or extensions, and
   `scoped extension` containers is rejected. The API index reuses the existing flag encoding.
+- Implemented ZEP-0163. A contract method's receiver fixes its read-only binders to the receiver's
+  own argument, so `F<&Point>` solves `A` as `&Point` for `map`, `filter`, `count`, and other
+  inherited members instead of widening it to `Point`. The admission applies only to the receiver
+  position: arguments, nested arguments such as `F<Option<&Point>>`, nullable receivers, and
+  explicit type arguments keep the ordinary rule.
+- Implemented ZEP-0168. A contract that requires another contract may redeclare an inherited
+  method with a narrower return type. The redeclaration is checked against every inherited
+  declaration, parameters, effects, mutability, defaults, and variadic shape stay exact, and the
+  existing class-side bridge supplies the inherited descriptor. Without a redeclaration, inherited
+  declarations must still match exactly.
+- Implemented ZEP-0170. A comprehension-shaped `do` block whose constructor resolves to the
+  concrete `Stream<_>` reports warning ZR3020, which recommends a for-expression with `yield`.
+  `Option`, `Result`, constructor-generic blocks, and blocks that end in a monadic expression are
+  unaffected. The `for`/`do` boundary is now documented in the for-expression guide.
 - Scoped methods may publish receiver-owned member reads as `scoped` results, so
   `scoped fn text(): scoped &TextReader = this.textValue;` hands out a receiver-tied view while an
   ordinary field or property read through a sealed receiver stays rejected. A nested lambda that

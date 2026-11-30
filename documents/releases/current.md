@@ -6,7 +6,7 @@
 | Status | Planning |
 | Theme | Model metadata, scoped resources, language ergonomics, and static verification |
 | Release lead | — |
-| Last reviewed | 2026-11-29 |
+| Last reviewed | 2026-11-30 |
 
 This plan records release-scoped intent only. Workstream pages own part status and dependencies; the
 [ZEP tracker](../zeps/ZEP.md) owns proposal status and published history. A candidate is not a
@@ -19,26 +19,29 @@ commitment to ship. See [ZEP-0179](../zeps/ZEP-0179.md) and the [release-plan po
 | scoped-resources 1 | [ZEP-0184](../zeps/ZEP-0184.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation | — | — | 2026-11-28 | Candidate |
 | scoped-resources 2 | [ZEP-0160](../zeps/ZEP-0160.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation | scoped-resources 1 | — | 2026-11-29 | Candidate |
 | scoped-resources 3 | [ZEP-0161](../zeps/ZEP-0161.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation | scoped-resources 1–2 | — | 2026-11-29 | Candidate |
-| scoped-resources 4 | [ZEP-0185](../zeps/ZEP-0185.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Implementation | scoped-resources 1–3 | — | 2026-11-27 | Candidate |
-| scoped-resources 5 | [ZEP-0158](../zeps/ZEP-0158.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Design acceptance | scoped-resources 1–3 | — | 2026-11-27 | Candidate |
+| scoped-resources 4 | [ZEP-0185](../zeps/ZEP-0185.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation | scoped-resources 1–3 | — | 2026-11-30 | Candidate |
+| scoped-resources 5 | [ZEP-0158](../zeps/ZEP-0158.md) | [Scoped resources](../workstreams/scoped-resources/README.md) | Validation (remaining entry points) | scoped-resources 1–3 | — | 2026-11-30 | Candidate |
 | model-metadata 1 | [ZEP-0091](../zeps/ZEP-0091.md) | [Model metadata](../workstreams/model-metadata/README.md) | Implementation | — | — | 2026-11-26 | Candidate |
 | model-metadata 2 | [ZEP-0097](../zeps/ZEP-0097.md) | [Model metadata](../workstreams/model-metadata/README.md) | Implementation | model-metadata 1 | — | 2026-11-26 | Candidate |
 | model-metadata 3 | [ZEP-0101](../zeps/ZEP-0101.md) | [Model metadata](../workstreams/model-metadata/README.md) | Implementation | — | — | 2026-11-26 | Candidate |
-| language-ergonomics 1 | [ZEP-0163](../zeps/ZEP-0163.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Implementation | — | — | 2026-11-27 | Candidate |
-| language-ergonomics 3 | [ZEP-0168](../zeps/ZEP-0168.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Implementation | — | — | 2026-11-27 | Candidate |
+| language-ergonomics 1 | [ZEP-0163](../zeps/ZEP-0163.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
+| language-ergonomics 3 | [ZEP-0168](../zeps/ZEP-0168.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
 | language-ergonomics 5 | [ZEP-0186](../zeps/ZEP-0186.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Implementation | — | — | 2026-11-28 | Candidate |
-| language-ergonomics 6 | [ZEP-0170](../zeps/ZEP-0170.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Implementation | — | — | 2026-11-28 | Candidate |
+| language-ergonomics 6 | [ZEP-0170](../zeps/ZEP-0170.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
 | test-infrastructure 2 | [ZEP-0175](../zeps/ZEP-0175.md) | [Test infrastructure](../workstreams/test-infrastructure/README.md) | Implementation | test-infrastructure 1 (shipped) | — | 2026-11-26 | Candidate |
 | static-verification 1 | [ZEP-0138](../zeps/ZEP-0138.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | — | — | 2026-11-27 | Candidate |
 | static-verification 2 | [ZEP-0139](../zeps/ZEP-0139.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | static-verification 1 | — | 2026-11-27 | Candidate |
 | static-verification 3 | [ZEP-0140](../zeps/ZEP-0140.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | static-verification 1 | — | 2026-11-28 | Candidate |
 
 Scoped-resources parts 1–5 are accepted candidates; parts 1–4 are implemented and part 5's compiler
-surface and first standard-library entry point (`File.read`) are in place. Model-metadata parts 1–3,
+surface and first standard-library entry point (`File.read`) are in place. Their next gate is
+validation, not design acceptance or implementation. Model-metadata parts 1–3,
 language-ergonomics parts 1, 3, 5, and 6,
 and static-verification parts 1–3 are accepted candidates. Test-infrastructure part 2 is `Draft` and
 must clear design acceptance before implementation. Static-verification parts 1–3 have implementation as their next
 gate, with part 2 depending on part 1's IR and evaluator, and part 3 depending on part 1's fact IR.
+Language-ergonomics parts 3 (`ZEP-0168`) and 6 (`ZEP-0170`) are implemented and move to
+validation; part 1 (`ZEP-0163`) has moved to validation, and part 5 (`ZEP-0186`) remains at implementation.
 No candidate is selected for the release yet.
 
 ## Selected scope

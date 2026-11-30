@@ -531,6 +531,54 @@ public final class DoNotationTest {
                 """, "");
     }
 
+    @Test
+    public void warnsOnlyForComprehensionShapedDoBlocksOverStream() throws Exception {
+        final var streamWarnings = warnings("""
+                import zeron.collections.Stream;
+
+                fn doubled(): Stream<Int> = do<Stream<_>> {
+                    let value <- Stream.of(1, 2, 3);
+                    yield value * 2;
+                };
+                """);
+        assertTrue(streamWarnings.toString(), streamWarnings.stream()
+                .anyMatch(message -> message.contains("collection comprehension")));
+
+        final var optionWarnings = warnings("""
+                fn next(): Option<Int> = do {
+                    let value <- Option.Some(1);
+                    yield value;
+                };
+                """);
+        assertTrue(optionWarnings.toString(), optionWarnings.stream()
+                .noneMatch(message -> message.contains("collection comprehension")));
+
+        final var monadicWarnings = warnings("""
+                import zeron.collections.Stream;
+
+                fn doubled(): Stream<Int> = do<Stream<_>> {
+                    let value <- Stream.of(1, 2, 3);
+                    Stream.of(value * 2);
+                };
+                """);
+        assertTrue(monadicWarnings.toString(), monadicWarnings.stream()
+                .noneMatch(message -> message.contains("collection comprehension")));
+    }
+
+    private static List<String> warnings(final String source) throws Exception {
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-warning-");
+        try {
+            com.maruseron.zeron.Zeron.clearWarnings();
+            final var service = CompilationService.forCompilationUnits(
+                    List.of(parse("Main.zn", source)), "Main", "", List.of(), true,
+                    List.of(), output);
+            return service.resolveWithDiagnostics().warnings().stream()
+                    .map(diagnostic -> diagnostic.message()).toList();
+        } finally {
+            deleteTree(output);
+        }
+    }
+
     private static void assertDiagnostic(final String source, final String expectedMessage) {
         final var parsed = Parser.of(Scanner.from(source, "Do.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("Do.zn");

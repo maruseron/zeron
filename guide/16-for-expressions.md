@@ -84,3 +84,38 @@ in a sink.
 
 For a plain loop with no transformed result, use the `for` statement from
 [expressions and control flow](05-expressions-and-control-flow.md).
+
+## Choosing between `for` and `do`
+
+`for` owns ordered iteration and collection. Use it for one or more `Iterable` sources, guards, a
+lazy `Stream` result, or an eager `collect ... into` sink. `do` owns monadic sequencing: use it for
+`Option` and `Result` chains that short-circuit, and for code generic over a type parameter bounded
+by `Monad<F>`.
+
+The forms overlap only when a `do` block targets the concrete `Stream<_>` constructor and has a
+direct comprehension shape. In that case the block is a collection comprehension, and the compiler
+reports warning `ZR3020`, advising a for-expression with `yield`:
+
+```zeron
+import zeron.collections.Stream;
+
+fn doubled(): Stream<Int> = do<Stream<_>> {
+    let value <- Stream.of(1, 2, 3);
+    yield value * 2;
+};
+```
+
+Prefer the collection form:
+
+```zeron
+import zeron.collections.Stream;
+
+fn doubled(): Stream<Int> = for value in Stream.of(1, 2, 3)
+    yield value * 2;
+```
+
+The warning is advisory: `do<Stream<_>>` remains legal, and a block whose constructor is a type
+parameter is never warned, even when it is later instantiated at `Stream`. A final monadic
+expression instead of `yield` also has no direct for-expression equivalent and is not warned. See
+[Option and Result](19-option-and-result.md) and
+[functional abstractions](37-functional-abstractions.md) for the sequencing side.

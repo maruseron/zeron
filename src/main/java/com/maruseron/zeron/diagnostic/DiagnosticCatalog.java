@@ -144,6 +144,8 @@ public final class DiagnosticCatalog {
             warning("ZR3018", "Nullable return type");
     public static final Entry DIRECT_TASK_VALUE =
             warning("ZR3019", "Direct Task.value() bypasses the Await policy");
+    public static final Entry DO_OVER_STREAM =
+            warning("ZR3020", "`do` over `Stream` duplicates a for-expression");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
             entry("ZR4001", "Package does not match source directory");
 
@@ -210,6 +212,7 @@ public final class DiagnosticCatalog {
             SHADOWED_LOCAL,
             NULLABLE_RETURN_TYPE,
             DIRECT_TASK_VALUE,
+            DO_OVER_STREAM,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH);
 
     private static final Map<DiagnosticCode, Entry> ENTRIES_BY_CODE;

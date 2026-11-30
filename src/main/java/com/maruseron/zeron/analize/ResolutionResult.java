@@ -205,7 +205,7 @@ public record ResolutionResult(
                         candidate.typeDescriptor(), substitutions);
                 if (compatibleMethodSignatures(requiredType, candidateType)) {
                     matches.add(new Resolver.DefaultMethodSelection(candidateContract.name().lexeme(),
-                            candidate, candidateType));
+                            candidate, candidateType, candidateType.receiverType()));
                 }
                 }
             }

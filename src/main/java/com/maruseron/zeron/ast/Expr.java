@@ -1756,6 +1756,7 @@ public sealed interface Expr {
         public final Token keyword;
         private final TypeDescriptor constructorType;
         private final Expr lowered;
+        private boolean comprehensionShape;
         private TypeDescriptor type = TypeDescriptor.ofInfer();
 
         public Do(final Token keyword, final TypeDescriptor constructorType, final Expr lowered) {
@@ -1769,6 +1770,11 @@ public sealed interface Expr {
 
         /// The lowered `flatMap`/`map` chain that implements this block.
         public Expr lowered() { return lowered; }
+
+        /// Whether the block has a direct for-expression shape: at least one bind, a `yield`
+        /// result, and no leading local statements before the first bind.
+        public boolean comprehensionShape() { return comprehensionShape; }
+        public void setComprehensionShape(final boolean shape) { comprehensionShape = shape; }
 
         public TypeDescriptor getType() { return type; }
         public void setType(final TypeDescriptor resolvedType) { type = resolvedType; }

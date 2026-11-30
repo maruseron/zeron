@@ -220,7 +220,9 @@ final class DeclarationResolver {
             final var methodVariadic = new HashMap<String, Boolean>();
             final var properties = new LinkedHashMap<String, TypeDescriptor>();
 
-            for (final var applied : closure) {
+            // The contract's own declarations are checked against the inherited ones below; they
+            // are not inherited declarations themselves.
+            for (final var applied : closure.subList(1, closure.size())) {
                 for (final var method : applied.declaration().methods()) {
                     final var signature = (FunctionDescriptor) TypeSubstitution.substitute(
                             method.typeDescriptor(), applied.substitutions());
@@ -253,17 +255,26 @@ final class DeclarationResolver {
                             Map.entry(method, applied.substitutions())))
                     .toList();
             for (final var declared : contract.methods()) {
-                final var inherited = inheritedMethods.stream()
+                final var inheritedDeclarations = inheritedMethods.stream()
                         .filter(entry -> entry.getKey().name().lexeme().equals(declared.name().lexeme()))
-                        .findFirst().orElse(null);
-                if (inherited == null) continue;
-                final var inheritedType = (FunctionDescriptor) TypeSubstitution.substitute(
-                        inherited.getKey().typeDescriptor(), inherited.getValue());
-                if (declared.isMutating() != inherited.getKey().isMutating()
-                        || !compatibleMethodSignatures(context, inheritedType, inherited.getKey().variadic(),
-                                declared.typeDescriptor(), declared.variadic())) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
-                            declared.name(), "A redeclared contract method must preserve its inherited signature." ));
+                        .toList();
+                for (final var inherited : inheritedDeclarations) {
+                    final var inheritedType = (FunctionDescriptor) TypeSubstitution.substitute(
+                            inherited.getKey().typeDescriptor(), inherited.getValue());
+                    if (!covariantReturn(context, inheritedType, declared.typeDescriptor())) {
+                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                                declared.name(), "Redeclared method '" + declared.name().lexeme()
+                                        + "' returns '"
+                                        + TypeFormatter.format(declared.typeDescriptor().returnType())
+                                        + "', which is not a subtype of inherited return '"
+                                        + TypeFormatter.format(inheritedType.returnType()) + "'."));
+                    } else if (declared.isMutating() != inherited.getKey().isMutating()
+                            || !compatibleMethodSignatures(context, inheritedType,
+                                    inherited.getKey().variadic(), declared.typeDescriptor(),
+                                    declared.variadic())) {
+                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                                declared.name(), "A redeclared contract method must preserve its inherited signature." ));
+                    }
                 }
             }
             for (final var declared : contract.properties()) {
@@ -277,6 +288,21 @@ final class DeclarationResolver {
                             declared.name(), "A redeclared contract property must preserve its inherited type." ));
                 }
             }
+    }
+
+    /// A redeclaration may narrow the return type but may not widen it or change any parameter.
+    private static boolean covariantReturn(final ResolutionContext context,
+                                           final FunctionDescriptor inherited,
+                                           final FunctionDescriptor declared) {
+        if (inherited.typeParameters().size() != declared.typeParameters().size()) return false;
+        final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+        for (int index = 0; index < inherited.typeParameters().size(); index++) {
+            substitutions.put(inherited.typeParameters().get(index),
+                    declared.typeParameters().get(index));
+        }
+        return context.typeCompatibility.canAssign(
+                TypeSubstitution.substitute(inherited.returnType(), substitutions),
+                declared.returnType());
     }
 
     private static boolean canReachContract(final ResolutionContext context, final String from,
@@ -1572,12 +1598,13 @@ final class DeclarationResolver {
                     if (!seen.add(key)) continue;
                 if (!candidate.isDefault()
                         || !candidate.name().lexeme().equals(requiredType.name())) continue;
-                final var candidateType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
-                        candidate.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
+                final var projectedType = (FunctionDescriptor) TypeSubstitution.substitute(
+                        candidate.typeDescriptor(), substitutions);
+                final var candidateType = ContractSelf.method(projectedType, ContractSelf.classType(declaration));
                 if (compatibleMethodSignatures(context, requiredType, requiredVariadic,
                         candidateType, candidate.variadic())) {
                     matches.add(new Resolver.DefaultMethodSelection(candidateContract.name().lexeme(), candidate,
-                            candidateType));
+                            candidateType, projectedType.receiverType()));
                     }
                 }
             }
@@ -1603,9 +1630,11 @@ final class DeclarationResolver {
                         && method.minimumArity()
                             == Stmt.fixedArity(method.parameters(), method.variadic()))
                         || !method.name().lexeme().equals(methodName)) continue;
-                final var type = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
-                        method.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
-                matches.add(new Resolver.DefaultMethodSelection(contract.name().lexeme(), method, type));
+                final var projectedType = (FunctionDescriptor) TypeSubstitution.substitute(
+                        method.typeDescriptor(), substitutions);
+                final var type = ContractSelf.method(projectedType, ContractSelf.classType(declaration));
+                matches.add(new Resolver.DefaultMethodSelection(contract.name().lexeme(), method, type,
+                        projectedType.receiverType()));
                 }
             }
         }

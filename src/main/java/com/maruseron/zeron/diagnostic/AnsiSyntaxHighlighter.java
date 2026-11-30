@@ -431,7 +431,8 @@ public final class AnsiSyntaxHighlighter {
                     SHIFT_RIGHT, SHIFT_RIGHT_EQUAL, UNSIGNED_SHIFT_RIGHT,
                     UNSIGNED_SHIFT_RIGHT_EQUAL, BANG, BANG_EQUAL, HUH, HUH_DOT, HUH_HUH,
                     HUH_HUH_EQUAL, EQUAL, EQUAL_EQUAL, EQUAL_EQUAL_EQUAL, GREATER,
-                    GREATER_EQUAL, LESS, LESS_EQUAL -> "33";
+                    GREATER_EQUAL, LESS, LESS_EQUAL, PIPE_APPLY, PIPE_MAP, PIPE_FILTER,
+                    PIPE_BIND -> "33";
             default -> null;
         };
     }

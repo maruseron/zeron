@@ -1058,7 +1058,7 @@ final class SourceFormatter {
                         AMPERSAND, AMPERSAND_EQUAL, PIPE, PIPE_EQUAL, CARET, CARET_EQUAL, SHIFT_LEFT,
                         SHIFT_LEFT_EQUAL, SHIFT_RIGHT, SHIFT_RIGHT_EQUAL, UNSIGNED_SHIFT_RIGHT,
                         UNSIGNED_SHIFT_RIGHT_EQUAL, ARROW, HUH_HUH, HUH_HUH_EQUAL, AND, OR, IN, IS, AS,
-                        PERFORMS, THROWS -> true;
+                        PERFORMS, THROWS, PIPE_APPLY, PIPE_MAP, PIPE_FILTER, PIPE_BIND -> true;
                 default -> false;
             };
         }

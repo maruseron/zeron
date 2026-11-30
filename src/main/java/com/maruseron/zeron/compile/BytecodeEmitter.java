@@ -676,6 +676,7 @@ final class BytecodeEmitter {
             case Expr.Unsafe unsafe -> emitExpr(context, composer, unsafe.expression);
             case Expr.Handle handle -> ExpressionFlowEmitter.emitHandle(context, composer, handle);
             case Expr.Do doExpression -> emitExpr(context, composer, doExpression.lowered());
+            case Expr.Pipe pipe -> emitExpr(context, composer, pipe.lowered());
             case Expr.HandlerLiteral handler -> emitExpr(context, composer, handler.implementation);
             case Expr.ModelLiteral model -> {
                 final var declaration = model.declaration();

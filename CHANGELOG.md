@@ -4,6 +4,15 @@
 
 ### Compiler and language work
 
+- Implemented the pipe operators from ZEP-0186: `.>` applies a unary stage, `./>` maps through
+  `Functor`, `.?>` filters through `Filterable`, and `.>>` binds through `Monad`. A stage is either
+  a placeholder expression using `_` or a unary function, and the operators share one
+  left-associative precedence level between `??` and `or`. Lowering uses a temporary binding for
+  the placeholder apply form and the existing witness-dispatched `map`, `filter` and `flatMap`
+  calls otherwise. The scanner, formatter spacing, syntax highlighter, and grammar reference carry
+  the new tokens. A pipe stage may also omit its receiver for a visible extension or instance
+  member: zero-argument references use `Type::member` (`String::trim`), and argument-bearing calls
+  use `Type.member(args)` (`Option.map(f)`); both are stage-only forms.
 - Implemented ZEP-0184's nominal `Self`. A class body expands `Self` to the enclosing nominal type
   applied to its own type parameters, including under `&`, `?`, arrays, and generic arguments;
   extensions and top-level declarations reject it. Contracts accept `Self` only as a complete

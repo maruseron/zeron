@@ -138,8 +138,26 @@ public final class Scanner {
 
             // multiple
             case '.' -> {
-                if (match('.')) addToken(match('.') ? ELLIPSIS : DOT_DOT);
-                else addToken(DOT);
+                if (match('.')) {
+                    addToken(match('.') ? ELLIPSIS : DOT_DOT);
+                } else if (peek() == '>' && peekNext() == '>') {
+                    advance();
+                    advance();
+                    addToken(PIPE_BIND);
+                } else if (peek() == '>') {
+                    advance();
+                    addToken(PIPE_APPLY);
+                } else if (peek() == '/' && peekNext() == '>') {
+                    advance();
+                    advance();
+                    addToken(PIPE_MAP);
+                } else if (peek() == '?' && peekNext() == '>') {
+                    advance();
+                    advance();
+                    addToken(PIPE_FILTER);
+                } else {
+                    addToken(DOT);
+                }
             }
             case ':' -> addToken(match(':') ? COLON_COLON : COLON);
             case '-' -> addToken(

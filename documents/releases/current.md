@@ -26,7 +26,7 @@ commitment to ship. See [ZEP-0179](../zeps/ZEP-0179.md) and the [release-plan po
 | model-metadata 3 | [ZEP-0101](../zeps/ZEP-0101.md) | [Model metadata](../workstreams/model-metadata/README.md) | Implementation | — | — | 2026-11-26 | Candidate |
 | language-ergonomics 1 | [ZEP-0163](../zeps/ZEP-0163.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
 | language-ergonomics 3 | [ZEP-0168](../zeps/ZEP-0168.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
-| language-ergonomics 5 | [ZEP-0186](../zeps/ZEP-0186.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Implementation | — | — | 2026-11-28 | Candidate |
+| language-ergonomics 5 | [ZEP-0186](../zeps/ZEP-0186.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
 | language-ergonomics 6 | [ZEP-0170](../zeps/ZEP-0170.md) | [Language ergonomics](../workstreams/language-ergonomics/README.md) | Validation | — | — | 2026-11-30 | Candidate |
 | test-infrastructure 2 | [ZEP-0175](../zeps/ZEP-0175.md) | [Test infrastructure](../workstreams/test-infrastructure/README.md) | Implementation | test-infrastructure 1 (shipped) | — | 2026-11-26 | Candidate |
 | static-verification 1 | [ZEP-0138](../zeps/ZEP-0138.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | — | — | 2026-11-27 | Candidate |
@@ -41,7 +41,7 @@ and static-verification parts 1–3 are accepted candidates. Test-infrastructure
 must clear design acceptance before implementation. Static-verification parts 1–3 have implementation as their next
 gate, with part 2 depending on part 1's IR and evaluator, and part 3 depending on part 1's fact IR.
 Language-ergonomics parts 3 (`ZEP-0168`) and 6 (`ZEP-0170`) are implemented and move to
-validation; part 1 (`ZEP-0163`) has moved to validation, and part 5 (`ZEP-0186`) remains at implementation.
+validation; parts 1 (`ZEP-0163`) and 5 (`ZEP-0186`) have moved to validation.
 No candidate is selected for the release yet.
 
 ## Selected scope
@@ -68,9 +68,11 @@ the scope-freeze checkpoint.
   flow facts.
 - Test-infrastructure part 2 builds on the shipped test split and adds reporting rather than a new
   test model.
-- Language-ergonomics part 5 (`ZEP-0186`) is syntax-only and independent, but its implementation
-  spans the grammar, scanner, parser, resolver, lowering, formatter, highlighters, and tests. It
-  adds a fourth language-ergonomics candidate without a new runtime or type-system subsystem.
+- Language-ergonomics part 5 (`ZEP-0186`) is syntax-only and independent. Its operators, placeholder
+  stages, and function stages are implemented across the grammar, scanner, parser, resolver,
+  lowering, formatter, highlighter, and tests, including the receiver-omitted `Type::member` and
+  `Type.member(args)` stage forms. It adds a fourth language-ergonomics candidate without a new
+  runtime or type-system subsystem.
 - Language-ergonomics part 6 (`ZEP-0170`) is an accepted advisory-warning proposal for
   comprehension-shaped concrete `Stream` targets in `do` blocks. It is independent of part 5, adds
   no runtime or lowering change, and requires the normative `for`/`do` guide section as part of

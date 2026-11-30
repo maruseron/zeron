@@ -1780,6 +1780,31 @@ public sealed interface Expr {
         public void setType(final TypeDescriptor resolvedType) { type = resolvedType; }
     }
 
+    /// A `lhs .> stage` application or one of its mapping, filtering, and binding counterparts.
+    /// The stage is either a placeholder expression or a unary function; lowering produces the
+    /// ordinary lambda application or witness-dispatched member call.
+    final class Pipe implements Expr {
+        public final Token operator;
+        public final Expr source;
+        public final Expr stage;
+        public final boolean placeholder;
+        private Expr lowered;
+        private TypeDescriptor type = TypeDescriptor.ofInfer();
+
+        public Pipe(final Token operator, final Expr source, final Expr stage, final boolean placeholder) {
+            this.operator = operator;
+            this.source = source;
+            this.stage = stage;
+            this.placeholder = placeholder;
+        }
+
+        public Expr lowered() { return lowered; }
+        public void setLowered(final Expr expression) { lowered = expression; }
+
+        public TypeDescriptor getType() { return type; }
+        public void setType(final TypeDescriptor resolvedType) { type = resolvedType; }
+    }
+
     final class Pipeline implements Expr  {
         public final Token keyword;
         public final Expr source;

@@ -10,6 +10,7 @@ public enum TokenType {
 
     // One, two or three character tokens
     DOT, DOT_DOT, ELLIPSIS,          // . .. ...
+    PIPE_APPLY, PIPE_MAP, PIPE_FILTER, PIPE_BIND, // .> ./> .?> .>>
     COLON, COLON_COLON,             // : ::
     MINUS, MINUS_EQUAL, ARROW, LEFT_ARROW, // - -= -> <-
     PLUS, PLUS_EQUAL,               // + +=

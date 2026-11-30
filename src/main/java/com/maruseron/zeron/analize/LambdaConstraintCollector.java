@@ -255,6 +255,14 @@ final class LambdaConstraintCollector {
                 }
             }
             case Expr.Do doExpression -> scan(doExpression.lowered());
+            case Expr.Pipe pipe -> {
+                if (pipe.lowered() != null) {
+                    scan(pipe.lowered());
+                } else {
+                    scan(pipe.source);
+                    scan(pipe.stage);
+                }
+            }
             case Expr.Pipeline pipeline -> {
                 if (pipeline.isComprehension()) {
                     for (final var clause : pipeline.clauses()) {

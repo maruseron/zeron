@@ -450,6 +450,8 @@ final class LambdaCompilationPlan {
             }
             case Expr.SumCaseTest test -> collectLambdaShapes(test.value);
             case Expr.Do doExpression -> collectLambdaShapes(doExpression.lowered());
+            case Expr.Pipe pipe -> collectLambdaShapes(
+                    pipe.lowered() != null ? pipe.lowered() : pipe.stage);
             case Expr.Pipeline pipeline -> {
                 if (pipeline.isComprehension()) {
                     collectLambdaShapes(pipeline.loweredExpression());
@@ -809,6 +811,14 @@ final class LambdaCompilationPlan {
             }
             case Expr.Do doExpression ->
                     collectCapturedVariables(doExpression.lowered(), localNames, captured, seen);
+            case Expr.Pipe pipe -> {
+                if (pipe.lowered() != null) {
+                    collectCapturedVariables(pipe.lowered(), localNames, captured, seen);
+                } else {
+                    collectCapturedVariables(pipe.source, localNames, captured, seen);
+                    collectCapturedVariables(pipe.stage, localNames, captured, seen);
+                }
+            }
             case Expr.Pipeline pipeline -> {
                 if (pipeline.isComprehension() && pipeline.loweredExpression() != null) {
                     collectCapturedVariables(pipeline.loweredExpression(), localNames, captured, seen);

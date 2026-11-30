@@ -3659,11 +3659,34 @@ public final class Parser {
                 0, assignmentOperator.lexeme().length() - 1), null, assignmentOperator.span());
     }
 
+    /// Tracks whether the pipe stage currently being parsed mentions the `_` placeholder. A
+    /// nested pipe saves and restores the flag, so its placeholders belong to its own stage.
+    private boolean pipePlaceholderSeen;
+
     private Expr coalesce() {
-        final var expr = or();
+        final var expr = pipeline();
         if (match(HUH_HUH)) {
             final var operator = previous();
             return new Expr.Coalesce(expr, operator, coalesce());
+        }
+        return expr;
+    }
+
+    private Expr pipeline() {
+        var expr = or();
+        while (match(PIPE_APPLY, PIPE_MAP, PIPE_FILTER, PIPE_BIND)) {
+            final var operator = previous();
+            final var enclosingPlaceholder = pipePlaceholderSeen;
+            pipePlaceholderSeen = false;
+            final Expr stage;
+            final boolean placeholder;
+            try {
+                stage = or();
+                placeholder = pipePlaceholderSeen;
+            } finally {
+                pipePlaceholderSeen = enclosingPlaceholder;
+            }
+            expr = new Expr.Pipe(operator, expr, stage, placeholder);
         }
         return expr;
     }
@@ -4289,6 +4312,10 @@ public final class Parser {
         if (match(IDENTIFIER)) {
             // `a -> ...` lambda
             final var ident = previous();
+            if (ident.lexeme().equals("_")) {
+                pipePlaceholderSeen = true;
+                return new Expr.Variable(ident, TypeDescriptor.ofInfer());
+            }
             if (check(ARROW)) {
                 return finishLambda(List.of(ident));
             }

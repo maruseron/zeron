@@ -336,7 +336,11 @@ assignmentOperator = "="
                    | ">>="
                    | ">>>="
                    | "??=" ;
-coalesce = logicOr, [ "??", coalesce ] ;
+(* [NEW] ZEP-0186: the pipe operators share one precedence level, bind tighter than `??`, and
+   are left-associative. A stage is an ordinary `or` expression; `_` is a placeholder only in
+   that position. *)
+coalesce = pipeline, [ "??", coalesce ] ;
+pipeline = logicOr, { ( ".>" | "./>" | ".?>" | ".>>" ), logicOr } ;
 logicOr = logicAnd, { "or", logicAnd } ;
 logicAnd = bitwiseOr, { "and", bitwiseOr } ;
 bitwiseOr = bitwiseXor, { "|", bitwiseXor } ;

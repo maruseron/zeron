@@ -123,6 +123,14 @@ final class LambdaCaptureValidator {
         if (expr == null) return;
         switch (expr) {
             case Expr.Do doExpression -> walkCaptureUsage(doExpression.lowered(), localNames);
+            case Expr.Pipe pipe -> {
+                if (pipe.lowered() != null) {
+                    walkCaptureUsage(pipe.lowered(), localNames);
+                } else {
+                    walkCaptureUsage(pipe.source, localNames);
+                    walkCaptureUsage(pipe.stage, localNames);
+                }
+            }
             case Expr.MemberCall call -> {
                 walkCaptureUsage(call.receiver, localNames);
                 for (final var argument : call.arguments) walkCaptureUsage(argument, localNames);

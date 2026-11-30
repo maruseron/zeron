@@ -920,6 +920,7 @@ final class ExpressionFlowResolver {
             case Expr.If iff -> {
                 yield resolveIfExpression(context, iff, null);
             }
+            case Expr.Pipe pipe -> resolvePipe(context, pipe);
             case Expr.Pipeline pipeline -> resolvePipeline(context, pipeline);
             case Expr.Do doExpression -> resolveDo(context, doExpression);
             case Expr.Match match -> resolveMatch(context, match);
@@ -2057,6 +2058,15 @@ final class ExpressionFlowResolver {
     /// Resolves a lowered `do` chain and checks an explicitly declared constructor against the
     /// inferred result. Constructor inference itself comes from the first bind's receiver type and
     /// the surrounding context, through the ordinary `flatMap`/`map` resolution.
+    private static TypeDescriptor resolvePipe(final ResolutionContext context, final Expr.Pipe pipe) {
+        final var extensionStage = PipeExtensionStage.tryLower(context, pipe);
+        final var lowered = extensionStage != null ? extensionStage : PipeLowerer.lower(pipe);
+        pipe.setLowered(lowered);
+        final var type = resolve(context, lowered);
+        pipe.setType(type);
+        return type;
+    }
+
     private static TypeDescriptor resolveDo(final ResolutionContext context,
                                             final Expr.Do doExpression) {
         final var type = resolve(context, doExpression.lowered());

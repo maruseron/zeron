@@ -289,6 +289,49 @@ until (attempts == 3) {
 You’ll rarely need `until`, because any `until` can be written as a `while` with the condition
 reversed. Use whichever reads more naturally.
 
+## Pipe operators
+
+Four operators read a chain from left to right without changing the API into a receiver-first
+shape:
+
+- `value .> stage` applies a unary stage to `value`;
+- `value ./> stage` maps `stage` over the value inside a functor, keeping the same constructor;
+- `value .?> stage` filters the value inside a filterable with a Boolean predicate; and
+- `value .>> stage` binds `stage` through a monad, flattening one layer.
+
+A stage is either an expression using the placeholder `_` or a unary function:
+
+```zeron
+fn trim(text: String): String = text.trim();
+
+let slug = title .> trim .> _.toLowerCase() .> _.replace(" ", "-");
+let names = users ./> _.name();
+let active = users .?> _.active();
+let account = findUser(id) .>> _.account();
+```
+
+`_` is the subject for `.>`, and the element for the other three. The subject is evaluated once.
+The stage groups ordinary operators, so `value .> _ + 1` adds one, while `(value .> f) + 1` applies
+the addition after the pipe. `??` is looser than the pipe: `value .> _.trim() ?? "fallback"`
+coalesces the result.
+
+`./>`, `.?>` and `.>>` require a `Functor`, `Filterable` or `Monad` witness. They do not fall back
+to a same-named instance method.
+
+A stage may also leave its receiver open when it names a visible extension or instance member.
+Zero-argument operations use a `Type::member` reference, and operations with arguments use a
+`Type.member(args)` call:
+
+```zeron
+let trimmed = title .> String::trim;
+let names = users ./> String::trim;
+let upper = found .> Option.map(text -> text.toUpperCase());
+```
+
+These are stage-only spellings. Outside a pipe, `String::trim` remains an ordinary callable
+reference and `Option.map(f)` an ordinary call; general partial application is still not part of
+the language.
+
 ## Where to go from here
 
 `for` isn’t limited to ranges: it can walk through arrays, strings, and any other collection that

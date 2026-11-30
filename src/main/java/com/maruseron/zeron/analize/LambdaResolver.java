@@ -568,6 +568,13 @@ final class LambdaResolver {
             }
             case Expr.Do doExpression ->
                     referencesAnyVariable(context, doExpression.lowered(), names);
+            case Expr.Pipe pipe -> {
+                if (pipe.lowered() != null) {
+                    yield referencesAnyVariable(context, pipe.lowered(), names);
+                }
+                yield referencesAnyVariable(context, pipe.source, names)
+                        || referencesAnyVariable(context, pipe.stage, names);
+            }
             case Expr.Pipeline pipeline -> {
                 if (!pipeline.isComprehension()) {
                     yield referencesAnyVariable(context, pipeline.source, names)

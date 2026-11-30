@@ -33,9 +33,11 @@ commitment to ship. See [ZEP-0179](../zeps/ZEP-0179.md) and the [release-plan po
 | static-verification 2 | [ZEP-0139](../zeps/ZEP-0139.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | static-verification 1 | — | 2026-11-27 | Candidate |
 | static-verification 3 | [ZEP-0140](../zeps/ZEP-0140.md) | [Static verification](../workstreams/static-verification/README.md) | Implementation | static-verification 1 | — | 2026-11-28 | Candidate |
 
-Scoped-resources parts 1–4, model-metadata parts 1–3, language-ergonomics parts 1, 3, 5, and 6,
-and static-verification parts 1–3 are accepted candidates. Scoped-resources part 5 and
-test-infrastructure part 2 are `Draft` and must clear design acceptance before implementation. Static-verification parts 1–3 have implementation as their next
+Scoped-resources parts 1–5 are accepted candidates; parts 1–4 are implemented and part 5's compiler
+surface and first standard-library entry point (`File.read`) are in place. Model-metadata parts 1–3,
+language-ergonomics parts 1, 3, 5, and 6,
+and static-verification parts 1–3 are accepted candidates. Test-infrastructure part 2 is `Draft` and
+must clear design acceptance before implementation. Static-verification parts 1–3 have implementation as their next
 gate, with part 2 depending on part 1's IR and evaluator, and part 3 depending on part 1's fact IR.
 No candidate is selected for the release yet.
 
@@ -50,9 +52,10 @@ the scope-freeze checkpoint.
   candidates.
 - Scoped-resources parts 1–3 are implemented: `Self`, the scoped value attribute with sealing and
   escape checking, and class `scoped fn` / `scoped mut fn` receiver methods with `scoped Self`
-  results. Part 4 remains the accepted contract/default/override/extension layer. Part 5 is the
-  resource block and needs parts 1–3; it cannot become `Ready` before its cleanup questions are
-  resolved. Generic and container scoping (ZEP-0162) is outside this plan.
+  results. Part 4 is the implemented contract/default/override/extension layer. Part 5 is the
+  resource block; its compiler surface and the `File.read` entry point are implemented, and further
+  standard-library entry points follow the same rules. Generic and container scoping (ZEP-0162) is
+  outside this plan.
 - Model-metadata part 3’s core no longer depends on part 1: `via` names values rather than
   annotations. Only its reuse of adapters in serialization derivation waits for the annotation
   model.

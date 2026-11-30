@@ -5,7 +5,7 @@ resource implements `zeron.resource.Disposable`; the bundled contract declares a
 `dispose(): Unit performs DisposeFailure` operation.
 
 ```zeron
-using (let file: &File = File.open(path)) {
+using (let file: &File = File.from(openReader(path))) {
     read(file);
 }
 ```
@@ -40,6 +40,14 @@ deadlines.
 Disposal can mutate the resource, so each binding must have a mutable reference type (`&T`) whose
 type conforms to `Disposable`. The binding itself is immutable: `let mut` is not needed to dispose
 or reassign a resource.
+
+## Scoped receivers and disposal
+
+`Disposable.dispose` is a `scoped mut` method, and so are the disposal methods of the bundled
+implementers. A resource held as a sealed `scoped` value, such as the receiver of a resource block,
+can therefore release itself while the same handle still cannot be stored, returned, or captured.
+`File.read(path) { ... }` is the bundled block entry point; see
+[file system and text I/O](27-file-system-and-text-io.md).
 
 ## Multiple resources and cleanup order
 

@@ -28,7 +28,7 @@
   alongside `cause`, and the standard-library construction sites pass them. `Disposable.dispose`
   and every implementer are now `scoped mut dispose`, so a sealed handle can release itself while
   member values read through `this` stay usable for host interop. Standard-library block entry
-  points are not part of this change.
+  points follow in the standard-library section below.
 - Implemented ZEP-0185. Contract requirements and defaults accept `scoped fn` and `scoped mut fn`;
   a class implementation may strengthen the receiver or parameter flags but cannot weaken them, and
   the result flag must match exactly. A scoped default types `this` as receiver-tied, so
@@ -36,6 +36,40 @@
   from `this`. Ordinary extensions accept scoped methods whose receiver is the first parameter;
   `scoped` on contract properties, static members, generic contracts or extensions, and
   `scoped extension` containers is rejected. The API index reuses the existing flag encoding.
+- Scoped methods may publish receiver-owned member reads as `scoped` results, so
+  `scoped fn text(): scoped &TextReader = this.textValue;` hands out a receiver-tied view while an
+  ordinary field or property read through a sealed receiver stays rejected. A nested lambda that
+  captures a block receiver now reports an escape unless it declares its own receiver: `this` inside
+  a receiver-less lambda that resolves to the enclosing block receiver is rejected.
+
+### Standard library
+
+- Added `zeron.fs.File`, an open file handle over `zeron.io.Reader`. `File.read(path) { file -> ... }`
+  opens the file, runs the block with a sealed `scoped &File` receiver, and disposes the handle when
+  the block exits. `readAll()` reads the remaining bytes as UTF-8, and `bytes()`/`text()` publish
+  receiver-tied views of the underlying readers. `zeron.fs.Path` imports `java.io.File` under an
+  alias because the new class owns the simple name.
+- Adopted scopedness in the text layer and in HTTP responses. `TextReader.readAll` and
+  `TextWriter.write`/`flush` are `scoped mut`, `TextReader.source()` publishes a receiver-tied
+  `&Reader`, and `HttpResponse.body` became `scoped fn body(): scoped &Reader`. These declarations
+  are API-index changes, so the release that ships them bumps `STANDARD_LIBRARY_API_VERSION` once
+  for the cycle.
+
+### Language server
+
+- Hover, completion, signature help, and definition now work inside bundled standard-library
+  sources opened in a read-only preview after go-to-definition. The workspace scans bundled sources
+  into its snapshot, indexes their compilation units for requests that target a bundled document,
+  and accepts the preview in the open-document set while ignoring edits to it. This works in both
+  `stdlib = "source"` and `stdlib = "compiled"` modes; in compiled mode the parsed bundled sources
+  back previews without joining the compilation, and a project hover on an effect names its bundled
+  declaration instead of showing only a definition link.
+- Hover renders the `scoped` modifier on class methods, contract requirements and defaults, and
+  extension methods, and on scoped parameters, scoped results, and `this` inside a scoped method.
+- Hover no longer repeats itself: an external function shows its declared signature instead of a
+  parameterless variant, the Java binding line, and the declaration; repeated lines collapse; a
+  `type: ...` line is dropped when a field, value, or parameter line already states the type; and an
+  unconstrained `type parameter T` note is omitted.
 
 ## [0.9.0] - 2026, 25 NOV
 

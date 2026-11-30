@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CancellationException;
 
@@ -43,6 +44,7 @@ public final class ProjectAnalysisWorkspace {
         private final Map<Path, String> sourceText;
         private final Map<String, Path> filesByCompilerPath;
         private final List<CompilationUnit> units;
+        private final List<CompilationUnit> previewUnits;
         private final List<Diagnostic> unassociatedDiagnostics;
         private final Optional<ResolutionResult> resolution;
         private final Optional<PublicMemberCatalog> memberCatalog;
@@ -58,6 +60,7 @@ public final class ProjectAnalysisWorkspace {
                          final Map<Path, String> sourceText,
                          final Map<String, Path> filesByCompilerPath,
                          final List<CompilationUnit> units,
+                         final List<CompilationUnit> previewUnits,
                          final List<Diagnostic> unassociatedDiagnostics,
                          final Optional<ResolutionResult> resolution,
                          final Optional<PublicMemberCatalog> memberCatalog,
@@ -72,6 +75,7 @@ public final class ProjectAnalysisWorkspace {
             this.sourceText = Map.copyOf(sourceText);
             this.filesByCompilerPath = Map.copyOf(filesByCompilerPath);
             this.units = List.copyOf(units);
+            this.previewUnits = List.copyOf(previewUnits);
             this.unassociatedDiagnostics = List.copyOf(unassociatedDiagnostics);
             this.resolution = resolution;
             this.memberCatalog = memberCatalog;
@@ -88,6 +92,12 @@ public final class ProjectAnalysisWorkspace {
         public Map<Path, String> sourceText() { return sourceText; }
         public Map<String, Path> filesByCompilerPath() { return filesByCompilerPath; }
         public List<CompilationUnit> units() { return units; }
+
+        /// Parsed bundled standard-library units scanned from the same text as `tokens()` and
+        /// `sourceText()`. They back read-only previews and are not part of the compilation unit
+        /// list unless the workspace compiles the standard library from source.
+        public List<CompilationUnit> previewUnits() { return previewUnits; }
+
         public List<Diagnostic> unassociatedDiagnostics() { return unassociatedDiagnostics; }
         public Optional<ResolutionResult> resolution() { return resolution; }
         public Optional<PublicMemberCatalog> memberCatalog() { return memberCatalog; }
@@ -109,6 +119,8 @@ public final class ProjectAnalysisWorkspace {
     private final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries;
     private final Optional<Path> entry;
     private final boolean bundleStandardLibrarySources;
+    private final boolean previewBundledSources;
+    private final Set<Path> bundledSourceFiles;
     private final List<Path> javaClassPathRoots;
     private final List<Path> javaSourceRoots;
     private final List<Path> javaSourceArchives;
@@ -123,6 +135,11 @@ public final class ProjectAnalysisWorkspace {
         this.libraries = List.copyOf(libraries);
         this.entry = entry;
         this.bundleStandardLibrarySources = bundleStandardLibrarySources;
+        // A workspace that *is* a standard-library source tree analyzes its own files; the bundled
+        // copies would duplicate every declaration.
+        this.previewBundledSources = roots.stream()
+                .noneMatch(ProjectAnalysisWorkspace::isStandardLibrarySourceRoot);
+        this.bundledSourceFiles = previewBundledSources ? resolveBundledSourceFiles() : Set.of();
         this.javaClassPathRoots = List.copyOf(javaClassPathRoots);
         this.javaSourceRoots = javaSourceRoots.stream()
                 .map(path -> path.toAbsolutePath().normalize()).toList();
@@ -199,16 +216,35 @@ public final class ProjectAnalysisWorkspace {
         return roots;
     }
 
+    /// Whether the path is one of the bundled standard-library sources the workspace analyzes.
+    /// Editors commonly open these files outside the project roots after a go-to-definition, and
+    /// the language server still answers queries for them while they are open.
+    public boolean isBundledSource(final Path path) {
+        return path != null && bundledSourceFiles.contains(path.toAbsolutePath().normalize());
+    }
+
+    private static Set<Path> resolveBundledSourceFiles() {
+        final var files = new LinkedHashSet<Path>();
+        for (final var sourcePath : StandardLibrary.BUNDLED_SOURCE_PATHS) {
+            StandardLibrary.bundledSourceFile(sourcePath).ifPresent(file ->
+                    files.add(file.toAbsolutePath().normalize()));
+        }
+        return Set.copyOf(files);
+    }
+
     public Snapshot analyze(final Map<Path, Overlay> overlays) throws IOException {
         Objects.requireNonNull(overlays);
         Zeron.clearWarnings();
         checkCancellation();
         final var normalizedOverlays = new HashMap<Path, Overlay>();
+        final var previewOverlays = new HashMap<Path, Overlay>();
         for (final var entry : overlays.entrySet()) {
             checkCancellation();
             final var path = entry.getKey().toAbsolutePath().normalize();
             if (isInSourceRoots(path) && path.getFileName().toString().endsWith(".zn")) {
                 normalizedOverlays.put(path, entry.getValue());
+            } else if (isBundledSource(path)) {
+                previewOverlays.put(path, entry.getValue());
             }
         }
 
@@ -238,6 +274,7 @@ public final class ProjectAnalysisWorkspace {
         paths.stream().filter(path -> !path.equals(entryPath)).forEach(orderedPaths::add);
 
         final var units = new ArrayList<CompilationUnit>();
+        final var bundledUnits = new ArrayList<CompilationUnit>();
         final var unassociatedDiagnostics = new ArrayList<Diagnostic>();
         final var diagnostics = new LinkedHashMap<Path, List<Diagnostic>>();
         final var tokenLists = new LinkedHashMap<Path, List<Token>>();
@@ -279,11 +316,24 @@ public final class ProjectAnalysisWorkspace {
                 units.add(unit);
             }
         }
-        for (final var sourcePath : StandardLibrary.BUNDLED_SOURCE_PATHS) {
-            final var file = StandardLibrary.bundledSourceFile(sourcePath).orElse(null);
-            if (file != null) {
-                filesByCompilerPath.put(sourcePath, file);
-                sourceText.put(file, Files.readString(file));
+        if (previewBundledSources) {
+            for (final var sourcePath : StandardLibrary.BUNDLED_SOURCE_PATHS) {
+                final var file = StandardLibrary.bundledSourceFile(sourcePath).orElse(null);
+                if (file == null) continue;
+                final var normalizedFile = file.toAbsolutePath().normalize();
+                final var overlay = previewOverlays.get(normalizedFile);
+                final var source = overlay == null ? Files.readString(normalizedFile) : overlay.text();
+                filesByCompilerPath.put(sourcePath, normalizedFile);
+                sourceText.put(normalizedFile, source);
+                final var scan = Scanner.from(source, sourcePath).scanWithDiagnostics();
+                tokenLists.put(normalizedFile, scan.tokens());
+                final var parsed = Parser.of(scan).parseCompilationUnitWithDiagnostics(sourcePath);
+                // Keep the scanned token instances inside the compilation unit. The resolver records
+                // targets and call-site types by token identity, so reusing this unit lets preview
+                // queries resolve references the same way project sources do.
+                bundledUnits.add(parsed.compilationUnit());
+                unassociatedDiagnostics.addAll(scan.diagnostics());
+                unassociatedDiagnostics.addAll(parsed.diagnostics());
             }
         }
 
@@ -296,17 +346,24 @@ public final class ProjectAnalysisWorkspace {
                         .findFirst().orElse(null);
         if (analysisUnit == null) {
             return new Snapshot(diagnostics, tokenLists, sourceText, filesByCompilerPath,
-                    units, unassociatedDiagnostics, Optional.empty(), Optional.empty(),
+                    units, bundledUnits, unassociatedDiagnostics, Optional.empty(), Optional.empty(),
                     libraryDocumentation(), libraries, units, javaClassPath, javaSourceRoots,
                     javaSourceArchives);
         }
 
         final List<CompilationUnit> compilerUnits;
         if (bundleStandardLibrarySources) {
-            final var bundled = StandardLibrary.withBundledUnitsWithDiagnostics(units);
+            // Reuse the scanned preview units so resolver targets and call-site types are keyed by
+            // the same token instances the snapshot exposes. Any source the scan could not reach
+            // is loaded from the classpath by the helper.
+            final var combined = new ArrayList<>(units);
+            combined.addAll(bundledUnits);
+            final var bundled = StandardLibrary.withBundledUnitsWithDiagnostics(combined);
             compilerUnits = bundled.units();
             unassociatedDiagnostics.addAll(bundled.diagnostics());
         } else {
+            // The compiled library supplies resolution; the parsed bundled sources are kept for
+            // preview documents only, so they cannot shadow or duplicate library declarations.
             compilerUnits = List.copyOf(units);
         }
         final var compiler = CompilationService.forCompilationUnits(
@@ -329,7 +386,7 @@ public final class ProjectAnalysisWorkspace {
         }
         final var catalog = PublicMemberCatalog.fromSource(resolution);
         return new Snapshot(diagnostics, tokenLists, sourceText, filesByCompilerPath,
-                units, unassociatedDiagnostics, Optional.of(resolution), Optional.of(catalog),
+                units, bundledUnits, unassociatedDiagnostics, Optional.of(resolution), Optional.of(catalog),
                 libraryDocumentation(), libraries, compilerUnits, javaClassPath, javaSourceRoots,
                 javaSourceArchives);
     }

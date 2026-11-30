@@ -1,7 +1,10 @@
 package com.maruseron.zeron.lsp;
 
 import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
+import com.maruseron.zeron.ZeronVersions;
+import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.scan.Scanner;
@@ -802,6 +805,140 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void previewedBundledSourcesAnswerHoverAndNavigation() throws Exception {
+        final var source = """
+                import zeron.lang.Option;
+                fn inspect(value: Option<Int>): Int = 0;
+                """;
+        final var project = project(source);
+        final var workspace = ProjectAnalysisWorkspace.open(project.manifest());
+        final var snapshot = workspace.analyze(Map.of());
+        final var typeOffset = source.indexOf("Option<Int>");
+        final var definition = LspFeatures.definition(snapshot, project.entry(),
+                new DefinitionParams(new TextDocumentIdentifier(project.entry().toUri().toString()),
+                        DocumentCoordinates.positionAt(source, typeOffset)));
+        assertTrue(definition.isLeft());
+        assertEquals(1, definition.getLeft().size());
+        final var target = Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
+        final var targetSource = Files.readString(target);
+
+        try (final var service = new ZeronTextDocumentService(workspace)) {
+            final var uri = target.toUri().toString();
+            service.didOpen(new org.eclipse.lsp4j.DidOpenTextDocumentParams(
+                    new org.eclipse.lsp4j.TextDocumentItem(uri, "zeron", 1, targetSource)));
+
+            final var mapOffset = targetSource.indexOf("public fn map") + "public fn ".length();
+            final var hover = service.hover(new HoverParams(new TextDocumentIdentifier(uri),
+                            DocumentCoordinates.positionAt(targetSource, mapOffset)))
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertNotNull(hover);
+            assertTrue(hover.getContents().getRight().getValue(),
+                    hover.getContents().getRight().getValue().contains("fn map"));
+
+            final var mapUseOffset = targetSource.indexOf("this.map(transform)") + "this.".length();
+            final var mapDefinition = service.definition(new DefinitionParams(
+                            new TextDocumentIdentifier(uri),
+                            DocumentCoordinates.positionAt(targetSource, mapUseOffset)))
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertTrue(mapDefinition.isLeft());
+            assertEquals(1, mapDefinition.getLeft().size());
+            assertEquals(uri, mapDefinition.getLeft().getFirst().getUri());
+            assertEquals("map", textAtRange(mapDefinition.getLeft().getFirst(), targetSource));
+
+            final var callOffset = targetSource.indexOf("transform(value)")
+                    + "transform(".length();
+            final var signature = service.signatureHelp(new org.eclipse.lsp4j.SignatureHelpParams(
+                            new TextDocumentIdentifier(uri),
+                            DocumentCoordinates.positionAt(targetSource, callOffset)))
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertNotNull(signature);
+            assertTrue(signature.getSignatures().getFirst().getLabel(),
+                    signature.getSignatures().getFirst().getLabel().contains("->"));
+
+            final var importOffset = targetSource.indexOf("import zeron.control.Foldable;")
+                    + "import zeron.control.".length();
+            final var importDefinition = service.definition(new DefinitionParams(
+                            new TextDocumentIdentifier(uri),
+                            DocumentCoordinates.positionAt(targetSource, importOffset)))
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertTrue(importDefinition.isLeft());
+            assertEquals(1, importDefinition.getLeft().size());
+            final var foldable = Path.of(URI.create(importDefinition.getLeft().getFirst().getUri()));
+            assertNotEquals(target, foldable);
+            assertEquals("Foldable", textAtRange(importDefinition.getLeft().getFirst(),
+                    Files.readString(foldable)));
+        }
+    }
+
+    @Test
+    public void compiledStandardLibraryModeAnswersInsideBundledSourcePreviews() throws Exception {
+        final var root = temporaryFolder.newFolder().toPath();
+        final var sourceRoot = Files.createDirectories(root.resolve("src"));
+        final var entry = sourceRoot.resolve("Main.zn");
+        final var source = """
+                fn main() {}
+                """;
+        Files.writeString(entry, source);
+        final var manifest = root.resolve("zeron.toml");
+        Files.writeString(manifest, """
+                [project]
+                entry = "src/Main.zn"
+                source-roots = ["src"]
+                output = "dist"
+
+                [platform]
+                stdlib = "compiled"
+                """);
+
+        final var home = temporaryFolder.newFolder().toPath();
+        final var libraryDirectory = Files.createDirectories(home.resolve("lib"));
+        final var library = libraryDirectory.resolve("zeron-stdlib-index-v"
+                + ZeronVersions.API_INDEX_SCHEMA_VERSION + "-api-v"
+                + StandardLibrary.API_VERSION + ".jar");
+        final var index = Files.createTempFile(Path.of("target"), "compiled-preview-index-", ".bin");
+        final var bundled = StandardLibrary.bundledSourceFile("/stdlib/zeron/resource/disposable.zn")
+                .orElseThrow();
+        final var installed = home.resolve(Path.of("share", "zeron", "stdlib", "zeron", "resource",
+                "disposable.zn"));
+        final var previousHome = System.getProperty("zeron.home");
+        try {
+            new ZeronLibraryIndex(StandardLibrary.API_VERSION, List.of()).writeTo(index);
+            try (final var output = new JarOutputStream(Files.newOutputStream(library))) {
+                output.putNextEntry(new JarEntry(ZeronVersions.API_INDEX_JAR_ENTRY));
+                Files.copy(index, output);
+                output.closeEntry();
+            }
+            Files.createDirectories(installed.getParent());
+            Files.copy(bundled, installed);
+            System.setProperty("zeron.home", home.toString());
+
+            final var workspace = ProjectAnalysisWorkspace.open(manifest);
+            final var snapshot = workspace.analyze(Map.of());
+            assertTrue(workspace.isBundledSource(installed));
+
+            final var installedSource = Files.readString(installed);
+            try (final var service = new ZeronTextDocumentService(workspace)) {
+                final var uri = installed.toUri().toString();
+                service.didOpen(new org.eclipse.lsp4j.DidOpenTextDocumentParams(
+                        new org.eclipse.lsp4j.TextDocumentItem(uri, "zeron", 1, installedSource)));
+                final var declarationOffset = installedSource.indexOf("DisposeFailure");
+                final var previewHover = service.hover(new HoverParams(
+                                new TextDocumentIdentifier(uri),
+                                DocumentCoordinates.positionAt(installedSource, declarationOffset)))
+                        .get(5, java.util.concurrent.TimeUnit.SECONDS);
+                assertNotNull(previewHover);
+                assertTrue(previewHover.getContents().getRight().getValue(),
+                        previewHover.getContents().getRight().getValue()
+                                .contains("effect DisposeFailure"));
+            }
+        } finally {
+            if (previousHome == null) System.clearProperty("zeron.home");
+            else System.setProperty("zeron.home", previousHome);
+            Files.deleteIfExists(index);
+        }
+    }
+
+    @Test
     public void hoverFormatsFunctionTypesWithoutStrayGenericTerminator() throws Exception {
         final var source = """
                 fn main() {
@@ -1382,6 +1519,10 @@ public class LspWorkspaceTest {
                 .contains("performs {Failure}"));
         assertNotNull(functionHover);
         assertTrue(functionHover.getContents().getRight().getValue().contains("external fn native"));
+        assertEquals(1L, linesContaining(functionHover.getContents().getRight().getValue(),
+                "external fn native"));
+        assertFalse(functionHover.getContents().getRight().getValue()
+                .contains("external static fn"));
         assertNotNull(externalClassHover);
         assertTrue(externalClassHover.getContents().getRight().getValue()
                 .contains("external class JavaThing = String"));
@@ -1389,6 +1530,32 @@ public class LspWorkspaceTest {
         assertEquals(DocumentCoordinates.positionAt(source, source.lastIndexOf("JavaThing ="))
                         .getLine(),
                 externalClassDefinition.getLeft().getFirst().getRange().getStart().getLine());
+    }    @Test
+    public void hoverAvoidsRepeatingDeclaredTypes() throws Exception {
+        final var source = """
+                class Holder {
+                    public property amount: Int;
+                    secret: Int;
+                    public constructor new;
+                    public read(): Int = amount + secret;
+                    public echo(text: String): String = text;
+                }
+                """;
+        final var project = project(source);
+        final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+
+        final var memberHover = hoverAt(snapshot, project.entry(), source, "amount + secret");
+        final var fieldHover = hoverAt(snapshot, project.entry(), source, "amount + secret",
+                "amount + ".length());
+        final var parameterHover = hoverAt(snapshot, project.entry(), source, "text: String");
+
+        assertTrue(memberHover, memberHover.contains("property amount: Int"));
+        assertFalse(memberHover, memberHover.contains("type: Int"));
+        assertTrue(fieldHover, fieldHover.contains("field secret: Int"));
+        assertFalse(fieldHover, fieldHover.contains("type: Int"));
+        assertEquals(parameterHover, 1L, linesContaining(parameterHover, "value text: String"));
+        assertFalse(parameterHover, parameterHover.contains("type: String"));
+        assertFalse(parameterHover, parameterHover.contains("type parameter T"));
     }
 
     @Test
@@ -2612,6 +2779,10 @@ public class LspWorkspaceTest {
                 public type Option<T admits nullable> = Some(value: T) | None;
                 """);
         return source.toAbsolutePath().normalize();
+    }
+
+    private static long linesContaining(final String text, final String needle) {
+        return text.lines().filter(line -> line.contains(needle)).count();
     }
 
     private static org.eclipse.lsp4j.SignatureHelp signatureHelpAt(

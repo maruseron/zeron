@@ -77,6 +77,20 @@ including the compiled standard library. Hover and completion describe catalog t
 declaration kind and generic constraints, and definition on a bundled standard-library type opens
 its bundled source declaration even when the project uses `stdlib = "compiled"`.
 
+A bundled source opened this way is a read-only preview, but it still behaves like a source file
+for queries: hover, completion, signature help, and definition work inside it, including navigation
+to imports and members declared in other standard-library files. Edits are ignored because the
+analyzed library unit comes from the bundled source.
+
+Preview navigation works with both `stdlib = "source"` and `stdlib = "compiled"`. With a compiled
+library, the definition opens the installed sources, the parsed sources still back hover and
+definition inside the preview, and signature help is limited because the compiled library supplies
+the call-site types.
+
+Hover also shows `scoped` where the source declares it: on scoped methods, parameters, and results,
+and on `this` inside a scoped method, so a sealed receiver's capabilities are visible at the use
+site.
+
 ## Try the extension from a source checkout
 
 From the repository root, install the extension's dependency and open a sample project in an

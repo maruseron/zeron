@@ -76,7 +76,7 @@ final class LspFeatures {
                         && token.span().end().offset() <= prefixStart
                         && token.type() != TokenType.EOF)
                 .toList();
-        final var symbols = new SymbolIndex(snapshot);
+        final var symbols = new SymbolIndex(snapshot, path);
         if (!beforeCursor.isEmpty() && beforeCursor.getLast().type() == TokenType.AT) {
             final var annotations = symbols.visibleAnnotations(path).stream()
                     .filter(symbol -> symbol.name().startsWith(prefix))
@@ -708,7 +708,7 @@ final class LspFeatures {
         final var offset = DocumentCoordinates.offsetAt(text, params.getPosition());
         final var token = tokenAt(tokens, offset);
         if (token == null) return null;
-        final var symbols = new SymbolIndex(snapshot);
+        final var symbols = new SymbolIndex(snapshot, path);
         final var resolution = snapshot.resolution().orElse(null);
         final var callSiteType = resolution == null ? null : resolution.callSiteFunctionType(token);
         if (token.type() != TokenType.IDENTIFIER && token.type() != TokenType.THIS
@@ -748,10 +748,8 @@ final class LspFeatures {
             return builtinTypeHover(snapshot, path, params, text, token);
         }
         final var javaDetails = javaHoverDetails(snapshot, path, tokens, token, symbols);
-        final var javaFunctionDetail = symbol == null || !symbol.detail().startsWith("external fn")
-                ? null : javaExternalFunctionDetail(snapshot, symbol.token());
         if (symbol == null && type == null && callSiteType == null && javaDetails.isEmpty()
-                && javaFunctionDetail == null) return null;
+                && symbols.bundledEffectDetail(token.lexeme()) == null) return null;
         final var scopedReceiver = target != null && target.type() == TokenType.THIS
                 && Boolean.TRUE.equals(scopedReceiverFor(symbols.unitFor(path), target));
         final var symbolModel = symbol != null && symbol.detail().startsWith("model ");
@@ -780,7 +778,9 @@ final class LspFeatures {
                 details.add(symbolHeader(symbol.detail()));
                 details.add(signature);
             } else if (symbol != null && symbol.detail().startsWith("external ")) {
-                details.add("external " + signature);
+                // The declared external signature already carries the source parameter names;
+                // recomputing it from the call site loses them and adds a redundant variant.
+                details.add(symbol.detail());
             } else {
                 details.add(signature);
             }
@@ -795,6 +795,14 @@ final class LspFeatures {
         } else if (symbol != null) {
             details.add(symbol.detail());
             details.addAll(typeEvidenceDetails(snapshot, path, symbol));
+        }
+        final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
+        if (bundledEffect != null
+                && (details.isEmpty() || details.contains("class " + token.lexeme()))) {
+            // The compiled library's catalog records effects as plain types. Prefer the bundled
+            // declaration text so a `performs` clause explains the effect and its response type.
+            details.removeIf(detail -> detail.equals("class " + token.lexeme()));
+            details.add(bundledEffect);
         }
         if (modelDetail != null
                 && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
@@ -817,16 +825,14 @@ final class LspFeatures {
         details.replaceAll(detail -> formatHoverText(
                 formatWitnessMethodName(detail, target, token), resolution));
         for (final var javaDetail : javaDetails) {
+            if (symbol != null && symbol.detail().startsWith("external fn ")
+                    && javaDetail.startsWith("fn ")) continue;
             if (details.stream().noneMatch(detail -> detail.contains(javaDetail))) {
                 details.add(javaDetail);
             }
         }
-        if (javaFunctionDetail != null
-                && details.stream().noneMatch(detail -> detail.contains(javaFunctionDetail))) {
-            details.add(javaFunctionDetail);
-        }
         final var contents = new MarkupContent(MarkupKind.MARKDOWN,
-                "```zeron\n" + String.join("\n", details) + "\n```"
+                "```zeron\n" + String.join("\n", deduplicateHoverDetails(details)) + "\n```"
                         + documentation(snapshot, symbol));
         final var hover = new Hover(contents);
         hover.setRange(DocumentCoordinates.rangeOf(text, token));
@@ -976,7 +982,28 @@ final class LspFeatures {
     private static List<String> typeParameterDetails(final TypeDescriptor type) {
         final var parameters = new LinkedHashMap<String, TypeParameterDescriptor>();
         collectTypeParameters(type, parameters);
-        return parameters.values().stream().map(LspFeatures::typeParameterDetail).toList();
+        // A bare "type parameter T" repeats the signature without adding constraints.
+        return parameters.values().stream()
+                .map(LspFeatures::typeParameterDetail)
+                .filter(detail -> detail.contains(": ")
+                        || detail.contains(" admits ")
+                        || detail.contains("reified "))
+                .toList();
+    }
+
+    /// Removes repeated lines and a `type: X` line whose type a field, value, or parameter line
+    /// already states, which is the common case for declarations.
+    private static List<String> deduplicateHoverDetails(final List<String> details) {
+        final var unique = new ArrayList<String>();
+        for (final var detail : details) {
+            if (detail.isBlank() || unique.contains(detail)) continue;
+            if (detail.startsWith("type: ")) {
+                final var typeText = detail.substring("type: ".length());
+                if (unique.stream().anyMatch(other -> other.endsWith(": " + typeText))) continue;
+            }
+            unique.add(detail);
+        }
+        return unique;
     }
 
     private static void collectTypeParameters(final TypeDescriptor type,
@@ -1482,7 +1509,7 @@ final class LspFeatures {
         final var token = tokenAt(tokens, offset);
         if (token == null || token.type() != TokenType.IDENTIFIER) return Either.forLeft(List.of());
 
-        final var symbols = new SymbolIndex(snapshot);
+        final var symbols = new SymbolIndex(snapshot, path);
         final var resolution = snapshot.resolution().orElse(null);
         final var target = resolution == null ? null : resolution.referenceTarget(token);
         var declaration = target == null ? null : symbols.byToken(target);
@@ -1693,47 +1720,6 @@ final class LspFeatures {
                     + TypeFormatter.format(property.type()));
         }
         return details;
-    }
-
-    private static String javaExternalFunctionDetail(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Token token) {
-        if (token == null) return null;
-        final var resolution = snapshot.resolution().orElse(null);
-        if (resolution == null) return null;
-        for (final var unit : snapshot.units()) {
-            for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                if (!(member.declaration() instanceof Stmt.ExternalFunction function)
-                        || function.name() != token) continue;
-                final var binding = resolution.externalFunctionBindings().get(function);
-                return binding == null ? null : javaBindingDetail(binding);
-            }
-        }
-        return null;
-    }
-
-    private static String javaBindingDetail(final FunctionBindingRegistry.Binding binding) {
-        return switch (binding.target()) {
-            case FunctionBindingRegistry.StaticMethod target -> javaTargetDetail(
-                    target.owner(), target.methodName(), target.descriptor(), true);
-            case FunctionBindingRegistry.InstanceMethod target -> javaTargetDetail(
-                    target.owner(), target.methodName(), target.descriptor(), false);
-            case FunctionBindingRegistry.StaticFieldInstanceMethod target -> "java field "
-                    + javaTypeName(target.fieldOwner()) + "." + target.fieldName() + ": "
-                    + javaTypeName(target.fieldType());
-            case FunctionBindingRegistry.IntrinsicBinding _ -> null;
-        };
-    }
-
-    private static String javaTargetDetail(final ClassDesc owner, final String name,
-                                           final MethodTypeDesc descriptor, final boolean isStatic) {
-        final var parameters = new StringBuilder();
-        for (var index = 0; index < descriptor.parameterCount(); index++) {
-            if (index > 0) parameters.append(", ");
-            parameters.append(javaTypeName(descriptor.parameterType(index)));
-        }
-        return "external " + (isStatic ? "static " : "") + "fn " + javaTypeName(owner)
-                + "." + name + "(" + parameters + ") -> "
-                + javaTypeName(descriptor.returnType());
     }
 
     private static Location javaDefinitionLocation(
@@ -2076,6 +2062,7 @@ final class LspFeatures {
         private final Map<Path, String> packagesByPath = new LinkedHashMap<>();
         private final Map<String, String> modelDetailsByGeneratedClassName = new LinkedHashMap<>();
         private final Map<String, String> namespacesByOwner = new LinkedHashMap<>();
+        private final Map<String, String> bundledEffectDetails = new LinkedHashMap<>();
         private final Map<String, List<String>> parameterNamesByQualifiedName = new LinkedHashMap<>();
         private final Map<Token, TypeParameterDescriptor> typeParametersByToken = new IdentityHashMap<>();
         private final List<TypeParameterScope> typeParameterScopes = new ArrayList<>();
@@ -2122,7 +2109,7 @@ final class LspFeatures {
             }
         }
 
-        SymbolIndex(final ProjectAnalysisWorkspace.Snapshot snapshot) {
+        SymbolIndex(final ProjectAnalysisWorkspace.Snapshot snapshot, final Path documentPath) {
             this.snapshot = snapshot;
             for (final var library : snapshot.libraries()) {
                 for (final var declaration : library.declarations()) {
@@ -2138,10 +2125,32 @@ final class LspFeatures {
             }
             for (final var unit : snapshot.units()) {
                 final var path = snapshot.filesByCompilerPath().get(unit.sourcePath());
-                if (path == null) continue;
-                unitsByPath.put(path, unit);
-                packagesByPath.put(path, unit.packageName());
-                indexUnit(unit, path);
+                if (path != null) indexUnitAtPath(unit, path);
+            }
+            // Bundled standard-library units are compiled but are not project units. Index them
+            // when the request targets one of their sources so an editor preview can hover and
+            // navigate; project documents keep the unresolved-call-site hover they already have.
+            // The preview units are the ones scanned into this snapshot, so their tokens match the
+            // document's tokens even when compilation uses the compiled library.
+            if (isBundledSourceDocument(snapshot, documentPath)) {
+                for (final var unit : snapshot.previewUnits()) {
+                    if (!StandardLibrary.isBundledSourcePath(unit.sourcePath())) continue;
+                    final var path = snapshot.filesByCompilerPath().get(unit.sourcePath());
+                    if (path != null) indexUnitAtPath(unit, path);
+                }
+            }
+            // The compiled library exposes effects as declarations, but a project hover cannot
+            // reach their source details. Keep the bundled declaration text so an effect name in a
+            // `performs` clause still explains itself before the editor opens the preview.
+            for (final var unit : snapshot.previewUnits()) {
+                for (final var member : NamespaceMembers.flatten(unit.declarations())) {
+                    if (!(member.declaration() instanceof Stmt.ClassDecl clazz) || !clazz.isEffect()) continue;
+                    bundledEffectDetails.putIfAbsent(simpleTypeName(clazz.name().lexeme()),
+                            "effect " + simpleTypeName(clazz.name().lexeme())
+                                    + formatTypeParameters(clazz.typeParameters())
+                                    + (clazz.responseType() == null ? ""
+                                    : " responds " + TypeFormatter.format(clazz.responseType())));
+                }
             }
             indexAnnotationReferences();
             indexWitnessReferences();
@@ -2454,6 +2463,20 @@ final class LspFeatures {
                         callableLabel(declarationToken.lexeme(), functionType, parameterNames),
                         TypeFormatter.format(functionType.returnType())));
             }
+        }
+
+        private static boolean isBundledSourceDocument(
+                final ProjectAnalysisWorkspace.Snapshot snapshot, final Path documentPath) {
+            if (documentPath == null) return false;
+            return snapshot.filesByCompilerPath().entrySet().stream()
+                    .anyMatch(entry -> StandardLibrary.isBundledSourcePath(entry.getKey())
+                            && entry.getValue().equals(documentPath));
+        }
+
+        private void indexUnitAtPath(final CompilationUnit unit, final Path path) {
+            if (unitsByPath.putIfAbsent(path, unit) != null) return;
+            packagesByPath.put(path, unit.packageName());
+            indexUnit(unit, path);
         }
 
         private void indexUnit(final CompilationUnit unit, final Path path) {
@@ -2881,6 +2904,10 @@ final class LspFeatures {
                 byQualifiedName.computeIfAbsent(symbol.qualifiedName(), _ -> new ArrayList<>()).add(symbol);
             }
             if (symbol.token() != null) byToken.put(symbol.token(), symbol);
+        }
+
+        String bundledEffectDetail(final String name) {
+            return bundledEffectDetails.get(name);
         }
 
         private static boolean isCompilerGenerated(final String name) {

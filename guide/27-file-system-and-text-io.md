@@ -72,6 +72,29 @@ append options or asynchronous operations, and directory listing is eager. Byte-
 are available through the lower-level `zeron.io.Reader` and `zeron.io.Writer` contracts, which this
 chapter does not cover.
 
+## Scoped file handles
+
+`File.read(path) { file -> ... }` opens `path`, runs the block with the open handle as a sealed
+`scoped &File` receiver, and disposes the handle when the block exits. The block value is the
+function's result, so a whole-file read needs no mutable local:
+
+```zeron
+import zeron.fs.File;
+import zeron.fs.Path;
+import zeron.io.IoFailure;
+import zeron.resource.DisposeFailure;
+
+fn readNotes(path: String): String performs IoFailure, DisposeFailure =
+    File.read(Path.from(path)) { readAll() };
+```
+
+Inside the block only `scoped` members are callable. `readAll()` reads the remaining bytes as UTF-8,
+`bytes()` and `text()` return receiver-tied views of the underlying byte and text readers, and
+`dispose()` releases the handle; the block is not expected to call it. The handle cannot be stored,
+returned, captured by a nested lambda, or passed to an unscoped parameter, so the file cannot
+outlive the block. `openTextReader` and `openTextWriter` remain the explicit-handle form for
+resources that outlive a block; their `readAll`, `write`, and `flush` operations are `scoped mut`.
+
 ## Logging
 
 `zeron.log` provides severity levels, structured fields, and explicit sinks. Configuration is passed

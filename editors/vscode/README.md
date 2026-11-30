@@ -5,7 +5,9 @@ toggling, bracket matching, and quote/bracket insertion behavior. It also connec
 Zeron language server for diagnostics, completion, hover, and definition navigation.
 
 Go-to-definition results targeting bundled standard-library sources open in a read-only virtual
-document. Project source files continue to open normally and remain editable.
+document. Hover, completion, signature help, and further definition navigation work inside that
+preview; edits are ignored because the analyzed unit comes from the bundled source. Project source
+files continue to open normally and remain editable.
 
 ## Requirements
 

@@ -90,7 +90,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             log("Ignoring unsupported document URI: " + exception.getMessage());
             return;
         }
-        if (!isProjectSource(path)) {
+        if (!isProjectSource(path) && !workspace.isBundledSource(path)) {
             log("Ignoring document outside configured Zeron source roots: " + document.getUri());
             return;
         }
@@ -114,6 +114,9 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         synchronized (lock) {
             final var open = openDocuments.get(path);
             if (open == null) return;
+            // Bundled library sources are read-only previews; accepting edits would desynchronize
+            // the preview from the compiler's bundled unit.
+            if (!isProjectSource(path)) return;
             final var nextVersion = identifier.getVersion();
             if (nextVersion == null || nextVersion <= open.version()) return;
             var text = open.text();

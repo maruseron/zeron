@@ -2,16 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Partially adopted — section 1 is implemented |
-| Updated | 2026-11-29 |
+| Status | Partially adopted — sections 1–3 are implemented |
+| Updated | 2026-11-30 |
 | Applies to | [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md) |
 
 ## Purpose
 
 `scoped` is now enforced end to end: parameters, locals, sealing, returns, branch joins, closures,
-raised-effect payloads, contract requirements and defaults, and extension methods. No standard
-library declaration uses it yet. This inventory lists the declarations that would gain real safety
-from the marker, so a follow-up release can adopt it deliberately instead of mechanically.
+raised-effect payloads, contract requirements and defaults, and extension methods. The disposal
+path, the text I/O handle surface, and the HTTP response body adopt it in this cycle. This inventory
+lists the declarations that would gain real safety from the marker, so a follow-up release can
+adopt the rest deliberately instead of mechanically.
 
 Every entry below is a *candidate*. Adopting one is a source-level API change for callers and a
 `STANDARD_LIBRARY_API_VERSION` bump, so the rows are ordered by value, not by file order.
@@ -47,11 +48,19 @@ the view cannot outlive the handle.
 
 | Declaration | File | Marker |
 | --- | --- | --- |
-| `TextReader.lines`, `TextWriter.buffer` (if exposed) | `zeron/io/text/text.zn` | `scoped fn ... : scoped &...` |
+| `TextReader.source` (adopted); `TextReader.lines` remains | `zeron/io/text/text.zn` | `scoped fn source(): scoped &Reader` |
 | `Stream.source`, iterator accessors that expose the backing runtime | `zeron/collections/stream.zn`, `generator.zn` | receiver-tied accessor instead of an ordinary one |
-| `HttpResponse.body`, `HttpResponseBody` readers | `zeron/net/http_response.zn`, `http_response_body.zn` | `scoped fn body(): scoped &HttpResponseBody` |
+| `HttpResponse.body` (adopted) | `zeron/net/http_response.zn` | `scoped fn body(): scoped &Reader` |
+| `File.bytes`, `File.text` (adopted) | `zeron/fs/file.zn` | `scoped fn ... : scoped &...` |
 | `Buffer` slices and `ByteBuffer` views | `zeron/buffer/buffer.zn` | `scoped fn` returning `scoped &...` |
 | `Cell`/`Cell`-like holders that expose their stored reference | `zeron/lang/cell.zn` | scoped accessor, once ZEP-0162 admits generic containers |
+
+Adopted, with one rule added while wiring the disposal path: a `scoped` method may return a
+receiver-owned member read as a `scoped` result (`this.textValue`), while an ordinary read of the
+same member through a sealed receiver stays rejected. That keeps views such as `File.text()` and
+`TextReader.source()` available inside a resource block without making the field itself readable.
+A nested lambda that resolves `this` to a block receiver declared by an enclosing lambda is
+rejected as an escape; it must declare its own receiver to be a valid receiver lambda.
 
 ## 3. Reader/writer style methods on handles
 
@@ -59,7 +68,7 @@ Once the receiver is sealed, every operation on it must be scoped for the block 
 
 | Declaration | File | Marker |
 | --- | --- | --- |
-| `TextReader.readLine`, `readAll`, `read`, `TextWriter.write`, `writeLine`, `flush` | `zeron/io/text/text.zn` | `scoped fn` / `scoped mut fn` |
+| `TextReader.readAll`, `TextWriter.write`, `TextWriter.flush` (adopted); `readLine`, `read` remain | `zeron/io/text/text.zn` | `scoped fn` / `scoped mut fn` |
 | stream `read`/`write`/`flush` | `zeron/io/streams.zn` | `scoped fn` / `scoped mut fn` |
 | `Generator.next`, `Iterator.next`, `Stream` iteration entry points | `zeron/collections/generator.zn`, `iterator.zn`, `stream.zn` | `scoped mut fn next` |
 | `Buffer` read/write/cursor methods | `zeron/buffer/buffer.zn` | `scoped fn` / `scoped mut fn` |
@@ -79,7 +88,7 @@ is given. These are consumers whose contract is currently upheld only by convent
 
 ## 5. Contract surfaces
 
-- `Disposable` — add `scoped mut fn dispose` once every implementer is updated. Implementers must
+- `Disposable` — adopted: the requirement and every implementer are `scoped mut fn dispose`. Implementers must
   strengthen together because the requirement may not be weakened.
 - `Sink` (`zeron/collections/`), `Iterator`, `Stream` — add scoped requirements only when the
   generic admissibility rules land ([ZEP-0162](../../zeps/ZEP-0162.md)); scoped generic contracts

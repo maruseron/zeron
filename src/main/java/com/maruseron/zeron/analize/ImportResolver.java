@@ -155,7 +155,7 @@ final class ImportResolver {
                 if (suffixName.equals("L")) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT,
                             importDeclaration.location(),
-                            "The built-in 'L' suffix is reserved."));
+                            "An import cannot name the built-in 'L' suffix; it is always available."));
                 }
                 for (final var factory : suffix.factories()) {
                     final var constructor = owner.namedConstructors().stream()

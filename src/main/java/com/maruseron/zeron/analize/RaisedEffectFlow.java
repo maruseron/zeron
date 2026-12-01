@@ -35,7 +35,7 @@ final class RaisedEffectFlow {
             if (!EffectRows.coveredBy(effect, declared, context.effectHierarchy)) missing.add(effect);
         }
         if (!missing.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                     where, "Undeclared raised effects: " + missing.stream().map(TypeDescriptor::name).collect(Collectors.joining(", ")) + ". Add them to the performs clause or handle them."));
         }
     }
@@ -74,12 +74,12 @@ final class RaisedEffectFlow {
         for (final var effect : effects) {
             if (context.containsEscapingOpeningBinder(effect)) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN, where,
                         "A raised effect type bound to an opening pattern escapes its branch."));
             }
         }
         if (context.frame.raisedEffects == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                     where, "Raised effects are not permitted in top-level initializers."));
             return;
         }

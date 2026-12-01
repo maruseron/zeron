@@ -4,6 +4,21 @@
 
 ### Compiler and language work
 
+- Split the `ZR2015` fallback code into dedicated diagnostics. Effect declarations and rows now
+  report `ZR2029`, numeric literal suffix declarations `ZR2030`, standard-library protocol
+  contracts `ZR2031`, incomplete contract implementations `ZR2032`, derived contract witnesses
+  `ZR2033`, and top-level value declarations `ZR2034`; `matches` restrictions report `ZR2010` and
+  `ZR2015` is now retitled "Invalid declaration shape". Sealed-contract declaration checks report
+  `ZR1110` from both parsing and resolution, and suffix duplicate rules report `ZR2030`. Misrouted
+  diagnostics moved with them: unknown values in assignments now report `ZR2001`, ambiguous names
+  `ZR2002`, generic external functions `ZR2024`, and literal range checks during typing `ZR2014`.
+- Split the remaining broad resolution codes. `ZR2005` now covers generic application and
+  projection; opening patterns and existential types report `ZR2035`, reified type use `ZR2036`,
+  contract witness declarations `ZR2037`, missing or ambiguous witnesses `ZR2038`, and effect rows
+  `ZR2029`. Effect handler and dispose rules moved from `ZR1108` to `ZR2039`, annotations to
+  `ZR2040`, and scoped-value flow from `ZR1108`/`ZR2009` to `ZR2041`. Pattern rules moved from
+  `ZR2008` to `ZR2042`, leaving `ZR2008` as "Invalid match expression"; sealed-contract declaration
+  checks report `ZR1110`. Inference hints in `ZR2005` moved to `ZR2022`/`ZR2023`.
 - Implemented the pipe operators from ZEP-0186: `.>` applies a unary stage, `./>` maps through
   `Functor`, `.?>` filters through `Filterable`, and `.>>` binds through `Monad`. A stage is either
   a placeholder expression using `_` or a unary function, and the operators share one
@@ -93,6 +108,14 @@
   parameterless variant, the Java binding line, and the declaration; repeated lines collapse; a
   `type: ...` line is dropped when a field, value, or parameter line already states the type; and an
   unconstrained `type parameter T` note is omitted.
+
+### Tooling
+
+- `zeron dump` renders documentation beneath the declaration it documents, including class,
+  contract, sum, and product members and namespace headers, and no longer emits runs of blank lines
+  between declarations. `zeron dump [--compact]` and `zeron dump --stdlib [--compact] [package]`
+  accept a compact mode that omits JVM owner and initialization owner details while keeping
+  signatures, members, and documentation.
 
 ## [0.9.0] - 2026, 25 NOV
 

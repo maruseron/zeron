@@ -99,13 +99,13 @@ Print the bundled explanation for a diagnostic code.
 ### `dump`
 
 ```text
-zeron dump <api-index|class-directory|library.jar>
-       zeron dump --stdlib [package]
+zeron dump [--compact] <api-index|class-directory|library.jar>
+       zeron dump --stdlib [--compact] [package]
 ```
 
 Print a public API index.
 
-The optional --stdlib package filter accepts a dot-separated package name.
+The optional --stdlib package filter accepts a dot-separated package name. --compact omits JVM owner and initialization owner details.
 
 ### `help`
 

@@ -310,7 +310,7 @@ final class MemberInteropResolver {
                 if (properties.stream().skip(1).anyMatch(candidate -> !TypeClassEvidence.sameAppliedType(
                         propertyType, TypeSubstitution.substitute(
                                 candidate.getValue().type(), candidate.getKey().substitutions())))) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                             property.name, "Property is ambiguous across the type parameter's contract bounds."));
                 }
                 property.setResolvedOwnerName(selected.getKey().declaration().name().lexeme());
@@ -538,7 +538,7 @@ final class MemberInteropResolver {
         }
         final var resolved = resolveWitnessMethodCall(context, call, receiverType, null);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     call.name, "No contract witness provides '" + call.name.lexeme() + "' for '"
                             + TypeFormatter.format(receiverType) + "'."));
         }
@@ -708,11 +708,11 @@ final class MemberInteropResolver {
             }
         }
         if (matches.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "The higher-kinded parameter has no bound providing this operation."));
         }
         if (matches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "HKT operation is ambiguous across the constructor parameter's bounds."));
         }
         final var selected = matches.values().iterator().next();
@@ -782,11 +782,11 @@ final class MemberInteropResolver {
             }
         }
         if (matches.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "The higher-kinded parameter has no receiver operation with this name."));
         }
         if (matches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "HKT receiver operation is ambiguous across the constructor parameter's bounds."));
         }
         final var selected = matches.values().iterator().next();
@@ -1589,7 +1589,7 @@ final class MemberInteropResolver {
             }
         }
         if (receiverMatches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, call.name,
                     "Ambiguous extension method '" + call.name.lexeme()
                             + "' for receiver type '" + TypeFormatter.format(receiverBase) + "'."));
         }
@@ -1650,7 +1650,7 @@ final class MemberInteropResolver {
             final var formal = extensionArgumentType(signature.parameters(), i, fixedArity, method.variadic());
             final var expected = TypeSubstitution.substitute(formal, substitutions);
             if (!(expected instanceof FunctionDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
                         call.name, "Cannot infer the type of this function argument."));
             }
             resolvedArguments[i] = resolveArgument(context, call.arguments.get(i), expected);
@@ -1933,7 +1933,7 @@ final class MemberInteropResolver {
                                                            final int explicitArgumentOffset) {
         if (factory.canonical() && className.equals(EffectSubtyping.TOP_EFFECT)) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, call.name,
+                    DiagnosticCatalog.INVALID_EFFECT_DECLARATION, call.name,
                     "The top effect `Effect` cannot be constructed directly. Use a declared effect or `Effect.fromException`."));
         }
         call.setResolvedClassName(className);
@@ -3018,7 +3018,7 @@ final class MemberInteropResolver {
             final var effectName = mapping.effectType().name();
             final var effectClass = context.classes.get(effectName);
             if (effectClass == null || !effectClass.isEffect()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                         mapping.constructorName(), "A Java exception mapping must target a declared effect type."));
             }
 
@@ -3210,7 +3210,7 @@ final class MemberInteropResolver {
                                                     final TypeDescriptor requiredContractType,
                                                     final boolean behavioralOnly) {
         if (parameter.bounds().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "Member access on an unconstrained type parameter is not allowed."));
         }
         TypeDescriptor bound = null;
@@ -3244,7 +3244,7 @@ final class MemberInteropResolver {
             }
         }
         if (matches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "Member is ambiguous across the type parameter's contract bounds."));
         }
         if (!matches.isEmpty()) {
@@ -3261,7 +3261,7 @@ final class MemberInteropResolver {
             final var functionPropertyResult = resolveFunctionPropertyCall(
                     context, call, call.receiver.getType());
             if (functionPropertyResult != null) return functionPropertyResult;
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, call.name,
                     "Method is not provided by any of the type parameter's contract bounds."));
         }
         if (method.isMutating()) ensureMutationThroughThisFieldAllowed(context, call.receiver, call.name);
@@ -3353,7 +3353,7 @@ final class MemberInteropResolver {
         }
         final var starCandidates = starTypeCandidates(context, name);
         if (starCandidates.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, where,
                     "Ambiguous type '" + name + "' from star imports; add an explicit import or alias."));
         }
         if (starCandidates.size() == 1) return starCandidates.getFirst();
@@ -3380,7 +3380,7 @@ final class MemberInteropResolver {
                 .anyMatch(importedPackage -> qualifiedName.startsWith(importedPackage + "."));
         if (fromStarImport && !context.currentImports.types().containsValue(qualifiedName)
                 && starTypeCandidates(context, importedTypeName).size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, where,
                     "Ambiguous type '" + importedTypeName
                             + "' from star imports; add an explicit import or alias."));
         }
@@ -3410,7 +3410,7 @@ final class MemberInteropResolver {
                         context.functions.get(functionName).isPublic()))
                 .forEach(candidates::add);
         if (candidates.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, where,
                     "Ambiguous function '" + name + "' from star imports; add an explicit import or alias."));
         }
         return candidates.isEmpty() ? null : candidates.iterator().next();
@@ -3491,7 +3491,7 @@ final class MemberInteropResolver {
         if (starNamespaceMembers.size() > 1) {
             final var where = receiver instanceof Expr.Variable variable
                     ? variable.name : ((Expr.Property) receiver).name;
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                     where,
                     "Ambiguous namespace member '" + path + "." + memberName
                             + "' from star imports; add an explicit import or alias."));

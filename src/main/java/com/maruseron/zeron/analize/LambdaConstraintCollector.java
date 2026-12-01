@@ -362,7 +362,7 @@ final class LambdaConstraintCollector {
                 .findFirst().orElse(null);
         if (contract == null || contract.typeParameters().size() != 1) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, where,
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED, where,
                     "The standard " + contractName + " contract is not available."));
             return;
         }
@@ -523,7 +523,7 @@ final class LambdaConstraintCollector {
                                       final List<TypeDescriptor> candidates) {
         final var distinct = new LinkedHashSet<>(candidates);
         if (distinct.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, member,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, member,
                     "Cannot infer a unique contract bound for member '" + member.lexeme()
                             + "' in this polymorphic lambda."));
         }

@@ -262,7 +262,7 @@ public final class SymbolTable {
                 && (function.returnType() instanceof InferDescriptor
                     || function.parameters().stream().anyMatch(parameter -> parameter instanceof InferDescriptor));
         if (!containsSymbol(name) || !(currentType instanceof InferDescriptor || isInferredFunction)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE, name,
                     "Cannot resolve type of non-inferred bind."));
         }
 

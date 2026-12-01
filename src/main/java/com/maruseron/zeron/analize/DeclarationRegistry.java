@@ -168,7 +168,7 @@ final class DeclarationRegistry {
                     sum.name(), "Sum type '" + sum.name().lexeme() + "' is already declared."));
         }
         if (sum.cases().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
                     sum.name(), "A sum type must declare at least one case."));
         }
         final var caseNames = new HashSet<String>();
@@ -380,12 +380,12 @@ final class DeclarationRegistry {
     void registerTopLevelValue(final CompilationUnit unit, final Stmt.Var variable,
                                final String namespaceName) {
         if (variable.initializer() == null && !unit.metadataOnly()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_TOP_LEVEL_VALUE,
                     variable.name(),
                     "Top-level values require an initializer."));
         }
         if (variable.isPublic() && variable.mutability().isReassignable()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_TOP_LEVEL_VALUE,
                     variable.name(),
                     "Public top-level values must be immutable."));
         }

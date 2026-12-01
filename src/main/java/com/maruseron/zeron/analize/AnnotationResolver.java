@@ -329,7 +329,7 @@ final class AnnotationResolver {
 
     private static void record(final ResolutionContext context, final CompilationUnit unit,
                                final Token token, final String message) {
-        context.diagnostics.record(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+        context.diagnostics.record(new ResolutionError(DiagnosticCatalog.INVALID_ANNOTATION,
                 token, message), unit.sourcePath());
     }
 }

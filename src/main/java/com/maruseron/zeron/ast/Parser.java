@@ -175,11 +175,11 @@ public final class Parser {
             final var category = switch (categoryToken.lexeme()) {
                 case "integer" -> Stmt.LiteralSuffixCategory.INTEGER;
                 case "decimal" -> Stmt.LiteralSuffixCategory.DECIMAL;
-                default -> throw error(categoryToken, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                default -> throw error(categoryToken, DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         "Suffix categories must be 'integer' or 'decimal'.");
             };
             if (!categories.add(category)) {
-                error(categoryToken, DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
+                error(categoryToken, DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         "A suffix can declare only one factory for each literal category.");
             }
             consume(COLON, "Expect ':' after suffix literal category.");
@@ -193,7 +193,7 @@ public final class Parser {
         }
         consume(RIGHT_BRACE, "Expect '}' after suffix declaration.");
         if (factories.isEmpty()) {
-            error(keyword, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            error(keyword, DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                     "A suffix declaration must support at least one literal category.");
         }
         return new Stmt.LiteralSuffix(name, factories);
@@ -327,7 +327,7 @@ public final class Parser {
             final var intrinsicOwner = BuiltinTypes.canonicalWitnessPackage(witness.targetType());
             if (intrinsicOwner != null) {
                 if (!packageName.equals(intrinsicOwner)) {
-                    error(witness.name(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    error(witness.name(), DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                             "A 'default' witness for an intrinsic target must be declared in its "
                                     + "canonical package '" + intrinsicOwner + "'.");
                 }
@@ -337,7 +337,7 @@ public final class Parser {
             final var declaredHere = statements.stream()
                     .anyMatch(candidate -> declaresTypeNamed(candidate, targetName));
             if (!declaredHere) {
-                error(witness.name(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                error(witness.name(), DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                         "A 'default' witness must be declared in the same file as the type it targets.");
             }
         }
@@ -363,7 +363,7 @@ public final class Parser {
             final var doc = levelMarker == null ? documentationBefore(declarationStart) : null;
             final var parsedDeclaration = parseDeclaration();
             if (!annotations.isEmpty() && parsedDeclaration instanceof Stmt.Namespace) {
-                throw error(annotations.getFirst().location(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                throw error(annotations.getFirst().location(), DiagnosticCatalog.INVALID_ANNOTATION,
                         "Annotations cannot target namespaces.");
             }
             final var declaration = parsedDeclaration == null || annotations.isEmpty()
@@ -580,13 +580,13 @@ public final class Parser {
             try {
                 targets.add(Stmt.AnnotationTarget.valueOf(target.lexeme().toUpperCase()));
             } catch (IllegalArgumentException exception) {
-                throw error(target, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                throw error(target, DiagnosticCatalog.INVALID_ANNOTATION,
                         "Unknown annotation target '" + target.lexeme() + "'.");
             }
         } while (match(COMMA));
         consume(SEMICOLON, "Expect ';' after annotation declaration.");
         if (targets.isEmpty()) {
-            throw error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            throw error(name, DiagnosticCatalog.INVALID_ANNOTATION,
                     "An annotation must declare at least one target.");
         }
         return new Stmt.AnnotationDeclaration(name, parameters, targets, isPublic);
@@ -811,7 +811,7 @@ public final class Parser {
             sourceName = null;
         }
         if (isDefault && sourceName != null) {
-            error(sourceName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            error(sourceName, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     "A 'default' witness bundle cannot declare a name.");
         }
         final var header = sourceName == null ? bundleKeyword : sourceName;
@@ -879,7 +879,7 @@ public final class Parser {
                 && generic.typeParameters().size() == 1
                 && generic.typeParameters().getFirst() instanceof TypeConstructorDescriptor;
         if ((targetType instanceof TypeConstructorDescriptor) != higherKinded) {
-            error(name, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            error(name, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     "A constructor witness must use an HKT contract and matching constructor patterns.");
         }
         consume(LEFT_BRACE, "Expect '{' before witness members.");
@@ -889,7 +889,7 @@ public final class Parser {
                 if (match(FN) || match(MUT)) {
                     final var declarationToken = previous();
                     if (declarationToken.type() == MUT) {
-                        error(declarationToken, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        error(declarationToken, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                                 "Witness methods cannot be marked mut.");
                     }
                     final var methodName = consumeMemberName("Expect witness method name.");
@@ -905,7 +905,7 @@ public final class Parser {
                         activeTypeParameters = enclosingMethodTypeParameters;
                     }
                     if (parsed.receiverParameter() && !higherKinded) {
-                        error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        error(methodName, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                                 "Only HKT witness methods may declare a receiver parameter.");
                     }
                     final var sourceMethod = new Stmt.Function(methodName, parsed.parameters(),
@@ -938,7 +938,7 @@ public final class Parser {
                     continue;
                 }
                 if (isStatic) {
-                    error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    error(previous(), DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                             "The 'static' modifier is only valid on witness methods.");
                 }
                 final var member = consume(IDENTIFIER, "Expect witness method declaration.");
@@ -960,10 +960,10 @@ public final class Parser {
                                     "Name the witness and its declaration, for example "
                                             + "`witness BufferDisplay<T>: Display for Buffer<T>`."))));
                 }
-                if (isPublic) error(keyword, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                if (isPublic) error(keyword, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                         "'public' witness declarations require a name.");
             } else if (isDefault) {
-                error(sourceName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                error(sourceName, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                         "A 'default' witness cannot declare a name; its identity is derived from its "
                                 + "contract and target.");
             }
@@ -1017,7 +1017,7 @@ public final class Parser {
                     ? generic.baseType() : receiverType;
             if (!(receiverBase instanceof NominalDescriptor)
                     && !isSupportedBuiltinExtensionReceiver(receiverBase)) {
-                error(declarationName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                error(declarationName, DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
                         "Extensions can target only nominal Zeron types and supported built-in types.");
             }
             final var receiverName = receiverBase instanceof NominalDescriptor nominal
@@ -1148,7 +1148,7 @@ public final class Parser {
             ? BindingMutability.REASSIGNABLE
             : BindingMutability.IMMUTABLE;
         if (isPublic && mutability.isReassignable()) {
-            error(peek(), DiagnosticCatalog.INVALID_VISIBILITY, "Public top-level values must be immutable.");
+            error(peek(), DiagnosticCatalog.INVALID_TOP_LEVEL_VALUE, "Public top-level values must be immutable.");
         }
         final var name = consume(IDENTIFIER, "Expect binding name.");
 
@@ -1235,7 +1235,7 @@ public final class Parser {
         consume(FN, "Expect 'fn' after 'external'.");
         final var name = consume(IDENTIFIER, "Expect external function name.");
         if (check(LESS)) {
-            throw error(peek(), DiagnosticCatalog.INVALID_EXTERNAL_FUNCTION_DECLARATION,
+            throw error(peek(), DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
                     "External JVM functions cannot be generic in this implementation.");
         }
         consume(LEFT_PAREN, "Expect '(' after external function name.");
@@ -1725,14 +1725,14 @@ public final class Parser {
             marker = advance();
             markers.reified = true;
             return error(marker,
-                    anonymous ? DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE
+                    anonymous ? DiagnosticCatalog.INVALID_REIFIED_TYPE_USE
                             : DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                     "'reified' is a leading capability; write 'reified " + label + "'.");
         } else {
             return null;
         }
         return error(marker,
-                anonymous ? DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE
+                anonymous ? DiagnosticCatalog.INVALID_REIFIED_TYPE_USE
                         : DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                 "'" + marker.lexeme() + "' was replaced; write " + replacement + ".");
     }
@@ -2727,7 +2727,7 @@ public final class Parser {
                             ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                     validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
                     if (receiverParameter && containsAnonymousExistential(effectiveParameterType)) {
-                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_OPENING_PATTERN,
                                 "An anonymous existential is not allowed in a receiver parameter.");
                     }
                     parameterTypes.add(effectiveParameterType);
@@ -3046,7 +3046,7 @@ public final class Parser {
                 final var member = collectType();
                 if (member instanceof TypeParameterDescriptor parameter && parameter.isEffectRowKind()) {
                     if (!variables.isEmpty()) {
-                        error(previous(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        error(previous(), DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                                 "An effect row may contain at most one row variable.");
                     }
                     variables.add(parameter);
@@ -3060,7 +3060,7 @@ public final class Parser {
         }
         consume(RIGHT_BRACE, "Expect '}' after an effect row.");
         if (variables.size() > 1) {
-            error(previous(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            error(previous(), DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                     "An effect row may contain at most one row variable.");
         }
         return new EffectRowDescriptor(effects, variables);
@@ -3076,12 +3076,12 @@ public final class Parser {
             if (match(LET)) {
                 final var keyword = previous();
                 if (pendingOpeningTypeParameters == null) {
-                    throw error(keyword, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    throw error(keyword, DiagnosticCatalog.INVALID_OPENING_PATTERN,
                             "An opening binder is allowed only in a direct if or while type-test pattern.");
                 }
                 final var name = consume(IDENTIFIER, "Expect a type name after 'let' in an opening pattern.");
                 if (match(COLON)) {
-                    throw error(previous(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    throw error(previous(), DiagnosticCatalog.INVALID_OPENING_PATTERN,
                             "An opening binder cannot declare bounds or markers; the source type carries them.");
                 }
                 if (activeTypeParameters.containsKey(name.lexeme())
@@ -3121,7 +3121,7 @@ public final class Parser {
                     && tokens.get(current + 1).type() == COLON) {
                 final var leading = advance();
                 consume(COLON, "Expect ':' after 'reified'.");
-                error(leading, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                error(leading, DiagnosticCatalog.INVALID_REIFIED_TYPE_USE,
                         "'reified' is a leading capability; write 'reified _:'.");
                 typeArgs.add(anonymousExistential(leading, true));
                 continue;
@@ -3156,7 +3156,7 @@ public final class Parser {
     private TypeParameterDescriptor anonymousExistential(final Token where,
                                                          final boolean leadingReified) {
         if (pendingAnonymousTypeParameters == null && !allowStoredAnonymousTypeParameters) {
-            throw error(where, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            throw error(where, DiagnosticCatalog.INVALID_OPENING_PATTERN,
                     "An anonymous existential is allowed only in a parameter type or a stored "
                             + "field, property, or local type.");
         }
@@ -3175,13 +3175,13 @@ public final class Parser {
                 } while (match(PLUS) && !isAdmitsClause());
             }
             parseAdmitsClause(markers, "_", false,
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE);
+                    DiagnosticCatalog.INVALID_OPENING_PATTERN);
         } finally {
             pendingAnonymousTypeParameters = previousSink;
         }
         if (bounds.isEmpty() && !markers.nullable && !markers.mutable && !markers.reified
                 && !markers.effectKind && !markers.effectRowKind) {
-            throw error(where, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            throw error(where, DiagnosticCatalog.INVALID_OPENING_PATTERN,
                     "An anonymous existential requires a bound or marker.");
         }
         final var id = TypeParameterDescriptor.nextScopeId();
@@ -3207,7 +3207,7 @@ public final class Parser {
                 if (argument instanceof TypeParameterDescriptor parameter
                         && parameter.isAnonymousExistential()) continue;
                 if (containsAnonymousExistential(argument)) {
-                    throw error(where, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    throw error(where, DiagnosticCatalog.INVALID_OPENING_PATTERN,
                             "An anonymous existential must be a direct type argument of the "
                                     + "parameter's outermost applied type.");
                 }
@@ -3215,7 +3215,7 @@ public final class Parser {
             return;
         }
         if (containsAnonymousExistential(outer)) {
-            throw error(where, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            throw error(where, DiagnosticCatalog.INVALID_OPENING_PATTERN,
                     "An anonymous existential must be a direct type argument of the "
                             + "parameter's outermost applied type.");
         }
@@ -4551,7 +4551,7 @@ public final class Parser {
             if (match(COMMA)) {
                 resumeBinding = consume(IDENTIFIER, "Expect resume-token binding after ','.");
                 if (suppressedBinding != null) {
-                    error(resumeBinding, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    error(resumeBinding, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                             "A handler case cannot both suppress an effect and bind its resume token.");
                 }
             }
@@ -4562,7 +4562,7 @@ public final class Parser {
                     resumeBinding, body));
         }
         consume(RIGHT_BRACE, "Expect '}' after handler cases.");
-        if (arms.isEmpty()) error(keyword, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+        if (arms.isEmpty()) error(keyword, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                 "A handler must contain at least one case.");
         return List.copyOf(arms);
     }
@@ -4585,19 +4585,19 @@ public final class Parser {
             final var effectType = handlerEffectType(pattern.alternatives().getFirst(), where);
             for (final var alternative : pattern.alternatives()) {
                 if (!effectType.equals(handlerEffectType(alternative, where))) {
-                    error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    error(where, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                             "OR-pattern alternatives in an effect handler must name the same effect type.");
                 }
             }
             return effectType;
         }
         if (pattern.type() == null || pattern.wildcard() || pattern.binding() != null) {
-            error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            error(where, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     "An effect handler pattern must begin with an effect type.");
         }
         if (pattern.type() instanceof ReferenceDescriptor
                 || pattern.type() instanceof NullableDescriptor) {
-            error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            error(where, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     "Handler cases must name an effect type.");
         }
         return pattern.type();
@@ -4778,7 +4778,7 @@ public final class Parser {
         final var parameters = new ArrayList<TypeParameterDescriptor>();
         do {
             if (!match(LET)) {
-                throw error(peek(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                throw error(peek(), DiagnosticCatalog.INVALID_OPENING_PATTERN,
                         "A case-local pattern argument must be an opening binder written 'let Name'.");
             }
             final var name = consume(IDENTIFIER, "Expect a type name after 'let' in a case pattern.");

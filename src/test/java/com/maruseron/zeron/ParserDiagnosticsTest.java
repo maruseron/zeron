@@ -41,7 +41,7 @@ public final class ParserDiagnosticsTest {
         final var externalResult = Parser.of(Scanner.from(
                 "external fn identity<T>(value: T): T;").scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics("external.zn");
-        assertEquals("ZR1104", externalResult.diagnostics().getFirst().code().toString());
+        assertEquals("ZR2024", externalResult.diagnostics().getFirst().code().toString());
 
         final var arrayResult = Parser.of(Scanner.from("let values: Array;").scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics("array.zn");
@@ -50,6 +50,23 @@ public final class ParserDiagnosticsTest {
         final var syntaxResult = Parser.of(Scanner.from("let broken = ;").scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics("syntax.zn");
         assertEquals("ZR1101", syntaxResult.diagnostics().getFirst().code().toString());
+
+        final var suffixResult = Parser.of(Scanner.from("""
+                class Meter {
+                    value: String;
+                    suffix m {
+                        integer: string fromText;
+                        integer: string fromText;
+                    }
+                }
+                """).scanWithDiagnostics()).parseCompilationUnitWithDiagnostics("suffix.zn");
+        assertEquals("ZR2030", suffixResult.diagnostics().getFirst().code().toString());
+
+        final var annotationResult = Parser.of(Scanner.from("""
+                @Entity
+                namespace users { }
+                """).scanWithDiagnostics()).parseCompilationUnitWithDiagnostics("annotation.zn");
+        assertEquals("ZR2040", annotationResult.diagnostics().getFirst().code().toString());
     }
 
     @Test

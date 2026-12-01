@@ -67,24 +67,34 @@ final class CliParser {
                     return parsed(new Help(topic));
                 }
                 case "dump" -> {
-                    if (args.length >= 2 && args[1].equals("--stdlib")) {
-                        if (args.length > 3) {
+                    var compact = false;
+                    final var positional = new ArrayList<String>();
+                    for (var index = 1; index < args.length; index++) {
+                        if (args[index].equals("--compact")) {
+                            if (compact) return invalid("Option '--compact' may only be specified once.");
+                            compact = true;
+                        } else {
+                            positional.add(args[index]);
+                        }
+                    }
+                    if (!positional.isEmpty() && positional.getFirst().equals("--stdlib")) {
+                        if (positional.size() > 2) {
                             return invalid("Usage: zeron dump --stdlib [package]");
                         }
-                        final var packageName = args.length == 3 ? args[2] : null;
+                        final var packageName = positional.size() == 2 ? positional.get(1) : null;
                         if (packageName != null
                                 && !packageName.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")) {
                             return invalid("Standard-library package must be a dot-separated package name.");
                         }
-                        return parsed(new DumpStandardLibrary(Optional.ofNullable(packageName)));
+                        return parsed(new DumpStandardLibrary(Optional.ofNullable(packageName), compact));
                     }
-                    if (args.length != 2) {
+                    if (positional.size() != 1) {
                         return invalid("Usage: zeron dump <api-index|class-directory|library.jar>");
                     }
-                    final var source = Paths.get(args[1]);
+                    final var source = Paths.get(positional.getFirst());
                     final var sourceError = dumpSourceError(source);
                     if (sourceError.isPresent()) return invalid(sourceError.get());
-                    return parsed(new Dump(source));
+                    return parsed(new Dump(source, compact));
                 }
                 default -> {
                 }
@@ -614,12 +624,12 @@ final class CliParser {
         public boolean debug() { return false; }
     }
 
-    record Dump(Path source) implements Invocation {
+    record Dump(Path source, boolean compact) implements Invocation {
         @Override
         public boolean debug() { return false; }
     }
 
-    record DumpStandardLibrary(Optional<String> packageName) implements Invocation {
+    record DumpStandardLibrary(Optional<String> packageName, boolean compact) implements Invocation {
         @Override
         public boolean debug() { return false; }
     }

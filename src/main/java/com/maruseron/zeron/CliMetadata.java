@@ -87,10 +87,11 @@ final class CliMetadata {
                     "Does not take a target; analysis and formatting use the project-wide source set."),
             new Command("explain", "zeron explain <ZR0000>",
                     "Print the bundled explanation for a diagnostic code.", List.of(), ""),
-            new Command("dump", "zeron dump <api-index|class-directory|library.jar>\n"
-                    + "       zeron dump --stdlib [package]",
-                    "Print a public API index.", List.of("--stdlib"),
-                    "The optional --stdlib package filter accepts a dot-separated package name."),
+            new Command("dump", "zeron dump [--compact] <api-index|class-directory|library.jar>\n"
+                    + "       zeron dump --stdlib [--compact] [package]",
+                    "Print a public API index.", List.of("--stdlib", "--compact"),
+                    "The optional --stdlib package filter accepts a dot-separated package name. "
+                    + "--compact omits JVM owner and initialization owner details."),
             new Command("help", "zeron help [command|option]",
                     "Show command and option help.", List.of(), ""));
 

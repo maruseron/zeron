@@ -248,12 +248,12 @@ final class TypeResolver {
             if (EffectRows.isRowVariable(effect)) {
                 if (rowVariableSeen) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, where,
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                             "A performs clause may contain at most one effect-row variable."));
                 }
                 rowVariableSeen = true;
             } else if (!isEffectType(context, effect)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                         where, "A performs clause must name a declared effect type, an effect-kinded "
                                 + "parameter, or an effect-row parameter."));
             } else {
@@ -270,7 +270,7 @@ final class TypeResolver {
                 validateType(context, effect, where);
                 if (effect instanceof TypeParameterDescriptor || !isEffectType(context, effect)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, where,
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                             "A handler type must name concrete effect types."));
                 } else {
                     validateEffectApplication(context, effect, where);
@@ -300,14 +300,14 @@ final class TypeResolver {
     static void validateTypeParameterBound(final ResolutionContext context, final TypeParameterDescriptor parameter, final Token where) {
         for (final var bound : parameter.bounds()) {
             if (!(bound instanceof NominalDescriptor || bound instanceof GenericDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                         where, "A type-parameter bound must be a contract type."));
             }
             validateType(context, bound, where);
             final var boundName = className(context, bound);
             final var contract = context.contracts.get(boundName);
             if (contract == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_DECLARATION, where,
                         "Type parameter bound '" + boundName + "' is not a contract."));
             }
             ensureTypeAccessible(context, boundName, where, contract.isPublic());
@@ -521,7 +521,7 @@ final class TypeResolver {
                                             final Token where) {
         validateType(context, type, where);
         if (!isEffectType(context, type)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                     where, "Expected a declared effect type or an effect-kinded type parameter."));
         } else {
             validateEffectApplication(context, type, where);
@@ -547,7 +547,7 @@ final class TypeResolver {
         for (final var argument : generic.typeParameters()) {
             if (!isWellFormedEffectArgument(argument)) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                         "Effect application `" + TypeFormatter.format(generic)
                                 + "` has invalid value type argument `" + TypeFormatter.format(argument)
                                 + "`; effect arguments must be value types."));

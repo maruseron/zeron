@@ -317,14 +317,14 @@ final class DeclarationResolver {
     private static void validateSealedContract(final ResolutionContext context, final Stmt.ContractDecl contract) {
         if (!contract.isSealed()) {
             if (!contract.permittedClasses().isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         contract.name(),
                         "Only sealed contracts may declare permitted classes."));
             }
             return;
         }
         if (contract.permittedClasses().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                     contract.name(),
                     "A sealed contract must declare at least one permitted class."));
         }
@@ -333,35 +333,35 @@ final class DeclarationResolver {
         for (final var permitted : contract.permittedClasses()) {
             final var className = permitted.name().lexeme();
             if (!permittedNames.add(className)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "Duplicate permitted class."));
             }
             final var implementation = context.classes.get(className);
             if (implementation == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "Unknown permitted class."));
             }
             if (!packageOf(className).equals(packageOf(contract.name().lexeme()))) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "A permitted class must be in the sealed contract's package."));
             }
             if (contract.isPublic() && !implementation.isPublic()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "A public sealed contract can only permit public classes."));
             }
             if (implementation.typeParameters().size() < contract.typeParameters().size()
                     || permitted.typeArguments().size() != contract.typeParameters().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "A permitted class must use the sealed contract's type parameters in order."));
             }
             for (int i = 0; i < contract.typeParameters().size(); i++) {
                 if (!permitted.typeArguments().get(i).equals(contract.typeParameters().get(i))) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                             permitted.name(),
                             "A permitted class must use the sealed contract's type parameters in order."));
                 }
@@ -372,13 +372,13 @@ final class DeclarationResolver {
                     .orElse(null);
             if (conformance == null
                     || conformance.typeArguments().size() != contract.typeParameters().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                         permitted.name(),
                         "A permitted class must directly conform to the sealed contract."));
             }
             for (int i = 0; i < conformance.typeArguments().size(); i++) {
                 if (!conformance.typeArguments().get(i).equals(implementation.typeParameters().get(i))) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                             permitted.name(),
                             "A permitted class must conform using its type parameters in order."));
                 }
@@ -489,31 +489,31 @@ final class DeclarationResolver {
                 }
                 if (target.equals(EffectSubtyping.TOP_EFFECT)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, use.name(),
                             "The top effect `Effect` is implicit and cannot be named by `under`."));
                     return;
                 }
                 if (target.equals(ownName)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, use.name(),
                             "An effect cannot name itself as an effect supertype."));
                     return;
                 }
                 if (!hierarchy.isEffect(target)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, use.name(),
                             "Effect supertype `" + target + "` is not an effect type."));
                     return;
                 }
                 if (!hierarchy.declaration(target).typeParameters().isEmpty()) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, use.name(),
                             "Generic effect `" + target + "` cannot be an effect supertype."));
                     return;
                 }
                 if (hierarchy.ancestors(target).contains(ownName)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, use.name(),
                             "Effect supertypes form a cycle through `" + ownName + "`."));
                     return;
                 }
@@ -525,7 +525,7 @@ final class DeclarationResolver {
                 .toList();
         if (payloadParents.size() > 1) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, declaration.name(),
+                    DiagnosticCatalog.INVALID_EFFECT_DECLARATION, declaration.name(),
                     "Effect `" + ownName + "` has more than one payload-bearing supertype (`"
                             + String.join("`, `", payloadParents)
                             + "`). Mutable payload state must have a single inheritance path."));
@@ -535,7 +535,7 @@ final class DeclarationResolver {
             for (final var inherited : effectiveEffectPayload(hierarchy, payloadParents.getFirst())) {
                 if (!declarationRedeclares(context, declaration, inherited)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, declaration.name(),
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, declaration.name(),
                             "Effect `" + ownName + "` must redeclare inherited payload member `"
                                     + inherited.name() + "` with the same type and mutation capability."));
                 }
@@ -735,7 +735,7 @@ final class DeclarationResolver {
                 if (contract.isSealed() && contract.permittedClasses().stream()
                         .noneMatch(permitted -> permitted.name().lexeme().equals(declaration.name().lexeme()))) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
                             contractName, "Class is not listed in the sealed contract's permits clause."));
                 }
             })) invalidContractUses.add(contractUse);
@@ -816,28 +816,28 @@ final class DeclarationResolver {
     private static void validateLiteralSuffixes(final Stmt.ClassDecl declaration) {
         if (declaration.literalSuffixes().isEmpty()) return;
         if (!declaration.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                     declaration.literalSuffixes().getFirst().name(),
                     "Numeric literal suffixes cannot be declared on generic classes."));
         }
         final var names = new HashSet<String>();
         for (final var suffix : declaration.literalSuffixes()) {
             if (!names.add(suffix.name().lexeme())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         suffix.name(), "Duplicate class numeric literal suffix."));
             }
             if (suffix.name().lexeme().equals("L")) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         suffix.name(), "The built-in 'L' suffix is reserved."));
             }
             if (suffix.factories().isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         suffix.name(), "A numeric literal suffix must declare at least one factory."));
             }
             final var categories = new HashSet<Stmt.LiteralSuffixCategory>();
             for (final var factory : suffix.factories()) {
                 if (!categories.add(factory.category())) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             factory.constructorName(),
                             "A numeric literal suffix can declare only one factory per category."));
                 }
@@ -845,13 +845,13 @@ final class DeclarationResolver {
                         .filter(candidate -> candidate.name().lexeme().equals(factory.constructorName().lexeme()))
                         .findFirst().orElse(null);
                 if (constructor == null || !constructor.isPublic()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             factory.constructorName(),
                             "A numeric literal suffix factory must be a public named constructor."));
                 }
                 final var parameters = constructor.typeDescriptor().parameters();
                 if (parameters.size() != 1) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             factory.constructorName(),
                             "A numeric literal suffix factory must accept exactly one argument."));
                 }
@@ -864,7 +864,7 @@ final class DeclarationResolver {
                 if (!accepted) {
                     final var expected = factory.stringInput() ? "String"
                             : factory.category() == Stmt.LiteralSuffixCategory.INTEGER ? "Int or Long" : "Float";
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             factory.constructorName(),
                             "This numeric literal suffix factory must accept " + expected + "."));
                 }
@@ -883,7 +883,7 @@ final class DeclarationResolver {
                         use.name(), "Duplicate contract conformance."));
             }
             if (contract == null || !contract.higherKinded()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                         use.name(), "Constructor-level conformance requires an HKT contract."));
             }
             ensureTypeAccessible(context, use.name().lexeme(), use.name(), contract.isPublic());
@@ -891,7 +891,7 @@ final class DeclarationResolver {
                     || !(use.typeArguments().getFirst() instanceof TypeConstructorDescriptor constructor)
                     || !constructor.baseType().name().equals(declaration.name().lexeme())
                     || constructor.arguments().size() != declaration.typeParameters().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                         use.name(), "A class HKT conformance must use its own constructor pattern."));
             }
             final var conformanceType = TypeDescriptor.genericOf(
@@ -918,7 +918,7 @@ final class DeclarationResolver {
             if (contract == null || contract.higherKinded()
                     ? !declared.containsKey(contractType)
                     : !firstOrder.contains(contractType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                         witness.name(), "An implementation block must match a class-header conformance."));
             }
             if (!implemented.add(contractType)) {
@@ -929,7 +929,7 @@ final class DeclarationResolver {
                 for (final var method : witness.methods()) {
                     if (!method.isStatic()) {
                         Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                                DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                                 method.requirementName(),
                                 "A first-order contract implementation block may contain only 'static fn' entries."));
                     }
@@ -1222,7 +1222,7 @@ final class DeclarationResolver {
                 for (final var effect : method.typeDescriptor().raisedEffects()) {
                     if (effect.name().equals("zeron.concurrent.Await")) {
                         Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE, method.name(),
+                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, method.name(),
                                 "A dispose implementation cannot declare Await; cleanup must not "
                                         + "block or suspend. Move the wait outside cleanup."));
                     }
@@ -1325,7 +1325,7 @@ final class DeclarationResolver {
                 if (staticImplementation == null && constructorImplementation == null
                         && !blockImplementation && !required.isDefault()) {
                     methodErrors.add(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                            DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                             origin,
                             "Contract '" + TypeFormatter.format(TypeDescriptor.genericOf(
                                     TypeDescriptor.ofName(contractUse.name().lexeme()),
@@ -1364,7 +1364,7 @@ final class DeclarationResolver {
                     ? defaultMethodsFor(context, declaration, requiredType, required.variadic())
                     : List.<Resolver.DefaultMethodSelection>of();
             if (defaults.size() > 1) {
-                methodErrors.add(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                methodErrors.add(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         origin,
                         "Multiple default contract methods named '" + required.name().lexeme()
                                 + "' require an explicit class implementation."));
@@ -1389,7 +1389,7 @@ final class DeclarationResolver {
                         ? "No method named '" + required.name().lexeme() + "' is declared."
                         : "Found " + String.join("; ", candidates) + ".";
                 final var methodError = new ResolutionError(
-                        DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                        DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                         origin,
                         "Contract '" + TypeFormatter.format(contractType) + "' requires "
                                 + formatMethodSignature(required.name().lexeme(), requiredType,

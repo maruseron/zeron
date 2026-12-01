@@ -884,14 +884,14 @@ public final class Resolver {
     public static IterationProtocol getIterationProtocolFor(final ResolutionContext context, final Token iterationBind, final String iterableName) {
         final var iterable = context.contracts.get(iterableName);
         if (iterable == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     iterationBind,
                     "Missing iterator protocol contract '" + iterableName + "'."));
         }
         final var iteratorMethod = iterable.methods().stream()
                 .filter(method -> method.name().lexeme().equals("iterator"))
                 .findFirst()
-                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                         iterationBind,
                         "Iterable contract must declare iterator()."));
         var iteratorType = iteratorMethod.typeDescriptor().returnType();
@@ -900,7 +900,7 @@ public final class Resolver {
                 ? generic.baseType().name()
                 : iteratorType instanceof NominalDescriptor nominal ? nominal.name() : null;
         if (iteratorName == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     iterationBind,
                     "Iterable.iterator() must return an Iterator<T> reference."));
         }
@@ -914,21 +914,21 @@ public final class Resolver {
     private static void recordSinkProtocol(final ResolutionContext context, final Token where, final String sinkName) {
         final var sink = context.contracts.get(sinkName);
         if (sink == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     where,
                     "Missing sink protocol contract '" + sinkName + "'."));
         }
         final var addMethod = sink.methods().stream()
                 .filter(method -> method.name().lexeme().equals("add"))
                 .findFirst()
-                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                         where,
                         "Sink contract must declare add(T)."));
         var addType = addMethod.typeDescriptor().parameters().getFirst();
         if (addType instanceof ReferenceDescriptor reference) addType = reference.baseType();
         final String addName = addType instanceof TypeParameterDescriptor typeParameter ? typeParameter.name() : null;
         if (addName == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     where,
                     "Sink.add(T) must take a T."));
         }

@@ -106,11 +106,12 @@ public class Zeron {
                 yield 0;
             }
             case CliParser.Dump dump -> {
-                ZeronLibraryIndexDump.main(dump.source().toString());
+                ZeronLibraryIndexDump.printSource(dump.source(), dump.compact());
                 yield 0;
             }
             case CliParser.DumpStandardLibrary dump -> {
-                final var successful = ZeronLibraryIndexDump.dumpBundledStandardLibrary(dump.packageName());
+                final var successful = ZeronLibraryIndexDump.dumpBundledStandardLibrary(
+                        dump.packageName(), dump.compact());
                 yield successful ? 0 : exitCode() == 0 ? 1 : exitCode();
             }
             case CliParser.BuildStandardLibrary build -> buildStandardLibraryCommand(build);

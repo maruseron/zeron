@@ -78,6 +78,7 @@ public final class NamespaceTest {
                 package %s;
                 namespace Settings {
                     public let answer: Int = compute();
+                    /// Computes the answer.
                     public fn compute(): Int = 42;
                 }
                 public extension Int {
@@ -125,9 +126,12 @@ public final class NamespaceTest {
             } finally {
                 System.setOut(originalOutput);
             }
-            assertTrue(dumpOutput.toString().contains("namespace " + libraryPackage + ".Settings ("));
-            assertTrue(dumpOutput.toString().contains("namespace " + libraryPackage + ".Int"));
-            assertTrue(dumpOutput.toString().contains("  extension fn twice(): Int"));
+            final var normalizedDump = dumpOutput.toString().replace("\r\n", "\n");
+            assertTrue(normalizedDump.contains("namespace " + libraryPackage + ".Settings ("));
+            assertTrue(normalizedDump.contains("namespace " + libraryPackage + ".Int"));
+            assertTrue(normalizedDump.contains("  extension fn twice(): Int"));
+            assertTrue(normalizedDump, normalizedDump.contains(
+                    "  function compute(): Int\n  documentation:\n    Computes the answer."));
 
             final var clientCompiler = CompilationService.forCompilationUnits(
                     List.of(client), clientMain, clientPackage, List.of(index));

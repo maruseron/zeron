@@ -495,7 +495,7 @@ final class TypeUnifier {
 
     private static void rowError(final TypeDescriptor effect, final Token where,
                                  final boolean covariant) {
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                 where, "Effect '" + TypeFormatter.format(effect) + "' is not permitted "
                         + (covariant ? "by the expected performs clause." : "by this callback position.")));
     }

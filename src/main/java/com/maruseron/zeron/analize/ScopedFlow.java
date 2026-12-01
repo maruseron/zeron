@@ -62,7 +62,7 @@ final class ScopedFlow {
         final var frame = captures.pop();
         try {
             for (final var origin : frame.used) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         frame.where, "A scoped value from " + origin.description()
                                 + " is captured by a lambda. Scoped values cannot outlive their "
                                 + "origin, so an escaping closure cannot capture one."));
@@ -140,7 +140,7 @@ final class ScopedFlow {
             if (agreed == null) {
                 agreed = origin;
             } else if (agreed.token() != origin.token()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         where, "Branches join scoped values from " + agreed.description() + " and "
                                 + origin.description()
                                 + "; a scoped branch result must keep a single origin."));
@@ -149,7 +149,7 @@ final class ScopedFlow {
         }
         if (agreed == null) return;
         if (sawUnscoped) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     where, "A branch produces a scoped value from " + agreed.description()
                             + " while another branch is unscoped; every branch of a scoped "
                             + "result must share one origin."));
@@ -183,7 +183,7 @@ final class ScopedFlow {
         for (final var argument : arguments) {
             final var origin = originOf(argument);
             if (origin != null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         where, "A scoped value from " + origin.description()
                                 + " cannot be raised as an effect payload; the payload outlives "
                                 + "the scoped origin."));
@@ -237,7 +237,7 @@ final class ScopedFlow {
         final var origin = originOf(initializer);
         if (origin == null) return;
         if (global) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     local, "A scoped value cannot be stored in a global."));
             return;
         }
@@ -258,13 +258,13 @@ final class ScopedFlow {
             // it as a receiver-tied result is exactly the view the author asked for.
             if (context.frame.scopedReturnAllowed && isReceiverMemberRead(value)) return;
             if (context.frame.scopedReturnAllowed) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         where, "A 'scoped' result is receiver-tied and must be derived from 'this'."));
             }
             return;
         }
         if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                 "A scoped value from " + origin.description()
                         + " escapes through the return type. Only a receiver-tied 'scoped' result "
                         + "may leave a scoped method."));
@@ -274,7 +274,7 @@ final class ScopedFlow {
         if (argument == null || scopedParameter) return;
         final var origin = originOf(argument);
         if (origin != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                     "A scoped value from " + origin.description()
                             + " cannot be passed to an unscoped parameter."));
         }
@@ -295,7 +295,7 @@ final class ScopedFlow {
             if (descriptor.parameters().get(parameterIndex) instanceof FunctionDescriptor function
                     && function.scopedReceiver()
                     && !(arguments.get(index) instanceof Expr.Lambda)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                         "A scoped receiver block must be written inline at the call site."));
             }
             checkArgument(arguments.get(index), descriptor.isScopedParameter(parameterIndex), where);
@@ -305,7 +305,7 @@ final class ScopedFlow {
     void rejectStore(final Expr value, final Token where, final String destination) {
         final var origin = originOf(value);
         if (origin != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                     "A scoped value from " + origin.description()
                             + " cannot be stored in " + destination + "."));
         }
@@ -314,7 +314,7 @@ final class ScopedFlow {
     void rejectIndexing(final Expr value, final Token where) {
         final var origin = originOf(value);
         if (origin != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                     "A scoped value from " + origin.description() + " cannot be indexed."));
         }
     }
@@ -322,7 +322,7 @@ final class ScopedFlow {
     void rejectIteration(final Expr iterable, final Token where) {
         final var origin = originOf(iterable);
         if (origin != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                     "A scoped value from " + origin.description()
                             + " cannot be iterated or ranged over."));
         }
@@ -338,12 +338,12 @@ final class ScopedFlow {
                 ? descriptor.isScopedParameter(0)
                 : descriptor.scopedReceiver());
         if (context.frame.scopedBlockReceiver && isReceiver(call.receiver) && !receiverScoped) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, call.name,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
                     "Only 'scoped' members are callable on a scoped block receiver."));
         }
         if (receiverOrigin != null && isSealed(call.receiver)) {
             if (!receiverScoped) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         call.name, "A scoped value can only be used through 'scoped' members; '"
                                 + call.name.lexeme() + "' is not scoped."));
             } else if (call.resolvedSourceMethod() != null
@@ -365,12 +365,12 @@ final class ScopedFlow {
 
     void checkProperty(final Expr.Property property) {
         if (context.frame.scopedBlockReceiver && isReceiver(property.receiver)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     property.name, "A scoped block receiver cannot read field or property '"
                             + property.name.lexeme() + "'; only scoped members are callable."));
         }
         if (isSealed(property.receiver)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     property.name, "A scoped value cannot read field or property '"
                             + property.name.lexeme() + "'."));
         }

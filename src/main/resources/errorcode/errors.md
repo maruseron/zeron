@@ -331,6 +331,33 @@
 - `Unknown generic type '{name}'.`
 - `Type '{name}' expects {expected} type arguments, found {actual}.`
 - `Conflicting type inferences for '{name}': {first} and {second}.`
+- `An effect cannot name itself as an effect supertype.`
+- `Effect supertypes form a cycle through '{name}'.`
+- `Undeclared raised effects: {names}.`
+- `A numeric literal suffix must declare at least one factory.`
+- `An integer suffix factory must accept Int, Long, or String.`
+- `Display must declare toString(): String.`
+- `The standard Eq<T> contract is not available.`
+- `Contract '{name}' requires static method '{name}', but this class provides no compatible public 'static fn' or implementation block entry.`
+- `Only products, sums, and transparent data classes can derive this contract.`
+- `Hashable derivation requires structural Eq derivation.`
+- `Top-level values require an initializer.`
+- `An opening binder is allowed only in a direct if or while type-test pattern.`
+- `An anonymous existential requires a bound or marker.`
+- `Type parameter '{name}' is used where a runtime type descriptor is required; mark it 'reified'.`
+- `Function types cannot be reified in this version.`
+- `Witness target must match the target type's complete type pattern.`
+- `Witness methods cannot be marked mut.`
+- `No {contract} witness is in scope for '{type}'.`
+- `Member is ambiguous across the type parameter's contract bounds.`
+- `A dispose implementation cannot perform Await; cleanup must not block.`
+- `A resuming handler case must end with 'k.resume(value)' as its entire body.`
+- `Annotations cannot target namespaces.`
+- `An annotation must declare at least one target.`
+- `A scoped value cannot be stored in a global.`
+- `A scoped block receiver cannot be captured by a nested lambda.`
+- `A literal pattern must have the same non-null type as the matched value.`
+- `Nested product pattern is incompatible with its extracted value.`
 
 ## Compilation
 

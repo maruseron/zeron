@@ -80,7 +80,7 @@ public final class DiagnosticCatalog {
     public static final Entry UNSUPPORTED_OR_INVALID_JAVA_INTEROP =
             entry("ZR2007", "Invalid Java interop binding");
     public static final Entry INVALID_SEALED_CONTRACT_OR_MATCH =
-            entry("ZR2008", "Invalid sealed contract or match");
+            entry("ZR2008", "Invalid match expression");
     public static final Entry INVALID_MEMBER_ACCESS =
             entry("ZR2009", "Invalid member access");
     public static final Entry INVALID_OPERATOR_CAST_OR_TYPE_TEST =
@@ -94,7 +94,7 @@ public final class DiagnosticCatalog {
     public static final Entry TYPE_MISMATCH_OR_FAILED_INFERENCE =
             entry("ZR2014", "Type mismatch");
     public static final Entry INVALID_DECLARATION_OR_PROGRAM_STRUCTURE =
-            entry("ZR2015", "Invalid declaration or program structure");
+            entry("ZR2015", "Invalid declaration shape");
     public static final Entry TOP_LEVEL_INITIALIZATION_CYCLE =
             entry("ZR2016", "Top-level initialization cycle");
     public static final Entry INVALID_INITIALIZER =
@@ -121,6 +121,34 @@ public final class DiagnosticCatalog {
             entry("ZR2027", "Direct Java access requires unsafe");
     public static final Entry INTRINSIC_HELPER_OUTSIDE_STDLIB =
             entry("ZR2028", "Intrinsic helper declared outside the standard library");
+    public static final Entry INVALID_EFFECT_DECLARATION =
+            entry("ZR2029", "Invalid effect declaration");
+    public static final Entry INVALID_NUMERIC_LITERAL_SUFFIX =
+            entry("ZR2030", "Invalid numeric literal suffix");
+    public static final Entry STDLIB_PROTOCOL_CONTRACT_UNSATISFIED =
+            entry("ZR2031", "Standard-library protocol contract not satisfied");
+    public static final Entry INCOMPLETE_CONTRACT_IMPLEMENTATION =
+            entry("ZR2032", "Incomplete contract implementation");
+    public static final Entry INVALID_DERIVED_WITNESS =
+            entry("ZR2033", "Invalid derived contract witness");
+    public static final Entry INVALID_TOP_LEVEL_VALUE =
+            entry("ZR2034", "Invalid top-level value declaration");
+    public static final Entry INVALID_OPENING_PATTERN =
+            entry("ZR2035", "Invalid opening pattern or existential type");
+    public static final Entry INVALID_REIFIED_TYPE_USE =
+            entry("ZR2036", "Invalid reified type use");
+    public static final Entry INVALID_WITNESS_DECLARATION =
+            entry("ZR2037", "Invalid contract witness declaration");
+    public static final Entry MISSING_OR_AMBIGUOUS_WITNESS =
+            entry("ZR2038", "Missing or ambiguous contract witness");
+    public static final Entry INVALID_EFFECT_HANDLER_FORM =
+            entry("ZR2039", "Invalid effect handler form");
+    public static final Entry INVALID_ANNOTATION =
+            entry("ZR2040", "Invalid annotation");
+    public static final Entry INVALID_SCOPED_VALUE_USE =
+            entry("ZR2041", "Invalid scoped-value use");
+    public static final Entry INVALID_PATTERN =
+            entry("ZR2042", "Invalid pattern");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -201,6 +229,20 @@ public final class DiagnosticCatalog {
             HASHABLE_HASH_RETURN_TYPE,
             UNSAFE_HOST_ACCESS_REQUIRED,
             INTRINSIC_HELPER_OUTSIDE_STDLIB,
+            INVALID_EFFECT_DECLARATION,
+            INVALID_NUMERIC_LITERAL_SUFFIX,
+            STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+            INCOMPLETE_CONTRACT_IMPLEMENTATION,
+            INVALID_DERIVED_WITNESS,
+            INVALID_TOP_LEVEL_VALUE,
+            INVALID_OPENING_PATTERN,
+            INVALID_REIFIED_TYPE_USE,
+            INVALID_WITNESS_DECLARATION,
+            MISSING_OR_AMBIGUOUS_WITNESS,
+            INVALID_EFFECT_HANDLER_FORM,
+            INVALID_ANNOTATION,
+            INVALID_SCOPED_VALUE_USE,
+            INVALID_PATTERN,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

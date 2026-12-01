@@ -34,32 +34,47 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class ZeronLibraryIndexDump {
     private ZeronLibraryIndexDump() {}
 
     public static void main(final String... args) throws IOException {
-        if (args.length != 1) {
-            System.err.println("Usage: ZeronLibraryIndexDump <" + ZeronVersions.API_INDEX_FILE_NAME
-                    + "|class-directory|library.jar>");
+        var compact = false;
+        final var positional = new ArrayList<String>();
+        for (final var arg : args) {
+            if (arg.equals("--compact")) {
+                compact = true;
+            } else {
+                positional.add(arg);
+            }
+        }
+        if (positional.size() != 1) {
+            System.err.println("Usage: ZeronLibraryIndexDump [--compact] <"
+                    + ZeronVersions.API_INDEX_FILE_NAME + "|class-directory|library.jar>");
             return;
         }
-        final var path = Path.of(args[0]);
+        printSource(Path.of(positional.getFirst()), compact);
+    }
+
+    static void printSource(final Path path, final boolean compact) throws IOException {
         final var index = Files.isDirectory(path)
                 ? ZeronLibraryIndex.readFromDirectory(path)
                 : path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar")
                     ? ZeronLibraryIndex.readFromJar(path)
                     : ZeronLibraryIndex.readFrom(path);
-        print(index);
+        print(index, null, compact);
     }
 
-    static boolean dumpBundledStandardLibrary(final Optional<String> packageName) throws IOException {
+    static boolean dumpBundledStandardLibrary(final Optional<String> packageName, final boolean compact)
+            throws IOException {
         final var outputDirectory = Files.createTempDirectory("zeron-stdlib-dump-");
         try {
             final var compiler = CompilationService.forStandardLibrary(outputDirectory);
@@ -71,17 +86,15 @@ public final class ZeronLibraryIndexDump {
             final var compilation = compiler.compileWithDiagnostics();
             compilation.diagnostics().forEach(Zeron::reportCompilationDiagnostic);
             if (!compilation.successful()) return false;
-            return print(ZeronLibraryIndex.readFromDirectory(outputDirectory), packageName.orElse(null));
+            return print(ZeronLibraryIndex.readFromDirectory(outputDirectory), packageName.orElse(null),
+                    compact);
         } finally {
             deleteTree(outputDirectory);
         }
     }
 
-    private static void print(final ZeronLibraryIndex index) {
-        print(index, null);
-    }
-
-    private static boolean print(final ZeronLibraryIndex index, final String packageName) {
+    private static boolean print(final ZeronLibraryIndex index, final String packageName,
+                                 final boolean compact) {
         final var declarations = packageName == null
                 ? index.declarations()
                 : index.declarations().stream()
@@ -91,6 +104,13 @@ public final class ZeronLibraryIndexDump {
             System.err.println("No public declarations found in standard-library package: " + packageName);
             return false;
         }
+        final var documentation = declarations.stream()
+                .filter(ZeronLibraryIndex.DocumentationExport.class::isInstance)
+                .map(ZeronLibraryIndex.DocumentationExport.class::cast)
+                .collect(Collectors.toMap(ZeronLibraryIndex.DocumentationExport::qualifiedName,
+                        ZeronLibraryIndex.DocumentationExport::markdown, (first, _) -> first,
+                        LinkedHashMap::new));
+        final var printedDocumentation = new HashSet<String>();
         System.out.println("Zeron public API index");
         System.out.println("  Format version: " + ZeronLibraryIndex.VERSION);
         System.out.println("  Standard-library API version: " + index.standardLibraryApiVersion());
@@ -105,6 +125,7 @@ public final class ZeronLibraryIndexDump {
                 continue;
             }
             if (declaration instanceof ZeronLibraryIndex.WitnessExport) continue;
+            if (declaration instanceof ZeronLibraryIndex.DocumentationExport) continue;
             System.out.println();
             switch (declaration) {
                 case ZeronLibraryIndex.FunctionExport function -> {
@@ -113,21 +134,24 @@ public final class ZeronLibraryIndexDump {
                             + formatParameters(function.signature(), function.variadic()) + ": "
                             + formatType(function.signature().returnType()));
                     // System.out.println("  Namespace: " + namespaceLabel(function.namespaceName()));
-                    System.out.println("  JVM owner: " + function.jvmOwner());
+                    if (!compact) System.out.println("  JVM owner: " + function.jvmOwner());
                     printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                     printVariadic(function.variadic());
+                    printDocumentation(documentation, printedDocumentation,
+                            function.qualifiedName(), "  ");
                 }
                 case ZeronLibraryIndex.ExtensionExport _ -> throw new IllegalStateException(
                         "Extension exports must be grouped before declaration printing.");
-                case ZeronLibraryIndex.DocumentationExport documentation -> {
-                    System.out.println("documentation " + documentation.qualifiedName());
-                    System.out.println("  " + documentation.markdown().replace("\n", "\n  "));
-                }
+                case ZeronLibraryIndex.DocumentationExport ignored -> { }
                 case ZeronLibraryIndex.ValueExport value -> {
                     System.out.println("value " + value.qualifiedName() + ": " + formatType(value.type()));
                     // System.out.println("  Namespace: " + namespaceLabel(value.namespaceName()));
-                    System.out.println("  JVM owner: " + value.jvmOwner());
-                    System.out.println("  Initialization owner: " + value.initializationOwner());
+                    if (!compact) {
+                        System.out.println("  JVM owner: " + value.jvmOwner());
+                        System.out.println("  Initialization owner: " + value.initializationOwner());
+                    }
+                    printDocumentation(documentation, printedDocumentation,
+                            value.qualifiedName(), "  ");
                 }
                 case ZeronLibraryIndex.ModelExport model -> {
                     System.out.println("model " + model.qualifiedName() + " is "
@@ -141,10 +165,14 @@ public final class ZeronLibraryIndexDump {
                         System.out.println("  " + assignment.propertyName() + " = "
                                 + formatType(assignment.type()));
                     }
+                    printDocumentation(documentation, printedDocumentation,
+                            model.qualifiedName(), "  ");
                 }
                 case ZeronLibraryIndex.ExternalClassExport externalClass -> {
                     System.out.println("external class " + externalClass.qualifiedName()
                             + " = " + externalClass.javaBinaryName());
+                    printDocumentation(documentation, printedDocumentation,
+                            externalClass.qualifiedName(), "  ");
                     for (final var constructor : externalClass.constructors()) {
                         System.out.println("  public constructor new("
                                 + constructor.parameterTypes().stream()
@@ -155,6 +183,8 @@ public final class ZeronLibraryIndexDump {
                             System.out.println("    throws " + mapping.exceptionType() + " -> "
                                     + mapping.effectType() + "::" + mapping.constructorName());
                         }
+                        printDocumentation(documentation, printedDocumentation,
+                                externalClass.qualifiedName() + ".new", "  ");
                     }
                     for (final var method : externalClass.methods()) {
                         System.out.println("  public " + (method.mutating() ? "mut " : "")
@@ -165,15 +195,22 @@ public final class ZeronLibraryIndexDump {
                             System.out.println("    throws " + mapping.exceptionType() + " -> "
                                     + mapping.effectType() + "::" + mapping.constructorName());
                         }
+                        printDocumentation(documentation, printedDocumentation,
+                                externalClass.qualifiedName() + "."
+                                        + method.signature().name(), "  ");
                     }
                     for (final var property : externalClass.staticProperties()) {
                         System.out.println("  public static property "
                                 + property.name() + ": " + formatType(property.type()));
+                        printDocumentation(documentation, printedDocumentation,
+                                externalClass.qualifiedName() + "." + property.name(), "  ");
                     }
                 }
                 case ZeronLibraryIndex.ClassExport classExport -> {
                     System.out.println("class " + classExport.qualifiedName()
                             + formatTypeParameters(classExport.typeParameters()));
+                    printDocumentation(documentation, printedDocumentation,
+                            classExport.qualifiedName(), "  ");
                     if (!classExport.contracts().isEmpty()) {
                         final var contracts = classExport.contracts().stream()
                                 .map(use -> use.qualifiedName() + formatTypeArguments(use.typeArguments()))
@@ -189,10 +226,14 @@ public final class ZeronLibraryIndexDump {
                     } else {
                         System.out.println("  private constructor new");
                     }
+                    printDocumentation(documentation, printedDocumentation,
+                            classExport.qualifiedName() + ".new", "  ");
                     for (final var constructor : classExport.namedConstructors()) {
                         System.out.println("  public constructor " + constructor.name()
                                 + formatParameters(constructor.signature(), constructor.variadic()) + ": "
                                 + formatType(constructor.signature().returnType()));
+                        printDocumentation(documentation, printedDocumentation,
+                                classExport.qualifiedName() + "." + constructor.name(), "  ");
                     }
                     for (final var method : classExport.methods()) {
                         System.out.println("  public " + (method.mutating() ? "mut " : "") + method.name()
@@ -201,11 +242,15 @@ public final class ZeronLibraryIndexDump {
                                 + formatType(method.signature().returnType()));
                         printMinimumArity(method.signature(), method.minimumArity(), method.variadic());
                         printVariadic(method.variadic());
+                        printDocumentation(documentation, printedDocumentation,
+                                classExport.qualifiedName() + "." + method.name(), "  ");
                     }
                     for (final var property : classExport.properties()) {
                         System.out.println("  public " + (property.mutating() ? "mut " : "")
                                 + "property "
                                 + property.name() + ": " + formatType(property.type()));
+                        printDocumentation(documentation, printedDocumentation,
+                                classExport.qualifiedName() + "." + property.name(), "  ");
                     }
                 }
                 case ZeronLibraryIndex.ContractExport contract -> {
@@ -218,6 +263,8 @@ public final class ZeronLibraryIndexDump {
                                     .toList());
                     System.out.println("contract " + contract.qualifiedName()
                             + formatTypeParameters(contract.typeParameters()) + requirements);
+                    printDocumentation(documentation, printedDocumentation,
+                            contract.qualifiedName(), "  ");
                     for (final var method : contract.methods()) {
                         System.out.println("  " + (method.defaultMethod() ? "default " : "")
                                 + (method.mutating() ? "mut " : "") + method.name()
@@ -226,15 +273,21 @@ public final class ZeronLibraryIndexDump {
                                 + formatType(method.signature().returnType()));
                         printMinimumArity(method.signature(), method.minimumArity(), method.variadic());
                         printVariadic(method.variadic());
+                        printDocumentation(documentation, printedDocumentation,
+                                contract.qualifiedName() + "." + method.name(), "  ");
                     }
                     for (final var property : contract.properties()) {
                         System.out.println("  " + (property.mutating() ? "mut " : "")
                                 + property.name() + ": " + formatType(property.type()));
+                        printDocumentation(documentation, printedDocumentation,
+                                contract.qualifiedName() + "." + property.name(), "  ");
                     }
                 }
                 case ZeronLibraryIndex.SumExport sum -> {
                     System.out.println("type " + sum.qualifiedName()
                             + formatTypeParameters(sum.typeParameters()) + " =");
+                    printDocumentation(documentation, printedDocumentation,
+                            sum.qualifiedName(), "  ");
                     for (int caseIndex = 0; caseIndex < sum.cases().size(); caseIndex++) {
                         final var sumCase = sum.cases().get(caseIndex);
                         final var payloads = sumCase.payloads().stream()
@@ -243,6 +296,8 @@ public final class ZeronLibraryIndexDump {
                         System.out.println("  " + (caseIndex == 0 ? "" : "| ")
                                 + sumCase.name() + formatTypeParameters(sumCase.typeParameters())
                                 + (sumCase.payloads().isEmpty() ? "" : "(" + payloads + ")"));
+                        printDocumentation(documentation, printedDocumentation,
+                                sum.qualifiedName() + "." + sumCase.name(), "  ");
                     }
                 }
                 case ZeronLibraryIndex.ProductExport product -> {
@@ -252,11 +307,19 @@ public final class ZeronLibraryIndexDump {
                     System.out.println("type " + product.qualifiedName()
                             + formatTypeParameters(product.typeParameters())
                             + " = (" + components + ")");
+                    printDocumentation(documentation, printedDocumentation,
+                            product.qualifiedName(), "  ");
+                    for (final var component : product.components()) {
+                        printDocumentation(documentation, printedDocumentation,
+                                product.qualifiedName() + "." + component.name(), "  ");
+                    }
                 }
                 case ZeronLibraryIndex.NewtypeExport newtype -> {
                     System.out.println("newtype " + newtype.qualifiedName() + " = "
                             + formatType(newtype.underlyingType())
                             + (newtype.validated() ? " where <validated>" : ""));
+                    printDocumentation(documentation, printedDocumentation,
+                            newtype.qualifiedName(), "  ");
                 }
                 case ZeronLibraryIndex.AnnotationDeclarationExport annotation -> {
                     final var targets = annotation.targets().stream()
@@ -269,6 +332,8 @@ public final class ZeronLibraryIndexDump {
                             .collect(Collectors.joining(", "));
                     System.out.println("annotation " + annotation.qualifiedName()
                             + "(" + parameters + ") on " + targets);
+                    printDocumentation(documentation, printedDocumentation,
+                            annotation.qualifiedName(), "  ");
                 }
                 case ZeronLibraryIndex.AnnotationApplicationExport annotation -> {
                     final var arguments = annotation.arguments().stream()
@@ -283,8 +348,30 @@ public final class ZeronLibraryIndexDump {
             }
         }
         printWitnesses(declarations);
-        printNamespacedItems(namespacedItems);
+        printNamespacedItems(namespacedItems, documentation, printedDocumentation, compact);
+        for (final var entry : documentation.entrySet()) {
+            if (printedDocumentation.contains(entry.getKey())) continue;
+            System.out.println();
+            System.out.println("documentation for " + entry.getKey() + " (target not printed)");
+            System.out.println(indentMarkdown(entry.getValue(), "  "));
+        }
         return true;
+    }
+
+    private static void printDocumentation(final Map<String, String> documentation,
+                                           final Set<String> printedDocumentation,
+                                           final String qualifiedName,
+                                           final String indent) {
+        final var markdown = documentation.get(qualifiedName);
+        if (markdown == null || !printedDocumentation.add(qualifiedName)) return;
+        System.out.println(indent + "documentation:");
+        System.out.println(indentMarkdown(markdown, indent + "  "));
+    }
+
+    private static String indentMarkdown(final String markdown, final String indent) {
+        return markdown.lines()
+                .map(line -> line.isEmpty() ? "" : indent + line)
+                .collect(Collectors.joining("\n"));
     }
 
     private static void printWitnesses(final List<ZeronLibraryIndex.ExportedDeclaration> declarations) {
@@ -335,15 +422,22 @@ public final class ZeronLibraryIndexDump {
     }
 
     private static void printNamespacedItems(
-            final Map<String, List<ZeronLibraryIndex.NamespacedDeclaration>> namespacedItems) {
+            final Map<String, List<ZeronLibraryIndex.NamespacedDeclaration>> namespacedItems,
+            final Map<String, String> documentation,
+            final Set<String> printedDocumentation,
+            final boolean compact) {
         for (final var namespace : namespacedItems.entrySet()) {
             System.out.println();
-            System.out.println("namespace " + namespace.getKey() + " (" + namespace.getValue().getFirst().jvmOwner() + ")");
+            System.out.println("namespace " + namespace.getKey()
+                    + (compact ? "" : " (" + namespace.getValue().getFirst().jvmOwner() + ")"));
+            printDocumentation(documentation, printedDocumentation, namespace.getKey(), "  ");
             for (final var namespacedItem : namespace.getValue()) {
                 final var simpleName = simpleName(namespacedItem.qualifiedName());
                 switch (namespacedItem) {
                     case ZeronLibraryIndex.ValueExport ve -> {
                         System.out.println("value " + ve.qualifiedName() + ": " + formatType(ve.type()));
+                        printDocumentation(documentation, printedDocumentation,
+                                ve.qualifiedName(), "  ");
                     }
                     case ZeronLibraryIndex.FunctionExport function -> {
                         System.out.println("  function " + simpleName
@@ -354,6 +448,8 @@ public final class ZeronLibraryIndexDump {
                         // System.out.println("  JVM owner: " + function.jvmOwner());
                         printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                         printVariadic(function.variadic());
+                        printDocumentation(documentation, printedDocumentation,
+                                function.qualifiedName(), "  ");
                     }
                     case ZeronLibraryIndex.ExtensionExport extension -> {
                         final var signature = extension.signature();
@@ -367,6 +463,8 @@ public final class ZeronLibraryIndexDump {
                         // System.out.println("    JVM owner: " + extension.jvmOwner());
                         printMinimumArity(parameters.size(), extension.minimumArity(), extension.variadic());
                         printVariadic(extension.variadic());
+                        printDocumentation(documentation, printedDocumentation,
+                                extension.qualifiedName(), "  ");
                     }
                 }
             }

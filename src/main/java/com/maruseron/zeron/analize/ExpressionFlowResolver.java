@@ -32,7 +32,7 @@ final class ExpressionFlowResolver {
         requireNullCheckForTypeParameter(context, receiver, targetType, operator);
         final var requiredContract = operatorContractType(context, contractName, targetType, operator);
         if (!TypeClassEvidence.hasEvidence(context, requiredContract, targetType, operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     operator, "Operator '" + operator.lexeme() + "' requires "
                             + TypeFormatter.format(requiredContract) + " evidence."));
         }
@@ -43,7 +43,7 @@ final class ExpressionFlowResolver {
         final var resolved = MemberInteropResolver.resolveOperatorContractCall(
                 context, call, receiverType, requiredContract);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     operator, "No method witness satisfies bound '"
                             + TypeFormatter.format(requiredContract) + "'."));
         }
@@ -58,7 +58,7 @@ final class ExpressionFlowResolver {
             final TypeDescriptor targetType, final Token operator) {
         final var contract = context.contracts.get(contractName);
         if (contract == null || contract.typeParameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     operator, "The standard " + contractName + "<T> contract is not available."));
         }
         return TypeDescriptor.genericOf(TypeDescriptor.ofName(contract.name().lexeme()), targetType);
@@ -199,7 +199,7 @@ final class ExpressionFlowResolver {
                 || targetType instanceof LongDescriptor && literal.exactInteger() != null
                 && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
                 || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                     where, "Integer literal is outside the expected type's range."));
         }
 
@@ -229,7 +229,7 @@ final class ExpressionFlowResolver {
         final var resolvedType = MemberInteropResolver.resolveOperatorContractCall(
                 context, conversionCall, targetType, requiredContract);
         if (resolvedType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                     "No " + TypeFormatter.format(requiredContract)
                             + " witness provides the required literal conversion."));
         }
@@ -274,14 +274,14 @@ final class ExpressionFlowResolver {
                 .filter(candidate -> candidate.name().lexeme().equals(mapping.constructorName().lexeme()))
                 .findFirst().orElse(null);
         if (constructor == null || constructor.typeDescriptor().parameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                     mapping.constructorName(), "A numeric literal suffix factory must be a unary named constructor."));
         }
         final var parameterType = constructor.typeDescriptor().parameters().getFirst();
         final Expr argument;
         if (mapping.stringInput()) {
             if (!(parameterType instanceof StringDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         mapping.constructorName(), "A string suffix factory must accept String."));
             }
             argument = new Expr.Literal(literal.number().lexeme(), TypeDescriptor.ofString());
@@ -290,25 +290,25 @@ final class ExpressionFlowResolver {
             if (parameterType instanceof IntDescriptor) {
                 if (integer.compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
                         || integer.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             literal.number(), "Integer literal is outside the suffix factory's Int range."));
                 }
                 argument = new Expr.Literal(integer.intValue(), TypeDescriptor.ofInt());
             } else if (parameterType instanceof LongDescriptor) {
                 if (integer.compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
                         || integer.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             literal.number(), "Integer literal is outside the suffix factory's Long range."));
                 }
                 argument = new Expr.Literal(integer.longValue(), TypeDescriptor.ofLong());
             } else {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         mapping.constructorName(), "An integer suffix factory must accept Int, Long, or String."));
                 throw new IllegalStateException("Unreachable");
             }
         } else {
             if (!(parameterType instanceof FloatDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                         mapping.constructorName(), "A decimal suffix factory must accept Float or String."));
             }
             argument = new Expr.Literal(Double.parseDouble(literal.number().lexeme().replace("_", "")),
@@ -672,7 +672,7 @@ final class ExpressionFlowResolver {
                             yield expectedType;
                         }
                     }
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND,
                             assignment.name,
                             "Unknown value '" + assignment.name.lexeme() + "'."));
                     yield TypeDescriptor.ofInfer();
@@ -689,7 +689,7 @@ final class ExpressionFlowResolver {
                 if (context.containsEscapingOpeningBinder(resolvedType)
                         && !context.isOpeningLocal(symbolName)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, assignment.name,
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN, assignment.name,
                             "A type bound to an opening pattern escapes its branch through this assignment."));
                 }
                 ensureAssignable(context, expectedType, resolvedType, assignment.name);
@@ -937,7 +937,7 @@ final class ExpressionFlowResolver {
                         && nominalType instanceof NominalDescriptor nominal
                         && nominal.name().equals("zeron.concurrent.Await")) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE, perform.keyword,
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, perform.keyword,
                             "A dispose implementation cannot perform Await; cleanup must not block "
                                     + "or suspend. Move the wait outside cleanup."));
                 }
@@ -1139,7 +1139,7 @@ final class ExpressionFlowResolver {
                     if (receiverScope != null) {
                         if (capturesScopedBlockReceiver(context, receiverScope)) {
                             Zeron.resolutionError(new ResolutionError(
-                                    DiagnosticCatalog.INVALID_MEMBER_ACCESS, variable.name,
+                                    DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, variable.name,
                                     "A scoped block receiver cannot be captured by a nested lambda. "
                                             + "Pass it as a 'scoped' parameter instead."));
                         }
@@ -1192,7 +1192,7 @@ final class ExpressionFlowResolver {
                         final var functionType = (FunctionDescriptor) context.symbols
                                 .getFunction(functionToken).type();
                         if (functionType.isGeneric()) {
-                            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
                                     name,
                                     "A generic function value needs explicit type arguments or an expected function type."));
                         }
@@ -1363,7 +1363,7 @@ final class ExpressionFlowResolver {
                 .filter(contract -> contract.name().lexeme().equals("zeron.lang.Display"))
                 .findFirst().orElse(null);
         if (display == null || !display.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     binary.operator, "String concatenation requires the zeron.lang.Display contract."));
         }
         final var displayType = TypeDescriptor.ofName(display.name().lexeme());
@@ -1372,7 +1372,7 @@ final class ExpressionFlowResolver {
                 .findFirst().orElse(null);
         if (method == null || method.typeDescriptor().arity() != 0
                 || !(method.typeDescriptor().returnType() instanceof StringDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     display.name(), "Display must declare toString(): String."));
         }
 
@@ -1381,7 +1381,7 @@ final class ExpressionFlowResolver {
                 List.of(), List.of(), TypeDescriptor.ofString());
         if (valueType instanceof TypeParameterDescriptor parameter) {
             if (parameter.bounds().stream().noneMatch(displayType::equals)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                         binary.operator, "String concatenation requires an explicit Display bound."));
             }
             MemberInteropResolver.resolveMemberCall(context, call);
@@ -1401,7 +1401,7 @@ final class ExpressionFlowResolver {
         final var resolved = MemberInteropResolver.resolveWitnessMethodForContract(
                 context, call, valueType, displayType);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     binary.operator, "No Display witness is in scope for '"
                             + TypeFormatter.format(valueType) + "'."));
         }
@@ -1429,7 +1429,7 @@ final class ExpressionFlowResolver {
 
         final var equalityContract = context.contracts.get("zeron.lang.Eq");
         if (equalityContract == null || equalityContract.typeParameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     binary.operator, "The standard Eq<T> contract is not available."));
         }
         final var equalityTarget = operandBaseType instanceof NullableDescriptor
@@ -1440,12 +1440,12 @@ final class ExpressionFlowResolver {
                 && parameter.bounds().stream().noneMatch(bound ->
                         bound.equals(TypeDescriptor.genericOf(
                                 TypeDescriptor.ofName(equalityContract.name().lexeme()), parameter)))) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     binary.operator, "Equality on type parameter '" + parameter.name()
                             + "' requires an explicit Eq<" + parameter.name() + "> bound."));
         }
         if (!TypeClassEvidence.hasEvidence(context, equalityType, equalityTarget, binary.operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     binary.operator, "No Eq witness is in scope for '"
                             + TypeFormatter.format(equalityTarget) + "'."));
         }
@@ -1469,7 +1469,7 @@ final class ExpressionFlowResolver {
         final var comparableContract = context.contracts.get("zeron.lang.Comparable");
         final var ordering = context.sums.get("zeron.lang.Ordering");
         if (comparableContract == null || comparableContract.typeParameters().size() != 1 || ordering == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     binary.operator, "The standard Comparable<T> and Ordering declarations are not available."));
         }
         final var orderingCases = Set.of("Less", "Equal", "Greater");
@@ -1478,7 +1478,7 @@ final class ExpressionFlowResolver {
                         != orderingCases.size()
                 || ordering.cases().stream().anyMatch(sumCase ->
                         !orderingCases.contains(sumCase.name().lexeme()) || !sumCase.payloads().isEmpty())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     binary.operator, "Ordering must contain exactly the nullary cases Less, Equal, and Greater."));
         }
         final var comparableType = operandType;
@@ -1488,7 +1488,7 @@ final class ExpressionFlowResolver {
         final var call = new Expr.MemberCall(binary.left, token, binary.operator,
                 List.of(binary.right), List.of(), TypeDescriptor.ofInfer());
         if (!TypeClassEvidence.hasEvidence(context, comparableContractType, comparableType, binary.operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     binary.operator, "No Comparable<" + TypeFormatter.format(comparableType)
                             + "> witness is in scope."));
         }
@@ -1501,7 +1501,7 @@ final class ExpressionFlowResolver {
                     context, call, comparableType, comparableContractType);
         }
         if (returnType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     binary.operator, "Comparable<" + comparableType + "> has no compareTo method."));
         }
         final var expectedOrdering = TypeDescriptor.ofName(ordering.name().lexeme());
@@ -1525,7 +1525,7 @@ final class ExpressionFlowResolver {
             for (final var arm : handle.arms) {
                 if (arm.effectType() instanceof TypeParameterDescriptor) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, arm.keyword(),
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
                             "A handler case must name a concrete effect type."));
                 }
                 final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
@@ -1544,7 +1544,7 @@ final class ExpressionFlowResolver {
         final var level3 = handle.arms.stream().anyMatch(ExpressionFlowResolver::isGeneralResumingArm);
         if (level3 && "dispose".equals(context.frame.currentMethodName)) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE, handle.keyword,
+                    DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, handle.keyword,
                     "A dispose implementation cannot install a handler that captures a continuation; "
                             + "cleanup must not suspend."));
         }
@@ -1615,7 +1615,7 @@ final class ExpressionFlowResolver {
             final TypeDescriptor continuationResult) {
         if (arm.resumeBinding() == null) return null;
         if (!EffectResponses.declaresResponse(context, arm.resolvedEffectType())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     arm.resumeBinding(),
                     "Effect '" + arm.resolvedEffectType().name()
                             + "' does not declare a response type, so its handler cannot resume."));
@@ -1660,14 +1660,14 @@ final class ExpressionFlowResolver {
     private static void validateTailResume(final ResolutionContext context,
                                            final Expr.HandleArm arm) {
         if (!(arm.expression() instanceof Expr.MemberCall call) || !call.resumeCall()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     arm.resumeBinding(),
                     "A resuming handler case must end with 'k.resume(value)' as its entire body."));
             return;
         }
         if (!(call.receiver instanceof Expr.Variable receiver)
                 || !receiver.name.lexeme().equals(arm.resumeBinding().lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     arm.resumeBinding(),
                     "A resuming handler case must call its own resume token."));
             return;
@@ -1750,7 +1750,7 @@ final class ExpressionFlowResolver {
                         .findFirst();
                 if (shared.isEmpty()) continue;
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                        DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
                         arms.get(right).keyword(),
                         "Ambiguous handler cases: `" + leftEffect.name() + "` and `"
                                 + rightEffect.name() + "` are incomparable, but both match `"
@@ -1771,12 +1771,12 @@ final class ExpressionFlowResolver {
             for (final var arm : handler.arms) {
                 if (arm.resumeBinding() != null) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE, arm.resumeBinding(),
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.resumeBinding(),
                             "Resuming handler cases are only supported in inline 'handle' expressions."));
                 }
                 if (arm.effectType() instanceof TypeParameterDescriptor) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, arm.keyword(),
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
                             "A handler case must name a concrete effect type."));
                 }
                 final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
@@ -2632,7 +2632,7 @@ final class ExpressionFlowResolver {
             for (int i = 0; i < alternatives.size(); i++) {
                 final var alternative = alternatives.get(i);
                 if (!alternative.bindings().keySet().equals(names)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                             pattern.keyword(), "Every OR-pattern alternative must bind the same names."));
                 }
                 for (final var name : names) {
@@ -2641,7 +2641,7 @@ final class ExpressionFlowResolver {
                     if (!context.typeCompatibility.canAssign(firstBinding.type(), otherBinding.type())
                             || !context.typeCompatibility.canAssign(otherBinding.type(), firstBinding.type())) {
                         Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, otherBinding.name(),
+                                DiagnosticCatalog.INVALID_PATTERN, otherBinding.name(),
                                 "OR-pattern bindings must have compatible types."));
                     }
                 }
@@ -2655,13 +2655,13 @@ final class ExpressionFlowResolver {
         if (pattern.literal() != null) {
             final var literalType = pattern.literal().getType();
             if (!isLiteralPatternType(literalType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Literal patterns currently support only Int, Boolean, and String."));
             }
             final var valueType = inputType instanceof ReferenceDescriptor reference
                     ? reference.baseType() : inputType;
             if (valueType instanceof NullableDescriptor || !literalType.equals(valueType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "A literal pattern must have the same non-null type as the matched value."));
             }
             pattern.resolve(null, valueType, false);
@@ -2699,7 +2699,7 @@ final class ExpressionFlowResolver {
                 patternType = TypeDescriptor.ofName(resolvedName);
             }
         } else if (pattern.type() == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Expected a type, binding, or wildcard pattern."));
             throw new IllegalStateException("Unreachable after reporting an invalid match pattern.");
         } else {
@@ -2745,20 +2745,20 @@ final class ExpressionFlowResolver {
                     || patternTypeForResolution instanceof GenericDescriptor applied
                     && inputType instanceof GenericDescriptor input
                     && !applied.typeParameters().equals(input.typeParameters())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Nested sum patterns must match the extracted sum type."));
             }
             final var sumCase = sum.cases().stream()
                     .filter(candidate -> candidate.name().lexeme().equals(pattern.extractor().lexeme()))
                     .findFirst().orElse(null);
             if (sumCase == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.extractor(), "Unknown case '" + pattern.extractor().lexeme()
                                 + "' for sum '" + sum.name().lexeme() + "'."));
             }
             final var caseName = sum.generatedCaseName(sumCase);
             if (root && !permittedNames.contains(caseName)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Sum case '" + pattern.extractor().lexeme()
                                 + "' is not permitted by the matched sealed contract."));
             }
@@ -2772,7 +2772,7 @@ final class ExpressionFlowResolver {
                     : root && !contractArguments.isEmpty() ? contractArguments
                     : patternArguments;
             if (!patternArguments.isEmpty() && !patternArguments.equals(expectedSumArguments)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Case type arguments must match the scrutinee sum arguments."));
             }
             if (pattern.alias() != null || pattern.arguments().size() != sumCase.payloads().size()) {
@@ -2860,11 +2860,11 @@ final class ExpressionFlowResolver {
                         ? generic.typeParameters() : List.<TypeDescriptor>of();
                 if (!permittedNames.contains(patternTypeForResolution.name())
                         || !classArguments.equals(contractArguments)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                             pattern.keyword(), "Effect payload pattern type must match the handled effect."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternTypeForResolution)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Nested effect payload pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, patternTypeForResolution, false);
@@ -2907,11 +2907,11 @@ final class ExpressionFlowResolver {
             if (root && rootKind != MatchRootKind.APPLIED) {
                 if (!permittedNames.contains(patternTypeForResolution.name())
                         || !classArguments.equals(contractArguments)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                             pattern.keyword(), "Product pattern type must match the product scrutinee."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternTypeForResolution)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Nested product pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, patternTypeForResolution, false);
@@ -2945,7 +2945,7 @@ final class ExpressionFlowResolver {
                     appliedDataClassType = input;
                 } else {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, pattern.keyword(),
+                            DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
                             "A generic data-class pattern must supply type arguments or match a "
                                     + "scrutinee with a known application."));
                 }
@@ -2953,7 +2953,7 @@ final class ExpressionFlowResolver {
             if (appliedDataClassType instanceof GenericDescriptor generic
                     && generic.typeParameters().size() != dataClass.typeParameters().size()) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, pattern.keyword(),
+                        DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
                         "Data class '" + simpleName(dataClass.name().lexeme()) + "' expects "
                                 + dataClass.typeParameters().size() + " type arguments."));
             }
@@ -2971,12 +2971,12 @@ final class ExpressionFlowResolver {
                 if (!permittedNames.contains(appliedDataClassType.name())
                         || !classArguments.equals(contractArguments)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, pattern.keyword(),
+                            DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
                             "Data-class pattern type must match the scrutinee."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, appliedDataClassType)) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, pattern.keyword(),
+                        DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
                         "Nested data-class pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, appliedDataClassType, false);
@@ -3039,17 +3039,17 @@ final class ExpressionFlowResolver {
                     Set.of(), !refutable, !componentRefutable, patternTypeForResolution);
         }
         if (pattern.productPattern()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Positional destructuring patterns require a product type."));
         }
         final var classDeclaration = context.classes.get(patternType.name());
         if (classDeclaration == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Match cases must name classes."));
         }
         if (root && rootKind != MatchRootKind.APPLIED) {
             if (!permittedNames.contains(patternType.name())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                         pattern.keyword(), "Class '" + patternType.name()
                                 + "' is not permitted by the sealed contract."));
             }
@@ -3062,7 +3062,7 @@ final class ExpressionFlowResolver {
                         "Match case type arguments must match the sealed contract's type arguments."));
             }
         } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Nested pattern type is incompatible with its extracted value."));
         }
 
@@ -3111,7 +3111,7 @@ final class ExpressionFlowResolver {
                 final var property = MemberInteropResolver.findProperty(
                         context, patternType.name(), pattern.extractor());
                 if (property == null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                             pattern.extractor(), "Class '" + simpleName(patternType.name())
                                     + "' has no public pattern named '" + pattern.extractor().lexeme() + "'."));
                 }
@@ -3253,7 +3253,7 @@ final class ExpressionFlowResolver {
                 expectedNames = names;
             } else if (!expectedNames.equals(names)) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, where,
+                        DiagnosticCatalog.INVALID_PATTERN, where,
                         "Every OR-pattern alternative must bind the same names."));
             }
             for (final var binding : alternative) {
@@ -3265,7 +3265,7 @@ final class ExpressionFlowResolver {
                 if (!context.typeCompatibility.canAssign(existing.type(), binding.type())
                         || !context.typeCompatibility.canAssign(binding.type(), existing.type())) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH, where,
+                            DiagnosticCatalog.INVALID_PATTERN, where,
                             "OR-pattern bindings must have compatible types."));
                 }
             }
@@ -3360,7 +3360,7 @@ final class ExpressionFlowResolver {
         for (final var binder : test.openingBinders()) {
             if (!initialized.contains(binder)) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                         "Opening binder '" + binder.name() + "' is not reachable from the pattern."));
             }
         }
@@ -3422,7 +3422,7 @@ final class ExpressionFlowResolver {
                 if (targetArgument instanceof TypeParameterDescriptor binder && binder.isOpeningBinder()) {
                     if (declared != null && !declared.bounds().isEmpty()) {
                         Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                                DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                                 "Opening from a raw 'Any' test cannot provide evidence for binder '"
                                         + binder.name() + "' with bound '"
                                         + TypeFormatter.format(declared.bound()) + "'."));
@@ -3431,7 +3431,7 @@ final class ExpressionFlowResolver {
                     initialized.add(binder);
                 } else if (containsOpeningBinder(targetArgument)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                             "Nested opening requires a statically known source application."));
                 } else {
                     Zeron.resolutionError(new ResolutionError(
@@ -3474,13 +3474,13 @@ final class ExpressionFlowResolver {
         if (targetArgument instanceof TypeParameterDescriptor binder && binder.isOpeningBinder()) {
             if (declared == null) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                         "Opening binder '" + binder.name() + "' has no declared type parameter."));
                 return;
             }
             if (!invariantPath || declared.variance() != TypeParameterDescriptor.Variance.INVARIANT) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                         "Opening binder '" + binder.name()
                                 + "' is only allowed in an invariant type-argument position."));
             }
@@ -3491,7 +3491,7 @@ final class ExpressionFlowResolver {
         }
         if (targetArgument instanceof TypeProjectionDescriptor) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, test.operator,
+                    DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
                     "An opening pattern type argument must be an exact type or a direct 'let' binder."));
             return;
         }
@@ -3579,7 +3579,7 @@ final class ExpressionFlowResolver {
         if (sourceArgument instanceof TypeProjectionDescriptor projection) {
             if (projection.kind() == TypeProjectionDescriptor.Kind.IN) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN, where,
                         "An 'in' projection cannot be opened in this version."));
             }
             final var bound = projection.bound();
@@ -3688,20 +3688,20 @@ final class ExpressionFlowResolver {
     private static TypeDescriptor resolveSumCaseTest(final ResolutionContext context,
                                                        final Expr.SumCaseTest test) {
         if (!context.frame.resolvingSumCaseCondition) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                     test.operator, "'matches' is currently supported only in a condition."));
         }
         final var sourceType = resolve(context, test.value);
         final var sumType = sumTypeForCaseTest(context, test.value, sourceType);
         final var sumDeclaration = context.sums.get(sumType.name());
         if (sumDeclaration == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                     test.operator, "'matches' requires a nominal sum value."));
         }
         final var pattern = test.pattern;
         if (pattern.extractor() == null || pattern.binding() != null || pattern.wildcard()
                 || !pattern.alternatives().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                     test.operator, "'matches' requires one sum case pattern."));
         }
         final var permittedCases = new LinkedHashSet<String>();
@@ -4299,7 +4299,7 @@ final class ExpressionFlowResolver {
                 && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
                 || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)) {
             final var where = literal.numericToken() == null ? SYNTHETIC_IDENTIFIER : literal.numericToken();
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                     where, "Integer literal is outside the default Int range."));
         }
         return literal.getType();

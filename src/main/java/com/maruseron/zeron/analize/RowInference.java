@@ -104,7 +104,7 @@ final class RowInference {
                     List.copyOf(bound.effects()), subtyping);
             if (offender != null) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                         "Effect '" + TypeFormatter.format(offender)
                                 + "' inferred for row '" + variable.name()
                                 + "' is not permitted by the enclosing callback type."));
@@ -112,7 +112,7 @@ final class RowInference {
             for (final var solutionVariable : solution.variables()) {
                 if (!bound.variables().contains(solutionVariable)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                             "Row variable '" + solutionVariable.name()
                                     + "' inferred for row '" + variable.name()
                                     + "' is not permitted by the enclosing callback type."));
@@ -126,7 +126,7 @@ final class RowInference {
                        final TypeDescriptor offender,
                        final Token where) {
         Zeron.resolutionError(new ResolutionError(
-                DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
                 "Effect '" + TypeFormatter.format(offender)
                         + "' does not fit effect row '" + variable.name()
                         + "' (inferred row " + solution.name() + ")."));

@@ -138,7 +138,7 @@ final class ReifiedTypeArguments {
                 if (!parameter.isReified()
                         && (context == null || !context.inferReified(parameter))) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                            DiagnosticCatalog.INVALID_REIFIED_TYPE_USE, where,
                             "Type parameter '" + parameter.name()
                                     + "' is used where a runtime type descriptor is required; "
                                     + "mark it 'reified'."));
@@ -153,7 +153,7 @@ final class ReifiedTypeArguments {
                 }
             }
             case FunctionDescriptor _ -> Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                    DiagnosticCatalog.INVALID_REIFIED_TYPE_USE, where,
                     "Function types cannot be reified in this version."));
             case NeverDescriptor _, AnyDescriptor _, UnitDescriptor _, IntDescriptor _,
                  LongDescriptor _, ByteDescriptor _, FloatDescriptor _, BooleanDescriptor _,
@@ -161,7 +161,7 @@ final class ReifiedTypeArguments {
                  NominalDescriptor _, NullDescriptor _ -> {
             }
             default -> Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                    DiagnosticCatalog.INVALID_REIFIED_TYPE_USE, where,
                     "Type '" + TypeFormatter.format(type)
                             + "' has no exact runtime type descriptor."));
         }

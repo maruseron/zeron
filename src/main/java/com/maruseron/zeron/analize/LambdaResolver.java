@@ -37,7 +37,7 @@ final class LambdaResolver {
                 if (parameter.isEffectRowKind()) {
                     RowInference.defaultEmpty(parameter, substitutions);
                 } else {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE, where,
                             "Cannot infer type parameter '" + parameter.name()
                                     + "' for polymorphic lambda at this use."));
                 }
@@ -76,12 +76,12 @@ final class LambdaResolver {
             if (TypeClassEvidence.hasEvidence(context, requiredBound, actual, where)) return;
         } catch (final ResolutionError evidenceError) {
             if (binding == null) throw evidenceError;
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     where, lambdaBoundFailureMessage(binding, requiredBound, actual,
                             evidenceError.getMessage())));
         }
         if (binding != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     where, lambdaBoundFailureMessage(binding, requiredBound, actual,
                             "No matching contract evidence is available.")));
         }
@@ -130,7 +130,7 @@ final class LambdaResolver {
         } else if (sourceType.isGeneric()) {
             final var expectedFunction = functionType(context, expectedType);
             if (expectedFunction == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
                         reference.name,
                         "A generic function value needs explicit type arguments or an expected function type."));
             }

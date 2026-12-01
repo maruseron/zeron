@@ -288,4 +288,36 @@ public final class ResolutionDiagnosticsTest {
         assertEquals("Unknown or unimported numeric literal suffix 'm'.",
                 result.errors().getFirst().message());
     }
+
+    @Test
+    public void routesSplitDeclarationDiagnosticsToTheirDedicatedCodes() {
+        assertReportsCode("let value: Int;", "ZR2034");
+        assertReportsCode("""
+                public data class Point(x: Int, y: Int) deriving Eq {}
+                """, "ZR2033");
+        assertReportsCode("""
+                contract Sized {
+                    size(): Int;
+                }
+                class Empty is Sized {}
+                """, "ZR2032");
+        assertReportsCode("effect Retryable under Retryable {}", "ZR2029");
+        assertReportsCode("fn same<T>(left: T, right: T): Boolean = left == right;", "ZR2031");
+        assertReportsCode("""
+                fn label(value: Int): String = match (value) {
+                    case 1.5 -> "decimal";
+                    case _ -> "other";
+                };
+                """, "ZR2042");
+    }
+
+    private static void assertReportsCode(final String source, final String code) {
+        final var unit = Parser.of(Scanner.from(source, "src/main.zn").scanTokens())
+                .parseCompilationUnit("src/main.zn");
+
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit));
+
+        assertTrue(source + " -> " + result.errors(), result.errors().stream()
+                .anyMatch(error -> error.code().toString().equals(code)));
+    }
 }

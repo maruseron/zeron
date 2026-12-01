@@ -190,7 +190,11 @@ applied contract requirements, ordered nominal product components, newtype repre
 validation markers, external-facade checked-exception mappings, and class-owned numeric literal
 suffix declarations with their factory mappings alongside callable and value exports.
 
-`ZeronLibraryIndexDump` accepts an index file, a class directory, or a Zeron library JAR.
+`ZeronLibraryIndexDump` accepts an index file, a class directory, or a Zeron library JAR. It renders
+each documentation export beneath the declaration it documents, including class, contract, sum, and
+product members, so a `///` comment is readable next to its signature rather than as a detached
+entry elsewhere in the listing. `--compact` drops JVM owner and initialization owner lines while
+keeping signatures, members, witnesses, and documentation.
 
 The ordinary project index omits bundled declarations to avoid duplicate exports. The dedicated
 standard-library build includes them.

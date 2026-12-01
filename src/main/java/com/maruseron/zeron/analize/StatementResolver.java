@@ -226,7 +226,7 @@ final class StatementResolver {
                 context.scopedFlow.checkReturn(value, location);
                 if (context.containsEscapingOpeningBinder(returnType)) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, location,
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN, location,
                             "A type bound to an opening pattern escapes its branch through the return type."));
                 }
                 if (!context.frame.expectedReturnTypes.isEmpty()) {

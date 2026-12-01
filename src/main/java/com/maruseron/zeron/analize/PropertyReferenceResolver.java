@@ -429,7 +429,7 @@ final class PropertyReferenceResolver {
                     descriptor, substitutions);
             if (!substituted.anonymousExistentialTypeParameters().isEmpty()) {
                 Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
                         reference.operator, "An anonymous existential in a callable reference "
                                 + "must be determined by the expected function type."));
                 reference.markResolved();
@@ -461,7 +461,7 @@ final class PropertyReferenceResolver {
                 reference.operator, context.typeCompatibility);
         if (!substitutions.keySet().containsAll(descriptor.typeParameters())) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, reference.operator,
+                    DiagnosticCatalog.GENERIC_INFERENCE_FAILURE, reference.operator,
                     "The expected function type does not determine every type argument of '"
                             + reference.propertyName.lexeme() + "'."));
             reference.markResolved();

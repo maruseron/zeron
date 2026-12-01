@@ -154,11 +154,17 @@ public final class CliParserTest {
         final var index = createFile(ZeronVersions.API_INDEX_FILE_NAME);
         assertEquals(index,
                 ((CliParser.Dump) parse("dump", index.toString())).source());
+        assertFalse(((CliParser.Dump) parse("dump", index.toString())).compact());
+        assertTrue(((CliParser.Dump) parse("dump", "--compact", index.toString())).compact());
         assertEquals(Optional.empty(),
                 ((CliParser.DumpStandardLibrary) parse("dump", "--stdlib")).packageName());
         assertEquals(Optional.of("zeron.collections"),
                 ((CliParser.DumpStandardLibrary) parse("dump", "--stdlib", "zeron.collections"))
                         .packageName());
+        final var compactStdlib =
+                (CliParser.DumpStandardLibrary) parse("dump", "--stdlib", "zeron.collections", "--compact");
+        assertEquals(Optional.of("zeron.collections"), compactStdlib.packageName());
+        assertTrue(compactStdlib.compact());
 
         final var format = (CliParser.Format) parse("fmt", "--check", "src");
         assertTrue(format.check());
@@ -340,6 +346,41 @@ public final class CliParserTest {
         assertTrue(help, help.contains("Usage: zeron version"));
         assertTrue(help, help.contains("Alias for 'zeron version'"));
         assertTrue(help, help.contains("Select the project manifest"));
+    }
+
+    @Test
+    public void compactDumpOmitsOwnerDetails() throws Exception {
+        final var indexPath = Files.createTempFile(temporaryFolder.getRoot().toPath(),
+                "zeron-dump-compact-", ".bin");
+        final var declarations = List.<ZeronLibraryIndex.ExportedDeclaration>of(
+                new ZeronLibraryIndex.ValueExport("compact.value", "compact.Owner",
+                        "compact.Initializer", null, TypeDescriptor.ofInt()));
+        try {
+            new ZeronLibraryIndex(StandardLibrary.API_VERSION, declarations).writeTo(indexPath);
+            final var full = runDump(indexPath, false);
+            assertTrue(full, full.contains("JVM owner: compact.Owner"));
+            assertTrue(full, full.contains("Initialization owner: compact.Initializer"));
+            final var compact = runDump(indexPath, true);
+            assertTrue(compact, compact.contains("value compact.value: Int"));
+            assertFalse(compact, compact.contains("JVM owner"));
+            assertFalse(compact, compact.contains("Initialization owner"));
+        } finally {
+            Files.deleteIfExists(indexPath);
+        }
+    }
+
+    private static String runDump(final Path indexPath, final boolean compact) throws Exception {
+        final var output = new ByteArrayOutputStream();
+        final var originalOut = System.out;
+        try {
+            System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+            assertEquals(0, compact
+                    ? Zeron.runCli("dump", "--compact", indexPath.toString())
+                    : Zeron.runCli("dump", indexPath.toString()));
+        } finally {
+            System.setOut(originalOut);
+        }
+        return output.toString(StandardCharsets.UTF_8);
     }
 
     @Test

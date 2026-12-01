@@ -58,7 +58,7 @@ final class TypeClassEvidence {
                     witness.name(), "Sum and product types use compiler-synthesized structural Eq evidence."));
         }
         if (contract == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "A witness must name a contract and a supported target type."));
         }
         if (witness.isDefault() && contract != null && !contract.isPublic()
@@ -73,11 +73,11 @@ final class TypeClassEvidence {
         if (witness.delegating() && target == null
                 && !isClassHktImplementation(context, witness)) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                     witness.name(), "A delegating witness must target a declared Zeron class."));
         }
         if (witness.targetType() instanceof TypeConstructorDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "Constructor patterns are only valid as HKT witness targets."));
         }
 
@@ -86,7 +86,7 @@ final class TypeClassEvidence {
         final var nominalTargetName = target != null ? target.name().lexeme()
                 : sumTarget != null ? sumTarget.name().lexeme() : null;
         if (nominalTargetName != null && targetParameters.size() != witness.typeParameters().size()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "Witness target must match the target type's complete type pattern."));
         }
         final var targetSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
@@ -102,11 +102,11 @@ final class TypeClassEvidence {
         if (nominalTargetName != null && (!matchPattern(witness.targetType(), targetPattern,
                     witness.typeParameters(), targetSubstitutions)
                 || !targetSubstitutions.keySet().containsAll(witness.typeParameters()))) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "Witness target must match the target type's complete type pattern."));
         }
         if (nominalTargetName == null && !witness.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "Generic witness targets must be generic nominal types."));
         }
         final var contractArguments = typeArguments(witness.contractType());
@@ -126,7 +126,7 @@ final class TypeClassEvidence {
                 .anyMatch(applied -> sameAppliedType(
                         appliedType(applied, classSubstitutions), witness.contractType()));
         if (classContract) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                     witness.name(), "A witness cannot implement a contract already implemented nominally by a class."));
         }
         if (!witness.derived() && !classContract) {
@@ -585,7 +585,7 @@ final class TypeClassEvidence {
                                                    final Stmt.ContractDecl contract) {
         if (witness.delegating() && !isClassHktImplementation(context, witness)) {
             Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                     witness.name(), "A delegating witness must target a declared Zeron class."));
         }
         final var contractArguments = typeArguments(witness.contractType());
@@ -593,7 +593,7 @@ final class TypeClassEvidence {
                 || !(witness.targetType() instanceof TypeConstructorDescriptor)
                 || contractArguments.size() != 1
                 || !witness.targetType().equals(contractArguments.getFirst())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "An HKT witness must use the same constructor pattern in its contract and target."));
             return;
         }
@@ -602,7 +602,7 @@ final class TypeClassEvidence {
                 && context.sums.get(targetConstructor.baseType().name()) == null
                 && context.products.get(targetConstructor.baseType().name()) == null
                 && !targetConstructor.baseType().name().equals("Array")) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     witness.name(), "An HKT witness target must be a declared Zeron type constructor."));
         }
         for (final var parameter : witness.typeParameters()) {
@@ -669,7 +669,7 @@ final class TypeClassEvidence {
         final var sum = declaration instanceof Stmt.SumDecl;
         if (dataClass) {
             if (derives.removeIf(token -> derivedContractName(context, token).equals("zeron.lang.Eq"))) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         name, "Data classes have intrinsic structural Eq; do not derive Eq explicitly."));
             }
             derives.add(new Token(TokenType.IDENTIFIER, "zeron.lang.Eq", null, name.span()));
@@ -705,7 +705,7 @@ final class TypeClassEvidence {
         for (final var derived : derives) {
             final var contractName = derivedContractName(context, derived);
             if (!DERIVABLE_CONTRACTS.contains(contractName)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         derived, "Contract '" + contractName + "' cannot currently be derived."));
                 continue;
             }
@@ -716,32 +716,32 @@ final class TypeClassEvidence {
             }
             if (contractName.startsWith("zeron.serialization.")
                     && !(product || sum || dataClass)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         derived, "Only products, sums, and transparent data classes can derive this contract."));
                 continue;
             }
             if (product || sum) {
                 if (contractName.equals("zeron.lang.Eq")) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                             derived, "Products and sums already have structural Eq evidence."));
                     continue;
                 }
             } else if (!dataClass && contractName.equals("zeron.lang.Hashable")
                     && !derives.stream().anyMatch(token -> derivedContractName(context, token)
                             .equals("zeron.lang.Eq"))) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         derived, "Hashable derivation requires structural Eq derivation."));
                 continue;
             }
             if (contractName.equals("zeron.lang.Eq")
                     && hasCustomEquality(context, declaration, target)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         derived, "Eq cannot be derived for a type with custom Eq."));
                 continue;
             }
             if (contractName.equals("zeron.lang.Hashable")
                     && hasCustomEquality(context, declaration, target)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                         derived, "Hashable cannot be derived for a type with custom Eq."));
                 continue;
             }
@@ -964,7 +964,7 @@ final class TypeClassEvidence {
                 || base instanceof LongDescriptor || base instanceof FloatDescriptor
                 || base instanceof BooleanDescriptor || base instanceof StringDescriptor
                 || base instanceof UnitDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                     where, "Witness types must be nominal types or supported built-in scalar types."));
         }
     }
@@ -1181,7 +1181,7 @@ final class TypeClassEvidence {
                         .toList();
                 if (defaults.size() > 1) {
                     errors.add(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                            DiagnosticCatalog.INVALID_DERIVED_WITNESS,
                             defaults.getFirst().method().name(),
                             "Multiple inherited HKT defaults named '" + name
                                     + "' require an explicit implementation."));
@@ -1195,7 +1195,7 @@ final class TypeClassEvidence {
         final var partialClassBlock = isClassHktImplementation(context, witness)
                 && !contract.higherKinded();
         if (!missing.isEmpty() && !partialClassBlock) {
-            var error = new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+            var error = new ResolutionError(DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                     witness.name(), "Missing witness implementation for contract method '"
                             + missing.getFirst().method().name().lexeme() + "'.");
             final var stubs = missing.stream()
@@ -1464,7 +1464,7 @@ final class TypeClassEvidence {
                 }
             }
             if (matchingWitnesses > 1) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                         "Ambiguous witness for contract '" + contractType + "' and type '" + actualType + "'."));
             }
             return matchingWitnesses == 1
@@ -1603,7 +1603,7 @@ final class TypeClassEvidence {
             final var selected = selectMethod(context, actualType, requiredBound,
                     requirement.name().lexeme(), where);
             if (selected == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                         "No HKT witness provides '" + requirement.name().lexeme() + "' for '"
                                 + TypeFormatter.format(actualType) + "'."));
             }
@@ -1774,7 +1774,7 @@ final class TypeClassEvidence {
         final var productEquality = structuralProductEqualityHandle(context, requiredBound, concrete, requirement,
                 targetParameter, targetBoundIndex, targetMethodIndex, where);
         if (productEquality != null) return productEquality;
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                 "No method witness satisfies bound '" + TypeFormatter.format(requiredBound) + "'."));
         throw new IllegalStateException("Unreachable");
     }
@@ -1835,7 +1835,7 @@ final class TypeClassEvidence {
             }
         }
         if (selected.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                     "Ambiguous derived contract witness for '" + TypeFormatter.format(requiredBound) + "'."));
         }
         if (selected.isEmpty()) return null;
@@ -2369,7 +2369,7 @@ final class TypeClassEvidence {
             }
         }
         if (matches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                     "Ambiguous type-level contract method '" + methodName + "' for constructor '"
                             + constructorName + "'."));
         }
@@ -2425,7 +2425,7 @@ final class TypeClassEvidence {
                         .toList();
                 if (defaultSlots.size() > 1) {
                     Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                             "Multiple inherited HKT defaults named '" + methodName
                                     + "' require an explicit implementation."));
                 }
@@ -2460,7 +2460,7 @@ final class TypeClassEvidence {
             }
         }
         if (matches.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS, where,
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                     "Ambiguous witness method '" + methodName + "' for type '"
                             + TypeFormatter.format(actualType) + "'."));
         }

@@ -166,7 +166,7 @@ public effect Await responds Unit {                     // non-generic control e
 }
 
 fn await<T, E admits effect...>(task: Task<T, E>): T performs Await, E
-    // raise Await, then read the typed finished task
+    // perform Await, then read the typed finished task
 
 fn spawn<T, E admits effect...>(scope: Scope, body: () -> T performs E): &Task<T, {E}>
     // start a task in a ZEP-0112 scope
@@ -382,13 +382,13 @@ that keeps `k` alive between elements produces an external iterator (push to pul
 form is an ordinary standard-library function with a trailing lambda:
 
 ```zeron
-public fn generator<T admits nullable + mutable>(
-    body: () -> Unit performs Yield<T>
+public fn generator<T admits mutable>(
+    body: () -> Unit performs Yield<T>, DisposeFailure
 ): GeneratorSource<T>
 
 let numbers = generator {
-    raise Yield.new(0);
-    raise Yield.new(1);
+    perform Yield<Int>(0);
+    perform Yield<Int>(1);
 };
 
 for (let n in numbers) println(n);
@@ -502,7 +502,7 @@ continuation parameter and returns either the value or a `SUSPENDED` marker. It 
 broken stack traces and tail calls, and it changes descriptors for separate compilation.
 
 **C. Virtual thread plus park/unpark.** Run the handled body on its own virtual thread. At a level-3
-raise the body publishes the carrier and parks; the owning handler thread runs the case. `resume`
+perform the body publishes the carrier and parks; the owning handler thread runs the case. `resume`
 unparks the body and waits for the next suspension or completion; `cancel` delivers the token and
 unparks. This uses only public API (`Thread.ofVirtual`, `LockSupport.park/unpark`, an
 `ExecutorService`), reuses the ZEP-0112 virtual-thread and cancellation infrastructure, and needs no

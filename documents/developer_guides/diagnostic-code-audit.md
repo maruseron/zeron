@@ -196,10 +196,14 @@ These are defects independent of any split; several can be fixed without a new c
 
 ## Documentation drift found during the audit
 
-- `diagnostics-and-error-codes.md` lists the resolution range as `2001`–`2026` and warnings as
-  `3010`–`3017`; the catalog actually contains `ZR2027`, `ZR2028`, and `ZR3020`.
-- `DiagnosticCatalogTest` asserts 64 entries. Every new code requires that number plus a new
-  explanation resource, an `errors.md` line, and a title that matches the resource heading.
+Both items below were found during the audit and have since been corrected:
+
+- `diagnostics-and-error-codes.md` previously listed the resolution range as `2001`–`2026` and
+  warnings as `3010`–`3017`, omitting `ZR2027`, `ZR2028`, and `ZR3020`. It now tracks the catalog's
+  current ranges (`2001`–`2044` and `3001`, `3010`–`3021`).
+- `DiagnosticCatalogTest` previously asserted 64 entries. It now asserts the current count, 81.
+  Every new code still requires that number plus a new explanation resource, an `errors.md` line,
+  and a title that matches the resource heading.
 
 ## Recommended sequence
 

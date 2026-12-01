@@ -359,7 +359,7 @@ comparison = shift, { ( ">" | ">=" | "<" | "<=" ), shift } ;
 shift = term, { ( "<<" | ">>" | ">>>" ), term } ;
 term = factor, { ( "-" | "+" ), factor } ;
 factor = unary, { ( "/" | "*" | "%" ), unary } ;
-unary = "raise", unary | "unsafe", unary | ( "not" | "-" | "+" | "~" | "typeof" ), unary | postfix ;
+unary = "perform", unary | "unsafe", unary | ( "not" | "-" | "+" | "~" | "typeof" ), unary | postfix ;
 postfix = call, { "as", [ "?" ], type | "!!" } ;
 
 (* [CHANGED] ZEP-0132: `as? T?` normalizes to a T? result and tests the non-null base T. *)
@@ -775,7 +775,7 @@ hardKeyword  = "as" | "and" | "annotation" | "break" | "case" | "class" | "const
              | "in" | "is" | "let" | "loop" | "match" | "mut" | "namespace" | "not" | "null"
              | "object" | "or" | "package" | "pattern" | "private" | "property" | "public"
              | "perform" | "performs" | "return" | "sealed" | "static" | "then" | "this"
-             | "throws" | "true" | "type" | "typeof" | "until" | "using" | "while"
+             | "throws" | "true" | "type" | "typeof" | "under" | "unsafe" | "until" | "using" | "while"
              | "witness" ;
 (* `implement` is reserved but no production uses it. *)
 

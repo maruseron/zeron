@@ -207,10 +207,13 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     `Array<T>`; direct calls pack the positional arguments after fixed parameters, while indirect
     function-value calls take one array argument. Trailing defaults may precede the variadic
     parameter and apply only to fixed parameters; positional arguments fill fixed parameters first,
-    then become variadic elements. Compiled-library metadata preserves the variadic marker. Spread
-    syntax, canonical `new` constructors, and external-class methods remain deferred. Named
-    constructors are static factories and accept the same variadic parameters as functions. The
-    bundled `zeron.collections.List<T>.of(elements: T...)` factory provides a standard example.
+    then become variadic elements. Compiled-library metadata preserves the variadic marker.
+    Spreading an array or `Iterable` into the final variadic parameter with `...` is implemented for
+    direct function, method, and named-constructor calls; see [guide 06](../guide/06-functions.md).
+    Canonical `new` constructors derive their parameters from fields and do not take variadics, and
+    curated external-class methods remain deferred. Named constructors are static factories and
+    accept the same variadic parameters and spread calls as functions. The bundled
+    `zeron.collections.List<T>.of(elements: T...)` factory provides a standard example.
 - **Implemented — trailing-lambda syntax:** one block lambda may follow a call, as in `repeat(3) {
     index -> println(index) }`, with parentheses optional when the lambda is the only argument
     (`run { initialize() }`). Parameters use unparenthesized comma-separated names; a body without
@@ -227,12 +230,12 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     automatic Java-exception conversion remain unsupported. Entry-point `main` may declare effects
     like any other callable. See
     [design-document-13](design-document-13_typed-raised-effects.md) for semantics and next steps.
-- **Low priority proposal — optional `do` notation** for sequencing short-circuiting `Option`/`Result` values.
-    A block may mix ordinary statements with `<-` binds; a bind short-circuits on the context's
-    failure case, and all binds in the initial design use the same context and `Result` error type.
-    The final expression must explicitly construct its `Option`/`Result` value; plain results are
-    not implicitly lifted. This sequences value-level failures and does not handle declared
-    `performs` effects. Reconsider only if ordinary `map`/`flatMap` chains prove awkward in practice.
+- **Implemented — `do` notation** for sequencing short-circuiting `Option`/`Result` values and other
+    monadic contexts. A block may mix ordinary statements with `<-` binds; a bind short-circuits on
+    the context's failure case, and all binds in the initial design use the same context and error
+    type. The final expression must explicitly construct the context value; plain results are not
+    implicitly lifted. This sequences value-level failures and does not handle declared `performs`
+    effects. See [guide 19](../guide/19-option-and-result.md) and [ZEP-0111](../zeps/ZEP-0111.md).
 - **Implemented — generic admissibility markers:** parameters admit non-null, read-only arguments by
     default; `nullable` and `mut` opt in independently, while `effect` is exclusive and enables
     exact generic effect propagation with runtime checks at generic perform sites. These markers do
@@ -245,10 +248,13 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     successful Boolean check to flow refinement of a stable receiver. Define how predicate bodies
     are verified so the refinement is sound, which receivers may be narrowed, and how generic
     arguments are preserved despite runtime erasure before using this for `Result`.
-- **Low priority proposal — an explicit pipe operator** where `value |> f` means `f(value)` and
-    `value |> f(option)` means `f(value, option)`. The piped value becomes the first argument;
-    stages evaluate left to right. No partial application, method lookup, or implicit nullable/result
-    propagation is intended.
+- **Implemented — pipe operators** ([ZEP-0186](../zeps/ZEP-0186.md)): `value .> stage` applies a
+    unary stage, `value ./> stage` maps it through `Functor`, `value .?> stage` filters it through
+    `Filterable`, and `value .>> stage` binds it through `Monad`. A stage is a placeholder expression
+    using `_` or a unary function; stages evaluate left to right and share one left-associative
+    precedence level between `??` and `or`. A stage may also name an extension or instance member
+    without its receiver (`String::trim`, `Option.map(f)`). See
+    [guide 05](../guide/05-expressions-and-control-flow.md).
 
 ---
 

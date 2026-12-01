@@ -15,7 +15,9 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 180 ZEPs: 122 shipped, 49 unscheduled, and 9 deferred or not applicable. There
+The tracker records 193 ZEPs: 122 shipped, 62 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 123 implemented, 35 draft, 18 accepted, 9 superseded, 5 rejected, and 3
+deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
 `Accepted` / `Not applicable` process row for release plans. `0.7.0` shipped on
@@ -27,7 +29,7 @@ Current active workstreams are model metadata and mapping, scoped resources, tes
 and static newtype verification. The proposed concerns are continuation tooling, Java interop,
 bytecode quality, language ergonomics, and the numeric surface. The shipped effect-control and library-breadth workstreams are
 complete. See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 records the
-for-expression/do-notation boundary as a `Draft` / `Unscheduled` policy proposal. ZEP-0172 and
+for-expression/do-notation boundary as an `Accepted` / `Unscheduled` policy proposal. ZEP-0172 and
 ZEP-0173 record portable continuations and debug metadata as `Draft` / `Unscheduled` parts of
 continuation tooling. ZEP-0175 records test reporting as a `Draft` / `Unscheduled` part of test
 infrastructure. ZEP-0149 is the single Java interop part, recorded as an inventory that is expected

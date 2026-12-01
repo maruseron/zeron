@@ -215,6 +215,8 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0190](./ZEP-0190.md) | Hard Removal of User-Declared Effect Subtyping | Draft | Unscheduled | — |
 | [ZEP-0191](./ZEP-0191.md) | Named Effect-Row Aliases and Transparent Type Aliases | Draft | Unscheduled | — |
 | [ZEP-0192](./ZEP-0192.md) | Multi-Slot Higher-Kinded Contract Parameters | Draft | Unscheduled | — |
+| [ZEP-0193](./ZEP-0193.md) | Contextual Diagnostic Repair Suggestions | Draft | Unscheduled | — |
+| [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Draft | Unscheduled | — |
 
 ## Release history
 

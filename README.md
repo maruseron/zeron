@@ -4,12 +4,15 @@ Zeron is an experimental, statically typed, hybrid programming language for the 
 the expressive power of highly academic languages like Scala and Haskell with the ergonomics of
 productivity-focused languages like Kotlin and Swift. It is built around a simple belief: you will
 read your code far more often than you write it, so the language should make that reading pleasant,
-and make the important things impossible to miss. For the impatient ones that would like to see
-what Zeron has to offer from the get go, here's a sneak peek:
+and make the important things impossible to miss. For a quick look at Zeron, this example combines
+algebraic data, a contract-bounded generic algorithm, lazy collections, and independent work in a
+structured-concurrency scope:
 
 ```zeron
 import zeron.collections.Array.stream;
 import zeron.collections.Iterable;
+import zeron.concurrent.await;
+import zeron.concurrent.concurrent;
 import zeron.numeric.Numeric;
 import zeron.math.PI;
 
@@ -47,10 +50,15 @@ fn main(): Unit performs IoFailure {
     // trailing lambda syntax
     let big = shapes.stream().filter { shape -> area(shape) > 6.0 };
 
-    println("Total area: " + total(areas, 0.0));
+    // The scope owns both tasks; ordinary functions can run in either task.
+    concurrent {
+        let totalAreas = start(() -> total(areas, 0.0));
+        let bigCount = start(() -> big.count());
+        println("Total area: " + await(totalAreas));
 
-    // no ternary: if expressions instead
-    println(if (big.count() > 0) then "Some big shapes" else "All small");
+        // no ternary: if expressions instead
+        println(if (await(bigCount) > 0) then "Some big shapes" else "All small");
+    };
 }
 ```
 
@@ -130,6 +138,8 @@ The implemented language includes:
   with public-property and class-defined patterns.
 - `Option<T>`, `Result<T, E>`, evidence-driven equality and ordering, and typed synchronous raised
   effects, with synchronous `using` scopes for disposable resources.
+- Structured concurrency on virtual threads, with scoped task lifetimes, joining, cancellation,
+  and configurable executors; ordinary functions do not need an async-specific signature.
 - Value-producing block expressions, spread arguments for variadic calls, `@Test` discovery with
   `zeron test`, and structured logging through `zeron.log`.
 - Generic admissibility markers for nullable, effect, and mutable-reference type arguments.

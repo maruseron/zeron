@@ -141,7 +141,7 @@ export `--add-exports java.base/jdk.internal.vm=ALL-UNNAMED`. The `zeron` launch
 export.
 
 Zeron is evolving. Examples of current limits include no class inheritance, no general Java
-generics, Java callback conversion only for explicitly written functional interfaces, no dependency
+generics, no conversion of already-typed function values to Java interfaces, no dependency
 fetching or incremental build, no `Stable` generic constraint for hash-key admissibility, and
 constraints on generic inference, pattern exhaustiveness, and raised effects. `Hashable` and hash-based collections are implemented; keys must retain their
 equality- and hash-relevant state while stored. The design documents distinguish implemented

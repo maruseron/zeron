@@ -22,7 +22,8 @@ resolution. Passing a prebuilt Java array as a varargs argument is not generally
 Interop is not Java reflection or a general Java type system. Raw generic types, inherited-member
 search, Java fields beyond the implemented subset, arbitrary Java arrays, and implicit conversion
 of already-typed function values are unsupported. Effect-free lambdas and top-level function
-references can implement explicitly written Java functional interfaces, as described below. The
+references can implement Java functional interfaces discovered from class-file metadata, as
+described below. The
 standard library also supplies an allowlisted `java.io.File` facade:
 
 ```zeron

@@ -33,6 +33,8 @@ only some of its parts.
 | [Effect type safety and aliases](effect-type-simplification/README.md) | Proposed | 2 draft | Remove unsafe effect ancestry and evaluate transparent row aliases ([ZEP-0190](../zeps/ZEP-0190.md), [ZEP-0191](../zeps/ZEP-0191.md)) |
 | [Effectful iteration and push producers](push-producers/README.md) | Proposed | 2 draft | Explore one compositional protocol for pure, effectful, and asynchronous producers ([ZEP-0188](../zeps/ZEP-0188.md), [ZEP-0189](../zeps/ZEP-0189.md)) |
 | [Higher-kinded abstractions](higher-kinded-abstractions/README.md) | Proposed | 1 draft | Explore multiple varying type slots for category-like contracts ([ZEP-0192](../zeps/ZEP-0192.md)) |
+| [Diagnostic usability](diagnostic-usability/README.md) | Proposed | 1 draft | Add contextual repair suggestions backed by compiler facts ([ZEP-0193](../zeps/ZEP-0193.md)) |
+| [Interactive REPL](interactive-repl/README.md) | Proposed | 1 draft | Replace the wrapper-based prompt with a stateful, introspective REPL ([ZEP-0194](../zeps/ZEP-0194.md)) |
 | [Library breadth](library-breadth/README.md) | Complete | 8 shipped | Released in `0.9.0`; no open parts |
 | [Test infrastructure](test-infrastructure/README.md) | Active | 1 shipped, 1 draft | Structured test reports and JSON diagnostics ([ZEP-0175](../zeps/ZEP-0175.md)) |
 | [Model metadata and mapping](model-metadata/README.md) | Active | 5 open | Accept annotation consumption and mapping targets ([ZEP-0091](../zeps/ZEP-0091.md), [ZEP-0097](../zeps/ZEP-0097.md)) |

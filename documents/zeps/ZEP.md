@@ -210,6 +210,11 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Implemented | Unscheduled | — |
 | [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Accepted | Unscheduled | — |
 | [ZEP-0187](./ZEP-0187.md) | Concrete Instance Dispatch to Static NestMate Methods | Draft | Unscheduled | — |
+| [ZEP-0188](./ZEP-0188.md) | Exploration: Unified Effect-Aware Iteration and Stream Protocol | Draft | Unscheduled | — |
+| [ZEP-0189](./ZEP-0189.md) | Exploration: Effectful and Asynchronous Push Producers | Draft | Unscheduled | — |
+| [ZEP-0190](./ZEP-0190.md) | Hard Removal of User-Declared Effect Subtyping | Draft | Unscheduled | — |
+| [ZEP-0191](./ZEP-0191.md) | Named Effect-Row Aliases and Transparent Type Aliases | Draft | Unscheduled | — |
+| [ZEP-0192](./ZEP-0192.md) | Multi-Slot Higher-Kinded Contract Parameters | Draft | Unscheduled | — |
 
 ## Release history
 

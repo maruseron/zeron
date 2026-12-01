@@ -149,6 +149,10 @@ public final class DiagnosticCatalog {
             entry("ZR2041", "Invalid scoped-value use");
     public static final Entry INVALID_PATTERN =
             entry("ZR2042", "Invalid pattern");
+    public static final Entry GUARDED_CONSTRUCTION_PREDICATE_FALSE =
+            entry("ZR2043", "Guarded construction predicate is false");
+    public static final Entry GUARDED_CONSTRUCTION_PREDICATE_MISSING =
+            entry("ZR2044", "Guarded construction predicate is not exported");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -172,6 +176,8 @@ public final class DiagnosticCatalog {
             warning("ZR3018", "Nullable return type");
     public static final Entry DIRECT_TASK_VALUE =
             warning("ZR3019", "Direct Task.value() bypasses the Await policy");
+    public static final Entry CONSTANT_TRY_NEW_ALWAYS_NONE =
+            warning("ZR3021", "Guarded construction always returns None");
     public static final Entry DO_OVER_STREAM =
             warning("ZR3020", "`do` over `Stream` duplicates a for-expression");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
@@ -243,6 +249,8 @@ public final class DiagnosticCatalog {
             INVALID_ANNOTATION,
             INVALID_SCOPED_VALUE_USE,
             INVALID_PATTERN,
+            GUARDED_CONSTRUCTION_PREDICATE_FALSE,
+            GUARDED_CONSTRUCTION_PREDICATE_MISSING,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,
@@ -254,6 +262,7 @@ public final class DiagnosticCatalog {
             SHADOWED_LOCAL,
             NULLABLE_RETURN_TYPE,
             DIRECT_TASK_VALUE,
+            CONSTANT_TRY_NEW_ALWAYS_NONE,
             DO_OVER_STREAM,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH);
 

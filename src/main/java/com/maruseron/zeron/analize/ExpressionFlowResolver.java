@@ -4056,6 +4056,12 @@ final class ExpressionFlowResolver {
                     whenTrue.put(path, equalsNull ? nullFact : nonNullFact);
                     whenFalse.put(path, equalsNull ? nonNullFact : nullFact);
                 }
+            } else if (expression instanceof Expr.Binary binary) {
+                final var comparison = ScalarFacts.comparison(context, binary);
+                if (comparison != null) {
+                    whenTrue.addScalarFact(comparison.whenTrue());
+                    whenFalse.addScalarFact(comparison.whenFalse());
+                }
             }
             return new StatementResolver.ConditionFlows(whenTrue, whenFalse);
         } finally {

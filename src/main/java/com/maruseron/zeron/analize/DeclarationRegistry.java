@@ -122,9 +122,11 @@ final class DeclarationRegistry {
         final var representationParameter = new Stmt.Property(
                 new Token(TokenType.IDENTIFIER, "$zeron$newtype$representation", null, newtype.name().span()),
                 newtype.underlyingType(), null, false, false, null, null, null, true);
+        // A guarded newtype's canonical constructor is the checked `new` entry point. Resolution
+        // proves or emits the validator check for source calls and marks the generated `tryNew`
+        // construction as internal so it is not checked twice.
         final var constructor = new Stmt.Constructor(
-                new Token(TokenType.IDENTIFIER, "new", null, newtype.name().span()),
-                newtype.validator() == null);
+                new Token(TokenType.IDENTIFIER, "new", null, newtype.name().span()), true);
         classes.put(newtype.name().lexeme(), new Stmt.ClassDecl(newtype.name(),
                 newtype.typeParameters(), List.of(),
                 List.of(), List.of(representationParameter), constructor, List.of(), List.of(), List.of(),

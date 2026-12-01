@@ -3,6 +3,7 @@ package com.maruseron.zeron;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Before;
@@ -55,6 +56,34 @@ public final class WarningDiagnosticsTest {
         assertTrue(warnings.toString(), warnings.contains("ZR3014"));
         assertTrue(warnings.toString(), warnings.contains("ZR3016"));
         assertTrue(warnings.stream().noneMatch(code -> code.equals("ZR3010")));
+    }
+
+    @Test
+    public void warnsWhenGuardedTryNewCanOnlyReturnNone() throws Exception {
+        final var output = java.nio.file.Files.createTempDirectory("zeron-trynew-warning-");
+        final var unit = parse("trynew-warning.zn", """
+                package warnings;
+                public newtype UserId = String where value != "";
+                fn sample(): Boolean = match (UserId.tryNew("")) {
+                    case Option.Some(_) -> true;
+                    case Option.None() -> false;
+                };
+                """);
+        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+                "TryNewWarning" + java.util.UUID.randomUUID().toString().replace("-", ""),
+                "warnings", List.of(), true, List.of(), output);
+        try {
+            Zeron.beginReplSubmission();
+            compiler.resolve();
+            assertTrue(Zeron.warnings().toString(), Zeron.warnings().stream()
+                    .anyMatch(warning -> warning.code().toString().equals("ZR3021")));
+        } finally {
+            try (final var paths = java.nio.file.Files.walk(output)) {
+                for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    java.nio.file.Files.deleteIfExists(path);
+                }
+            }
+        }
     }
 
     @Test

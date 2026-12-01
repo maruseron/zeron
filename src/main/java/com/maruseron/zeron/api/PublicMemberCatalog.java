@@ -402,11 +402,11 @@ public final class PublicMemberCatalog {
             final var name = qualifySourceName(resolution.typePackages().getOrDefault(
                     declaration.name().lexeme(), resolution.packageName()), declaration.name().lexeme());
             final var members = new ArrayList<MemberSpec>();
-            if (declaration.validator() == null) {
-                members.add(MemberSpec.constructor(name, "new",
-                        List.of(new ParameterSpec("value", declaration.underlyingType(), false, false)),
-                        false, provenance(declaration.name())));
-            }
+            // A guarded newtype's `new` is checked; an unguarded one's is total. Both are public
+            // constructor entries in the member catalog.
+            members.add(MemberSpec.constructor(name, "new",
+                    List.of(new ParameterSpec("value", declaration.underlyingType(), false, false)),
+                    false, provenance(declaration.name())));
             types.put(name, new TypeSpec(name, TypeKind.NEWTYPE, declaration.typeParameters(),
                     List.of(), members, provenance(declaration.name())));
         }

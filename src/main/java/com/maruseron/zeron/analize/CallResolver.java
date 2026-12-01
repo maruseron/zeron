@@ -101,6 +101,7 @@ final class CallResolver {
         resolve(call, functionName, null);
         memberCall.setNamespaceCall(call);
         memberCall.setType(call.getType());
+        CheckedConstruction.warnIfAlwaysNone(context, memberCall, functionName);
         return call.getType();
     }
 

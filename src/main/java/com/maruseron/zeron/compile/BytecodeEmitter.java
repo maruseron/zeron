@@ -2337,7 +2337,11 @@ final class BytecodeEmitter {
                 if (call.arguments.size() != 1) {
                     throw new IllegalStateException("A newtype constructor must receive one representation value.");
                 }
-                emitExpr(context, composer, call.arguments.getFirst());
+                if (call.newtypeValidation() == com.maruseron.zeron.domain.NewtypeValidation.REQUIRED) {
+                    emitCheckedNewtypeConstruction(context, composer, call);
+                } else {
+                    emitExpr(context, composer, call.arguments.getFirst());
+                }
                 var newtypeType = call.getType();
                 final var newtypeName = call.resolvedClassName();
                 if (!(newtypeType instanceof NominalDescriptor nominal && nominal.name().equals(newtypeName))
@@ -3437,6 +3441,209 @@ final class BytecodeEmitter {
             NominalTypeEmitter.loadLocal(context, composer, slot, parameter);
             final var descriptor = TypeDescriptor.toJavaClassDesc(parameter).descriptorString();
             slot += descriptor.equals("D") || descriptor.equals("J") ? 2 : 1;
+        }
+    }
+
+    /**
+     * Emits a checked {@code new} call: evaluate the argument once, run the validator against that
+     * value, and raise the host-visible validation failure when it rejects the value. A successful
+     * check leaves the representation value on the stack.
+     */
+    private static void emitCheckedNewtypeConstruction(final CompilationContext context,
+                                                       final CodeBuilder composer,
+                                                       final Expr.MemberCall call) {
+        final var newtype = context.resolution.newtypes().get(call.resolvedClassName());
+        if (newtype == null || newtype.validator() == null) {
+            throw new IllegalStateException("Checked newtype construction has no validator.");
+        }
+        final var argument = call.arguments.getFirst();
+        emitExpr(context, composer, argument);
+        final var argumentType = context.lastEmittedType;
+        context.symbols.beginScope();
+        final var valueToken = new com.maruseron.zeron.scan.Token(
+                com.maruseron.zeron.scan.TokenType.IDENTIFIER, "value", null, call.name.span());
+        final var slot = context.symbols.declareSymbol(null, valueToken, argumentType,
+                com.maruseron.zeron.domain.BindingMutability.IMMUTABLE, false);
+        storeLocal(composer, slot + context.localSlotOffset, argumentType);
+        if (newtype.validator() instanceof Expr.Literal literal
+                && literal.value instanceof com.maruseron.zeron.domain.ImportedPredicate imported) {
+            final var scalar = scalarTypeOf(argumentType);
+            final var parameter = new com.maruseron.zeron.verify.Term.Path(
+                    valueToken, List.of(), scalar);
+            final var formula = com.maruseron.zeron.verify.PredicateEncoding.decode(
+                    imported.encoding(), parameter);
+            if (formula == null) {
+                throw new IllegalStateException("Imported guarded newtype predicate was not decodable.");
+            }
+            emitPredicateFormula(composer, formula, parameter,
+                    slot + context.localSlotOffset, argumentType);
+        } else {
+            emitExpr(context, composer, newtype.validator());
+        }
+        final var accepted = composer.newLabel();
+        composer.ifne(accepted);
+        final var exception = ClassDesc.of("zeron.runtime.ValidationException");
+        composer.new_(exception);
+        composer.dup();
+        composer.ldc(call.resolvedClassName());
+        composer.invokespecial(exception, "<init>",
+                MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String));
+        composer.athrow();
+        composer.labelBinding(accepted);
+        NominalTypeEmitter.loadLocal(context, composer, slot + context.localSlotOffset, argumentType);
+        context.symbols.endScope();
+        context.lastEmittedType = argumentType;
+    }
+
+    private static com.maruseron.zeron.verify.ScalarType scalarTypeOf(
+            final TypeDescriptor type) {
+        if (type instanceof com.maruseron.zeron.domain.IntDescriptor) {
+            return com.maruseron.zeron.verify.ScalarType.INT;
+        }
+        if (type instanceof com.maruseron.zeron.domain.LongDescriptor) {
+            return com.maruseron.zeron.verify.ScalarType.LONG;
+        }
+        if (type instanceof com.maruseron.zeron.domain.BooleanDescriptor) {
+            return com.maruseron.zeron.verify.ScalarType.BOOLEAN;
+        }
+        if (type instanceof com.maruseron.zeron.domain.StringDescriptor) {
+            return com.maruseron.zeron.verify.ScalarType.STRING;
+        }
+        throw new IllegalStateException("Guarded newtypes require a scalar representation.");
+    }
+
+    /** Emits a decoded imported predicate as a Boolean on the stack. */
+    private static void emitPredicateFormula(final CodeBuilder composer,
+                                             final com.maruseron.zeron.verify.Formula formula,
+                                             final com.maruseron.zeron.verify.Term parameter,
+                                             final int slot,
+                                             final TypeDescriptor valueType) {
+        switch (formula) {
+            case com.maruseron.zeron.verify.Formula.TrueFormula _ -> composer.iconst_1();
+            case com.maruseron.zeron.verify.Formula.FalseFormula _ -> composer.iconst_0();
+            case com.maruseron.zeron.verify.Formula.Not not -> {
+                emitPredicateFormula(composer, not.operand(), parameter, slot, valueType);
+                composer.iconst_1();
+                composer.ixor();
+            }
+            case com.maruseron.zeron.verify.Formula.And and ->
+                    emitPredicateJunction(composer, and.operands(), parameter, slot, valueType, true);
+            case com.maruseron.zeron.verify.Formula.Or or ->
+                    emitPredicateJunction(composer, or.operands(), parameter, slot, valueType, false);
+            case com.maruseron.zeron.verify.Formula.Atom atom ->
+                    emitPredicateAtom(composer, atom, parameter, slot, valueType);
+            case com.maruseron.zeron.verify.Formula.NamedPredicate _ ->
+                    throw new IllegalStateException("Named predicates are not exportable.");
+        }
+    }
+
+    private static void emitPredicateJunction(final CodeBuilder composer,
+                                              final List<com.maruseron.zeron.verify.Formula> operands,
+                                              final com.maruseron.zeron.verify.Term parameter,
+                                              final int slot, final TypeDescriptor valueType,
+                                              final boolean conjunction) {
+        final var decisive = composer.newLabel();
+        final var end = composer.newLabel();
+        for (final var operand : operands) {
+            emitPredicateFormula(composer, operand, parameter, slot, valueType);
+            if (conjunction) composer.ifeq(decisive);
+            else composer.ifne(decisive);
+        }
+        composer.iconst_1();
+        if (conjunction) composer.iconst_0();
+        composer.goto_(end);
+        composer.labelBinding(decisive);
+        if (conjunction) composer.iconst_0();
+        else composer.iconst_1();
+        composer.labelBinding(end);
+    }
+
+    private static void emitPredicateAtom(final CodeBuilder composer,
+                                          final com.maruseron.zeron.verify.Formula.Atom atom,
+                                          final com.maruseron.zeron.verify.Term parameter,
+                                          final int slot, final TypeDescriptor valueType) {
+        final var leftIsValue = atom.left().equals(parameter);
+        final var rightIsValue = atom.right().equals(parameter);
+        if (!leftIsValue && !rightIsValue) {
+            throw new IllegalStateException("An exported predicate may only compare its value parameter.");
+        }
+        if (leftIsValue) emitPredicateTerm(composer, atom.left(), parameter, slot, valueType);
+        else emitConstantTerm(composer, atom.left(), valueType);
+        if (rightIsValue) emitPredicateTerm(composer, atom.right(), parameter, slot, valueType);
+        else emitConstantTerm(composer, atom.right(), valueType);
+
+        final var accepted = composer.newLabel();
+        final var end = composer.newLabel();
+        if (valueType instanceof com.maruseron.zeron.domain.StringDescriptor) {
+            if (atom.operator() != com.maruseron.zeron.verify.Formula.CompareOperator.EQUAL) {
+                throw new IllegalStateException("String ordering is not part of the fact IR.");
+            }
+            composer.invokestatic(ClassDesc.of("java.util.Objects"), "equals",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                            ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+            composer.ifne(accepted);
+        } else if (valueType instanceof com.maruseron.zeron.domain.LongDescriptor) {
+            composer.lcmp();
+            switch (atom.operator()) {
+                case EQUAL -> composer.ifeq(accepted);
+                case LESS -> composer.iflt(accepted);
+                case LESS_EQUAL -> composer.ifle(accepted);
+            }
+        } else {
+            switch (atom.operator()) {
+                case EQUAL -> composer.if_icmpeq(accepted);
+                case LESS -> composer.if_icmplt(accepted);
+                case LESS_EQUAL -> composer.if_icmple(accepted);
+            }
+        }
+        composer.iconst_0();
+        composer.goto_(end);
+        composer.labelBinding(accepted);
+        composer.iconst_1();
+        composer.labelBinding(end);
+    }
+
+    private static void emitPredicateTerm(final CodeBuilder composer,
+                                          final com.maruseron.zeron.verify.Term term,
+                                          final com.maruseron.zeron.verify.Term parameter,
+                                          final int slot, final TypeDescriptor valueType) {
+        if (!term.equals(parameter)) {
+            throw new IllegalStateException("Unsupported exported predicate term: " + term);
+        }
+        switch (TypeDescriptor.toJavaClassDesc(valueType).descriptorString()) {
+            case "I", "B", "Z" -> composer.iload(slot);
+            case "J" -> composer.lload(slot);
+            case "D" -> composer.dload(slot);
+            case "F" -> composer.fload(slot);
+            default -> composer.aload(slot);
+        }
+    }
+
+    private static void emitConstantTerm(final CodeBuilder composer,
+                                         final com.maruseron.zeron.verify.Term term,
+                                         final TypeDescriptor valueType) {
+        if (!(term instanceof com.maruseron.zeron.verify.Term.Constant constant)) {
+            throw new IllegalStateException("Unsupported exported predicate constant term: " + term);
+        }
+        switch (constant.type()) {
+            case INT -> composer.ldc((Integer) constant.value());
+            case LONG -> composer.ldc((Long) constant.value());
+            case BOOLEAN -> {
+                if (Boolean.TRUE.equals(constant.value())) composer.iconst_1();
+                else composer.iconst_0();
+            }
+            case STRING -> composer.ldc((String) constant.value());
+        }
+    }
+
+    private static void storeLocal(final CodeBuilder composer, final int slot,
+                                   final com.maruseron.zeron.domain.TypeDescriptor type) {
+        switch (TypeDescriptor.toJavaClassDesc(type).descriptorString()) {
+            case "I", "B", "Z" -> composer.istore(slot);
+            case "J" -> composer.lstore(slot);
+            case "D" -> composer.dstore(slot);
+            case "F" -> composer.fstore(slot);
+            default -> composer.astore(slot);
         }
     }
 

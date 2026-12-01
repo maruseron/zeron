@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -288,6 +289,147 @@ public final class NewtypeTest {
     }
 
     @Test
+    public void checkedConstructionUsesConstantsFlowFactsAndTheRuntimeFallback() throws Exception {
+        final var output = Files.createTempDirectory("zeron-newtype-checked-");
+        final var programName = "CheckedNewtype" + UUID.randomUUID().toString().replace("-", "");
+        final var unit = parse("checked-newtype.zn", """
+                public newtype Positive = Int where value > 0 and value < 100;
+                fn literal(): Int = Positive.new(5);
+                fn proven(value: Int): Int {
+                    if (value > 0 and value < 100) return Positive.new(value);
+                    return 0;
+                }
+                fn dynamic(value: Int): Int = Positive.new(value);
+                fn stillTotal(value: Int): Boolean = match (Positive.tryNew(value)) {
+                    case Option.Some(_) -> true;
+                    case Option.None() -> false;
+                };
+                """);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(unit), programName, "", List.of(), true, List.of(), output);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var program = loader.loadClass(programName);
+                assertEquals(5, program.getMethod("literal").invoke(null));
+                assertEquals(7, program.getMethod("proven", int.class).invoke(null, 7));
+                assertEquals(7, program.getMethod("dynamic", int.class).invoke(null, 7));
+                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                        () -> program.getMethod("dynamic", int.class).invoke(null, -1));
+                assertTrue(String.valueOf(failure.getCause()),
+                        failure.getCause() instanceof zeron.runtime.ValidationException);
+                assertTrue(String.valueOf(failure.getCause()),
+                        failure.getCause() instanceof IllegalArgumentException);
+                assertFalse("message=" + failure.getCause().getMessage(),
+                        failure.getCause().getMessage().contains("-1"));
+                assertFalse((Boolean) program.getMethod("stillTotal", int.class).invoke(null, -1));
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void checkedConstructionEvaluatesItsArgumentOnce() throws Exception {
+        final var output = Files.createTempDirectory("zeron-newtype-once-");
+        final var programName = "CheckedNewtypeOnce" + UUID.randomUUID().toString().replace("-", "");
+        final var unit = parse("checked-once.zn", """
+                public newtype Positive = Int where value > 0;
+                class Box {
+                    public mut property value: Int;
+                    public constructor new;
+                    public mut next(): Int {
+                        this.value = this.value + 1;
+                        return this.value;
+                    }
+                }
+                fn counted(): Boolean {
+                    let box = Box.new(0);
+                    let positive = Positive.new(box.next());
+                    return box.value == 1 and positive == 1;
+                }
+                """);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(unit), programName, "", List.of(), true, List.of(), output);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertTrue((Boolean) loader.loadClass(programName).getMethod("counted").invoke(null));
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void rejectsProvablyFalseCheckedConstruction() throws Exception {
+        final var error = resolveError("false-new.zn", """
+                public newtype Positive = Int where value > 0;
+                fn invalid(): Int = Positive.new(0);
+                """);
+        assertTrue(error.getMessage(), error.getMessage().contains("validator is false"));
+        final var factError = resolveError("false-fact.zn", """
+                public newtype NotFive = Int where value != 5;
+                fn invalid(value: Int): Int {
+                    if (value == 5) return NotFive.new(value);
+                    return 0;
+                }
+                """);
+        assertTrue(factError.getMessage(), factError.getMessage().contains("validator is false"));
+    }
+
+    private static ResolutionError resolveError(final String sourcePath, final String source)
+            throws Exception {
+        final var output = Files.createTempDirectory("zeron-newtype-reject-");
+        try {
+            final var unit = parse(sourcePath, source);
+            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+                    "Rejected" + UUID.randomUUID().toString().replace("-", ""), "",
+                    List.of(), true, List.of(), output);
+            return assertThrows(ResolutionError.class, compiler::resolve);
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void comparisonFactsAreInvalidatedByAssignment() throws Exception {
+        final var output = Files.createTempDirectory("zeron-newtype-invalidate-");
+        final var programName = "CheckedNewtypeInvalidation" + UUID.randomUUID().toString().replace("-", "");
+        final var unit = parse("checked-invalidation.zn", """
+                public newtype Positive = Int where value > 0;
+                fn afterWrite(seed: Int): Int {
+                    let mut current = seed;
+                    if (current > 0) {
+                        current = -1;
+                        return Positive.new(current);
+                    }
+                    return 0;
+                }
+                """);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(unit), programName, "", List.of(), true, List.of(), output);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                        () -> loader.loadClass(programName)
+                                .getMethod("afterWrite", int.class).invoke(null, 5));
+                assertTrue(String.valueOf(failure.getCause()),
+                        failure.getCause() instanceof zeron.runtime.ValidationException);
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
     public void rejectsCovariantNewtypeParameters() {
         final var parsed = Parser.of(Scanner.from("""
                 newtype Box<out T> = T;
@@ -381,6 +523,7 @@ public final class NewtypeTest {
                     .filter(newtype -> newtype.qualifiedName().equals(libraryPackage + ".UserId"))
                     .findFirst().orElseThrow();
             assertTrue(exportedType.validated());
+            assertNotNull(exportedType.predicateEncoding());
             assertTrue(index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
@@ -393,6 +536,8 @@ public final class NewtypeTest {
                         case Option.Some(_) -> true;
                         case Option.None() -> false;
                     };
+                    fn createsDirect(): String = UserId.new("alice");
+                    fn createsDynamic(value: String): String = UserId.new(value);
                     """.formatted(libraryPackage));
             final var clientCompiler = CompilationService.forCompilationUnits(
                     List.of(client), "client.Main", "client",
@@ -402,8 +547,15 @@ public final class NewtypeTest {
             try (final var loader = new URLClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass("client.Main")
-                        .getMethod("createsValue").invoke(null));
+                final var program = loader.loadClass("client.Main");
+                assertTrue((Boolean) program.getMethod("createsValue").invoke(null));
+                assertEquals("alice", program.getMethod("createsDirect").invoke(null));
+                assertEquals("alice", program.getMethod("createsDynamic", String.class)
+                        .invoke(null, "alice"));
+                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                        () -> program.getMethod("createsDynamic", String.class).invoke(null, ""));
+                assertTrue(String.valueOf(failure.getCause()),
+                        failure.getCause() instanceof zeron.runtime.ValidationException);
             }
         } finally {
             deleteTree(clientOutput);

@@ -11,6 +11,12 @@ so the producing and consuming toolchain need compatible index formats. Separate
 allows clients to type-check against a library's public API while using its already-built
 implementation.
 
+A public guarded newtype also exports its stable validator predicate, using its own encoding
+version inside the index. A consumer can then enforce a direct `new` call and keep the newtype's
+invariant as a fact. If the predicate is missing or uses an unknown encoding version, the nominal
+type still works and `tryNew` still enforces the library's check; a direct `new` call is rejected
+with `ZR2044` rather than accepted unchecked.
+
 Build the bundled standard library into a class directory with:
 
 ```text

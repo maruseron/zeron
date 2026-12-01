@@ -136,7 +136,19 @@ Keep declared binding types in `TypeDescriptor` and symbol metadata. Maintain a 
 flow state keyed by stable binding identity. Each binding's flow fact records:
 
 - nullness: unknown, definitely null, or definitely non-null;
-- possible runtime types when narrowed by successful type tests.
+- possible runtime types when narrowed by successful type tests; and
+- normalized scalar comparison formulas over stable paths, carrier views, and array or string
+  lengths.
+
+The scalar part is the fact IR from ZEP-0138. Comparisons on `Int`, `Long`, `Boolean`, and
+`String` produce `==`, `!=`, `<`, `<=`, `>`, and `>=` atoms; `>` and `>=` orient into `<` and `<=`,
+and `!=` becomes a negated equality. The true path receives the atom and the false path its
+normalized negation, so guard clauses and `not`/`and`/`or` composition need no separate rule.
+Arbitrary expressions, mutable fields, array slots, call results, custom getters, and `Float`
+produce no comparison fact. A write removes every fact that mentions the written path or a path
+beneath it, and a branch join keeps only facts present on both paths. Guarded newtypes contribute
+their stable validator as a type-intrinsic `Carrier(path)` fact, which assignment does not
+invalidate because every value of the type satisfies it.
 
 A direct check of `value != null` removes null from its possible values. A successful `value is T`
 intersects the possible runtime types with `T`. A disjunction can retain multiple alternatives,

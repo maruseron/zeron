@@ -358,6 +358,8 @@
 - `A scoped block receiver cannot be captured by a nested lambda.`
 - `A literal pattern must have the same non-null type as the matched value.`
 - `Nested product pattern is incompatible with its extracted value.`
+- `Guarded construction of '{name}' is rejected: the validator is false for the supplied value.`
+- `Guarded construction of '{name}' cannot be checked: the compiled library does not export its predicate. Use '{name}.tryNew' instead.`
 
 ## Compilation
 
@@ -366,5 +368,7 @@
 - `Top-level value initialization cycle: {path}.`
 
 ## Warnings
+
+- `This guarded construction always returns None: the validator is false for the supplied value.`
 
 - `A 'do' block over 'Stream' is a collection comprehension; use a for-expression with 'yield'. Use 'do' when sequencing an 'Option', a 'Result', or a type parameter bounded by 'Monad'.`

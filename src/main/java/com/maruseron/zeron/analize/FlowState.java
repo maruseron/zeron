@@ -2,6 +2,10 @@ package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
+import com.maruseron.zeron.verify.Formula;
+import com.maruseron.zeron.verify.Formulas;
+import com.maruseron.zeron.verify.ScalarType;
+import com.maruseron.zeron.verify.Term;
 
 import java.util.*;
 
@@ -45,6 +49,9 @@ record FlowPath(Token root, List<String> members) {
 
 final class FlowState {
     private final HashMap<FlowPath, FlowFact> facts = new HashMap<>();
+    /// Normalized scalar comparison facts valid at this point. Type and null facts stay in
+    /// {@link #facts}; the scalar solver sees only these formulas.
+    private final HashSet<Formula> scalarFacts = new HashSet<>();
     private final IdentityHashMap<Token, Integer> writeCounts = new IdentityHashMap<>();
     /// Scoped origins keyed by the declaration token of the scoped binding. Keying by declaration
     /// rather than by name keeps branch-local and shadowed bindings distinct through joins.
@@ -54,6 +61,7 @@ final class FlowState {
     FlowState copy() {
         final var copy = new FlowState();
         copy.facts.putAll(facts);
+        copy.scalarFacts.addAll(scalarFacts);
         copy.writeCounts.putAll(writeCounts);
         copy.scopedOrigins.putAll(scopedOrigins);
         copy.reachable = reachable;
@@ -63,6 +71,8 @@ final class FlowState {
     void restoreFrom(final FlowState source) {
         facts.clear();
         facts.putAll(source.facts);
+        scalarFacts.clear();
+        scalarFacts.addAll(source.scalarFacts);
         writeCounts.clear();
         writeCounts.putAll(source.writeCounts);
         scopedOrigins.clear();
@@ -115,11 +125,23 @@ final class FlowState {
     /** Removes the root fact and every fact whose path is rooted at {@code bindingName}. */
     void remove(final Token bindingName) {
         facts.keySet().removeIf(path -> path.root().equals(bindingName));
+        final var prefix = new Term.Path(bindingName, List.of(), ScalarType.INT);
+        scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
     }
 
     /** Removes the fact at {@code path} and every fact beneath it. */
     void removePath(final FlowPath path) {
         facts.keySet().removeIf(candidate -> candidate.startsWith(path));
+        final var prefix = new Term.Path(path.root(), path.members(), ScalarType.INT);
+        scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
+    }
+
+    void addScalarFact(final Formula fact) {
+        scalarFacts.add(Formulas.normalize(fact));
+    }
+
+    Set<Formula> scalarFacts() {
+        return Collections.unmodifiableSet(scalarFacts);
     }
 
     int writeCount(final Token bindingName) {
@@ -150,6 +172,8 @@ final class FlowState {
             joined.put(entry.getKey(), new FlowFact(
                     leftFact.mayBeNull() || rightFact.mayBeNull(), alternatives));
         }
+        joined.scalarFacts.addAll(left.scalarFacts);
+        joined.scalarFacts.retainAll(right.scalarFacts);
         final var writtenNames = Collections.newSetFromMap(new IdentityHashMap<Token, Boolean>());
         writtenNames.addAll(left.writeCounts.keySet());
         writtenNames.addAll(right.writeCounts.keySet());
@@ -172,10 +196,14 @@ final class FlowState {
 
     boolean sameAs(final FlowState other) {
         if (reachable != other.reachable || facts.size() != other.facts.size()
+                || scalarFacts.size() != other.scalarFacts.size()
                 || writeCounts.size() != other.writeCounts.size()
                 || scopedOrigins.size() != other.scopedOrigins.size()) return false;
         for (final var entry : facts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.facts.get(entry.getKey()))) return false;
+        }
+        for (final var fact : scalarFacts) {
+            if (!other.scalarFacts.contains(fact)) return false;
         }
         for (final var entry : writeCounts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.writeCounts.get(entry.getKey()))) return false;

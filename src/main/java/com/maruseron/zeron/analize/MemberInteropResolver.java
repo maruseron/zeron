@@ -2102,6 +2102,7 @@ final class MemberInteropResolver {
         } else {
             result = callSiteFactory.returnType();
         }
+        if (factory.canonical()) CheckedConstruction.check(context, call, declaration);
         call.setType(result);
         return result;
     }

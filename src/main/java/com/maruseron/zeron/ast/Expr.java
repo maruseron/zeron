@@ -8,6 +8,7 @@ import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.JavaCallTarget;
 import com.maruseron.zeron.domain.JavaFieldTarget;
 import com.maruseron.zeron.domain.JavaSamTarget;
+import com.maruseron.zeron.domain.NewtypeValidation;
 import com.maruseron.zeron.domain.ResolvedIntrinsicOperation;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
@@ -139,6 +140,7 @@ public sealed interface Expr {
         private String resolvedClassName;
         private boolean sumCaseFactory;
         private boolean internalNewtypeConstructor;
+        private NewtypeValidation newtypeValidation = NewtypeValidation.NONE;
         private String resolvedOwnerName;
         private boolean receiverRequiresCast;
         private JavaCallTarget javaCallTarget;
@@ -215,6 +217,10 @@ public sealed interface Expr {
         public boolean internalNewtypeConstructor() { return internalNewtypeConstructor; }
         public void setInternalNewtypeConstructor(final boolean value) {
             internalNewtypeConstructor = value;
+        }
+        public NewtypeValidation newtypeValidation() { return newtypeValidation; }
+        public void setNewtypeValidation(final NewtypeValidation value) {
+            newtypeValidation = value;
         }
         public String resolvedOwnerName() { return resolvedOwnerName; }
         public void setResolvedOwnerName(String name) { resolvedOwnerName = name; }

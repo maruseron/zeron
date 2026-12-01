@@ -246,12 +246,22 @@ let height = Meters.new(1.75);
 let id = UserId.tryNew("u-42");
 ```
 
-An unguarded newtype exposes `.new(value)`. A guarded newtype exposes `.tryNew(value)`, which
-returns `Option<Newtype>` and constructs a value only when the Boolean validator succeeds. The
-validator sees an immutable local named `value`. A newtype may use any statically known admissible
-representation, including primitives, `String`, type parameters, nominal classes, products, sums,
-and function types. The representation is the runtime value: there is no wrapper object and no
-`.value` accessor.
+An unguarded newtype exposes a total `.new(value)`. A guarded newtype exposes both `.new(value)` and
+`.tryNew(value)`: `new` is checked and raises `zeron.runtime.ValidationException` when a dynamic
+value fails the validator, while `tryNew` returns `Option<Newtype>` with `None` on rejection. The
+validator sees an immutable local named `value` and is evaluated once after the argument is
+evaluated once.
+
+When the compiler can prove the validator, `new` emits no runtime check: a constant argument or a
+comparison fact established by a guard is enough, and a combinatorically false constant or proven
+contradiction is a compile error. Otherwise the call keeps a runtime check, so `new` works for
+ordinary dynamic input. A guarded newtype with a stable validator also carries that predicate as a
+type-intrinsic fact, so a value of the type can discharge a later check without a re-test. A
+compiled library exports the predicate in its API index; if it is absent, use `.tryNew(value)`.
+
+A newtype may use any statically known admissible representation, including primitives, `String`,
+type parameters, nominal classes, products, sums, and function types. The representation is the
+runtime value: there is no wrapper object and no `.value` accessor.
 
 A newtype is a subtype of its representation in read positions. You can compare a `UserId` with a
 `String`, pass it where a `String` is expected, return it as a `String`, and use string operations

@@ -26,8 +26,8 @@ Pick the range that matches the phase that detects the problem.
 | --- | --- | --- |
 | `ZR1001`–`ZR1099` | Scanning | `1001`–`1007` |
 | `ZR1101`–`ZR1199` | Parsing | `1101`–`1116` |
-| `ZR2001`–`ZR2999` | Resolution, typing, flow, effects | `2001`–`2042` |
-| `ZR3001`–`ZR3099` | Compilation and warnings | `3001`, `3010`–`3020` |
+| `ZR2001`–`ZR2999` | Resolution, typing, flow, effects | `2001`–`2044` |
+| `ZR3001`–`ZR3099` | Compilation and warnings | `3001`, `3010`–`3021` |
 | `ZR4001`–`ZR4099` | Project and workspace validation | `4001` |
 
 Use the next free number in the range. Never reuse a retired code and never renumber. Changing a

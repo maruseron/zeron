@@ -4,6 +4,24 @@
 
 ### Compiler and language work
 
+- Implemented the ZEP-0138 scalar predicate and fact IR, and the ZEP-0140 comparison facts built on
+  it. Conditions over `Int`, `Long`, `Boolean`, and `String` stable paths now carry normalized
+  comparison formulas through `and`, `or`, `not`, `if`, and `while`; false paths retain the negated
+  formula, joins intersect the fact sets, and assignment invalidates every fact that mentions the
+  written path or a path beneath it. Array and string lengths are immutable structural terms. A
+  guarded newtype with a stable validator contributes its predicate as a type-intrinsic fact. The
+  indexed API gains schema 19 with a closed, versioned predicate blob on guarded-newtype exports;
+  an unknown encoding version is treated as an absent predicate, and the `validated` marker remains
+  for compatibility.
+- Implemented ZEP-0139 checked construction. A guarded newtype now exposes a public `new` in
+  addition to `tryNew`; the argument and validator are each evaluated once, a constant-true or
+  fact-proven call elides the runtime check, a provably false call is reported as `ZR2043` on a
+  reachable path, and a dynamic failure raises the host-visible
+  `zeron.runtime.ValidationException`, which extends `IllegalArgumentException` and omits the raw
+  value. A validator fault propagates unchanged. `tryNew` keeps its `Option` result, and an imported
+  guarded newtype whose library does not export its predicate rejects `new` with `ZR2044` instead of
+  accepting an unchecked value, and a `tryNew` call that can only produce `None` reports warning
+  `ZR3021`.
 - Split the `ZR2015` fallback code into dedicated diagnostics. Effect declarations and rows now
   report `ZR2029`, numeric literal suffix declarations `ZR2030`, standard-library protocol
   contracts `ZR2031`, incomplete contract implementations `ZR2032`, derived contract witnesses

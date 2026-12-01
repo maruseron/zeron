@@ -9,6 +9,10 @@ import com.maruseron.zeron.ast.ImportDeclaration;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
+import com.maruseron.zeron.verify.PredicateEncoding;
+import com.maruseron.zeron.verify.Predicates;
+import com.maruseron.zeron.verify.ScalarType;
+import com.maruseron.zeron.verify.Term;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -262,7 +266,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 case NewtypeExport newtype -> {
                     final Expr validator = newtype.validated()
-                            ? new Expr.Literal(Boolean.TRUE, TypeDescriptor.ofBoolean()) : null;
+                            ? new Expr.Literal(new ImportedPredicate(
+                                    newtype.predicateEncoding() == null
+                                            ? "" : newtype.predicateEncoding()),
+                                    TypeDescriptor.ofString())
+                            : null;
                     statements.add(new Stmt.NewtypeDecl(token(newtype.qualifiedName()),
                             newtype.typeParameters(), newtype.underlyingType(), validator, true,
                             List.of()));
@@ -833,17 +841,23 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     public record NewtypeExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                                TypeDescriptor underlyingType,
-                                boolean validated) implements ExportedDeclaration {
+                                TypeDescriptor underlyingType, boolean validated,
+                                String predicateEncoding) implements ExportedDeclaration {
         public NewtypeExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(underlyingType);
             typeParameters = List.copyOf(typeParameters);
+            if (predicateEncoding != null && predicateEncoding.isBlank()) predicateEncoding = null;
+        }
+
+        public NewtypeExport(final String qualifiedName, final List<TypeParameterDescriptor> typeParameters,
+                             final TypeDescriptor underlyingType, final boolean validated) {
+            this(qualifiedName, typeParameters, underlyingType, validated, null);
         }
 
         public NewtypeExport(final String qualifiedName, final TypeDescriptor underlyingType,
                              final boolean validated) {
-            this(qualifiedName, List.of(), underlyingType, validated);
+            this(qualifiedName, List.of(), underlyingType, validated, null);
         }
     }
 
@@ -1349,7 +1363,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     case Stmt.NewtypeDecl newtype when newtype.isPublic() -> {
                             exports.add(new NewtypeExport(qualify(unit.packageName(), newtype.name().lexeme()),
                                         newtype.typeParameters(), newtype.underlyingType(),
-                                        newtype.validator() != null));
+                                        newtype.validator() != null,
+                                        encodePredicate(newtype)));
                             addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), newtype.name(),
                                     newtype.typeParameters(), newtype.derivedContracts(),
                                     List.of(newtype.underlyingType()));
@@ -1843,6 +1858,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 writeTypeParameters(output, newtype.typeParameters(), context);
                 writeType(output, newtype.underlyingType(), context);
                 output.writeBoolean(newtype.validated());
+                output.writeUTF(newtype.predicateEncoding() == null
+                        ? "" : newtype.predicateEncoding());
             }
             case ExternalClassExport externalClass -> {
                 output.writeByte(10);
@@ -2156,8 +2173,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var context = new ReadContext();
                 final var typeParameters = READ_VERSION.get() >= 15
                         ? readTypeParameters(input, context) : List.<TypeParameterDescriptor>of();
-                yield new NewtypeExport(name, typeParameters, readType(input, context),
-                        input.readBoolean());
+                final var underlying = readType(input, context);
+                final var validated = input.readBoolean();
+                final var predicate = READ_VERSION.get() >= 19 ? input.readUTF() : "";
+                yield new NewtypeExport(name, typeParameters, underlying, validated,
+                        predicate.isEmpty() ? null : predicate);
             }
             case 10 -> {
                 final var name = input.readUTF();
@@ -2709,6 +2729,29 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
     private static Token token(final String name) {
         return token(name, -1);
+    }
+
+    /**
+     * Encodes a stable validator over {@code value}. The value is exported positionally as {@code p0};
+     * a predicate outside encoding version 1 is omitted and consumers lose only the static fact.
+     */
+    private static String encodePredicate(final Stmt.NewtypeDecl newtype) {
+        if (newtype.validator() == null) return null;
+        final var carrier = scalarType(newtype.underlyingType());
+        if (carrier == null) return null;
+        final var valueToken = new Token(TokenType.IDENTIFIER, "value", null,
+                newtype.name().span());
+        final var value = new Term.Path(valueToken, List.of(), carrier);
+        final var formula = Predicates.fromValidator(newtype.validator(), value, carrier);
+        return formula == null ? null : PredicateEncoding.encode(formula, value);
+    }
+
+    private static ScalarType scalarType(final TypeDescriptor type) {
+        if (type instanceof IntDescriptor) return ScalarType.INT;
+        if (type instanceof LongDescriptor) return ScalarType.LONG;
+        if (type instanceof BooleanDescriptor) return ScalarType.BOOLEAN;
+        if (type instanceof StringDescriptor) return ScalarType.STRING;
+        return null;
     }
 
     private static Token token(final String name, final int line) {

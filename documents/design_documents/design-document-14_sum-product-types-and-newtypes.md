@@ -331,16 +331,32 @@ sees that function as `this`, and an explicit `run()` operation invokes it. A pa
 newtype inside such a body is likewise represented by its carrier, so a higher-order operation can
 accept `A -> IO<B>` and treat the returned value as its function carrier.
 
-The first declaration exposes `Meters.new(value)`; the second exposes only
-`UserId.tryNew(value): Option<UserId>`. The validator introduces an immutable local named `value`
-of the underlying type. It must resolve to `Boolean`, is evaluated once after evaluating the
-argument once, and `false` produces `Option.None`; `true` produces `Option.Some` containing the new
-value. A validator has no declared raised effects. Zeron does not promise general purity or
+The first declaration exposes the total `Meters.new(value)`; the second exposes the checked
+`UserId.new(value)` and the option-producing `UserId.tryNew(value): Option<UserId>`. The validator
+introduces an immutable local named `value` of the underlying type. It must resolve to `Boolean`
+and is evaluated once after evaluating the argument once. `new` returns the value when the
+validator accepts it and raises the host-visible `zeron.runtime.ValidationException` when it
+rejects a dynamic argument; `tryNew` returns `Option.None` instead. Both propagate a validator
+fault unchanged, and neither introduces a temporary `Option` for `new`.
+
+A ground argument and a constant-foldable validator are evaluated at compile time. A false result
+is a compile error on a reachable path, and a true result elides the runtime check. A stable
+validator is also checked against comparison facts and the argument's own type-intrinsic
+newtype facts; a proven result elides or rejects the call the same way. Everything else keeps the
+runtime check, so `new` is available for ordinary dynamic input. Unreachable calls are not
+diagnosed. A validator has no declared raised effects. Zeron does not promise general purity or
 determinism for validator expressions; invariant validity is established at construction time, and
 the built-in representation restriction ensures that the wrapped value cannot later mutate.
 
-Validated newtypes have no source-accessible unchecked constructor. Unvalidated newtypes use the
-ordinary `.new(value)` constructor. There is no `.value` accessor: the representation is the value.
+A guarded newtype whose validator is expressible in the scalar fact IR exports that predicate as a
+closed, versioned blob in the library index. A consumer decodes it to enforce a cross-library
+`new` check and to derive the type-intrinsic invariant. A library that omits the predicate (or
+exports an unknown encoding version) keeps its nominal type and `tryNew` construction; a direct
+`new` call is rejected with a diagnostic instead of being accepted without a check.
+
+Guarded newtypes have no source-accessible unchecked constructor: `new` always enforces the
+validator, statically or at runtime. Unvalidated newtypes use the ordinary total `.new(value)`
+constructor. There is no `.value` accessor: the representation is the value.
 A newtype-owned extension, witness, or namespace body is a representation context, so `this` and
 newtype-typed parameters have the carrier type directly.
 

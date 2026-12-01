@@ -188,7 +188,13 @@ The index schema is independent of its JAR packaging. It includes extension expo
 extension-property markers, effect markers, raised-effect signatures, witness and pattern metadata,
 applied contract requirements, ordered nominal product components, newtype representation and
 validation markers, external-facade checked-exception mappings, and class-owned numeric literal
-suffix declarations with their factory mappings alongside callable and value exports.
+suffix declarations with their factory mappings alongside callable and value exports. Schema 19
+adds an optional length-prefixed predicate encoding to guarded-newtype exports: the normalized
+formula over positional parameter `p0`, literals, and `Carrier`/`Length` observations, with its own
+encoding version. An empty blob or an unknown encoding version means the predicate is absent, and
+the consumer keeps the nominal type and runtime construction while losing the type-intrinsic fact.
+A direct cross-library `new` call is rejected in that case rather than accepted without a check.
+The `validated` marker remains for compatibility.
 
 `ZeronLibraryIndexDump` accepts an index file, a class directory, or a Zeron library JAR. It renders
 each documentation export beneath the declaration it documents, including class, contract, sum, and

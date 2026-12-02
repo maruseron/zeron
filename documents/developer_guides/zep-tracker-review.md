@@ -15,8 +15,8 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 198 ZEPs: 135 shipped, 54 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 132 implemented, 38 draft, 11 accepted, 9 superseded, 5 rejected, and 3
+The tracker records 201 ZEPs: 135 shipped, 57 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 132 implemented, 41 draft, 11 accepted, 9 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -39,8 +39,9 @@ continuation tooling. ZEP-0175 records test reporting as an `Implemented` / `Shi
 infrastructure. ZEP-0194 records the stateful, introspective REPL as an `Accepted` / `Unscheduled`
 design backing parts 1–5 of the interactive REPL workstream. ZEP-0149 is the single Java interop
 part, recorded as an inventory that is expected to split into independently shippable slices.
-ZEP-0095, ZEP-0096, and ZEP-0180–ZEP-0183 are the bytecode-quality parts; ZEP-0138–ZEP-0144,
-ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163, ZEP-0168, ZEP-0186, and
+ZEP-0095, ZEP-0096, ZEP-0180–ZEP-0183, ZEP-0187, and ZEP-0198–ZEP-0200 are the bytecode-quality
+parts; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
+ZEP-0168, ZEP-0186, and
 ZEP-0170 are the language-ergonomics parts, and ZEP-0167 and ZEP-0085 are rejected; ZEP-0044,
 ZEP-0045, ZEP-0046, ZEP-0074, and ZEP-0075 are the numeric-surface parts. ZEP-0099 remains a
 standalone unscheduled proposal until a concrete derivation companion is recorded. ZEP-0176 defines
@@ -265,8 +266,8 @@ behind the A provider/launcher gate; the portable transform remains a separate u
 in ZEP-0172 and was not a fallback selection. Source-level debug metadata and IDE stepping remained
 ZEP-0173's scope, not a continuation release gate. The library rows (ZEP-0066, ZEP-0067, and
 ZEP-0152–ZEP-0157) were additive surface. ZEP-0121 remained `Deferred`. Bytecode-quality rows stayed
-out of this bundle: ZEP-0095 is a compiler-wide emission program and ZEP-0096 is ABI-changing
-primitive specialization, so both belong in a later cycle.
+out of this bundle: the bytecode-quality workstream is a compiler-wide emission program and
+ZEP-0096 is ABI-changing primitive specialization, so both belong in a later cycle.
 
 ## `0.10.0` release scope
 
@@ -597,7 +598,7 @@ These decisions shape the current plan. Details live in each ZEP.
   planned under this row.
 - ZEP-0121 is `Deferred` / `Deferred`: the proposal has no approved design, and the release row is
   intentionally excluded rather than merely unscheduled.
-- Do not reuse a ZEP number. The next available number is `0198`.
+- Do not reuse a ZEP number. The next available number is `0201`.
 - Routine fixes and contained changes do not need a ZEP.
 - `pom.xml` records `0.10.0`, and `CHANGELOG.md` has the dated `0.10.0` entry. The next version is
   chosen when a release is prepared from `Ready` parts; there is no standing future-version cycle.

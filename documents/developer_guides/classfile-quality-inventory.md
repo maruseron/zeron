@@ -173,7 +173,8 @@ Java `void` methods without adapters.
 singleton only where the type survives erasure (generic arguments, `Array<Unit>`, nullable
 `Unit?`, reflective positions). Method descriptors and function-shape identities must distinguish
 "returns nothing" from "returns `Object`"; adapter generation needs a Unit/void bridge at
-boundaries. Track as a representation ZEP with a compatibility plan for compiled libraries.
+boundaries. Tracked as [ZEP-0198](../zeps/ZEP-0198.md) with a compatibility plan for compiled
+libraries.
 
 **Alternative short step:** keep the singleton but emit `void`-returning methods for
 `Unit`-returning declarations and suppress `pop` at call sites. This removes most instructions
@@ -345,6 +346,8 @@ Several effects compound:
 - Shorten shape names: a 16-hex prefix is sufficient for practical collision resistance, or use a
   stable numeric id with a manifest. This reduces constant-pool and directory overhead and makes
   stack traces readable.
+
+These items are recorded as [ZEP-0199](../zeps/ZEP-0199.md).
 
 ## F. Unused standard-library and runtime code in every output
 
@@ -637,20 +640,20 @@ generic entry points also emit throwing stubs (J.7).
 | Shipped | Add output cleanup/staging | Reproducible builds, no stale classes | Small |
 | Shipped | Make the bundled compiled stdlib the default and auto-discover its JAR from `zeron.home` | 320 → 29 classes and 382 → 55 KB per program (before sharing) | Small-medium |
 | Shipped | Emit runtime support on demand; gate HTTP/Rational/BigInteger plus other unused support | Removes the ~22 KB dead HTTP stack and other unreferenced support from each program | Small-medium |
-| P1 | Inline statically known contract evidence and skip `Object` boxing | Removes `Integer.valueOf`/`MethodHandle.invoke` from concrete generic calls | Small-medium |
+| P1 | Inline statically known contract evidence and skip `Object` boxing (ZEP-0200) | Removes `Integer.valueOf`/`MethodHandle.invoke` from concrete generic calls | Small-medium |
 | P1 | Fuse `for` comprehensions instead of lowering to `Stream` chains | Removes stage objects, adapters, and double boxing per element | Medium-high |
 | P1 | Replace `Step` with `hasNext`/`next` or a fused iterator | One allocation per element | Medium; **needs ZEP** |
-| P1 | Move lambdas to their owning unit; remove cross-package bridges | Smaller entry holder, no synthetic public accessors | Medium |
-| P1 | Direct equality/hash codegen for known component types | Removes `MethodHandle.invoke` from hot paths | Small-medium |
+| P1 | Move lambdas to their owning unit; remove cross-package bridges (ZEP-0199) | Smaller entry holder, no synthetic public accessors | Medium |
+| P1 | Direct equality/hash codegen for known component types (ZEP-0095) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
 | P2 | Primitive-specialized arrays (`int[]`, `long[]`, …) | Removes per-element boxing/casts | High; **needs ZEP** |
 | P2 | Monomorphize generic functions for primitive type arguments | Removes argument/result boxing and shrinks evidence signatures | High; **needs ZEP** |
 | P2 | Primitive-specialized `ArrayList<Int>`/`HashMap<Int, V>` backing storage | Removes per-element/key boxing | High; **needs ZEP** |
-| P2 | Zero-cost newtype erasure | One allocation/call per use | High; **needs ZEP** |
-| P2 | `Unit` as `void` at boundaries | Removes pervasive `getstatic`/`areturn`/`pop` | Medium-high; **needs ZEP** |
-| P2 | Demand-driven Object shapes; canonical/shared adapters | Fewer shape classes, fewer adapters | Medium |
-| P2 | Shorten shape names | Smaller constant pools, readable traces | Small |
-| P2 | Top-level init cleanup (`static final`, lazy holder, no no-op call) | Fewer instructions per global read; less startup work | Small-medium |
-| P3 | Flatten string concat; remove redundant bounds checks/casts | Local instruction reduction | Small |
+| Shipped | Zero-cost newtype erasure (ZEP-0070, ZEP-0129) | One allocation/call per use | High |
+| P2 | `Unit` as `void` at boundaries (ZEP-0198) | Removes pervasive `getstatic`/`areturn`/`pop` | Medium-high |
+| P2 | Demand-driven Object shapes; canonical/shared adapters (ZEP-0199) | Fewer shape classes, fewer adapters | Medium |
+| P2 | Shorten shape names (ZEP-0199) | Smaller constant pools, readable traces | Small |
+| P2 | Top-level init cleanup (`static final`, lazy holder, no no-op call) (ZEP-0095) | Fewer instructions per global read; less startup work | Small-medium |
+| P3 | Flatten string concat; remove redundant bounds checks/casts (ZEP-0095) | Local instruction reduction | Small |
 | P3 | Typed pattern extraction; `using` locals; property-assignment peepholes | Local allocation/instruction reduction | Small-medium |
 
 ## Suggested measurement and regression harness

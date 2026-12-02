@@ -117,7 +117,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0092](./ZEP-0092.md) | Generated Serialization Operations | Implemented | Shipped | 0.6.0 |
 | [ZEP-0093](./ZEP-0093.md) | Unified Property Identity and a Typed Code-Model API | Implemented | Shipped | 0.6.0 |
 | [ZEP-0094](./ZEP-0094.md) | Collection Contracts | Implemented | Shipped | 0.6.0 |
-| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality and Evidence Inlining | Draft | Unscheduled | — |
+| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Draft | Unscheduled | — |
 | [ZEP-0096](./ZEP-0096.md) | Primitive Specialization for Generic Code | Draft | Unscheduled | — |
 | [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Implemented | Shipped | 0.10.0 |
 | [ZEP-0098](./ZEP-0098.md) | Annotation Targets for Native Products, Sums, and Newtypes | Implemented | Shipped | 0.8.0 |
@@ -220,6 +220,9 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Draft | Unscheduled | — |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Draft | Unscheduled | — |
 | [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
+| [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Draft | Unscheduled | — |
+| [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Draft | Unscheduled | — |
+| [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
 
 ## Release history
 
@@ -480,9 +483,9 @@ without changing effect handling:
   bundle.
 
 The library rows are additive and independent of the effect work. They are preferred over
-bytecode-quality rows here because ZEP-0095 is a compiler-wide emission program and ZEP-0096 is
-ABI-changing primitive specialization; both would widen the release's internal surface at the same
-time as the response-typing and continuation work.
+bytecode-quality rows here because the bytecode-quality workstream is a compiler-wide emission
+program and ZEP-0096 is ABI-changing primitive specialization; both would widen the release's
+internal surface at the same time as the response-typing and continuation work.
 
 The `0.9.0` acceptance queue is closed; all nineteen rows are `Shipped` / `0.9.0`. ZEP-0107 is
 `Accepted` but stays `Unscheduled`: its

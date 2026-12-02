@@ -29,7 +29,10 @@ dependencies satisfied before a part can be selected for release.
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess execution agent and interruption/reset behavior. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1–3 | Implement introspection, completion, and typed value rendering. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1–4 | Complete documentation and transcript validation for the full REPL. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Narrow or split the draft to its first stage—local peepholes, top-level initialization cleanup, and direct derived equality/hashing—then establish a fresh measured baseline and acceptance thresholds. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Establish the shared corpus and measured baseline, then accept the bounded non-ABI stage: top-level initialization, local peepholes, and direct derived equality/hashing. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Accept the eligibility and fallback rules; measure match size, linkage/startup cost, and throughput against the corpus. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Resolve the `Unit`/`void` compiled-library and API-index compatibility rule; coordinate shape and adapter handling with part 9. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Accept the shape ABI and separate-compilation contract; measure class count, bytes, bridges, and adapter reuse. | — |
 
 ## Selected scope
 
@@ -41,8 +44,10 @@ readiness, dependencies, and the stabilization goal.
 - Numeric surface work.
 - Model metadata work.
 - Push producers.
-- Primitive specialization and later bytecode-quality proposals; the initial slice should not pull
-  in ZEP-0096 or ZEP-0180–0183/0187.
+- Bytecode-quality part 2 (ZEP-0096), parts 3–5 (ZEP-0180–0182), part 7 (ZEP-0187), and part 10
+  (ZEP-0200) are not nominated. Primitive specialization and the witness/bootstrap tracks are
+  larger representation changes; ZEP-0187 remains exploratory, and ZEP-0200 depends on the
+  witness-interface and specialization paths.
 - Static-verification proposals beyond ZEP-0195 and ZEP-0196 unless the scope is deliberately
   revisited.
 
@@ -62,9 +67,13 @@ readiness, dependencies, and the stabilization goal.
 - The entire REPL is a five-part, sequential workstream. Completing it alongside the soundness work
   and bytecode quality may make this broader than a stabilization-heavy release. Reassess at scope
   freeze rather than treating this candidate slate as a commitment.
-- ZEP-0095 currently covers five implementation stages, including ABI-sensitive boundaries. This
-  plan intends only an initial, measured, ABI-preserving slice. Narrow or split its workstream
-  scope before selecting it; do not treat the whole draft as the initial slice.
+- ZEP-0095 now covers the non-ABI quality baseline and local cleanup. ZEP-0198–ZEP-0200 own the
+  `Unit`, shape/adapter, and direct-evidence work split from the original proposal. Parts 8 and 9
+  are candidates together because their shape and adapter rules interact; settle their compiled
+  library and API-index compatibility before selection. Part 10 remains out because its witness
+  and specialization prerequisites would broaden the release. Parts 8 and 9 remain candidates,
+  not commitments; reconsider them against the release's versioning and stabilization budget at
+  scope freeze.
 - Do not nominate numeric surface, model metadata, or push producers for this release.
 
 ## Release engineering

@@ -140,8 +140,8 @@ does not assign `0.10.0` to any part; the ZEP tracker rows remain `Unscheduled` 
 ## Publishing checklist
 
 - [x] Selected parts are `Ready` and dependencies are satisfied.
-- [ ] Release notes and migration guidance are complete.
-- [ ] Project, API-index, and standard-library versions are checked.
+- [x] Release notes and migration guidance are complete.
+- [x] Project, API-index, and standard-library versions are checked.
 - [x] `scripts/release.ps1` completes and produces the expected archives.
 - [ ] Workstream parts are marked `Shipped`.
 - [ ] The release-ledger row and ZEP tracker rows match the published version.

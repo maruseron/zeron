@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md) |
+| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md), [ZEP-0195](../../zeps/ZEP-0195.md), [ZEP-0196](../../zeps/ZEP-0196.md) |
 
 ## Mission
 
@@ -23,16 +23,21 @@ than adding independent ad-hoc checks.
 | 5 | [ZEP-0142](../../zeps/ZEP-0142.md) | Interval and difference-bound facts over stable terms | 1, 3 | Draft | — |
 | 6 | [ZEP-0143](../../zeps/ZEP-0143.md) | `IntRange` bounds, half-open ranges, and loop facts | 5 | Draft | — |
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Draft | — |
+| 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Draft | — |
+| 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Draft | — |
 
 ## Sequencing
 
 Parts 1–3 are implemented: the scalar fact IR, checked construction, and comparison with
 type-intrinsic flow facts. Part 4 and part 5 consume the fact IR and comparison facts; part 6
 supplies range-loop facts; part 7 is the capstone and should not become `Ready` until the fact
-stores, predicate metadata, interval proofs, and range facts are stable.
+stores, predicate metadata, interval proofs, and range facts are stable. Part 8 closes the
+call-invalidation gap in part 3 and must define conservative behavior for aliases and unknown call
+effects without treating `&T` as exclusive ownership. Part 9 supplies the derived deep-immutability
+predicate that part 8 needs to grant a type-intrinsic exemption soundly.
 
 The parts are dependency-ordered and can ship incrementally. No part is assigned to a release, and
-recording the workstream does not imply that all seven parts ship together.
+recording the workstream does not imply that all parts ship together.
 
 ## Boundaries
 
@@ -44,8 +49,11 @@ recording the workstream does not imply that all seven parts ship together.
 
 ## Current focus
 
-Parts 1–3 are ready for release selection. The remaining parts 4–7 stay `Draft` until their
-designs are accepted; predicate functions ([ZEP-0141](../../zeps/ZEP-0141.md)) come next, followed
-by interval facts ([ZEP-0142](../../zeps/ZEP-0142.md)), range-loop facts
-([ZEP-0143](../../zeps/ZEP-0143.md)), and parameter refinements
-([ZEP-0144](../../zeps/ZEP-0144.md)).
+Parts 1–3 are ready for release selection. Parts 4–9 stay `Draft` until their designs are accepted;
+predicate functions ([ZEP-0141](../../zeps/ZEP-0141.md)) and interval facts
+([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts
+([ZEP-0143](../../zeps/ZEP-0143.md)) and parameter refinements
+([ZEP-0144](../../zeps/ZEP-0144.md)) build on those foundations, sound call invalidation
+([ZEP-0195](../../zeps/ZEP-0195.md)) protects existing proofs across mutation, and derived deep
+immutability ([ZEP-0196](../../zeps/ZEP-0196.md)) supplies the eligibility evidence that
+invalidation relies on.

@@ -217,6 +217,9 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0192](./ZEP-0192.md) | Multi-Slot Higher-Kinded Contract Parameters | Draft | Unscheduled | — |
 | [ZEP-0193](./ZEP-0193.md) | Contextual Diagnostic Repair Suggestions | Draft | Unscheduled | — |
 | [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Draft | Unscheduled | — |
+| [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Draft | Unscheduled | — |
+| [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Draft | Unscheduled | — |
+| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
 
 ## Release history
 

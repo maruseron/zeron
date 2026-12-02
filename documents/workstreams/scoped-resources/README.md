@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md) |
 
 ## Mission
 
@@ -21,6 +21,7 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Implemented | — |
 | 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Partially implemented | — |
 | 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Generic admissibility for scoped values beyond the first slice | 2, 3, 5 | Draft | — |
+| 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | Scoped follow-up for one-shot `Stream` and `Iterator` lifetimes | 6 | Draft | — |
 
 ## Sequencing
 
@@ -38,6 +39,12 @@ with the shipped concurrency and resumption semantics.
 Part 6 records the deliberate rejection of scoped type arguments and container scoping in the first
 slice. It is a later design and is not required for parts 1–5. Promoting scopedness from an
 attribute to a type-level qualifier is the prerequisite for that work.
+
+Part 7 is the scoped half of the one-shot `Stream` redesign in
+[ZEP-0197](../../zeps/ZEP-0197.md). It cannot begin until part 6 admits generic scoped receivers and
+`admits scoped`; ZEP-0197's one-shot and terminal-closing semantics land independently, so this part
+only adds scoped `Stream.close`, cursor results, and terminal-call sealing after generic scoping
+exists.
 
 ## Out of scope
 

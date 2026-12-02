@@ -1878,7 +1878,7 @@ final class ExpressionFlowResolver {
                                 + "' is mapped twice in this model."));
             }
             resolvedMappings.add(new Expr.ModelLiteral.ResolvedMapping(reference.identity(),
-                    String.valueOf(mapping.externalName().literal())));
+                    String.valueOf(mapping.externalName().literal()), mapping.annotations()));
             final var identity = new Expr.PropertyIdReference(reference.declaringTypeName(),
                     mapping.property(), new ReferenceDescriptor(
                             TypeDescriptor.ofName("zeron.lang.PropertyId")));

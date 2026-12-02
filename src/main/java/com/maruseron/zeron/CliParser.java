@@ -133,6 +133,8 @@ final class CliParser {
         String testFilter = null;
         var listTests = false;
         var failFast = false;
+        var jsonDiagnostics = false;
+        String reportPath = null;
         for (var index = 1; index < args.length; index++) {
             final var argument = args[index];
             if (argument.equals("--debug") || argument.equals("-d")) {
@@ -173,6 +175,26 @@ final class CliParser {
                     return invalid("The --no-warnings option may only be specified once.");
                 }
                 noWarnings = true;
+            } else if (argument.equals("--report")) {
+                if (!testCommand) return invalid("--report is only valid for 'zeron test'.");
+                if (reportPath != null) {
+                    return invalid("The --report option may only be specified once.");
+                }
+                if (++index >= args.length) {
+                    return invalid("--report requires a file path or '-'.");
+                }
+                reportPath = args[index];
+            } else if (argument.equals("--diagnostics")) {
+                if (++index >= args.length) {
+                    return invalid("--diagnostics requires a format; only 'json' is supported.");
+                }
+                if (!args[index].equals("json")) {
+                    return invalid("--diagnostics must be 'json'.");
+                }
+                if (jsonDiagnostics) {
+                    return invalid("The --diagnostics option may only be specified once.");
+                }
+                jsonDiagnostics = true;
             } else if (argument.equals("--manifest")) {
                 if (++index >= args.length) {
                     return invalid(args[0] + " --manifest requires a TOML file.");
@@ -185,6 +207,9 @@ final class CliParser {
             } else {
                 targetName = argument;
             }
+        }
+        if (reportPath != null && listTests) {
+            return invalid("--report cannot be combined with --list.");
         }
         final var manifestError = readableFileError(manifest, "Project manifest");
         if (manifestError.isPresent()) return invalid(manifestError.get());
@@ -215,7 +240,8 @@ final class CliParser {
         if (projectPathError.isPresent()) return invalid(projectPathError.get());
         return parsed(new ProjectCommand(launch, testCommand, manifest, debug,
                 Optional.ofNullable(targetName), project, target, denyWarnings, noWarnings,
-                Optional.ofNullable(testFilter), listTests, failFast));
+                Optional.ofNullable(testFilter), listTests, failFast, jsonDiagnostics,
+                Optional.ofNullable(reportPath)));
     }
 
     private static ParseResult parseLspCommand(final String[] args) {
@@ -247,6 +273,9 @@ final class CliParser {
         final var project = (ProjectCommand) ((Parsed) result).invocation();
         if (project.targetName().isPresent()) {
             return invalid("lsp does not accept a target name: " + project.targetName().get());
+        }
+        if (project.jsonDiagnostics()) {
+            return invalid("lsp does not accept --diagnostics.");
         }
         return parsed(new LspCommand(Optional.of(project.manifest())));
     }
@@ -597,11 +626,13 @@ final class CliParser {
                           Optional<String> targetName,
                           ProjectManifest project, ProjectManifest.ProjectTarget target,
                           Boolean denyWarningsOverride, boolean noWarnings,
-                          Optional<String> testFilter, boolean listTests, boolean failFast)
+                          Optional<String> testFilter, boolean listTests, boolean failFast,
+                          boolean jsonDiagnostics, Optional<String> reportPath)
             implements Invocation {
         ProjectCommand {
             targetName = targetName == null ? Optional.empty() : targetName;
             testFilter = testFilter == null ? Optional.empty() : testFilter;
+            reportPath = reportPath == null ? Optional.empty() : reportPath;
         }
 
         public boolean denyWarnings() {

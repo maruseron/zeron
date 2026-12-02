@@ -457,10 +457,25 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     /// One property mapping of a model, keyed by the property's stable identity text.
-    public record ModelFieldExport(String propertyId, String externalName) {
+    public record ModelFieldExport(String propertyId, String externalName,
+                                   List<ModelFieldAnnotationExport> annotations) {
         public ModelFieldExport {
             Objects.requireNonNull(propertyId);
             Objects.requireNonNull(externalName);
+            annotations = annotations == null ? List.of() : List.copyOf(annotations);
+        }
+
+        public ModelFieldExport(final String propertyId, final String externalName) {
+            this(propertyId, externalName, List.of());
+        }
+    }
+
+    /// One annotation written on a model's field-mapping clause.
+    public record ModelFieldAnnotationExport(String annotationQualifiedName,
+                                             List<AnnotationArgumentExport> arguments) {
+        public ModelFieldAnnotationExport {
+            Objects.requireNonNull(annotationQualifiedName);
+            arguments = List.copyOf(arguments);
         }
     }
 
@@ -1524,7 +1539,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 new ContractUseExport(model.contract.name().lexeme(), model.contract.typeArguments()),
                 model.resolvedMappings().stream()
                         .map(mapping -> new ModelFieldExport(mapping.propertyId(),
-                                mapping.externalName()))
+                                mapping.externalName(), mapping.annotations().stream()
+                                        .filter(application -> application.resolvedName() != null)
+                                        .map(application -> new ModelFieldAnnotationExport(
+                                                application.resolvedName(),
+                                                application.resolvedArguments().stream()
+                                                        .map(argument -> new AnnotationArgumentExport(
+                                                                argument.name(), argument.value()))
+                                                        .toList()))
+                                        .toList()))
                         .toList(),
                 assignments);
     }
@@ -1734,6 +1757,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 for (final var field : model.fields()) {
                     output.writeUTF(field.propertyId());
                     output.writeUTF(field.externalName());
+                    output.writeInt(field.annotations().size());
+                    for (final var annotation : field.annotations()) {
+                        output.writeUTF(annotation.annotationQualifiedName());
+                        output.writeInt(annotation.arguments().size());
+                        for (final var argument : annotation.arguments()) {
+                            output.writeUTF(argument.name());
+                            writeAnnotationConstant(output, argument.value());
+                        }
+                    }
                 }
                 output.writeInt(model.assignments().size());
                 for (final var assignment : model.assignments()) {
@@ -2034,7 +2066,21 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var targetType = readType(input, context);
                 final var fields = new ArrayList<ModelFieldExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
-                    fields.add(new ModelFieldExport(input.readUTF(), input.readUTF()));
+                    final var propertyId = input.readUTF();
+                    final var externalName = input.readUTF();
+                    final var annotations = new ArrayList<ModelFieldAnnotationExport>();
+                    if (version >= 20) {
+                        for (int a = 0, annotationCount = readCount(input); a < annotationCount; a++) {
+                            final var annotationName = input.readUTF();
+                            final var arguments = new ArrayList<AnnotationArgumentExport>();
+                            for (int g = 0, argumentCount = readCount(input); g < argumentCount; g++) {
+                                arguments.add(new AnnotationArgumentExport(input.readUTF(),
+                                        readAnnotationConstant(input)));
+                            }
+                            annotations.add(new ModelFieldAnnotationExport(annotationName, arguments));
+                        }
+                    }
+                    fields.add(new ModelFieldExport(propertyId, externalName, annotations));
                 }
                 final var assignments = new ArrayList<ModelAssignmentExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {

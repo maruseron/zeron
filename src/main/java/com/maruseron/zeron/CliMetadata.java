@@ -62,18 +62,20 @@ final class CliMetadata {
                     + "to overwrite either file."),
             new Command("build", "zeron build [<target>] [options]",
                     "Compile the selected project target without launching it.",
-                    List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings"),
+                    List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
+                            "--diagnostics"),
                     "With no target name, selects [project].default-target, or the implicit project target "
                     + "described by [project].entry and [project].output."),
             new Command("run", "zeron run [<target>] [options]",
                     "Compile and launch the selected project target.",
-                    List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings"),
+                    List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
+                            "--diagnostics"),
                     "Uses the same target resolution and warning policy as 'zeron build', then launches the "
                     + "generated main class from that target's output directory."),
             new Command("test", "zeron test [<target>] [options]",
                     "Build and run the selected test target's generated runner.",
                     List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
-                            "--filter", "--list", "--fail-fast"),
+                            "--filter", "--list", "--fail-fast", "--diagnostics", "--report"),
                     "Selects a target with kind = \"test\", or synthesizes an implicit test target when "
                     + "none exists. The generated runner reports each test and exits with its status. "
                     + "Tests marked @CompileFailure run through the host compiler after the runner."),
@@ -149,6 +151,15 @@ final class CliMetadata {
             new Option("--list", "", "", Set.of("test"),
                     "Print the discovered tests without running them.",
                     "Marks ignored tests and compile-failure tests, then prints the discovered total."),
+            new Option("--report", "", "path|-", Set.of("test"),
+                    "Write the versioned JSON test report to a file, or to standard output with '-'.",
+                    "With '-', human progress lines move to standard error so standard output carries "
+                    + "only the report. The report replaces an existing file atomically."),
+            new Option("--diagnostics", "", "json", Set.of("build", "run", "test"),
+                    "Emit compiler diagnostics as a versioned JSON document on standard error.",
+                    "Suppresses human-formatted diagnostics and keeps exit status unchanged. Only 'json' "
+                    + "is accepted in this version; the document is emitted on every normal completion, "
+                    + "including with an empty diagnostics array."),
             new Option("--fail-fast", "", "", Set.of("test"),
                     "Stop after the first failing test.",
                     "Remaining ordinary tests are skipped, and a runner failure also skips the "

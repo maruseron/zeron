@@ -1169,13 +1169,25 @@ public sealed interface Expr {
         }
 
         /// Maps a property of the target type to its name in the external representation.
-        public record Mapping(Token property, Token externalName) {}
+        /// Clause annotations are metadata; they do not change the mapping.
+        public record Mapping(Token property, Token externalName,
+                              List<Stmt.AnnotationApplication> annotations) {
+            public Mapping {
+                annotations = List.copyOf(annotations);
+            }
+        }
 
         /// Assigns a constant to a property of the model's parent contract.
         public record Assignment(Token property, Expr value) {}
 
-        /// A mapping after resolution: the property's stable identity and its external name.
-        public record ResolvedMapping(String propertyId, String externalName) {}
+        /// A mapping after resolution: the property's stable identity, its external name, and
+        /// the annotations written on the clause.
+        public record ResolvedMapping(String propertyId, String externalName,
+                                      List<Stmt.AnnotationApplication> annotations) {
+            public ResolvedMapping {
+                annotations = List.copyOf(annotations);
+            }
+        }
 
         public TypeDescriptor targetType() { return targetType; }
         public void setTargetType(final TypeDescriptor value) { targetType = value; }

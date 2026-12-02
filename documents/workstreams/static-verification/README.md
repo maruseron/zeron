@@ -36,8 +36,10 @@ call-invalidation gap in part 3 and must define conservative behavior for aliase
 effects without treating `&T` as exclusive ownership. Part 9 supplies the derived deep-immutability
 predicate that part 8 needs to grant a type-intrinsic exemption soundly.
 
-The parts are dependency-ordered and can ship incrementally. No part is assigned to a release, and
-recording the workstream does not imply that all parts ship together.
+The parts are dependency-ordered and can ship incrementally. Parts 1–3 were selected for the 0.10.0
+release at the scope freeze on 2026-12-02; parts 4–9 remain `Draft` and are not in this release.
+Selection does not assign a version, and recording the workstream does not imply that all parts ship
+together.
 
 ## Boundaries
 
@@ -49,7 +51,7 @@ recording the workstream does not imply that all parts ship together.
 
 ## Current focus
 
-Parts 1–3 are ready for release selection. Parts 4–9 stay `Draft` until their designs are accepted;
+Parts 1–3 are selected for 0.10.0. Parts 4–9 stay `Draft` until their designs are accepted;
 predicate functions ([ZEP-0141](../../zeps/ZEP-0141.md)) and interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts
 ([ZEP-0143](../../zeps/ZEP-0143.md)) and parameter refinements

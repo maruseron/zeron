@@ -80,6 +80,66 @@ public final class TestCommandTest {
     }
 
     @Test
+    public void writesTheJsonReportForTheRun() throws Exception {
+        final var root = writeProject(manifest("""
+                kind = "test"
+                output = "dist/test"
+                """), """
+                package app;
+
+                import zeron.test.Test;
+                import zeron.test.TestFailure;
+                import zeron.test.assertEquals;
+
+                @Test
+                public fn passes(): Unit performs TestFailure {
+                    assertEquals(4, add(2, 2));
+                }
+
+                @Test
+                public fn fails(): Unit performs TestFailure {
+                    assertEquals(5, add(2, 2));
+                }
+                """);
+        final var report = root.resolve("reports/run.json");
+
+        final var result = run("test", "--manifest", root.resolve("zeron.toml").toString(),
+                "--report", report.toString());
+
+        assertEquals(result.output(), 1, result.status());
+        final var document = Files.readString(report, StandardCharsets.UTF_8);
+        assertTrue(document, document.contains("\"schemaVersion\":1"));
+        assertTrue(document, document.contains("\"target\":\"unit\""));
+        assertTrue(document, document.contains(
+                "{\"name\":\"app.passes\",\"kind\":\"test\",\"status\":\"passed\",\"durationMillis\":"));
+        assertTrue(document, document.contains(
+                "{\"name\":\"app.fails\",\"kind\":\"test\",\"status\":\"failed\",\"durationMillis\":"));
+        assertTrue(document, document.contains("\"summary\":{\"total\":2,\"passed\":1,\"failed\":1,"));
+    }
+
+    @Test
+    public void writesTheReportToStandardOutputWithDash() throws Exception {
+        final var root = writeProject(manifest("""
+                kind = "test"
+                output = "dist/test"
+                """), """
+                package app;
+
+                import zeron.test.Test;
+
+                @Test
+                public fn passes(): Unit {}
+                """);
+
+        final var result = run("test", "--manifest", root.resolve("zeron.toml").toString(),
+                "--report", "-");
+
+        assertEquals(result.output(), 0, result.status());
+        assertTrue(result.output(), result.output().contains("\"schemaVersion\":1"));
+        assertTrue(result.output(), result.output().contains("test app.passes ... ok"));
+    }
+
+    @Test
     public void discoversAnnotatedTestsAndRunsTheGeneratedRunner() throws Exception {
         final var root = writeProject(manifest("""
                 kind = "test"
@@ -148,11 +208,17 @@ public final class TestCommandTest {
 
                 fn broken(: Int = 1;
                 """, StandardCharsets.UTF_8);
+        final var report = root.resolve("reports/fixtures.json");
 
         final var result = run("test", "unit", "--manifest",
-                root.resolve("zeron.toml").toString());
+                root.resolve("zeron.toml").toString(), "--report", report.toString());
 
         assertEquals(result.output(), 0, result.status());
+        final var document = Files.readString(report, StandardCharsets.UTF_8);
+        assertTrue(document, document.contains(
+                "{\"name\":\"app.brokenFixtureFails\",\"kind\":\"compile-failure\""));
+        assertTrue(document, document.contains("\"fixture\":\"broken.zn\""));
+        assertTrue(document, document.contains("\"summary\":{\"total\":3,\"passed\":3,"));
         result.assertContains("compile-failure test app.brokenFixtureFails ... ok");
         result.assertContains("compile-failure test app.unparseableFixtureFails ... ok");
         result.assertContains("2 compile-failure tests passed, 0 failed");

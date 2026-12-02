@@ -78,21 +78,29 @@ final class TestRunner {
         if (runnable) {
             source.append("import zeron.lang.Effect;\n");
             source.append("import zeron.test.TestFailure;\n");
+            source.append("import java.lang.System;\n");
         }
+
         for (final var test : ordinaryTests) {
             if (test.ignored()) continue;
             source.append("import ").append(test.qualifiedName()).append(";\n");
         }
+        if (!tests.isEmpty()) {
+            source.append("import com.maruseron.zeron.runtime.test.TestRecordWriter;\n");
+        }
         if (runnable) {
-            source.append("\nfn reportTestFailure(name: String, message: String): Int = {\n");
-            source.append("    println(\"test \" + name + \" ... FAILED\");\n");
+            source.append("\nfn reportTestFailure(name: String, message: String, millis: Long): Int = {\n");
+            source.append("    TestRecordWriter.write(name, \"failed\", millis, message);\n");
+            source.append("    println(\"test \" + name + \" ... FAILED (\" + millis.toString() + \" ms)\");\n");
             source.append("    if (not message.isEmpty()) {\n");
             source.append("        println(\"  \" + message);\n");
             source.append("    }\n");
             source.append("    yield 1;\n");
             source.append("};\n\n");
-            source.append("fn reportUnexpectedEffect(name: String): Int = {\n");
-            source.append("    println(\"test \" + name + \" ... FAILED\");\n");
+            source.append("fn reportUnexpectedEffect(name: String, millis: Long): Int = {\n");
+            source.append("    TestRecordWriter.write(name, \"error\", millis, ")
+                    .append("\"an unsupported effect escaped the test\");\n");
+            source.append("    println(\"test \" + name + \" ... FAILED (\" + millis.toString() + \" ms)\");\n");
             source.append("    println(\"  an unsupported effect escaped the test\");\n");
             source.append("    yield 2;\n");
             source.append("};\n\n");
@@ -116,9 +124,13 @@ final class TestRunner {
         }
         var index = 0;
         for (final var test : tests) {
-            final var result = "status" + index++;
+            final var number = index++;
+            final var result = "status" + number;
             if (test.isCompileFailure()) continue;
             if (test.ignored()) {
+                source.append("    TestRecordWriter.write(\"").append(escape(test.qualifiedName()))
+                        .append("\", \"skipped\", 0L, \"").append(escape(test.ignoreReason()))
+                        .append("\");\n");
                 source.append("    println(\"test ").append(escape(test.qualifiedName()))
                         .append(" ... skipped");
                 if (!test.ignoreReason().isEmpty()) {
@@ -130,16 +142,22 @@ final class TestRunner {
             }
             final var body = new StringBuilder();
             body.append("handle (").append(test.qualifiedName()).append("()) with {\n");
+            final var elapsed = "(System.nanoTime() - start" + number + ") / 1000000L";
             body.append("    case TestFailure.message(message) -> ").append(result)
                     .append(" = reportTestFailure(\"").append(escape(test.qualifiedName()))
-                    .append("\", message);\n");
+                    .append("\", message, ").append(elapsed).append(");\n");
             body.append("    case Effect -> ").append(result)
                     .append(" = reportUnexpectedEffect(\"").append(escape(test.qualifiedName()))
-                    .append("\");\n");
+                    .append("\", ").append(elapsed).append(");\n");
             body.append("};\n");
             body.append("if (").append(result).append(" == 0) {\n");
+            body.append("    let elapsed").append(number).append(" = (System.nanoTime() - start")
+                    .append(number).append(") / 1000000L;\n");
+            body.append("    TestRecordWriter.write(\"").append(escape(test.qualifiedName()))
+                    .append("\", \"passed\", elapsed").append(number).append(", \"\");\n");
             body.append("    println(\"test ").append(escape(test.qualifiedName()))
-                    .append(" ... ok\");\n");
+                    .append(" ... ok (\" + elapsed").append(number)
+                    .append(".toString() + \" ms)\");\n");
             body.append("    passed = passed + 1;\n");
             body.append("} else {\n");
             body.append("    if (").append(result).append(" == 2) {\n");
@@ -151,6 +169,7 @@ final class TestRunner {
                 body.append("    stop = true;\n");
             }
             body.append("}\n");
+            source.append("    let start").append(number).append(" = System.nanoTime();\n");
             source.append("    let mut ").append(result).append(" = 0;\n");
             if (failFast) {
                 source.append("    if (not stop) {\n");

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
+| Status | Active |
 | ZEPs | [ZEP-0194](../../zeps/ZEP-0194.md) |
 
 ## Mission
@@ -16,19 +16,27 @@ source-program semantics or turn the REPL into a separate scripting language.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0194](../../zeps/ZEP-0194.md) | Replace the wrapper-based prompt with a stateful, introspective REPL and an isolated execution boundary | — | Draft | — |
+| 1 | [ZEP-0194](../../zeps/ZEP-0194.md) | Diagnostic provenance, warning controls, terminal rendering, and parser-backed completeness and snippet boundaries | — | Accepted | — |
+| 2 | [ZEP-0194](../../zeps/ZEP-0194.md) | Session snippet model, persistent top-level declarations, dependency tracking, forward references, and redefinition | 1 | Accepted | — |
+| 3 | [ZEP-0194](../../zeps/ZEP-0194.md) | Subprocess execution agent, generation replacement, stale values, bounded value trees, interruption, and reset | 2 | Accepted | — |
+| 4 | [ZEP-0194](../../zeps/ZEP-0194.md) | Type, info, and kind queries, completion, `:list`/`:drop`, scratch references, and typed output | 1–3 | Accepted | — |
+| 5 | [ZEP-0194](../../zeps/ZEP-0194.md) | REPL guide updates, exact transcript validation, and labeled deferred limitations | 1–4 | Accepted | — |
 
 ## Sequencing
 
-Part 1 is a Draft. Its implementation can be staged: first fix diagnostics and input completeness,
-then add the compiler-backed session and dependency behavior, and then add the mandatory subprocess
-execution agent, generation-based replacement, stale-value invalidation, bounded rendering,
-introspection, and completion. Production execution must be isolated so Ctrl-C can stop runaway
-code without terminating the prompt. Each stage must preserve ordinary Zeron source semantics and
-leave the REPL usable if a submission fails.
+All five parts share one design record, [ZEP-0194](../../zeps/ZEP-0194.md), accepted on
+2026-12-02. Part 1 fixes diagnostics, warning control, and parser-backed completeness first.
+Part 2 adds the session model and redefinition. Part 3 adds the mandatory subprocess execution
+agent, generation replacement, and bounded rendering: production execution must be isolated so
+Ctrl-C can stop runaway code without terminating the prompt. Part 4 adds introspection,
+completion, and session commands on top of the agent's types. Part 5 documents the result and
+pins it with exact transcript tests.
 
-The part has no release assignment. A release can select it only after the design is accepted, the
-implementation is complete, and its dependencies are satisfied.
+The parts are `Accepted`; each becomes `Ready` only when its implementation is complete and its
+dependencies are satisfied. No part is nominated for a release. The workstream was dropped from the 0.10.0 plan on
+2026-12-02 as too large for that slate, and the plan records the drop. A later release plan
+can nominate the parts again. Each part must preserve ordinary
+Zeron source semantics and leave the REPL usable if a submission fails.
 
 ## Boundaries
 

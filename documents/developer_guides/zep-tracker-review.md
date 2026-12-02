@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Date | 2026-11-27 |
+| Date | 2026-12-02 |
 | Scope | Proposal and release history in `documents/zeps/ZEP.md`, the workstream index, and the active release plan |
 | Purpose | Historical release record and entry point to current workstream and release planning |
 
@@ -15,8 +15,8 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 193 ZEPs: 122 shipped, 62 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 123 implemented, 35 draft, 18 accepted, 9 superseded, 5 rejected, and 3
+The tracker records 198 ZEPs: 122 shipped, 67 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 129 implemented, 38 draft, 14 accepted, 9 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -26,16 +26,19 @@ release-scoped candidates live in the [current release plan](../releases/current
 ZEP-0067, ZEP-0152–ZEP-0157, ZEP-0171, ZEP-0169, and ZEP-0174).
 
 Current active workstreams are model metadata and mapping, scoped resources, test infrastructure,
-and static newtype verification. The proposed concerns are continuation tooling, Java interop,
-bytecode quality, language ergonomics, and the numeric surface. The shipped effect-control and library-breadth workstreams are
-complete. See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 records the
-for-expression/do-notation boundary as an `Accepted` / `Unscheduled` policy proposal. ZEP-0172 and
+static newtype verification, language ergonomics, and the interactive REPL. The proposed concerns
+are effect type safety and aliases, effectful iteration and push producers, higher-kinded
+abstractions, diagnostic usability, continuation tooling, Java interop, bytecode quality, and the
+numeric surface. The shipped effect-control and library-breadth workstreams are
+complete. See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 is
+implemented and records the `do`-over-`Stream` warning. ZEP-0172 and
 ZEP-0173 record portable continuations and debug metadata as `Draft` / `Unscheduled` parts of
-continuation tooling. ZEP-0175 records test reporting as a `Draft` / `Unscheduled` part of test
-infrastructure. ZEP-0149 is the single Java interop part, recorded as an inventory that is expected
-to split into independently shippable slices. ZEP-0095 and ZEP-0096 are the bytecode-quality parts;
-ZEP-0138–ZEP-0144 are the static-verification parts; ZEP-0163 and ZEP-0168 are the open
-language-ergonomics parts, and ZEP-0167 and ZEP-0085 are rejected; ZEP-0044, ZEP-0045, ZEP-0046, ZEP-0074, and ZEP-0075 are the numeric
+continuation tooling. ZEP-0175 records test reporting as an `Implemented` / `Unscheduled` part of test
+infrastructure. ZEP-0194 records the stateful, introspective REPL as an `Accepted` / `Unscheduled`
+design backing parts 1–5 of the interactive REPL workstream. ZEP-0149 is the single Java interop part, recorded as an inventory that is expected
+to split into independently shippable slices. ZEP-0095, ZEP-0096, and ZEP-0180–ZEP-0183 are the bytecode-quality parts;
+ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163, ZEP-0168, ZEP-0186, and ZEP-0170 are the implemented language-ergonomics parts,
+and ZEP-0167 and ZEP-0085 are rejected; ZEP-0044, ZEP-0045, ZEP-0046, ZEP-0074, and ZEP-0075 are the numeric
 surface parts. ZEP-0099 remains a standalone unscheduled proposal until a concrete derivation
 companion is recorded. ZEP-0176 defines the workstream model itself; ZEP-0179 defines the release
 plan model.
@@ -95,12 +98,13 @@ engineering tasks. A candidate may be `Draft` or `Accepted` and is not a version
 candidate slate has thirteen parts across scoped resources, model metadata, language ergonomics,
 test infrastructure, and static verification. Scoped-resources parts 1–4
 ([ZEP-0184](../zeps/ZEP-0184.md), [ZEP-0160](../zeps/ZEP-0160.md), [ZEP-0161](../zeps/ZEP-0161.md),
-and [ZEP-0185](../zeps/ZEP-0185.md)), model-metadata parts 1–3
-([ZEP-0091](../zeps/ZEP-0091.md), [ZEP-0097](../zeps/ZEP-0097.md), and
-[ZEP-0101](../zeps/ZEP-0101.md)), language-ergonomics parts 1 and 3
-([ZEP-0163](../zeps/ZEP-0163.md) and [ZEP-0168](../zeps/ZEP-0168.md)), and static-verification
-parts 1–2 ([ZEP-0138](../zeps/ZEP-0138.md) and [ZEP-0139](../zeps/ZEP-0139.md)) are `Accepted`;
-the rest are `Draft`. Selected scope is empty while the plan is in `Planning`. See
+and [ZEP-0185](../zeps/ZEP-0185.md)) and model-metadata part 2
+([ZEP-0097](../zeps/ZEP-0097.md)) are `Ready` and selected; static-verification parts 1–3
+([ZEP-0138](../zeps/ZEP-0138.md), [ZEP-0139](../zeps/ZEP-0139.md), and [ZEP-0140](../zeps/ZEP-0140.md)) are `Ready` and selected; language-ergonomics parts 1, 3, 5, and 6
+([ZEP-0163](../zeps/ZEP-0163.md), [ZEP-0168](../zeps/ZEP-0168.md), [ZEP-0186](../zeps/ZEP-0186.md), and
+[ZEP-0170](../zeps/ZEP-0170.md)) are `Ready` and selected;
+test-infrastructure part 2 is `Ready` and selected. Selected scope contains all 13 parts; the plan is
+in `Scope frozen`. See
 [ZEP-0179](../zeps/ZEP-0179.md) and the [release-plan policy](../releases/README.md).
 
 ## `0.7.0` — Type identity, reification, and type bounds
@@ -201,7 +205,7 @@ for the expanded library, and ZEP-0171 made fail-fast the scope default and adde
 helper. ZEP-0174 is the language rider: `if` guards in `do`, lowered to `Filterable.filter`, with
 `Option` and `Stream` implementations and no default `Result<_, E>` implementation; it was accepted
 on 2026-11-25. The `0.9.0` acceptance queue is closed. ZEP-0169's remaining reporting follow-ups
-are ZEP-0175's `Draft` / `Unscheduled` scope, not part of this bundle. ZEP-0107 is `Accepted` but
+are ZEP-0175's `Implemented` / `Unscheduled` scope, not part of this bundle. ZEP-0107 is `Accepted` but
 `Unscheduled` outside the bundle.
 
 | ZEP | Name | Status | Role |
@@ -244,7 +248,7 @@ effect applications as an implemented foundation for that slice: the generator b
 openly, inference unifies applied effects structurally, and existing index type-parameter references
 preserve the open form across separate compilation without a schema bump. Open runtime construction
 from a non-reified generic body remains unsupported.
-ZEP-0168 records the contract return-covariance question and is not scheduled.
+ZEP-0168 is implemented and records the contract return-covariance rule.
 [ZEP-0167](../zeps/ZEP-0167.md) recorded the dependent capability-substitution question, now
 rejected.
 
@@ -269,10 +273,10 @@ primitive specialization, so both belong in a later cycle.
 The former `0.10.0` model/scoped bundle was dissolved into the
 [model metadata](../workstreams/model-metadata/README.md) and
 [scoped resources](../workstreams/scoped-resources/README.md) workstreams. The current release plan
-carries five scoped-resources parts, three model-metadata parts, two language-ergonomics parts,
-test-infrastructure part 2, and two static-verification parts; no part is selected.
-ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 are accepted, as are the model and language-ergonomics
-parts and ZEP-0138–ZEP-0139; ZEP-0158 and ZEP-0175 remain draft. The model foundation is already
+carries four scoped-resources parts, one model-metadata part, four language-ergonomics parts,
+test-infrastructure part 2, and three static-verification parts; no part is selected.
+ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 are implemented, and ZEP-0158 is accepted, as are
+the model, language-ergonomics, and static-verification parts; ZEP-0175 is implemented. The model foundation is already
 shipped in ZEP-0079, ZEP-0092, ZEP-0093, and ZEP-0098.
 
 ZEP-0107 is not a model proposal. It extends runtime descriptors with ancestor metadata for generic
@@ -297,7 +301,7 @@ metadata would couple an effect-runtime ABI change with compile-time annotation 
   converted callback may not carry a Zeron effect row. ZEP-0149 was split as a `Draft` /
   `Unscheduled` inventory for general
   inherited/interface member lookup, external contracts for Java interfaces, external enums, JPMS,
-  and external-binding extensibility; none of it is implied by the `0.8.0` candidacy.
+  and external-binding extensibility; none of it is implied by the `0.8.0` release.
 - Sequence ZEP-0132 first as the immediate safe-cast correction, then ZEP-0131, then the
   representation track (ZEP-0070, ZEP-0129, ZEP-0128), with ZEP-0098, ZEP-0113, ZEP-0130,
   ZEP-0133, ZEP-0134, ZEP-0150, ZEP-0146, ZEP-0151, ZEP-0050, ZEP-0148, ZEP-0064, and ZEP-0063
@@ -428,7 +432,7 @@ These decisions shape the current plan. Details live in each ZEP.
   existentials, escape approximation, and variance changes are out.
 - **ZEP-0117:** declarative project targets and generated references; `[build]`, `[targets]`, a
   positional target for `build`/`run`, `--deny-warnings`/`--no-deny-warnings` precedence, and
-  generated command and manifest reference pages. Implemented 2026-11-14 and `Candidate` for
+  generated command and manifest reference pages. Implemented 2026-11-14 and shipped in
   `0.8.0`; no language, runtime, standard-library, or API-index change.
 - **ZEP-0110:** superseded by ZEP-0146. Its block form of `handle` and return-based value rule are
   historical; no part of it is carried forward.
@@ -443,54 +447,54 @@ These decisions shape the current plan. Details live in each ZEP.
 - **ZEP-0118–ZEP-0121:** response-typed effects and tail-resumptive handlers, one-shot
   continuations, the async surface, and multi-shot continuations respectively. ZEP-0118 is
   implemented; ZEP-0120 is superseded by ZEP-0165, which keeps the blocking `spawn`/`await` surface
-  on `Task`; ZEP-0164 is the accepted candidate for the `Await` carrier and entry handler; ZEP-0119
+  on `Task`; ZEP-0164 supplied the `Await` carrier and entry handler; ZEP-0119
   is `Implemented`; ZEP-0121 is `Deferred`; ZEP-0007 is `Superseded`.
 - **ZEP-0124:** nominal static contract implementation; public class static functions satisfy
   type-position requirements, with implementation-block static entries for generic-class cases.
-  Implemented 2026-11-14 and `Candidate` for `0.8.0`.
+  Implemented 2026-11-14 and shipped in `0.8.0`.
 - **ZEP-0125:** optional HKT implementation blocks; `is` conformance plus public members supplies
   receiver-marked and receiverless operations, with explicit blocks retained for overrides and
-  non-member implementations. Implemented 2026-11-14 and `Candidate` for `0.8.0`.
+  non-member implementations. Implemented 2026-11-14 and shipped in `0.8.0`.
 - **ZEP-0126:** compiler-owned `Main<A>` entry contract; `main` returns a closed entry value and
   the compiler calls `Main<A>.run`. `Unit`, `Int`, and `Result<Unit, E>` entry behavior is supplied
   by ordinary `default` witnesses in `zeron.lang`, and `Main.run` is declared `raises Effect`.
   Entry discovery reads the resolved return type, so an inferred `main` also selects its evidence.
-  Implemented 2026-11-14 and `Candidate` for `0.8.0`.
+  Implemented 2026-11-14 and shipped in `0.8.0`.
 - **ZEP-0127:** data-class components are public structural accessors while the type's visibility
   gates nameability; positional data-class patterns use only canonical components, generic type
   arguments may be inferred, and refutable applied cases with the same identity no longer make one
-  another unreachable. Accepted 2026-11-14 and `Candidate` for `0.8.0`.
+  another unreachable. Accepted 2026-11-14 and shipped in `0.8.0`.
 - **ZEP-0070:** generic and nominal newtype representations use direct carriers; the wrapper,
   `value` field, and `.value` accessor are removed; `this` and newtype-typed parameters are the
   representation inside newtype-owned extensions and witnesses, including synthetic witness helpers
   whose generic signatures use the carrier instead of the newtype name. Admissible representations
   include type parameters, function types, nominal Zeron types, and explicit Java external classes; guarded
-  newtypes remain scalar-only. Implemented 2026-11-15 and `Candidate` for `0.8.0`.
+  newtypes remain scalar-only. Implemented 2026-11-15 and shipped in `0.8.0`.
 - **ZEP-0098:** annotation targets cover native product and sum declarations, product components,
   and sum cases. The declaration sites are validated and recorded without defining annotation
-  consumption, preserving the separation from ZEP-0091. Draft smoothing candidate for `0.8.0`.
+  consumption, preserving the separation from ZEP-0091. Implemented and shipped in `0.8.0`.
 - **ZEP-0113:** checked declaration-site `out` variance extends from classes and contracts to
   immutable sums and products. Synthesized payload fields are treated as read-only for variance
-  checking, and `Option`, `Result`, and `Pair` adopt covariant parameters. Draft smoothing candidate
-  for `0.8.0`.
+  checking, and `Option`, `Result`, and `Pair` adopt covariant parameters. Implemented and shipped
+  in `0.8.0`.
 - **ZEP-0128:** sum type parameters accept contract bounds; an amendment extends the same bound
   checking to product type parameters. Cases may declare marker-bounded existential type
   parameters; construction infers them, matching opens them with a branch-local `let` binder, and
   concrete case-local pattern arguments are rejected. Unqualified case names are accepted when the
   expected sum or scrutinee determines the case, or the name is uniquely visible; ordinary values
-  shadow case names and ambiguity requires qualification. Implemented 2026-11-16 and `Candidate`
-  for `0.8.0`.
+  shadow case names and ambiguity requires qualification. Implemented 2026-11-16 and shipped in
+  `0.8.0`.
 - **ZEP-0129:** products remain binary; unary products are not legalized; single-value shapes use
   ZEP-0070 direct-representation newtypes with no `.value` accessor. Function and generic carriers
   are resolved recursively in newtype-owned bodies, including separate compilation of generic
-  function newtypes and their extensions. Implemented 2026-11-16 and `Candidate` for `0.8.0`.
+  function newtypes and their extensions. Implemented 2026-11-16 and shipped in `0.8.0`.
 - **ZEP-0130:** intrinsic types keep compiler-owned identity and operations live in canonical
   `zeron.lang` extension/namespace modules, not in a second class. The initial `String` inventory
   covers literal and regex splitting, `charAt`/`at`, case conversion, trimming, replacement, lines,
-  simple parsing, and joining. Accepted 2026-11-14 and `Candidate` for `0.8.0`.
+  simple parsing, and joining. Accepted 2026-11-14 and shipped in `0.8.0`.
 - **ZEP-0131:** `is` and `matches` refine through `and`/`or`/`not`, stable read-only member paths
   participate, and unqualified field/property reads use the implicit `this` receiver. Accepted
-  2026-11-14, implemented 2026-11-18, and `Candidate` for `0.8.0`. Implementation decisions:
+  2026-11-14, implemented 2026-11-18, and shipped in `0.8.0`. Implementation decisions:
   condition facts use the existing short-circuit transfer for `if`/`else if`/`while`/
   value-producing `if`; `matches` payloads are successful-path scoped and obey OR binding-set
   compatibility; stable paths are rooted at locals, parameters, or `this` with only final fields,
@@ -503,11 +507,11 @@ These decisions shape the current plan. Details live in each ZEP.
   spelling. No runtime or API-index ABI changed.
 - **ZEP-0132:** `as?` always returns a nullable target, including for `T?`; null or mismatch yields
   null; the result requires a null check or safe navigation. Accepted 2026-11-14, implemented
-  2026-11-18, and `Candidate` for `0.8.0`, with first implementation priority. Implementation
+  2026-11-18, and shipped in `0.8.0`, with first implementation priority. Implementation
   normalizes a nullable target before runtime-test validation and emission, so the test uses the
   non-null base and the result keeps exactly one nullable layer.
 - **ZEP-0134:** a postfix argument list may follow any expression whose type is a non-null ordinary
-  function value. Accepted and implemented on 2026-11-18 and `Candidate` for `0.8.0`. The
+  function value. Accepted and implemented on 2026-11-18 and shipped in `0.8.0`. The
   implementation adds `Expr.Invoke`; named, constructor, generic, and member-property calls keep
   their existing nodes. The callee resolves and emits once, arguments follow left to right, generic
   values reuse the stored-function evidence/reified-slot path, and the invocation lowers through
@@ -518,7 +522,7 @@ These decisions shape the current plan. Details live in each ZEP.
 - **ZEP-0150:** a nullable function value invoked as `couldBeNull?.()` skips the argument list and
   the result when the callee is null, and otherwise invokes the value and produces a nullable
   result. It reuses safe-navigation parsing and the ZEP-0134 invocation shape rather than adding a
-  node family or runtime representation. Accepted and implemented on 2026-11-18 and `Candidate` for
+  node family or runtime representation. Accepted and implemented on 2026-11-18 and shipped in
   `0.8.0`.
 - **ZEP-0133:** an uncontextualized typeless lambda written directly as an immutable local `let`
   initializer may infer a rank-1 scheme from numeric or comparison operator use. `(a, b) -> a + b`
@@ -539,23 +543,23 @@ These decisions shape the current plan. Details live in each ZEP.
   binds a name, sink, clock, and context map whose `with` copies rather than aliases. Message thunks
   run only when the level is enabled, configuration is explicit with no global registry, and writes
   preserve call order per sink without cross-thread guarantees. Implemented 2026-11-19 and
-  `Candidate` for `0.8.0`; destination failure reporting remains open.
+  shipped in `0.8.0`; destination failure reporting remains open.
 - **ZEP-0136:** witness bundles group the providers for one target into a named or `default`
   declaration. Members are unnamed; identity is bundle plus applied contract and target. The
   prerequisite closure is resolved at declaration time; only canonical default dependencies are
   recorded and exported, while nominal and compiler-provided evidence stays authoritative. Named
   bundles are selection-only, `default` bundles are ambient canonical evidence, and an exported
-  bundle may not expose package-local types. Accepted 2026-11-15 and `Candidate` for `0.8.0`.
+  bundle may not expose package-local types. Accepted 2026-11-15 and shipped in `0.8.0`.
 - **ZEP-0137:** a statement-only `using witness (...)` block selects named bundles and named
   standalone witnesses lexically. Bundle members and recorded canonical default dependencies enter a
   scoped evidence map; ambient defaults are shadowed locally, nested blocks may re-pair one pair, and
   closures capture selected handles at creation. There is no runtime lookup or dynamic scope.
   Compiler-owned structural and built-in `Eq`/`Hashable`, derived serialization, `Main<A>`, and
-  intrinsic arithmetic lowering are not selectable. Accepted 2026-11-15 and `Candidate` for `0.8.0`.
+  intrinsic arithmetic lowering are not selectable. Accepted 2026-11-15 and shipped in `0.8.0`.
 - **ZEP-0146:** a brace block in expression position ends with one final `yield` and produces that
   value. Statement blocks, `if`/`loop`/`using`/function bodies, and existing `for`/`do` yield clauses
-  keep their current meanings; `handle { … } with …` protects an ordinary block expression. Draft,
-  with a proposed `0.8.0` target; supersedes ZEP-0110.
+  keep their current meanings; `handle { … } with …` protects an ordinary block expression. Implemented and shipped in `0.8.0`;
+  supersedes ZEP-0110.
 - **ZEP-0147:** hard-drop `raise` and `raises` in favor of `perform` and `performs`. The operation
   spelling and effect-row clause change, while effect identity, response typing, handler behavior,
   and the runtime carrier remain unchanged. `raise` becomes an ordinary identifier and can name an
@@ -578,7 +582,7 @@ These decisions shape the current plan. Details live in each ZEP.
   ZEP-0174, and ZEP-0152–ZEP-0157); every row is `Shipped` / `0.9.0` and its acceptance queue is
   closed.
 - The former tentative model/scoped bundle is split into the model metadata and scoped resources
-  workstreams. ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 are accepted; ZEP-0158 and ZEP-0162 are
+  workstreams. ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 are implemented; ZEP-0162 is
   draft. None is assigned to a release. ZEP-0158's receiver surface depends on ZEP-0184 for `Self`,
   on ZEP-0160 for the scoped value attribute, and on ZEP-0161 for class `scoped fn`; ZEP-0185
   extends the same semantics to contracts and extensions but is not required by the block. Its
@@ -596,7 +600,7 @@ These decisions shape the current plan. Details live in each ZEP.
   planned under this row.
 - ZEP-0121 is `Deferred` / `Deferred`: the proposal has no approved design, and the release row is
   intentionally excluded rather than merely unscheduled.
-- Do not reuse a ZEP number. The next available number is `0180`.
+- Do not reuse a ZEP number. The next available number is `0198`.
 - Routine fixes and contained changes do not need a ZEP.
 - `pom.xml` records `0.9.0`, and `CHANGELOG.md` has the dated `0.9.0` entry. The next version is
   chosen when a release is prepared from `Ready` parts; there is no standing future-version cycle.

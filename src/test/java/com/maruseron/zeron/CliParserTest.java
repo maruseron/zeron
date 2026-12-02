@@ -22,6 +22,45 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class CliParserTest {
+    @Test
+    public void parsesTheTestReportDestination() throws Exception {
+        final var manifest = createProjectManifest("project.toml", "project-src");
+        final var result = CliParser.parse("test", "--manifest", manifest.toString(),
+                "--report", "-");
+
+        final var command = (CliParser.ProjectCommand) ((CliParser.Parsed) result).invocation();
+        assertEquals(Optional.of("-"), command.reportPath());
+    }
+
+    @Test
+    public void rejectsTheReportOptionOutsideTheTestCommand() throws Exception {
+        final var manifest = createProjectManifest("project.toml", "project-src");
+        final var result = CliParser.parse("build", "--manifest", manifest.toString(),
+                "--report", "run.json");
+
+        assertTrue(((CliParser.InvalidArguments) result).message()
+                .contains("only valid for 'zeron test'"));
+    }
+
+    @Test
+    public void parsesJsonDiagnosticsForProjectCommands() throws Exception {
+        final var manifest = createProjectManifest("project.toml", "project-src");
+        final var result = CliParser.parse("build", "--manifest", manifest.toString(),
+                "--diagnostics", "json");
+
+        final var command = (CliParser.ProjectCommand) ((CliParser.Parsed) result).invocation();
+        assertTrue(command.jsonDiagnostics());
+    }
+
+    @Test
+    public void rejectsUnknownDiagnosticsFormats() throws Exception {
+        final var manifest = createProjectManifest("project.toml", "project-src");
+        final var result = CliParser.parse("test", "--manifest", manifest.toString(),
+                "--diagnostics", "yaml");
+
+        assertTrue(((CliParser.InvalidArguments) result).message().contains("must be 'json'"));
+    }
+
     @Rule
     public final TemporaryFolder temporaryFolder = new TemporaryFolder();
 

@@ -47,6 +47,10 @@ public class Zeron {
     private static boolean denyWarnings = false;
     private static boolean suppressWarnings = false;
     private static final List<Diagnostic> warnings = new java.util.ArrayList<>();
+    private static final List<Diagnostic> emittedDiagnostics = new java.util.ArrayList<>();
+    private static boolean jsonDiagnostics = false;
+    private static String diagnosticsCommand = "unknown";
+    private static boolean humanToStderr = false;
     private static final java.util.Set<String> warningKeys = new java.util.HashSet<>();
     private static boolean debugEnabled;
     private static boolean replSession;
@@ -69,8 +73,13 @@ public class Zeron {
         debugEnabled = false;
         replSession = false;
         sourceLines.clear();
+        jsonDiagnostics = false;
+        diagnosticsCommand = "unknown";
+        emittedDiagnostics.clear();
         try {
-            return runCliInvocation(args);
+            final var code = runCliInvocation(args);
+            flushJsonDiagnostics();
+            return code;
         } catch (final ResolutionError _) {
             return exitCode();
         } catch (final IllegalArgumentException exception) {
@@ -91,6 +100,11 @@ public class Zeron {
                 || invocation instanceof CliParser.Compile compilation && compilation.denyWarnings();
         suppressWarnings = invocation instanceof CliParser.ProjectCommand project && project.noWarnings()
                 || invocation instanceof CliParser.Compile compilation && compilation.noWarnings();
+        if (invocation instanceof CliParser.ProjectCommand projectCommand
+                && projectCommand.jsonDiagnostics()) {
+            jsonDiagnostics = true;
+            diagnosticsCommand = args[0];
+        }
         return switch (invocation) {
             case CliParser.Version _ -> {
                 System.out.println("zeron " + ZeronVersion.current());
@@ -234,23 +248,71 @@ public class Zeron {
             final var tests = TestRunner.filter(TestRunner.discover(sources.units(),
                     sources.testSourcePaths()), filter);
             for (final var test : tests) {
-                println(test.qualifiedName() + (test.ignored() ? " (ignored)" : "")
+                human(test.qualifiedName() + (test.ignored() ? " (ignored)" : "")
                         + (test.isCompileFailure() ? " (compile failure)" : ""));
             }
-            println(tests.size() + " tests");
+            human(tests.size() + " tests");
             return exitCode();
         }
-        final var preparation = runTestProject(project.sourceRoots(), project.testRoots(),
-                project.libraryRoots(), project.javaClassPathRoots(),
-                project.standardLibraryMode(), target, filter, command.failFast());
-        if (preparation == null || exitCode() != 0) return exitCode();
-        final var runnerExit = runGeneratedClass(preparation.compilation().mainClass(),
-                target.outputDirectory(), preparation.compilation().libraryRoots(),
-                project.javaClassPathRoots());
-        if (runnerExit != 0 && command.failFast()) return runnerExit;
-        final var compileFailureExit = runCompileFailureTests(preparation, command.failFast());
-        if (runnerExit != 0) return runnerExit;
-        return compileFailureExit;
+        final var reportPath = command.reportPath().orElse(null);
+        humanToStderr = "-".equals(reportPath);
+        final Path records = reportPath == null ? null
+                : Files.createTempFile("zeron-test-records-", ".tsv");
+        try {
+            final var preparation = runTestProject(project.sourceRoots(), project.testRoots(),
+                    project.libraryRoots(), project.javaClassPathRoots(),
+                    project.standardLibraryMode(), target, filter, command.failFast());
+            if (preparation == null || exitCode() != 0) return exitCode();
+            final var phaseStart = System.nanoTime();
+            final var properties = records == null
+                    ? java.util.Map.<String, String>of()
+                    : java.util.Map.of(
+                            com.maruseron.zeron.runtime.test.TestRecordWriter.RECORDS_PROPERTY,
+                            records.toAbsolutePath().toString());
+            final var runnerExit = runGeneratedClass(preparation.compilation().mainClass(),
+                    target.outputDirectory(), preparation.compilation().libraryRoots(),
+                    project.javaClassPathRoots(), properties, humanToStderr);
+            final var compileFailures = runnerExit != 0 && command.failFast()
+                    ? CompileFailureRun.EMPTY
+                    : runCompileFailureTests(preparation, command.failFast());
+            final var phaseMillis = (System.nanoTime() - phaseStart) / 1_000_000;
+            if (reportPath != null) {
+                final var entries = new java.util.ArrayList<TestReport.Entry>();
+                entries.addAll(TestReport.readRecords(records));
+                entries.addAll(compileFailures.entries());
+                final var document = TestReport.render(target.displayName(), phaseMillis, entries);
+                if ("-".equals(reportPath)) {
+                    System.out.print(document);
+                    System.out.flush();
+                } else {
+                    try {
+                        TestReport.write(Path.of(reportPath), document);
+                    } catch (final IOException exception) {
+                        System.err.println("error: unable to write the test report to " + reportPath
+                                + ": " + exception.getMessage());
+                        return 1;
+                    }
+                }
+            }
+            if (runnerExit != 0) return runnerExit;
+            return compileFailures.exitCode();
+        } finally {
+            humanToStderr = false;
+            if (records != null) Files.deleteIfExists(records);
+        }
+    }
+
+    /// The compile-failure phase's records plus its failure count.
+    record CompileFailureRun(java.util.List<TestReport.Entry> entries, int failed) {
+        CompileFailureRun {
+            entries = java.util.List.copyOf(entries);
+        }
+
+        static final CompileFailureRun EMPTY = new CompileFailureRun(java.util.List.of(), 0);
+
+        int exitCode() {
+            return failed > 0 ? 1 : 0;
+        }
     }
 
     private record TestSources(List<CompilationUnit> units, Set<String> testSourcePaths) {}
@@ -353,31 +415,45 @@ public class Zeron {
 
     /// Runs the `@CompileFailure` fixtures of a prepared test target. Each fixture is compiled on
     /// its own, in process, with warnings suppressed and without touching the suite's error flags.
-    private static int runCompileFailureTests(final TestProjectPreparation preparation,
-                                              final boolean failFast) throws IOException {
-        if (preparation.compileFailureTests().isEmpty()) return 0;
+    private static CompileFailureRun runCompileFailureTests(
+            final TestProjectPreparation preparation, final boolean failFast) throws IOException {
+        if (preparation.compileFailureTests().isEmpty()) return CompileFailureRun.EMPTY;
         final var outputDirectory = preparation.target().outputDirectory()
                 .resolve(".compile-failure").toAbsolutePath().normalize();
+        final var entries = new java.util.ArrayList<TestReport.Entry>();
         var passed = 0;
         var failed = 0;
         for (final var test : preparation.compileFailureTests()) {
+            final var expectation = test.compileFailure();
             if (test.ignored()) {
-                println("compile-failure test " + test.qualifiedName() + " ... skipped"
+                human("compile-failure test " + test.qualifiedName() + " ... skipped"
                         + (test.ignoreReason().isEmpty() ? "" : ": " + test.ignoreReason()));
+                entries.add(new TestReport.Entry(test.qualifiedName(), "compile-failure", "skipped",
+                        0, "", test.ignoreReason(), expectation.fixture(), expectation.code(),
+                        expectation.message()));
                 continue;
             }
+            final var started = System.nanoTime();
             final var reason = checkCompileFailure(preparation, test, outputDirectory);
+            final var millis = (System.nanoTime() - started) / 1_000_000;
             if (reason == null) {
-                println("compile-failure test " + test.qualifiedName() + " ... ok");
+                human("compile-failure test " + test.qualifiedName() + " ... ok ("
+                        + millis + " ms)");
+                entries.add(new TestReport.Entry(test.qualifiedName(), "compile-failure", "passed",
+                        millis, "", "", expectation.fixture(), expectation.code(),
+                        expectation.message()));
                 passed++;
             } else {
-                println("compile-failure test " + test.qualifiedName() + " ... FAILED: " + reason);
+                human("compile-failure test " + test.qualifiedName() + " ... FAILED: " + reason);
+                entries.add(new TestReport.Entry(test.qualifiedName(), "compile-failure", "failed",
+                        millis, reason, "", expectation.fixture(), expectation.code(),
+                        expectation.message()));
                 failed++;
                 if (failFast) break;
             }
         }
-        println(passed + " compile-failure tests passed, " + failed + " failed");
-        return failed > 0 ? 1 : 0;
+        human(passed + " compile-failure tests passed, " + failed + " failed");
+        return new CompileFailureRun(entries, failed);
     }
 
     /// Returns `null` when the fixture fails compilation as the annotation expects, or a
@@ -495,6 +571,16 @@ public class Zeron {
                                          final Path outputDirectory,
                                          final List<Path> libraries,
                                          final List<Path> javaClassPathRoots) throws IOException {
+        return runGeneratedClass(className, outputDirectory, libraries, javaClassPathRoots,
+                java.util.Map.of(), false);
+    }
+
+    private static int runGeneratedClass(final String className,
+                                         final Path outputDirectory,
+                                         final List<Path> libraries,
+                                         final List<Path> javaClassPathRoots,
+                                         final java.util.Map<String, String> systemProperties,
+                                         final boolean outputToStderr) throws IOException {
         validateJavaClassPathRoots(javaClassPathRoots);
         loadLibraries(libraries);
         final Path runtimeLocation;
@@ -524,11 +610,23 @@ public class Zeron {
         if (requestedBackend != null && !requestedBackend.isBlank()) {
             command.add("-D" + ContinuationProviderLoader.BACKEND_PROPERTY + "=" + requestedBackend);
         }
+        for (final var property : systemProperties.entrySet()) {
+            command.add("-D" + property.getKey() + "=" + property.getValue());
+        }
         command.add("-cp");
         command.add(String.join(File.pathSeparator, classPathEntries));
         command.add(className);
         try {
-            return new ProcessBuilder(command).inheritIO().start().waitFor();
+            final var builder = new ProcessBuilder(command);
+            if (!outputToStderr) return builder.inheritIO().start().waitFor();
+            builder.redirectError(ProcessBuilder.Redirect.INHERIT);
+            final var process = builder.start();
+            try (final var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) System.err.println(line);
+            }
+            return process.waitFor();
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while running generated class " + className + ".", exception);
@@ -929,15 +1027,34 @@ public class Zeron {
     }
 
     public static void reportDiagnostic(final Diagnostic diagnostic) {
+        if (jsonDiagnostics) {
+            emittedDiagnostics.add(diagnostic);
+            return;
+        }
         final var colorize = colorEnabled();
-        println(DiagnosticFormatter.format(diagnostic, Zeron::sourceLine, colorize));
+        human(DiagnosticFormatter.format(diagnostic, Zeron::sourceLine, colorize));
         if (DiagnosticCatalog.find(diagnostic.code()).isPresent()) {
             final var help = "  = help: Run 'zeron explain " + diagnostic.code() + "' for more information.";
-            println(colorize
+            human(colorize
                     ? "\u001b[32m  = help:\u001b[0m Run 'zeron explain " + diagnostic.code()
                             + "' for more information."
                     : help);
         }
+    }
+
+    private static void human(final String text) {
+        if (humanToStderr) {
+            System.err.println(text);
+        } else {
+            println(text);
+        }
+    }
+
+    private static void flushJsonDiagnostics() {
+        if (!jsonDiagnostics) return;
+        final var document = DiagnosticsJson.render(diagnosticsCommand, emittedDiagnostics);
+        System.err.print(document);
+        System.err.flush();
     }
 
     private static boolean colorEnabled() {

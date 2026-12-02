@@ -4,6 +4,7 @@ import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.AnnotationConstant;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Test;
@@ -271,10 +272,15 @@ public final class ModelCompilationTest {
                 property tableName: String;
             }
 
+            public annotation PrimaryKey on MAPPING;
+            public annotation Column(length: Int = 0) on MAPPING;
+
             public model UserSql is SqlModel<User> {
                 tableName = "users";
 
+                @PrimaryKey
                 name -> "user_name";
+                @Column(length = 64)
                 age -> "user_age";
             }
             """;
@@ -449,6 +455,15 @@ public final class ModelCompilationTest {
                             .map(ZeronLibraryIndex.ModelFieldExport::propertyId).toList());
             assertEquals(List.of("user_name", "user_age"), model.fields().stream()
                     .map(ZeronLibraryIndex.ModelFieldExport::externalName).toList());
+            assertEquals(List.of("modellib.PrimaryKey"), model.fields().getFirst().annotations()
+                    .stream()
+                    .map(ZeronLibraryIndex.ModelFieldAnnotationExport::annotationQualifiedName)
+                    .toList());
+            final var column = model.fields().get(1).annotations().getFirst();
+            assertEquals("modellib.Column", column.annotationQualifiedName());
+            assertEquals("length", column.arguments().getFirst().name());
+            assertEquals(new AnnotationConstant.IntegerValue(java.math.BigInteger.valueOf(64)),
+                    column.arguments().getFirst().value());
             assertTrue(index.declarations().stream().anyMatch(export ->
                     export instanceof ZeronLibraryIndex.ClassExport classExport
                             && classExport.qualifiedName().equals("modellib.UserSql$model")));

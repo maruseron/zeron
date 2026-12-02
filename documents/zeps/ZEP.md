@@ -119,7 +119,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0094](./ZEP-0094.md) | Collection Contracts | Implemented | Shipped | 0.6.0 |
 | [ZEP-0095](./ZEP-0095.md) | Bytecode Quality and Evidence Inlining | Draft | Unscheduled | — |
 | [ZEP-0096](./ZEP-0096.md) | Primitive Specialization for Generic Code | Draft | Unscheduled | — |
-| [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Accepted | Unscheduled | — |
+| [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Implemented | Unscheduled | — |
 | [ZEP-0098](./ZEP-0098.md) | Annotation Targets for Native Products, Sums, and Newtypes | Implemented | Shipped | 0.8.0 |
 | [ZEP-0099](./ZEP-0099.md) | Row-Polymorphic Derived Witnesses and Inclusion Matching | Draft | Unscheduled | — |
 | [ZEP-0100](./ZEP-0100.md) | Callable References for Methods, Constructors, and Static Functions | Implemented | Shipped | 0.7.0 |
@@ -185,19 +185,19 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0160](./ZEP-0160.md) | Scoped Values and Non-Escape Checking | Implemented | Unscheduled | — |
 | [ZEP-0161](./ZEP-0161.md) | Scoped Receiver Methods | Implemented | Unscheduled | — |
 | [ZEP-0162](./ZEP-0162.md) | Scoped Generic Admissibility | Draft | Unscheduled | — |
-| [ZEP-0163](./ZEP-0163.md) | Mutable-Reference Admission for Inherited Generic Method Binders | Accepted | Unscheduled | — |
+| [ZEP-0163](./ZEP-0163.md) | Mutable-Reference Admission for Inherited Generic Method Binders | Implemented | Unscheduled | — |
 | [ZEP-0164](./ZEP-0164.md) | Erased `Await` Carrier and Blocking Entry Handler | Implemented | Shipped | 0.9.0 |
 | [ZEP-0165](./ZEP-0165.md) | Unify `Task` and `Future` into a Single Async Handle | Implemented | Shipped | 0.9.0 |
 | [ZEP-0166](./ZEP-0166.md) | Open Generic Effect Applications | Implemented | Shipped | 0.9.0 |
 | [ZEP-0167](./ZEP-0167.md) | Capability Requirements in Generic Type Arguments | Rejected | Unscheduled | — |
-| [ZEP-0168](./ZEP-0168.md) | Return Covariance in Contract Inheritance | Accepted | Unscheduled | — |
+| [ZEP-0168](./ZEP-0168.md) | Return Covariance in Contract Inheritance | Implemented | Unscheduled | — |
 | [ZEP-0169](./ZEP-0169.md) | Standard-Library Test Split and `@CompileFailure` | Implemented | Shipped | 0.9.0 |
-| [ZEP-0170](./ZEP-0170.md) | For-Expression and Do-Notation Boundary | Accepted | Unscheduled | — |
+| [ZEP-0170](./ZEP-0170.md) | For-Expression and Do-Notation Boundary | Implemented | Unscheduled | — |
 | [ZEP-0171](./ZEP-0171.md) | Fail-Fast Concurrent Scopes and the `concurrent` Helper | Implemented | Shipped | 0.9.0 |
 | [ZEP-0172](./ZEP-0172.md) | Portable Compiler-Managed Continuation Backend | Draft | Unscheduled | — |
 | [ZEP-0173](./ZEP-0173.md) | Source-Level Debug Metadata and IDE Stepping | Draft | Unscheduled | — |
 | [ZEP-0174](./ZEP-0174.md) | `if` Guards in Do-Notation through `Filterable` | Implemented | Shipped | 0.9.0 |
-| [ZEP-0175](./ZEP-0175.md) | Structured Test Reports and JSON Diagnostics | Draft | Unscheduled | — |
+| [ZEP-0175](./ZEP-0175.md) | Structured Test Reports and JSON Diagnostics | Implemented | Unscheduled | — |
 | [ZEP-0176](./ZEP-0176.md) | Workstream-Based Planning and Release Tracking | Accepted | Not applicable | — |
 | [ZEP-0177](./ZEP-0177.md) | Canonical Effect Payloads with Derived Behavior | Draft | Unscheduled | — |
 | [ZEP-0178](./ZEP-0178.md) | Generic Effect Propagation through Reified Effect Variables | Draft | Unscheduled | — |
@@ -208,7 +208,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Draft | Unscheduled | — |
 | [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Implemented | Unscheduled | — |
 | [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Implemented | Unscheduled | — |
-| [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Accepted | Unscheduled | — |
+| [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Implemented | Unscheduled | — |
 | [ZEP-0187](./ZEP-0187.md) | Concrete Instance Dispatch to Static NestMate Methods | Draft | Unscheduled | — |
 | [ZEP-0188](./ZEP-0188.md) | Exploration: Unified Effect-Aware Iteration and Stream Protocol | Draft | Unscheduled | — |
 | [ZEP-0189](./ZEP-0189.md) | Exploration: Effectful and Asynchronous Push Producers | Draft | Unscheduled | — |
@@ -216,7 +216,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0191](./ZEP-0191.md) | Named Effect-Row Aliases and Transparent Type Aliases | Draft | Unscheduled | — |
 | [ZEP-0192](./ZEP-0192.md) | Multi-Slot Higher-Kinded Contract Parameters | Draft | Unscheduled | — |
 | [ZEP-0193](./ZEP-0193.md) | Contextual Diagnostic Repair Suggestions | Draft | Unscheduled | — |
-| [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Draft | Unscheduled | — |
+| [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Accepted | Unscheduled | — |
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Draft | Unscheduled | — |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Draft | Unscheduled | — |
 | [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
@@ -454,7 +454,7 @@ without changing effect handling:
   fixtures compile in process against `code`/`message` expectations, `zeron test` gained `--filter`,
   `--list`, `--fail-fast`, assertion-message output, and an error count, and `stdlib-tests/` holds
   the runtime suite with a coverage-parity table. Per-test timing, the JSON report, and JSON
-  diagnostics are [ZEP-0175](./ZEP-0175.md)'s `Draft` / `Unscheduled` follow-up. Release support
+  diagnostics are [ZEP-0175](./ZEP-0175.md)'s `Implemented` follow-up. Release support
   for the expanded library surface, not a language feature.
 - [ZEP-0171](./ZEP-0171.md) — fail-fast concurrent scopes and the `concurrent` helper.
   Implemented: makes fail-fast the default for `ConcurrentScope`, adds `openManual`/`openManualWith` as the
@@ -512,7 +512,14 @@ and current focus. The current workstreams include:
 - [language ergonomics](../workstreams/language-ergonomics/README.md) for contained smoothing
   changes;
 - [numeric surface](../workstreams/numeric-surface/README.md) for literals, units, suffixes, and
-  operators.
+  operators;
+- [effect type safety and aliases](../workstreams/effect-type-simplification/README.md),
+  [effectful iteration and push producers](../workstreams/push-producers/README.md),
+  [higher-kinded abstractions](../workstreams/higher-kinded-abstractions/README.md), and
+  [diagnostic usability](../workstreams/diagnostic-usability/README.md) for the newer proposed
+  concerns;
+- [interactive REPL](../workstreams/interactive-repl/README.md) for stateful sessions, warning
+  control, and transcript validation.
 
 No part is assigned a release version. A release selects parts that are `Ready`; the active
 [release plan](../releases/current.md) records candidates and selected scope, and the

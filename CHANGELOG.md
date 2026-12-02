@@ -2,8 +2,22 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026, 2 DEC
+
+### Compatibility and migration
+
+- The API-index schema advances from 19 to 20, and the standard-library API advances from 23 to 24.
+  Regenerate compiled library indexes and use the matching standard-library index when upgrading
+  the compiler.
+
 ### Compiler and language work
 
+- Implemented ZEP-0097's `MAPPING` annotation target. Annotation declarations may list `MAPPING`,
+  field-mapping clauses in a `model` body may carry annotations, and an application on a parent
+  contract assignment is rejected. Clause applications validate through the existing annotation
+  rules (target, arguments, one application per annotation, and a public annotation for a public
+  model), are carried into resolved mapping metadata, and are exported for public models under
+  API-index schema 20; the generated `Model<T>` descriptor is unchanged.
 - Implemented the ZEP-0138 scalar predicate and fact IR, and the ZEP-0140 comparison facts built on
   it. Conditions over `Int`, `Long`, `Boolean`, and `String` stable paths now carry normalized
   comparison formulas through `and`, `or`, `not`, `if`, and `while`; false paths retain the negated
@@ -129,6 +143,13 @@
 
 ### Tooling
 
+- `zeron build`, `zeron run`, and `zeron test` accept `--diagnostics json`, which writes the
+  version-1 diagnostics document to standard error and suppresses human-formatted diagnostics. The
+  document is emitted on every normal completion, including with an empty array. Test runs now print
+  each executed test's wall-clock duration in the human output, and `zeron test --report <path>|-`
+  writes the version-1 JSON test report, replacing the destination atomically. The bundled standard
+  library gains the internal `com.maruseron.zeron.runtime.test.TestRecordWriter` binding used by the
+  generated runner, so the standard-library API version advances to 24.
 - `zeron dump` renders documentation beneath the declaration it documents, including class,
   contract, sum, and product members and namespace headers, and no longer emits runs of blank lines
   between declarations. `zeron dump [--compact]` and `zeron dump --stdlib [--compact] [package]`

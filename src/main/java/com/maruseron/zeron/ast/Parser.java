@@ -1191,13 +1191,22 @@ public final class Parser {
         final var mappings = new ArrayList<Expr.ModelLiteral.Mapping>();
         final var assignments = new ArrayList<Expr.ModelLiteral.Assignment>();
         while (!check(RIGHT_BRACE) && !isAtEnd()) {
+            final var annotations = annotationApplications();
             final var property = consume(IDENTIFIER, "Expect a property name in the model body.");
             if (match(ARROW)) {
                 final var externalName = consume(STRING,
                         "Expect a string literal after '->'.");
-                mappings.add(new Expr.ModelLiteral.Mapping(property, externalName));
+                mappings.add(new Expr.ModelLiteral.Mapping(property, externalName, annotations));
+                recordAnnotationSite(Stmt.AnnotationTarget.MAPPING,
+                        annotationTargetName(name.lexeme()) + "." + property.lexeme(),
+                        null, -1, isPublic, annotations);
                 match(SEMICOLON);
             } else if (match(EQUAL)) {
+                if (!annotations.isEmpty()) {
+                    throw error(property, DiagnosticCatalog.INVALID_ANNOTATION,
+                            "Annotations are only valid on field-mapping clauses, not on model "
+                                    + "property assignments.");
+                }
                 assignments.add(new Expr.ModelLiteral.Assignment(property, expression()));
                 consume(SEMICOLON, "Expect ';' after a model property assignment.");
             } else {

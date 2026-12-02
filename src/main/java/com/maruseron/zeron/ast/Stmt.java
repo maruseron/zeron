@@ -47,7 +47,7 @@ public sealed interface Stmt {
 
     enum AnnotationTarget {
         CLASS, CONTRACT, FUNCTION, METHOD, CONSTRUCTOR, FIELD, PROPERTY, DATA_COMPONENT, PARAMETER,
-        PRODUCT, PRODUCT_COMPONENT, SUM, SUM_CASE, NEWTYPE
+        PRODUCT, PRODUCT_COMPONENT, SUM, SUM_CASE, NEWTYPE, MAPPING
     }
 
     final class AnnotationParameter {

@@ -194,17 +194,23 @@ A run prints one line per test and a summary:
 ```text
 running 2 tests in target 'unit'
 1 expected-compilation-failure tests run by the host
-test app.additionAddsOperands ... ok
-test app.rejectsEmptyName ... FAILED
+test app.additionAddsOperands ... ok (2 ms)
+test app.rejectsEmptyName ... FAILED (1 ms)
   empty names should be rejected
 1 passed, 1 failed, 0 errors, 0 skipped
-compile-failure test app.cellMutationRequiresMutableReferenceView ... ok
+compile-failure test app.cellMutationRequiresMutableReferenceView ... ok (118 ms)
 1 compile-failure tests passed, 0 failed
 ```
 
 Ordinary tests run first through the generated runner; compile-failure tests then run through the
 host compiler and print their own summary. `--list` adds `(ignored)` and `(compile failure)` markers
-to distinguish the two kinds.
+to distinguish the two kinds. Every executed test reports its wall-clock duration in parentheses;
+durations are observations, not a performance guarantee.
+
+`zeron test --report <path>` writes a versioned JSON report covering both test kinds, with per-test
+status, duration, assertion message, skip reason, and fixture expectations; `--report -` writes it
+to standard output. The report schema version is `1`, and the report replaces an existing file
+atomically.
 
 The command exits with status `0` only when every runnable test passes. Assertion failures and
 other unhandled effects produce a nonzero status, as does an unmet compile-failure expectation.

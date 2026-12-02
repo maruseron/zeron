@@ -17,14 +17,13 @@ tests.
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0169](../../zeps/ZEP-0169.md) | Standard-library suite split, `@CompileFailure`, and parity tracking | — | Shipped | `0.9.0` |
-| 2 | [ZEP-0175](../../zeps/ZEP-0175.md) | Per-test timing, JSON test reports, and `--diagnostics json` | 1 | Draft | — |
+| 2 | [ZEP-0175](../../zeps/ZEP-0175.md) | Per-test timing, JSON test reports, and `--diagnostics json` | 1 | Ready | — |
 
 ## Current focus
 
-Part 2 is the active design. It adds a versioned JSON report and schema, per-test timing, and
-machine-readable diagnostics while preserving the existing text output. The part is `Draft`; it is
-not assigned to a release. The next step is design acceptance, followed by implementation and a
-`Ready` status.
+Part 2 is implemented and `Ready`. The runner reports per-test durations, `--report` writes the
+version-1 JSON report atomically (or to standard output with `-`), and `--diagnostics json` emits
+the version-1 diagnostics document. The part was selected at the 0.10.0 scope freeze on 2026-12-02.
 
 ## Boundaries
 

@@ -1,0 +1,8 @@
+package com.maruseron.zeron.runtime.test;
+
+/// Internal transport for the versioned test report. The generated runner appends one record per
+/// test to the file named by the `zeron.test.records` system property; this channel is private to
+/// the compiler and runner and is not part of the public report schema.
+public external class TestRecordWriter = "com.maruseron.zeron.runtime.test.TestRecordWriter" {
+    public static write(name: String, status: String, millis: Long, message: String): Unit;
+}

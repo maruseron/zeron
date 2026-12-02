@@ -298,6 +298,30 @@ Marks ignored tests and compile-failure tests, then prints the discovered total.
 
 Applies to: `test`.
 
+### `--report`
+
+```text
+--report <path|->
+```
+
+Write the versioned JSON test report to a file, or to standard output with '-'.
+
+With '-', human progress lines move to standard error so standard output carries only the report. The report replaces an existing file atomically.
+
+Applies to: `test`.
+
+### `--diagnostics`
+
+```text
+--diagnostics <json>
+```
+
+Emit compiler diagnostics as a versioned JSON document on standard error.
+
+Suppresses human-formatted diagnostics and keeps exit status unchanged. Only 'json' is accepted in this version; the document is emitted on every normal completion, including with an empty diagnostics array.
+
+Applies to: `build`, `run`, `test`.
+
 ### `--fail-fast`
 
 ```text

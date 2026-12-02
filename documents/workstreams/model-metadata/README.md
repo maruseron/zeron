@@ -22,24 +22,21 @@ design, not the already shipped runtime operations.
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0091](../../zeps/ZEP-0091.md) | Compiler-recognized annotation consumption | — | Accepted | — |
-| 2 | [ZEP-0097](../../zeps/ZEP-0097.md) | `MAPPING` annotation target for model mapping clauses | — | Ready | — |
+| 2 | [ZEP-0097](../../zeps/ZEP-0097.md) | `MAPPING` annotation target for model mapping clauses | — | Shipped | `0.10.0` |
 | 3 | [ZEP-0101](../../zeps/ZEP-0101.md) | Field representation adapters for model mappings | — | Accepted | — |
 | 4 | [ZEP-0102](../../zeps/ZEP-0102.md) | Generic models through model factories | 3 | Draft | — |
 | 5 | [ZEP-0103](../../zeps/ZEP-0103.md) | Polymorphic models for closed sum types | 4 | Draft | — |
 
 ## Sequencing
 
-Part 2 consumes the annotation model and is implemented and `Ready`: `MAPPING` parses, validates,
-and exports clause annotations for public models. Part 1 supplies annotation consumption; part 3 does
-not depend on it for its core, because `via` names values rather than annotations, and only reusing
-adapters in serialization derivation waits for the annotation model. Parts 4 and 5 are later layers;
-they remain `Draft` until their designs are accepted.
+Part 2 shipped in `0.10.0`: `MAPPING` parses, validates, and exports clause annotations for public
+models. Part 1 supplies annotation consumption; part 3 does not depend on it for its core, because
+`via` names values rather than annotations, and only reusing adapters in serialization derivation
+waits for the annotation model. Parts 4 and 5 are later layers; they remain `Draft` until their
+designs are accepted.
 
-Part 2 was selected for the [0.10.0 release plan](../../releases/current.md) at the scope freeze on
-2026-12-02. Selection is release membership, not a version assignment; its tracker row remains
-`Unscheduled` until publication. Parts 1 and 3
-were dropped from the 0.10.0 plan on 2026-12-02 because they need coordination with the model system,
-and their designs remain accepted for a later plan.
+Parts 1 and 3 were dropped from the 0.10.0 plan on 2026-12-02 because they need coordination with
+the model system, and their designs remain accepted for a later plan.
 
 ## Out of scope
 

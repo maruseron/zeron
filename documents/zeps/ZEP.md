@@ -117,7 +117,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0092](./ZEP-0092.md) | Generated Serialization Operations | Implemented | Shipped | 0.6.0 |
 | [ZEP-0093](./ZEP-0093.md) | Unified Property Identity and a Typed Code-Model API | Implemented | Shipped | 0.6.0 |
 | [ZEP-0094](./ZEP-0094.md) | Collection Contracts | Implemented | Shipped | 0.6.0 |
-| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Draft | Unscheduled | — |
+| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Accepted | Unscheduled | — |
 | [ZEP-0096](./ZEP-0096.md) | Primitive Specialization for Generic Code | Draft | Unscheduled | — |
 | [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Implemented | Shipped | 0.10.0 |
 | [ZEP-0098](./ZEP-0098.md) | Annotation Targets for Native Products, Sums, and Newtypes | Implemented | Shipped | 0.8.0 |
@@ -129,7 +129,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0104](./ZEP-0104.md) | Wildcard Existentials and Type-Bound Pattern Matching | Implemented | Shipped | 0.7.0 |
 | [ZEP-0105](./ZEP-0105.md) | General Existential Types and Escape Semantics | Implemented | Shipped | 0.7.0 |
 | [ZEP-0106](./ZEP-0106.md) | Stored Existentials and Holder ABI | Implemented | Shipped | 0.7.0 |
-| [ZEP-0107](./ZEP-0107.md) | Ancestor-Aware Runtime Type Descriptors | Accepted | Unscheduled | — |
+| [ZEP-0107](./ZEP-0107.md) | Ancestor-Aware Runtime Type Descriptors | Superseded | Unscheduled | — |
 | [ZEP-0108](./ZEP-0108.md) | Contract-Bound Runtime Tests | Deferred | Deferred | — |
 | [ZEP-0109](./ZEP-0109.md) | Rank-2 Polymorphism: Polymorphic Function Types and Generic Lambdas | Implemented | Shipped | 0.7.0 |
 | [ZEP-0110](./ZEP-0110.md) | Block-Bodied Handler Expressions | Superseded | Unscheduled | — |
@@ -184,7 +184,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0159](./ZEP-0159.md) | Generated Standard-Library Reference | Draft | Unscheduled | — |
 | [ZEP-0160](./ZEP-0160.md) | Scoped Values and Non-Escape Checking | Implemented | Shipped | 0.10.0 |
 | [ZEP-0161](./ZEP-0161.md) | Scoped Receiver Methods | Implemented | Shipped | 0.10.0 |
-| [ZEP-0162](./ZEP-0162.md) | Scoped Generic Admissibility | Draft | Unscheduled | — |
+| [ZEP-0162](./ZEP-0162.md) | Scoped Generic Rejection Boundary | Accepted | Unscheduled | — |
 | [ZEP-0163](./ZEP-0163.md) | Mutable-Reference Admission for Inherited Generic Method Binders | Implemented | Shipped | 0.10.0 |
 | [ZEP-0164](./ZEP-0164.md) | Erased `Await` Carrier and Blocking Entry Handler | Implemented | Shipped | 0.9.0 |
 | [ZEP-0165](./ZEP-0165.md) | Unify `Task` and `Future` into a Single Async Handle | Implemented | Shipped | 0.9.0 |
@@ -205,24 +205,26 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0180](./ZEP-0180.md) | Witness-Interface Evidence Passing | Draft | Unscheduled | — |
 | [ZEP-0181](./ZEP-0181.md) | Bootstrapped Constants and Shared Bytecode Runtime | Draft | Unscheduled | — |
 | [ZEP-0182](./ZEP-0182.md) | Hidden-Class Anonymous Constants | Draft | Unscheduled | — |
-| [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Draft | Unscheduled | — |
+| [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Accepted | Unscheduled | - |
 | [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Implemented | Shipped | 0.10.0 |
 | [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Implemented | Shipped | 0.10.0 |
 | [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Implemented | Shipped | 0.10.0 |
 | [ZEP-0187](./ZEP-0187.md) | Concrete Instance Dispatch to Static NestMate Methods | Draft | Unscheduled | — |
 | [ZEP-0188](./ZEP-0188.md) | Exploration: Unified Effect-Aware Iteration and Stream Protocol | Draft | Unscheduled | — |
 | [ZEP-0189](./ZEP-0189.md) | Exploration: Effectful and Asynchronous Push Producers | Draft | Unscheduled | — |
-| [ZEP-0190](./ZEP-0190.md) | Hard Removal of User-Declared Effect Subtyping | Draft | Unscheduled | — |
-| [ZEP-0191](./ZEP-0191.md) | Named Effect-Row Aliases and Transparent Type Aliases | Draft | Unscheduled | — |
+| [ZEP-0190](./ZEP-0190.md) | Hard Removal of User-Declared Effect Subtyping | Accepted | Unscheduled | — |
+| [ZEP-0191](./ZEP-0191.md) | Named Effect-Row Aliases | Accepted | Unscheduled | — |
 | [ZEP-0192](./ZEP-0192.md) | Multi-Slot Higher-Kinded Contract Parameters | Draft | Unscheduled | — |
-| [ZEP-0193](./ZEP-0193.md) | Contextual Diagnostic Repair Suggestions | Draft | Unscheduled | — |
+| [ZEP-0193](./ZEP-0193.md) | Contextual Diagnostic Repair Suggestions | Accepted | Unscheduled | — |
 | [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Accepted | Unscheduled | — |
-| [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Draft | Unscheduled | — |
-| [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Draft | Unscheduled | — |
+| [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Accepted | Unscheduled | - |
+| [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Accepted | Unscheduled | - |
 | [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
-| [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Draft | Unscheduled | — |
-| [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Draft | Unscheduled | — |
+| [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Accepted | Unscheduled | — |
+| [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Accepted | Unscheduled | — |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
+| [ZEP-0201](./ZEP-0201.md) | Transparent Type Aliases | Draft | Unscheduled | — |
+| [ZEP-0202](./ZEP-0202.md) | Origin-Preserving Generic Admissibility | Draft | Unscheduled | — |
 
 ## Release history
 
@@ -259,10 +261,10 @@ and nested opening, `else if` and value-producing `if` placements, and complete 
 binder bounds, `in` opening, result-position existentials, escape approximation, and variance
 changes remain outside the design.
 
-The `0.7.0` acceptance queue is closed. [ZEP-0107](./ZEP-0107.md) remains `Accepted` but has been
-removed from the program bundle and is `Unscheduled`; [ZEP-0108](./ZEP-0108.md) remains `Deferred`
-and is likewise outside the bundle. The bundle shipped on 2026-11-14; its rows are `Shipped` /
-`0.7.0`.
+The `0.7.0` acceptance queue is closed. [ZEP-0107](./ZEP-0107.md) was `Accepted` but had been
+removed from the program bundle and was `Unscheduled`; it is now `Superseded` by
+[ZEP-0190](./ZEP-0190.md). [ZEP-0108](./ZEP-0108.md) remains `Deferred` and is likewise outside the
+bundle. The bundle shipped on 2026-11-14; its rows are `Shipped` / `0.7.0`.
 
 ### `0.8.0` — normalization and nominal implementation
 
@@ -487,11 +489,11 @@ bytecode-quality rows here because the bytecode-quality workstream is a compiler
 program and ZEP-0096 is ABI-changing primitive specialization; both would widen the release's
 internal surface at the same time as the response-typing and continuation work.
 
-The `0.9.0` acceptance queue is closed; all nineteen rows are `Shipped` / `0.9.0`. ZEP-0107 is
-`Accepted` but stays `Unscheduled`: its
-implementation needs the generic-effect propagation work that ZEP-0005 leaves deferred, namely
-applications containing type parameters, forwarding through generic calls, and omitted handler
-arguments. ZEP-0121 remains `Deferred` and outside the bundle. ZEP-0111 shipped in `0.7.0`,
+The `0.9.0` acceptance queue is closed; all nineteen rows are `Shipped` / `0.9.0`. ZEP-0107 was
+`Accepted` but stayed `Unscheduled` because its implementation needed the generic-effect propagation
+work that ZEP-0005 leaves deferred, namely applications containing type parameters, forwarding
+through generic calls, and omitted handler arguments; it is now `Superseded` by
+[ZEP-0190](./ZEP-0190.md). ZEP-0121 remains `Deferred` and outside the bundle. ZEP-0111 shipped in `0.7.0`,
 ZEP-0110 is superseded by [ZEP-0146](./ZEP-0146.md), which shipped in `0.8.0`, and ZEP-0120 is
 superseded by [ZEP-0165](./ZEP-0165.md), which shipped the unified `Task` surface in `0.9.0`
 together with [ZEP-0164](./ZEP-0164.md)'s `Await` carrier and entry handler.
@@ -549,7 +551,7 @@ No part is assigned a release version. A release selects parts that are `Ready`;
 [release plan](../releases/current.md) records candidates and selected scope, and the
 [release ledger](../workstreams/README.md#release-ledger) records only what has shipped.
 
-[ZEP-0107](./ZEP-0107.md) remains `Accepted` / `Unscheduled`. It extends runtime descriptors with
-ancestor metadata for generic effects, not model declarations or annotation metadata. It needs the
-generic-effect propagation slice that ZEP-0005 leaves deferred; it is not part of the model metadata
-workstream.
+[ZEP-0107](./ZEP-0107.md) is now `Superseded` by [ZEP-0190](./ZEP-0190.md). Its ancestor-aware
+runtime descriptor direction for generic effects is incompatible with exact effect identity.
+Descriptor work that remains useful for exact applied identity belongs to
+[ZEP-0015](./ZEP-0015.md). It was not part of the model metadata workstream.

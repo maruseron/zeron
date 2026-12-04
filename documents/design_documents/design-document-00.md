@@ -285,7 +285,7 @@ be written as ordinary declared types.
 | --- | --- | --- |
 | `Never` | Bottom type: an expression that does not produce a value or return normally. | Supported; `perform` expressions have type `Never` and participate in branch joining, handling, and reachability analysis. |
 | `Any` | Top type for all non-null values. | Implicit widening is implemented; it lowers to JVM `Object`. `Any?` also accepts nullable values and `null`. `is`-based narrowing and checked/safe casts are implemented for supported targets. |
-| `Unit` | The single unit value, used when a computation has no useful result. | Supported as a type; the `()` literal is distinct from `Never` and has a shared non-null runtime singleton. |
+| `Unit` | The single unit value, used when a computation has no useful result. | Supported as a type; the `()` literal is distinct from `Never`. A source result that is exactly non-nullable `Unit` lowers to JVM `void`, and materialized positions use a shared non-null `zeron.lang.Unit` singleton ([ZEP-0198](../zeps/ZEP-0198.md)). |
 | `Int` | Integer values. | Supported. |
 | `Long` | Long values. | Supported. |
 | `Char` | One Unicode scalar value, represented as an integer at runtime. | Supported; single-quoted literals and explicit scalar-aware String operations are available. |
@@ -335,8 +335,10 @@ distinct from the non-nullable type.
 `Any` is the non-null top type and accepts implicit widening from every non-null source type,
 including `Unit`; scalar values are boxed as needed. `Any?` accepts all source types, including
 nullable types and `null`, while `Any?` cannot implicitly narrow to `Any` or another specific type.
-All Unit values use a shared generated `zeron.lang.Unit` singleton, so widening Unit to `Any` preserves the
-non-null distinction from `null`. Conditional `is` tests are implemented for supported runtime
+All materialized Unit values use a shared generated `zeron.lang.Unit` singleton, so widening Unit to `Any`
+preserves the non-null distinction from `null`. Declarations and shapes whose result is exactly `Unit`
+use JVM `void`; a use that needs a material value loads the singleton at that site
+([ZEP-0198](../zeps/ZEP-0198.md)). Conditional `is` tests are implemented for supported runtime
 types. `as T` performs a checked cast whose failure propagates as a JVM runtime exception; `as? T`
 returns null on mismatch or null. Casts to erased generic, array-element, and function-shape types
 are not supported.

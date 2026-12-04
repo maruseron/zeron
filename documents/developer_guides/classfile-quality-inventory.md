@@ -143,7 +143,7 @@ evidence overhead (L).
 
 ## A. `Unit` is a heap object at every boundary
 
-**Severity:** medium (pervasive, small per site). **Needs ZEP.**
+**Severity:** medium (pervasive, small per site). **Accepted as ZEP-0198.**
 
 `Unit` is emitted as a final class with a singleton allocated in `<clinit>`
 (`RuntimeSupportEmitter.java:45-68`). `TypeDescriptor.toJavaClassDesc` maps both `Unit` and
@@ -169,16 +169,20 @@ The allocation is one-time, but the `getstatic`/`areturn`/`pop` sequence, the re
 type, and the extra shape distinctions are paid everywhere. It also prevents direct interop with
 Java `void` methods without adapters.
 
-**Direction:** lower `Unit` to JVM `void` for returns and expression statements, and materialize a
-singleton only where the type survives erasure (generic arguments, `Array<Unit>`, nullable
-`Unit?`, reflective positions). Method descriptors and function-shape identities must distinguish
-"returns nothing" from "returns `Object`"; adapter generation needs a Unit/void bridge at
-boundaries. Tracked as [ZEP-0198](../zeps/ZEP-0198.md) with a compatibility plan for compiled
-libraries.
+**Direction:** accepted as [ZEP-0198](../zeps/ZEP-0198.md) on 2026-12-03. JVM `void` is the canonical
+result for a source result that is exactly non-nullable `Unit`, and expression statements emit no
+result or `pop`. The singleton is materialized with `getstatic Unit.INSTANCE` only where the type
+survives erasure or a host position needs an object (generic and evidence positions, arrays, fields,
+collections, `Unit?`, reflective positions). A source `Unit`-returning shape has one canonical
+`void` representation; an Object-shaped bridge materializes the instance. The new library-index
+schema is the ABI marker and is a hard break for schemas 12–20; schema 9 remains readable as the old
+reference-returning ABI per artifact. No material accessor, dual entry point, or per-signature flag
+is added. Validation is structural (`V` descriptors and no statement `pop`) plus the ZEP-0095
+per-fixture non-regression baseline.
 
-**Alternative short step:** keep the singleton but emit `void`-returning methods for
-`Unit`-returning declarations and suppress `pop` at call sites. This removes most instructions
-without changing generic representation.
+**Superseded alternative:** the earlier short step kept reference-returning declarations and only
+suppressed `pop`. It is not selected because it leaves the shape system unable to distinguish “no
+value” from a material result and keeps the declaration ABI inconsistent with Java `void`.
 
 ## B. Newtypes are wrapper objects — resolved
 
@@ -297,7 +301,7 @@ checkcast Integer; invokevirtual Integer.intValue
 
 ## E. Lambdas and adapters: duplicated Object shapes, hoisting, and bridges
 
-**Severity:** high for binary size and call overhead. **Partly needs ZEP for the shape ABI.**
+**Severity:** high for binary size and call overhead. **Accepted as ZEP-0199.**
 
 Several effects compound:
 
@@ -332,20 +336,21 @@ Several effects compound:
    `zeron.runtime.Lambda$V2$2$Ref$ArrayList$Int$To$Ref$ArrayList$<64 hex>`. Each reference repeats
    that UTF-8 string in constant pools and class-file names.
 
-**Direction:**
+**Direction:** accepted as [ZEP-0199](../zeps/ZEP-0199.md) on 2026-12-03.
 
 - Emit lambda bodies in the unit/class where the lambda is written (javac-style), not in the entry
   holder. That removes the access bridges and stops `main.class` from absorbing stdlib lambdas.
-- Make Object-shape interfaces and bridges demand-driven: only emit them when a value actually
-  flows through an `Object`-typed callback position. Do not create an Object super-interface for
-  every typed shape by default.
+  Method references and template factories move with them; the plan carries the declaring owner.
+- Make Object-shape interfaces and bridges demand-driven: only emit them when the current compilation
+  actually needs an `Object`-typed callback position. The index records whether an exported typed
+  shape already carries the super-interface; a consumer upcasts or emits the deterministic Object
+  shape and a local adapter.
 - Reuse an existing adapter when an equivalent erased conversion is already available; canonicalize
-  `(sourceShape, targetShape)` adapters globally rather than per compilation unit.
-- Consider moving canonical adapters/shapes into a shared runtime artifact so separate
-  compilations do not each generate them.
-- Shorten shape names: a 16-hex prefix is sufficient for practical collision resistance, or use a
-  stable numeric id with a manifest. This reduces constant-pool and directory overhead and makes
-  stack traces readable.
+  `(sourceShape, targetShape)` plus result form and hidden slots per build and emit each adapter once
+  in a deterministic holder. Cross-artifact sharing waits for ZEP-0181.
+- Shorten shape names to a 16-hex prefix plus a bounded readable signature, with build-wide and
+  provider-index collision checks. Record the emitted name in the index; the change is a hard rebuild
+  sharing one schema/API bump with ZEP-0198 when both ship.
 
 These items are recorded as [ZEP-0199](../zeps/ZEP-0199.md).
 
@@ -427,11 +432,14 @@ uses `zeron.math`.
 - Remove the empty `$zeron$initialize` call and the per-read boolean check. The JVM already runs
   `<clinit>` before any static access; the flag is only needed for a genuinely lazy scheme.
 - For immutable top-level values with compile-time-constant initializers, emit `static final` plus
-  a `ConstantValue` attribute and read the constant directly (or inline it at use sites).
-- For non-constant immutable values, use an initialization-on-demand holder class or a single
-  checked initialization at class init, then plain `getstatic`.
-- Initialize only values reachable from the program (ties into the reachability work in F) instead
-  of every stdlib global in the entry `<clinit>`.
+  a `ConstantValue` attribute and read the constant through the field or accessor. Do not inline a
+  public constant into another compilation unit: constant updates must remain visible to already
+  compiled consumers.
+- Keep non-constant values eagerly initialized in this slice. An initialization-on-demand holder
+  is deferred until it can preserve failure and re-entry behavior.
+- Prune only compile-time constants and initializers proved free of host calls and observable
+  effects. General reachability pruning (ties into the work in F) waits for a purity rule or an
+  explicit language-semantics decision.
 - Mark immutable top-level fields `final` so the JIT can constant-fold and so Java interop cannot
   mutate them.
 
@@ -460,12 +468,16 @@ received the same treatment.
 
 **Direction:**
 
-- When the component type is statically known (the common case), emit direct comparisons:
-  primitive `==`/`Float.compare`/`Double.compare`, `Objects.equals` for references, and direct
-  `hashCode`/`HashSupport` calls.
-- Keep `MethodHandle` only for components whose type is a method/class type parameter.
-- Where the contract evidence is a known concrete implementation, inline it or call a static
-  helper directly.
+- When the component type is statically known (the common case), emit direct operations that match
+  the resolved evidence: primitive `==`/`Float.compare`/`Double.compare`, the built-in `Eq` and
+  `Hashable` helpers for `String` and other built-ins, and a direct call to the selected nominal
+  contract helper for a concrete nominal component. Zero-argument helper descriptors keep their
+  current handles; the direct path ignores the unused parameter.
+- Do not substitute `Objects.equals`, `Object.hashCode`, or Java identity for nominal Zeron
+  equality. Zeron `Eq<T>` is evidence-driven and has no implicit `Object.equals` fallback.
+- Keep the `MethodHandle` path for type parameters and for component types whose selected helper
+  itself requires evidence arguments.
+- Changing the generated helper descriptors is a separate carrier migration, not this cleanup.
 - Optionally cache derived hashes for deeply immutable data classes; do not cache for mutable
   components.
 
@@ -643,16 +655,17 @@ generic entry points also emit throwing stubs (J.7).
 | P1 | Inline statically known contract evidence and skip `Object` boxing (ZEP-0200) | Removes `Integer.valueOf`/`MethodHandle.invoke` from concrete generic calls | Small-medium |
 | P1 | Fuse `for` comprehensions instead of lowering to `Stream` chains | Removes stage objects, adapters, and double boxing per element | Medium-high |
 | P1 | Replace `Step` with `hasNext`/`next` or a fused iterator | One allocation per element | Medium; **needs ZEP** |
-| P1 | Move lambdas to their owning unit; remove cross-package bridges (ZEP-0199) | Smaller entry holder, no synthetic public accessors | Medium |
+| P1 | Move lambdas to their owning unit; remove cross-package bridges (ZEP-0199, accepted) | Smaller entry holder, no synthetic public accessors | Medium |
 | P1 | Direct equality/hash codegen for known component types (ZEP-0095) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
 | P2 | Primitive-specialized arrays (`int[]`, `long[]`, …) | Removes per-element boxing/casts | High; **needs ZEP** |
 | P2 | Monomorphize generic functions for primitive type arguments | Removes argument/result boxing and shrinks evidence signatures | High; **needs ZEP** |
 | P2 | Primitive-specialized `ArrayList<Int>`/`HashMap<Int, V>` backing storage | Removes per-element/key boxing | High; **needs ZEP** |
 | Shipped | Zero-cost newtype erasure (ZEP-0070, ZEP-0129) | One allocation/call per use | High |
-| P2 | `Unit` as `void` at boundaries (ZEP-0198) | Removes pervasive `getstatic`/`areturn`/`pop` | Medium-high |
-| P2 | Demand-driven Object shapes; canonical/shared adapters (ZEP-0199) | Fewer shape classes, fewer adapters | Medium |
-| P2 | Shorten shape names (ZEP-0199) | Smaller constant pools, readable traces | Small |
-| P2 | Top-level init cleanup (`static final`, lazy holder, no no-op call) (ZEP-0095) | Fewer instructions per global read; less startup work | Small-medium |
+| P2 | `Unit` as `void` at boundaries (ZEP-0198, accepted) | Removes pervasive `getstatic`/`areturn`/`pop`; hard ABI break for schemas 12–20 | Medium-high |
+| P2 | Bootstrapped match dispatch for large ordered class matches (ZEP-0183) | Removes repeated host `instanceof` chains and frames; adds one hidden class per linked site | Medium |
+| P2 | Demand-driven Object shapes; canonical per-build adapters (ZEP-0199, accepted) | Fewer shape classes, one adapter set per build, index bridge flag | Medium |
+| P2 | Shorten shape names to a 16-hex prefix (ZEP-0199, accepted) | Smaller constant pools, readable traces; hard rebuild with indexed names | Small |
+| P2 | Top-level init cleanup (`static final`, no no-op call, constants-only pruning) (ZEP-0095) | Fewer instructions per global read; less startup work | Small-medium |
 | P3 | Flatten string concat; remove redundant bounds checks/casts (ZEP-0095) | Local instruction reduction | Small |
 | P3 | Typed pattern extraction; `using` locals; property-assignment peepholes | Local allocation/instruction reduction | Small-medium |
 

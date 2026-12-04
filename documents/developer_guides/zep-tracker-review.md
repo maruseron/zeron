@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Date | 2026-12-02 |
+| Date | 2026-12-03 |
 | Scope | Proposal and release history in `documents/zeps/ZEP.md`, the workstream index, and the active release plan |
 | Purpose | Historical release record and entry point to current workstream and release planning |
 
@@ -15,8 +15,8 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 201 ZEPs: 135 shipped, 57 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 132 implemented, 41 draft, 11 accepted, 9 superseded, 5 rejected, and 3
+The tracker records 203 ZEPs: 135 shipped, 59 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 132 implemented, 33 draft, 20 accepted, 10 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -28,10 +28,10 @@ ZEP-0067, ZEP-0152–ZEP-0157, ZEP-0171, ZEP-0169, and ZEP-0174). `0.10.0` shipp
 infrastructure, and static verification.
 
 Current active workstreams are model metadata and mapping, scoped resources, static newtype
-verification, and the interactive REPL. Test infrastructure and language ergonomics joined the
-completed effect-control and library-breadth workstreams after `0.10.0`. The proposed concerns are
-effect type safety and aliases, effectful iteration and push producers, higher-kinded abstractions,
-diagnostic usability, continuation tooling, Java interop, bytecode quality, and the numeric surface.
+verification, the interactive REPL, effect type safety and aliases, diagnostic usability, and
+bytecode quality. Test infrastructure and language ergonomics joined the completed effect-control
+and library-breadth workstreams after `0.10.0`. The proposed concerns are effectful iteration and push
+producers, higher-kinded abstractions, continuation tooling, Java interop, and the numeric surface.
 See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 is implemented and shipped
 in `0.10.0`; it records the `do`-over-`Stream` warning. ZEP-0172 and
 ZEP-0173 record portable continuations and debug metadata as `Draft` / `Unscheduled` parts of
@@ -145,9 +145,10 @@ ZEP-0052 is already `Shipped` in `0.5.0`; it is not part of this bundle.
 ### Acceptance queue for `0.7.0`
 
 The `0.7.0` acceptance queue is closed. ZEP-0109 and ZEP-0116 have implemented designs and are now
-`Shipped` rows for `0.7.0`. ZEP-0107 is `Accepted` but has been removed from the program bundle
-and is `Unscheduled`; ZEP-0108 remains `Deferred` and outside the bundle. No acceptance-queue item
-remains, and no further row joins `0.7.0` without a new, explicit bundle decision.
+`Shipped` rows for `0.7.0`. ZEP-0107 was `Accepted` but had been removed from the program bundle and
+was `Unscheduled`; it is now `Superseded` by ZEP-0190. ZEP-0108 remains `Deferred` and outside the
+bundle. No acceptance-queue item remains, and no further row joins `0.7.0` without a new, explicit
+bundle decision.
 
 The implementation is complete and the bundle shipped on 2026-11-14. Its rows are `Shipped` /
 `0.7.0`.
@@ -206,8 +207,8 @@ for the expanded library, and ZEP-0171 made fail-fast the scope default and adde
 helper. ZEP-0174 is the language rider: `if` guards in `do`, lowered to `Filterable.filter`, with
 `Option` and `Stream` implementations and no default `Result<_, E>` implementation; it was accepted
 on 2026-11-25. The `0.9.0` acceptance queue is closed. ZEP-0169's remaining reporting follow-ups
-are ZEP-0175's `Implemented` / `Unscheduled` scope, not part of this bundle. ZEP-0107 is `Accepted` but
-`Unscheduled` outside the bundle.
+are ZEP-0175's `Implemented` / `Unscheduled` scope, not part of this bundle. ZEP-0107 was `Accepted`
+but `Unscheduled` outside the bundle; it is now `Superseded` by ZEP-0190.
 
 | ZEP | Name | Status | Role |
 | --- | --- | --- | --- |
@@ -277,10 +278,11 @@ thirteen corresponding ZEP rows are now `Implemented` / `Shipped`; the
 [archived release plan](../releases/0.10.0.md) records the final scope. The model foundation is
 already shipped in ZEP-0079, ZEP-0092, ZEP-0093, and ZEP-0098.
 
-ZEP-0107 is not a model proposal. It extends runtime descriptors with ancestor metadata for generic
-effects, so it remains `Accepted` / `Unscheduled` outside the model workstream. If it returns, it
-needs the generic-effect propagation slice that ZEP-0005 leaves deferred. Combining it with model
-metadata would couple an effect-runtime ABI change with compile-time annotation and model work.
+ZEP-0107 is not a model proposal. It extended runtime descriptors with ancestor metadata for generic
+effects and was `Accepted` / `Unscheduled` outside the model workstream. It is now `Superseded` by
+ZEP-0190 because exact effect identity removes the applied-ancestry direction. Descriptor work that
+remains useful for exact applied identity belongs to ZEP-0015. Combining descriptor work with model
+metadata would still couple an effect-runtime ABI change with compile-time annotation and model work.
 
 ## Open planning decisions
 
@@ -364,7 +366,8 @@ These decisions shape the current plan. Details live in each ZEP.
   boundary. Receiver-tied results are explicit `scoped Self`; plain `Self` is an ordinary same-type
   result and may be a newly constructed value. Contract conformance is monotone on receiver and
   parameter flags and exact on the result flag. Version 1 rejects generic scoped forms and container
-  scoping; ZEP-0162 owns the future type-level qualifier and `admits scoped` opt-in.
+  scoping; ZEP-0162 owns the accepted version-1 rejection boundary, and ZEP-0202 owns the deferred
+  type-level qualifier and `admits scoped` opt-in.
 
 - **ZEP-0138:** the static-verification foundation is a typed scalar predicate IR. `>`, `>=`, and
   `!=` are surface-only and normalize into `<`, `<=`, and `Not(==)`; type and null facts stay in the
@@ -580,8 +583,8 @@ These decisions shape the current plan. Details live in each ZEP.
   ZEP-0174, and ZEP-0152–ZEP-0157); every row is `Shipped` / `0.9.0` and its acceptance queue is
   closed.
 - The model metadata and scoped resources workstreams retain follow-up work after `0.10.0`.
-  ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 shipped; ZEP-0162 remains draft and ZEP-0158 remains
-  accepted outside that release. ZEP-0158's receiver surface depends on ZEP-0184 for `Self`, on
+  ZEP-0184, ZEP-0160, ZEP-0161, and ZEP-0185 shipped; ZEP-0162 is accepted for the version-1 generic
+  rejection boundary, ZEP-0202 is draft, and ZEP-0158 remains accepted outside that release. ZEP-0158's receiver surface depends on ZEP-0184 for `Self`, on
   ZEP-0160 for the scoped value attribute, and on ZEP-0161 for class `scoped fn`; ZEP-0185 extends
   the same semantics to contracts and extensions but is not required by the block. Its cleanup
   rules must agree with ZEP-0112's scope lifetime and ZEP-0119's resumption points.

@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md) |
 
 ## Mission
 
@@ -19,9 +19,10 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 2 | [ZEP-0160](../../zeps/ZEP-0160.md) | `scoped` non-escape attribute, origin tokens, sealing, and escape checking | 1 | Shipped | `0.10.0` |
 | 3 | [ZEP-0161](../../zeps/ZEP-0161.md) | Class `scoped fn` / `scoped mut fn`, explicit `scoped Self` results, and sealing call rules | 1, 2 | Shipped | `0.10.0` |
 | 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Shipped | `0.10.0` |
-| 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3, 6 | Accepted | — |
-| 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Generic admissibility for scoped values beyond the first slice | 2, 3 | Draft | — |
-| 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | Scoped follow-up for one-shot `Stream` and `Iterator` lifetimes | 6 | Draft | — |
+| 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Accepted | — |
+| 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Accepted | — |
+| 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | Scoped follow-up for one-shot `Stream` and `Iterator` lifetimes | 8 | Draft | — |
+| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Origin-preserving generic admissibility: `admits scoped`, normalization, member results, and variance | 2, 3, 6 | Deferred | — |
 
 ## Sequencing
 
@@ -33,18 +34,22 @@ reviewable and testable, and part 1 is generally useful outside this workstream.
 Part 5 is the first user-visible consumer: an expression-valued resource block whose receiver is a
 scoped `&File`. Its compiler surface and the `File.read` entry point are implemented. It remains
 `Accepted` rather than `Ready` because further standard-library entry points for readers, writers,
-and other `Disposable` values are missing. Some of those generic entry points require the scoped
-admissibility defined by part 6. Part 5 can become `Ready` after part 6 and the remaining entry
-points are implemented and validated. It was dropped from the 0.10.0 plan on 2026-12-02. Its cleanup
-rules must agree with the shipped concurrency and resumption semantics.
+and other `Disposable` values are missing. Those entry points are per-type APIs; they do not require
+generic scoped admissibility. Part 5 can become `Ready` after the remaining entry points are
+implemented and validated. It was dropped from the 0.10.0 plan on 2026-12-02. Its cleanup rules must
+agree with the shipped concurrency and resumption semantics.
 
-Part 6 defines scoped type-level admissibility and origin-preserving generic behavior. The initial
-`File.read` entry point does not require it, but some remaining resource-library entry points do.
-Part 6 depends on the shipped scoped attribute and receiver-method semantics (parts 2 and 3), not on
-completion of part 5.
+Part 6 is the accepted version-1 rejection boundary. It is implemented as targeted diagnostics for
+scoped type arguments, generic instantiations, arrays, type parameters, inference, and scoped
+reified/effect/host positions, plus regression coverage. It does not block part 5.
+
+Part 8 is the future type-level design: `admits scoped`, container normalization, member-result
+rewriting, variance, joins, and API-index encoding. It is deferred, has no release commitment, and
+is not nominated in the active release plan. The accepted version-1 boundary in part 6 remains in
+force until part 8 is accepted and implemented.
 
 Part 7 is the scoped half of the one-shot `Stream` redesign in
-[ZEP-0197](../../zeps/ZEP-0197.md). It cannot begin until part 6 admits generic scoped receivers and
+[ZEP-0197](../../zeps/ZEP-0197.md). It cannot begin until part 8 admits generic scoped receivers and
 `admits scoped`; ZEP-0197's one-shot and terminal-closing semantics land independently, so this part
 only adds scoped `Stream.close`, cursor results, and terminal-call sealing after generic scoping
 exists.
@@ -54,3 +59,4 @@ exists.
 - General ownership or lifetime annotations.
 - Escaping resource handles or storing them in containers.
 - Automatic disposal of arbitrary values without a scoped receiver.
+- Implementing the deferred generic admissibility design before a concrete need exists.

@@ -6,7 +6,7 @@
 | Target version | 0.11.0 (working target; no parts selected) |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-02 |
+| Last reviewed | 2026-12-03 |
 
 | Theme | Stabilization, soundness, and developer tooling. Prioritize correctness gaps in effect handling, flow-fact invalidation, and mutability, while completing the accepted interactive REPL workstream and beginning a tightly bounded bytecode-quality slice. |
 
@@ -17,22 +17,22 @@ dependencies satisfied before a part can be selected for release.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
-| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 1 | [ZEP-0190](../zeps/ZEP-0190.md) | Candidate | — | Accept the design and define source/library migration handling. | — |
-| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 2 | [ZEP-0191](../zeps/ZEP-0191.md) | Candidate | Coordinate with part 1 | Accept the design; settle the narrow effect-row alias scope separately from general transparent type aliases. | — |
-| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 1 | [ZEP-0193](../zeps/ZEP-0193.md) | Candidate | — | Accept the design; implement contextual suggestions in terminal and LSP workflows with safe edit validation. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1–3 (shipped), part 6 | Complete the remaining standard-library entry points after scoped admissibility lands, then validate. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Accept and implement scoped generic admissibility needed by the remaining resource entry points. | — |
-| [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Accept the design and implement sound call-boundary fact invalidation with regression coverage. | — |
-| [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Accept the design and implement derived deep immutability after part 8. | — |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | — | Implement diagnostics, submission completeness, and snippet provenance. | — |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implement the persistent session model and dependency-aware redefinition. | — |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess execution agent and interruption/reset behavior. | — |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1–3 | Implement introspection, completion, and typed value rendering. | — |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1–4 | Complete documentation and transcript validation for the full REPL. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Establish the shared corpus and measured baseline, then accept the bounded non-ABI stage: top-level initialization, local peepholes, and direct derived equality/hashing. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Accept the eligibility and fallback rules; measure match size, linkage/startup cost, and throughput against the corpus. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Resolve the `Unit`/`void` compiled-library and API-index compatibility rule; coordinate shape and adapter handling with part 9. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Accept the shape ABI and separate-compilation contract; measure class count, bytes, bridges, and adapter reuse. | — |
+| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 1 | [ZEP-0190](../zeps/ZEP-0190.md) | Candidate | — | Implement exact effect identity, the targeted source/library migration diagnostics, and the API-index schema revision while retaining `Effect` as the sole top. | — |
+| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 2 | [ZEP-0191](../zeps/ZEP-0191.md) | Candidate | Coordinate with part 1 | Implement closed, finite effect-row aliases in every row position, including import and API-index metadata. General transparent type aliases are out of scope for this release. | — |
+| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 1 | [ZEP-0193](../zeps/ZEP-0193.md) | Candidate | — | Implement the accepted suggestion model, safe edit validation, terminal and LSP rendering, and the optional version-1 JSON field. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Complete the remaining per-type standard-library entry points for readers, writers, and other `Disposable` values, then validate. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implement the version-1 rejection boundary and targeted diagnostics for scoped generic forms, with a complete negative test matrix. | — |
+| [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Implement sound call-boundary fact invalidation with the intrinsic-carrier eligibility seed and regression coverage. | — |
+| [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implement derived deep immutability, `admits immutable`, and index metadata after part 8. | — |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | - | Implement diagnostics, warning modes, suggestion rendering, submission completeness, and snippet provenance. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implement the synthetic session unit, persistent declarations, forward-reference activation rules, and dependency-aware redefinition. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess agent with the versioned protocol, generation replacement, interruption, and reset behavior. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-3 | Implement introspection, completion, session commands, and typed value rendering. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Complete documentation, `--script` execution, and transcript validation for the full REPL. | - |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Implement the accepted shared corpus and measured baseline, then the bounded non-ABI stage: top-level initialization, local peepholes, and descriptor-preserving direct derived equality/hashing. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Implement the accepted label, restart, selected-pattern, target-profile, and fallback rules; keep the chain as default while measuring match size, linkage/startup cost, and throughput, and enable only if the corpus gate passes. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Implement canonical `void` results and one shape per key, the schema-9 reference ABI mode, and cross-library validation; share one schema/API bump with the other accepted changes if this part is selected for the cycle. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Implement owning-unit lambda placement, demand-driven `Object` shapes with the index bridge flag, one canonical adapter set per build, and 16-hex shape names with collision checks; coordinate the canonical `void` result and shared index bump with part 8, then measure class count, bytes, bridges, and adapter reuse. | — |
 
 ## Selected scope
 
@@ -54,26 +54,56 @@ readiness, dependencies, and the stabilization goal.
 ## Dependencies and risks
 
 - ZEP-0190 is a source and compiled-library compatibility change. Its migration and API-index
-  behavior must be explicit before selection. ZEP-0191 should stay focused on effect-row aliases
-  unless a separate case is made for general transparent aliases.
-- ZEP-0193 adds tooling without changing language semantics or diagnostic identity. If suggestions
-  are serialized, settle the additive diagnostic-schema behavior alongside the existing structured
-  diagnostics before selection.
-- Static-verification part 9 depends on part 8. Part 8 can use conservative invalidation; part 9
-  supplies the derived immutability evidence that recovers safe precision.
+  behavior are now decided: reject schema 12–20, keep only the new schema plus the pre-`under`
+  legacy version already supported by the reader, and remove `underEffects` from the new schema.
+  ZEP-0191 is accepted with closed, finite rows only; general transparent aliases are out of scope
+  for this release.
+- ZEP-0193 adds tooling without changing language semantics or diagnostic identity. The additive
+  schema behavior is settled: version 1 gains an optional `suggestions` array, pinned by a golden
+  fixture. Implementation must not mark every action preferred, must drop stale or invalid edits
+  instead of throwing, and must keep cross-file edits out of the first slice.
+- Static-verification part 8 is accepted as defense in depth: shipped facts are already over stable
+  scalar observations, so the implementation must add conservative call invalidation and the
+  intrinsic-carrier eligibility seed without changing current program behavior. Part 9 then
+  generalizes eligibility with derived deep immutability; part 8 does not block on it.
 - Scoped-resources part 5 is accepted but not Ready. Its remaining standard-library entry points
-  depend on the generic scoped admissibility in part 6; part 6 can proceed from the shipped parts 2
-  and 3.
+  are per-type APIs and do not depend on generic scoped admissibility. Part 6 is the accepted
+  version-1 rejection boundary and can proceed independently. The future origin-preserving generic
+  marker is ZEP-0202; it is deferred and is not nominated for this release.
 - The entire REPL is a five-part, sequential workstream. Completing it alongside the soundness work
   and bytecode quality may make this broader than a stabilization-heavy release. Reassess at scope
   freeze rather than treating this candidate slate as a commitment.
-- ZEP-0095 now covers the non-ABI quality baseline and local cleanup. ZEP-0198–ZEP-0200 own the
-  `Unit`, shape/adapter, and direct-evidence work split from the original proposal. Parts 8 and 9
-  are candidates together because their shape and adapter rules interact; settle their compiled
-  library and API-index compatibility before selection. Part 10 remains out because its witness
-  and specialization prerequisites would broaden the release. Parts 8 and 9 remain candidates,
-  not commitments; reconsider them against the release's versioning and stabilization budget at
-  scope freeze.
+- ZEP-0095 is accepted and covers the non-ABI quality baseline and local cleanup. Its gates are
+  target-specific `javap` assertions plus per-fixture non-regression against a committed baseline;
+  aggregate totals, allocation, and startup remain advisory. Derived equality/hashing keeps the
+  current helper descriptors, so no index-schema or API-version bump is required. Top-level pruning
+  is limited to compile-time constants and proven effect-free initializers, and array indexing
+  promises an `IndexOutOfBoundsException` subtype. ZEP-0198–ZEP-0200 own the `Unit`, shape/adapter,
+  and direct-evidence work split from the original proposal.
+- ZEP-0198 is accepted. Exact non-nullable `Unit` results become JVM `void`, with local
+  `Unit.INSTANCE` materialization only at erased or host positions. The ABI is not use-dependent, so
+  a caller that needs a material value always materializes it locally. The new index schema is a hard
+  break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
+  If parts 8 and 9 are selected for 0.11.0, fold this into the single schema and standard-library API
+  bump required by ZEP-0190/0195/0196; do not bump twice in one cycle. Otherwise part 8 takes the next
+  cycle's single bump. Validation is structural (`V` descriptors, no statement `pop`, materialization
+  only at erased or host sites) plus the ZEP-0095 per-fixture non-regression gate.
+- Parts 8 and 9 remain candidates together because part 8's canonical `void` shape result and part
+  9's placement, naming, and adapter rules touch the same shape ABI. ZEP-0199 is accepted: lambda
+  bodies, method references, and template factories move to the declaring owner; `Object` shapes are
+  demand-driven and the index records the bridge flag; adapters are canonical per build and emitted
+  once; shape names use a 16-hex prefix with build-wide and index collision checks; the emitted name
+  is indexed; and the change is a hard rebuild with no dual names. The remaining gate is
+  implementation, one coordinated version bump, and measured non-regression. Part 10 remains out
+  because its witness and specialization prerequisites would broaden the release. Parts 8 and 9 are
+  candidates, not commitments; reconsider them against the release's versioning and stabilization
+  budget at scope freeze.
+- ZEP-0183 is accepted but part 6 is not Ready. Its bootstrapped match path stays behind a measured
+  gate: per-fixture host-size non-regression, no aggregate corpus regression, and recorded
+  hidden-class and linkage cost within the chosen threshold. The initial threshold is conservative
+  (four distinct labels or six total labels), the direct form follows the restart form, and
+  ahead-of-time or native targets use the chain through the compiler target profile. If the gate
+  fails, the feature remains opt-in or the part stays not Ready.
 - Do not nominate numeric surface, model metadata, or push producers for this release.
 
 ## Release engineering

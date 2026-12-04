@@ -401,6 +401,20 @@ read once and then a nested extractor to be attempted. Property getter caching i
 pattern bodies and non-mutating calls may have effects, so compiler reordering or eliding reads
 would change behavior. Evaluation order is left-to-right and source-defined.
 
+### Accepted bootstrapped emission direction
+
+[ZEP-0183](../zeps/ZEP-0183.md) accepts an emission-only alternative for eligible reference-root
+matches: one `java.lang.runtime.SwitchBootstraps.typeSwitch` call site and a `tableswitch` over the
+returned label index, with a restart index preserving ordered-arm semantics when a guard or nested
+test fails. Only the erased-class top-level test moves into the JDK-generated decision method; named
+pattern conditions, property reads, applied descriptor checks, extraction, bindings, and arm bodies
+stay in the host method.
+
+The current linear chain remains the implementation and the fallback until the measured bytecode
+quality gate passes. Small matches, literal and primitive roots, matches over one erased class,
+non-denotable labels, and unsupported carrier representations keep the chain. String roots,
+primitive roots, and nested decision trees are deferred to separate work.
+
 ## Libraries and compatibility
 
 Public pattern declarations are part of a class's source API. The API index preserves their names,

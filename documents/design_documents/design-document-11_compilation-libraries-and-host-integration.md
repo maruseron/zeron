@@ -249,6 +249,11 @@ The supported source mappings are intentionally narrow:
 - Java `int`, `long`, `double`, and `boolean` map to Zeron `Int`, `Long`, `Float`, and `Boolean`;
   `void` maps to `Unit`. Java `float` results and field reads widen to Zeron `Float`; Java `float`
   parameters and writes are rejected to avoid narrowing.
+- A Zeron declaration or shape whose source result is exactly non-nullable `Unit` emits a JVM
+  `void` result, so the ordinary Zeron/Java `void` boundary needs no adapter
+  ([ZEP-0198](../zeps/ZEP-0198.md)). A use that needs a material `Unit` loads `Unit.INSTANCE` at
+  that site. A host API that literally returns a `zeron.lang.Unit` object is an explicit adapter
+  case, not the ordinary `Unit` mapping.
 - Unannotated Java reference and array parameters/results are nullable. Facades may promise
   non-null results, which are checked at runtime. Boxed supported scalar types map to nullable
   scalar types.

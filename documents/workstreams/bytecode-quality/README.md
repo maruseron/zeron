@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
+| Status | Active |
 | ZEPs | [ZEP-0095](../../zeps/ZEP-0095.md), [ZEP-0096](../../zeps/ZEP-0096.md), [ZEP-0180](../../zeps/ZEP-0180.md), [ZEP-0181](../../zeps/ZEP-0181.md), [ZEP-0182](../../zeps/ZEP-0182.md), [ZEP-0183](../../zeps/ZEP-0183.md), [ZEP-0187](../../zeps/ZEP-0187.md), [ZEP-0198](../../zeps/ZEP-0198.md), [ZEP-0199](../../zeps/ZEP-0199.md), [ZEP-0200](../../zeps/ZEP-0200.md) |
 
 ## Mission
@@ -15,24 +15,25 @@ the compiler's emission-quality program and its measurable quality baseline.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and local emission cleanup: corpus, gates, top-level initialization, local peepholes, and direct derived equality/hashing | — | Draft | — |
+| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and non-ABI local emission cleanup: corpus, gates, top-level initialization, local peepholes, and descriptor-preserving direct derived equality/hashing | — | Accepted | — |
 | 2 | [ZEP-0096](../../zeps/ZEP-0096.md) | Primitive specialization: primitive arrays, specialized entry points, collection storage, and compact evidence | 1 | Draft | — |
 | 3 | [ZEP-0180](../../zeps/ZEP-0180.md) | Witness-interface evidence passing: witness interfaces, witness classes, evidence dictionaries, HKT and derived-witness migration, and the evidence ABI | 1; coordinates with 2 | Draft | — |
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
 | 5 | [ZEP-0182](../../zeps/ZEP-0182.md) | Hidden-class anonymous constants: object literals, handler values, named handler declarations, class-byte embedding, and named/lambda fallbacks | 4 | Draft | — |
-| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, and chain fallback | 1; coordinates with 5 | Draft | — |
+| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | 1; coordinates with 5 | Accepted | - |
 | 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
-| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: declaration and statement lowering, shape distinction, materialization rules, adapters, and the compiled-library compatibility rule | 1 | Draft | — |
-| 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | 1; coordinates with 4 and 5 | Draft | — |
+| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | 1 | Accepted | — |
+| 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | 1; coordinates with 4 and 5 | Accepted | — |
 | 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 | Draft | — |
 
 ## Sequencing
 
-Part 1 owns the shared baseline, corpus, measurement harness, and the non-ABI local cleanup:
-top-level initialization, local peepholes, and direct derived equality/hashing. It is the
-measurement basis for every other part. The 2026-12-02 split moved `Unit`, lambda/shape, and
-evidence-inlining work to parts 8–10 and recorded direct-carrier newtypes as delivered by
-ZEP-0070 and ZEP-0129.
+Part 1 is accepted and owns the shared baseline, corpus, measurement harness, and the non-ABI local
+cleanup: top-level initialization, local peepholes, and descriptor-preserving direct derived
+equality/hashing. Its corpus and gate policy is the measurement basis for every other part. The
+derived path keeps the current helper descriptors and leaves evidence-carrier removal to part 3.
+The 2026-12-02 split moved `Unit`, lambda/shape, and evidence-inlining work to parts 8–10 and
+recorded direct-carrier newtypes as delivered by ZEP-0070 and ZEP-0129.
 
 Part 2 is deliberately separate because primitive-specialized representations and entry points are
 ABI-changing. It follows part 1's quality baseline and measurement harness so specialization is
@@ -52,24 +53,39 @@ Part 5 lowers eligible object literals and handler values to hidden classes. It 
 the bootstrap ABI and class-byte hooks. Object and handler lowering may land in separate stages, but
 the named synthetic class and `LambdaMetafactory` remain the fallbacks throughout.
 
-Part 6 is an emission-only match-dispatch change. It follows part 1's quality baseline and
-measurement harness and coordinates with part 5 because hidden anonymous classes cannot be bootstrap
-labels. It does not depend on parts 3–4 and does not extend the shared bootstrap runtime. String
-roots, primitive roots, and nested decision trees remain separate future parts.
+Part 6 is accepted and is an emission-only match-dispatch change. It follows part 1's quality
+baseline and measurement harness and coordinates with part 5 because hidden anonymous classes cannot
+be bootstrap labels. It does not depend on parts 3–4 and does not extend the shared bootstrap runtime.
+The general restart form lands first; the direct form follows. Default enablement is gated on measured
+host size, aggregate corpus non-regression, and hidden-class/linkage cost, with a compiler target
+profile that keeps the chain for ahead-of-time and native targets. String roots, primitive roots, and
+nested decision trees remain separate future parts.
 
 Part 7 is an emission-only instance-dispatch change. It follows part 1's baseline and coordinates
 with part 3 because contract and interface dispatch must keep using the witness-interface path; it
 does not depend on parts 4–6.
 
-Part 8 changes `Unit` results to `void` at boundaries where the value cannot be observed. It
-follows part 1 because the baseline and gates come first, and it requires its own library-index and
-compiled-library compatibility review. It interacts with part 9's function-shape identity and with
-part 10's evidence parameter materialization.
+Part 8 is accepted and changes `Unit` results to `void` whenever the source result is exactly
+non-nullable `Unit`. It follows part 1 because the baseline and gates come first. A use that needs a
+material value emits the `void` call and then loads `Unit.INSTANCE`, so the ABI does not depend on
+caller use or whole-program analysis. The new library-index schema is the ABI marker and is a hard
+break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
+The part requires a coordinated schema and standard-library API bump in the same cycle as the other
+accepted changes. It interacts with part 9's shape identity, where one canonical shape per key
+returns `void` and an Object-shaped bridge materializes the instance, and with part 10's evidence
+parameter materialization.
 
-Part 9 moves lambda bodies to their owning unit, makes `Object` shapes demand-driven, canonicalizes
-adapters, and shortens shape names. It follows part 1 and coordinates with part 4 for shared
-runtime placement and part 5 for the hidden-class fallback. Shape identity changes interact with
-part 8's shape distinction.
+Part 9 is accepted and moves lambda bodies, method references, and template factories to their
+declaring owner. It makes `Object` shapes demand-driven per compilation, records an `Object`-bridge
+flag in the index, and lets a consumer upcast or emit the deterministic `Object` shape and a local
+adapter. Adapters are canonical per build by shape identity and result form and are emitted once into
+a deterministic holder; cross-artifact sharing waits for part 4. Shape names use a 16-hex prefix with
+build-wide and index collision checks, and the emitted name is recorded in the index. It follows part
+1 and coordinates with part 4 for shared runtime placement and part 5 for the hidden-class fallback.
+Shape identity and naming interact with part 8's canonical `void` result: part 8 keeps one shape per
+source key, and part 9 owns placement, demand, adapter deduplication, and shortened names. The change
+is a hard rebuild; if both parts ship in the same cycle, their shape, name, and index changes share
+one version bump.
 
 Part 10 inlines statically selected witnesses at concrete call sites. It follows part 3 because the
 direct path is defined against the final witness-interface fallback, and it coordinates with part 2
@@ -87,15 +103,18 @@ No part is assigned to a release.
   are emitted.
 - Witness selection remains static. Evidence dictionaries and witness objects are passive carriers,
   not runtime lookup tables.
-- Hidden classes are used only for anonymous values whose generated type does not escape into a
-  method descriptor, field descriptor, stack-map frame, exported API, reified descriptor, or
-  serialization metadata. The named synthetic class remains the fallback.
+- Compiler-emitted hidden classes are used only for anonymous values whose generated type does not
+  escape into a method descriptor, field descriptor, stack-map frame, exported API, reified
+  descriptor, or serialization metadata. The named synthetic class remains the fallback. The
+  JDK-generated `typeSwitch` decision class in part 6 is a runtime artifact, not an emitted Zeron
+  class, and is covered by part 6's measured gate.
 - Object literal instances and handler literal values are never shared across evaluations. Only a
   named handler declaration, which denotes one immutable value, may use a condy singleton.
 - Match dispatch may use the JDK's `SwitchBootstraps.typeSwitch`, but a bootstrap label must be a
   named class. Match semantics, evaluation order, null and no-match behavior, and the no-match
   exception must not change.
-- Quality thresholds and representation defaults remain open questions in the ZEPs.
+- Part 1's quality-gate, corpus, and non-regression policy is decided. Thresholds and
+  representation defaults for other parts remain open in their owning ZEPs.
 
 ## References
 

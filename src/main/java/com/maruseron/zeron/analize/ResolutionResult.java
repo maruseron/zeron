@@ -62,7 +62,8 @@ public record ResolutionResult(
         extensions = List.copyOf(extensions);
     }
 
-    /// Whether `sub` is the same effect as, or a declared subtype of, `superEffect`.
+    /// Whether `sub` matches `superEffect` by exact effect identity, or `superEffect` is the
+    /// built-in top `Effect`.
     public boolean isEffectSubtype(final TypeDescriptor sub, final TypeDescriptor superEffect) {
         return new EffectHierarchy(classes).isSubtype(sub, superEffect);
     }
@@ -72,38 +73,21 @@ public record ResolutionResult(
         return new EffectHierarchy(classes).isStateless(qualifiedName);
     }
 
-    /// The single superclass carrying inherited payload state, or `null`.
+    /// Effects have no payload inheritance: an effect never has a declared payload superclass.
     public String effectPayloadParent(final String qualifiedName) {
-        return new EffectHierarchy(classes).payloadParent(qualifiedName);
+        return null;
     }
 
-    /// Names of payload members inherited from the payload-bearing parent chain.
+    /// Effects have no payload inheritance, so no payload member is inherited.
     public Set<String> inheritedEffectPayloadNames(final String qualifiedName) {
-        final var hierarchy = new EffectHierarchy(classes);
-        final var names = new LinkedHashSet<String>();
-        var current = hierarchy.payloadParent(qualifiedName);
-        while (current != null && names.add(current)) {
-            final var declaration = classes.get(current);
-            if (declaration != null) {
-                declaration.fields().forEach(field -> names.add(field.name().lexeme()));
-                declaration.properties().forEach(property -> names.add(property.name().lexeme()));
-            }
-            current = hierarchy.payloadParent(current);
-        }
-        return names;
+        return Set.of();
     }
 
-    /// JVM superinterfaces realizing explicit `under` edges plus the implicit `Effect` top.
+    /// JVM marker interfaces for an effect. Only the built-in `Effect` top remains; user-declared
+    /// `under` ancestry is not encoded in the runtime hierarchy.
     public List<String> effectMarkerInterfaces(final String qualifiedName) {
-        final var hierarchy = new EffectHierarchy(classes);
-        final var markers = new ArrayList<String>();
-        for (final var parent : hierarchy.directParents(qualifiedName)) {
-            if (hierarchy.isStateless(parent)) markers.add(parent);
-        }
-        if (!qualifiedName.equals(EffectSubtyping.TOP_EFFECT)) {
-            markers.add(EffectSubtyping.TOP_EFFECT);
-        }
-        return List.copyOf(markers);
+        if (qualifiedName.equals(EffectSubtyping.TOP_EFFECT)) return List.of();
+        return List.of(EffectSubtyping.TOP_EFFECT);
     }
 
     private static <K, V> Map<K, V> immutableIdentityMap(final Map<K, V> map) {

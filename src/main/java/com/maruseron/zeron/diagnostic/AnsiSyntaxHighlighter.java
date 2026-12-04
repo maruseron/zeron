@@ -72,6 +72,7 @@ public final class AnsiSyntaxHighlighter {
             case "out" -> isTypeProjection(tokens, index);
             case "admits" -> followsAdmissibilityClause(tokens, index);
             case "responds" -> followsEffectResponseClause(tokens, index);
+            case "alias" -> followsEffectAliasDeclaration(tokens, index);
             case "reified" -> isLeadingReifiedCapability(tokens, index);
             case "nullable", "mutable" -> isGenericAdmissibilityMarker(tokens, index);
             case "where" -> followsNewtypeRepresentation(tokens, index);
@@ -150,6 +151,13 @@ public final class AnsiSyntaxHighlighter {
         return tokens.get(next).type() == TokenType.IDENTIFIER
                 && (tokens.get(next).lexeme().equals("nullable")
                         || tokens.get(next).lexeme().equals("mutable"));
+    }
+
+    /// `alias` is a soft keyword only directly after `effect`. A value or member named `alias`
+    /// stays an ordinary identifier.
+    private static boolean followsEffectAliasDeclaration(final List<Token> tokens, final int index) {
+        final var previous = previousSignificantIndex(tokens, index);
+        return previous >= 0 && tokens.get(previous).type() == TokenType.EFFECT;
     }
 
     private static boolean followsEffectResponseClause(final List<Token> tokens, final int index) {

@@ -205,9 +205,6 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     statements.add(new Stmt.ClassDecl(className, classExport.typeParameters(), contractUses,
                         fields, properties, constructor, namedConstructors, methods, List.of(), patterns,
                         true, classExport.effect(),
-                        classExport.underEffects().stream()
-                                .map(name -> new Stmt.ContractUse(token(name), List.of()))
-                                .toList(),
                         List.of(), List.of(), List.of(), List.of(),
                         classExport.literalSuffixes().stream()
                                 .map(suffix -> new Stmt.LiteralSuffix(token(suffix.name()),
@@ -263,6 +260,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                             .map(component -> new Stmt.ProductComponent(token(component.name()), component.type()))
                             .toList();
                     statements.add(new Stmt.ProductDecl(productName, product.typeParameters(), components, true));
+                }
+                case EffectAliasExport alias -> {
+                    final var declaration = new Stmt.EffectAliasDecl(
+                            token(alias.qualifiedName()), alias.expansion(), true);
+                    declaration.setExpansion(alias.expansion());
+                    statements.add(declaration);
                 }
                 case NewtypeExport newtype -> {
                     final Expr validator = newtype.validated()
@@ -351,6 +354,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             case Stmt.SumDecl sum -> sum.name();
             case Stmt.ProductDecl product -> product.name();
             case Stmt.NewtypeDecl newtype -> newtype.name();
+            case Stmt.EffectAliasDecl alias -> alias.name();
             case Stmt.AnnotationDeclaration annotation -> annotation.name();
             case Stmt.ExternalClass externalClass -> externalClass.name();
             default -> null;
@@ -359,8 +363,18 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
     public sealed interface ExportedDeclaration permits NamespacedDeclaration, ClassExport, ContractExport,
             SumExport, ProductExport, NewtypeExport, WitnessExport, ExternalClassExport, DocumentationExport,
-            AnnotationDeclarationExport, AnnotationApplicationExport, ModelExport {
+            AnnotationDeclarationExport, AnnotationApplicationExport, ModelExport, EffectAliasExport {
         String qualifiedName();
+    }
+
+    /// A public effect-row alias. The exported row is fully expanded, so consumers never resolve
+    /// the alias definition lazily and an alias cycle cannot cross a library boundary.
+    public record EffectAliasExport(String qualifiedName, List<TypeDescriptor> expansion)
+            implements ExportedDeclaration {
+        public EffectAliasExport {
+            Objects.requireNonNull(qualifiedName);
+            expansion = List.copyOf(expansion);
+        }
     }
 
     public record DocumentationExport(String qualifiedName, String markdown)
@@ -629,7 +643,6 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               List<LiteralSuffixExport> literalSuffixes,
                               boolean dataClass,
                               List<TypeDescriptor> canonicalConstructorEffects,
-                              List<String> underEffects,
                               TypeDescriptor responseType)
             implements ExportedDeclaration {
         public ClassExport {
@@ -651,7 +664,6 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             patterns = List.copyOf(patterns);
             literalSuffixes = List.copyOf(literalSuffixes);
             canonicalConstructorEffects = List.copyOf(canonicalConstructorEffects);
-            underEffects = List.copyOf(underEffects);
         }
 
         public ClassExport(String qualifiedName,
@@ -671,7 +683,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
                     namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, List.of(), null);
+                    dataClass, canonicalConstructorEffects, null);
         }
 
         public ClassExport(String qualifiedName,
@@ -690,7 +702,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
                     namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, List.of(), List.of(), null);
+                    dataClass, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -1272,9 +1284,6 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                         .toList()))
                                         .toList(),
                                 classDeclaration.dataClass(), classDeclaration.constructorEffects(),
-                                classDeclaration.underEffects().stream()
-                                        .map(use -> use.name().lexeme())
-                                        .toList(),
                                 classDeclaration.responseType()));
                         classDeclaration.methods().stream().filter(Stmt.Method::isPublic)
                                 .forEach(method -> addDocumentationExport(exports, unit,
@@ -1383,6 +1392,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                             addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), newtype.name(),
                                     newtype.typeParameters(), newtype.derivedContracts(),
                                     List.of(newtype.underlyingType()));
+                    }
+                    case Stmt.EffectAliasDecl alias when alias.isPublic() -> {
+                        final var aliasQualifiedName = qualify(unit.packageName(), alias.name().lexeme());
+                        exports.add(new EffectAliasExport(aliasQualifiedName,
+                                alias.isResolved() ? alias.expansion() : alias.members()));
+                        addDocumentationExport(exports, unit, aliasQualifiedName, alias.name());
                     }
                     case Stmt.ContractDecl contract when contract.isPublic() -> {
                             exports.add(new ContractExport(qualify(unit.packageName(), contract.name().lexeme()),
@@ -1567,7 +1582,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         .map(property -> new PropertyExport(property.name().lexeme(), property.type(),
                                 property.isMutating()))
                         .toList(),
-                List.of(), List.of(), false, List.of(), List.of(), null);
+                List.of(), List.of(), false, List.of(), null);
     }
 
     private static boolean targetTypeIsPublic(final CompilationUnit unit,
@@ -1602,6 +1617,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             case Stmt.SumDecl sum -> sum.isPublic();
             case Stmt.ProductDecl product -> product.isPublic();
             case Stmt.NewtypeDecl newtype -> newtype.isPublic();
+            case Stmt.EffectAliasDecl alias -> alias.isPublic();
             case Stmt.ExternalClass externalClass -> externalClass.isPublic();
             default -> false;
         };
@@ -1828,11 +1844,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 output.writeBoolean(classExport.dataClass());
                 writeTypes(output, classExport.canonicalConstructorEffects(), context);
-                writeStrings(output, classExport.underEffects());
                 output.writeBoolean(classExport.responseType() != null);
                 if (classExport.responseType() != null) {
                     writeType(output, classExport.responseType(), context);
                 }
+            }
+            case EffectAliasExport alias -> {
+                output.writeByte(19);
+                output.writeUTF(alias.qualifiedName());
+                writeTypes(output, alias.expansion(), new WriteContext());
             }
             case ContractExport contract -> {
                 output.writeByte(3);
@@ -2150,12 +2170,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 final var dataClass = input.readBoolean();
                 final var constructorEffects = readTypes(input, context);
-                final var underEffects = readStrings(input);
                 final var responseType = version >= 17 && input.readBoolean()
                         ? readType(input, context) : null;
                 yield new ClassExport(name, typeParameters, contracts, constructorParameters,
                         constructorParameterNames, canonicalPublic, effect, constructors, methods, properties,
-                        patterns, literalSuffixes, dataClass, constructorEffects, underEffects, responseType);
+                        patterns, literalSuffixes, dataClass, constructorEffects, responseType);
+            }
+            case 19 -> {
+                final var name = input.readUTF();
+                yield new EffectAliasExport(name, readTypes(input, new ReadContext()));
             }
             case 3 -> {
                 final var name = input.readUTF();

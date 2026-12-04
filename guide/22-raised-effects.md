@@ -114,43 +114,57 @@ and the payload's exact application descriptor must equal the case's descriptor.
 `Failure<Int?>`, and `Failure<Array<Int>>` are different identities. A generic effect payload
 carries one descriptor through canonical and named constructors; non-generic effects remain
 descriptor-free. `case Effect` still catches any application without exposing the applied payload
-type. Applied `under` ancestry, omitted handler arguments, and generic propagation through
-`E admits effect` applications are deferred work.
+type. Omitted handler arguments and generic propagation through `E admits effect` applications are
+deferred work.
 
-## Effect subtyping and the top `Effect`
+## Exact effect identity and the top `Effect`
 
-Effects can form an explicit effect-only hierarchy with `under`. Every effect is implicitly a
-subtype of the standard-library top `Effect`; a child names any additional effect supertypes and
-redeclares the payload it inherits from the single payload-bearing parent:
+Effects match by exact identity. A raised effect is handled only by a case that names the same
+declared effect, including exact type arguments for generic effects. There is no user-declared
+`under` hierarchy: declaring one is rejected with a migration diagnostic. `Effect` is the only
+effect supertype. `performs Effect` permits any effect to escape, and an unguarded, irrefutable
+`case Effect` handles every raised effect:
 
 ```zeron
 public effect IOError {
     public property path: String;
 }
 
-public effect Retryable {}
-
-public effect FileNotFound under IOError, Retryable {
+public effect FileNotFound {
     public property path: String;
     public property code: Int;
 }
+
+fn report(path: String): String =
+    handle (perform FileNotFound.new(path, 1)) with {
+        case FileNotFound as failure -> failure.path;
+        case Effect -> "failed";
+    };
 ```
 
-`under` does not inherit behavior or imply contract conformance. The parent-typed view exposes the
-parent's payload members; a child that wants the parent's methods on its own values must redeclare
-them or declare the relevant `is` conformance. At most one parent path may carry payload state, and
-every other parent must be stateless. Cycles and naming `Effect` itself are rejected.
+A `case IOError` does not handle `FileNotFound`; the two are distinct effects even when their
+payloads have the same shape. Contract conformance does not make one effect interchangeable with
+another either.
 
-A subeffect satisfies a broader `performs` requirement, so a function that may perform `FileNotFound`
-can be used where `performs IOError` is expected:
+### Named effect-row aliases
+
+`effect alias Name = { ... };` abbreviates a repeated group of exact effects in `performs` clauses,
+function types, and handler-type sets:
 
 ```zeron
-fn read(path: String): String performs FileNotFound = perform FileNotFound.new(path, 1);
-fn readBroadly(path: String): String performs IOError = read(path);
+public effect alias FileErrors = { FileNotFound, PermissionDenied };
+
+public fn read(path: String): String performs FileErrors = ...;
 ```
 
-`Effect` is a value type and an explicit catch-all case. `performs Effect` permits any effect to
-escape, and an unguarded `case Effect` handles every raised effect:
+An alias expands to the listed effect identities. Duplicate members are removed, `Effect` absorbs
+the whole set, and cycles are rejected with the cycle path. Members must be declared effects or
+other aliases; an alias cannot be parameterized or open in this version. An alias is not a new
+effect: handler cases must still name each concrete effect, and a handler that names the alias in
+its handled set but omits a member case fails coverage. Editors show the alias name together with
+its expanded row on hover.
+
+`Effect` is a value type and an explicit catch-all case:
 
 ```zeron
 fn report(path: String): String =
@@ -227,10 +241,9 @@ fn displayUser(id: Int): String =
     };
 ```
 
-Comparable handler cases are tried most-specific first, independent of source order. `as missing`
-binds the whole effect payload, so the case can inspect its public `id` property. A case for an
-effect supertype may match any subeffect and views the payload through that supertype, exposing only
-its inherited members. A handler is an expression: on the normal path it preserves
+Handler cases match by exact effect identity, so source order does not affect which case runs.
+`as missing` binds the whole effect payload, so the case can inspect its public `id` property. A
+handler is an expression: on the normal path it preserves
 the protected expression's result, and when an effect is handled it evaluates the matching arm.
 The normal result and all handler-arm results must have compatible types.
 
@@ -291,8 +304,9 @@ The type before `~>` is the normal result type of the protected computation. The
 effects that the handler completely handles, and the optional `performs` set lists effects that its
 cases may perform. Omitting it means the handler cases perform no effects; an explicit `performs {}` is
 equivalent and remains accepted. Both sets are finite and may be empty. Effect sets follow the same
-subtyping relation as `performs` clauses: a set is covered when every element is a subtype of a
-declared element, and assignment requires the same result with compatible effect sets.
+identity rule as `performs` clauses: a set is covered when every element is exactly a declared
+element (or the declared element is `Effect`), and assignment requires the same result with
+compatible effect sets.
 
 Function types and handler types can look similar at first glance because both describe what
 happens when some logic is applied, and both can mention effects with `performs`. But they describe
@@ -389,7 +403,7 @@ incorrectly.
 
 Effect payload declarations remain synchronous and nominal. Non-generic effects keep their
 descriptor-free payload ABI; generic effects add a descriptor for exact application identity.
-Generic effect rows and explicit `under` subtyping are supported, but there is no implicit wildcard
+Generic effect rows and named effect-row aliases are supported, but there is no implicit wildcard
 handler, asynchronous effect propagation, handler composition, or automatic Java-exception
 translation. An unhandled effect escaping
 generated `main` propagates across the host boundary; the compiler does not currently add a launcher

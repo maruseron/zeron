@@ -17,8 +17,8 @@ dependencies satisfied before a part can be selected for release.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
-| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 1 | [ZEP-0190](../zeps/ZEP-0190.md) | Candidate | — | Implement exact effect identity, the targeted source/library migration diagnostics, and the API-index schema revision while retaining `Effect` as the sole top. | — |
-| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 2 | [ZEP-0191](../zeps/ZEP-0191.md) | Candidate | Coordinate with part 1 | Implement closed, finite effect-row aliases in every row position, including import and API-index metadata. General transparent type aliases are out of scope for this release. | — |
+| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 1 | [ZEP-0190](../zeps/ZEP-0190.md) | Candidate | — | Implementation landed: exact effect identity, the `under` migration diagnostic, and the schema-21 index revision, covered by focused tests. Next gate is release selection at scope freeze. | — |
+| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 2 | [ZEP-0191](../zeps/ZEP-0191.md) | Candidate | Coordinate with part 1 | Implementation landed: closed, finite row aliases in every row position plus imports, API-index export, formatter, highlighters, and hover. Next gate is release selection at scope freeze, paired with part 1. | — |
 | [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 1 | [ZEP-0193](../zeps/ZEP-0193.md) | Candidate | — | Implement the accepted suggestion model, safe edit validation, terminal and LSP rendering, and the optional version-1 JSON field. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Complete the remaining per-type standard-library entry points for readers, writers, and other `Disposable` values, then validate. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implement the version-1 rejection boundary and targeted diagnostics for scoped generic forms, with a complete negative test matrix. | — |
@@ -54,10 +54,13 @@ readiness, dependencies, and the stabilization goal.
 ## Dependencies and risks
 
 - ZEP-0190 is a source and compiled-library compatibility change. Its migration and API-index
-  behavior are now decided: reject schema 12–20, keep only the new schema plus the pre-`under`
-  legacy version already supported by the reader, and remove `underEffects` from the new schema.
-  ZEP-0191 is accepted with closed, finite rows only; general transparent aliases are out of scope
-  for this release.
+  behavior are decided and implemented: reject schema 12–20, keep only the new schema plus the
+  pre-`under` legacy version already supported by the reader, and remove `underEffects` from the new
+  schema. Both parts are implemented, and the cycle's schema and standard-library API bump (21 and
+  25) is spent; the remaining gate for both is release selection.
+  ZEP-0191 is implemented with closed, finite rows only; general transparent aliases, aliases as
+  bare effect-row type arguments, and parameterized or open aliases are out of scope for this
+  release.
 - ZEP-0193 adds tooling without changing language semantics or diagnostic identity. The additive
   schema behavior is settled: version 1 gains an optional `suggestions` array, pinned by a golden
   fixture. Implementation must not mark every action preferred, must drop stale or invalid edits
@@ -84,8 +87,8 @@ readiness, dependencies, and the stabilization goal.
   `Unit.INSTANCE` materialization only at erased or host positions. The ABI is not use-dependent, so
   a caller that needs a material value always materializes it locally. The new index schema is a hard
   break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
-  If parts 8 and 9 are selected for 0.11.0, fold this into the single schema and standard-library API
-  bump required by ZEP-0190/0195/0196; do not bump twice in one cycle. Otherwise part 8 takes the next
+  If parts 8 and 9 are selected for 0.11.0, reuse the schema 21 and standard-library API 25 bump
+  already taken by ZEP-0190 rather than bumping twice in one cycle. Otherwise part 8 takes the next
   cycle's single bump. Validation is structural (`V` descriptors, no statement `pop`, materialization
   only at erased or host sites) plus the ZEP-0095 per-fixture non-regression gate.
 - Parts 8 and 9 remain candidates together because part 8's canonical `void` shape result and part

@@ -117,6 +117,9 @@ public final class Resolver {
                 } else if (declaration instanceof Stmt.NewtypeDecl newtypeDeclaration) {
                     attempt(context, () -> context.declarationRegistrar.registerTypes(
                             unit.packageName(), List.of(newtypeDeclaration)));
+                } else if (declaration instanceof Stmt.EffectAliasDecl aliasDeclaration) {
+                    attempt(context, () -> context.declarationRegistrar.registerTypes(
+                            unit.packageName(), List.of(aliasDeclaration)));
                 } else if (declaration instanceof Stmt.ExternalClass externalClass) {
                     attempt(context, () -> context.declarationRegistrar.registerTypes(
                             unit.packageName(), List.of(externalClass)));
@@ -184,6 +187,19 @@ public final class Resolver {
                                     context, unit, parameter));
                         }
                     }
+                }
+            }
+        }
+        // Aliases see qualified member names, so they resolve after the name-resolution pass and
+        // before any declaration validation expands a row.
+        for (final var unit : units) {
+            context.packageName = unit.packageName();
+            context.currentSourcePath = unit.sourcePath();
+            context.currentImports = importsByUnit.get(unit);
+            context.invalidImportAliases = invalidAliasesByUnit.get(unit);
+            for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
+                if (entry.declaration() instanceof Stmt.EffectAliasDecl alias) {
+                    attempt(context, () -> EffectAliases.resolveDeclaration(context, alias));
                 }
             }
         }
@@ -260,9 +276,8 @@ public final class Resolver {
                 final var declaration = entry.declaration();
                 final var contractUses = declaration instanceof Stmt.ClassDecl classDeclaration
                         ? java.util.stream.Stream.concat(
-                                java.util.stream.Stream.concat(classDeclaration.contractUses().stream(),
-                                        classDeclaration.higherKindedContractUses().stream()),
-                                classDeclaration.underEffects().stream()).toList()
+                                classDeclaration.contractUses().stream(),
+                                classDeclaration.higherKindedContractUses().stream()).toList()
                         : declaration instanceof Stmt.ContractDecl contractDeclaration
                             ? java.util.stream.Stream.concat(
                                     contractDeclaration.requiredContracts().stream(),
@@ -551,6 +566,7 @@ public final class Resolver {
             case Stmt.SumDecl sumDeclaration -> sumDeclaration.name();
             case Stmt.ProductDecl productDeclaration -> productDeclaration.name();
             case Stmt.NewtypeDecl newtypeDeclaration -> newtypeDeclaration.name();
+            case Stmt.EffectAliasDecl aliasDeclaration -> aliasDeclaration.name();
             case Stmt.ExternalClass externalClass -> externalClass.name();
             case Stmt.Witness witness -> witness.name();
             case Stmt.FunctionDeclaration function -> function.name();

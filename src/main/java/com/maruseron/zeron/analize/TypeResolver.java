@@ -39,8 +39,10 @@ final class TypeResolver {
                 .filter(candidate -> {
                     final var classDeclaration = context.classes.get(candidate);
                     final var contractDeclaration = context.contracts.get(candidate);
+                    final var aliasDeclaration = context.effectAliases.get(candidate);
                     return classDeclaration != null && classDeclaration.isPublic()
-                            || contractDeclaration != null && contractDeclaration.isPublic();
+                            || contractDeclaration != null && contractDeclaration.isPublic()
+                            || aliasDeclaration != null && aliasDeclaration.isPublic();
                 })
                 .distinct()
                 .toList();
@@ -187,6 +189,8 @@ final class TypeResolver {
                         resolveTypeNames(context, component.type(), component.name()));
             }
             case Stmt.NewtypeDecl newtype -> resolveTypeNames(context, newtype.underlyingType(), newtype.name());
+            case Stmt.EffectAliasDecl alias -> alias.members().forEach(member ->
+                    resolveTypeNames(context, member, alias.name()));
             case Stmt.ExternalClass externalClass -> {
                 externalClass.methods().forEach(method ->
                         resolveTypeNames(context, method.typeDescriptor(), method.name()));
@@ -224,6 +228,8 @@ final class TypeResolver {
     }
 
     static void validateFunctionTypes(final ResolutionContext context, final FunctionDescriptor function, final Token where) {
+        // Effect-row aliases expand before any row check; downstream code only sees exact effects.
+        EffectAliases.expandInto(context, function, where);
         for (final var parameter : function.typeParameters()) {
             validateTypeParameterBound(context, parameter, where);
             if (function.name().isEmpty() && !parameter.isAnonymousExistential()
@@ -326,6 +332,13 @@ final class TypeResolver {
             case NominalDescriptor nominal -> {
                 nominal.resolveName(resolveTypeName(context, nominal.name(), where));
                 MemberInteropResolver.validateStarTypeAmbiguity(context, nominal.name(), where);
+                if (EffectAliases.isAlias(context, nominal)) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                            where, "`" + nominal.name() + "` is an effect-row alias; it cannot be used"
+                                    + " where a single type is required. Use its concrete effects in a"
+                                    + " `performs` clause or handler-type set."));
+                    break;
+                }
                 if (!context.types.contains(nominal.name())) {
                     final var javaClass = context.javaClassPath.find(nominal.name());
                     if (javaClass == null) {
@@ -519,10 +532,20 @@ final class TypeResolver {
 
     static TypeDescriptor requireEffectType(final ResolutionContext context, final TypeDescriptor type,
                                             final Token where) {
+        if (EffectAliases.isAlias(context, type)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                    where, "Effect-row aliases cannot be handler cases; list the concrete effects or"
+                            + " use an explicit `case Effect`."));
+            return type;
+        }
         validateType(context, type, where);
         if (!isEffectType(context, type)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
-                    where, "Expected a declared effect type or an effect-kinded type parameter."));
+                    where, EffectAliases.isAlias(context, type)
+                            ? "`" + type.name() + "` is an effect-row alias; it cannot be used where a"
+                                    + " single effect is required. Name the concrete effects or use an"
+                                    + " explicit `case Effect`."
+                            : "Expected a declared effect type or an effect-kinded type parameter."));
         } else {
             validateEffectApplication(context, type, where);
         }
@@ -578,6 +601,13 @@ final class TypeResolver {
                                                final TypeDescriptor argument,
                                                final Token where) {
         if (parameter.isEffectRowKind()) {
+            if (EffectAliases.isAlias(context, argument)) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        "Effect-row alias `" + argument.name() + "` cannot be used as a bare type"
+                                + " argument; spell the exact row or widen the parameter's use site."));
+                return EffectRows.asRow(argument);
+            }
             if (!isEffectRowType(context, argument)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
                         where, "Type parameter '" + parameter.name()
@@ -604,7 +634,12 @@ final class TypeResolver {
                     where, "Type parameter '" + parameter.name()
                             + "' does not admit nullable type arguments."));
         }
-        if (parameter.isEffectKind() && !isEffectType(context, actual)) {
+        if (parameter.isEffectKind() && EffectAliases.isAlias(context, actual)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    where, "`" + actual.name() + "` is an effect-row alias; it cannot instantiate"
+                            + " effect parameter '" + parameter.name()
+                            + "', which denotes exactly one effect type."));
+        } else if (parameter.isEffectKind() && !isEffectType(context, actual)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
                     where, "Type parameter '" + parameter.name()
                             + "' requires an effect type argument."));

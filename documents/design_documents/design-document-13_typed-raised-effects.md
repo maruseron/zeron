@@ -23,8 +23,9 @@ storage, and resumption after the handler returns remain outside this implementa
 [ZEP-0119](../zeps/ZEP-0119.md).
 
 The implementation supports effect-row polymorphism through declaration-level `effect...` type
-parameters. It also supports explicit effect-only subtyping with `under` and the denotable top
-`Effect`; the relation is independent of ordinary contract conformance. Generic effect payloads use
+parameters. It also supports the denotable top `Effect`; user-declared effect subtyping with `under`
+was removed by [ZEP-0190](../zeps/ZEP-0190.md), so effects match by exact identity, and closed effect
+sets are abbreviated by the [ZEP-0191](../zeps/ZEP-0191.md) row aliases. Generic effect payloads use
 closed, invariant applications and a payload-carried ZEP-0015 descriptor for exact handler
 matching. There is no implicit wildcard case, though an unguarded `case Effect` is an
 explicit catch-all, and no asynchronous effects. Java checked exceptions can be mapped only through
@@ -53,7 +54,7 @@ public effect NotFound {
 ```
 
 An effect may also declare the type its handler returns to the perform site. `responds` follows the
-optional `is`, `under`, and `deriving` clauses:
+optional `is` and `deriving` clauses:
 
 ```zeron
 public effect Ask<T> responds T {}
@@ -171,28 +172,25 @@ Effect types in `performs` clauses and handler cases must resolve to a declared 
 non-generic name or a fully applied closed generic effect. Ordinary classes, contracts, raw generic
 types, nullable types, and mutable-reference types are not effect types. Applications are
 invariant and exact: `Failure<Int>` and `Failure<String>` are different identities. Effect identity
-is nominal plus exact application: generic effects have no applied `under` edges, while non-generic
-effects are related only by the reflexive and transitive closure of their `under` edges, and every
-declared effect is implicitly a subtype of the library top `Effect`.
+is nominal plus exact application: an effect matches only the same declared effect with the same
+applied arguments, or the library top `Effect`. There is no user-declared `under` ancestry and no
+ancestor-aware payload view or dispatch.
 
-An effect may name direct effect supertypes with `under`. The relation is independent of ordinary
-class inheritance and `is` conformance. Cycles, self-edges, and naming `Effect` as an `under`
-target are rejected. A child that names a payload-bearing parent redeclares every inherited payload
-member with the same name, type, and mutation capability; its canonical `new` delegates to the
-parent constructor by matching those declarations and stores no second copy. At most one direct
-parent may contribute payload state; every other direct parent, including its ancestors, must be
-stateless. The child may add further payload members.
+A named effect-row alias is a declaration, not an effect. `effect alias Name = { ... };` records a
+closed, finite set of exact effects; the compiler de-duplicates members, applies `Effect`
+absorption at declaration time, and expands the alias in every effect-row position. The expanded
+row is the semantic value, so an alias never creates an effect identity, never appears as a handler
+case, and has no runtime representation. A single-member alias is still a row, not an effect type.
+
+A handler case matches only its exact effect. Handler payloads retain the case's declared static
+type; a case for one effect never receives a different effect's payload. Coverage removes exactly
+the raised labels that a fully handled case names. `Effect` remains the only blanket case.
 
 The library top `Effect` is an ordinary stateless effect value. `Effect.fromException` wraps a host
 `Exception` in a library-owned payload effect; no other host-to-effect mapping is inferred. A bare
 `Effect` cannot be constructed, and ordinary classes cannot be assigned to it. Effect values are
 ordinary values: they can be stored, passed, and raised again, and raising a value of static type
 `Effect` adds `Effect` to the raised set.
-
-A subeffect satisfies a broader `performs` requirement, and a handler case for a super-effect matches
-its subeffects. Handler payloads retain the case's declared static type, so a parent-typed case
-exposes inherited payload but not subtype-only members. Coverage removes every raised element that
-is a subtype of a fully handled case, while a broader element remains.
 
 ### Responses and resumption
 
@@ -335,11 +333,11 @@ handled-effect, and handler-raised-effect sets. JVM callable interfaces encode o
 result and dispatch argument; effect capabilities remain in source-level descriptors and library
 metadata.
 
-The compiled-library index serializes effect and row markers, callable raised sets, direct `under`
-edges, handler shapes on exported values, response types on exported effects, and external-facade
-exception mappings needed for separately compiled clients. The effective payload shape needs no
-separate record: the exported canonical-constructor parameter types and names already describe the
-child's complete payload. Response metadata was added with API-index schema 17; indexes written by
+The compiled-library index serializes effect and row markers, callable raised sets, public
+effect-row aliases with their fully expanded rows, handler shapes on exported values, response types
+on exported effects, and external-facade exception mappings needed for separately compiled clients.
+Indexes that can contain `under` ancestry are rejected rather than partially read; consumers use
+API-index schema 21 with the standard-library API version 25. Response metadata was added with API-index schema 17; indexes written by
 older compilers have no field and are read as if the effect were abortive. The standard-library API
 version remains independent of the binary schema version. Consumers of schemas that predate the
 relevant metadata must rebuild or use a compatible compiler; such an index cannot communicate

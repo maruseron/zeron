@@ -1535,7 +1535,6 @@ final class ExpressionFlowResolver {
                 armPatterns.add(pattern);
                 if (arm.guard() == null && pattern.irrefutable()) fullyHandledEffects.add(effect);
             }
-            validateHandlerAmbiguity(context, handle.arms, context.frame.raisedEffects);
         } finally {
             RaisedEffectFlow.endHandledExpression(
                     context, enclosingEffects, fullyHandledEffects, handle.keyword);
@@ -1724,41 +1723,6 @@ final class ExpressionFlowResolver {
         return frame;
     }
 
-    /// Diagnoses incomparable handler cases that can both match a visible effect. A later library
-    /// may add the shared subtype; runtime dispatch reports that case instead of choosing.
-    private static void validateHandlerAmbiguity(final ResolutionContext context,
-                                                 final List<Expr.HandleArm> arms,
-                                                 final Set<TypeDescriptor> protectedEffects) {
-        final var hierarchy = context.effectHierarchy;
-        final var visible = protectedEffects == null
-                || protectedEffects.stream().anyMatch(effect -> effect.name().equals(EffectSubtyping.TOP_EFFECT))
-                ? hierarchy.allEffects()
-                : protectedEffects.stream()
-                        .filter(effect -> hierarchy.isEffect(effect.name()))
-                        .flatMap(effect -> hierarchy.visibleSubtypes(effect.name()).stream())
-                        .distinct()
-                        .toList();
-        for (int left = 0; left < arms.size(); left++) {
-            for (int right = left + 1; right < arms.size(); right++) {
-                final var leftEffect = arms.get(left).resolvedEffectType();
-                final var rightEffect = arms.get(right).resolvedEffectType();
-                if (context.effectHierarchy.isSubtype(leftEffect, rightEffect)
-                        || context.effectHierarchy.isSubtype(rightEffect, leftEffect)) continue;
-                final var shared = visible.stream()
-                        .filter(candidate -> hierarchy.isSubtype(TypeDescriptor.ofName(candidate), leftEffect)
-                                && hierarchy.isSubtype(TypeDescriptor.ofName(candidate), rightEffect))
-                        .findFirst();
-                if (shared.isEmpty()) continue;
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
-                        arms.get(right).keyword(),
-                        "Ambiguous handler cases: `" + leftEffect.name() + "` and `"
-                                + rightEffect.name() + "` are incomparable, but both match `"
-                                + shared.get() + "`."));
-            }
-        }
-    }
-
     private static TypeDescriptor resolveHandlerLiteral(final ResolutionContext context,
                                                         final Expr.HandlerLiteral handler) {
         final var enclosingEffects = context.frame.raisedEffects;
@@ -1786,7 +1750,6 @@ final class ExpressionFlowResolver {
                 armPatterns.add(pattern);
                 if (arm.guard() == null && pattern.irrefutable()) fullyHandledEffects.add(effect);
             }
-            validateHandlerAmbiguity(context, handler.arms, null);
             for (int index = 0; index < handler.arms.size(); index++) {
                 final var arm = handler.arms.get(index);
                 final var pattern = armPatterns.get(index);

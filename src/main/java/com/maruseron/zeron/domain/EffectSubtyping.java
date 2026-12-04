@@ -1,8 +1,9 @@
 package com.maruseron.zeron.domain;
 
 /**
- * The effect-subtyping relation used by effect-set operations. Resolution supplies the declared
- * {@code under} hierarchy; consumers that only compare identity use {@link #exact()}.
+ * The effect-matching relation used by effect-set operations. Effects match by exact identity,
+ * except that the built-in top {@link #TOP_EFFECT} matches any declared effect. There is no
+ * user-declared {@code under} hierarchy.
  */
 public interface EffectSubtyping {
     String TOP_EFFECT = "zeron.lang.Effect";

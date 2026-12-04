@@ -26,6 +26,7 @@ final class DeclarationRegistry {
     private final Map<String, Stmt.SumDecl> sums;
     private final Map<String, Stmt.ProductDecl> products;
     private final Map<String, Stmt.NewtypeDecl> newtypes;
+    private final Map<String, Stmt.EffectAliasDecl> effectAliases;
     private final Map<String, Stmt.FunctionDeclaration> functions;
     private final Map<String, List<Stmt.ExtensionMethod>> extensionMethods;
     private final Map<String, Stmt.Var> topLevelValues;
@@ -46,6 +47,7 @@ final class DeclarationRegistry {
             final Map<String, Stmt.SumDecl> sums,
             final Map<String, Stmt.ProductDecl> products,
             final Map<String, Stmt.NewtypeDecl> newtypes,
+            final Map<String, Stmt.EffectAliasDecl> effectAliases,
             final Map<String, Stmt.FunctionDeclaration> functions,
             final Map<String, List<Stmt.ExtensionMethod>> extensionMethods,
             final Map<String, Stmt.Var> topLevelValues,
@@ -64,6 +66,7 @@ final class DeclarationRegistry {
         this.sums = sums;
         this.products = products;
         this.newtypes = newtypes;
+        this.effectAliases = effectAliases;
         this.functions = functions;
         this.extensionMethods = extensionMethods;
         this.topLevelValues = topLevelValues;
@@ -102,6 +105,14 @@ final class DeclarationRegistry {
                 registerProduct(declaration);
             } else if (statement instanceof Stmt.NewtypeDecl declaration) {
                 registerNewtype(declaration);
+            } else if (statement instanceof Stmt.EffectAliasDecl declaration) {
+                registerType(declaration.name());
+                if (effectAliases.putIfAbsent(declaration.name().lexeme(), declaration) != null) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, declaration.name(),
+                            "Effect-row alias '" + declaration.name().lexeme()
+                                    + "' is already declared."));
+                }
             }
 
         }

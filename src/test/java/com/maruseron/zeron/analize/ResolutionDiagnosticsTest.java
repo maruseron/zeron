@@ -301,7 +301,10 @@ public final class ResolutionDiagnosticsTest {
                 }
                 class Empty is Sized {}
                 """, "ZR2032");
-        assertReportsCode("effect Retryable under Retryable {}", "ZR2029");
+        assertReportsCode("""
+                class Ordinary {}
+                fn bad(handler: Int ~> {Ordinary}): Int = 1;
+                """, "ZR2029");
         assertReportsCode("fn same<T>(left: T, right: T): Boolean = left == right;", "ZR2031");
         assertReportsCode("""
                 fn label(value: Int): String = match (value) {

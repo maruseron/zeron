@@ -415,7 +415,7 @@ public final class Parser {
             if (levelMarker == null && matchSoftKeyword("handler")) return namedHandlerDeclaration(false);
             if (levelMarker == null && matchSoftKeyword("model")) return modelDeclaration(false);
             if (match(NAMESPACE)) return namespaceDeclaration();
-            if (match(EFFECT)) return effectDeclaration(false);
+            if (match(EFFECT)) return effectDeclarationOrAlias(false);
             if (match(EXTENSION)) return extensionDeclaration(false);
             if (match(EXTERNAL)) {
                 if (match(CLASS)) return externalClassDeclaration(false);
@@ -432,7 +432,7 @@ public final class Parser {
                     return classDeclaration(true, false, true);
                 }
                 if (match(CLASS)) return classDeclaration(true);
-                if (match(EFFECT)) return effectDeclaration(true);
+                if (match(EFFECT)) return effectDeclarationOrAlias(true);
                 if (match(CONTRACT)) return contractDeclaration(true);
                 if (match(TYPE)) return typeDeclaration(true);
                 if (match(WITNESS)) {
@@ -467,7 +467,7 @@ public final class Parser {
                 return looksLikeBundleDeclaration()
                         ? witnessBundleDeclaration(false, false) : witnessDeclaration();
             }
-            if (levelMarker == null && match(EFFECT)) return effectDeclaration(false);
+            if (levelMarker == null && match(EFFECT)) return effectDeclarationOrAlias(false);
             if (levelMarker == null && match(CONTRACT)) return contractDeclaration(false);
             if (levelMarker == null && match(TYPE)) return typeDeclaration(false);
             if (levelMarker == null && matchSoftKeyword("newtype")) return newtypeDeclaration(false);
@@ -524,6 +524,7 @@ public final class Parser {
             case Stmt.SumDecl sum -> sum.name();
             case Stmt.ProductDecl product -> product.name();
             case Stmt.NewtypeDecl newtype -> newtype.name();
+            case Stmt.EffectAliasDecl alias -> alias.name();
             case Stmt.AnnotationDeclaration annotation -> annotation.name();
             default -> null;
         };
@@ -635,6 +636,7 @@ public final class Parser {
             case Stmt.ProductDecl product -> product.isPublic();
             case Stmt.SumDecl sum -> sum.isPublic();
             case Stmt.NewtypeDecl newtype -> newtype.isPublic();
+            case Stmt.EffectAliasDecl alias -> alias.isPublic();
             case Stmt.ExternalFunction externalFunction -> externalFunction.isPublic();
             case Stmt.FunctionDeclaration function -> function.isPublic();
             default -> false;
@@ -1840,8 +1842,27 @@ public final class Parser {
         return classDeclaration(isTopLevelPublic, false, false);
     }
 
-    private Stmt.ClassDecl effectDeclaration(final boolean isPublic) {
+    private Stmt effectDeclarationOrAlias(final boolean isPublic) {
+        if (matchSoftKeyword("alias")) return effectAliasDeclaration(isPublic);
         return classDeclaration(isPublic, true, false);
+    }
+
+    /// A named, closed effect row: `effect alias Name = { First, Second };`. `alias` is a soft
+    /// keyword after `effect`, so no general `alias` token is claimed.
+    private Stmt.EffectAliasDecl effectAliasDeclaration(final boolean isPublic) {
+        final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect effect-row alias name."));
+        rejectSelfDeclarationName(name, "Effect-row alias");
+        consume(EQUAL, "Expect '=' after an effect-row alias name.");
+        consume(LEFT_BRACE, "Expect '{' before the aliased effects.");
+        final var members = new ArrayList<TypeDescriptor>();
+        if (!check(RIGHT_BRACE)) {
+            do {
+                members.add(collectType());
+            } while (match(COMMA));
+        }
+        consume(RIGHT_BRACE, "Expect '}' after the aliased effects.");
+        consume(SEMICOLON, "Expect ';' after an effect-row alias declaration.");
+        return new Stmt.EffectAliasDecl(name, List.copyOf(members), isPublic);
     }
 
     private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic,
@@ -1900,20 +1921,19 @@ public final class Parser {
                     }
                 } while (match(COMMA));
             }
-            final var underEffects = new ArrayList<Stmt.ContractUse>();
             if (match(UNDER)) {
-                if (!isEffect) {
-                    error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                            "Only effect declarations may name effect supertypes with 'under'.");
-                }
+                error(previous(), DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                        "User-declared effect subtyping with 'under' was removed: effects now match"
+                                + " by exact identity. Group exact effects with an effect-row alias,"
+                                + " name each effect in the handler, or use an explicit"
+                                + " 'case Effect' for a catch-all.");
+                // Recover the old spelling so later declarations are still parsed.
                 do {
-                    final var effectName = unresolvedTypeToken(
-                            consume(IDENTIFIER, "Expect effect name after 'under'."));
+                    consume(IDENTIFIER, "Expect effect name after 'under'.");
                     if (check(LESS)) {
                         error(peek(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Effect supertypes cannot have type arguments.");
                     }
-                    underEffects.add(new Stmt.ContractUse(effectName, List.of()));
                 } while (match(COMMA));
             }
             TypeDescriptor responseType = null;
@@ -2151,7 +2171,7 @@ public final class Parser {
             return new Stmt.ClassDecl(name, List.copyOf(typeParameters.values()), List.copyOf(contractUses),
                     List.copyOf(fields), List.copyOf(properties), constructor,
                     List.copyOf(namedConstructors), List.copyOf(methods), List.copyOf(staticFunctions),
-                    List.copyOf(patterns), isTopLevelPublic, isEffect, List.copyOf(underEffects),
+                    List.copyOf(patterns), isTopLevelPublic, isEffect,
                     derivedContracts, storedStateOrder,
                     higherKindedContractUses, higherKindedImplementations, literalSuffixes,
                     isDataClass, dataComponents, initializerBlocks, List.of(), closingBrace,

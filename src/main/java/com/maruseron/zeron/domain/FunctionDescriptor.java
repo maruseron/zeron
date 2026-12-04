@@ -10,8 +10,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
     private final TypeDescriptor returnType;
     private final List<TypeDescriptor> parameters;
     private final List<TypeParameterDescriptor> typeParameters;
-    private final List<TypeDescriptor> raisedEffects;
-    private final List<TypeDescriptor> handledEffects;
+    private List<TypeDescriptor> raisedEffects;
+    private List<TypeDescriptor> handledEffects;
     private final boolean handlerShape;
     private int hiddenEvidenceCount;
     private int hiddenDescriptorCount;
@@ -179,6 +179,19 @@ public final class FunctionDescriptor implements TypeDescriptor {
 
     public List<TypeDescriptor> handledEffects() {
         return handledEffects;
+    }
+
+    /// Replaces the raised-effect row, for example after expanding an effect-row alias. Alias names
+    /// never become part of the descriptor; the declaration records the expanded identity.
+    public FunctionDescriptor withRaisedEffects(final List<TypeDescriptor> effects) {
+        raisedEffects = handlerShape ? normalizedEffects(effects) : EffectRows.normalize(effects);
+        return this;
+    }
+
+    /// Replaces the handled-effect set of a handler type after alias expansion.
+    public FunctionDescriptor withHandledEffects(final List<TypeDescriptor> effects) {
+        handledEffects = normalizedEffects(effects);
+        return this;
     }
 
     public boolean isHandler() {

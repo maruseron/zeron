@@ -24,6 +24,7 @@ final class ResolutionContext {
     final Map<String, Stmt.SumDecl> sums = new LinkedHashMap<>();
     final Map<String, Stmt.ProductDecl> products = new LinkedHashMap<>();
     final Map<String, Stmt.NewtypeDecl> newtypes = new LinkedHashMap<>();
+    final Map<String, Stmt.EffectAliasDecl> effectAliases = new LinkedHashMap<>();
     boolean representationContext;
     boolean entryAwaits;
     /// Sums whose case constructors may currently be named without qualification. Only the arms
@@ -97,10 +98,11 @@ final class ResolutionContext {
         this.javaClassPath = Objects.requireNonNull(javaClassPath);
         importResolver = new ImportResolver(types, classes, contracts, sums, functions, extensionMethods,
                 topLevelValues, annotationDeclarations, declarationPackages, namespaceMemberPackages,
-                namespaces, javaClassPath);
+                namespaces, javaClassPath, effectAliases);
         topLevelValuePlanner = new TopLevelValuePlanner(topLevelValues, namespaces);
         declarationRegistrar = new DeclarationRegistry(
-                types, classes, externalClasses, contracts, sums, products, newtypes, functions, extensionMethods,
+                types, classes, externalClasses, contracts, sums, products, newtypes, effectAliases,
+                functions, extensionMethods,
                 topLevelValues, topLevelValueSymbols,
                 topLevelTokensByDeclaration, functionSymbolTokens, functionNamesByDeclaration,
                 externalFunctionBindings, symbols, javaClassPath, Objects.requireNonNull(functionBindings));

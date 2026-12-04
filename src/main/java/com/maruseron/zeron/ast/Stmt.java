@@ -294,6 +294,34 @@ public sealed interface Stmt {
 
     record ProductComponent(Token name, TypeDescriptor type) {}
 
+    /// A named, closed effect row. `members` holds the declared members as written; `expansion` is
+    /// the resolved, de-duplicated, `Effect`-absorbed row. The declaration has no runtime identity
+    /// and never participates in type identity beyond that expansion.
+    final class EffectAliasDecl implements Stmt, Decl {
+        private final Token name;
+        private final List<TypeDescriptor> members;
+        private final boolean isPublic;
+        private List<TypeDescriptor> expansion = List.of();
+        private boolean resolved;
+
+        public EffectAliasDecl(final Token name, final List<TypeDescriptor> members,
+                               final boolean isPublic) {
+            this.name = name;
+            this.members = List.copyOf(members);
+            this.isPublic = isPublic;
+        }
+
+        public Token name() { return name; }
+        public List<TypeDescriptor> members() { return members; }
+        public boolean isPublic() { return isPublic; }
+        public List<TypeDescriptor> expansion() { return expansion; }
+        public boolean isResolved() { return resolved; }
+        public void setExpansion(final List<TypeDescriptor> expansion) {
+            this.expansion = List.copyOf(expansion);
+            this.resolved = true;
+        }
+    }
+
     record NewtypeDecl(Token name, List<TypeParameterDescriptor> typeParameters,
                        TypeDescriptor underlyingType, Expr validator,
                        boolean isPublic, List<Token> derivedContracts) implements Stmt, Decl {
@@ -485,7 +513,7 @@ public sealed interface Stmt {
                      Constructor constructor, List<NamedConstructor> namedConstructors,
                      List<Method> methods, List<Stmt.Function> staticFunctions,
                      List<Pattern> patterns,
-                     boolean isPublic, boolean isEffect, List<ContractUse> underEffects,
+                     boolean isPublic, boolean isEffect,
                      List<Token> derivedContracts, List<Token> storedStateOrder,
                      List<ContractUse> higherKindedContractUses,
                      List<Witness> higherKindedImplementations,
@@ -497,7 +525,6 @@ public sealed interface Stmt {
         public ClassDecl {
             patterns = List.copyOf(patterns);
             staticFunctions = List.copyOf(staticFunctions);
-            underEffects = List.copyOf(underEffects);
             derivedContracts = List.copyOf(derivedContracts);
             storedStateOrder = List.copyOf(storedStateOrder);
             higherKindedContractUses = List.copyOf(higherKindedContractUses);
@@ -524,7 +551,7 @@ public sealed interface Stmt {
                          List<InitializerBlock> initializerBlocks,
                          List<TypeDescriptor> declaredConstructorEffects) {
             this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, List.of(), patterns, isPublic, isEffect, List.of(), derivedContracts,
+                    methods, List.of(), patterns, isPublic, isEffect, derivedContracts,
                     storedStateOrder, higherKindedContractUses, higherKindedImplementations,
                     literalSuffixes, dataClass, dataComponents, initializerBlocks,
                     declaredConstructorEffects, null, null);
@@ -534,7 +561,7 @@ public sealed interface Stmt {
                          List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
                          Constructor constructor, List<NamedConstructor> namedConstructors,
                          List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect, List<ContractUse> underEffects,
+                         boolean isPublic, boolean isEffect,
                          List<Token> derivedContracts, List<Token> storedStateOrder,
                          List<ContractUse> higherKindedContractUses,
                          List<Witness> higherKindedImplementations,
@@ -545,7 +572,7 @@ public sealed interface Stmt {
                          Token closingBrace) {
             this(name, typeParameters, contractUses, fields, properties, constructor,
                     namedConstructors, methods, List.of(), patterns, isPublic, isEffect,
-                    underEffects, derivedContracts, storedStateOrder, higherKindedContractUses,
+                    derivedContracts, storedStateOrder, higherKindedContractUses,
                     higherKindedImplementations, literalSuffixes, dataClass, dataComponents,
                     initializerBlocks, declaredConstructorEffects, closingBrace, null);
         }

@@ -1268,6 +1268,38 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void hoversEffectRowAliasesWithTheirMembers() throws Exception {
+        final var source = """
+                effect FileNotFound {
+                    public property path: String;
+                }
+                effect PermissionDenied {
+                    public property path: String;
+                }
+                public effect alias FileErrors = { FileNotFound, PermissionDenied };
+                fn read(): String performs FileErrors = perform FileNotFound.new("/missing");
+                fn main() {}
+                """;
+        final var project = project(source);
+        final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+        final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
+
+        final var declarationHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
+                DocumentCoordinates.positionAt(source, source.indexOf("FileErrors"))));
+        final var useHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
+                DocumentCoordinates.positionAt(source, source.lastIndexOf("FileErrors"))));
+
+        assertNotNull(declarationHover);
+        assertTrue(declarationHover.getContents().getRight().getValue(),
+                declarationHover.getContents().getRight().getValue()
+                        .contains("effect alias FileErrors = { FileNotFound, PermissionDenied }"));
+        assertNotNull(useHover);
+        assertTrue(useHover.getContents().getRight().getValue(),
+                useHover.getContents().getRight().getValue()
+                        .contains("effect alias FileErrors = { FileNotFound, PermissionDenied }"));
+    }
+
+    @Test
     public void hoverShowsExtensionMethodSignatureAtCall() throws Exception {
         final var source = """
                 class Box {

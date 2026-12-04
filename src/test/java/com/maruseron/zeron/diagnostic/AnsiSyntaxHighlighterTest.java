@@ -80,6 +80,7 @@ public class AnsiSyntaxHighlighterTest {
     public void highlightsEffectHierarchiesAndSoftKeywordsContextually() {
         final var highlighted = AnsiSyntaxHighlighter.highlight("""
                 public effect IoFailure under IOError, Retryable {}
+                public effect alias FileErrors = { FileNotFound, PermissionDenied };
                 public newtype Positive = Int where value > 0;
                 fn present(option: Option<Int>): Boolean = option matches Option.Some(value);
                 let where = 2;
@@ -87,6 +88,7 @@ public class AnsiSyntaxHighlighterTest {
                 """);
 
         assertEquals(1, occurrences(highlighted, AnsiColor.apply("under", "35")));
+        assertEquals(1, occurrences(highlighted, AnsiColor.apply("alias", "35")));
         assertEquals(1, occurrences(highlighted, AnsiColor.apply("where", "35")));
         assertEquals(1, occurrences(highlighted, AnsiColor.apply("matches", "35")));
     }

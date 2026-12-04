@@ -749,7 +749,8 @@ final class LspFeatures {
         }
         final var javaDetails = javaHoverDetails(snapshot, path, tokens, token, symbols);
         if (symbol == null && type == null && callSiteType == null && javaDetails.isEmpty()
-                && symbols.bundledEffectDetail(token.lexeme()) == null) return null;
+                && symbols.bundledEffectDetail(token.lexeme()) == null
+                && symbols.effectAliasDetail(token.lexeme()) == null) return null;
         final var scopedReceiver = target != null && target.type() == TokenType.THIS
                 && Boolean.TRUE.equals(scopedReceiverFor(symbols.unitFor(path), target));
         final var symbolModel = symbol != null && symbol.detail().startsWith("model ");
@@ -803,6 +804,10 @@ final class LspFeatures {
             // declaration text so a `performs` clause explains the effect and its response type.
             details.removeIf(detail -> detail.equals("class " + token.lexeme()));
             details.add(bundledEffect);
+        }
+        final var aliasDetail = symbols.effectAliasDetail(token.lexeme());
+        if (aliasDetail != null && details.isEmpty()) {
+            details.add(aliasDetail);
         }
         if (modelDetail != null
                 && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
@@ -2063,6 +2068,7 @@ final class LspFeatures {
         private final Map<String, String> modelDetailsByGeneratedClassName = new LinkedHashMap<>();
         private final Map<String, String> namespacesByOwner = new LinkedHashMap<>();
         private final Map<String, String> bundledEffectDetails = new LinkedHashMap<>();
+        private final Map<String, String> effectAliasDetails = new LinkedHashMap<>();
         private final Map<String, List<String>> parameterNamesByQualifiedName = new LinkedHashMap<>();
         private final Map<Token, TypeParameterDescriptor> typeParametersByToken = new IdentityHashMap<>();
         private final List<TypeParameterScope> typeParameterScopes = new ArrayList<>();
@@ -2127,6 +2133,16 @@ final class LspFeatures {
                 final var path = snapshot.filesByCompilerPath().get(unit.sourcePath());
                 if (path != null) indexUnitAtPath(unit, path);
             }
+            // A compiled library exports each effect-row alias as an already expanded row, so its
+            // hover text can be recovered without the declaration source.
+            for (final var library : snapshot.libraries()) {
+                for (final var declaration : library.declarations()) {
+                    if (!(declaration instanceof ZeronLibraryIndex.EffectAliasExport alias)) continue;
+                    final var name = simpleTypeName(alias.qualifiedName());
+                    effectAliasDetails.putIfAbsent(name,
+                            formatEffectAliasDetail(name, alias.expansion()));
+                }
+            }
             // Bundled standard-library units are compiled but are not project units. Index them
             // when the request targets one of their sources so an editor preview can hover and
             // navigate; project documents keep the unresolved-call-site hover they already have.
@@ -2144,12 +2160,17 @@ final class LspFeatures {
             // `performs` clause still explains itself before the editor opens the preview.
             for (final var unit : snapshot.previewUnits()) {
                 for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                    if (!(member.declaration() instanceof Stmt.ClassDecl clazz) || !clazz.isEffect()) continue;
-                    bundledEffectDetails.putIfAbsent(simpleTypeName(clazz.name().lexeme()),
-                            "effect " + simpleTypeName(clazz.name().lexeme())
-                                    + formatTypeParameters(clazz.typeParameters())
-                                    + (clazz.responseType() == null ? ""
-                                    : " responds " + TypeFormatter.format(clazz.responseType())));
+                    if (member.declaration() instanceof Stmt.ClassDecl clazz && clazz.isEffect()) {
+                        bundledEffectDetails.putIfAbsent(simpleTypeName(clazz.name().lexeme()),
+                                "effect " + simpleTypeName(clazz.name().lexeme())
+                                        + formatTypeParameters(clazz.typeParameters())
+                                        + (clazz.responseType() == null ? ""
+                                        : " responds " + TypeFormatter.format(clazz.responseType())));
+                    } else if (member.declaration() instanceof Stmt.EffectAliasDecl alias) {
+                        final var name = simpleTypeName(alias.name().lexeme());
+                        effectAliasDetails.putIfAbsent(name, formatEffectAliasDetail(name,
+                                alias.isResolved() ? alias.expansion() : alias.members()));
+                    }
                 }
             }
             indexAnnotationReferences();
@@ -2597,6 +2618,13 @@ final class LspFeatures {
                     value.namedConstructors().forEach(constructor -> addConstructor(constructor.name(),
                                     constructor.typeDescriptor(), unit.packageName(),
                                     value.name().lexeme(), path, constructor.isPublic()));
+                } else if (declaration instanceof Stmt.EffectAliasDecl value) {
+                    final var name = simpleTypeName(value.name().lexeme());
+                    final var detail = formatEffectAliasDetail(name,
+                            value.isResolved() ? value.expansion() : value.members());
+                    addType(value.name(), unit.packageName(), value.isPublic(), path,
+                            "effect alias", "", detail);
+                    effectAliasDetails.putIfAbsent(name, detail);
                 } else if (declaration instanceof Stmt.ExternalClass value) {
                     addType(value.name(), unit.packageName(), value.isPublic(), path,
                             "external class", "", "external class " + simpleTypeName(value.name().lexeme())
@@ -2908,6 +2936,18 @@ final class LspFeatures {
 
         String bundledEffectDetail(final String name) {
             return bundledEffectDetails.get(name);
+        }
+
+        String effectAliasDetail(final String name) {
+            return effectAliasDetails.get(name);
+        }
+
+        private static String formatEffectAliasDetail(final String name,
+                                                     final List<TypeDescriptor> members) {
+            final var row = members.isEmpty() ? "{}"
+                    : members.stream().map(TypeFormatter::format)
+                            .collect(java.util.stream.Collectors.joining(", ", "{ ", " }"));
+            return "effect alias " + name + " = " + row;
         }
 
         private static boolean isCompilerGenerated(final String name) {

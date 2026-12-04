@@ -154,6 +154,23 @@ public final class SourceFormatterTest {
     }
 
     @Test
+    public void formatsEffectRowAliasDeclarationsIdempotently() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = "public effect alias FileErrors={FileNotFound,PermissionDenied};\n"
+                + "fn read():String performs FileErrors=perform FileNotFound.new();\n";
+
+        final var result = SourceFormatter.format(source, "Alias.zn", style);
+        assertTrue(result.diagnostics().toString(), result.formattedSource().isPresent());
+        final var formatted = result.formattedSource().orElseThrow();
+
+        assertTrue(formatted, formatted.contains("public effect alias FileErrors ="));
+        assertTrue(formatted, formatted.contains("FileNotFound"));
+        assertTrue(formatted, formatted.contains("PermissionDenied"));
+        assertEquals(formatted, SourceFormatter.format(formatted, "Alias.zn", style)
+                .formattedSource().orElseThrow());
+    }
+
+    @Test
     public void normalizesMultilineCommentLineEndingsToTheFileConvention() throws Exception {
         final var style = CanonicalStyle.load();
         final var source = "fn main(){/* first\r\nsecond */let value=1;}\n";

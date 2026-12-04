@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### Compatibility and migration
+
+- The API-index schema advances from 20 to 21, and the standard-library API advances from 24 to 25.
+  Indexes that can contain user-declared effect ancestry (schemas 12 through 20) are rejected with
+  a rebuild diagnostic rather than partially read; schema 9 remains readable as the pre-`under`
+  reference.
+- User-declared effect subtyping with `under` was removed. Effects now match by exact identity,
+  including exact applied type arguments for generic effects, and `under` reports a targeted
+  migration diagnostic. Replace an effect hierarchy with a named effect-row alias, list the
+  concrete effects in each handler, and keep an explicit `case Effect` for an intentional
+  catch-all. Shared payload data belongs in a common data type; shared behavior belongs in a
+  common contract and helper.
+
+### Compiler and language work
+
+- Implemented ZEP-0190. Effect declarations no longer accept `under`; effect rows, handler cases,
+  coverage, and dispatch use exact effect identity, while `performs Effect` and an unguarded,
+  irrefutable `case Effect` remain the only catch-all. Generated effect payloads no longer encode
+  user ancestry through JVM superclasses or marker interfaces, and the library index no longer
+  carries `under` edges or effective inherited payload shapes.
+- Implemented ZEP-0191. `effect alias Name = { ... };` declares a closed, finite effect row that
+  expands transparently in `performs` clauses, function types, and handler-type sets. Members are
+  resolved to exact effects, de-duplicated, `Effect`-absorbed, and cycle-checked at declaration
+  time; handler cases remain concrete. Public aliases are exported through the API index with their
+  expanded rows, and alias names never participate in type identity or runtime dispatch. Hovering an
+  alias, at its declaration or at a row that names it, shows the name with its expanded row. Bare
+  aliases in effect-row type arguments and parameterized or open aliases remain follow-up work.
+
 ## [0.10.0] - 2026, 2 DEC
 
 ### Compatibility and migration

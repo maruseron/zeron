@@ -65,6 +65,7 @@ topLevelItem = varDecl
              | externalClassDecl
              | publicExternalClassDecl
              | effectDecl
+             | effectAliasDecl
              | publicEffectDecl
              | extensionDecl
              | publicExtensionDecl
@@ -208,14 +209,19 @@ plainParameters = [ plainParameter, { ",", plainParameter } ] ;
 plainParameter = { annotationApplication }, IDENTIFIER, ":", type ;
 classDecl = "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
               [ derivingClause ], "{", { classMember }, "}" ;
-(* [CHANGED] Effects use the class-member syntax and additionally accept type parameters,
-   nominal contract uses after `is`, effect supertypes after `under`, a response type after
-   `responds`, and `deriving`. ZEP-0118. *)
+(* [CHANGED] ZEP-0190: user-declared effect subtyping with `under` is removed. The token remains
+   reserved so old source receives a targeted migration diagnostic; `under` is not a grammar
+   production for declarations.
+   [CHANGED] Effects use the class-member syntax and additionally accept type parameters,
+   nominal contract uses after `is`, a response type after `responds`, and `deriving`. ZEP-0118. *)
 effectDecl = "effect", IDENTIFIER, [ typeParameters ],
               [ "is", contractUse, { ",", contractUse } ],
-              [ "under", qualifiedName, { ",", qualifiedName } ],
               [ "responds", type ],
               [ derivingClause ], "{", { classMember }, "}" ;
+(* [CHANGED] ZEP-0191: a named effect-row alias. `alias` is a soft keyword only directly after
+   `effect`. The members are a closed, finite set of exact effects and previously declared
+   aliases; the declaration has no runtime identity. *)
+effectAliasDecl = "effect", "alias", IDENTIFIER, "=", effectSet, ";" ;
 extensionDecl = "extension", [ typeParameters ], type, "{", { extensionMember }, "}" ;
 
 (* [CHANGED] Annotations: optional, stackable applications on extension members. An extension

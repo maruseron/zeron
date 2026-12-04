@@ -143,6 +143,13 @@ public final class ZeronLibraryIndexDump {
                 case ZeronLibraryIndex.ExtensionExport _ -> throw new IllegalStateException(
                         "Extension exports must be grouped before declaration printing.");
                 case ZeronLibraryIndex.DocumentationExport ignored -> { }
+                case ZeronLibraryIndex.EffectAliasExport alias -> {
+                    System.out.println("effect alias " + alias.qualifiedName() + " = {"
+                            + alias.expansion().stream().map(ZeronLibraryIndexDump::formatType)
+                                    .collect(Collectors.joining(", ")) + "}");
+                    printDocumentation(documentation, printedDocumentation,
+                            alias.qualifiedName(), "  ");
+                }
                 case ZeronLibraryIndex.ValueExport value -> {
                     System.out.println("value " + value.qualifiedName() + ": " + formatType(value.type()));
                     // System.out.println("  Namespace: " + namespaceLabel(value.namespaceName()));

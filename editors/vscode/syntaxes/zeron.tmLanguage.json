@@ -215,6 +215,20 @@
           }
         },
         {
+          "match": "\\b(effect)\\s+(alias)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.type.zeron"
+            },
+            "2": {
+              "name": "keyword.declaration.type.zeron"
+            },
+            "3": {
+              "name": "entity.name.type.zeron"
+            }
+          }
+        },
+        {
           "match": "\\b(class|contract|effect|extension|type|witness)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {

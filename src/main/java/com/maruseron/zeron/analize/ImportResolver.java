@@ -51,6 +51,7 @@ final class ImportResolver {
     private final Map<String, String> namespaceMemberPackages;
     private final Set<String> namespaces;
     private final JavaClassPath javaClassPath;
+    private final Map<String, Stmt.EffectAliasDecl> effectAliases;
 
     ImportResolver(final Set<String> types,
     final Map<String, Stmt.ClassDecl> classes,
@@ -63,7 +64,8 @@ final class ImportResolver {
                    final Map<String, String> declarationPackages,
                    final Map<String, String> namespaceMemberPackages,
                    final Set<String> namespaces,
-                   final JavaClassPath javaClassPath) {
+                   final JavaClassPath javaClassPath,
+                   final Map<String, Stmt.EffectAliasDecl> effectAliases) {
         this.types = types;
         this.classes = classes;
         this.contracts = contracts;
@@ -76,6 +78,7 @@ final class ImportResolver {
         this.namespaceMemberPackages = namespaceMemberPackages;
         this.namespaces = namespaces;
         this.javaClassPath = javaClassPath;
+        this.effectAliases = effectAliases;
     }
 
     Validation validate(final CompilationUnit unit) {
@@ -99,6 +102,8 @@ final class ImportResolver {
         classes.keySet().stream().filter(name -> packageOf(name).equals(unit.packageName()))
                 .map(ImportResolver::simpleName).forEach(localTypeNames::add);
         contracts.keySet().stream().filter(name -> packageOf(name).equals(unit.packageName()))
+                .map(ImportResolver::simpleName).forEach(localTypeNames::add);
+        effectAliases.keySet().stream().filter(name -> packageOf(name).equals(unit.packageName()))
                 .map(ImportResolver::simpleName).forEach(localTypeNames::add);
         functions.keySet().stream().filter(name -> packageOf(name).equals(unit.packageName()))
                 .map(ImportResolver::simpleName).forEach(localValueNames::add);
@@ -216,12 +221,13 @@ final class ImportResolver {
             }
             final var classDeclaration = classes.get(target);
             final var contractDeclaration = contracts.get(target);
+            final var effectAliasDeclaration = effectAliases.get(target);
             final var functionDeclaration = functions.get(target);
             final var extensionFamily = extensionMethods.getOrDefault(target, List.of());
             final var valueDeclaration = topLevelValues.get(target);
             final var annotationDeclaration = annotationDeclarations.get(target);
             final var javaClass = javaClassPath.find(target);
-            if (classDeclaration == null && contractDeclaration == null
+            if (classDeclaration == null && contractDeclaration == null && effectAliasDeclaration == null
                     && functionDeclaration == null && extensionFamily.isEmpty()
                     && valueDeclaration == null && annotationDeclaration == null && javaClass == null) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT,
@@ -236,6 +242,7 @@ final class ImportResolver {
             }
             final var isPublic = classDeclaration != null ? classDeclaration.isPublic()
                     : contractDeclaration != null ? contractDeclaration.isPublic()
+                    : effectAliasDeclaration != null ? effectAliasDeclaration.isPublic()
                     : functionDeclaration != null ? functionDeclaration.isPublic()
                     : !extensionFamily.isEmpty() ? extensionFamily.stream().anyMatch(Stmt.ExtensionMethod::isPublic)
                     : annotationDeclaration != null ? annotationDeclaration.isPublic()
@@ -247,7 +254,8 @@ final class ImportResolver {
                         (valueDeclaration == null ? "Type '" : "Value '") + target + "' is not public."));
             }
             if (annotationDeclaration != null) continue;
-            if (classDeclaration != null || contractDeclaration != null || javaClass != null) {
+            if (classDeclaration != null || contractDeclaration != null
+                    || effectAliasDeclaration != null || javaClass != null) {
                 if (BuiltinTypes.NAMES.contains(importDeclaration.localName())) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT,
                             importDeclaration.location(),
@@ -336,7 +344,8 @@ final class ImportResolver {
                 explicitOnDemandPackages.add(importDeclaration.qualifiedName());
             } else {
                 var knownType = classes.containsKey(importDeclaration.qualifiedName())
-                        || contracts.containsKey(importDeclaration.qualifiedName());
+                        || contracts.containsKey(importDeclaration.qualifiedName())
+                        || effectAliases.containsKey(importDeclaration.qualifiedName());
                 if (!knownType) {
                     try {
                         knownType = javaClassPath.find(importDeclaration.qualifiedName()) != null;
@@ -398,6 +407,7 @@ final class ImportResolver {
     private boolean packageExists(final String packageName) {
         return classes.keySet().stream().anyMatch(name -> packageOf(name).equals(packageName))
                 || contracts.keySet().stream().anyMatch(name -> packageOf(name).equals(packageName))
+                || effectAliases.keySet().stream().anyMatch(name -> packageOf(name).equals(packageName))
                 || annotationDeclarations.keySet().stream().anyMatch(name -> packageOf(name).equals(packageName))
                 || declarationPackages.containsValue(packageName);
     }

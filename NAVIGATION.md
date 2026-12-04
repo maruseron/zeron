@@ -105,6 +105,7 @@ not edit generated class files as source; regenerate them from Java/Zeron source
 | `src/test/java/com/maruseron/zeron/` | Tests mirroring compiler phases, plus Java interop fixtures |
 | `documents/design_documents/` | Authoritative design notes and the implemented grammar |
 | `documents/workstreams/` | Concern-based plans: index, numbered parts, dependencies, and release ledger |
+| `documents/readiness/` | Durable series readiness gates, criteria, and evidence |
 | `documents/releases/` | Release plans: candidates, selected scope, release engineering, and archived plans |
 | `documents/zeps/` | Proposals, decision records, and published release state |
 | `documents/developer_guides/` | Workflow guides: change surfaces, testing, diagnostics, artifacts |

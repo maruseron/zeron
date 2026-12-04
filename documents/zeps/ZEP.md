@@ -227,6 +227,17 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0202](./ZEP-0202.md) | Origin-Preserving Generic Admissibility | Draft | Unscheduled | — |
 | [ZEP-0203](./ZEP-0203.md) | Canonical Witness Selection for Derived Equality and Hashing | Draft | Unscheduled | - |
 | [ZEP-0204](./ZEP-0204.md) | Production Distribution and Installation Layout | Draft | Unscheduled | - |
+| [ZEP-0205](./ZEP-0205.md) | Zeron 1.0 Compatibility and Stability Contract | Draft | Unscheduled | - |
+| [ZEP-0206](./ZEP-0206.md) | Zeron Library Identity and Artifact Format | Draft | Unscheduled | - |
+| [ZEP-0207](./ZEP-0207.md) | Dependency Resolution and Project Lockfile | Draft | Unscheduled | - |
+| [ZEP-0208](./ZEP-0208.md) | Incremental Compilation and Build Caching | Draft | Unscheduled | - |
+| [ZEP-0209](./ZEP-0209.md) | Deterministic Builds and Reproducible Artifacts | Draft | Unscheduled | - |
+| [ZEP-0210](./ZEP-0210.md) | Toolchain Migration and Upgrade Paths | Draft | Unscheduled | - |
+| [ZEP-0211](./ZEP-0211.md) | Language Server Workspace Model | Draft | Unscheduled | - |
+| [ZEP-0212](./ZEP-0212.md) | Compiler Performance Budgets and Regression Gates | Draft | Unscheduled | - |
+| [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
+| [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Draft | Unscheduled | - |
+| [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
 
 ## Release history
 

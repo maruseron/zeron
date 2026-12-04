@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md) |
 
 ## Mission
 
@@ -22,7 +22,8 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Ready | — |
 | 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Ready | — |
 | 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | Scoped follow-up for one-shot `Stream` and `Iterator` lifetimes | 8 | Draft | — |
-| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Origin-preserving generic admissibility: `admits scoped`, normalization, member results, and variance | 2, 3, 6 | Deferred | — |
+| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Origin-preserving generic admissibility: `admits scoped`, normalization, member results, and variance | 2, 3, 6 | Deferred | - |
+| 9 | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6 | Draft | - |
 
 ## Sequencing
 

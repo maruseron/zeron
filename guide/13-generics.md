@@ -161,6 +161,11 @@ fn freezeFrame<T admits immutable>(value: Box<T>): Box<T> = value;
 `Box<Int>` is accepted and `Box<&Point>` is not. The marker combines with `nullable`, but not with
 `mutable` or `effect`.
 
+Derived facts are pinned in a compiled library's API index, so a consumer checks the library's
+recorded classification instead of re-deriving it from the exported declarations. Conditional facts
+keep references to types defined in other libraries as explicit dependencies; a missing or
+version-mismatched fact is treated as not immutable, never as an assertion.
+
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the
 [generic type-system design](../documents/design_documents/design-document-19_generic-type-system.md).

@@ -98,6 +98,8 @@ final class BytecodeEmitter {
         }
         NominalTypeEmitter.emit(context);
         RuntimeSupportEmitter.emitReferencedRuntimeSupport(context);
+        final var immutabilityFacts = com.maruseron.zeron.analize.ImmutabilityFacts.exporter(
+                context.resolution, context.libraries);
         final var libraryIndex = ZeronLibraryIndex.fromCompilation(context.compilationUnits,
                 context.metadata::functionOwner,
                 function -> function.typeDescriptor().returnType() instanceof InferDescriptor
@@ -108,7 +110,8 @@ final class BytecodeEmitter {
                         context.resolution.topLevelValueSymbol(variable)).type(),
                 context.metadata::valueOwner,
                 context.mainClassName,
-                context.includeBundledSourcesInIndex);
+                context.includeBundledSourcesInIndex,
+                immutabilityFacts);
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
     }
 

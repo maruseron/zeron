@@ -25,6 +25,13 @@ final class ResolutionContext {
     final Map<String, Stmt.ProductDecl> products = new LinkedHashMap<>();
     final Map<String, Stmt.NewtypeDecl> newtypes = new LinkedHashMap<>();
     final Map<String, Stmt.EffectAliasDecl> effectAliases = new LinkedHashMap<>();
+    /// Deep-immutability facts pinned by the libraries this compilation was resolved against
+    /// (ZEP-0196). These take precedence over reconstructed library declarations.
+    final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
+            libraryImmutabilityFacts;
+    /// Public nominal types defined by the compiled libraries this compilation uses. Their pinned
+    /// facts are authoritative; a missing fact means "not immutable".
+    final Set<String> libraryTypes;
     boolean representationContext;
     boolean entryAwaits;
     /// Sums whose case constructors may currently be named without qualification. Only the arms
@@ -94,7 +101,18 @@ final class ResolutionContext {
     ResolutionContext(final String packageName,
                       final JavaClassPath javaClassPath,
                       final FunctionBindingRegistry functionBindings) {
+        this(packageName, javaClassPath, functionBindings, Map.of(), Set.of());
+    }
+
+    ResolutionContext(final String packageName,
+                      final JavaClassPath javaClassPath,
+                      final FunctionBindingRegistry functionBindings,
+                      final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
+                              libraryImmutabilityFacts,
+                      final Set<String> libraryTypes) {
         this.packageName = packageName == null ? "" : packageName;
+        this.libraryImmutabilityFacts = Map.copyOf(libraryImmutabilityFacts);
+        this.libraryTypes = Set.copyOf(libraryTypes);
         this.javaClassPath = Objects.requireNonNull(javaClassPath);
         importResolver = new ImportResolver(types, classes, contracts, sums, functions, extensionMethods,
                 topLevelValues, annotationDeclarations, declarationPackages, namespaceMemberPackages,

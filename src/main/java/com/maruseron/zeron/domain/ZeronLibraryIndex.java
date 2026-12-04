@@ -159,15 +159,25 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var className = token(classExport.qualifiedName());
                     final var fields = new ArrayList<Stmt.Field>();
                     final var dataComponents = new ArrayList<Stmt.ProductComponent>();
-                    for (int i = 0; i < classExport.canonicalConstructorParameters().size(); i++) {
-                        final var fieldName = classExport.canonicalConstructorParameterNames().isEmpty()
-                                ? "field" + i : classExport.canonicalConstructorParameterNames().get(i);
-                        if (classExport.dataClass()) {
-                            dataComponents.add(new Stmt.ProductComponent(token(fieldName),
-                                    classExport.canonicalConstructorParameters().get(i)));
-                        } else {
-                            fields.add(new Stmt.Field(token(fieldName),
-                                    classExport.canonicalConstructorParameters().get(i)));
+                    if (!classExport.dataClass() && !classExport.fields().isEmpty()) {
+                        for (final var field : classExport.fields()) {
+                            fields.add(new Stmt.Field(token(field.name()), field.type(), null,
+                                    field.readOnly()));
+                        }
+                    } else {
+                        // Older indexes have no field list. Reconstruct what the canonical
+                        // constructor exposes; initialized fields and non-public constructors are
+                        // not recoverable, so those declarations must not be used to derive facts.
+                        for (int i = 0; i < classExport.canonicalConstructorParameters().size(); i++) {
+                            final var fieldName = classExport.canonicalConstructorParameterNames().isEmpty()
+                                    ? "field" + i : classExport.canonicalConstructorParameterNames().get(i);
+                            if (classExport.dataClass()) {
+                                dataComponents.add(new Stmt.ProductComponent(token(fieldName),
+                                        classExport.canonicalConstructorParameters().get(i)));
+                            } else {
+                                fields.add(new Stmt.Field(token(fieldName),
+                                        classExport.canonicalConstructorParameters().get(i)));
+                            }
                         }
                     }
                     final var contractUses = classExport.contracts().stream()
@@ -629,6 +639,60 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
+    /// A declared field, including fields with initializers. `canonicalConstructorParameters` is
+    /// not a substitute: initialized fields never appear there, and no field list is exported when
+    /// the canonical constructor is not public.
+    public record FieldExport(String name, TypeDescriptor type, boolean readOnly) {
+        public FieldExport {
+            Objects.requireNonNull(name);
+            Objects.requireNonNull(type);
+        }
+    }
+
+    public enum ImmutabilityState { IMMUTABLE, NOT_IMMUTABLE, CONDITIONAL }
+
+    public sealed interface ImmutabilityRequirementExport
+            permits ParameterRequirementExport, ExternalRequirementExport {}
+
+    /// The declaration type parameter at `index` must be deeply immutable.
+    public record ParameterRequirementExport(int index) implements ImmutabilityRequirementExport {
+        public ParameterRequirementExport {
+            if (index < 0) throw new IllegalArgumentException("Type-parameter index must be non-negative.");
+        }
+    }
+
+    /// The referenced type, which is defined outside the declaring library, must be deeply
+    /// immutable. Keeping the edge rather than a flattened result keeps a pinned fact correct when
+    /// the dependency is later upgraded.
+    public record ExternalRequirementExport(TypeDescriptor type) implements ImmutabilityRequirementExport {
+        public ExternalRequirementExport {
+            Objects.requireNonNull(type);
+        }
+    }
+
+    public record ImmutabilityFactExport(ImmutabilityState state,
+                                         List<ImmutabilityRequirementExport> requirements) {
+        public static final ImmutabilityFactExport IMMUTABLE =
+                new ImmutabilityFactExport(ImmutabilityState.IMMUTABLE, List.of());
+        public static final ImmutabilityFactExport NOT_IMMUTABLE =
+                new ImmutabilityFactExport(ImmutabilityState.NOT_IMMUTABLE, List.of());
+
+        public ImmutabilityFactExport {
+            Objects.requireNonNull(state);
+            requirements = List.copyOf(requirements);
+            if ((state == ImmutabilityState.CONDITIONAL) != !requirements.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Only a conditional immutability fact carries requirements.");
+            }
+        }
+
+        public static ImmutabilityFactExport conditional(
+                final List<ImmutabilityRequirementExport> requirements) {
+            return requirements.isEmpty() ? IMMUTABLE
+                    : new ImmutabilityFactExport(ImmutabilityState.CONDITIONAL, requirements);
+        }
+    }
+
     public record ClassExport(String qualifiedName,
                               List<TypeParameterDescriptor> typeParameters,
                               List<ContractUseExport> contracts,
@@ -643,7 +707,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               List<LiteralSuffixExport> literalSuffixes,
                               boolean dataClass,
                               List<TypeDescriptor> canonicalConstructorEffects,
-                              TypeDescriptor responseType)
+                              TypeDescriptor responseType,
+                              List<FieldExport> fields,
+                              ImmutabilityFactExport immutability)
             implements ExportedDeclaration {
         public ClassExport {
             Objects.requireNonNull(qualifiedName);
@@ -664,6 +730,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             patterns = List.copyOf(patterns);
             literalSuffixes = List.copyOf(literalSuffixes);
             canonicalConstructorEffects = List.copyOf(canonicalConstructorEffects);
+            fields = List.copyOf(fields);
         }
 
         public ClassExport(String qualifiedName,
@@ -683,7 +750,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
                     namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, null);
+                    dataClass, canonicalConstructorEffects, null, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -702,7 +769,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
                     namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, List.of(), null);
+                    dataClass, List.of(), null, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -718,7 +785,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                            List<PatternExport> patterns) {
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, List.of());
+                    namedConstructors, methods, properties, patterns, List.of(), false,
+                    List.of(), null, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -735,7 +803,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                            List<LiteralSuffixExport> literalSuffixes) {
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes, false);
+                    namedConstructors, methods, properties, patterns, literalSuffixes, false,
+                    List.of(), null, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -749,7 +818,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                            List<PropertyExport> properties) {
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     List.of(), canonicalConstructorPublic, effect, namedConstructors, methods, properties,
-                    List.of(), List.of());
+                    List.of(), List.of(), false, List.of(), null, List.of(), null);
         }
 
         public ClassExport(String qualifiedName,
@@ -763,7 +832,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                            List<PropertyExport> properties,
                            List<PatternExport> patterns) {
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters, List.of(),
-                    canonicalConstructorPublic, effect, namedConstructors, methods, properties, patterns, List.of());
+                    canonicalConstructorPublic, effect, namedConstructors, methods, properties, patterns,
+                    List.of(), false, List.of(), null, List.of(), null);
         }
     }
 
@@ -789,7 +859,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                  List<PropertyExport> properties,
                                  boolean sealed,
                                  boolean higherKinded,
-                                 List<ContractUseExport> permittedClasses) implements ExportedDeclaration {
+                                 List<ContractUseExport> permittedClasses,
+                                 ImmutabilityFactExport immutability) implements ExportedDeclaration {
         public ContractExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -804,7 +875,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               List<MethodExport> methods,
                               List<PropertyExport> properties) {
             this(qualifiedName, typeParameters, List.of(), methods, properties,
-                    false, false, List.of());
+                    false, false, List.of(), null);
         }
 
         public ContractExport(String qualifiedName,
@@ -814,7 +885,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               boolean sealed,
                               List<ContractUseExport> permittedClasses) {
             this(qualifiedName, typeParameters, List.of(), methods, properties,
-                    sealed, false, permittedClasses);
+                    sealed, false, permittedClasses, null);
         }
 
         public ContractExport(String qualifiedName,
@@ -825,12 +896,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               boolean sealed,
                               List<ContractUseExport> permittedClasses) {
             this(qualifiedName, typeParameters, requiredContracts, methods, properties,
-                    sealed, false, permittedClasses);
+                    sealed, false, permittedClasses, null);
         }
     }
 
     public record SumExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                            List<SumCaseExport> cases) implements ExportedDeclaration {
+                            List<SumCaseExport> cases,
+                            ImmutabilityFactExport immutability) implements ExportedDeclaration {
         public SumExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -852,7 +924,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     public record ProductExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                                List<ProductComponentExport> components) implements ExportedDeclaration {
+                                List<ProductComponentExport> components,
+                                ImmutabilityFactExport immutability) implements ExportedDeclaration {
         public ProductExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -869,7 +942,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
     public record NewtypeExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
                                 TypeDescriptor underlyingType, boolean validated,
-                                String predicateEncoding) implements ExportedDeclaration {
+                                String predicateEncoding,
+                                ImmutabilityFactExport immutability) implements ExportedDeclaration {
         public NewtypeExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(underlyingType);
@@ -879,12 +953,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
         public NewtypeExport(final String qualifiedName, final List<TypeParameterDescriptor> typeParameters,
                              final TypeDescriptor underlyingType, final boolean validated) {
-            this(qualifiedName, typeParameters, underlyingType, validated, null);
+            this(qualifiedName, typeParameters, underlyingType, validated, null, null);
         }
 
         public NewtypeExport(final String qualifiedName, final TypeDescriptor underlyingType,
                              final boolean validated) {
-            this(qualifiedName, List.of(), underlyingType, validated, null);
+            this(qualifiedName, List.of(), underlyingType, validated, null, null);
         }
     }
 
@@ -1178,6 +1252,21 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                     final Function<Stmt.Var, String> valueOwners,
                                                     final String initializationOwner,
                                                     final boolean includeBundledSources) {
+        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
+                initializationOwner, includeBundledSources, _ -> null);
+    }
+
+    /// @param immutabilityFacts pinned deep-immutability facts by qualified name (ZEP-0196); a
+    ///                          missing fact is exported as absent, which consumers treat as "not
+    ///                          immutable"
+    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
+                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
+                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
+                                                    final Function<Stmt.Var, String> valueOwners,
+                                                    final String initializationOwner,
+                                                    final boolean includeBundledSources,
+                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts) {
         final var exports = new ArrayList<ExportedDeclaration>();
         var witnessIndex = 0;
         for (final var unit : units) {
@@ -1240,11 +1329,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 classDeclaration.contractUses().stream()
                                         .map(use -> new ContractUseExport(use.name().lexeme(), use.typeArguments()))
                                         .toList(),
-                                classDeclaration.constructor().isPublic()
-                                        ? classDeclaration.canonicalConstructorTypes()
-                                        : List.of(),
-                                classDeclaration.constructor().isPublic()
-                                        ? canonicalConstructorParameterNames(classDeclaration) : List.of(),
+                                classDeclaration.canonicalConstructorTypes(),
+                                canonicalConstructorParameterNames(classDeclaration),
                                 classDeclaration.constructor().isPublic(),
                                 classDeclaration.isEffect(),
                                 classDeclaration.namedConstructors().stream()
@@ -1284,7 +1370,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                         .toList()))
                                         .toList(),
                                 classDeclaration.dataClass(), classDeclaration.constructorEffects(),
-                                classDeclaration.responseType()));
+                                classDeclaration.responseType(),
+                                classDeclaration.fields().stream()
+                                        .map(field -> new FieldExport(field.name().lexeme(),
+                                                field.type(), field.readOnly()))
+                                        .toList(),
+                                immutabilityFacts.apply(classQualifiedName)));
                         classDeclaration.methods().stream().filter(Stmt.Method::isPublic)
                                 .forEach(method -> addDocumentationExport(exports, unit,
                                         classQualifiedName + "." + method.name().lexeme(), method.name()));
@@ -1362,7 +1453,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                         .map(payload -> new SumPayloadExport(
                                                                 payload.name().lexeme(), payload.type()))
                                                         .toList()))
-                                        .toList()));
+                                                                                    .toList(),
+                                        immutabilityFacts.apply(sumQualifiedName)));
                         sum.cases().forEach(sumCase -> addDocumentationExport(exports, unit,
                                 sumQualifiedName + "." + sumCase.name().lexeme(), sumCase.name()));
                             addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), sum.name(),
@@ -1377,7 +1469,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                         product.components().stream()
                                                 .map(component -> new ProductComponentExport(
                                                         component.name().lexeme(), component.type()))
-                                                .toList()));
+                                                .toList(),
+                                        immutabilityFacts.apply(productQualifiedName)));
                             product.components().forEach(component -> addDocumentationExport(exports, unit,
                                     productQualifiedName + "." + component.name().lexeme(), component.name()));
                             addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), product.name(),
@@ -1385,10 +1478,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                     product.components().stream().map(Stmt.ProductComponent::type).toList());
                     }
                     case Stmt.NewtypeDecl newtype when newtype.isPublic() -> {
-                            exports.add(new NewtypeExport(qualify(unit.packageName(), newtype.name().lexeme()),
+                            final var newtypeQualifiedName = qualify(unit.packageName(),
+                                    newtype.name().lexeme());
+                            exports.add(new NewtypeExport(newtypeQualifiedName,
                                         newtype.typeParameters(), newtype.underlyingType(),
                                         newtype.validator() != null,
-                                        encodePredicate(newtype)));
+                                        encodePredicate(newtype),
+                                        immutabilityFacts.apply(newtypeQualifiedName)));
                             addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), newtype.name(),
                                     newtype.typeParameters(), newtype.derivedContracts(),
                                     List.of(newtype.underlyingType()));
@@ -1423,7 +1519,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                     contract.permittedClasses().stream()
                                             .map(use -> new ContractUseExport(
                                                     use.name().lexeme(), use.typeArguments()))
-                                            .toList()));
+                                            .toList(),
+                                    immutabilityFacts.apply(qualify(
+                                            unit.packageName(), contract.name().lexeme()))));
                             final var contractQualifiedName = qualify(
                                     unit.packageName(), contract.name().lexeme());
                             contract.methods().forEach(method -> addDocumentationExport(exports, unit,
@@ -1582,7 +1680,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         .map(property -> new PropertyExport(property.name().lexeme(), property.type(),
                                 property.isMutating()))
                         .toList(),
-                List.of(), List.of(), false, List.of(), null);
+                List.of(), List.of(), false, List.of(), null, List.of(), null);
     }
 
     private static boolean targetTypeIsPublic(final CompilationUnit unit,
@@ -1848,6 +1946,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 if (classExport.responseType() != null) {
                     writeType(output, classExport.responseType(), context);
                 }
+                writeFields(output, classExport.fields(), context);
+                writeImmutabilityFact(output, classExport.immutability(), context);
             }
             case EffectAliasExport alias -> {
                 output.writeByte(19);
@@ -1875,6 +1975,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     output.writeInt(permitted.typeArguments().size());
                     for (final var type : permitted.typeArguments()) writeType(output, type, context);
                 }
+                writeImmutabilityFact(output, contract.immutability(), context);
             }
             case SumExport sum -> {
                 output.writeByte(7);
@@ -1891,6 +1992,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         writeType(output, payload.type(), context);
                     }
                 }
+                writeImmutabilityFact(output, sum.immutability(), context);
             }
             case ProductExport product -> {
                 output.writeByte(8);
@@ -1902,6 +2004,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     output.writeUTF(component.name());
                     writeType(output, component.type(), context);
                 }
+                writeImmutabilityFact(output, product.immutability(), context);
             }
             case NewtypeExport newtype -> {
                 output.writeByte(9);
@@ -1912,6 +2015,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 output.writeBoolean(newtype.validated());
                 output.writeUTF(newtype.predicateEncoding() == null
                         ? "" : newtype.predicateEncoding());
+                writeImmutabilityFact(output, newtype.immutability(), context);
             }
             case ExternalClassExport externalClass -> {
                 output.writeByte(10);
@@ -2172,9 +2276,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var constructorEffects = readTypes(input, context);
                 final var responseType = version >= 17 && input.readBoolean()
                         ? readType(input, context) : null;
+                final var fields = version >= 22 ? readFields(input, context) : List.<FieldExport>of();
+                final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
                 yield new ClassExport(name, typeParameters, contracts, constructorParameters,
                         constructorParameterNames, canonicalPublic, effect, constructors, methods, properties,
-                        patterns, literalSuffixes, dataClass, constructorEffects, responseType);
+                        patterns, literalSuffixes, dataClass, constructorEffects, responseType,
+                        fields, immutability);
             }
             case 19 -> {
                 final var name = input.readUTF();
@@ -2206,8 +2313,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     }
                     permitted.add(new ContractUseExport(permittedName, arguments));
                 }
+                final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
                 yield new ContractExport(name, typeParameters, requiredContracts,
-                        methods, properties, sealed, higherKinded, permitted);
+                        methods, properties, sealed, higherKinded, permitted, immutability);
             }
             case 7 -> {
                 final var name = input.readUTF();
@@ -2225,7 +2333,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     }
                     cases.add(new SumCaseExport(caseName, caseTypeParameters, payloads));
                 }
-                yield new SumExport(name, typeParameters, cases);
+                final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
+                yield new SumExport(name, typeParameters, cases, immutability);
             }
             case 8 -> {
                 final var name = input.readUTF();
@@ -2235,7 +2344,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     components.add(new ProductComponentExport(input.readUTF(), readType(input, context)));
                 }
-                yield new ProductExport(name, typeParameters, components);
+                final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
+                yield new ProductExport(name, typeParameters, components, immutability);
             }
             case 9 -> {
                 final var name = input.readUTF();
@@ -2245,8 +2355,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var underlying = readType(input, context);
                 final var validated = input.readBoolean();
                 final var predicate = READ_VERSION.get() >= 19 ? input.readUTF() : "";
+                final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
                 yield new NewtypeExport(name, typeParameters, underlying, validated,
-                        predicate.isEmpty() ? null : predicate);
+                        predicate.isEmpty() ? null : predicate, immutability);
             }
             case 10 -> {
                 final var name = input.readUTF();
@@ -2309,6 +2420,124 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             }
             default -> throw new IOException("Unknown declaration kind in Zeron library index.");
         };
+    }
+
+    private static void writeFields(final DataOutputStream output,
+                                    final List<FieldExport> fields,
+                                    final WriteContext context) throws IOException {
+        output.writeInt(fields.size());
+        for (final var field : fields) {
+            output.writeUTF(field.name());
+            writeType(output, field.type(), context);
+            output.writeBoolean(field.readOnly());
+        }
+    }
+
+    private static List<FieldExport> readFields(final DataInputStream input,
+                                                final ReadContext context) throws IOException {
+        final var fields = new ArrayList<FieldExport>();
+        for (int i = 0, count = readCount(input); i < count; i++) {
+            fields.add(new FieldExport(input.readUTF(), readType(input, context), input.readBoolean()));
+        }
+        return List.copyOf(fields);
+    }
+
+    private static void writeImmutabilityFact(final DataOutputStream output,
+                                              final ImmutabilityFactExport fact,
+                                              final WriteContext context) throws IOException {
+        if (fact == null) {
+            output.writeBoolean(false);
+            return;
+        }
+        output.writeBoolean(true);
+        output.writeInt(ZeronVersions.IMMUTABILITY_FACT_VERSION);
+        output.writeByte(fact.state().ordinal());
+        output.writeInt(fact.requirements().size());
+        for (final var requirement : fact.requirements()) {
+            switch (requirement) {
+                case ParameterRequirementExport parameter -> {
+                    output.writeByte(0);
+                    output.writeInt(parameter.index());
+                }
+                case ExternalRequirementExport external -> {
+                    output.writeByte(1);
+                    writeType(output, external.type(), context);
+                }
+            }
+        }
+    }
+
+    private static ImmutabilityFactExport readImmutabilityFact(final DataInputStream input,
+                                                               final ReadContext context) throws IOException {
+        if (!input.readBoolean()) return null;
+        final var factVersion = input.readInt();
+        final var stateOrdinal = input.readUnsignedByte();
+        final var states = ImmutabilityState.values();
+        if (stateOrdinal >= states.length) throw new IOException("Invalid immutability state.");
+        final var requirements = new ArrayList<ImmutabilityRequirementExport>();
+        for (int i = 0, count = readCount(input); i < count; i++) {
+            final var kind = input.readUnsignedByte();
+            if (kind == 0) requirements.add(new ParameterRequirementExport(input.readInt()));
+            else if (kind == 1) requirements.add(new ExternalRequirementExport(readType(input, context)));
+            else throw new IOException("Invalid immutability requirement kind.");
+        }
+        if (factVersion != ZeronVersions.IMMUTABILITY_FACT_VERSION) return null;
+        return new ImmutabilityFactExport(states[stateOrdinal], requirements);
+    }
+
+    /// Public nominal types this index defines. Consumers never derive these types from their
+    /// reconstructed declarations; a missing fact reads as "not immutable".
+    public java.util.Set<String> exportedNominalNames() {
+        final var names = new java.util.LinkedHashSet<String>();
+        for (final var declaration : declarations) {
+            switch (declaration) {
+                case ClassExport exported -> names.add(exported.qualifiedName());
+                case ContractExport exported -> names.add(exported.qualifiedName());
+                case SumExport exported -> names.add(exported.qualifiedName());
+                case ProductExport exported -> names.add(exported.qualifiedName());
+                case NewtypeExport exported -> names.add(exported.qualifiedName());
+                default -> { }
+            }
+        }
+        return java.util.Set.copyOf(names);
+    }
+
+    public static java.util.Set<String> exportedNominalNamesOf(
+            final List<ZeronLibraryIndex> libraries) {
+        final var names = new java.util.LinkedHashSet<String>();
+        for (final var library : libraries) names.addAll(library.exportedNominalNames());
+        return java.util.Set.copyOf(names);
+    }
+
+    /// Pinned deep-immutability facts from this index, keyed by qualified name. Absent facts stay
+    /// absent: consumers treat them as "not immutable", never as an assertion.
+    public Map<String, ImmutabilityFactExport> immutabilityFactsByQualifiedName() {
+        final var facts = new LinkedHashMap<String, ImmutabilityFactExport>();
+        for (final var declaration : declarations) {
+            switch (declaration) {
+                case ClassExport exported when exported.immutability() != null ->
+                        facts.put(exported.qualifiedName(), exported.immutability());
+                case ContractExport exported when exported.immutability() != null ->
+                        facts.put(exported.qualifiedName(), exported.immutability());
+                case SumExport exported when exported.immutability() != null ->
+                        facts.put(exported.qualifiedName(), exported.immutability());
+                case ProductExport exported when exported.immutability() != null ->
+                        facts.put(exported.qualifiedName(), exported.immutability());
+                case NewtypeExport exported when exported.immutability() != null ->
+                        facts.put(exported.qualifiedName(), exported.immutability());
+                default -> { }
+            }
+        }
+        return Map.copyOf(facts);
+    }
+
+    public static Map<String, ImmutabilityFactExport> immutabilityFactsOf(
+            final List<ZeronLibraryIndex> libraries) {
+        final var facts = new LinkedHashMap<String, ImmutabilityFactExport>();
+        for (final var library : libraries) {
+            facts.putAll(library.immutabilityFactsByQualifiedName());
+        }
+        return Map.copyOf(facts);
     }
 
     private static void writeMethods(final DataOutputStream output,

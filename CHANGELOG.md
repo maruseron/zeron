@@ -4,10 +4,11 @@
 
 ### Compatibility and migration
 
-- The API-index schema advances from 20 to 21, and the standard-library API advances from 24 to 25.
-  Indexes that can contain user-declared effect ancestry (schemas 12 through 20) are rejected with
-  a rebuild diagnostic rather than partially read; schema 9 remains readable as the pre-`under`
-  reference.
+- The API-index schema advances from 20 to 22, and the standard-library API advances from 24 to 25.
+  Schema 21 carried the pinned deep-immutability marker; schema 22 adds exported field lists and
+  pinned immutability facts. Indexes that predate the current schema (12 through 21) are rejected
+  with a rebuild diagnostic rather than partially read; schema 9 remains readable as the
+  pre-`under` reference.
 - User-declared effect subtyping with `under` was removed. Effects now match by exact identity,
   including exact applied type arguments for generic effects, and `under` reports a targeted
   migration diagnostic. Replace an effect hierarchy with a named effect-row alias, list the
@@ -55,15 +56,17 @@
   construction never elides a validator from a stale proof. Every type-intrinsic fact exemption
   now routes its eligibility through one internal immutability query in addition to the existing
   scalar-carrier check, so future carriers cannot bypass it.
-- Implemented ZEP-0196's derivation and marker stages. Deep immutability is derived from intrinsic,
-  newtype, product, sum, generic, class, and sealed-contract declarations, with a greatest fixpoint
-  for recursive types; arrays, mutable references, function values, open contracts, and imported
-  host types are conservatively not immutable. `admits immutable` requires a derived deeply
-  immutable explicit or inferred type argument and names the member, field, or type argument that
-  refuted the property; it combines with `nullable` but not with `mutable` or `effect`. The marker
-  round-trips through API-index type-parameter metadata. Pinned tri-state facts for public types
-  (stage 4) are not serialized yet: consumers re-derive from exported declarations, and unknown
-  types read as not immutable.
+- Implemented ZEP-0196. Deep immutability is derived from intrinsic, newtype, product, sum,
+  generic, class, and sealed-contract declarations, with a greatest fixpoint for recursive types;
+  arrays, mutable references, function values, open contracts, and imported host types are
+  conservatively not immutable. `admits immutable` requires a derived deeply immutable explicit or
+  inferred type argument and names the member, field, or type argument that refuted the property; it
+  combines with `nullable` but not with `mutable` or `effect`. Public types now carry pinned
+  tri-state facts and their complete field lists in the API index, together with a fact-semantics
+  version; conditional facts record declaration-parameter indices and external type references
+  rather than flattened dependency results, so a dependency upgrade cannot leave a stale
+  "immutable" assertion. Consumers use the pinned facts and never re-derive library types; a
+  missing or version-mismatched fact reads as not immutable.
 - Implemented ZEP-0162's version-1 boundary. A `scoped` marker in a type argument, generic
   instantiation, array, type parameter, function type, or external (host) signature is rejected with
   a targeted `ZR2041` diagnostic that names the position and the escape it would allow, instead of a

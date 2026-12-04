@@ -12,7 +12,8 @@ public final class Compiler {
     private Compiler() {}
 
     static com.maruseron.zeron.analize.ResolutionResult resolve(final CompilationContext context) {
-        context.resolution = new ResolutionService("", context.javaClassPathRoots, context.functionBindings)
+        context.resolution = new ResolutionService("", context.javaClassPathRoots,
+                context.functionBindings, context.libraries)
                 .resolveUnitsWithDiagnostics(context.compilationUnits);
         context.symbols = context.resolution.globalSymbolTable();
         context.refreshResolvedDeclarations();

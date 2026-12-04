@@ -63,10 +63,13 @@ The API index filename is versioned: `api-v<API_INDEX_SCHEMA_VERSION>.bin`, unde
 
 ## Version bumps
 
-`ZeronVersions` holds two independent versions:
+`ZeronVersions` holds three independent versions:
 
 - `API_INDEX_SCHEMA_VERSION` — bump only when the serialized index schema changes.
 - `STANDARD_LIBRARY_API_VERSION` — bump only when the public standard-library surface changes.
+- `IMMUTABILITY_FACT_VERSION` — bump when the intrinsic table or a deep-immutability derivation
+  rule changes so that a fact for an unchanged declaration would differ. It is written with every
+  pinned fact; a consumer treats a fact from another version as absent.
 
 Bump either version as soon as the change it describes lands. Follow
 [`ZEP-0012.md`](../zeps/ZEP-0012.md) for the canonical versioning policy. Record the

@@ -6,7 +6,7 @@
 | Target version | 0.11.0 (working target; no parts selected) |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-03 |
+| Last reviewed | 2026-12-04 |
 
 | Theme | Stabilization, soundness, and developer tooling. Prioritize correctness gaps in effect handling, flow-fact invalidation, and mutability, while completing the accepted interactive REPL workstream and beginning a tightly bounded bytecode-quality slice. |
 
@@ -23,7 +23,7 @@ dependencies satisfied before a part can be selected for release.
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Implementation landed: `TextReader.open`, `TextWriter.create`, and `HttpClient.use` block entry points, exercised by runtime and compiler tests. Next gate is release selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implementation landed: targeted `ZR2041` diagnostics for scoped type arguments, instantiations, arrays, type parameters, function types, and host signatures, with the negative matrix. Next gate is release selection at scope freeze. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed: call-boundary invalidation keeps binding-value and `Length` facts, drops heap observations, and routes the exemption through the derived immutability query. Next gate is release selection at scope freeze; closure and host-boundary execution tests are still missing. | — |
-| [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implementation landed for derivation, `admits immutable`, diagnostics, and the index marker bit. Pinned tri-state index facts and the intrinsic-table version (stage 4) remain open, so this part stays `Accepted` and is not ready for selection yet. | — |
+| [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implementation landed: derivation, `admits immutable`, diagnostics, pinned tri-state facts, complete field exports, the fact-semantics version, and external requirement edges in schema 22. Focused separate-compilation tests pass; next gate is release selection at scope freeze. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | - | Implement diagnostics, warning modes, suggestion rendering, submission completeness, and snippet provenance. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implement the synthetic session unit, persistent declarations, forward-reference activation rules, and dependency-aware redefinition. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess agent with the versioned protocol, generation replacement, interruption, and reset behavior. | - |
@@ -54,10 +54,11 @@ readiness, dependencies, and the stabilization goal.
 ## Dependencies and risks
 
 - ZEP-0190 is a source and compiled-library compatibility change. Its migration and API-index
-  behavior are decided and implemented: reject schema 12–20, keep only the new schema plus the
+  behavior are decided and implemented: reject schema 12–21, keep only the new schema plus the
   pre-`under` legacy version already supported by the reader, and remove `underEffects` from the new
-  schema. Both parts are implemented, and the cycle's schema and standard-library API bump (21 and
-  25) is spent; the remaining gate for both is release selection.
+  schema. Both parts are implemented, and the standard-library API advanced to 25; the API-index
+  schema is now 22 because ZEP-0196 added field and fact metadata. The remaining gate for both is
+  release selection.
   ZEP-0191 is implemented with closed, finite rows only; general transparent aliases, aliases as
   bare effect-row type arguments, and parameterized or open aliases are out of scope for this
   release.
@@ -89,9 +90,9 @@ readiness, dependencies, and the stabilization goal.
   `Unit.INSTANCE` materialization only at erased or host positions. The ABI is not use-dependent, so
   a caller that needs a material value always materializes it locally. The new index schema is a hard
   break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
-  If parts 8 and 9 are selected for 0.11.0, reuse the schema 21 and standard-library API 25 bump
-  already taken by ZEP-0190 rather than bumping twice in one cycle. Otherwise part 8 takes the next
-  cycle's single bump. Validation is structural (`V` descriptors, no statement `pop`, materialization
+  If parts 8 and 9 are selected for 0.11.0, coordinate their schema change with the current schema
+  22 and the standard-library API 25; further bumps are independent. Validation is structural (`V`
+  descriptors, no statement `pop`, materialization
   only at erased or host sites) plus the ZEP-0095 per-fixture non-regression gate.
 - Parts 8 and 9 remain candidates together because part 8's canonical `void` shape result and part
   9's placement, naming, and adapter rules touch the same shape ABI. ZEP-0199 is accepted: lambda
@@ -116,7 +117,7 @@ readiness, dependencies, and the stabilization goal.
 | Item | Status | Notes |
 | ---- | ------ | ----- |
 | Release notes | Pending | Write after selected scope is frozen. |
-| Version and API-index version review | Pending | Consolidate required schema and standard-library API changes before incrementing either version. |
+| Version and API-index version review | Pending | Confirm the schema 22 and standard-library API 25 changes selected for the release, and bump again only if a selected part adds another format change. |
 | Migration and user documentation | Pending | Identify compatibility changes and update the affected guides after scope freeze. |
 | Packaging and smoke tests | Pending | Run the standard release workflow after implementation and scope freeze. |
 | Publication and post-release bookkeeping | Pending | Complete after publication. |

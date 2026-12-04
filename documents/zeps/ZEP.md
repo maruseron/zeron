@@ -225,7 +225,8 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
 | [ZEP-0201](./ZEP-0201.md) | Transparent Type Aliases | Draft | Unscheduled | — |
 | [ZEP-0202](./ZEP-0202.md) | Origin-Preserving Generic Admissibility | Draft | Unscheduled | — |
-| [ZEP-0203](./ZEP-0203.md) | Canonical Witness Selection for Derived Equality and Hashing | Draft | Unscheduled | — |
+| [ZEP-0203](./ZEP-0203.md) | Canonical Witness Selection for Derived Equality and Hashing | Draft | Unscheduled | - |
+| [ZEP-0204](./ZEP-0204.md) | Production Distribution and Installation Layout | Draft | Unscheduled | - |
 
 ## Release history
 

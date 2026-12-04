@@ -42,8 +42,12 @@ while the input is syntactically incomplete. This is still the Zeron compiler an
 separate scripting language, so ordinary typing, visibility, imports, and language limitations
 apply.
 
-The prompt provides `:help` for commands and `:quit` to leave. It evaluates Zeron expressions; it
-is not a JavaScript-style shell, and names still need to be imported if they are not in scope. For
+The prompt provides `:help` for commands and `:quit` to leave. By default it shows warnings from
+your own submissions and hides warnings produced by the generated wrapper and by library units.
+`:warnings` prints the current mode, and `:warnings user`, `all`, `summary`, or `off` selects what
+is displayed. The mode changes presentation only, not what the compiler checks. When input is not a
+terminal, the prompt is not printed. It evaluates Zeron expressions; it is not a JavaScript-style
+shell, and names still need to be imported if they are not in scope. For
 example, to use the standard-library `ArrayList`, first enter `import zeron.collections.ArrayList;`.
 Collected for-expressions can then use that type as a collector, as shown in
 [subject 16](16-for-expressions.md).

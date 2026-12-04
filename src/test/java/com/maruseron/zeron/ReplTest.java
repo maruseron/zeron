@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
@@ -13,6 +15,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public final class ReplTest {
+    @Before
+    public void forcePromptsForTranscriptTests() {
+        System.setProperty("zeron.repl.prompt", "true");
+    }
+
+    @After
+    public void clearPromptProperty() {
+        System.clearProperty("zeron.repl.prompt");
+    }
+
     @Test
     public void evaluatesSingleAndMultilineExpressionsUntilQuit() throws Exception {
         final var output = new ByteArrayOutputStream();
@@ -124,6 +136,54 @@ public final class ReplTest {
                 + error.toString(StandardCharsets.UTF_8);
         assertTrue(transcript, transcript.contains("zeron.collections.ArrayList@"));
         assertTrue(transcript, output.toString(StandardCharsets.UTF_8).contains("5"));
+    }
+
+    @Test
+    public void suppressesPromptsWhenInputIsNotInteractive() throws Exception {
+        System.clearProperty("zeron.repl.prompt");
+        final var output = new ByteArrayOutputStream();
+        final var originalIn = System.in;
+        final var originalOut = System.out;
+        try {
+            System.setIn(new ByteArrayInputStream("1 + 2\n:quit\n"
+                    .getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+            assertEquals(0, Zeron.runCli());
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+            deleteTree(Path.of("dist"));
+        }
+        final var transcript = output.toString(StandardCharsets.UTF_8);
+        assertTrue(transcript, transcript.contains("3"));
+        assertTrue(transcript, !transcript.contains("zeron > "));
+        assertTrue(transcript, !transcript.contains("... "));
+    }
+
+    @Test
+    public void filtersGeneratedWarningsByMode() throws Exception {
+        final var output = new ByteArrayOutputStream();
+        final var originalIn = System.in;
+        final var originalOut = System.out;
+        try {
+            System.setIn(new ByteArrayInputStream(
+                    ("1 + 2\n:warnings all\n1 + 3\n:warnings\n:warnings summary\n1 + 4\n:quit\n")
+                            .getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+            final var exitCode = Zeron.runCli();
+            assertEquals(output.toString(StandardCharsets.UTF_8), 0, exitCode);
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+            deleteTree(Path.of("dist"));
+        }
+
+        final var transcript = output.toString(StandardCharsets.UTF_8);
+        assertTrue(transcript, transcript.contains("3"));
+        assertTrue(transcript, transcript.contains("4"));
+        assertTrue(transcript, transcript.contains("Warnings mode: all"));
+        assertTrue(transcript, transcript.contains("never used"));
+        assertTrue(transcript, transcript.contains("REPL diagnostics: 0 error(s)"));
     }
 
     private static void deleteTree(final Path path) throws Exception {

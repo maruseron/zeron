@@ -18,6 +18,17 @@
 
 ### Compiler and language work
 
+- Advanced interactive REPL part 1 (ZEP-0194). Submissions now use parser-backed completeness with a
+  tri-state result and top-level unit spans, and the evaluator maps diagnostics and suggestion edits
+  from generated scaffolding back to user coordinates. Generated and library warnings are hidden by
+  default, `:warnings user|all|summary|off` controls warning presentation with per-submission dedupe,
+  and suggestions render as terminal help against user spans. The prompt adds a JLine 4 terminal
+  adapter with in-memory history, keeps a plain reader for non-interactive input, and suppresses
+  prompts when input is not a terminal. JLine 4 prefers the FFM terminal provider and fails over
+  cleanly when the runtime denies native access. The distribution launchers pass
+  `--enable-native-access=ALL-UNNAMED`, and the shaded executable JAR carries the matching
+  `Enable-Native-Access` manifest attribute, so JLine's native access does not emit the JDK 24+
+  restricted-method warning.
 - Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
   a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
   are prose-only again, and preferred state is derived as exactly one determined suggestion.

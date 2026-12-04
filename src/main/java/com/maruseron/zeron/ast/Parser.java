@@ -52,6 +52,7 @@ public final class Parser {
     private final List<Token> tokens;
     private final List<Token> comments;
     private final List<Diagnostic> diagnostics = new ArrayList<>();
+    private final List<ParsedUnit> parsedUnits = new ArrayList<>();
     private final Map<Token, String> documentation = new LinkedHashMap<>();
     private final List<Stmt.AnnotationSite> annotationSites = new ArrayList<>();
     private final String anonymousClassSourceId;
@@ -254,9 +255,14 @@ public final class Parser {
         return parseCompilationUnitWithDiagnostics(sourcePath, "");
     }
 
+    public List<ParsedUnit> parsedUnits() {
+        return List.copyOf(parsedUnits);
+    }
+
     public ParseResult parseCompilationUnitWithDiagnostics(final String sourcePath,
                                                             final String inheritedPackageName) {
         this.sourcePath = sourcePath;
+        parsedUnits.clear();
         packageName = inheritedPackageName == null ? "" : inheritedPackageName;
         if (match(PACKAGE)) {
             try {
@@ -309,9 +315,11 @@ public final class Parser {
         }
         final var statements = new ArrayList<Stmt>();
         while (!isAtEnd()) {
+            final var unitStart = peek();
             final var parsed = declaration();
             if (parsed != null) {
                 statements.add(parsed);
+                recordParsedUnit(parsed, unitStart);
                 if (parsed instanceof Stmt.NewtypeDecl newtype && newtype.validator() != null) {
                     statements.add(validatedNewtypeNamespace(newtype));
                 }
@@ -323,6 +331,15 @@ public final class Parser {
         return new ParseResult(new CompilationUnit(sourcePath, packageName, imports, statements, false,
                 documentation, annotationSites, tokens),
                 diagnostics, comments);
+    }
+
+    private void recordParsedUnit(final Stmt parsed, final Token unitStart) {
+        final var end = previous();
+        final var name = declarationName(parsed);
+        parsedUnits.add(new ParsedUnit(
+                parsed instanceof Stmt.Expression ? UnitKind.EXPRESSION : UnitKind.DECLARATION,
+                new SourceSpan(sourcePath, unitStart.span().start(), end.span().end()),
+                name == null ? List.of() : List.of(name.lexeme())));
     }
 
     /// A default witness owns canonical evidence for a type, so it must be declared in the file

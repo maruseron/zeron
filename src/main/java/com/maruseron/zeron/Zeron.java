@@ -54,6 +54,10 @@ public class Zeron {
     private static final java.util.Set<String> warningKeys = new java.util.HashSet<>();
     private static boolean debugEnabled;
     private static boolean replSession;
+
+    static void setSuppressStageWarnings(final boolean suppress) {
+        suppressWarnings = suppress;
+    }
     private static final java.util.Map<String, List<String>> sourceLines = new java.util.HashMap<>();
 
     static void main(final String... args) throws IOException {
@@ -1132,7 +1136,7 @@ public class Zeron {
         sourceLines.put(sourcePath, source.lines().toList());
     }
 
-    private static String sourceLine(final String sourcePath, final int lineNumber) {
+    static String sourceLine(final String sourcePath, final int lineNumber) {
         final var lines = sourceLines.get(sourcePath);
         if (lines == null || lineNumber < 1 || lineNumber > lines.size()) return null;
         return lines.get(lineNumber - 1);

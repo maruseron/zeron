@@ -4,7 +4,9 @@ import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.DiagnosticEdit;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
+import com.maruseron.zeron.diagnostic.DiagnosticSuggestion;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.domain.*;
 import com.maruseron.zeron.scan.Token;
@@ -1290,10 +1292,12 @@ final class DeclarationResolver {
             if (!missingMethodStubs.isEmpty() && firstMethodError != null) {
                 final var closingBraceSpan = declaration.closingBrace().span();
                 final var position = closingBraceSpan.start();
-                firstMethodError = firstMethodError.withHelp(new DiagnosticHelp(
+                firstMethodError = firstMethodError.withSuggestion(DiagnosticSuggestion.determined(
                         "Add missing contract method stubs",
-                        new SourceSpan(closingBraceSpan.sourcePath(), position, position),
-                        String.join("\n", missingMethodStubs)));
+                        "The class clause requires every member of its contract closure.",
+                        new DiagnosticEdit(
+                                new SourceSpan(closingBraceSpan.sourcePath(), position, position),
+                                String.join("\n", missingMethodStubs))));
                 methodErrors.set(firstMethodErrorIndex, firstMethodError);
             }
             methodErrors.forEach(error -> context.diagnostics.record(error, context.currentSourcePath));

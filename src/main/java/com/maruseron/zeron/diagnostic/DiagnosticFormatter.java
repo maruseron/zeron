@@ -17,6 +17,13 @@ public final class DiagnosticFormatter {
     public static String format(final Diagnostic diagnostic,
                                 final SourceText sourceText,
                                 final boolean colorize) {
+        return format(diagnostic, sourceText, colorize, false);
+    }
+
+    public static String format(final Diagnostic diagnostic,
+                                final SourceText sourceText,
+                                final boolean colorize,
+                                final boolean verbose) {
         Objects.requireNonNull(diagnostic);
         Objects.requireNonNull(sourceText);
 
@@ -56,15 +63,39 @@ public final class DiagnosticFormatter {
             output.append(System.lineSeparator()).append("  = ")
                     .append(colorize ? AnsiColor.apply("help", "32") : "help")
                     .append(": ").append(help.message());
-            if (help.replacement() != null) {
-                output.append(System.lineSeparator()).append("    replacement: ").append(help.replacement());
+        }
+        for (final var suggestion : diagnostic.suggestions()) {
+            output.append(System.lineSeparator()).append("  = ")
+                    .append(colorize ? AnsiColor.apply("suggestion", "32") : "suggestion")
+                    .append(": ").append(suggestion.title());
+            if (!suggestion.rationale().isBlank()) {
+                output.append(System.lineSeparator()).append("    ")
+                        .append(suggestion.rationale());
             }
+            appendReplacementPreview(output, suggestion, verbose);
         }
         return output.toString();
     }
 
     public static String format(final Diagnostic diagnostic) {
         return format(diagnostic, (path, line) -> null);
+    }
+
+    private static void appendReplacementPreview(final StringBuilder output,
+                                                 final DiagnosticSuggestion suggestion,
+                                                 final boolean verbose) {
+        for (final var edit : suggestion.edits()) {
+            final var replacement = edit.replacement();
+            if (!verbose) {
+                // A compact preview only for the single determined repair, and only when the text
+                // fits on one bounded line. Everything else waits for verbose output.
+                if (suggestion.edits().size() != 1 || !suggestion.isDetermined()
+                        || replacement.contains("\n") || replacement.length() > 40) {
+                    continue;
+                }
+            }
+            output.append(System.lineSeparator()).append("    replacement: ").append(replacement);
+        }
     }
 
     private static void appendExcerpt(final StringBuilder output,

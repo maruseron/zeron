@@ -259,6 +259,11 @@ ordinary dynamic input. A guarded newtype with a stable validator also carries t
 type-intrinsic fact, so a value of the type can discharge a later check without a re-test. A
 compiled library exports the predicate in its API index; if it is absent, use `.tryNew(value)`.
 
+A proof that depends on heap state is discarded at the next potentially effectful call, because a
+`&` alias may have changed the observed state. Facts about unchanged local binding values, fixed
+lengths, and types the compiler derives as deeply immutable survive the call; anything else needs
+the runtime check again.
+
 A newtype may use any statically known admissible representation, including primitives, `String`,
 type parameters, nominal classes, products, sums, and function types. The representation is the
 runtime value: there is no wrapper object and no `.value` accessor.

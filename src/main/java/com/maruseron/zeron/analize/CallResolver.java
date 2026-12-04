@@ -4,7 +4,9 @@ import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.DiagnosticEdit;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
+import com.maruseron.zeron.diagnostic.DiagnosticSuggestion;
 import com.maruseron.zeron.domain.*;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
@@ -299,12 +301,18 @@ final class CallResolver {
                             .anyMatch(sumCase -> sumCase.name().lexeme().equals(call.callee.lexeme())))
                     .toList();
             if (visible.isEmpty()) return null;
-            Zeron.resolutionError(ResolutionError.withHelp(DiagnosticCatalog.NAME_NOT_FOUND,
+            final var suggestions = visible.stream()
+                    .map(sum -> DiagnosticSuggestion.candidate(
+                            "Qualify with '" + sum.name().lexeme() + "'",
+                            "The case '" + call.callee.lexeme() + "' is declared by this visible sum.",
+                            new DiagnosticEdit(call.callee.span(),
+                                    sum.name().lexeme() + "." + call.callee.lexeme())))
+                    .toList();
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND,
                     call.callee,
                     "Unqualified sum case '" + call.callee.lexeme()
-                            + "' is only permitted inside a match on that sum.",
-                    new DiagnosticHelp("Write the case with its sum qualifier, for example '"
-                            + visible.getFirst().name().lexeme() + "." + call.callee.lexeme() + "'.")));
+                            + "' is only permitted inside a match on that sum.")
+                    .withSuggestions(suggestions));
             return TypeDescriptor.ofInfer();
         }
         final var sumCase = selected.cases().stream()

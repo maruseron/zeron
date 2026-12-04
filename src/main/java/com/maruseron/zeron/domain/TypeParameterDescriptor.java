@@ -29,6 +29,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     private final boolean effectKind;
     private final boolean effectRowKind;
     private boolean mutableArguments;
+    private boolean immutableArguments;
     private boolean reified;
     private boolean storedExistential;
     private boolean openingBinder;
@@ -169,6 +170,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         if (!nullableArguments) return this;
         final var copy = new TypeParameterDescriptor(scopeId, name, bounds, higherKinded, variance,
                 false, effectKind, effectRowKind, mutableArguments, reified);
+        copy.immutableArguments = immutableArguments;
         copy.storedExistential = storedExistential;
         copy.openingBinder = openingBinder;
         copy.openedActualType = openedActualType;
@@ -234,6 +236,21 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
 
     public boolean admitsMutableArguments() {
         return mutableArguments;
+    }
+
+    /// Whether this parameter requires derived deep immutability from its argument (ZEP-0196).
+    /// The marker is a check against derived facts, not an author assertion, and is not part of
+    /// type-parameter identity.
+    public boolean admitsImmutableArguments() {
+        return immutableArguments;
+    }
+
+    public void markImmutableArguments() {
+        if (mutableArguments || effectKind || effectRowKind || higherKinded) {
+            throw new IllegalStateException(
+                    "'admits immutable' cannot be combined with another admissibility marker: " + name);
+        }
+        immutableArguments = true;
     }
 
     /// Whether this parameter was introduced by lowering an anonymous existential from a

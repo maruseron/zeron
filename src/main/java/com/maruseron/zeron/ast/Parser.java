@@ -1670,13 +1670,20 @@ public final class Parser {
             parseAdmitsClause(markers, parameter.lexeme(), true,
                     DiagnosticCatalog.INVALID_GENERIC_DECLARATION);
             if (higherKinded && (markers.nullable || markers.effectKind
-                    || markers.effectRowKind || markers.mutable)) {
+                    || markers.effectRowKind || markers.mutable || markers.immutable)) {
                 error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                         "Admissibility markers cannot be applied to higher-kinded type parameters.");
                 markers.nullable = false;
                 markers.effectKind = false;
                 markers.effectRowKind = false;
                 markers.mutable = false;
+                markers.immutable = false;
+            }
+            if (markers.immutable && (markers.mutable || markers.effectKind || markers.effectRowKind)) {
+                error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                        "'admits immutable' cannot be combined with 'mutable' or 'effect'; no mutable "
+                                + "reference view is deeply immutable.");
+                markers.immutable = false;
             }
             if ((markers.effectKind || markers.effectRowKind)
                     && (markers.nullable || markers.mutable)) {
@@ -1706,6 +1713,7 @@ public final class Parser {
                 descriptor = new TypeParameterDescriptor(scopeId, parameter.lexeme(), bounds, higherKinded,
                         variance, markers.nullable, markers.effectKind, markers.effectRowKind,
                         markers.mutable, markers.reified);
+                if (markers.immutable) descriptor.markImmutableArguments();
                 parameters.put(parameter.lexeme(), descriptor);
             }
         } while (match(COMMA));
@@ -1776,6 +1784,13 @@ public final class Parser {
                 }
                 markers.mutable = true;
                 found = true;
+            } else if (check(IDENTIFIER) && peek().lexeme().equals("immutable")) {
+                final var marker = advance();
+                if (markers.immutable) {
+                    markerError(marker, "Duplicate 'immutable' admissibility marker.", recover, entry);
+                }
+                markers.immutable = true;
+                found = true;
             } else if (match(MUT)) {
                 markerError(previous(), "'mut' was replaced by 'mutable'; write '"
                         + label + " admits mutable'.", recover, entry);
@@ -1839,6 +1854,7 @@ public final class Parser {
     private static final class AdmissibilityMarkers {
         private boolean nullable;
         private boolean mutable;
+        private boolean immutable;
         private boolean effectKind;
         private boolean effectRowKind;
         private boolean reified;

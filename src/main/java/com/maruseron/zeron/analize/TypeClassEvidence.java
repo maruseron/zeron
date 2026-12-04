@@ -7,7 +7,9 @@ import com.maruseron.zeron.ast.SyntheticNames;
 import com.maruseron.zeron.domain.*;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.DiagnosticEdit;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
+import com.maruseron.zeron.diagnostic.DiagnosticSuggestion;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
@@ -1205,10 +1207,12 @@ final class TypeClassEvidence {
             if (witness.closingBrace() != null && stubs.stream().allMatch(java.util.Objects::nonNull)) {
                 final var closingBraceSpan = witness.closingBrace().span();
                 final var position = closingBraceSpan.start();
-                error = error.withHelp(new DiagnosticHelp(
+                error = error.withSuggestion(DiagnosticSuggestion.determined(
                         "Add missing witness method stubs",
-                        new SourceSpan(closingBraceSpan.sourcePath(), position, position),
-                        String.join("\n", stubs)));
+                        "The witness must implement every required contract method.",
+                        new DiagnosticEdit(
+                                new SourceSpan(closingBraceSpan.sourcePath(), position, position),
+                                String.join("\n", stubs))));
             }
             errors.add(error);
         }

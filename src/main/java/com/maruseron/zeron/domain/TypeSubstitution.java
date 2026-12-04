@@ -87,6 +87,7 @@ public final class TypeSubstitution {
                             parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
                             parameter.isReified());
                     if (parameter.isStoredExistential()) copy.markStoredExistential();
+                    if (parameter.admitsImmutableArguments()) copy.markImmutableArguments();
                     typeParameters.add(copy);
                 }
                 final var returnType = substitute(function.returnType(), substitutions);

@@ -2418,6 +2418,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             output.writeBoolean(parameter.isEffectRowKind());
             output.writeBoolean(parameter.admitsMutableArguments());
             output.writeBoolean(parameter.isReified());
+            output.writeBoolean(parameter.admitsImmutableArguments());
             output.writeBoolean(parameter.isStoredExistential());
         }
         for (final var parameter : parameters) {
@@ -2438,6 +2439,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         final var effectRowKinds = new ArrayList<Boolean>(count);
         final var mutableArguments = new ArrayList<Boolean>(count);
         final var reified = new ArrayList<Boolean>(count);
+        final var immutableArguments = new ArrayList<Boolean>(count);
         final var stored = new ArrayList<Boolean>(count);
         final var parameters = new ArrayList<TypeParameterDescriptor>(count);
         for (int i = 0; i < count; i++) {
@@ -2455,6 +2457,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             effectRowKinds.add(input.readBoolean());
             mutableArguments.add(input.readBoolean());
             reified.add(input.readBoolean());
+            immutableArguments.add(input.readBoolean());
             stored.add(READ_VERSION.get() >= 14 && input.readBoolean());
         }
         for (int i = 0; i < count; i++) {
@@ -2462,6 +2465,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     names.get(i), List.of(), higherKinded.get(i), variances.get(i),
                     nullableArguments.get(i), effectKinds.get(i), effectRowKinds.get(i),
                     mutableArguments.get(i), reified.get(i));
+            if (immutableArguments.get(i) && !mutableArguments.get(i)
+                    && !effectKinds.get(i) && !effectRowKinds.get(i)) {
+                parameter.markImmutableArguments();
+            }
             if (stored.get(i)) parameter.markStoredExistential();
             parameters.add(parameter);
             context.parameters.put(new WireTypeParameter(scopes.get(i), names.get(i)), parameter);
@@ -2476,7 +2483,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var parameter = new TypeParameterDescriptor(old.scopeId(), old.name(), bounds,
                         old.isHigherKinded(), old.variance(),
                         old.admitsNullableArguments(), old.isEffectKind(),
-                        old.isEffectRowKind(), old.admitsMutableArguments(), old.isReified());
+                        old.isEffectRowKind(),                         old.admitsMutableArguments(), old.isReified());
+                if (old.admitsImmutableArguments()) parameter.markImmutableArguments();
                 if (old.isStoredExistential()) parameter.markStoredExistential();
                 parameters.set(i, parameter);
                 context.parameters.put(new WireTypeParameter(scopes.get(i), names.get(i)), parameter);

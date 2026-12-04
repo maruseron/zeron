@@ -623,6 +623,18 @@ final class TypeResolver {
                             + "' does not admit mutable-reference type argument '"
                             + TypeFormatter.format(argument) + "'."));
         }
+        if (parameter.admitsImmutableArguments() && !parameter.isEffectKind()) {
+            final var classification = TypeImmutability.classify(context, argument);
+            if (!classification.isImmutable()) {
+                final var reason = TypeImmutability.describeRefutation(context, argument);
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        "Type parameter '" + parameter.name()
+                                + "' admits immutable type arguments only; '"
+                                + TypeFormatter.format(argument) + "' is not deeply immutable"
+                                + (reason == null ? "." : " because " + reason + ".")));
+            }
+        }
         final var actual = argument instanceof ReferenceDescriptor reference
                 ? reference.baseType() : argument;
         final var nullable = actual instanceof NullableDescriptor 

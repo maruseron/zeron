@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
+import com.maruseron.zeron.diagnostic.DiagnosticSuggestion;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.scan.Token;
 
@@ -55,6 +56,14 @@ public final class ResolutionError extends RuntimeException {
         return new ResolutionError(diagnostic.withHelps(List.of(Objects.requireNonNull(help))), token);
     }
 
+    public ResolutionError withSuggestion(final DiagnosticSuggestion suggestion) {
+        return new ResolutionError(diagnostic.withSuggestion(suggestion), token);
+    }
+
+    public ResolutionError withSuggestions(final List<DiagnosticSuggestion> suggestions) {
+        return new ResolutionError(diagnostic.withSuggestions(suggestions), token);
+    }
+
     public Diagnostic toDiagnostic(final String fallbackSourcePath) {
         final var span = diagnostic.primarySpan();
         final var diagnosticSourcePath = span.sourcePath() == null ? fallbackSourcePath : span.sourcePath();
@@ -62,6 +71,7 @@ public final class ResolutionError extends RuntimeException {
 
         return new Diagnostic(diagnostic.code(), diagnostic.severity(), diagnostic.message(),
                 new SourceSpan(diagnosticSourcePath, span.start(), span.end()),
-                diagnostic.labels(), diagnostic.notes(), diagnostic.helps());
+                diagnostic.labels(), diagnostic.notes(), diagnostic.helps(),
+                diagnostic.suggestions());
     }
 }

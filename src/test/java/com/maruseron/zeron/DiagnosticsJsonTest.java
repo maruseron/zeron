@@ -10,6 +10,7 @@ import org.junit.Test;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class DiagnosticsJsonTest {
@@ -47,6 +48,33 @@ public final class DiagnosticsJsonTest {
         assertTrue(document, document.contains("\"severity\":\"warning\""));
         assertTrue(document, document.contains("\"path\":\"C:/work/a.zn\""));
         assertTrue(document, document.contains("Type \\\"mismatch\\\"\\nnext\\tline"));
+    }
+
+    @Test
+    public void emitsTheOptionalSuggestionArrayWithEditsAndApplicability() {
+        final var span = new SourceSpan("root0/src/Main.zn",
+                new SourcePosition(2, 5, 12), new SourcePosition(2, 6, 13));
+        final var suggestion = com.maruseron.zeron.diagnostic.DiagnosticSuggestion.determined(
+                "Use 'value'", "A visible binding has this name.",
+                new com.maruseron.zeron.diagnostic.DiagnosticEdit(span, "value"));
+        final var diagnostic = new Diagnostic(new DiagnosticCode("ZR2001"), Severity.ERROR,
+                "Unknown name", span, List.of(), List.of(), List.of(), List.of(suggestion));
+
+        final var document = DiagnosticsJson.render("build", List.of(diagnostic));
+
+        assertTrue(document, document.contains("\"suggestions\":[{\"title\":\"Use 'value'\""));
+        assertTrue(document, document.contains("\"applicability\":\"determined\""));
+        assertTrue(document, document.contains("\"newText\":\"value\""));
+        assertTrue(document, document.contains("\"path\":\"src/Main.zn\""));
+        assertTrue(document, document.contains("\"range\":{\"start\":{\"offset\":12,\"line\":1,\"column\":4}"));
+    }
+
+    @Test
+    public void omitsTheSuggestionArrayWhenThereIsNoSuggestion() {
+        final var document = DiagnosticsJson.render("test",
+                List.of(diagnostic("src/Main.zn", Severity.ERROR, "Type mismatch")));
+
+        assertFalse(document, document.contains("suggestions"));
     }
 
     @Test

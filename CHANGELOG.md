@@ -17,6 +17,21 @@
 
 ### Compiler and language work
 
+- Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
+  a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
+  are prose-only again, and preferred state is derived as exactly one determined suggestion.
+  Generated contract and witness stubs are determined suggestions, and an unqualified sum case
+  outside its match offers one candidate per visible sum. The terminal formatter prints each title
+  and rationale with a bounded preview for a single short determined edit; the language server
+  applies all edits of one suggestion in one `TextDocumentEdit`, honors `context.only`, never marks
+  alternatives preferred, and drops stale or invalid suggestions instead of throwing. The version-1
+  diagnostics document gains an optional `suggestions` array.
+- Applied ZEP-0095's array-local peephole. Array reads and writes no longer emit an explicit
+  `Objects.checkIndex`; the JVM operation performs the bounds check and throws
+  `ArrayIndexOutOfBoundsException`, the accepted subtype of the source-level
+  `IndexOutOfBoundsException`. The array null check and operand evaluation order are unchanged. The
+  remaining bytecode-quality stages (corpus and baseline harness, top-level initialization cleanup,
+  the other local peepholes, and direct derived equality/hashing) are not part of this change.
 - Implemented ZEP-0190. Effect declarations no longer accept `under`; effect rows, handler cases,
   coverage, and dispatch use exact effect identity, while `performs Effect` and an unguarded,
   irrefutable `case Effect` remain the only catch-all. Generated effect payloads no longer encode
@@ -33,6 +48,22 @@
   `TextWriter.create(path) { ... }`, and `HttpClient.use(config) { ... }` acquire a resource, run a
   sealed receiver block, and dispose it on exit; `HttpClient.send` is now `scoped`, so it stays
   callable through the sealed client. `File.read` keeps its existing shape.
+- Implemented ZEP-0195. A potentially effectful call — one with a `&` receiver or argument, an
+  indirect call, a host or unsafe boundary, or any call without an established purity summary —
+  now invalidates heap-observation flow facts, including member observations. Binding-value facts
+  (root non-nullness and runtime class) and `Length` over an unchanged root survive, so checked
+  construction never elides a validator from a stale proof. Every type-intrinsic fact exemption
+  now routes its eligibility through one internal immutability query in addition to the existing
+  scalar-carrier check, so future carriers cannot bypass it.
+- Implemented ZEP-0196's derivation and marker stages. Deep immutability is derived from intrinsic,
+  newtype, product, sum, generic, class, and sealed-contract declarations, with a greatest fixpoint
+  for recursive types; arrays, mutable references, function values, open contracts, and imported
+  host types are conservatively not immutable. `admits immutable` requires a derived deeply
+  immutable explicit or inferred type argument and names the member, field, or type argument that
+  refuted the property; it combines with `nullable` but not with `mutable` or `effect`. The marker
+  round-trips through API-index type-parameter metadata. Pinned tri-state facts for public types
+  (stage 4) are not serialized yet: consumers re-derive from exported declarations, and unknown
+  types read as not immutable.
 - Implemented ZEP-0162's version-1 boundary. A `scoped` marker in a type argument, generic
   instantiation, array, type parameter, function type, or external (host) signature is rejected with
   a targeted `ZR2041` diagnostic that names the position and the escape it would allow, instead of a

@@ -129,6 +129,18 @@ final class FlowState {
         scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
     }
 
+    /// Drops every fact that depends on heap state reachable through a value or mutable reference.
+    /// A potentially effectful call may mutate that state through an alias the compiler cannot see,
+    /// so only binding-value facts survive: root nullness and runtime-class facts, and scalar facts
+    /// whose terms are rooted at a local binding, including a fixed {@code length} observation.
+    /// A `Length` over a member path is a heap observation because the member itself is reachable
+    /// state, so it is dropped with the rest.
+    void invalidateHeapObservations() {
+        facts.keySet().removeIf(path -> !path.isRoot());
+        scalarFacts.removeIf(fact -> Formulas.paths(fact).stream()
+                .anyMatch(path -> !path.segments().isEmpty()));
+    }
+
     /** Removes the fact at {@code path} and every fact beneath it. */
     void removePath(final FlowPath path) {
         facts.keySet().removeIf(candidate -> candidate.startsWith(path));

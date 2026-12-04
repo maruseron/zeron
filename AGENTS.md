@@ -66,9 +66,6 @@ Workflow guides:
 - Follow `documents/zeps/ZEP-0012.md` for artifact versioning. Bump the project version in
   `pom.xml`, then run `powershell -ExecutionPolicy Bypass -File scripts/release.ps1` from the
   repository root.
-- `API_INDEX_SCHEMA_VERSION` and `STANDARD_LIBRARY_API_VERSION` in `ZeronVersions.java` can each
-  be bumped only once per release cycle. Consolidate required API and schema changes before
-  incrementing either version.
 
 ## Validation
 

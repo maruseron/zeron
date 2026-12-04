@@ -974,6 +974,7 @@ final class LspFeatures {
         final var markers = new ArrayList<String>();
         if (parameter.admitsNullableArguments()) markers.add("nullable");
         if (parameter.admitsMutableArguments()) markers.add("mutable");
+        if (parameter.admitsImmutableArguments()) markers.add("immutable");
         if (parameter.isEffectKind()) markers.add("effect");
         if (parameter.isEffectRowKind()) markers.add("effect...");
         final var variance = parameter.variance() == TypeParameterDescriptor.Variance.COVARIANT
@@ -2866,6 +2867,7 @@ final class LspFeatures {
             final var markers = new ArrayList<String>();
             if (parameter.admitsNullableArguments()) markers.add("nullable");
             if (parameter.admitsMutableArguments()) markers.add("mutable");
+            if (parameter.admitsImmutableArguments()) markers.add("immutable");
             if (parameter.isEffectKind()) markers.add("effect");
             if (parameter.isEffectRowKind()) markers.add("effect...");
             return (bounds.isEmpty() ? "" : ": " + String.join(" + ", bounds))

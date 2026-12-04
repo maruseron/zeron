@@ -400,10 +400,13 @@ final class BytecodeEmitter {
                                final Expr.Index index,
                                final ResolvedIntrinsicOperation operation ){
         emitExpr(context, composer, index.array);
+        // Keep the array null check and its evaluation order, but let aaload/baload perform the
+        // bounds check: the JVM already throws ArrayIndexOutOfBoundsException, an accepted subtype
+        // of the source-level IndexOutOfBoundsException (ZEP-0095).
         composer.dup();
         composer.arraylength();
+        composer.pop();
         emitExpr(context, composer, index.index);
-        emitArrayBoundsCheck(context, composer);
         if (operation.id() == IntrinsicId.BYTE_ARRAY_READ) {
             composer.baload();
             composer.ldc(255);
@@ -423,10 +426,11 @@ final class BytecodeEmitter {
                                 final ResolvedIntrinsicOperation operation,
                                 final boolean retainResult ){
         emitExpr(context, composer, assignment.array);
+        // The JVM store performs the bounds check; arraylength keeps the null check and order.
         composer.dup();
         composer.arraylength();
+        composer.pop();
         emitExpr(context, composer, assignment.index);
-        emitArrayBoundsCheck(context, composer);
         emitExpr(context, composer, assignment.value);
         final var elementType = operation.parameterTypes().get(2);
         emitConversion(context, composer, context.lastEmittedType, elementType);
@@ -4469,14 +4473,6 @@ final class BytecodeEmitter {
 
     private static ClassDesc targetJavaClass(CompilationContext context, final TypeDescriptor targetType ){
         return TypeDescriptor.toJavaClassDesc(targetType);
-    }
-
-    private static void emitArrayBoundsCheck(CompilationContext context, final CodeBuilder composer ){
-        composer.swap();
-        composer.invokestatic(
-            ClassDesc.of("java.util.Objects"),
-                "checkIndex",
-            MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int));
     }
 
     static void emitArrayReadConversion(CompilationContext context, final CodeBuilder composer, final TypeDescriptor targetType ){

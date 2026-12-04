@@ -132,6 +132,7 @@ public final class TypeFormatter {
         final var markers = new java.util.ArrayList<String>();
         if (parameter.admitsNullableArguments()) markers.add("nullable");
         if (parameter.admitsMutableArguments()) markers.add("mutable");
+        if (parameter.admitsImmutableArguments()) markers.add("immutable");
         if (parameter.isEffectKind()) markers.add("effect");
         if (parameter.isEffectRowKind()) markers.add("effect...");
         return markers;

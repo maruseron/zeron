@@ -57,6 +57,14 @@ The explanation provides more context than the short diagnostic message. `zeron 
 `zeron help explain` show command usage. In VS Code, the language server publishes diagnostics as
 you edit; see [VS Code and the language server](28-vscode-and-language-server.md).
 
+Some diagnostics also carry a contextual repair suggestion, printed below the message with its
+rationale: missing contract or witness members get the generated stubs, and an unqualified sum case
+outside its match offers one qualification per visible sum. A single determined repair shows a short
+replacement preview; alternatives are listed without a preferred choice, and `zeron build --verbose`
+prints the full replacement text. In the language server these appear as quick fixes; an editor
+applies one only when you choose it, and a stale suggestion is dropped rather than failing the
+request.
+
 ## Warnings
 
 Warnings use the same catalog codes and source spans as errors but do not block a build. The

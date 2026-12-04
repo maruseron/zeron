@@ -43,7 +43,10 @@ public final class DiagnosticTest {
         assertThrows(IllegalArgumentException.class, () -> new DiagnosticCode("ZR20"));
         assertThrows(IllegalArgumentException.class, () -> new SourceSpan("src/main.zn",
                 new SourcePosition(3, 5, 20), new SourcePosition(3, 4, 21)));
+        assertThrows(NullPointerException.class,
+                () -> new DiagnosticEdit(null, "value"));
         assertThrows(IllegalArgumentException.class,
-                () -> new DiagnosticHelp("replace this", null, "value"));
+                () -> new DiagnosticSuggestion("replace this", "why", java.util.List.of(),
+                        DiagnosticApplicability.CANDIDATE));
     }
 }

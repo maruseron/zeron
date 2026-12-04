@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public final class UsingResourceTest {
     @Test
@@ -156,7 +157,9 @@ public final class UsingResourceTest {
                     main.getMethod("uncheckedBody", Object[].class).invoke(null, (Object) new Integer[]{0, 0});
                     throw new AssertionError("The unchecked array access should propagate unchanged.");
                 } catch (final InvocationTargetException exception) {
-                    assertEquals(IndexOutOfBoundsException.class, exception.getCause().getClass());
+                    // ZEP-0095 relies on the JVM bounds check; ArrayIndexOutOfBoundsException is the
+                    // accepted subtype of the source-level IndexOutOfBoundsException contract.
+                    assertTrue(exception.getCause() instanceof IndexOutOfBoundsException);
                     assertEquals(1, exception.getCause().getSuppressed().length);
                 }
 

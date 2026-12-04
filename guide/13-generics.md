@@ -149,6 +149,18 @@ receives a read-only view. The admission stops at the receiver position. Ordinar
 arguments such as `F<Option<&Point>>`, nullable receivers, and explicit type arguments keep the
 ordinary rule, so `points.map<&Point, String>(...)` is still rejected.
 
+The `immutable` marker requires an argument the compiler derives as deeply immutable; it is a check
+against derived facts, not an author assertion. Classes with a `mut` member, a writable property, an
+`&`-exposing member, or a mutable field are rejected, as are arrays, mutable references, function
+values, open contracts, and imported host types:
+
+```zeron
+fn freezeFrame<T admits immutable>(value: Box<T>): Box<T> = value;
+```
+
+`Box<Int>` is accepted and `Box<&Point>` is not. The marker combines with `nullable`, but not with
+`mutable` or `effect`.
+
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the
 [generic type-system design](../documents/design_documents/design-document-19_generic-type-system.md).

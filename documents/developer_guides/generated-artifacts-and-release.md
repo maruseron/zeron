@@ -68,8 +68,8 @@ The API index filename is versioned: `api-v<API_INDEX_SCHEMA_VERSION>.bin`, unde
 - `API_INDEX_SCHEMA_VERSION` — bump only when the serialized index schema changes.
 - `STANDARD_LIBRARY_API_VERSION` — bump only when the public standard-library surface changes.
 
-Each may be bumped once per release cycle. Consolidate required changes before incrementing
-either. Follow [`ZEP-0012.md`](../zeps/ZEP-0012.md) for the canonical versioning policy. Record the
+Bump either version as soon as the change it describes lands. Follow
+[`ZEP-0012.md`](../zeps/ZEP-0012.md) for the canonical versioning policy. Record the
 published release in [`ZEP.md`](../zeps/ZEP.md) and the
 [workstream release ledger](../workstreams/README.md#release-ledger); do not assign a future version
 to unfinished parts. Use the active [release plan](../releases/current.md) for candidate and selected

@@ -204,7 +204,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
                 final var document = openDocuments.get(path);
                 final var text = snapshot.sourceText().get(path);
                 if (document == null || text == null || !text.equals(document.text())) return List.of();
-                return codeActions(snapshot, path, document, params.getContext().getDiagnostics());
+                return codeActions(snapshot, path, document, params.getContext().getDiagnostics(),
+                        params.getContext().getOnly());
             }
         }, List.of());
     }
@@ -213,8 +214,13 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             final ProjectAnalysisWorkspace.Snapshot snapshot,
             final Path path,
             final OpenDocument document,
-            final List<org.eclipse.lsp4j.Diagnostic> requestedDiagnostics) {
+            final List<org.eclipse.lsp4j.Diagnostic> requestedDiagnostics,
+            final List<String> only) {
         if (requestedDiagnostics == null || requestedDiagnostics.isEmpty()) return List.of();
+        if (only != null && !only.isEmpty()
+                && only.stream().noneMatch(kind -> "quickfix".equals(kind))) {
+            return List.of();
+        }
         final var text = snapshot.sourceText().get(path);
         final var actions = new java.util.ArrayList<Either<Command, CodeAction>>();
         for (final var diagnostic : snapshot.diagnostics().getOrDefault(path, List.of())) {
@@ -222,26 +228,31 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             if (!requestedDiagnostics.stream().anyMatch(requested -> sameDiagnostic(requested, lspDiagnostic))) {
                 continue;
             }
-            for (final DiagnosticHelp help : diagnostic.helps()) {
-                if (help.replacement() == null || help.span() == null) continue;
-                final var span = help.span();
-                final var startOffset = span.start().offset();
-                final var endOffset = span.end().offset();
-                if (startOffset == null || endOffset == null
-                        || startOffset < 0 || endOffset < startOffset || endOffset > text.length()) {
-                    throw new IllegalStateException("Quick-fix replacement has an invalid source span.");
+            final var preferred = diagnostic.preferredSuggestion().orElse(null);
+            for (final var suggestion : diagnostic.suggestions()) {
+                if (!suggestion.isApplicable(text.length())) continue;
+                try {
+                    final var edits = new java.util.ArrayList<
+                            Either<org.eclipse.lsp4j.TextEdit, org.eclipse.lsp4j.SnippetTextEdit>>();
+                    for (final var structuredEdit : suggestion.edits()) {
+                        edits.add(Either.forLeft(insertionEdit(text,
+                                structuredEdit.span().start().offset(),
+                                structuredEdit.span().end().offset(),
+                                structuredEdit.replacement())));
+                    }
+                    final var workspaceEdit = new WorkspaceEdit();
+                    workspaceEdit.setDocumentChanges(List.of(Either.forLeft(new TextDocumentEdit(
+                            new VersionedTextDocumentIdentifier(document.uri(), document.version()),
+                            List.copyOf(edits)))));
+                    final var action = new CodeAction(suggestion.title());
+                    action.setKind(CodeActionKind.QuickFix);
+                    action.setDiagnostics(List.of(lspDiagnostic));
+                    action.setIsPreferred(suggestion.equals(preferred));
+                    action.setEdit(workspaceEdit);
+                    actions.add(Either.forRight(action));
+                } catch (final RuntimeException invalidEdit) {
+                    // A stale or invalid suggestion is dropped; the request still succeeds.
                 }
-                final var edit = insertionEdit(text, startOffset, endOffset, help.replacement());
-                final var workspaceEdit = new WorkspaceEdit();
-                workspaceEdit.setDocumentChanges(List.of(Either.forLeft(new TextDocumentEdit(
-                        new VersionedTextDocumentIdentifier(document.uri(), document.version()),
-                        List.of(Either.forLeft(edit))))));
-                final var action = new CodeAction(help.message());
-                action.setKind(CodeActionKind.QuickFix);
-                action.setDiagnostics(List.of(lspDiagnostic));
-                action.setIsPreferred(true);
-                action.setEdit(workspaceEdit);
-                actions.add(Either.forRight(action));
             }
         }
         return List.copyOf(actions);

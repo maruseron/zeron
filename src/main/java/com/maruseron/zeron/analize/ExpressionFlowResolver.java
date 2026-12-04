@@ -392,6 +392,9 @@ final class ExpressionFlowResolver {
                             new LinkedHashSet<>(call.namespaceCall().genericFunctionType().raisedEffects()),
                             call.name);
                 }
+                // Every potentially effectful call invalidates heap observations; a `&T` receiver
+                // does not imply exclusive access, so an unseen alias may write the same state.
+                context.frame.flowState.invalidateHeapObservations();
                 yield resolved;
             }
             case Expr.PropertyAssignment assignment -> {
@@ -884,7 +887,9 @@ final class ExpressionFlowResolver {
                 yield resolvedType;
             }
             case Expr.Call call -> {
-                yield resolveCallWithExpected(context, call, null);
+                final var resolved = resolveCallWithExpected(context, call, null);
+                context.frame.flowState.invalidateHeapObservations();
+                yield resolved;
             }
             case Expr.Invoke invoke -> {
                 final var resolved = context.callResolver.resolve(invoke);
@@ -898,6 +903,8 @@ final class ExpressionFlowResolver {
                                                 : invoke.resolvedDescriptor().raisedEffects()),
                         invoke.paren);
                 invoke.setType(resolved);
+                // A call through a function value may write heap state captured by the value.
+                context.frame.flowState.invalidateHeapObservations();
                 yield resolved;
             }
             case Expr.Grouping grouping -> {

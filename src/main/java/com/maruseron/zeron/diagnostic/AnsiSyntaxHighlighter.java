@@ -74,7 +74,8 @@ public final class AnsiSyntaxHighlighter {
             case "responds" -> followsEffectResponseClause(tokens, index);
             case "alias" -> followsEffectAliasDeclaration(tokens, index);
             case "reified" -> isLeadingReifiedCapability(tokens, index);
-            case "nullable", "mutable" -> isGenericAdmissibilityMarker(tokens, index);
+            case "nullable", "mutable", "immutable" ->
+                    isGenericAdmissibilityMarker(tokens, index);
             case "where" -> followsNewtypeRepresentation(tokens, index);
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
@@ -200,7 +201,8 @@ public final class AnsiSyntaxHighlighter {
             if (token.type() != TokenType.PLUS
                     && !(token.type() == TokenType.IDENTIFIER
                             && (token.lexeme().equals("nullable")
-                                    || token.lexeme().equals("mutable")))) {
+                                    || token.lexeme().equals("mutable")
+                                    || token.lexeme().equals("immutable")))) {
                 return false;
             }
             cursor = previousSignificantIndex(tokens, cursor);

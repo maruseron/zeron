@@ -44,7 +44,44 @@ final class DiagnosticsJson {
                         .append("}}");
             }
         }
+        appendSuggestions(document, diagnostic);
         document.append('}');
+    }
+
+    private static void appendSuggestions(final StringBuilder document,
+                                          final Diagnostic diagnostic) {
+        if (diagnostic.suggestions().isEmpty()) return;
+        document.append(",\"suggestions\":[");
+        for (var index = 0; index < diagnostic.suggestions().size(); index++) {
+            if (index > 0) document.append(',');
+            final var suggestion = diagnostic.suggestions().get(index);
+            document.append("{\"title\":").append(quote(suggestion.title()))
+                    .append(",\"rationale\":").append(quote(suggestion.rationale()))
+                    .append(",\"applicability\":").append(quote(suggestion.applicability().wireName()))
+                    .append(",\"edits\":[");
+            for (var editIndex = 0; editIndex < suggestion.edits().size(); editIndex++) {
+                if (editIndex > 0) document.append(',');
+                final var edit = suggestion.edits().get(editIndex);
+                document.append("{\"newText\":").append(quote(edit.replacement()));
+                final var path = projectPath(edit.span().sourcePath());
+                if (path != null) document.append(",\"path\":").append(quote(path));
+                final var start = edit.span().start();
+                final var end = edit.span().end();
+                if (start.offset() != null && end.offset() != null
+                        && start.column() != null && end.column() != null) {
+                    document.append(",\"range\":{\"start\":{\"offset\":").append(start.offset())
+                            .append(",\"line\":").append(start.line() - 1)
+                            .append(",\"column\":").append(start.column() - 1)
+                            .append("},\"end\":{\"offset\":").append(end.offset())
+                            .append(",\"line\":").append(end.line() - 1)
+                            .append(",\"column\":").append(end.column() - 1)
+                            .append("}}");
+                }
+                document.append('}');
+            }
+            document.append("]}");
+        }
+        document.append(']');
     }
 
     /// Strips the `rootN/` prefix the project reader adds and normalizes separators so the same

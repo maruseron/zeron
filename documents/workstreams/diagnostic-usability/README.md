@@ -14,14 +14,15 @@ compiler-supported repair suggestions in terminal and editor workflows.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0193](../../zeps/ZEP-0193.md) | Add structured, contextual repair suggestions to diagnostics | — | Accepted | — |
+| 1 | [ZEP-0193](../../zeps/ZEP-0193.md) | Add structured, contextual repair suggestions to diagnostics | — | Ready | — |
 
 ## Sequencing
 
-The part is accepted. It builds on the existing diagnostic help and LSP quick-fix mechanism.
-Implementation should introduce the separate suggestion/edit model, derive preferred state centrally,
-validate edits and drop stale ones, and add the optional version-1 JSON field. It has no release
-assignment; the active release plan records candidate scope.
+The part is implemented and `Ready`. The separate suggestion/edit model, centrally derived preferred
+state, edit validation and stale-edit dropping, terminal rendering, LSP code actions, and the optional
+version-1 JSON field are in place, with the generated contract and witness stubs plus the
+unqualified sum-case candidates as the first contextual producers. It has no release assignment; the
+active release plan records candidate scope.
 
 ## Out of scope
 

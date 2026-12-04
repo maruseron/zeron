@@ -2,15 +2,10 @@ package com.maruseron.zeron.diagnostic;
 
 import java.util.Objects;
 
-public record DiagnosticHelp(String message, SourceSpan span, String replacement) {
+/// Prose-only advice attached to a diagnostic. Repair candidates with source edits are
+/// [DiagnosticSuggestion] values, not helps (ZEP-0193).
+public record DiagnosticHelp(String message) {
     public DiagnosticHelp {
         Objects.requireNonNull(message);
-        if (replacement != null && span == null) {
-            throw new IllegalArgumentException("A replacement requires a source span.");
-        }
-    }
-
-    public DiagnosticHelp(final String message) {
-        this(message, null, null);
     }
 }

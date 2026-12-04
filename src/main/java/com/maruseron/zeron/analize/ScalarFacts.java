@@ -57,6 +57,8 @@ final class ScalarFacts {
         if (newtype == null || newtype.validator() == null) return;
         final var carrier = scalarType(NewtypeRepresentations.resolveRead(expression.getType()));
         if (carrier == null) return;
+        // The only exemption from call-boundary invalidation is a derived deeply immutable type.
+        if (!TypeImmutability.isImmutable(context, expression.getType())) return;
         final var path = ExpressionFlowResolver.stablePath(context, expression);
         if (path == null) return;
         final var valueTerm = new Term.Carrier(new Term.Path(path.root(), path.members(), carrier));

@@ -83,6 +83,12 @@ public final class Parser {
     /// here so the parser can expose their names in the true branch only.
     private List<TypeParameterDescriptor> pendingOpeningTypeParameters;
     private boolean stopQualifiedTypeAtNamedPattern;
+    /// The position of the type currently being parsed. Only parameter, receiver, and scoped-result
+    /// positions consume a `scoped` marker first; every other position rejects a leading marker with
+    /// a targeted diagnostic instead of reading `scoped` as a type name.
+    private ScopedTypePosition scopedTypePosition = ScopedTypePosition.DECLARATION;
+
+    private enum ScopedTypePosition { DECLARATION, TYPE_ARGUMENT, HOST_SIGNATURE }
 
     private record LoopMarker(LoopMarker enclosing) {}
     private record LevelMarker(LevelMarker enclosing) {}
@@ -1269,7 +1275,7 @@ public final class Parser {
                 parameterNames.add(parameterName);
                 parameterAnnotations.add(annotations);
                 consume(COLON, "Expect ':' after parameter name.");
-                final var parameterType = collectType();
+                final var parameterType = collectHostType();
                 variadic = match(ELLIPSIS);
                 parameterTypes.add(variadic ? TypeDescriptor.arrayOf(parameterType) : parameterType);
                 if (variadic && check(EQUAL)) {
@@ -1287,7 +1293,7 @@ public final class Parser {
         }
         consume(RIGHT_PAREN, "Expect ')' after parameters.");
         consume(COLON, "External JVM functions require an explicit return type.");
-        final var returnType = collectType();
+        final var returnType = collectHostType();
         final var exceptionMappings = parseExternalExceptionMappings();
         consume(SEMICOLON, "Expect ';' after external function declaration.");
         final var raisedEffects = exceptionMappings.stream()
@@ -1348,7 +1354,7 @@ public final class Parser {
                         parameterAnnotations.add(annotationApplications());
                         parameters.add(consume(IDENTIFIER, "Expect constructor parameter name."));
                         consume(COLON, "Expect ':' after constructor parameter name.");
-                        parameterTypes.add(collectType());
+                        parameterTypes.add(collectHostType());
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after constructor parameters.");
@@ -1380,7 +1386,7 @@ public final class Parser {
                 advance();
                 final var propertyName = consume(IDENTIFIER, "Expect property name.");
                 consume(COLON, "Expect ':' after property name.");
-                final var type = collectType();
+                final var type = collectHostType();
                 consume(SEMICOLON, "Expect ';' after external property.");
                 properties.add(new Stmt.ExternalStaticProperty(propertyName, type, isMemberPublic));
                 recordAnnotationSite(Stmt.AnnotationTarget.PROPERTY,
@@ -1405,12 +1411,12 @@ public final class Parser {
                     parameterAnnotations.add(annotationApplications());
                     parameters.add(consume(IDENTIFIER, "Expect parameter name."));
                     consume(COLON, "Expect ':' after parameter name.");
-                    parameterTypes.add(collectType());
+                    parameterTypes.add(collectHostType());
                 } while (match(COMMA));
             }
             consume(RIGHT_PAREN, "Expect ')' after parameters.");
             consume(COLON, "External methods require an explicit return type.");
-            final var returnType = collectType();
+            final var returnType = collectHostType();
             final var exceptionMappings = parseExternalExceptionMappings();
             consume(SEMICOLON, "Expect ';' after external method.");
             final var raisedEffects = exceptionMappings.stream()
@@ -2305,10 +2311,55 @@ public final class Parser {
             break;
         }
         if (allowSelf && base instanceof SelfDescriptor) return;
-        if (!(base instanceof NominalDescriptor)) {
-            error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+        if (base instanceof GenericDescriptor) {
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    "A scoped generic instantiation is not supported in this version; a container "
+                            + "would expose the scoped value through its members. Use a scoped "
+                            + "concrete class or contract type.");
+        } else if (base instanceof ArrayDescriptor) {
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    "A scoped array is not supported in this version; indexing would expose the "
+                            + "scoped value. Use a scoped concrete class or contract type.");
+        } else if (base instanceof TypeParameterDescriptor) {
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    "A scoped type parameter requires the deferred generic admissibility design in "
+                            + "ZEP-0202. Use a scoped concrete class or contract type.");
+        } else if (base instanceof FunctionDescriptor) {
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    "A scoped function type is not supported; mark the function type's receiver or "
+                            + "parameter as scoped instead.");
+        } else if (!(base instanceof NominalDescriptor)) {
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     "A scoped type must be a non-generic class or contract type, optionally with "
-                            + "'&' or '?'. Generic, function, built-in, and array scoped types are not supported.");
+                            + "'&' or '?'. Built-in and effect-row scoped types are not supported.");
+        }
+    }
+
+    /// Rejects a `scoped` marker in a type position that does not admit one. A valid marker is
+    /// consumed by the parameter, receiver, or scoped-result grammar before the type is parsed, so
+    /// any marker reaching here is misplaced and would otherwise be read as a type name.
+    private void rejectMisplacedScopedMarker() {
+        if (!check(IDENTIFIER) || !peek().lexeme().equals("scoped")) return;
+        final var marker = advance();
+        error(marker, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                switch (scopedTypePosition) {
+                    case TYPE_ARGUMENT -> "A scoped type cannot be used as a type argument; a generic "
+                            + "container would expose the scoped value through its members. Pass the "
+                            + "scoped value directly instead.";
+                    case HOST_SIGNATURE ->
+                            "A scoped type cannot appear in an external (host) signature.";
+                    case DECLARATION -> "A scoped marker is only valid on a parameter, a receiver, or "
+                            + "a scoped method result.";
+                });
+    }
+
+    private TypeDescriptor collectHostType() {
+        final var previous = scopedTypePosition;
+        scopedTypePosition = ScopedTypePosition.HOST_SIGNATURE;
+        try {
+            return collectType();
+        } finally {
+            scopedTypePosition = previous;
         }
     }
 
@@ -2847,6 +2898,7 @@ public final class Parser {
     }
 
     private TypeDescriptor collectType(final boolean allowUnaryFunctionArrow) {
+        rejectMisplacedScopedMarker();
         final var isMutable = match(AMPERSAND);
         TypeDescriptor type;
         var scopedReceiverType = false;
@@ -3100,6 +3152,16 @@ public final class Parser {
     }
 
     private List<TypeDescriptor> collectTypeArguments(final boolean allowProjections) {
+        final var previousScopedPosition = scopedTypePosition;
+        scopedTypePosition = ScopedTypePosition.TYPE_ARGUMENT;
+        try {
+            return collectTypeArgumentsInPosition(allowProjections);
+        } finally {
+            scopedTypePosition = previousScopedPosition;
+        }
+    }
+
+    private List<TypeDescriptor> collectTypeArgumentsInPosition(final boolean allowProjections) {
         final var typeArgs = new ArrayList<TypeDescriptor>();
         do {
             if (match(LET)) {

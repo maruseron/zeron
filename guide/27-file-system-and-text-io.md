@@ -95,6 +95,24 @@ returned, captured by a nested lambda, or passed to an unscoped parameter, so th
 outlive the block. `openTextReader` and `openTextWriter` remain the explicit-handle form for
 resources that outlive a block; their `readAll`, `write`, and `flush` operations are `scoped mut`.
 
+Text readers and writers have the same block form:
+
+```zeron
+import zeron.io.text.TextReader;
+import zeron.io.text.TextWriter;
+
+fn normalize(path: String, destination: String): String performs IoFailure, DisposeFailure {
+    let text = TextReader.open(Path.from(path)) { readAll() };
+    TextWriter.create(Path.from(destination)) { this.write(text) };
+    return text;
+}
+```
+
+`TextReader.open` runs a sealed `&TextReader` block, where `readAll()` and `source()` are callable;
+`TextWriter.create` runs a sealed `&TextWriter` block, where `write` and `flush` are callable. Both
+dispose the handle when the block exits. Inside a block, qualify a member call with `this` when a
+top-level function in scope shares its name.
+
 ## Logging
 
 `zeron.log` provides severity levels, structured fields, and explicit sinks. Configuration is passed

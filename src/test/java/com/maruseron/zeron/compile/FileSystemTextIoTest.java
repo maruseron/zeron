@@ -126,6 +126,12 @@ public final class FileSystemTextIoTest {
                 }
                 public fn readScoped(value: String): String performs IoFailure, DisposeFailure =
                     File.read(Path.from(value)) { readAll() };
+                public fn readScopedText(value: String): String
+                        performs IoFailure, DisposeFailure =
+                    TextReader.open(Path.from(value)) { readAll() };
+                public fn writeScopedText(value: String, text: String): Unit
+                        performs IoFailure, DisposeFailure =
+                    TextWriter.create(Path.from(value)) { this.write(text) };
                 public fn readOrMissing(value: String): String =
                     handle (readText(Path.from(value))) with {
                         case IoFailure.cause(_) -> "missing";
@@ -194,6 +200,12 @@ public final class FileSystemTextIoTest {
                         .invoke(null, textFile.toString()));
                 assertEquals(content, main.getMethod("readScoped", String.class)
                         .invoke(null, textFile.toString()));
+                assertEquals(content, main.getMethod("readScopedText", String.class)
+                        .invoke(null, textFile.toString()));
+                final var scopedTextFile = nested.resolve("scoped.txt");
+                main.getMethod("writeScopedText", String.class, String.class)
+                        .invoke(null, scopedTextFile.toString(), "scoped café");
+                assertEquals("scoped café", Files.readString(scopedTextFile));
                 final var bytesFile = nested.resolve("bytes.bin");
                 final byte[] payload = {(byte) 0x00, (byte) 0x80, (byte) 0xFF};
                 main.getMethod("writeBytes", String.class, byte[].class)

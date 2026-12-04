@@ -23,7 +23,19 @@ public class HttpClient is Disposable {
     public constructor fromConfig(config: HttpClientConfig) =
         HttpClient.new(httpCreateClient(config.connectTimeout.nanoseconds), config);
 
-    public send(request: HttpRequest): HttpResponse performs HttpFailure {
+    /// Opens a client for `config` and runs `body` with a sealed handle.
+    ///
+    /// The client is disposed when the block ends. `send` is a `scoped` member, so it stays
+    /// callable through the sealed handle while the handle itself cannot escape the block.
+    public static fn use<T>(config: HttpClientConfig,
+            body: (scoped &HttpClient).() -> T performs HttpFailure): T
+            performs HttpFailure, DisposeFailure {
+        using (let client: &HttpClient = HttpClient.fromConfig(config)) {
+            return client.body();
+        }
+    }
+
+    public scoped fn send(request: HttpRequest): HttpResponse performs HttpFailure {
         let mut responseTimeout = request.responseTimeout;
         if (responseTimeout == null) responseTimeout = this.config.responseTimeout;
         let mut bodyReadIdleTimeout = request.bodyReadIdleTimeout;

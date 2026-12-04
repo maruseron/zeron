@@ -20,8 +20,8 @@ dependencies satisfied before a part can be selected for release.
 | [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 1 | [ZEP-0190](../zeps/ZEP-0190.md) | Candidate | — | Implementation landed: exact effect identity, the `under` migration diagnostic, and the schema-21 index revision, covered by focused tests. Next gate is release selection at scope freeze. | — |
 | [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 2 | [ZEP-0191](../zeps/ZEP-0191.md) | Candidate | Coordinate with part 1 | Implementation landed: closed, finite row aliases in every row position plus imports, API-index export, formatter, highlighters, and hover. Next gate is release selection at scope freeze, paired with part 1. | — |
 | [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 1 | [ZEP-0193](../zeps/ZEP-0193.md) | Candidate | — | Implement the accepted suggestion model, safe edit validation, terminal and LSP rendering, and the optional version-1 JSON field. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Complete the remaining per-type standard-library entry points for readers, writers, and other `Disposable` values, then validate. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implement the version-1 rejection boundary and targeted diagnostics for scoped generic forms, with a complete negative test matrix. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Implementation landed: `TextReader.open`, `TextWriter.create`, and `HttpClient.use` block entry points, exercised by runtime and compiler tests. Next gate is release selection at scope freeze. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implementation landed: targeted `ZR2041` diagnostics for scoped type arguments, instantiations, arrays, type parameters, function types, and host signatures, with the negative matrix. Next gate is release selection at scope freeze. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Implement sound call-boundary fact invalidation with the intrinsic-carrier eligibility seed and regression coverage. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implement derived deep immutability, `admits immutable`, and index metadata after part 8. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | - | Implement diagnostics, warning modes, suggestion rendering, submission completeness, and snippet provenance. | - |
@@ -69,10 +69,12 @@ readiness, dependencies, and the stabilization goal.
   scalar observations, so the implementation must add conservative call invalidation and the
   intrinsic-carrier eligibility seed without changing current program behavior. Part 9 then
   generalizes eligibility with derived deep immutability; part 8 does not block on it.
-- Scoped-resources part 5 is accepted but not Ready. Its remaining standard-library entry points
-  are per-type APIs and do not depend on generic scoped admissibility. Part 6 is the accepted
-  version-1 rejection boundary and can proceed independently. The future origin-preserving generic
-  marker is ZEP-0202; it is deferred and is not nominated for this release.
+- Scoped-resources parts 5 and 6 are implemented. Part 5's entry points (`TextReader.open`,
+  `TextWriter.create`, `HttpClient.use`) are per-type APIs, do not depend on generic scoped
+  admissibility, and reuse the cycle's standard-library API version 25 rather than bumping again.
+  Part 6 adds targeted `ZR2041` diagnostics and a negative matrix, with no runtime descriptor or
+  index change. The future origin-preserving generic marker is ZEP-0202; it is deferred and is not
+  nominated for this release.
 - The entire REPL is a five-part, sequential workstream. Completing it alongside the soundness work
   and bytecode quality may make this broader than a stabilization-heavy release. Reassess at scope
   freeze rather than treating this candidate slate as a commitment.

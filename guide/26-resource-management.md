@@ -46,8 +46,10 @@ or reassign a resource.
 `Disposable.dispose` is a `scoped mut` method, and so are the disposal methods of the bundled
 implementers. A resource held as a sealed `scoped` value, such as the receiver of a resource block,
 can therefore release itself while the same handle still cannot be stored, returned, or captured.
-`File.read(path) { ... }` is the bundled block entry point; see
-[file system and text I/O](27-file-system-and-text-io.md).
+`File.read`, `TextReader.open`, `TextWriter.create`, and `HttpClient.use` are the bundled block entry
+points; each acquires the resource, runs a sealed receiver block, and disposes it on exit. Their
+operations are the `scoped` members of the handle, such as `readAll`, `write`, and `send`. See
+[file system and text I/O](27-file-system-and-text-io.md) for the file and text forms.
 
 ## Multiple resources and cleanup order
 

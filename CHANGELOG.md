@@ -29,6 +29,14 @@
   expanded rows, and alias names never participate in type identity or runtime dispatch. Hovering an
   alias, at its declaration or at a row that names it, shows the name with its expanded row. Bare
   aliases in effect-row type arguments and parameterized or open aliases remain follow-up work.
+- Implemented ZEP-0158's remaining standard-library entry points. `TextReader.open(path) { ... }`,
+  `TextWriter.create(path) { ... }`, and `HttpClient.use(config) { ... }` acquire a resource, run a
+  sealed receiver block, and dispose it on exit; `HttpClient.send` is now `scoped`, so it stays
+  callable through the sealed client. `File.read` keeps its existing shape.
+- Implemented ZEP-0162's version-1 boundary. A `scoped` marker in a type argument, generic
+  instantiation, array, type parameter, function type, or external (host) signature is rejected with
+  a targeted `ZR2041` diagnostic that names the position and the escape it would allow, instead of a
+  generic syntax error. Concrete scoped parameters inside generic functions keep working.
 
 ## [0.10.0] - 2026, 2 DEC
 

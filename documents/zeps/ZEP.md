@@ -180,11 +180,11 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0155](./ZEP-0155.md) | Binary Buffers and Encodings | Implemented | Shipped | 0.9.0 |
 | [ZEP-0156](./ZEP-0156.md) | Text Formatting and Regular Expressions | Implemented | Shipped | 0.9.0 |
 | [ZEP-0157](./ZEP-0157.md) | Collection Building APIs | Implemented | Shipped | 0.9.0 |
-| [ZEP-0158](./ZEP-0158.md) | Lambda Resource Handles with Scoped Receivers | Accepted | Unscheduled | — |
+| [ZEP-0158](./ZEP-0158.md) | Lambda Resource Handles with Scoped Receivers | Implemented | Unscheduled | — |
 | [ZEP-0159](./ZEP-0159.md) | Generated Standard-Library Reference | Draft | Unscheduled | — |
 | [ZEP-0160](./ZEP-0160.md) | Scoped Values and Non-Escape Checking | Implemented | Shipped | 0.10.0 |
 | [ZEP-0161](./ZEP-0161.md) | Scoped Receiver Methods | Implemented | Shipped | 0.10.0 |
-| [ZEP-0162](./ZEP-0162.md) | Scoped Generic Rejection Boundary | Accepted | Unscheduled | — |
+| [ZEP-0162](./ZEP-0162.md) | Scoped Generic Rejection Boundary | Implemented | Unscheduled | — |
 | [ZEP-0163](./ZEP-0163.md) | Mutable-Reference Admission for Inherited Generic Method Binders | Implemented | Shipped | 0.10.0 |
 | [ZEP-0164](./ZEP-0164.md) | Erased `Await` Carrier and Blocking Entry Handler | Implemented | Shipped | 0.9.0 |
 | [ZEP-0165](./ZEP-0165.md) | Unify `Task` and `Future` into a Single Async Handle | Implemented | Shipped | 0.9.0 |

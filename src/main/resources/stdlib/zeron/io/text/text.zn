@@ -24,6 +24,18 @@ public class TextWriter is Disposable {
 
     public constructor fromWriter(writer: &Writer) = TextWriter.new(writer);
 
+    /// Opens `path` for UTF-8 text output and runs `body` with a sealed writer.
+    ///
+    /// The writer is flushed and disposed when the block ends, and `DisposeFailure` reports a
+    /// release failure. Prefer this form over a `using` block when the block produces a value.
+    public static fn create<T>(path: Path,
+            body: (scoped &TextWriter).() -> T performs IoFailure): T
+            performs IoFailure, DisposeFailure {
+        using (let writer: &TextWriter = TextWriter.fromWriter(openWriter(path))) {
+            return writer.body();
+        }
+    }
+
     public scoped mut write(value: String): Unit performs IoFailure {
         let bytes = stringGetBytes(value, StandardCharsets.UTF_8);
         this.writer.write(bytes, 0, bytes.length);
@@ -42,6 +54,18 @@ public class TextReader is Disposable {
     private constructor new;
 
     public constructor fromReader(reader: &Reader) = TextReader.new(reader);
+
+    /// Opens `path` as UTF-8 text and runs `body` with a sealed reader.
+    ///
+    /// The reader is disposed when the block ends, and `DisposeFailure` reports a release failure.
+    /// Prefer this form over a `using` block when the block produces a value.
+    public static fn open<T>(path: Path,
+            body: (scoped &TextReader).() -> T performs IoFailure): T
+            performs IoFailure, DisposeFailure {
+        using (let reader: &TextReader = TextReader.fromReader(openReader(path))) {
+            return reader.body();
+        }
+    }
 
     /// Returns the underlying character reader. The result is receiver-tied: a view handed out by
     /// a handle cannot outlive the handle that owns it.

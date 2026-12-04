@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Partially adopted — sections 1–3 are implemented |
-| Updated | 2026-11-30 |
+| Status | Partially adopted — sections 1–3 are implemented, and the block entry points ship for files, text handles, and HTTP clients |
+| Updated | 2026-12-03 |
 | Applies to | [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md) |
 
 ## Purpose
@@ -70,6 +70,7 @@ Once the receiver is sealed, every operation on it must be scoped for the block 
 | Declaration | File | Marker |
 | --- | --- | --- |
 | `TextReader.readAll`, `TextWriter.write`, `TextWriter.flush` (adopted); `readLine`, `read` remain | `zeron/io/text/text.zn` | `scoped fn` / `scoped mut fn` |
+| `HttpClient.send` (adopted as a scoped method so `HttpClient.use` blocks can call it); streaming parameters remain | `zeron/net/http_client.zn` | `scoped fn` |
 | stream `read`/`write`/`flush` | `zeron/io/streams.zn` | `scoped fn` / `scoped mut fn` |
 | `Generator.next`, `Iterator.next`, `Stream` iteration entry points | `zeron/collections/generator.zn`, `iterator.zn`, `stream.zn` | `scoped mut fn next` |
 | `Buffer` read/write/cursor methods | `zeron/buffer/buffer.zn` | `scoped fn` / `scoped mut fn` |

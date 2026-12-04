@@ -1,0 +1,31 @@
+import zeron.collections.ArrayList;
+import zeron.lang.Hashable;
+
+public newtype UserId = Int;
+public type Position = (x: Int, y: Int);
+
+public data class Point(x: Int, y: Int) deriving Hashable {
+    public squaredDistance(): Int = this.x * this.x + this.y * this.y;
+}
+
+let globalOffset: Int = 7;
+
+fn compute(limit: Int): Int {
+    let values: Array<Int> = [1, 2, 3, 4, 5];
+    let mut total = 0;
+    for (let value in values) { total = total + value; }
+
+    let id = UserId.new(limit);
+    let position = Position.new(1, 2);
+    let point = Point.new(position.x, position.y);
+
+    let evens = for number in values
+        if number % 2 == 0
+        collect number * 10 into ArrayList<Int>.empty();
+
+    return globalOffset + total + evens.size + point.squaredDistance();
+}
+
+fn main() {
+    println("" + compute(10));
+}

@@ -1,0 +1,7 @@
+let offset: Int = 7;
+let greeting: String = "hello";
+let doubled: Int = offset * 2;
+
+fn main() {
+    println(greeting + offset + doubled);
+}

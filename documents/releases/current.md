@@ -29,7 +29,7 @@ dependencies satisfied before a part can be selected for release.
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess agent with the versioned protocol, generation replacement, interruption, and reset behavior. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-3 | Implement introspection, completion, session commands, and typed value rendering. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Complete documentation, `--script` execution, and transcript validation for the full REPL. | - |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Only the array bounds-check peephole is implemented. The shared corpus and measured baseline, top-level initialization, the remaining local peepholes, and direct derived equality/hashing remain before the part is ready for selection. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Implemented: the committed corpus and source-mode baseline harness with link-only verification and determinism, `static final` constant top-level fields without per-read initialization checks, the array bounds-check peephole, string-concatenation flattening, and compound string concatenation. Remaining: compiled-mode measurement, the generated matrix, redundant casts/null checks, typed extractor carriers, and statically known `using`. The direct derived equality/hashing stage moved to part 11 (ZEP-0203, Draft), which is not nominated. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Implement the accepted label, restart, selected-pattern, target-profile, and fallback rules; keep the chain as default while measuring match size, linkage/startup cost, and throughput, and enable only if the corpus gate passes. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Implement canonical `void` results and one shape per key, the schema-9 reference ABI mode, and cross-library validation; share one schema/API bump with the other accepted changes if this part is selected for the cycle. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Implement owning-unit lambda placement, demand-driven `Object` shapes with the index bridge flag, one canonical adapter set per build, and 16-hex shape names with collision checks; coordinate the canonical `void` result and shared index bump with part 8, then measure class count, bytes, bridges, and adapter reuse. | — |
@@ -44,10 +44,10 @@ readiness, dependencies, and the stabilization goal.
 - Numeric surface work.
 - Model metadata work.
 - Push producers.
-- Bytecode-quality part 2 (ZEP-0096), parts 3–5 (ZEP-0180–0182), part 7 (ZEP-0187), and part 10
-  (ZEP-0200) are not nominated. Primitive specialization and the witness/bootstrap tracks are
-  larger representation changes; ZEP-0187 remains exploratory, and ZEP-0200 depends on the
-  witness-interface and specialization paths.
+- Bytecode-quality part 2 (ZEP-0096), parts 3–5 (ZEP-0180–0182), part 7 (ZEP-0187), part 10
+  (ZEP-0200), and part 11 (ZEP-0203) are not nominated. Primitive specialization and the
+  witness/bootstrap tracks are larger representation changes; ZEP-0187 remains exploratory, and
+  ZEP-0200 and ZEP-0203 depend on the witness-interface and specialization paths.
 - Static-verification proposals beyond ZEP-0195 and ZEP-0196 unless the scope is deliberately
   revisited.
 
@@ -79,13 +79,16 @@ readiness, dependencies, and the stabilization goal.
 - The entire REPL is a five-part, sequential workstream. Completing it alongside the soundness work
   and bytecode quality may make this broader than a stabilization-heavy release. Reassess at scope
   freeze rather than treating this candidate slate as a commitment.
-- ZEP-0095 is accepted and covers the non-ABI quality baseline and local cleanup. Its gates are
-  target-specific `javap` assertions plus per-fixture non-regression against a committed baseline;
-  aggregate totals, allocation, and startup remain advisory. Derived equality/hashing keeps the
-  current helper descriptors, so no index-schema or API-version bump is required. Top-level pruning
-  is limited to compile-time constants and proven effect-free initializers, and array indexing
-  promises an `IndexOutOfBoundsException` subtype. ZEP-0198–ZEP-0200 own the `Unit`, shape/adapter,
-  and direct-evidence work split from the original proposal.
+- ZEP-0095 is accepted and covers the non-ABI quality baseline and local cleanup. The committed
+  source-mode baseline now enforces per-fixture non-regression and links every emitted class;
+  compiled-mode measurement, the generated matrix, and target-specific `javap` assertions are still
+  to come, and aggregate totals, allocation, and startup remain advisory. Derived equality/hashing
+  keeps the current helper descriptors, so no index-schema or API-version bump is required.
+  Top-level pruning is limited to compile-time constants and proven effect-free initializers, and
+  array indexing promises an `IndexOutOfBoundsException` subtype. Stage 4 moved to ZEP-0203, which
+  defines canonical component selection and the shared evidence plan; it is Draft and not
+  nominated. ZEP-0198–ZEP-0200 own the `Unit`, shape/adapter, and direct-evidence work split from
+  the original proposal.
 - ZEP-0198 is accepted. Exact non-nullable `Unit` results become JVM `void`, with local
   `Unit.INSTANCE` materialization only at erased or host positions. The ABI is not use-dependent, so
   a caller that needs a material value always materializes it locally. The new index schema is a hard

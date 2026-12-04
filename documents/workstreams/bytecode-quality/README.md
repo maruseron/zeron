@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0095](../../zeps/ZEP-0095.md), [ZEP-0096](../../zeps/ZEP-0096.md), [ZEP-0180](../../zeps/ZEP-0180.md), [ZEP-0181](../../zeps/ZEP-0181.md), [ZEP-0182](../../zeps/ZEP-0182.md), [ZEP-0183](../../zeps/ZEP-0183.md), [ZEP-0187](../../zeps/ZEP-0187.md), [ZEP-0198](../../zeps/ZEP-0198.md), [ZEP-0199](../../zeps/ZEP-0199.md), [ZEP-0200](../../zeps/ZEP-0200.md) |
+| ZEPs | [ZEP-0095](../../zeps/ZEP-0095.md), [ZEP-0096](../../zeps/ZEP-0096.md), [ZEP-0180](../../zeps/ZEP-0180.md), [ZEP-0181](../../zeps/ZEP-0181.md), [ZEP-0182](../../zeps/ZEP-0182.md), [ZEP-0183](../../zeps/ZEP-0183.md), [ZEP-0187](../../zeps/ZEP-0187.md), [ZEP-0198](../../zeps/ZEP-0198.md), [ZEP-0199](../../zeps/ZEP-0199.md), [ZEP-0200](../../zeps/ZEP-0200.md), [ZEP-0203](../../zeps/ZEP-0203.md) |
 
 ## Mission
 
@@ -15,7 +15,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and non-ABI local emission cleanup: corpus, gates, top-level initialization, local peepholes, and descriptor-preserving direct derived equality/hashing | — | Accepted | — |
+| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and non-ABI local emission cleanup: corpus, gates, top-level initialization, and local peepholes | — | Accepted | — |
 | 2 | [ZEP-0096](../../zeps/ZEP-0096.md) | Primitive specialization: primitive arrays, specialized entry points, collection storage, and compact evidence | 1 | Draft | — |
 | 3 | [ZEP-0180](../../zeps/ZEP-0180.md) | Witness-interface evidence passing: witness interfaces, witness classes, evidence dictionaries, HKT and derived-witness migration, and the evidence ABI | 1; coordinates with 2 | Draft | — |
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
@@ -24,7 +24,8 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
 | 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | 1 | Accepted | — |
 | 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | 1; coordinates with 4 and 5 | Accepted | — |
-| 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 | Draft | — |
+| 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 and 11 | Draft | — |
+| 11 | [ZEP-0203](../../zeps/ZEP-0203.md) | Canonical witness selection for derived equality and hashing: scope-independent component selection, direct derived helper bodies, the index/fallback rule, and the shared component evidence plan | 1; coordinates with 10 | Draft | — |
 
 ## Sequencing
 
@@ -34,6 +35,15 @@ equality/hashing. Its corpus and gate policy is the measurement basis for every 
 derived path keeps the current helper descriptors and leaves evidence-carrier removal to part 3.
 The 2026-12-02 split moved `Unit`, lambda/shape, and evidence-inlining work to parts 8–10 and
 recorded direct-carrier newtypes as delivered by ZEP-0070 and ZEP-0129.
+
+The stage-1 corpus and gate are in place: `src/test/fixtures/bytecode-quality` holds the canonical
+fixtures and `baseline.properties`, and `BytecodeQualityBaselineTest` compiles them in source
+standard-library mode, links every emitted class, checks determinism, and enforces the committed
+non-regression baseline. Stage 2 and the first stage-3 peepholes (top-level constant fields,
+string-concatenation flattening, and compound string concatenation) have landed. Compiled-mode
+measurement, the generated matrix, and the remaining stage-3 peepholes remain open. Stage 4 of
+ZEP-0095 moved to part 11 (ZEP-0203), which owns canonical witness selection, direct derived helper
+bodies, and the component evidence plan consumed by part 10.
 
 Part 2 is deliberately separate because primitive-specialized representations and entry points are
 ABI-changing. It follows part 1's quality baseline and measurement harness so specialization is

@@ -6,21 +6,30 @@ import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.domain.TypeDescriptor;
 
+import java.lang.constant.ConstantDesc;
 import java.util.*;
+import java.util.function.Function;
 
 final class InitializationPlanner {
+    /// `order` contains only the values that still need an initializer method. Compile-time
+    /// constants are removed from it because their `ConstantValue` attribute is installed by the
+    /// JVM before `<clinit>` runs.
     record Plan(List<Stmt.Var> order,
                 Map<Stmt.Var, String> initializerNames,
+                Map<Stmt.Var, ConstantDesc> constantValues,
                 List<Diagnostic> diagnostics) {
         Plan {
             order = List.copyOf(order);
             initializerNames = Collections.unmodifiableMap(new IdentityHashMap<>(initializerNames));
+            constantValues = Collections.unmodifiableMap(new IdentityHashMap<>(constantValues));
             diagnostics = List.copyOf(diagnostics);
         }
     }
 
-    Plan plan(final List<CompilationUnit> units, final List<Stmt> declarations) {
+    Plan plan(final List<CompilationUnit> units, final List<Stmt> declarations,
+              final Function<Stmt.Var, TypeDescriptor> valueType) {
         final var values = declarations.stream().filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast).toList();
         final var stableKeys = new IdentityHashMap<Stmt.Var, String>();
@@ -72,7 +81,16 @@ final class InitializationPlanner {
             visit(value, dependencies, stableKeys, states, stack, result, invalidValues, diagnostics,
                     sourcePaths);
         }
-        return new Plan(result, initializerNames, diagnostics);
+        final var constantValues = new IdentityHashMap<Stmt.Var, ConstantDesc>();
+        for (final var value : result) {
+            if (value.mutability() != com.maruseron.zeron.domain.BindingMutability.IMMUTABLE) continue;
+            final var constant = ConstantFolder.constantFieldValue(valueType.apply(value),
+                    value.initializer());
+            if (constant != null) constantValues.put(value, constant);
+        }
+        final var retained = result.stream().filter(value -> !constantValues.containsKey(value))
+                .toList();
+        return new Plan(retained, initializerNames, constantValues, diagnostics);
     }
 
     private static IdentityHashMap<Stmt.Var, String> sourcePathByValue(final List<CompilationUnit> units) {

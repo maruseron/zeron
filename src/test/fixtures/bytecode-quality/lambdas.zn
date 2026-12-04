@@ -1,0 +1,11 @@
+fn apply(value: Int, transform: (Int) -> Int): Int = transform(value);
+
+fn callbacks(limit: Int): Int {
+    let doubled = apply(limit, n -> n * 2);
+    let shifted = apply(doubled, n -> n + 1);
+    return shifted;
+}
+
+fn main() {
+    println("" + callbacks(5));
+}

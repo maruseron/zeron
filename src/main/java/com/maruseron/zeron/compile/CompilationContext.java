@@ -49,7 +49,7 @@ final class CompilationContext {
     ResolutionResult resolution;
     LambdaCompilationPlan lambdaPlan;
     InitializationPlanner.Plan initializationPlan =
-            new InitializationPlanner.Plan(List.of(), java.util.Map.of(), List.of());
+            new InitializationPlanner.Plan(List.of(), java.util.Map.of(), java.util.Map.of(), List.of());
     String currentHolderName;
     SymbolTable symbols;
     TypeDescriptor lastEmittedType;

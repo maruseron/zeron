@@ -400,20 +400,19 @@ These items are recorded as [ZEP-0199](../zeps/ZEP-0199.md).
 ## G. Top-level values pay an initialization check on every read
 
 **Severity:** medium (hot for globals, small per read). **No ABI change required.**
+**Status: implemented for constant values on 2026-12-04 (ZEP-0095 stage 2).**
 
-`DeclarationEmitter.generateTopLevelValueMethods` emits:
+Before 2026-12-04, `DeclarationEmitter.generateTopLevelValueMethods` emitted:
 
-- a `public static` field (not `final`), even for immutable `let` (`DeclarationEmitter.java:25-29`),
+- a `public static` field (not `final`), even for immutable `let`,
 - a private `$zeron$initialized$<name>` boolean,
 - an `$zeron$init$<name>()` initializer that stores the value and the flag,
-- an accessor `$zeron$get$<name>()` that calls `$zeron$initialize()` (which is emitted as an empty
-  method, `DeclarationEmitter.java:165-166`), reads and branches on the flag, builds an
-  `IllegalStateException` on the failure path, then reads the field
-  (`DeclarationEmitter.java:433-452`),
-- a `<clinit>` that sequentially invokes every initializer in dependency order, including
-  standard-library globals (`DeclarationEmitter.java:164-177`).
+- an accessor `$zeron$get$<name>()` that called `$zeron$initialize()`, read and branched on the
+  flag, built an `IllegalStateException` on the failure path, then read the field,
+- a `<clinit>` that sequentially invoked every initializer in dependency order, including
+  standard-library globals.
 
-Measured accessor for `globalOffset`:
+Measured accessor for `globalOffset` before the change:
 
 ```text
 invokestatic main.$zeron$initialize:()V   // no-op
@@ -424,8 +423,19 @@ ready:
 getstatic main.globalOffset:I
 ```
 
-Measured `<clinit>` also initializes `zeron.math.PI`, `TAU`, and `E` even though the sample never
-uses `zeron.math`.
+Measured `<clinit>` also initialized `zeron.math.PI`, `TAU`, and `E` even though the sample never
+used `zeron.math`.
+
+**Implemented:** an immutable top-level value whose initializer folds to a primitive or string
+constant now emits a `public static final` field with `ConstantValue`, no initialized flag, no
+initializer method, and an accessor that only reads the field. The plan removes constant values from
+`<clinit>`, so they are never initialized eagerly and are not inlined into other compilation units.
+Every other value keeps an initializer and its dependency order. It also keeps the per-read flag:
+`StandardLibraryTest.dynamicReadBeforeInitializationFailsInsteadOfReturningDefault` shows a value
+read during `<clinit>` through a function value before its own initializer ran, and that read must
+still fail instead of observing the default. A non-constant accessor calls the empty
+`$zeron$initialize` method only when it is declared outside the entry holder. The remaining
+direction below is used only for non-constant values and for later slices.
 
 **Direction:**
 
@@ -498,13 +508,13 @@ typed result record, or direct getters. For a fixed arity, generate a typed carr
 
 These are smaller, independent wins.
 
-1. **Redundant array bounds check.** Every array read/write emits `Objects.checkIndex`
-   (`BytecodeEmitter.java:3277-3283`) before `aaload`/`aastore`, which performs its own bounds
-   check. Unless Zeron's error type/message requires `Objects.checkIndex`, remove the explicit
-   call. This removes a static call, a `swap`, and a duplicate index computation per access.
-2. **String concatenation is not flattened.** Each binary `+` emits its own
-   `StringConcatFactory.makeConcatWithConstants` call site with a two-slot recipe
-   (`BytecodeEmitter.java:644-664`). `a + b + c + d` becomes three indy call sites and two
+1. **Redundant array bounds check — implemented 2026-12-03.** Every array read/write used to emit
+   `Objects.checkIndex` before `aaload`/`aastore`, which performs its own bounds check. The explicit
+   call is now omitted; the JVM operation raises `ArrayIndexOutOfBoundsException`, the accepted
+   subtype of `IndexOutOfBoundsException`, and the array null check and operand order are retained.
+2. **String concatenation is not flattened — implemented 2026-12-04.** Each binary `+` used to emit
+   its own `StringConcatFactory.makeConcatWithConstants` call site with a two-slot recipe.
+   `a + b + c + d` became three indy call sites and two
    intermediate strings. Flatten a left-associative `+` chain over strings into one recipe and one
    indy site.
 3. **Redundant casts.** `emitConversion` and `emitArrayReadConversion` sometimes emit
@@ -521,10 +531,12 @@ These are smaller, independent wins.
    `ResourceSupport.dispose` with the array (`StatementEmitter.java:171-238`). For a statically
    known number of resources, keep them in locals or a generated holder and inline disposal; keep
    the array path only for dynamic/variadic cases.
-6. **Property compound assignments expand into many temporaries.** The emitter loads the receiver,
-   duplicates it, reloads the property, applies the operation, converts, and stores, producing
-   long `iload/istore` sequences. Review `duplicateValueUnderReceiver` and property-assignment
-   lowering for cases where a single `dup_x1`/`dup2_x1` sequence suffices.
+6. **Property compound assignments expand into many temporaries — partially implemented
+   2026-12-04.** The receiver and current value are still kept in locals so each is evaluated once,
+   and the retained value uses one `dup_x1`/`dup2_x1`. String compound assignment (`value += text`)
+   now reuses the resolver's `Display` or built-in stringification evidence instead of rebuilding an
+   operation without it; before this change the rebuilt operation could fail emission. The general
+   non-built-in operator path and the remaining temporary sequences are unchanged.
 7. **Dead evidence stubs.** Generic methods with unavailable evidence emit a body
    that simply throws `UnsupportedOperationException` (`BytecodeEmitter.java:1731-1739`, used from
    `DeclarationEmitter.java:131,288` and `NominalTypeEmitter.java:126,451,506,549`). These methods
@@ -656,7 +668,7 @@ generic entry points also emit throwing stubs (J.7).
 | P1 | Fuse `for` comprehensions instead of lowering to `Stream` chains | Removes stage objects, adapters, and double boxing per element | Medium-high |
 | P1 | Replace `Step` with `hasNext`/`next` or a fused iterator | One allocation per element | Medium; **needs ZEP** |
 | P1 | Move lambdas to their owning unit; remove cross-package bridges (ZEP-0199, accepted) | Smaller entry holder, no synthetic public accessors | Medium |
-| P1 | Direct equality/hash codegen for known component types (ZEP-0095) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
+| P1 | Direct equality/hash codegen for known component types (ZEP-0095 stage 4; blocked on canonical witness selection shared with ZEP-0200) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
 | P2 | Primitive-specialized arrays (`int[]`, `long[]`, …) | Removes per-element boxing/casts | High; **needs ZEP** |
 | P2 | Monomorphize generic functions for primitive type arguments | Removes argument/result boxing and shrinks evidence signatures | High; **needs ZEP** |
 | P2 | Primitive-specialized `ArrayList<Int>`/`HashMap<Int, V>` backing storage | Removes per-element/key boxing | High; **needs ZEP** |
@@ -665,26 +677,31 @@ generic entry points also emit throwing stubs (J.7).
 | P2 | Bootstrapped match dispatch for large ordered class matches (ZEP-0183) | Removes repeated host `instanceof` chains and frames; adds one hidden class per linked site | Medium |
 | P2 | Demand-driven Object shapes; canonical per-build adapters (ZEP-0199, accepted) | Fewer shape classes, one adapter set per build, index bridge flag | Medium |
 | P2 | Shorten shape names to a 16-hex prefix (ZEP-0199, accepted) | Smaller constant pools, readable traces; hard rebuild with indexed names | Small |
-| P2 | Top-level init cleanup (`static final`, no no-op call, constants-only pruning) (ZEP-0095) | Fewer instructions per global read; less startup work | Small-medium |
-| P3 | Flatten string concat; remove redundant bounds checks/casts (ZEP-0095) | Local instruction reduction | Small |
+| Shipped | Top-level init cleanup: `static final` + `ConstantValue` for constants, no per-read flag (ZEP-0095 stage 2) | Fewer instructions per global read; no constant initialization work | Small-medium |
+| Shipped | Flatten left-associative string concat; remove redundant bounds checks (ZEP-0095 stage 3, partial) | Local instruction reduction | Small |
+| P3 | Remove redundant casts/null checks; typed extraction; `using` locals; remaining compound-assignment sequences (ZEP-0095 stage 3) | Local allocation/instruction reduction | Small-medium |
 | P3 | Typed pattern extraction; `using` locals; property-assignment peepholes | Local allocation/instruction reduction | Small-medium |
 
 ## Suggested measurement and regression harness
 
-Add a small bytecode-quality suite so these regressions are visible:
+The harness is implemented as `BytecodeQualityBaselineTest` (ZEP-0095 stage 1):
 
-1. Compile a fixed set of `.zn` fixtures into a fresh output directory.
-2. Record total class count, total bytes, per-holder method counts, and counts of `$lambda$`,
-   `$adapter$`, `$functionRef$`, and generated shape interfaces.
-3. Run `java -verify` (or load every generated class in a test JVM) to catch verify errors like
-   K.1.
-4. Add allocation microbenchmarks for: numeric array read/write, `for` over `Array<Int>` vs
-   `ArrayList<Int>`, `for … collect` with/without a guard, lazy `map/filter/take`, newtype
-   construction, and a `Unit`-returning callback loop.
-5. Track `HttpSupport` and other support classes for absence in programs that do not use them.
+1. The canonical fixtures live in `src/test/fixtures/bytecode-quality` and compile into a fresh
+   temporary output directory in source standard-library mode.
+2. Each fixture records class count, total bytes, method count, user/standard-library/runtime class
+   counts, generated lambda/adapter/function-shape/derived-helper counts, and selected instruction
+   counts (`Integer.valueOf`, `Long.valueOf`, `Double.valueOf`, `MethodHandle.invoke`, `checkcast`,
+   `Objects.checkIndex`, `pop`, `Unit.INSTANCE`, and string-concat call sites).
+3. Every emitted class is loaded and linked without running its class initializer, so verify errors
+   such as K.1 fail the test. The class files from two compilations of one fixture must also be
+   identical.
+4. The committed `baseline.properties` is a per-fixture non-regression gate. Regenerate it only with
+   `-Dzeron.bytecode.baseline.update=true` and review the diff and release notes.
 
-The fixtures should be small enough to inspect with `javap -p -c` and stable enough that
-class-count changes are meaningful.
+Still open from the original list: compiled-standard-library measurement, generated matrix variants,
+allocation microbenchmarks, and an explicit absence check for support units such as `HttpSupport`.
+The fixtures are small enough to inspect with `javap -p -c` and stable enough that class-count
+changes are meaningful.
 
 ## Appendix: reproduction
 

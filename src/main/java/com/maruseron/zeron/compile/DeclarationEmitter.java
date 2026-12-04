@@ -6,6 +6,7 @@ import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.lang.classfile.*;
+import java.lang.classfile.attribute.ConstantValueAttribute;
 import java.lang.classfile.attribute.SignatureAttribute;
 import java.lang.constant.*;
 import java.util.*;
@@ -21,17 +22,28 @@ final class DeclarationEmitter {
         for (final var declaration : declarations) {
             switch (declaration) {
                 case Stmt.Var(Token name, _, _, _, _) -> {
+                    final var variable = (Stmt.Var) declaration;
                     final var type = context.symbols.getSymbol(context.resolution.topLevelValueSymbol(
-                            (Stmt.Var) declaration)).type();
+                            variable)).type();
+                    final var constantValue = context.initializationPlan.constantValues().get(variable);
                     classBuilder.withField(
                             name.lexeme(),
                             TypeDescriptor.toJavaClassDesc(type),
-                            fieldBuilder -> fieldBuilder.withFlags(
-                                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC));
-                    classBuilder.withField(initializedFlagFieldName(name.lexeme()), ConstantDescs.CD_boolean,
-                            fieldBuilder -> fieldBuilder.withFlags(
-                                    ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC));
-                    generateTopLevelValueMethods(context, classBuilder, (Stmt.Var) declaration, type);
+                            fieldBuilder -> {
+                                final var flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC
+                                        | (constantValue == null ? 0 : ClassFile.ACC_FINAL);
+                                fieldBuilder.withFlags(flags);
+                                if (constantValue != null) {
+                                    fieldBuilder.with(ConstantValueAttribute.of(constantValue));
+                                }
+                            });
+                    if (constantValue == null) {
+                        classBuilder.withField(initializedFlagFieldName(name.lexeme()),
+                                ConstantDescs.CD_boolean,
+                                fieldBuilder -> fieldBuilder.withFlags(
+                                        ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC));
+                    }
+                    generateTopLevelValueMethods(context, classBuilder, variable, type, constantValue);
                 }
                 case Stmt.FunctionDeclaration function -> {
                     if (function instanceof Stmt.Function source
@@ -231,6 +243,8 @@ final class DeclarationEmitter {
         }
 
         if (entryHolder && !context.initializationPlan.order().isEmpty()) {
+            // Only non-constant values keep an initializer. Accessors in holders other than the
+            // entry holder call this method to trigger the entry holder's class initialization.
             classBuilder.withMethodBody("$zeron$initialize", emptyVoidMethod(),
                     ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, composer -> composer.return_());
             classBuilder.withMethodBody(
@@ -546,29 +560,49 @@ final class DeclarationEmitter {
 
     private static void generateTopLevelValueMethods(CompilationContext context, final ClassBuilder classBuilder,
                                               final Stmt.Var variable,
-                                              final TypeDescriptor type ){
+                                              final TypeDescriptor type,
+                                              final java.lang.constant.ConstantDesc constantValue ){
         final var owner = ClassDesc.of(context.currentHolderName);
         final var fieldName = variable.name().lexeme();
-        final var initializedFlag = initializedFlagFieldName(fieldName);
+        final var fieldType = TypeDescriptor.toJavaClassDesc(type);
+        final var accessorName = topLevelValueAccessorName(fieldName);
+        if (constantValue != null) {
+            // The JVM installs the constant before <clinit>; the accessor only reads it. Exported
+            // constants are never inlined into another compilation unit.
+            classBuilder.withMethodBody(accessorName, MethodTypeDesc.of(fieldType),
+                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, composer -> {
+                        composer.getstatic(owner, fieldName, fieldType);
+                        composer.return_(TypeKind.fromDescriptor(fieldType.descriptorString()));
+                    });
+            return;
+        }
         final var initializerName = context.initializationPlan.initializerNames().get(variable);
         final var initializationOwner = context.metadata.initializationOwner(variable);
         if (initializationOwner.isEmpty()) {
             throw new IllegalStateException("Missing initialization owner for top-level value " + fieldName);
         }
+        final var initializedFlag = initializedFlagFieldName(fieldName);
         classBuilder.withMethodBody(initializerName, emptyVoidMethod(),
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, composer -> {
                     emitExpr(context, composer, variable.initializer());
                     emitConversion(context, composer, context.lastEmittedType, type);
-                    composer.putstatic(owner, fieldName, TypeDescriptor.toJavaClassDesc(type));
+                    composer.putstatic(owner, fieldName, fieldType);
                     composer.iconst_1();
                     composer.putstatic(owner, initializedFlag, ConstantDescs.CD_boolean);
                     composer.return_();
                 });
-        classBuilder.withMethodBody(topLevelValueAccessorName(fieldName),
-                MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(type)),
+        // A read of the declaring holder triggers its <clinit>. A holder other than the
+        // initialization owner still needs the empty trigger so the entry holder initializes the
+        // value first. The per-read flag remains for non-constant values because an indirect read
+        // during <clinit> (for example through a function value) must fail instead of observing
+        // the default value.
+        final var triggerInitialization = !context.currentHolderName.equals(initializationOwner);
+        classBuilder.withMethodBody(accessorName, MethodTypeDesc.of(fieldType),
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, composer -> {
-                    composer.invokestatic(ClassDesc.of(initializationOwner),
-                            "$zeron$initialize", emptyVoidMethod());
+                    if (triggerInitialization) {
+                        composer.invokestatic(ClassDesc.of(initializationOwner),
+                                "$zeron$initialize", emptyVoidMethod());
+                    }
                     final var ready = composer.newLabel();
                     composer.getstatic(owner, initializedFlag, ConstantDescs.CD_boolean);
                     composer.ifne(ready);
@@ -580,9 +614,8 @@ final class DeclarationEmitter {
                             MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String));
                     composer.athrow();
                     composer.labelBinding(ready);
-                    composer.getstatic(owner, fieldName, TypeDescriptor.toJavaClassDesc(type));
-                    composer.return_(TypeKind.fromDescriptor(
-                            TypeDescriptor.toJavaClassDesc(type).descriptorString()));
+                    composer.getstatic(owner, fieldName, fieldType);
+                    composer.return_(TypeKind.fromDescriptor(fieldType.descriptorString()));
                 });
     }
 

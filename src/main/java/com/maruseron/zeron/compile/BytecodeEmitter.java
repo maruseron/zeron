@@ -204,13 +204,6 @@ final class BytecodeEmitter {
                 final var currentSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, currentToken,
                         currentType, BindingMutability.IMMUTABLE);
                 context.symbols.define(currentToken);
-                final var valueToken = new Token(TokenType.IDENTIFIER,
-                        "$javaFieldValue$" + context.propertyTemporaryCount, null, property.name.span());
-                context.propertyTemporaryCount++;
-                final var valueType = assignment.resolvedOperation().right.getType();
-                final var valueSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, valueToken,
-                        valueType, BindingMutability.IMMUTABLE);
-                context.symbols.define(valueToken);
                 final var resultToken = new Token(TokenType.IDENTIFIER,
                         "$javaFieldResult$" + context.propertyTemporaryCount, null, property.name.span());
                 context.propertyTemporaryCount++;
@@ -229,16 +222,7 @@ final class BytecodeEmitter {
                 composer.storeLocal(TypeKind.fromDescriptor(
                         TypeDescriptor.toJavaClassDesc(currentType).descriptorString()),
                         currentSlot + context.localSlotOffset);
-                emitExpr(context, composer, assignment.value);
-                emitConversion(context, composer, context.lastEmittedType, valueType);
-                composer.storeLocal(TypeKind.fromDescriptor(
-                        TypeDescriptor.toJavaClassDesc(valueType).descriptorString()),
-                        valueSlot + context.localSlotOffset);
-
-                final var current = new Expr.Variable(currentToken, currentType);
-                final var value = new Expr.Variable(valueToken, valueType);
-                emitExpr(context, composer, new Expr.Binary(current, assignment.operator, value,
-                        assignment.resolvedOperation().getType()));
+                emitCompoundOperation(context, composer, assignment, currentToken, currentType);
                 emitConversion(context, composer, context.lastEmittedType, property.getType());
                 emitConversion(context, composer, context.lastEmittedType, erasedType);
                 final var fieldKind = TypeKind.fromDescriptor(
@@ -267,14 +251,6 @@ final class BytecodeEmitter {
             final var currentSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, currentToken,
                     currentType, BindingMutability.IMMUTABLE);
             context.symbols.define(currentToken);
-            final var valueToken = new Token(TokenType.IDENTIFIER,
-                    "$propertyValue$" + context.propertyTemporaryCount, null, property.name.span());
-            context.propertyTemporaryCount++;
-            final var valueType = assignment.resolvedOperation().right.getType();
-            final var valueSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, valueToken,
-                    valueType, BindingMutability.IMMUTABLE);
-            context.symbols.define(valueToken);
-
             emitExpr(context, composer, property.receiver);
             composer.dup();
             emitPropertyGetterCall(context, composer, ownerName, property.name.lexeme(), declaredType);
@@ -282,16 +258,7 @@ final class BytecodeEmitter {
             composer.storeLocal(TypeKind.fromDescriptor(
                     TypeDescriptor.toJavaClassDesc(currentType).descriptorString()),
                     currentSlot + context.localSlotOffset);
-            emitExpr(context, composer, assignment.value);
-            emitConversion(context, composer, context.lastEmittedType, valueType);
-            composer.storeLocal(TypeKind.fromDescriptor(
-                    TypeDescriptor.toJavaClassDesc(valueType).descriptorString()),
-                    valueSlot + context.localSlotOffset);
-
-            final var current = new Expr.Variable(currentToken, currentType);
-            final var value = new Expr.Variable(valueToken, valueType);
-            emitExpr(context, composer, new Expr.Binary(current, assignment.operator, value,
-                    assignment.resolvedOperation().getType()));
+            emitCompoundOperation(context, composer, assignment, currentToken, currentType);
             emitConversion(context, composer, context.lastEmittedType, property.getType());
             emitConversion(context, composer, context.lastEmittedType, erasedType);
             duplicateValueUnderReceiver(composer, erasedType);
@@ -301,6 +268,42 @@ final class BytecodeEmitter {
         } finally {
             endScope(context);
         }
+    }
+
+    /// Emits the compound operation with the property's current value already stored in the local
+    /// named by `currentToken`. A plain string concatenation reuses the resolver's stringification
+    /// evidence and evaluates the right operand exactly once; other operations keep the value in a
+    /// temporary before applying the operator.
+    private static void emitCompoundOperation(final CompilationContext context,
+                                              final CodeBuilder composer,
+                                              final Expr.PropertyCompoundAssignment assignment,
+                                              final Token currentToken,
+                                              final TypeDescriptor currentType) {
+        final var resolved = assignment.resolvedOperation();
+        if (isFlattenableStringConcatenation(resolved)) {
+            final var operation = new Expr.Binary(new Expr.Variable(currentToken, currentType),
+                    assignment.operator, assignment.value, resolved.getType());
+            operation.setDisplayCall(resolved.displayCall());
+            operation.setBuiltInStringification(resolved.builtInStringification());
+            operation.setNullableStringification(resolved.nullableStringification());
+            emitStringConcatenation(context, composer, operation);
+            return;
+        }
+        final var valueToken = new Token(TokenType.IDENTIFIER,
+                "$compoundValue$" + context.propertyTemporaryCount, null,
+                assignment.property.name.span());
+        context.propertyTemporaryCount++;
+        final var valueType = resolved.right.getType();
+        final var valueSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, valueToken,
+                valueType, BindingMutability.IMMUTABLE);
+        context.symbols.define(valueToken);
+        emitExpr(context, composer, assignment.value);
+        emitConversion(context, composer, context.lastEmittedType, valueType);
+        composer.storeLocal(TypeKind.fromDescriptor(
+                TypeDescriptor.toJavaClassDesc(valueType).descriptorString()),
+                valueSlot + context.localSlotOffset);
+        emitExpr(context, composer, new Expr.Binary(new Expr.Variable(currentToken, currentType),
+                assignment.operator, new Expr.Variable(valueToken, valueType), resolved.getType()));
     }
 
     private static void emitPropertyGetterCall(CompilationContext context, final CodeBuilder composer,
@@ -642,28 +645,7 @@ final class BytecodeEmitter {
                         }
                         context.lastEmittedType = TypeDescriptor.ofFloat();
                     }
-                    case "Ljava/lang/String;" -> {
-                        emitExpr(context, composer, binary.left);
-                        emitStringConcatenationRight(context, composer, binary);
-                        final var handle = MethodHandleDesc.of(
-                                DirectMethodHandleDesc.Kind.STATIC,
-                                ClassDesc.of("java.lang.invoke.StringConcatFactory"),
-                                "makeConcatWithConstants",
-                                MethodTypeDesc.of(
-                                        ClassDesc.of("java.lang.invoke.CallSite"),
-                                        ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
-                                        ConstantDescs.CD_String,
-                                        ClassDesc.of("java.lang.invoke.MethodType"),
-                                        ConstantDescs.CD_String,
-                                        ConstantDescs.CD_Object.arrayType()).descriptorString());
-                        final var dcsd = DynamicCallSiteDesc.of(
-                                handle,
-                                "makeConcatWithConstants",
-                                MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
-                                "\u0001\u0001");
-                        composer.invokedynamic(dcsd);
-                        context.lastEmittedType = TypeDescriptor.ofString();
-                    }
+                    case "Ljava/lang/String;" -> emitStringConcatenation(context, composer, binary);
                 }
             }
             case Expr.Grouping grouping -> emitExpr(context, composer, grouping.expression);
@@ -2039,6 +2021,56 @@ final class BytecodeEmitter {
         composer.invokevirtual(ClassDesc.of("java.lang.invoke.MethodHandle"), "invoke",
                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(signature.returnType()), parameterTypes));
         context.lastEmittedType = signature.returnType();
+    }
+
+    /// Emits a left-associative built-in concatenation chain through a single
+    /// `StringConcatFactory` call site. Each operand keeps its own null and display handling, and
+    /// operands are evaluated left to right.
+    private static void emitStringConcatenation(final CompilationContext context,
+                                                final CodeBuilder composer,
+                                                final Expr.Binary binary) {
+        final var chain = new ArrayList<Expr.Binary>();
+        var current = binary;
+        chain.add(current);
+        while (isFlattenableStringConcatenation(current.left)) {
+            current = (Expr.Binary) current.left;
+            chain.add(current);
+        }
+        Collections.reverse(chain);
+        emitExpr(context, composer, chain.getFirst().left);
+        for (final var node : chain) {
+            emitStringConcatenationRight(context, composer, node);
+        }
+        final var parameterCount = chain.size() + 1;
+        final var parameters = new ArrayList<ClassDesc>();
+        for (var index = 0; index < parameterCount; index++) parameters.add(ConstantDescs.CD_String);
+        final var handle = MethodHandleDesc.of(
+                DirectMethodHandleDesc.Kind.STATIC,
+                ClassDesc.of("java.lang.invoke.StringConcatFactory"),
+                "makeConcatWithConstants",
+                MethodTypeDesc.of(
+                        ClassDesc.of("java.lang.invoke.CallSite"),
+                        ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
+                        ConstantDescs.CD_String,
+                        ClassDesc.of("java.lang.invoke.MethodType"),
+                        ConstantDescs.CD_String,
+                        ConstantDescs.CD_Object.arrayType()).descriptorString());
+        composer.invokedynamic(DynamicCallSiteDesc.of(
+                handle,
+                "makeConcatWithConstants",
+                MethodTypeDesc.of(ConstantDescs.CD_String, parameters),
+                "\u0001".repeat(parameterCount)));
+        context.lastEmittedType = TypeDescriptor.ofString();
+    }
+
+    private static boolean isFlattenableStringConcatenation(final Expr expression) {
+        if (!(expression instanceof Expr.Binary binary)) return false;
+        return binary.operator.type() == TokenType.PLUS
+                && binary.operatorCall() == null
+                && binary.comparisonCall() == null
+                && binary.synthesizedEqualityEvidence() == null
+                && TypeDescriptor.toJavaClassDesc(binary.getType()).descriptorString()
+                        .equals("Ljava/lang/String;");
     }
 
     private static void emitStringConcatenationRight(final CompilationContext context,

@@ -26,7 +26,9 @@ public final class Compiler {
         }
         final var diagnostics = new ArrayList<Diagnostic>();
         context.initializationPlan = new InitializationPlanner().plan(context.compilationUnits,
-                context.topLevelDeclarations);
+                context.topLevelDeclarations,
+                variable -> context.symbols.getSymbol(
+                        context.resolution.topLevelValueSymbol(variable)).type());
         diagnostics.addAll(context.initializationPlan.diagnostics());
         for (final var contract : context.resolution.contracts().values()) {
             if (contract.higherKinded()

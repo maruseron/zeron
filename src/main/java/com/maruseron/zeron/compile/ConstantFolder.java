@@ -17,6 +17,22 @@ final class ConstantFolder {
         };
     }
 
+    /// Returns the constant to place in a field's `ConstantValue` attribute, or `null` when the
+    /// initializer is not a compile-time constant of the field's exact representation.
+    static ConstantDesc constantFieldValue(final TypeDescriptor type, final Expr initializer) {
+        if (initializer == null) return null;
+        final var value = fold(initializer);
+        if (!isConstantFieldValue(type, value)) return null;
+        final var descriptor = TypeDescriptor.toJavaClassDesc(type).descriptorString();
+        return switch (value) {
+            case Integer _ -> descriptor.equals("I") || descriptor.equals("Z") ? value : null;
+            case Long _ -> descriptor.equals("J") ? value : null;
+            case Double _ -> descriptor.equals("D") ? value : null;
+            case String _ -> descriptor.equals("Ljava/lang/String;") ? value : null;
+            default -> null;
+        };
+    }
+
     static ConstantDesc fold(final Expr expr) {
         return switch (expr) {
             case Expr.Literal lit -> {

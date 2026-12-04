@@ -29,8 +29,9 @@ Standard-library runtime behavior lives in the Zeron suite under [`stdlib-tests/
 rather than in Java tests. See [`stdlib-suite-parity.md`](./stdlib-suite-parity.md) for the file map,
 the command line, and the list of assertions that deliberately stay on the Java side.
 
-There is no `src/test/resources` tree. Fixtures are Java sources under `fixtures/`, and generated
-Zeron projects are written to temporary directories.
+There is no `src/test/resources` tree. Java fixtures live under `fixtures/`, canonical Zeron source
+fixtures live under `src/test/fixtures/`, and generated Zeron projects are written to temporary
+directories.
 
 ## Three test shapes
 
@@ -62,6 +63,12 @@ Assert behavior, not bytecode, unless the JVM shape is the requirement.
 When interface names, descriptors, or shape identity matter, read the generated class files or
 inspect them with `javap`. See
 [`generated-artifacts-and-release.md`](./generated-artifacts-and-release.md).
+
+The bytecode-quality corpus under `src/test/fixtures/bytecode-quality` is measured by
+`BytecodeQualityBaselineTest`, which compiles each fixture in source standard-library mode, links
+every emitted class, checks determinism, and compares the recorded metrics with
+`baseline.properties`. Regenerate the baseline only with
+`-Dzeron.bytecode.baseline.update=true` after reviewing the metric changes.
 
 ## Running tests
 
@@ -150,6 +157,7 @@ old output. Do not delete `target/` for this cleanup; that is Maven's build dire
 - [ ] Formatter and diagnostic catalog tests pass if either surface changed.
 - [ ] `dist/` removed before any Zeron program generation.
 - [ ] Full `mvn test` run once before declaring a compiler or resolver change done.
+- [ ] `BytecodeQualityBaselineTest` passes, or a reviewed baseline update is included, when emission changes.
 - [ ] Editor tests run if the grammar or extension changed.
 
 ## Related

@@ -5,8 +5,15 @@ evaluate it:
 
 ```text
 > 1 + 2
-3
+$1: Int = 3
 ```
+
+Each non-`Unit` expression or statement produces a numbered scratch result such as `$1`. Use the
+number in a later top-level expression or `let` initializer, or use `it` for the latest result
+unless you have a binding named `it`. Scratch references are not allowed inside nested function,
+lambda, or member bodies. A `Unit` result prints nothing and does not consume a scratch number.
+`:type`/`:t` reports an expression's inferred type without evaluating it or consuming a scratch
+number; its argument can also use scratch references.
 
 Bindings and imports remain available in later submissions:
 
@@ -65,7 +72,12 @@ without display evidence render as opaque nodes.
 
 The prompt provides `:help` for commands, `:reset` to clear declarations and values and start a
 fresh execution JVM, and `:quit` to leave. `:reset` retains the warning mode and in-memory command
-history. By default it shows warnings from your own submissions and hides warnings produced by the
+history. Inspect the session with `:type`/`:t <expression>`, `:info`/`:i <name>`, `:kind`/`:k
+<type>`, and `:list`; remove an active snippet, name, or scratch result with `:drop
+<snippet|group|name|$n>`. Mutually recursive declarations share a compilation group shown by
+`:list`; dropping that group removes all its member snippets. Tab completion offers command names,
+visible names, scratch references, and
+members after `.` from a session value's static type, including bundled standard-library types. By default it shows warnings from your own submissions and hides warnings produced by the
 generated wrapper and by library units.
 `:warnings` prints the current mode, and `:warnings user`, `all`, `summary`, or `off` selects what
 is displayed. The mode changes presentation only, not what the compiler checks. When input is not a

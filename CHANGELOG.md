@@ -58,6 +58,19 @@
   retains warning mode and command history. Expression results arrive as bounded value trees with
   cycle references, depth/node/entry/string limits, and explicit truncation markers; `Display`
   evidence supplies leaf text when available and arbitrary objects remain opaque.
+- Advanced interactive REPL part 4 with introspection, scratch values, and completion. Successful
+  non-`Unit` expressions now become compiler-typed `$n` scratch results, with `it` aliasing the
+  latest result unless a user binding shadows it. Output is formatted as `$n: Type = <value tree>`.
+  `:type`/`:t` reports an expression's inferred type without evaluating it or consuming a scratch
+  number, and `$n`/`it` are available to `:type` and top-level submissions. `:info`/`:i` reports a
+  binding, declaration, import, or scratch origin and type/signature; `:kind`/`:k` reports type
+  constructor arity; `:list` shows snippet compilation-group membership; and `:drop` removes a
+  snippet, atomic compilation group, active name, or `$n`, returning dependents to unresolved or
+  stale. Mutually recursive declarations share a strongly connected compilation group, while
+  independent declarations remain separate. Scratch dependencies participate in drop invalidation,
+  and references are rejected in nested function, lambda, and member bodies. JLine completion now
+  covers command names, visible session names, scratch references, keywords, and members of
+  session-declared and bundled standard-library types.
 - Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
   a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
   are prose-only again, and preferred state is derived as exactly one determined suggestion.

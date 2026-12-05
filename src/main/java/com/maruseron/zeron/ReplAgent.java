@@ -101,6 +101,13 @@ public final class ReplAgent {
         for (var index = 0; index < parameterCount; index++) parameterNames[index] = payload.readUTF();
         final var hasDeclaration = payload.readBoolean();
         final var declaredName = hasDeclaration ? payload.readUTF() : null;
+        final var aliasCount = payload.readInt();
+        if (aliasCount < 0 || aliasCount > 1024) {
+            failure("Invalid REPL result alias count.");
+            return;
+        }
+        final var resultAliases = new String[aliasCount];
+        for (var index = 0; index < aliasCount; index++) resultAliases[index] = payload.readUTF();
 
         if (requestedGeneration != generation) {
             failure("The execution agent generation changed; resubmit the snippet.");
@@ -145,6 +152,9 @@ public final class ReplAgent {
                     out.writeBoolean(false);
                 });
             } else {
+                for (final var alias : resultAliases) {
+                    values.put(alias, new StoredValue(generation, results[0]));
+                }
                 final var tree = new ReplValueRenderer().render(results[0]);
                 writeFrame(protocolOut, RESULT, out -> {
                     out.writeLong(generation);

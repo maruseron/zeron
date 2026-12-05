@@ -38,6 +38,7 @@ final class Repl {
         final var agents = new AtomicReference<ReplAgentClient>();
         try (final var terminal = ReplTerminal.open()) {
             agents.set(startAgent(outputDirectory, terminal));
+            terminal.setCompletionProvider(line -> completions(line, session));
             terminal.onInterrupt(() -> {
                 final var agent = agents.get();
                 if (agent != null) agent.requestInterrupt();
@@ -55,9 +56,11 @@ final class Repl {
                     final var command = line.trim();
                     if (command.equals(":quit") || command.equals(":q")) break;
                     if (command.equals(":help")) {
-                        terminal.out("Enter an expression to evaluate. Use :quit to exit, :reset to "
-                                + "clear the session and restart execution, and :help for help. Use "
-                                + ":warnings [user|all|summary|off] to control warning output.");
+                        terminal.out("Enter an expression to evaluate. Commands: :type/:t <expr>, "
+                                + ":info/:i <name>, :kind/:k <type>, :list, "
+                                + ":drop <snippet|group|name|$n>, "
+                                + ":warnings [user|all|summary|off], :reset, :help, :quit. "
+                                + "Use :quit to exit.");
                         continue;
                     }
                     if (command.equals(":reset")) {
@@ -70,6 +73,29 @@ final class Repl {
                     }
                     if (command.equals(":warnings") || command.startsWith(":warnings ")) {
                         setWarningsMode(command, terminal);
+                        continue;
+                    }
+                    if (command.equals(":type") || command.startsWith(":type ")
+                            || command.equals(":t") || command.startsWith(":t ")) {
+                        showType(commandArgument(command), session, outputDirectory, terminal);
+                        continue;
+                    }
+                    if (command.equals(":info") || command.startsWith(":info ")
+                            || command.equals(":i") || command.startsWith(":i ")) {
+                        showInfo(commandArgument(command), session, terminal);
+                        continue;
+                    }
+                    if (command.equals(":kind") || command.startsWith(":kind ")
+                            || command.equals(":k") || command.startsWith(":k ")) {
+                        showKind(commandArgument(command), session, terminal);
+                        continue;
+                    }
+                    if (command.equals(":list")) {
+                        showList(session, terminal);
+                        continue;
+                    }
+                    if (command.equals(":drop") || command.startsWith(":drop ")) {
+                        dropSnippet(commandArgument(command), session, terminal);
                         continue;
                     }
                     if (command.startsWith(":")) {
@@ -141,8 +167,10 @@ final class Repl {
             return;
         }
         if (isAnalysisDeclaration(firstToken.type())) {
+            if (!validateScratchReferences(input, session, terminal, false)) return;
             if (submitDeclaration(input, session, className, outputDirectory, terminal)) {
-                final var stale = session.invalidateValues();
+                final var stale = new ArrayList<>(session.invalidateValues());
+                stale.addAll(session.invalidateScratches());
                 final var agent = agents.get();
                 if (agent != null) {
                     try {
@@ -164,19 +192,18 @@ final class Repl {
             return;
         }
         final var isDeclaration = firstToken.type() == TokenType.LET;
-        final var declaredName = isDeclaration ? declarationName(input) : null;
+        if (!validateScratchReferences(input, session, terminal, true)) return;
+        final var executionInput = rewriteScratchReferences(input);
+        final var declaredName = isDeclaration ? declarationName(executionInput) : null;
         final var provider = declaredName == null ? null : session.provider(declaredName);
-        final var values = session.activeValues();
         final var redefinition = provider != null && provider.kind == ReplSession.Kind.VALUE
-                && values.contains(provider);
+                && session.activeValues().contains(provider);
         final var excluded = provider != null && provider.kind != ReplSession.Kind.VALUE
                 ? Set.of(declaredName)
                 : Set.<String>of();
-        final var parameters = values.stream()
-                .map(value -> new ReplSubmission.Parameter(
-                        value.names.getFirst(), value.type, value.mutable))
-                .toList();
-        final var submission = ReplSubmission.build(input, isDeclaration, redefinition, declaredName,
+        final var parameters = evaluationParameters(session);
+        final var submission = ReplSubmission.build(executionInput, isDeclaration, redefinition,
+                declaredName,
                 List.of(session.activeImportsExcluding(excluded)),
                 List.of(session.activeDeclarationsExcluding(excluded)), parameters, className,
                 submissionId);
@@ -193,28 +220,19 @@ final class Repl {
         final var resolution = compiler.resolveWithDiagnostics();
         if (reportStage(resolution.errors(), submission, terminal)) return;
 
-        final Stmt.Var newBinding;
-        if (isDeclaration) {
-            final var function = parsed.compilationUnit().declarations().stream()
-                    .filter(Stmt.Function.class::isInstance)
-                    .map(Stmt.Function.class::cast)
-                    .filter(candidate -> candidate.name().lexeme().equals(functionName))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException(
-                            "The generated REPL evaluation function was not found."));
-            newBinding = function.body().stream()
-                    .filter(Stmt.Var.class::isInstance)
-                    .map(Stmt.Var.class::cast)
-                    .filter(variable -> variable.name().lexeme().equals(declaredName))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Parsed REPL declaration was not found."));
-        } else {
-            newBinding = null;
-        }
-        final TypeDescriptor newBindingType = newBinding == null ? null
-                : newBinding.type() instanceof com.maruseron.zeron.domain.InferDescriptor
-                    ? newBinding.initializer().getType()
-                    : newBinding.type();
+        final var function = parsed.compilationUnit().declarations().stream()
+                .filter(Stmt.Function.class::isInstance)
+                .map(Stmt.Function.class::cast)
+                .filter(candidate -> candidate.name().lexeme().equals(functionName))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "The generated REPL evaluation function was not found."));
+        final Stmt.Var newBinding = isDeclaration
+                ? findVariable(function, declaredName)
+                : null;
+        final var resultVariable = isDeclaration ? null : findVariable(function, submission.resultName);
+        final TypeDescriptor newBindingType = variableType(newBinding);
+        final TypeDescriptor resultType = variableType(resultVariable);
         final var compilation = compiler.compileWithDiagnostics();
         if (reportStage(compilation.diagnostics(), submission, terminal)) return;
         if (!compilation.successful()) return;
@@ -225,13 +243,22 @@ final class Repl {
             return;
         }
         try {
-            final var parameterNames = values.stream()
-                    .map(value -> value.names.getFirst())
+            final var parameterNames = parameters.stream()
+                    .map(ReplSubmission.Parameter::name)
                     .toList();
+            final var eligibleResult = !isDeclaration && resultType != null
+                    && !(resultType instanceof com.maruseron.zeron.domain.UnitDescriptor);
+            final var scratchNumber = session.nextScratchNumber();
+            final var scratchName = "_" + scratchNumber;
+            final var aliases = eligibleResult
+                    ? (session.hasValue("it")
+                            ? List.of(scratchName)
+                            : List.of(scratchName, "it"))
+                    : List.<String>of();
             final var evaluation = agent.evaluate(className, functionName, parameterNames,
-                    newBinding == null ? null : declaredName, terminal::out, terminal::err);
+                    newBinding == null ? null : declaredName, aliases, terminal::out, terminal::err);
             if (newBinding != null) {
-                final var value = session.stageValue(input, declaredName, newBindingType,
+                final var value = session.stageValue(executionInput, declaredName, newBindingType,
                         newBinding.mutability().isReassignable());
                 final var commit = session.commitValue(value, resolution);
                 if (!commit.stale().isEmpty()) {
@@ -239,11 +266,19 @@ final class Repl {
                             + " now stale after redefinition.");
                 }
             } else if (evaluation.value() != null) {
-                terminal.out(evaluation.value().render());
+                if (eligibleResult) {
+                    final var scratch = session.commitScratch(scratchNumber, resultType);
+                    terminal.out(scratch.label() + ": "
+                            + com.maruseron.zeron.domain.TypeFormatter.format(resultType)
+                            + " = " + evaluation.value().render());
+                } else if (!(resultType instanceof com.maruseron.zeron.domain.UnitDescriptor)) {
+                    terminal.out(evaluation.value().render());
+                }
             }
         } catch (final ReplAgentClient.AgentException exception) {
             if (exception.interrupted() || exception.lost()) {
-                final var stale = session.invalidateValues();
+                final var stale = new ArrayList<>(session.invalidateValues());
+                stale.addAll(session.invalidateScratches());
                 terminal.err(exception.getMessage());
                 if (!stale.isEmpty()) {
                     terminal.out("Session: " + String.join(", ", stale)
@@ -383,6 +418,333 @@ final class Repl {
         return errors.stream().anyMatch(diagnostic -> diagnostic.severity() == Severity.ERROR);
     }
 
+    static List<String> completions(final String line, final ReplSession session) {
+        final var trimmed = line.stripLeading();
+        if (trimmed.startsWith(":")) {
+            if (trimmed.startsWith(":drop ")) {
+                final var prefix = trimmed.substring(":drop ".length()).trim();
+                if (prefix.contains(" ")) return List.of();
+                final var candidates = new java.util.LinkedHashSet<String>();
+                for (final var snippet : session.allSnippets()) {
+                    if (snippet.state != ReplSession.State.ACTIVE
+                            && snippet.state != ReplSession.State.UNRESOLVED
+                            && snippet.state != ReplSession.State.STALE) continue;
+                    candidates.add(snippet.label());
+                    candidates.add(snippet.groupLabel());
+                }
+                candidates.addAll(session.activeNames());
+                for (final var scratch : session.allScratches()) {
+                    if (scratch.state != ReplSession.State.DROPPED) candidates.add(scratch.label());
+                }
+                return candidates.stream().filter(candidate -> candidate.startsWith(prefix)).toList();
+            }
+            if (trimmed.contains(" ")) return List.of();
+            final var commands = List.of(":help", ":quit", ":q", ":type", ":t", ":info",
+                    ":i", ":kind", ":k", ":warnings", ":list", ":drop", ":reset");
+            return commands.stream().filter(command -> command.startsWith(trimmed)).toList();
+        }
+        var end = line.length();
+        var start = end;
+        while (start > 0) {
+            final var character = line.charAt(start - 1);
+            if (Character.isLetterOrDigit(character) || character == '_' || character == '$') start--;
+            else break;
+        }
+        final var prefix = line.substring(start, end);
+        if (start > 0 && line.charAt(start - 1) == '.') {
+            var receiverEnd = start - 1;
+            var receiverStart = receiverEnd;
+            while (receiverStart > 0) {
+                final var character = line.charAt(receiverStart - 1);
+                if (Character.isLetterOrDigit(character) || character == '_' || character == '$') {
+                    receiverStart--;
+                } else {
+                    break;
+                }
+            }
+            final var receiver = line.substring(receiverStart, receiverEnd);
+            return memberCompletions(receiver, prefix, session);
+        }
+        final var candidates = new java.util.LinkedHashSet<String>();
+        candidates.addAll(session.activeNames());
+        for (final var scratch : session.activeScratches()) candidates.add(scratch.label());
+        if (!session.hasValue("it") && session.latestScratch() != null) candidates.add("it");
+        candidates.addAll(List.of("fn", "let", "type", "class", "contract", "import", "match",
+                "if", "for", "while", "return", "true", "false", "null"));
+        return candidates.stream().filter(candidate -> candidate.startsWith(prefix)).toList();
+    }
+
+    private static List<String> memberCompletions(final String receiver, final String prefix,
+                                                  final ReplSession session) {
+        final TypeDescriptor type;
+        if (receiver.startsWith("$")) {
+            try {
+                final var scratch = session.scratch(Integer.parseInt(receiver.substring(1)));
+                type = scratch == null ? null : scratch.type;
+            } catch (final NumberFormatException exception) {
+                return List.of();
+            }
+        } else if (receiver.equals("it") && !session.hasValue("it")) {
+            final var scratch = session.latestScratch();
+            type = scratch == null ? null : scratch.type;
+        } else {
+            final var snippet = session.provider(receiver);
+            type = snippet == null ? null : snippet.type;
+        }
+        if (type == null) return List.of();
+        final var typeName = nominalTypeName(type);
+        if (typeName == null) return List.of();
+        final var members = new java.util.LinkedHashSet<String>();
+        for (final var snippet : session.allSnippets()) {
+            if (snippet.kind != ReplSession.Kind.DECLARATION) continue;
+            if (snippet.state != ReplSession.State.ACTIVE
+                    && snippet.state != ReplSession.State.STALE) continue;
+            if (!snippet.names.contains(typeName)) continue;
+            final var parsed = Parser.of(Scanner.from(snippet.source, "<repl-complete>")
+                            .scanWithDiagnostics())
+                    .parseCompilationUnitWithDiagnostics("<repl-complete>");
+            for (final var declaration : parsed.compilationUnit().declarations()) {
+                addMembers(declaration, members);
+            }
+        }
+        final var simpleName = typeName.substring(typeName.lastIndexOf('.') + 1);
+        for (final var unit : StandardLibrary.bundledUnits()) {
+            for (final var declaration : unit.declarations()) {
+                if (declarationNamed(declaration, simpleName)) addMembers(declaration, members);
+            }
+        }
+        return members.stream().filter(member -> member.startsWith(prefix)).toList();
+    }
+
+    private static void addMembers(final Stmt declaration,
+                                   final java.util.Set<String> members) {
+        switch (declaration) {
+            case Stmt.ClassDecl classDecl -> {
+                classDecl.fields().forEach(field -> members.add(field.name().lexeme()));
+                classDecl.properties().forEach(property -> members.add(property.name().lexeme()));
+                classDecl.methods().forEach(method -> members.add(method.name().lexeme()));
+                classDecl.staticFunctions().forEach(method -> members.add(method.name().lexeme()));
+            }
+            case Stmt.ProductDecl product -> product.components().forEach(component ->
+                    members.add(component.name().lexeme()));
+            case Stmt.ContractDecl contract -> {
+                contract.methods().forEach(method -> members.add(method.name().lexeme()));
+                contract.properties().forEach(property -> members.add(property.name().lexeme()));
+            }
+            case Stmt.SumDecl sum -> sum.cases().forEach(sumCase ->
+                    members.add(sumCase.name().lexeme()));
+            default -> {}
+        }
+    }
+
+    private static boolean declarationNamed(final Stmt declaration, final String name) {
+        return switch (declaration) {
+            case Stmt.ClassDecl value -> value.name().lexeme().equals(name);
+            case Stmt.ContractDecl value -> value.name().lexeme().equals(name);
+            case Stmt.ProductDecl value -> value.name().lexeme().equals(name);
+            case Stmt.SumDecl value -> value.name().lexeme().equals(name);
+            case Stmt.NewtypeDecl value -> value.name().lexeme().equals(name);
+            default -> false;
+        };
+    }
+
+    private static String nominalTypeName(final TypeDescriptor type) {
+        return switch (type) {
+            case com.maruseron.zeron.domain.NominalDescriptor nominal -> nominal.name();
+            case com.maruseron.zeron.domain.GenericDescriptor generic -> generic.baseType().name();
+            case com.maruseron.zeron.domain.AppliedConstructorDescriptor applied ->
+                    applied.constructor().name();
+            case com.maruseron.zeron.domain.NullableDescriptor nullable ->
+                    nominalTypeName(nullable.baseType());
+            case com.maruseron.zeron.domain.ReferenceDescriptor reference ->
+                    nominalTypeName(reference.baseType());
+            default -> null;
+        };
+    }
+
+    private static String commandArgument(final String command) {
+        final var space = command.indexOf(' ');
+        return space < 0 ? "" : command.substring(space + 1).strip();
+    }
+
+    private static void showType(final String argument,
+                                 final ReplSession session,
+                                 final Path outputDirectory,
+                                 final ReplTerminal terminal) throws IOException {
+        if (argument.isEmpty()) {
+            terminal.err("Usage: :type <expression>");
+            return;
+        }
+        if (!validateScratchReferences(argument, session, terminal, true)) return;
+        Zeron.beginReplSubmission();
+        Zeron.setSuppressStageWarnings(true);
+        final var submissionId = SUBMISSION_ID.incrementAndGet();
+        final var className = "ZeronReplType" + submissionId;
+        final var expression = rewriteScratchReferences(argument);
+        final var submission = ReplSubmission.build(expression, false, false, null,
+                List.of(session.activeImports()),
+                List.of(session.activeDeclarations()), evaluationParameters(session), className,
+                submissionId);
+        Zeron.rememberSource(submission.sourcePath, submission.source);
+        Zeron.rememberSource(submission.userSourcePath, submission.userSource());
+        final var parsed = Parser.of(Scanner.from(submission.source, submission.sourcePath)
+                        .scanWithDiagnostics())
+                .parseCompilationUnitWithDiagnostics(submission.sourcePath);
+        if (reportStage(parsed.diagnostics(), submission, terminal)) return;
+        final var compiler = CompilationService.forCompilationUnits(List.of(parsed.compilationUnit()),
+                className, "", List.of(), true, List.of(), outputDirectory);
+        final var resolution = compiler.resolveWithDiagnostics();
+        if (reportStage(resolution.errors(), submission, terminal)) return;
+        final var function = parsed.compilationUnit().declarations().stream()
+                .filter(Stmt.Function.class::isInstance)
+                .map(Stmt.Function.class::cast)
+                .filter(candidate -> candidate.name().lexeme().equals(submission.functionName))
+                .findFirst()
+                .orElseThrow();
+        final var resultType = variableType(findVariable(function, submission.resultName));
+        terminal.out("Type: " + com.maruseron.zeron.domain.TypeFormatter.format(resultType));
+    }
+
+    private static void showInfo(final String name, final ReplSession session,
+                                 final ReplTerminal terminal) {
+        if (name.isEmpty()) {
+            terminal.err("Usage: :info <name>");
+            return;
+        }
+        if (name.startsWith("$")) {
+            final int number;
+            try {
+                number = Integer.parseInt(name.substring(1));
+            } catch (final NumberFormatException exception) {
+                terminal.err("Unknown name: " + name);
+                return;
+            }
+            final var scratch = session.scratch(number);
+            if (scratch == null) {
+                terminal.err("Unknown name: " + name);
+                return;
+            }
+            terminal.out("kind: scratch\norigin: " + scratch.label()
+                    + "\nstate: " + scratch.state.name().toLowerCase(java.util.Locale.ROOT)
+                    + "\ntype: " + com.maruseron.zeron.domain.TypeFormatter.format(scratch.type));
+            return;
+        }
+        final var snippet = session.provider(name);
+        if (snippet == null) {
+            terminal.err("Unknown name: " + name);
+            return;
+        }
+        terminal.out("kind: " + snippet.kind.name().toLowerCase(java.util.Locale.ROOT)
+                + "\nname: " + String.join(", ", snippet.names)
+                + "\norigin: " + snippet.label()
+                + "\nstate: " + snippet.state.name().toLowerCase(java.util.Locale.ROOT));
+        if (snippet.kind == ReplSession.Kind.VALUE) {
+            terminal.out("type: " + com.maruseron.zeron.domain.TypeFormatter.format(snippet.type)
+                    + "\nmutable: " + snippet.mutable);
+        } else {
+            terminal.out("signature:\n" + snippet.source);
+        }
+    }
+
+    private static void showKind(final String argument, final ReplSession session,
+                                 final ReplTerminal terminal) {
+        final var typeName = argument.contains("<")
+                ? argument.substring(0, argument.indexOf('<')).strip()
+                : argument.strip();
+        if (typeName.isEmpty()) {
+            terminal.err("Usage: :kind <type constructor>");
+            return;
+        }
+        final var snippet = session.provider(typeName);
+        java.util.List<com.maruseron.zeron.domain.TypeParameterDescriptor> parameters = null;
+        if (snippet != null && snippet.kind == ReplSession.Kind.DECLARATION) {
+            final var parsed = Parser.of(Scanner.from(snippet.source, "<repl-kind>")
+                            .scanWithDiagnostics())
+                    .parseCompilationUnitWithDiagnostics("<repl-kind>");
+            parameters = parsed.compilationUnit().declarations().stream()
+                    .map(Repl::typeParametersOf)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (parameters == null) {
+            final var simpleName = typeName.substring(typeName.lastIndexOf('.') + 1);
+            for (final var unit : StandardLibrary.bundledUnits()) {
+                for (final var declaration : unit.declarations()) {
+                    if (!declarationNamed(declaration, simpleName)) continue;
+                    parameters = typeParametersOf(declaration);
+                    if (parameters != null) break;
+                }
+                if (parameters != null) break;
+            }
+        }
+        if (parameters == null) {
+            terminal.err("Unknown type constructor: " + typeName);
+            return;
+        }
+        final var kind = new StringBuilder();
+        for (final var parameter : parameters) {
+            if (!kind.isEmpty()) kind.append(" -> ");
+            kind.append(parameter.isHigherKinded() ? "(Type -> Type)" : "Type");
+        }
+        if (!kind.isEmpty()) kind.append(" -> ");
+        kind.append("Type");
+        terminal.out(typeName + ": " + kind);
+    }
+
+    private static java.util.List<com.maruseron.zeron.domain.TypeParameterDescriptor> typeParametersOf(
+            final Stmt declaration) {
+        return switch (declaration) {
+            case Stmt.ClassDecl value -> value.typeParameters();
+            case Stmt.ContractDecl value -> value.typeParameters();
+            case Stmt.ProductDecl value -> value.typeParameters();
+            case Stmt.SumDecl value -> value.typeParameters();
+            case Stmt.NewtypeDecl value -> value.typeParameters();
+            default -> null;
+        };
+    }
+
+    private static void showList(final ReplSession session, final ReplTerminal terminal) {
+        for (final var snippet : session.allSnippets()) {
+            terminal.out(snippet.label() + "  "
+                    + snippet.groupLabel() + "  "
+                    + snippet.state.name().toLowerCase(java.util.Locale.ROOT) + "  "
+                    + snippet.kind.name().toLowerCase(java.util.Locale.ROOT) + "  "
+                    + String.join(",", snippet.names) + "  "
+                    + preview(snippet.source)
+                    + (snippet.dependencies.isEmpty() ? ""
+                            : "  deps: " + String.join(",", snippet.dependencies)));
+        }
+        for (final var scratch : session.allScratches()) {
+            terminal.out(scratch.label() + "  "
+                    + scratch.state.name().toLowerCase(java.util.Locale.ROOT)
+                    + "  scratch  " + com.maruseron.zeron.domain.TypeFormatter.format(scratch.type));
+        }
+    }
+
+    private static String preview(final String source) {
+        final var preview = source.replace('\n', ' ').strip();
+        return preview.length() <= 60 ? preview : preview.substring(0, 57) + "...";
+    }
+
+    private static void dropSnippet(final String reference, final ReplSession session,
+                                    final ReplTerminal terminal) {
+        if (reference.isEmpty()) {
+            terminal.err("Usage: :drop <snippet|group|name|$n>");
+            return;
+        }
+        final var result = session.drop(reference);
+        if (result.error() != null) {
+            terminal.err(result.error());
+            return;
+        }
+        terminal.out("Dropped " + result.label() + ".");
+        if (!result.stale().isEmpty()) {
+            terminal.out("Session: " + String.join(", ", result.stale())
+                    + " now unresolved after the drop.");
+        }
+    }
+
     private static void setWarningsMode(final String command, final ReplTerminal terminal) {
         final var argument = command.substring(":warnings".length()).trim().toLowerCase(java.util.Locale.ROOT);
         if (argument.isEmpty()) {
@@ -455,6 +817,284 @@ final class Repl {
             terminal.out("Session: " + String.join(", ", commit.stale())
                     + " now stale after activation.");
         }
+    }
+
+    private static List<ReplSubmission.Parameter> evaluationParameters(final ReplSession session) {
+        final var parameters = new ArrayList<ReplSubmission.Parameter>();
+        for (final var value : session.activeValues()) {
+            parameters.add(new ReplSubmission.Parameter(value.names.getFirst(), value.type,
+                    value.mutable));
+        }
+        for (final var scratch : session.activeScratches()) {
+            parameters.add(new ReplSubmission.Parameter(scratch.parameterName(), scratch.type,
+                    false));
+        }
+        if (!session.hasValue("it")) {
+            final var latest = session.latestScratch();
+            if (latest != null) {
+                parameters.add(new ReplSubmission.Parameter("it", latest.type, false));
+            }
+        }
+        return parameters;
+    }
+
+    /// Rewrites `$n` to a legal identifier of the same length so generated source and diagnostic
+    /// columns keep their original positions. Strings and comments are left untouched.
+    private static String rewriteScratchReferences(final String input) {
+        final var output = new StringBuilder(input);
+        var state = 0;
+        for (var index = 0; index < output.length(); index++) {
+            final var character = output.charAt(index);
+            if (state == 0) {
+                if (character == '"') state = 1;
+                else if (character == '\'') state = 2;
+                else if (character == '/' && index + 1 < output.length()
+                        && output.charAt(index + 1) == '/') state = 3;
+                else if (character == '/' && index + 1 < output.length()
+                        && output.charAt(index + 1) == '*') state = 4;
+                else if (character == '$' && index + 1 < output.length()
+                        && Character.isDigit(output.charAt(index + 1))) {
+                    output.setCharAt(index, '_');
+                }
+            } else if (state == 1 || state == 2) {
+                if (character == '\\') index++;
+                else if (state == 1 && character == '"') state = 0;
+                else if (state == 2 && character == '\'') state = 0;
+            } else if (state == 3) {
+                if (character == '\n') state = 0;
+            } else if (state == 4 && character == '*' && index + 1 < output.length()
+                    && output.charAt(index + 1) == '/') {
+                state = 0;
+                index++;
+            }
+        }
+        return output.toString();
+    }
+
+    private record ScratchReference(int start, int end, String numberText) {}
+    private record SourceRange(int start, int end) {}
+
+    private static boolean validateScratchReferences(final String input,
+                                                     final ReplSession session,
+                                                     final ReplTerminal terminal,
+                                                     final boolean allowTopLevel) {
+        final var references = scratchReferences(input);
+        if (references.isEmpty()) return true;
+        if (!allowTopLevel) {
+            terminal.err("Scratch references are only allowed in immediately evaluated top-level "
+                    + "expressions, let initializers, and :type arguments.");
+            return false;
+        }
+        final var nestedBodies = nestedBodies(input);
+        if (references.stream().anyMatch(reference -> nestedBodies.stream()
+                .anyMatch(body -> reference.start() >= body.start()
+                        && reference.start() < body.end()))) {
+            terminal.err("Scratch references are not allowed inside nested function, lambda, "
+                    + "class-member, or contract-member bodies.");
+            return false;
+        }
+        for (final var reference : references) {
+            final int number;
+            try {
+                number = Integer.parseInt(reference.numberText());
+            } catch (final NumberFormatException exception) {
+                terminal.err("Invalid scratch reference: "
+                        + input.substring(reference.start(), reference.end()));
+                return false;
+            }
+            final var scratch = session.scratch(number);
+            if (scratch == null || scratch.state != ReplSession.State.ACTIVE) {
+                terminal.err("Unknown or stale scratch reference: $" + number);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<ScratchReference> scratchReferences(final String input) {
+        final var references = new ArrayList<ScratchReference>();
+        var state = 0;
+        for (var index = 0; index < input.length(); index++) {
+            final var character = input.charAt(index);
+            if (state == 0) {
+                if (character == '"') state = 1;
+                else if (character == '\'') state = 2;
+                else if (character == '/' && index + 1 < input.length()
+                        && input.charAt(index + 1) == '/') state = 3;
+                else if (character == '/' && index + 1 < input.length()
+                        && input.charAt(index + 1) == '*') state = 4;
+                else if (character == '$' && index + 1 < input.length()
+                        && Character.isDigit(input.charAt(index + 1))) {
+                    var end = index + 1;
+                    while (end < input.length() && Character.isDigit(input.charAt(end))) end++;
+                    references.add(new ScratchReference(index, end,
+                            input.substring(index + 1, end)));
+                    index = end - 1;
+                }
+            } else if (state == 1 || state == 2) {
+                if (character == '\\') index++;
+                else if (state == 1 && character == '"') state = 0;
+                else if (state == 2 && character == '\'') state = 0;
+            } else if (state == 3) {
+                if (character == '\n') state = 0;
+            } else if (state == 4 && character == '*' && index + 1 < input.length()
+                    && input.charAt(index + 1) == '/') {
+                state = 0;
+                index++;
+            }
+        }
+        return List.copyOf(references);
+    }
+
+    private static List<SourceRange> nestedBodies(final String input) {
+        final var tokens = Scanner.from(input).scanWithDiagnostics().tokens();
+        final var depths = delimiterDepths(tokens);
+        final var isLetDeclaration = tokens.stream()
+                .filter(token -> token.type() != TokenType.EOF && !token.type().isComment())
+                .findFirst()
+                .map(token -> token.type() == TokenType.LET)
+                .orElse(false);
+        final var initializerOffset = isLetDeclaration
+                ? topLevelInitializerOffset(tokens, depths) : -1;
+        final var bodies = new ArrayList<SourceRange>();
+        for (var index = 0; index < tokens.size(); index++) {
+            final var arrow = tokens.get(index);
+            if (arrow.type() != TokenType.ARROW || initializerOffset >= 0
+                    && arrow.span().start().offset() < initializerOffset) continue;
+            final var next = nextSignificantToken(tokens, index + 1);
+            if (next < 0) continue;
+            final var depth = depths[index];
+            final var bodyStart = arrow.span().end().offset();
+            if (tokens.get(next).type() == TokenType.LEFT_BRACE) {
+                final var close = matchingBrace(tokens, next);
+                if (close >= 0) {
+                    bodies.add(new SourceRange(bodyStart, tokens.get(close).span().end().offset()));
+                }
+                continue;
+            }
+            bodies.add(expressionBodyRange(input, tokens, depths, next, depth, bodyStart));
+        }
+        for (var index = 0; index < tokens.size(); index++) {
+            final var token = tokens.get(index);
+            if (token.type() == TokenType.FN) {
+                final var depth = depths[index];
+                for (var bodyToken = index + 1; bodyToken < tokens.size(); bodyToken++) {
+                    final var candidate = tokens.get(bodyToken);
+                    if (depths[bodyToken] != depth) continue;
+                    if (candidate.type() == TokenType.LEFT_BRACE) {
+                        final var close = matchingBrace(tokens, bodyToken);
+                        if (close >= 0) {
+                            bodies.add(new SourceRange(candidate.span().start().offset(),
+                                    tokens.get(close).span().end().offset()));
+                        }
+                        break;
+                    }
+                    if (candidate.type() == TokenType.EQUAL) {
+                        final var start = candidate.span().end().offset();
+                        bodies.add(expressionBodyRange(input, tokens, depths, bodyToken + 1,
+                                depth, start));
+                        break;
+                    }
+                    if (candidate.type() == TokenType.SEMICOLON) break;
+                }
+            } else if (token.type() == TokenType.OBJECT) {
+                final var depth = depths[index];
+                for (var bodyToken = index + 1; bodyToken < tokens.size(); bodyToken++) {
+                    if (tokens.get(bodyToken).type() != TokenType.LEFT_BRACE
+                            || depths[bodyToken] != depth) continue;
+                    final var close = matchingBrace(tokens, bodyToken);
+                    if (close >= 0) {
+                        bodies.add(new SourceRange(tokens.get(bodyToken).span().start().offset(),
+                                tokens.get(close).span().end().offset()));
+                    }
+                    break;
+                }
+            }
+        }
+        return bodies;
+    }
+
+    private static SourceRange expressionBodyRange(
+            final String input, final List<com.maruseron.zeron.scan.Token> tokens,
+            final int[] depths, final int startToken, final int depth, final int startOffset) {
+        var end = input.length();
+        for (var bodyToken = startToken; bodyToken < tokens.size(); bodyToken++) {
+            final var token = tokens.get(bodyToken);
+            if ((token.type() == TokenType.COMMA || token.type() == TokenType.SEMICOLON
+                    || isClosingDelimiter(token.type()))
+                    && depths[bodyToken] == depth) {
+                end = token.span().start().offset();
+                break;
+            }
+        }
+        return new SourceRange(startOffset, end);
+    }
+
+    private static int topLevelInitializerOffset(final List<com.maruseron.zeron.scan.Token> tokens,
+                                                 final int[] depths) {
+        for (var index = 0; index < tokens.size(); index++) {
+            final var token = tokens.get(index);
+            if (depths[index] == 0 && token.type() == TokenType.EQUAL) {
+                return token.span().end().offset();
+            }
+        }
+        return -1;
+    }
+
+    private static int[] delimiterDepths(final List<com.maruseron.zeron.scan.Token> tokens) {
+        final var depths = new int[tokens.size()];
+        var depth = 0;
+        for (var index = 0; index < tokens.size(); index++) {
+            depths[index] = depth;
+            switch (tokens.get(index).type()) {
+                case LEFT_PAREN, LEFT_BRACE, LEFT_BRACKET -> depth++;
+                case RIGHT_PAREN, RIGHT_BRACE, RIGHT_BRACKET -> depth = Math.max(0, depth - 1);
+                default -> {}
+            }
+        }
+        return depths;
+    }
+
+    private static int nextSignificantToken(final List<com.maruseron.zeron.scan.Token> tokens,
+                                            final int start) {
+        for (var index = start; index < tokens.size(); index++) {
+            final var type = tokens.get(index).type();
+            if (type != TokenType.EOF && !type.isComment()) return index;
+        }
+        return -1;
+    }
+
+    private static int matchingBrace(final List<com.maruseron.zeron.scan.Token> tokens,
+                                     final int openIndex) {
+        var depth = 0;
+        for (var index = openIndex; index < tokens.size(); index++) {
+            if (tokens.get(index).type() == TokenType.LEFT_BRACE) depth++;
+            else if (tokens.get(index).type() == TokenType.RIGHT_BRACE && --depth == 0) return index;
+        }
+        return -1;
+    }
+
+    private static boolean isClosingDelimiter(final TokenType type) {
+        return type == TokenType.RIGHT_PAREN || type == TokenType.RIGHT_BRACE
+                || type == TokenType.RIGHT_BRACKET;
+    }
+
+    private static Stmt.Var findVariable(final Stmt.Function function, final String name) {
+        if (name == null) return null;
+        return function.body().stream()
+                .filter(Stmt.Var.class::isInstance)
+                .map(Stmt.Var.class::cast)
+                .filter(variable -> variable.name().lexeme().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Parsed REPL variable was not found: " + name));
+    }
+
+    private static TypeDescriptor variableType(final Stmt.Var variable) {
+        if (variable == null) return null;
+        return variable.type() instanceof com.maruseron.zeron.domain.InferDescriptor
+                ? variable.initializer().getType()
+                : variable.type();
     }
 
     private static String declarationName(final String input) {

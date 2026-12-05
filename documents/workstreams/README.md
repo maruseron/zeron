@@ -34,7 +34,7 @@ only some of its parts.
 | [Effectful iteration and push producers](push-producers/README.md) | Proposed | 3 draft | Explore one compositional protocol for pure, effectful, and asynchronous producers ([ZEP-0188](../zeps/ZEP-0188.md), [ZEP-0189](../zeps/ZEP-0189.md)) and one-shot streams ([ZEP-0197](../zeps/ZEP-0197.md)) |
 | [Higher-kinded abstractions](higher-kinded-abstractions/README.md) | Proposed | 1 draft | Explore multiple varying type slots for category-like contracts ([ZEP-0192](../zeps/ZEP-0192.md)) |
 | [Diagnostic usability](diagnostic-usability/README.md) | Active | 1 accepted | Add contextual repair suggestions backed by compiler facts ([ZEP-0193](../zeps/ZEP-0193.md)) |
-| [Interactive REPL](interactive-repl/README.md) | Active | 3 ready, 2 accepted | Warning control, snippet session, execution agent, introspection, and transcript validation ([ZEP-0194](../zeps/ZEP-0194.md)) |
+| [Interactive REPL](interactive-repl/README.md) | Active | 4 ready, 1 accepted | Warning control, snippet session, execution agent, introspection, and transcript validation ([ZEP-0194](../zeps/ZEP-0194.md)) |
 | [Library breadth](library-breadth/README.md) | Complete | 8 shipped | Released in `0.9.0`; no open parts |
 | [Test infrastructure](test-infrastructure/README.md) | Complete | 2 shipped | Released in `0.10.0`; per-test timing, JSON reports, and JSON diagnostics ([ZEP-0175](../zeps/ZEP-0175.md)) |
 | [Model metadata and mapping](model-metadata/README.md) | Active | 1 shipped, 4 open | `MAPPING` clause annotations shipped in `0.10.0`; consumption and adapters await model-system coordination ([ZEP-0091](../zeps/ZEP-0091.md), [ZEP-0097](../zeps/ZEP-0097.md), [ZEP-0101](../zeps/ZEP-0101.md)) |

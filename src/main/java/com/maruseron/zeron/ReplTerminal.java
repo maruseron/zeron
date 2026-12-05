@@ -1,6 +1,7 @@
 package com.maruseron.zeron;
 
 import com.maruseron.zeron.diagnostic.TerminalColorSupport;
+import org.jline.reader.Candidate;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
@@ -25,6 +26,10 @@ interface ReplTerminal extends AutoCloseable {
 
     /// Registers the handler for an interactive Ctrl-C while a submission is executing.
     default void onInterrupt(final Runnable handler) {}
+
+    /// Supplies completion candidates for the text before the cursor.
+    default void setCompletionProvider(final java.util.function.Function<String,
+            java.util.List<String>> provider) {}
 
     @Override
     void close();
@@ -84,10 +89,21 @@ final class JLineReplTerminal implements ReplTerminal {
     private final Terminal terminal;
     private final LineReader reader;
     private volatile Runnable interruptHandler;
+    private volatile java.util.function.Function<String, java.util.List<String>> completionProvider;
 
     JLineReplTerminal() throws IOException {
         terminal = TerminalBuilder.builder().system(true).build();
-        reader = LineReaderBuilder.builder().terminal(terminal).build();
+        reader = LineReaderBuilder.builder()
+                .terminal(terminal)
+                .completer((lineReader, parsedLine, candidates) -> {
+                    final var provider = completionProvider;
+                    if (provider == null) return;
+                    final var cursor = Math.min(parsedLine.cursor(), parsedLine.line().length());
+                    for (final var candidate : provider.apply(parsedLine.line().substring(0, cursor))) {
+                        candidates.add(new Candidate(candidate));
+                    }
+                })
+                .build();
         terminal.handle(Terminal.Signal.INT, signal -> {
             final var handler = interruptHandler;
             if (handler != null) handler.run();
@@ -97,6 +113,12 @@ final class JLineReplTerminal implements ReplTerminal {
     @Override
     public void onInterrupt(final Runnable handler) {
         interruptHandler = handler;
+    }
+
+    @Override
+    public void setCompletionProvider(final java.util.function.Function<String,
+            java.util.List<String>> provider) {
+        completionProvider = provider;
     }
 
     @Override

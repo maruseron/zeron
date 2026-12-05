@@ -215,6 +215,34 @@ public final class ReplTest {
     }
 
     @Test
+    public void listsIndependentDeclarationsInSeparateCompilationGroups() throws Exception {
+        final var transcript = run("fn first(): Int = 1\n"
+                + "fn second(): Int = 2\n:list\n:quit\n");
+        assertTrue(transcript, transcript.contains("s1  g1  active"));
+        assertTrue(transcript, transcript.contains("s2  g2  active"));
+    }
+
+    @Test
+    public void groupsMutuallyRecursiveDeclarationsAndDropsThemTogether() throws Exception {
+        final var transcript = run("fn first(): Int = second()\n"
+                + "fn second(): Int = first()\n"
+                + ":list\n:drop g1\n:list\n:quit\n");
+        assertTrue(transcript, transcript.contains("s1  g1  active"));
+        assertTrue(transcript, transcript.contains("s2  g1  active"));
+        assertTrue(transcript, transcript.contains("Dropped g1 (s1, s2)."));
+        assertTrue(transcript, transcript.contains("s1  g1  dropped"));
+        assertTrue(transcript, transcript.contains("s2  g1  dropped"));
+    }
+
+    @Test
+    public void replacingAGroupMemberMarksTheRemainingMembersStale() throws Exception {
+        final var transcript = run("fn first(): Int = second()\n"
+                + "fn second(): Int = first()\n"
+                + "fn first(): Int = 1\n:list\n:quit\n");
+        assertTrue(transcript, transcript.contains("s2  g1  stale"));
+    }
+
+    @Test
     public void sharesDeclarationsAcrossOnePastedSubmission() throws Exception {
         final var transcript = run("fn one(): Int = 1; fn two(): Int = 2; one() + two()\n:quit\n");
         assertTrue(transcript, transcript.contains("3"));
@@ -293,6 +321,55 @@ public final class ReplTest {
                 + "valueOf()\n:quit\n");
         assertTrue(transcript, transcript.contains("1"));
         assertTrue(transcript, transcript.contains("2"));
+    }
+
+    @Test
+    public void assignsTypedScratchValuesAndSupportsInspectionCommands() throws Exception {
+        final var transcript = run("type Box = (x: Int, y: Int)\n1 + 1\n$1 + 1\nit\n"
+                + ":type $2 + 1\n:info $1\n:kind Box\n:list\n:quit\n");
+        assertTrue(transcript, transcript.contains("$1: Int = 2"));
+        assertTrue(transcript, transcript.contains("$2: Int = 3"));
+        assertTrue(transcript, transcript.contains("$3: Int = 3"));
+        assertTrue(transcript, transcript.contains("Type: Int"));
+        assertTrue(transcript, transcript.contains("kind: scratch"));
+        assertTrue(transcript, transcript.contains("Box: Type"));
+        assertTrue(transcript, transcript.contains("$1  active  scratch  Int"));
+    }
+
+    @Test
+    public void rejectsScratchReferencesInsideNestedBodiesButKeepsTopLevelAccess() throws Exception {
+        final var transcript = run("1 + 1\n"
+                + "let deferred = () -> $1\n"
+                + "let holder = object: HasValue { value(): Int = $1 }\n"
+                + "fn deferredFunction(): Int = $1\n"
+                + "$1\n:quit\n");
+        assertTrue(transcript, transcript.contains(
+                "Scratch references are not allowed inside nested function, lambda,"));
+        assertTrue(transcript, transcript.contains(
+                "Scratch references are only allowed in immediately evaluated top-level"));
+        assertTrue(transcript, transcript.contains("$2: Int = 2"));
+    }
+
+    @Test
+    public void unitResultsDoNotConsumeScratchNumbersAndUserItWins() throws Exception {
+        final var unit = run("fn noop(): Unit = ()\nnoop()\n1 + 1\n:quit\n");
+        assertTrue(unit, !unit.contains("$1: Unit"));
+        assertTrue(unit, unit.contains("$1: Int = 2"));
+
+        final var userIt = run("let it = 5\n1 + 1\nit\n:quit\n");
+        assertTrue(userIt, userIt.contains("$1: Int = 2"));
+        assertTrue(userIt, userIt.contains("$2: Int = 5"));
+    }
+
+    @Test
+    public void dropsNamedBindingsAndScratchValues() throws Exception {
+        final var names = run("let x = 1\n:drop x\nx\n:quit\n");
+        assertTrue(names, names.contains("Dropped s1."));
+        assertTrue(names, names.contains("Unknown symbol: 'x'"));
+
+        final var scratch = run("1 + 1\n:drop $1\n$1\n:quit\n");
+        assertTrue(scratch, scratch.contains("Dropped $1."));
+        assertTrue(scratch, scratch.contains("Unknown or stale scratch reference: $1"));
     }
 
     @Test

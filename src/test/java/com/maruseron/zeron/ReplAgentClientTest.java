@@ -36,7 +36,8 @@ public final class ReplAgentClientTest {
         try (final var client = ReplAgentClient.start(outputDirectory)) {
             final var worker = new Thread(() -> {
                 try {
-                    client.evaluate("ZeronReplLoop", "run", List.of(), null, _ -> {}, _ -> {});
+                    client.evaluate("ZeronReplLoop", "run", List.of(), null, List.of(),
+                            _ -> {}, _ -> {});
                 } catch (final Throwable throwable) {
                     failure.set(throwable);
                 }
@@ -54,7 +55,7 @@ public final class ReplAgentClientTest {
 
             client.reset();
             final var evaluation = client.evaluate("ZeronReplEcho", "run", List.of(), null,
-                    _ -> {}, _ -> {});
+                    List.of(), _ -> {}, _ -> {});
             assertNotNull(evaluation.value());
             assertTrue(evaluation.value().render(), evaluation.value().render().contains("42"));
         } finally {

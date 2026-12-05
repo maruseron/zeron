@@ -150,6 +150,7 @@ final class ReplAgentClient implements AutoCloseable {
                                      final String functionName,
                                      final List<String> parameterNames,
                                      final String declaredName,
+                                     final List<String> resultAliases,
                                      final Consumer<String> out,
                                      final Consumer<String> err) throws IOException {
         ensureRunning();
@@ -164,6 +165,8 @@ final class ReplAgentClient implements AutoCloseable {
                 for (final var name : parameterNames) payload.writeUTF(name);
                 payload.writeBoolean(declaredName != null);
                 if (declaredName != null) payload.writeUTF(declaredName);
+                payload.writeInt(resultAliases.size());
+                for (final var alias : resultAliases) payload.writeUTF(alias);
             });
             for (;;) {
                 final var frame = readEvaluationFrame();

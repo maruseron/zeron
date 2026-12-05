@@ -243,6 +243,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Draft | Unscheduled | - |
 | [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Draft | Unscheduled | - |
 | [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Draft | Unscheduled | - |
+| [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Draft | Unscheduled | - |
 
 ## Release history
 

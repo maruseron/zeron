@@ -14,8 +14,6 @@ import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -23,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 
 final class Repl {
@@ -35,11 +34,14 @@ final class Repl {
         warningsMode = ReplDiagnostics.Mode.USER;
         final var outputDirectory = Paths.get("dist");
         Files.createDirectories(outputDirectory);
-        final var outputUrl = outputDirectory.toAbsolutePath().normalize().toUri().toURL();
         final var session = new ReplSession();
-        try (final var terminal = ReplTerminal.open();
-             final var classLoader = new URLClassLoader(new java.net.URL[]{outputUrl},
-                     Zeron.class.getClassLoader())) {
+        final var agents = new AtomicReference<ReplAgentClient>();
+        try (final var terminal = ReplTerminal.open()) {
+            agents.set(startAgent(outputDirectory, terminal));
+            terminal.onInterrupt(() -> {
+                final var agent = agents.get();
+                if (agent != null) agent.requestInterrupt();
+            });
             final var submission = new StringBuilder();
             for (;;) {
                 final var line = terminal.readLine(submission.isEmpty() ? "zeron > " : "... ");
@@ -53,8 +55,17 @@ final class Repl {
                     final var command = line.trim();
                     if (command.equals(":quit") || command.equals(":q")) break;
                     if (command.equals(":help")) {
-                        terminal.out("Enter an expression to evaluate. Use :quit to exit and :help for help. "
-                                + "Use :warnings [user|all|summary|off] to control warning output.");
+                        terminal.out("Enter an expression to evaluate. Use :quit to exit, :reset to "
+                                + "clear the session and restart execution, and :help for help. Use "
+                                + ":warnings [user|all|summary|off] to control warning output.");
+                        continue;
+                    }
+                    if (command.equals(":reset")) {
+                        session.reset();
+                        final var previous = agents.getAndSet(null);
+                        if (previous != null) previous.close();
+                        agents.set(startAgent(outputDirectory, terminal));
+                        if (agents.get() != null) terminal.out("Session reset.");
                         continue;
                     }
                     if (command.equals(":warnings") || command.startsWith(":warnings ")) {
@@ -73,28 +84,42 @@ final class Repl {
                 final var expression = submission.toString().trim();
                 submission.setLength(0);
                 if (!expression.isEmpty()) {
-                    submitInput(expression, session, classLoader, outputDirectory, terminal);
+                    submitInput(expression, session, agents, outputDirectory, terminal);
                 }
             }
+        } finally {
+            final var agent = agents.getAndSet(null);
+            if (agent != null) agent.close();
+        }
+    }
+
+    private static ReplAgentClient startAgent(final Path outputDirectory,
+                                              final ReplTerminal terminal) {
+        try {
+            return ReplAgentClient.start(outputDirectory);
+        } catch (final IOException exception) {
+            terminal.err("REPL execution is unavailable: " + exception.getMessage()
+                    + " Run :reset after fixing the execution-agent startup.");
+            return null;
         }
     }
 
     private static void submitInput(final String input,
                                     final ReplSession session,
-                                    final URLClassLoader classLoader,
+                                    final AtomicReference<ReplAgentClient> agents,
                                     final Path outputDirectory,
                                     final ReplTerminal terminal) throws IOException {
         for (final var segment : TopLevelSnippets.split(input)) {
             final var snippet = segment.strip();
             if (!snippet.isEmpty()) {
-                evaluateSubmission(snippet, session, classLoader, outputDirectory, terminal);
+                evaluateSubmission(snippet, session, agents, outputDirectory, terminal);
             }
         }
     }
 
     private static void evaluateSubmission(final String input,
                                            final ReplSession session,
-                                           final URLClassLoader classLoader,
+                                           final AtomicReference<ReplAgentClient> agents,
                                            final Path outputDirectory,
                                            final ReplTerminal terminal) throws IOException {
         Zeron.beginReplSubmission();
@@ -116,7 +141,26 @@ final class Repl {
             return;
         }
         if (isAnalysisDeclaration(firstToken.type())) {
-            submitDeclaration(input, session, className, outputDirectory, terminal);
+            if (submitDeclaration(input, session, className, outputDirectory, terminal)) {
+                final var stale = session.invalidateValues();
+                final var agent = agents.get();
+                if (agent != null) {
+                    try {
+                        agent.newGeneration();
+                    } catch (final IOException exception) {
+                        terminal.err("REPL execution is unavailable after the type change: "
+                                + exception.getMessage() + " Run :reset.");
+                        agents.set(null);
+                        agent.close();
+                    }
+                }
+                if (stale.isEmpty()) {
+                    terminal.out("Session: type generation changed.");
+                } else {
+                    terminal.out("Session: " + String.join(", ", stale)
+                            + " now stale after a type generation change.");
+                }
+            }
             return;
         }
         final var isDeclaration = firstToken.type() == TokenType.LET;
@@ -175,37 +219,49 @@ final class Repl {
         if (reportStage(compilation.diagnostics(), submission, terminal)) return;
         if (!compilation.successful()) return;
         reportStage(List.of(), submission, terminal);
+        final var agent = agents.get();
+        if (agent == null) {
+            terminal.err("Execution is unavailable. Run :reset after fixing execution-agent startup.");
+            return;
+        }
         try {
-            final var arguments = values.stream().map(value -> value.value).toArray();
-            final var result = Class.forName(className, true, classLoader)
-                    .getMethod(functionName, parameterClasses(values, classLoader))
-                    .invoke(null, arguments);
-            if (!(result instanceof Object[] results)
-                    || results.length != values.size() + 1 + (newBinding == null ? 0 : 1)) {
-                throw new IOException("REPL generated an invalid binding state result.");
-            }
-            var index = 1;
-            for (final var value : values) {
-                session.updateValue(value.names.getFirst(), results[index++]);
-            }
+            final var parameterNames = values.stream()
+                    .map(value -> value.names.getFirst())
+                    .toList();
+            final var evaluation = agent.evaluate(className, functionName, parameterNames,
+                    newBinding == null ? null : declaredName, terminal::out, terminal::err);
             if (newBinding != null) {
                 final var value = session.stageValue(input, declaredName, newBindingType,
-                        newBinding.mutability().isReassignable(), results[index]);
+                        newBinding.mutability().isReassignable());
                 final var commit = session.commitValue(value, resolution);
                 if (!commit.stale().isEmpty()) {
                     terminal.out("Session: " + String.join(", ", commit.stale())
                             + " now stale after redefinition.");
                 }
-            } else {
-                terminal.out(String.valueOf(results[0]));
+            } else if (evaluation.value() != null) {
+                terminal.out(evaluation.value().render());
             }
-        } catch (final InvocationTargetException exception) {
-            final var cause = exception.getCause();
-            terminal.err("REPL evaluation failed: "
-                    + (cause == null ? exception.getMessage() : cause.toString()));
-        } catch (final ReflectiveOperationException exception) {
-            throw new IOException("Could not invoke the compiled REPL expression.", exception);
+        } catch (final ReplAgentClient.AgentException exception) {
+            if (exception.interrupted() || exception.lost()) {
+                final var stale = session.invalidateValues();
+                terminal.err(exception.getMessage());
+                if (!stale.isEmpty()) {
+                    terminal.out("Session: " + String.join(", ", stale)
+                            + " now stale after execution-agent state loss.");
+                }
+                recoverAgent(agents, outputDirectory, terminal);
+            } else {
+                terminal.err(exception.getMessage());
+            }
         }
+    }
+
+    private static void recoverAgent(final AtomicReference<ReplAgentClient> agents,
+                                     final Path outputDirectory,
+                                     final ReplTerminal terminal) {
+        final var previous = agents.getAndSet(null);
+        if (previous != null) previous.close();
+        agents.set(startAgent(outputDirectory, terminal));
     }
 
     private static boolean isAnalysisDeclaration(final TokenType type) {
@@ -219,11 +275,11 @@ final class Repl {
     private record DeclarationAnalysis(List<Diagnostic> diagnostics, boolean successful,
                                        boolean onlyUnknownSymbols, ResolutionResult resolution) {}
 
-    private static void submitDeclaration(final String input,
-                                          final ReplSession session,
-                                          final String className,
-                                          final Path outputDirectory,
-                                          final ReplTerminal terminal) throws IOException {
+    private static boolean submitDeclaration(final String input,
+                                             final ReplSession session,
+                                             final String className,
+                                             final Path outputDirectory,
+                                             final ReplTerminal terminal) throws IOException {
         final var parsed = SubmissionParse.parse(input, "<repl>");
         final var names = parsed.units().stream()
                 .flatMap(unit -> unit.declaredNames().stream())
@@ -231,7 +287,7 @@ final class Repl {
                 .toList();
         if (names.isEmpty()) {
             terminal.err("A declaration submission must declare a name.");
-            return;
+            return false;
         }
         final var candidate = session.stageDeclaration(input, names);
         final var analysis = analyzeDeclarations(
@@ -243,7 +299,7 @@ final class Repl {
                 terminal.out("Session: " + String.join(", ", commit.stale())
                         + " now stale after redefinition.");
             }
-            return;
+            return definesType(input);
         }
         if (analysis.onlyUnknownSymbols()) {
             session.keepPending(candidate);
@@ -251,13 +307,24 @@ final class Repl {
             terminal.out("Snippet " + candidate.label() + " pending: unresolved name(s) "
                     + (unresolved.isEmpty() ? session.pendingNames() : unresolved)
                     + ". It will activate when they are declared.");
-            return;
+            return false;
         }
         session.reject(candidate);
         final var mapped = new ArrayList<ReplSubmission.MappedDiagnostic>();
         analysis.diagnostics().forEach(diagnostic -> mapped.add(
                 new ReplSubmission.MappedDiagnostic(diagnostic, ReplSubmission.Origin.GENERATED)));
         ReplDiagnostics.print(mapped, warningsMode, terminal.color());
+        return false;
+    }
+
+    private static boolean definesType(final String input) {
+        return Scanner.from(input).scanWithDiagnostics().tokens().stream()
+                .filter(token -> !token.type().isComment())
+                .map(token -> token.type())
+                .anyMatch(type -> switch (type) {
+                    case CLASS, CONTRACT, TYPE, EFFECT, EXTERNAL -> true;
+                    default -> false;
+                });
     }
 
     private static DeclarationAnalysis analyzeDeclarations(final String imports,
@@ -388,33 +455,6 @@ final class Repl {
             terminal.out("Session: " + String.join(", ", commit.stale())
                     + " now stale after activation.");
         }
-    }
-
-    private static Class<?>[] parameterClasses(
-            final java.util.Collection<ReplSession.Snippet> values,
-            final ClassLoader classLoader) throws IOException {
-        final var parameterTypes = new ArrayList<Class<?>>();
-        try {
-            for (final var value : values) {
-                parameterTypes.add(classForDescriptor(value.type, classLoader));
-            }
-        } catch (final ClassNotFoundException exception) {
-            throw new IOException("Could not resolve a persistent REPL binding type.", exception);
-        }
-        return parameterTypes.toArray(Class<?>[]::new);
-    }
-
-    private static Class<?> classForDescriptor(final TypeDescriptor type,
-                                               final ClassLoader classLoader) throws ClassNotFoundException {
-        final var descriptor = TypeDescriptor.toJavaClassDesc(type).descriptorString();
-        return switch (descriptor) {
-            case "I" -> int.class;
-            case "D" -> double.class;
-            case "Z" -> boolean.class;
-            default -> Class.forName(descriptor.startsWith("L")
-                    ? descriptor.substring(1, descriptor.length() - 1).replace('/', '.')
-                    : descriptor.replace('/', '.'), false, classLoader);
-        };
     }
 
     private static String declarationName(final String input) {

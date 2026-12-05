@@ -134,7 +134,7 @@ public final class ReplTest {
         }
         final var transcript = output.toString(StandardCharsets.UTF_8)
                 + error.toString(StandardCharsets.UTF_8);
-        assertTrue(transcript, transcript.contains("zeron.collections.ArrayList@"));
+        assertTrue(transcript, transcript.contains("zeron.collections.ArrayList"));
         assertTrue(transcript, output.toString(StandardCharsets.UTF_8).contains("5"));
     }
 
@@ -293,6 +293,22 @@ public final class ReplTest {
                 + "valueOf()\n:quit\n");
         assertTrue(transcript, transcript.contains("1"));
         assertTrue(transcript, transcript.contains("2"));
+    }
+
+    @Test
+    public void resetClearsSessionStateAndRestartsTheAgent() throws Exception {
+        final var transcript = run("let x = 1\nfn keep(): Int = 7\n:reset\nx\nkeep()\n:quit\n");
+        assertTrue(transcript, transcript.contains("Session reset."));
+        assertTrue(transcript, transcript.contains("Unknown symbol: 'x'"));
+        assertTrue(transcript, transcript.contains("Unknown function 'keep'"));
+    }
+
+    @Test
+    public void typeReplacementInvalidatesLiveValues() throws Exception {
+        final var transcript = run("type Box = (x: Int, y: Int); let box = Box.new(1, 2); "
+                + "type Box = (x: Int, y: Int, z: Int); box\n:quit\n");
+        assertTrue(transcript, transcript.contains("type generation change"));
+        assertTrue(transcript, transcript.contains("Unknown symbol: 'box'"));
     }
 
     @Test

@@ -54,8 +54,19 @@ semicolons and evaluated in source order, so declarations and expressions can sh
 is still the Zeron compiler and runtime, not a separate scripting language, so ordinary typing,
 visibility, imports, and language limitations apply.
 
-The prompt provides `:help` for commands and `:quit` to leave. By default it shows warnings from
-your own submissions and hides warnings produced by the generated wrapper and by library units.
+Submitted code runs in a separate local JVM that inherits the prompt's working directory,
+environment, and classpath. The prompt itself never loads generated classes or holds submitted
+values. Pressing Ctrl-C during evaluation interrupts the submission; if it does not stop within a
+second, the execution JVM is terminated. Live values then become stale and must be redefined, but
+the prompt and declarations remain usable. Replacing a type, class, contract, or effect starts a new
+runtime generation and also invalidates existing values. Values are shown as bounded trees: large
+collections and strings are truncated with a marker, repeated objects become references, and types
+without display evidence render as opaque nodes.
+
+The prompt provides `:help` for commands, `:reset` to clear declarations and values and start a
+fresh execution JVM, and `:quit` to leave. `:reset` retains the warning mode and in-memory command
+history. By default it shows warnings from your own submissions and hides warnings produced by the
+generated wrapper and by library units.
 `:warnings` prints the current mode, and `:warnings user`, `all`, `summary`, or `off` selects what
 is displayed. The mode changes presentation only, not what the compiler checks. When input is not a
 terminal, the prompt is not printed. It evaluates Zeron expressions; it is not a JavaScript-style

@@ -23,6 +23,9 @@ interface ReplTerminal extends AutoCloseable {
 
     boolean color();
 
+    /// Registers the handler for an interactive Ctrl-C while a submission is executing.
+    default void onInterrupt(final Runnable handler) {}
+
     @Override
     void close();
 
@@ -80,10 +83,20 @@ final class PlainReplTerminal implements ReplTerminal {
 final class JLineReplTerminal implements ReplTerminal {
     private final Terminal terminal;
     private final LineReader reader;
+    private volatile Runnable interruptHandler;
 
     JLineReplTerminal() throws IOException {
         terminal = TerminalBuilder.builder().system(true).build();
         reader = LineReaderBuilder.builder().terminal(terminal).build();
+        terminal.handle(Terminal.Signal.INT, signal -> {
+            final var handler = interruptHandler;
+            if (handler != null) handler.run();
+        });
+    }
+
+    @Override
+    public void onInterrupt(final Runnable handler) {
+        interruptHandler = handler;
     }
 
     @Override

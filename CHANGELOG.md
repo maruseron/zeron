@@ -47,6 +47,17 @@
   rather than silently reused. A stale binding can be redefined fresh without exposing its old
   value. A pasted block is split at depth-zero semicolons and evaluated in source order. Package and
   namespace submissions are rejected with a targeted message.
+- Advanced interactive REPL part 3 with the execution-agent boundary. Production sessions now run
+  submitted code in a local JVM subprocess. A magic/version handshake, length-prefixed typed frames,
+  and a dedicated pipe keep the front end from loading generated classes or holding submitted
+  values; user output and error arrive as ordered stream frames. The agent owns one generation
+  class loader and its live value map, creates a new generation after a type, class, contract, or
+  effect declaration, and marks affected values stale. Ctrl-C requests interruption and terminates
+  the agent after a one-second grace period; crashes discard live values and are recovered without
+  replaying submissions. `:reset` restarts the agent, clears session declarations and values, and
+  retains warning mode and command history. Expression results arrive as bounded value trees with
+  cycle references, depth/node/entry/string limits, and explicit truncation markers; `Display`
+  evidence supplies leaf text when available and arbitrary objects remain opaque.
 - Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
   a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
   are prose-only again, and preferred state is derived as exactly one determined suggestion.

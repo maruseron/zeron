@@ -29,18 +29,15 @@ final class ReplSession {
         State state = State.UNRESOLVED;
         TypeDescriptor type;
         boolean mutable;
-        Object value;
 
         private Snippet(final int id, final String source, final List<String> names,
-                        final Kind kind, final TypeDescriptor type, final boolean mutable,
-                        final Object value) {
+                        final Kind kind, final TypeDescriptor type, final boolean mutable) {
             this.id = id;
             this.source = source;
             this.names = List.copyOf(names);
             this.kind = kind;
             this.type = type;
             this.mutable = mutable;
-            this.value = value;
         }
 
         String label() {
@@ -56,15 +53,15 @@ final class ReplSession {
 
     Snippet stageDeclaration(final String source, final List<String> names) {
         final var snippet = new Snippet(nextId++, terminated(source), names,
-                Kind.DECLARATION, null, false, null);
+                Kind.DECLARATION, null, false);
         snippets.add(snippet);
         return snippet;
     }
 
     Snippet stageValue(final String source, final String name, final TypeDescriptor type,
-                       final boolean mutable, final Object value) {
+                       final boolean mutable) {
         final var snippet = new Snippet(nextId++, source.stripTrailing(), List.of(name),
-                Kind.VALUE, type, mutable, value);
+                Kind.VALUE, type, mutable);
         snippets.add(snippet);
         return snippet;
     }
@@ -72,7 +69,7 @@ final class ReplSession {
     Snippet stageImport(final String source, final String localName) {
         final var names = localName == null || localName.isEmpty() ? List.<String>of() : List.of(localName);
         final var snippet = new Snippet(nextId++, source.stripTrailing(), names,
-                Kind.IMPORT, null, false, null);
+                Kind.IMPORT, null, false);
         snippets.add(snippet);
         return snippet;
     }
@@ -237,12 +234,22 @@ final class ReplSession {
         return new Commit(List.of(candidate.label()), List.copyOf(replaced), List.copyOf(stale));
     }
 
-    /// A mutable assignment can change a stored value without creating a new snippet.
-    void updateValue(final String name, final Object value) {
-        final var snippet = active.get(name);
-        if (snippet != null && snippet.kind == Kind.VALUE && snippet.state == State.ACTIVE) {
-            snippet.value = value;
+    /// A generation change invalidates every live value. Names remain in the registry so they are
+    /// visible as stale, but they are no longer passed to later submissions.
+    List<String> invalidateValues() {
+        final var stale = new ArrayList<String>();
+        for (final var snippet : snippets) {
+            if (snippet.kind != Kind.VALUE || snippet.state != State.ACTIVE) continue;
+            snippet.state = State.STALE;
+            stale.add(snippet.label());
         }
+        return List.copyOf(stale);
+    }
+
+    void reset() {
+        snippets.clear();
+        active.clear();
+        nextId = 1;
     }
 
     String pendingNames() {

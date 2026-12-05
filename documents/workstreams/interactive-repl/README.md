@@ -17,7 +17,7 @@ source-program semantics or turn the REPL into a separate scripting language.
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0194](../../zeps/ZEP-0194.md) | Diagnostic provenance, warning controls, suggestion rendering, terminal rendering, and parser-backed completeness and snippet boundaries | — | Ready | — |
-| 2 | [ZEP-0194](../../zeps/ZEP-0194.md) | Synthetic session unit, snippet model, persistent top-level declarations, dependency tracking, forward-reference activation, and redefinition | 1 | Accepted | — |
+| 2 | [ZEP-0194](../../zeps/ZEP-0194.md) | Synthetic session unit, snippet model, persistent top-level declarations, dependency tracking, forward-reference activation, and redefinition | 1 | Ready | — |
 | 3 | [ZEP-0194](../../zeps/ZEP-0194.md) | Subprocess execution agent with versioned protocol, generation replacement, stale values, bounded value trees, interruption, and reset | 2 | Accepted | — |
 | 4 | [ZEP-0194](../../zeps/ZEP-0194.md) | Type, info, and kind queries, context-aware completion, `:list`/`:drop`, scratch references, and typed output | 1–3 | Accepted | — |
 | 5 | [ZEP-0194](../../zeps/ZEP-0194.md) | REPL guide updates, `--script` execution, exact transcript validation, and labeled deferred limitations | 1–4 | Accepted | — |
@@ -35,8 +35,15 @@ the result, defines `--script`, and pins the behavior with exact transcript test
 
 Part 1 is `Ready`: it landed on 2026-12-04 with parser-backed completeness and unit boundaries,
 user/generated/library diagnostic provenance, `:warnings` presentation modes, suggestion rendering,
-and the JLine-backed terminal adapter. Parts 2–5 remain `Accepted`. Every part is a candidate in
-the active release plan but none is selected scope. The workstream was dropped from the 0.10.0 plan on 2026-12-02 as too large for that slate,
+and the JLine-backed terminal adapter. Part 2 is `Ready`: its first slice landed on 2026-12-04 with
+the synthetic session unit, persistent analysis-only declarations, semicolon-separated snippets,
+forward-reference activation, and declaration/`let` redefinition with stale reporting, and its
+remaining slice landed on 2026-12-05. Imports, values, and declarations now share one session
+registry, so replacing an import by its simple name or changing a name's provider kind replaces the
+old provider and marks dependents stale. Value initializers record resolution-backed dependencies,
+stale values are excluded from later generated wrappers, and a stale binding can be redefined fresh
+without exposing its old value. Parts 3–5 remain `Accepted`. Every
+part is a candidate in the active release plan but none is selected scope. The workstream was dropped from the 0.10.0 plan on 2026-12-02 as too large for that slate,
 and the plan records the drop. A later release plan can nominate the parts again. Each part must
 preserve ordinary Zeron source semantics and leave the REPL usable if a submission fails.
 

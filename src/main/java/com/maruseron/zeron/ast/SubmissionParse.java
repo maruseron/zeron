@@ -41,6 +41,15 @@ public record SubmissionParse(ParseResult parse,
         if (raw.completeness() != null) {
             return new SubmissionParse(parsed, raw.completeness(), raw.expectedConstruct(), units);
         }
+        final var segments = TopLevelSnippets.split(source);
+        if (segments.size() > 1 && segments.stream()
+                .filter(segment -> !segment.isBlank())
+                .allMatch(segment -> parse(segment, sourcePath).complete())) {
+            // A paste of complete top-level snippets is complete even when the compilation-unit
+            // grammar rejects a bare expression after a declaration; the REPL splits it before
+            // evaluation.
+            return new SubmissionParse(parsed, SubmissionCompleteness.COMPLETE, "", units);
+        }
         if (!scan.diagnostics().isEmpty()) {
             return new SubmissionParse(parsed, SubmissionCompleteness.MALFORMED,
                     scan.diagnostics().getFirst().message(), units);

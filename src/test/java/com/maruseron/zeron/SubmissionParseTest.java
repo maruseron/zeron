@@ -55,6 +55,17 @@ public final class SubmissionParseTest {
     }
 
     @Test
+    public void treatsPastesOfCompleteSnippetsAsComplete() {
+        assertEquals(SubmissionCompleteness.COMPLETE,
+                SubmissionParse.parse("let a = 1; let b = 2; a + b", "<test>").completeness());
+        assertEquals(SubmissionCompleteness.COMPLETE,
+                SubmissionParse.parse("fn one(): Int = 1; fn two(): Int = 2; one() + two()",
+                        "<test>").completeness());
+        assertTrue(SubmissionParse.parse("let a = 1; let b =", "<test>").completeness()
+                != SubmissionCompleteness.COMPLETE);
+    }
+
+    @Test
     public void recordsUnitBoundariesAndNames() {
         final var result = SubmissionParse.parse("let answer = 40;\nlet copied = answer;", "<test>");
         assertEquals(SubmissionCompleteness.COMPLETE, result.completeness());

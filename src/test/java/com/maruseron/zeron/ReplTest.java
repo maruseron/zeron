@@ -52,7 +52,7 @@ public final class ReplTest {
     }
 
     @Test
-    public void preservesAndMutatesSessionBindingsAndRejectsDuplicates() throws Exception {
+    public void preservesAndMutatesSessionBindingsAndAllowsRedefinition() throws Exception {
         final var output = new ByteArrayOutputStream();
         final var error = new ByteArrayOutputStream();
         final var originalIn = System.in;
@@ -81,7 +81,7 @@ public final class ReplTest {
         final var transcript = output.toString(StandardCharsets.UTF_8)
                 + error.toString(StandardCharsets.UTF_8);
         assertTrue(transcript, transcript.contains("41"));
-        assertTrue(transcript, transcript.contains("already declared"));
+        assertTrue(transcript, transcript.contains("0"));
     }
 
     @Test
@@ -184,6 +184,170 @@ public final class ReplTest {
         assertTrue(transcript, transcript.contains("Warnings mode: all"));
         assertTrue(transcript, transcript.contains("never used"));
         assertTrue(transcript, transcript.contains("REPL diagnostics: 0 error(s)"));
+    }
+
+    @Test
+    public void failedRedefinitionsKeepThePreviousValue() throws Exception {
+        final var valueTranscript = run("let mut value = 1\n"
+                + "let value = missing()\n"
+                + "value\n:quit\n");
+        assertTrue(valueTranscript, valueTranscript.contains("1"));
+
+        final var functionTranscript = run("fn stable(): Int = 1\n"
+                + "fn stable(): Int = \"bad\"\n"
+                + "stable()\n:quit\n");
+        assertTrue(functionTranscript, functionTranscript.contains("error"));
+        assertTrue(functionTranscript, functionTranscript.contains("1"));
+    }
+
+    @Test
+    public void redefinitionCanReadThePreviousValue() throws Exception {
+        final var transcript = run("let mut count = 1\n"
+                + "let count = count + 1\n"
+                + "count\n:quit\n");
+        assertTrue(transcript, transcript.contains("2"));
+    }
+
+    @Test
+    public void splitsSemicolonSeparatedSnippets() throws Exception {
+        final var transcript = run("let a = 1; let b = 2; a + b\n:quit\n");
+        assertTrue(transcript, transcript.contains("3"));
+    }
+
+    @Test
+    public void sharesDeclarationsAcrossOnePastedSubmission() throws Exception {
+        final var transcript = run("fn one(): Int = 1; fn two(): Int = 2; one() + two()\n:quit\n");
+        assertTrue(transcript, transcript.contains("3"));
+    }
+
+    @Test
+    public void redefinesNamesAcrossKinds() throws Exception {
+        final var functionToValue = run("fn value(): Int = 1; let value = 2; value\n:quit\n");
+        assertTrue(functionToValue, functionToValue.contains("2"));
+
+        final var valueToFunction = run("let value = 2; fn value(): Int = 3; value()\n:quit\n");
+        assertTrue(valueToFunction, valueToFunction.contains("3"));
+    }
+
+    @Test
+    public void marksValuesStaleWhenAProviderIsReplaced() throws Exception {
+        final var transcript = run("let base = 1; let derived = base + 1; "
+                + "fn base(): Int = 2; derived\n:quit\n");
+        assertTrue(transcript, transcript.contains("stale"));
+        assertTrue(transcript, transcript.contains("Unknown symbol: 'derived'"));
+    }
+
+    @Test
+    public void redefinesAStaleValueWithoutTheOldBinding() throws Exception {
+        final var transcript = run("let base = 1; let derived = base + 1; "
+                + "fn base(): Int = 2; let derived = 10; derived\n:quit\n");
+        assertTrue(transcript, transcript.contains("10"));
+    }
+
+    @Test
+    public void activatesPendingDeclarationsWhenAnImportArrives() throws Exception {
+        final var transcript = run("fn makeBag(): Bag<Int> = Bag<Int>.empty(); "
+                + "import zeron.collections.ArrayList as Bag; makeBag()\n:quit\n");
+        assertTrue(transcript, transcript.contains("zeron.collections.ArrayList"));
+    }
+
+    @Test
+    public void mapsUserLinesAfterMultipleImports() throws Exception {
+
+        final var transcript = run("import zeron.collections.ArrayList; "
+                + "import zeron.collections.LinkedList; missing\n:quit\n");
+        assertTrue(transcript, transcript.contains("#user:1:1"));
+    }
+
+    @Test
+    public void replacesImportsBySimpleName() throws Exception {
+        final var transcript = run("import zeron.collections.ArrayList as Bag; "
+                + "fn makeBag(): Bag<Int> = Bag<Int>.empty(); "
+                + "import zeron.collections.LinkedList as Bag; "
+                + "makeBag()\n:quit\n");
+        assertTrue(transcript, transcript.contains("now stale after import replacement"));
+        assertTrue(transcript, !transcript.contains("Unknown symbol"));
+    }
+
+    @Test
+    public void persistsFunctionDeclarations() throws Exception {
+        final var transcript = run("fn increment(value: Int): Int = value + 1\n"
+                + "increment(41)\n:quit\n");
+        assertTrue(transcript, transcript.contains("42"));
+    }
+
+    @Test
+    public void activatesForwardReferencedFunctions() throws Exception {
+        final var transcript = run("fn first(): Int = second()\n"
+                + "fn second(): Int = 7\n"
+                + "first()\n:quit\n");
+        assertTrue(transcript, transcript.contains("pending"));
+        assertTrue(transcript, transcript.contains("7"));
+    }
+
+    @Test
+    public void replacesFunctionDeclarations() throws Exception {
+        final var transcript = run("fn valueOf(): Int = 1\n"
+                + "valueOf()\n"
+                + "fn valueOf(): Int = 2\n"
+                + "valueOf()\n:quit\n");
+        assertTrue(transcript, transcript.contains("1"));
+        assertTrue(transcript, transcript.contains("2"));
+    }
+
+    @Test
+    public void persistsTypeDeclarations() throws Exception {
+        final var transcript = run("type Position = (x: Int, y: Int)\n"
+                + "let home = Position.new(1, 2)\n"
+                + "home.x\n:quit\n");
+        assertTrue(transcript, transcript.contains("1"));
+    }
+
+    @Test
+    public void rejectsInvalidDeclarationsWithoutBreakingTheSession() throws Exception {
+        final var transcript = run("fn broken(): Int = \"text\"\n40 + 2\n:quit\n");
+        assertTrue(transcript, transcript.contains("error"));
+        assertTrue(transcript, transcript.contains("42"));
+    }
+
+    @Test
+    public void reportsDependentsAsStaleAfterRedefinition() throws Exception {
+        final var transcript = run("fn base(): Int = 1\n"
+                + "fn derived(): Int = base()\n"
+                + "fn base(): Int = 2\n"
+                + "derived()\n:quit\n");
+        assertTrue(transcript, transcript.contains("stale"));
+        assertTrue(transcript, transcript.contains("2"));
+    }
+
+    @Test
+    public void rejectsPackageAndNamespaceDeclarations() throws Exception {
+        final var transcript = run("namespace demo;\npackage demo;\n40 + 2\n:quit\n");
+        assertTrue(transcript, transcript.contains("synthetic compilation unit"));
+        assertTrue(transcript, transcript.contains("42"));
+    }
+
+    private static String run(final String input) throws Exception {
+        final var output = new ByteArrayOutputStream();
+        final var error = new ByteArrayOutputStream();
+        final var originalIn = System.in;
+        final var originalOut = System.out;
+        final var originalErr = System.err;
+        try {
+            System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+            System.setErr(new PrintStream(error, true, StandardCharsets.UTF_8));
+            final var exitCode = Zeron.runCli();
+            assertEquals(output.toString(StandardCharsets.UTF_8)
+                    + error.toString(StandardCharsets.UTF_8), 0, exitCode);
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+            System.setErr(originalErr);
+            deleteTree(Path.of("dist"));
+        }
+        return output.toString(StandardCharsets.UTF_8)
+                + error.toString(StandardCharsets.UTF_8);
     }
 
     private static void deleteTree(final Path path) throws Exception {

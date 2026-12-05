@@ -73,8 +73,10 @@ final class ReplSubmission {
 
     static ReplSubmission build(final String input,
                                 final boolean declaration,
+                                final boolean redefinition,
                                 final String declaredName,
                                 final List<String> imports,
+                                final List<String> declarations,
                                 final List<Parameter> bindings,
                                 final String className,
                                 final int submissionId) {
@@ -84,7 +86,8 @@ final class ReplSubmission {
         final var boxedResultName = "zeronReplBoxedResult" + submissionId;
         final var writer = new LineWriter();
 
-        for (final var importDeclaration : imports) writer.generated(importDeclaration);
+        for (final var importDeclaration : imports) writer.generatedBlock(importDeclaration);
+        for (final var declarationSource : declarations) writer.generatedBlock(declarationSource);
         final var parameters = new StringBuilder();
         for (var index = 0; index < bindings.size(); index++) {
             if (index > 0) parameters.append(", ");
@@ -102,8 +105,17 @@ final class ReplSubmission {
         if (declaration) {
             var block = input;
             if (!block.stripTrailing().endsWith(";")) block += ";";
-            writer.user(block);
-            writer.generated("let " + resultName + " = " + declaredName + ";");
+            if (redefinition) {
+                // The old binding stays in the outer wrapper scope; the new declaration lives in
+                // a lambda body so its initializer can still read the previous value.
+                writer.generated("let " + resultName + " = (() -> {");
+                writer.user(block);
+                writer.generated("return " + declaredName + ";");
+                writer.generated("})();");
+            } else {
+                writer.user(block);
+                writer.generated("let " + resultName + " = " + declaredName + ";");
+            }
         } else {
             final var expression = input.stripTrailing();
             final var withoutTerminator = expression.endsWith(";")
@@ -206,6 +218,15 @@ final class ReplSubmission {
         void generated(final String text) {
             source.append(text).append('\n');
             line++;
+        }
+
+        void generatedBlock(final String text) {
+            final var lines = text.lines().toList();
+            if (lines.isEmpty()) return;
+            for (final var blockLine : lines) {
+                source.append(blockLine).append('\n');
+                line++;
+            }
         }
 
         void user(final String text) {

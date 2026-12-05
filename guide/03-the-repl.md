@@ -26,21 +26,33 @@ Use a follow-up expression to inspect the result of a binding or call. For examp
 36
 ```
 
-Top-level `fn`, type, and contract declarations are not persistent REPL declarations. Put reusable
-functions and types in source files; use bindings and imports for interactive work.
+Top-level `fn`, type, contract, and similar declarations are persistent. A function can be called
+from later submissions, and a type can be used in later bindings. A declaration that refers to a
+name not yet declared stays pending and activates when the provider arrives. Redeclaring a function
+or type replaces the earlier declaration and reports dependent snippets as stale; reassign or
+resubmit them deliberately. A persistent function cannot capture an interactive `let` binding, so
+pass values as parameters or move shared behavior into a source file.
 
 Use `let mut` for a binding that you intend to reassign. Imports entered at the prompt are also
-persistent; to use a library type, import it before the expression that refers to it. Redeclaring
-an existing binding is rejected so a later submission cannot silently change what a name means.
+persistent; to use a library type, import it before the expression that refers to it. Imports,
+bindings, and declarations share one session name space, so a later import with the same simple
+name or a declaration that takes an existing name replaces the old provider. Snippets that depended
+on the replaced name are reported as stale. Stale declarations keep their recorded type, but stale
+values are no longer injected into later submissions, and the REPL does not replay either kind
+automatically. Redeclaring an existing binding replaces its value, and the new initializer can
+still read the previous value. A stale binding can be redefined fresh without exposing its old
+value.
+
 For example, after importing `zeron.collections.ArrayList`, you can create a list in one submission,
 then inspect its `size` or call one of its read operations in another. Use a collected
 for-expression when you want to build a list from an iterable.
 
 A failed submission reports its diagnostic without ending the session, so you can correct the
 input and continue. Multiline declarations can be entered as a single submission; the prompt waits
-while the input is syntactically incomplete. This is still the Zeron compiler and runtime, not a
-separate scripting language, so ordinary typing, visibility, imports, and language limitations
-apply.
+while the input is syntactically incomplete. A pasted block is split into snippets at top-level
+semicolons and evaluated in source order, so declarations and expressions can share one paste. This
+is still the Zeron compiler and runtime, not a separate scripting language, so ordinary typing,
+visibility, imports, and language limitations apply.
 
 The prompt provides `:help` for commands and `:quit` to leave. By default it shows warnings from
 your own submissions and hides warnings produced by the generated wrapper and by library units.

@@ -36,6 +36,17 @@
   `--enable-native-access=ALL-UNNAMED`, and the shaded executable JAR carries the matching
   `Enable-Native-Access` manifest attribute, so JLine's native access does not emit the JDK 24+
   restricted-method warning.
+- Advanced interactive REPL part 2 with the session foundation. A snippet registry now builds one
+  synthetic unit from persistent top-level `fn`, type, contract, and similar declarations, so later
+  submissions can call them. Forward-referenced declarations wait as pending and activate when the
+  provider arrives, redeclaring a declaration replaces it and reports dependents stale, and `let`
+  bindings can be redefined with the previous value visible to the new initializer. Imports, values,
+  and declarations share one session registry: replacing an import by simple name or changing a
+  name between a declaration and a value replaces the old provider, value initializers record
+  resolution-backed dependencies, and stale values are excluded from later wrappers and reported
+  rather than silently reused. A stale binding can be redefined fresh without exposing its old
+  value. A pasted block is split at depth-zero semicolons and evaluated in source order. Package and
+  namespace submissions are rejected with a targeted message.
 - Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
   a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
   are prose-only again, and preferred state is derived as exactly one determined suggestion.

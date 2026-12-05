@@ -6,7 +6,7 @@
 | Target version | 0.11.0 (working target; no parts selected) |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-04 |
+| Last reviewed | 2026-12-05 |
 
 | Theme | Stabilization, soundness, and developer tooling. Prioritize correctness gaps in effect handling, flow-fact invalidation, and mutability, while completing the accepted interactive REPL workstream and beginning a tightly bounded bytecode-quality slice. |
 
@@ -25,7 +25,7 @@ dependencies satisfied before a part can be selected for release.
 | [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed: call-boundary invalidation keeps binding-value and `Length` facts, drops heap observations, and routes the exemption through the derived immutability query. Next gate is release selection at scope freeze; closure and host-boundary execution tests are still missing. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implementation landed: derivation, `admits immutable`, diagnostics, pinned tri-state facts, complete field exports, the fact-semantics version, and external requirement edges in schema 22. Focused separate-compilation tests pass; next gate is release selection at scope freeze. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | - | Implementation landed: parser-backed completeness and unit spans, submission source maps with user/generated/library provenance, `:warnings user\|all\|summary\|off`, user-span suggestion rendering, JLine 4 terminal rendering, and non-interactive prompt suppression. Next gate is release selection at scope freeze. | - |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implement the synthetic session unit, persistent declarations, forward-reference activation rules, and dependency-aware redefinition. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implementation landed: synthetic session unit with persistent `fn`/type/contract declarations, semicolon-separated snippets, forward-reference activation, declaration and `let` redefinition, unified import/value/declaration providers, import replacement by simple name, kind-changing redefinition, resolution-backed dependencies, and stale-value exclusion. Next gate is release selection at scope freeze. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implement the subprocess agent with the versioned protocol, generation replacement, interruption, and reset behavior. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-3 | Implement introspection, completion, session commands, and typed value rendering. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Complete documentation, `--script` execution, and transcript validation for the full REPL. | - |

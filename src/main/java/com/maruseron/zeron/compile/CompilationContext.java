@@ -43,6 +43,7 @@ final class CompilationContext {
     final CompilationMetadata metadata;
     final List<Path> javaClassPathRoots;
     final FunctionBindingRegistry functionBindings;
+    final CompilationOptions options;
     final Map<Stmt, String> sourcePathsByDeclaration = new IdentityHashMap<>();
     private final Map<ClassDesc, ClassHierarchyResolver.ClassHierarchyInfo> generatedTypes = new HashMap<>();
 
@@ -76,7 +77,8 @@ final class CompilationContext {
                        final boolean includeBundledSourcesInIndex,
                        final boolean libraryBuild,
                        final List<Path> javaClassPathRoots,
-                       final FunctionBindingRegistry functionBindings) {
+                       final FunctionBindingRegistry functionBindings,
+                       final CompilationOptions options) {
         compilationUnits = List.copyOf(units);
         this.libraries = List.copyOf(libraries);
         classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
@@ -86,6 +88,7 @@ final class CompilationContext {
         this.libraryBuild = libraryBuild;
         this.javaClassPathRoots = List.copyOf(javaClassPathRoots);
         this.functionBindings = Objects.requireNonNull(functionBindings);
+        this.options = Objects.requireNonNull(options);
         metadata = new CompilationMetadata(compilationUnits, this.libraries, mainClassName);
         topLevelDeclarations = compilationUnits.stream().filter(unit -> !unit.metadataOnly())
                 .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())

@@ -8,10 +8,14 @@ import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.lang.classfile.*;
+import java.lang.classfile.instruction.SwitchCase;
 import java.lang.constant.*;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static com.maruseron.zeron.compile.BytecodeEmitter.*;
 
@@ -596,6 +600,20 @@ final class ExpressionFlowEmitter {
         final var scrutinee = emitMatchTemporary(context, "scrutinee", match.scrutinee.getType());
         emitExpr(context, composer, match.scrutinee);
         storePipelineValue(context, composer, scrutinee, match.scrutinee.getType());
+        final var plan = buildMatchLabelPlan(match);
+        if (plan != null && useBootstrappedMatch(context, plan)) {
+            emitTypeSwitchMatch(context, composer, match, scrutinee, plan);
+        } else {
+            emitMatchChain(context, composer, match, scrutinee);
+        }
+        endScope(context);
+        context.lastEmittedType = match.getType();
+    }
+
+    private static void emitMatchChain(CompilationContext context,
+                                       final CodeBuilder composer,
+                                       final Expr.Match match,
+                                       final Bind scrutinee) {
         final var done = composer.newLabel();
         final var noMatch = composer.newLabel();
         final var scrutineeDescriptor = TypeDescriptor.toJavaClassDesc(match.scrutinee.getType())
@@ -627,6 +645,11 @@ final class ExpressionFlowEmitter {
         }
 
         composer.labelBinding(noMatch);
+        emitNoMatchThrow(composer);
+        composer.labelBinding(done);
+    }
+
+    private static void emitNoMatchThrow(final CodeBuilder composer) {
         final var exception = ClassDesc.of("java.lang.IllegalStateException");
         composer.new_(exception);
         composer.dup();
@@ -634,15 +657,217 @@ final class ExpressionFlowEmitter {
         composer.invokespecial(exception, "<init>",
                 MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String));
         composer.athrow();
-        composer.labelBinding(done);
-        endScope(context);
-        context.lastEmittedType = match.getType();
     }
 
     private static Bind emitMatchTemporary(final CompilationContext context,
                                            final String name,
                                            final TypeDescriptor type) {
         return declareLoopLocal(context, nextLoopTemporary(context, "match$" + name), type);
+    }
+
+    /// One ordered bootstrap label entry. A top-level OR alternative is flattened into its own
+    /// entry so it can be selected independently.
+    private record MatchSite(int armIndex, Expr.MatchPattern pattern, ClassDesc label) {}
+
+    private record MatchLabelPlan(List<MatchSite> sites) {
+        MatchLabelPlan {
+            sites = List.copyOf(sites);
+        }
+    }
+
+    private static final int MIN_DISTINCT_MATCH_LABELS = 4;
+    private static final int MIN_TOTAL_MATCH_LABELS = 6;
+
+    private static final ClassDesc SWITCH_BOOTSTRAPS =
+            ClassDesc.of("java.lang.runtime.SwitchBootstraps");
+    private static final DirectMethodHandleDesc TYPE_SWITCH_BOOTSTRAP = MethodHandleDesc.ofMethod(
+            DirectMethodHandleDesc.Kind.STATIC, SWITCH_BOOTSTRAPS, "typeSwitch",
+            MethodTypeDesc.of(ConstantDescs.CD_CallSite, ConstantDescs.CD_MethodHandles_Lookup,
+                    ConstantDescs.CD_String, ConstantDescs.CD_MethodType,
+                    ConstantDescs.CD_Object.arrayType()));
+
+    /// Returns `null` when any top-level alternative or label cannot be represented by the
+    /// bootstrap, which leaves the match on the existing chain.
+    private static MatchLabelPlan buildMatchLabelPlan(final Expr.Match match) {
+        final var scrutineeLabel = matchLabelFor(match.scrutinee.getType());
+        if (scrutineeLabel.isEmpty()) return null;
+        final var sites = new ArrayList<MatchSite>();
+        for (var armIndex = 0; armIndex < match.arms.size(); armIndex++) {
+            final var alternatives = new ArrayList<Expr.MatchPattern>();
+            collectTopLevelAlternatives(match.arms.get(armIndex).pattern(), alternatives);
+            if (alternatives.isEmpty()) return null;
+            for (final var alternative : alternatives) {
+                if (alternative.literal() != null) return null;
+                final Optional<ClassDesc> label;
+                if (alternative.wildcard() || alternative.binding() != null) {
+                    label = scrutineeLabel;
+                } else {
+                    label = matchLabelFor(alternative.resolvedType());
+                }
+                if (label.isEmpty()) return null;
+                sites.add(new MatchSite(armIndex, alternative, label.get()));
+            }
+        }
+        return sites.isEmpty() ? null : new MatchLabelPlan(sites);
+    }
+
+    private static void collectTopLevelAlternatives(final Expr.MatchPattern pattern,
+                                                    final List<Expr.MatchPattern> output) {
+        if (!pattern.alternatives().isEmpty()) {
+            for (final var alternative : pattern.alternatives()) {
+                collectTopLevelAlternatives(alternative, output);
+            }
+            return;
+        }
+        output.add(pattern);
+    }
+
+    /// A conservative whitelist of descriptors whose runtime value is an ordinary, denotable
+    /// reference class. Newtypes, holder-backed existentials, arrays, function shapes, nullable
+    /// projections, and capture types fall back to the chain.
+    private static Optional<ClassDesc> matchLabelFor(final TypeDescriptor type) {
+        return switch (type) {
+            case NominalDescriptor nominal -> {
+                if (NewtypeRepresentations.isNewtype(nominal.name())
+                        || StoredExistentialSupport.isHolderType(nominal)) {
+                    yield Optional.empty();
+                }
+                yield Optional.of(ClassDesc.of(nominal.name()));
+            }
+            case GenericDescriptor generic -> {
+                if (NewtypeRepresentations.isNewtype(generic.baseType().name())
+                        || StoredExistentialSupport.requiresHolder(generic)
+                        || StoredExistentialSupport.isHolderType(generic.baseType())) {
+                    yield Optional.empty();
+                }
+                yield Optional.of(ClassDesc.of(generic.baseType().name()));
+            }
+            case TypeParameterDescriptor _, AnyDescriptor _ -> Optional.of(ConstantDescs.CD_Object);
+            case UnitDescriptor _ -> Optional.of(ClassDesc.of("zeron.lang.Unit"));
+            case StringDescriptor _ -> Optional.of(ConstantDescs.CD_String);
+            default -> Optional.empty();
+        };
+    }
+
+    private static boolean useBootstrappedMatch(final CompilationContext context,
+                                                final MatchLabelPlan plan) {
+        return switch (context.options.matchDispatchMode()) {
+            case CHAIN -> false;
+            case TYPE_SWITCH -> true;
+            case AUTO -> CompilationOptions.AUTO_TYPE_SWITCH_GATE_PASSED
+                    && meetsMatchLabelThreshold(plan);
+        };
+    }
+
+    private static boolean meetsMatchLabelThreshold(final MatchLabelPlan plan) {
+        final Set<ClassDesc> distinct = new HashSet<>();
+        for (final var site : plan.sites()) distinct.add(site.label());
+        return meetsMatchLabelThreshold(plan.sites().size(), distinct.size());
+    }
+
+    static boolean meetsMatchLabelThreshold(final int totalLabels, final int distinctLabels) {
+        if (distinctLabels <= 1) return false;
+        return distinctLabels >= MIN_DISTINCT_MATCH_LABELS
+                || (totalLabels >= MIN_TOTAL_MATCH_LABELS && distinctLabels >= 2);
+    }
+
+    private static void emitTypeSwitchMatch(final CompilationContext context,
+                                            final CodeBuilder composer,
+                                            final Expr.Match match,
+                                            final Bind scrutinee,
+                                            final MatchLabelPlan plan) {
+        final var sites = plan.sites();
+        final var siteCount = sites.size();
+        final var done = composer.newLabel();
+        final var noMatch = composer.newLabel();
+        final var loop = composer.newLabel();
+        final var appliedSource = matchAppliedSource(match);
+
+        final var restart = emitMatchTemporary(context, "restart", TypeDescriptor.ofInt());
+        composer.iconst_0();
+        storePipelineValue(context, composer, restart, TypeDescriptor.ofInt());
+
+        final var caseLabels = new Label[siteCount];
+        for (var index = 0; index < siteCount; index++) caseLabels[index] = composer.newLabel();
+        final var restartLabels = new Label[siteCount];
+        for (var index = 1; index < siteCount; index++) restartLabels[index] = composer.newLabel();
+        final var armLabels = new Label[match.arms.size()];
+        for (var index = 0; index < armLabels.length; index++) armLabels[index] = composer.newLabel();
+
+        final var selectorClass = TypeDescriptor.toJavaClassDesc(match.scrutinee.getType());
+        final var invocationType = MethodTypeDesc.of(
+                ConstantDescs.CD_int, selectorClass, ConstantDescs.CD_int);
+        final var bootstrapArguments = sites.stream()
+                .map(site -> (ConstantDesc) site.label())
+                .toArray(ConstantDesc[]::new);
+
+        composer.labelBinding(loop);
+        loadPipelineValue(context, composer, scrutinee, scrutinee.type());
+        loadPipelineValue(context, composer, restart, TypeDescriptor.ofInt());
+        composer.invokedynamic(DynamicCallSiteDesc.of(TYPE_SWITCH_BOOTSTRAP, "typeSwitch",
+                invocationType, bootstrapArguments));
+        final var cases = new ArrayList<SwitchCase>();
+        for (var index = 0; index < siteCount; index++) {
+            cases.add(SwitchCase.of(index, caseLabels[index]));
+        }
+        composer.tableswitch(noMatch, cases);
+
+        for (var armIndex = 0; armIndex < match.arms.size(); armIndex++) {
+            final var arm = match.arms.get(armIndex);
+            beginScope(context);
+            try {
+                declareMatchBindings(context, arm.pattern());
+                for (var index = 0; index < siteCount; index++) {
+                    final var site = sites.get(index);
+                    if (site.armIndex() != armIndex) continue;
+                    composer.labelBinding(caseLabels[index]);
+                    emitSelectedMatchPattern(context, composer, site.pattern(), scrutinee,
+                            restartTarget(loop, noMatch, restartLabels, index + 1, siteCount),
+                            appliedSource);
+                    composer.goto_(armLabels[armIndex]);
+                }
+                composer.labelBinding(armLabels[armIndex]);
+                if (arm.guard() != null) {
+                    emitExpr(context, composer, arm.guard());
+                    composer.ifeq(restartTarget(loop, noMatch, restartLabels,
+                            armEndIndex(sites, armIndex), siteCount));
+                }
+                emitExpr(context, composer, arm.expression());
+                emitConversion(context, composer, context.lastEmittedType, match.getType());
+                composer.goto_(done);
+            } finally {
+                endScope(context);
+            }
+        }
+
+        for (var index = 1; index < siteCount; index++) {
+            composer.labelBinding(restartLabels[index]);
+            composer.ldc(index);
+            storePipelineValue(context, composer, restart, TypeDescriptor.ofInt());
+            composer.goto_(loop);
+        }
+
+        composer.labelBinding(noMatch);
+        emitNoMatchThrow(composer);
+        composer.labelBinding(done);
+    }
+
+    private static int armEndIndex(final List<MatchSite> sites, final int armIndex) {
+        var index = 0;
+        while (index < sites.size() && sites.get(index).armIndex() <= armIndex) index++;
+        return index;
+    }
+
+    /// The restart at `siteCount` must jump straight to the no-match block; calling the bootstrap
+    /// with an out-of-range restart index throws `IndexOutOfBoundsException`.
+    private static Label restartTarget(final Label loop,
+                                       final Label noMatch,
+                                       final Label[] restartLabels,
+                                       final int index,
+                                       final int siteCount) {
+        if (index <= 0) return loop;
+        if (index >= siteCount) return noMatch;
+        return restartLabels[index];
     }
 
     private static void declareMatchBindings(final CompilationContext context, final Expr.MatchPattern pattern) {
@@ -748,6 +973,28 @@ final class ExpressionFlowEmitter {
         loadPipelineValue(context, composer, value, value.type());
         composer.instanceOf(targetClass);
         composer.ifeq(failure);
+        emitSelectedMatchPattern(context, composer, pattern, value, failure, appliedSource);
+    }
+
+    /// Emits the remainder of a class-testing pattern after its top-level erased-class test has
+    /// succeeded. The bootstrapped path passes a pattern whose class label the bootstrap already
+    /// selected; only the `instanceof` is omitted.
+    private static void emitSelectedMatchPattern(final CompilationContext context,
+                                                 final CodeBuilder composer,
+                                                 final Expr.MatchPattern pattern,
+                                                 final Bind value,
+                                                 final Label failure,
+                                                 final TypeDescriptor appliedSource) {
+        if (pattern.wildcard()) return;
+        if (pattern.binding() != null) {
+            storeMatchBinding(context, composer, pattern.binding(), pattern.resolvedType(), value);
+            return;
+        }
+        if (pattern.literal() != null) {
+            throw new IllegalStateException("A literal pattern is not eligible for selected emission.");
+        }
+        final var matchType = pattern.resolvedType();
+        final var targetClass = TypeDescriptor.toJavaClassDesc(matchType);
         if (!pattern.sumCase() && shouldEmitAppliedDescriptor(appliedSource, matchType)) {
             emitExactDescriptorEquality(context, composer, matchType, failure,
                     () -> RuntimeTypeDescriptorEmitter.emit(context, composer, appliedSource));

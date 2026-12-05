@@ -58,7 +58,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0033](./ZEP-0033.md) | Soft `get` and `set` Accessor Keywords | Implemented | Shipped | 0.4.0 |
 | [ZEP-0034](./ZEP-0034.md) | Namespace-Scoped Wildcard Imports | Implemented | Shipped | 0.4.0 |
 | [ZEP-0035](./ZEP-0035.md) | Standard Library Source in Release Bundle | Implemented | Shipped | 0.4.0 |
-| [ZEP-0036](./ZEP-0036.md) | Operator Overloading Through Algebraic Contracts | Implemented | Shipped | 0.5.0 |
+| [ZEP-0036](./ZEP-0036.md) | Operator Overloading Through Algebraic Contracts | Superseded | Shipped | 0.5.0 |
 | [ZEP-0037](./ZEP-0037.md) | Null Tests with the `is` Operator | Implemented | Shipped | 0.5.0 |
 | [ZEP-0038](./ZEP-0038.md) | CLI Version Command | Implemented | Shipped | 0.5.0 |
 | [ZEP-0039](./ZEP-0039.md) | Digit Separators in Numeric Literals | Implemented | Shipped | 0.5.0 |
@@ -238,6 +238,11 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
 | [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Draft | Unscheduled | - |
 | [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
+| [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Draft | Unscheduled | - |
+| [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Draft | Unscheduled | - |
+| [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Draft | Unscheduled | - |
+| [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Draft | Unscheduled | - |
+| [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Draft | Unscheduled | - |
 
 ## Release history
 

@@ -1,5 +1,6 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.compile.CompilationOptions;
 import org.junit.Test;
 
 import java.net.URLClassLoader;
@@ -174,6 +175,50 @@ public final class ProjectManifestTest {
     }
 
     @Test
+    public void parsesAndRejectsMatchDispatchBuildPolicy() throws Exception {
+        final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-match-option-")
+                .toAbsolutePath().normalize();
+        final var manifest = projectRoot.resolve("zeron.toml");
+        try {
+            Files.createDirectories(projectRoot.resolve("src"));
+            Files.writeString(manifest, """
+                    [project]
+                    entry = "src/Main.zn"
+                    source-roots = ["src"]
+
+                    [build]
+                    match-dispatch = "type-switch"
+                    """);
+            assertEquals(CompilationOptions.MatchDispatchMode.TYPE_SWITCH,
+                    ProjectManifest.load(manifest).compilationOptions().matchDispatchMode());
+
+            Files.writeString(manifest, """
+                    [project]
+                    entry = "src/Main.zn"
+                    source-roots = ["src"]
+
+                    [build]
+                    match-dispatch = "chain"
+                    """);
+            assertEquals(CompilationOptions.MatchDispatchMode.CHAIN,
+                    ProjectManifest.load(manifest).compilationOptions().matchDispatchMode());
+
+            Files.writeString(manifest, """
+                    [project]
+                    entry = "src/Main.zn"
+                    source-roots = ["src"]
+
+                    [build]
+                    match-dispatch = "invalid"
+                    """);
+            assertTrue(assertThrows(IllegalArgumentException.class,
+                    () -> ProjectManifest.load(manifest)).getMessage().contains("match-dispatch"));
+        } finally {
+            deleteTree(projectRoot);
+        }
+    }
+
+    @Test
     public void resolvesNamedTargetsThroughBuildPolicyAndDefaults() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-targets-")
                 .toAbsolutePath().normalize();
@@ -202,6 +247,8 @@ public final class ProjectManifestTest {
             final var project = ProjectManifest.load(manifest);
             assertEquals(java.util.Optional.of("app"), project.defaultTargetName());
             assertTrue(project.denyWarnings());
+            assertEquals(CompilationOptions.MatchDispatchMode.AUTO,
+                    project.compilationOptions().matchDispatchMode());
             assertEquals(projectRoot.resolve("src/App.zn"), project.entry());
             assertEquals(projectRoot.resolve("dist/app"), project.selectTarget(java.util.Optional.empty()).outputDirectory());
             assertTrue(project.selectTarget(java.util.Optional.empty()).denyWarnings());

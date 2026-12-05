@@ -198,7 +198,11 @@ final class CliMetadata {
             new ManifestTable("build", "Typed compiler policy shared by all targets.", List.of(
                     new ManifestKey("build", "deny-warnings", "boolean", "false", "optional",
                             "Treat reported warnings as a failed build after the stage completes.",
-                            "A target may override this setting; command-line options override both."))),
+                            "A target may override this setting; command-line options override both."),
+                    new ManifestKey("build", "match-dispatch", "string", "auto", "optional",
+                            "Select the match-dispatch lowering: auto, chain, or type-switch.",
+                            "auto keeps the existing chain until the ZEP-0183 measurement gate passes; "
+                                    + "type-switch forces the bootstrapped path for validation."))),
             new ManifestTable("targets.<name>", "Named application or test targets.", List.of(
                     new ManifestKey("targets.<name>", "kind", "string", "application", "optional",
                             "Target kind: application or test.",

@@ -1,5 +1,6 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.compile.CompilationOptions;
 import org.tomlj.Toml;
 import org.tomlj.TomlArray;
 import org.tomlj.TomlParseResult;
@@ -24,6 +25,7 @@ record ProjectManifest(List<Path> sourceRoots,
                        List<Path> javaClassPathRoots,
                        List<Path> javaSourceRoots,
                        boolean denyWarnings,
+                       CompilationOptions compilationOptions,
                        Optional<String> defaultTargetName,
                        Map<String, ProjectTarget> targets,
                        Optional<ProjectTarget> implicitTarget) {
@@ -34,7 +36,7 @@ record ProjectManifest(List<Path> sourceRoots,
     private static final Set<String> PLATFORM_KEYS = Set.of("stdlib");
     private static final Set<String> DEPENDENCY_KEYS =
             Set.of("zeron-libraries", "java-classpath", "java-sources");
-    private static final Set<String> BUILD_KEYS = Set.of("deny-warnings");
+    private static final Set<String> BUILD_KEYS = Set.of("deny-warnings", "match-dispatch");
     private static final Set<String> TARGET_KEYS = Set.of("entry", "output", "deny-warnings", "kind",
             "compile-failure-roots");
     enum TargetKind { APPLICATION, TEST }
@@ -117,6 +119,10 @@ record ProjectManifest(List<Path> sourceRoots,
         if (build != null) requireKeys(build, BUILD_KEYS, "[build]");
         final var denyWarnings = build != null
                 && optionalBoolean(build, "deny-warnings", false, "[build]");
+        final var compilationOptions = build != null
+                ? new CompilationOptions(CompilationOptions.MatchDispatchMode.parse(
+                        optionalString(build, "match-dispatch", "auto", "[build]")))
+                : CompilationOptions.DEFAULT;
 
         final var platform = optionalTable(document, "platform");
         if (platform != null) requireKeys(platform, PLATFORM_KEYS, "[platform]");
@@ -243,7 +249,7 @@ record ProjectManifest(List<Path> sourceRoots,
                 .orElse(null);
         return new ProjectManifest(sourceRoots, testRoots, selectedEntry, outputDirectory,
                 standardLibraryMode, libraryRoots, javaClassPathRoots, javaSourceRoots,
-                denyWarnings, defaultTargetName, targets, implicitTarget);
+                denyWarnings, compilationOptions, defaultTargetName, targets, implicitTarget);
     }
 
     ProjectTarget selectTarget(final Optional<String> requestedName) {

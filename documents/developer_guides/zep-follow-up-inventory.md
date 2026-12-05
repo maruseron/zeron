@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-11-13 |
-| Updated | 2026-11-26 |
+| Updated | 2026-12-04 |
 | Scope | Remaining follow-up work found in implemented or shipped ZEPs |
 | Purpose | Inventory remaining follow-up work and identify which items are covered by an existing proposal |
 
@@ -20,7 +20,7 @@ These are confirmed gaps, but they should extend an existing proposal rather tha
 
 | Follow-up | Source ZEPs | Existing proposal |
 | --- | --- | --- |
-| Numeric literals, newtypes, widening, heterogeneous operators | 0036, 0043, 0071 | ZEP-0041, 0042, 0044, 0045, 0046, 0070, 0074, 0075 |
+| Numeric literals, newtypes, widening, heterogeneous operators | 0036, 0043, 0071 | ZEP-0041, 0042, 0044, 0045, 0046, 0070, 0074, 0075, 0217, 0218, 0219, 0220 |
 | Remaining Java interop (inherited members, external contracts/interfaces, external enums, JPMS, extensible bindings, conformance) | 0047-0050, 0148 | ZEP-0149 (Draft; unscheduled inventory) |
 | Java SAM conversion | 0047-0050 | ZEP-0148 (Implemented; shipped in `0.8.0`) |
 | Standard-library testing/logging/TOML/XML | 0011, 0065 | ZEP-0063 and ZEP-0064 shipped in `0.8.0`; ZEP-0066 and ZEP-0067 shipped in `0.9.0` |

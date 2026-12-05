@@ -66,10 +66,11 @@ the named synthetic class and `LambdaMetafactory` remain the fallbacks throughou
 Part 6 is accepted and is an emission-only match-dispatch change. It follows part 1's quality
 baseline and measurement harness and coordinates with part 5 because hidden anonymous classes cannot
 be bootstrap labels. It does not depend on parts 3–4 and does not extend the shared bootstrap runtime.
-The general restart form lands first; the direct form follows. Default enablement is gated on measured
-host size, aggregate corpus non-regression, and hidden-class/linkage cost, with a compiler target
-profile that keeps the chain for ahead-of-time and native targets. String roots, primitive roots, and
-nested decision trees remain separate future parts.
+The general restart form lands first; the direct form follows. The forced `type-switch` profile and
+the restart-form emitter are implemented; `auto` still resolves to the chain until the gate passes.
+Default enablement is gated on measured host size, aggregate corpus non-regression, and
+hidden-class/linkage cost, with a compiler target profile that keeps the chain for ahead-of-time and
+native targets. String roots, primitive roots, and nested decision trees remain separate future parts.
 
 Part 7 is an emission-only instance-dispatch change. It follows part 1's baseline and coordinates
 with part 3 because contract and interface dispatch must keep using the witness-interface path; it

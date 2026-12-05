@@ -656,6 +656,22 @@ generic entry points also emit throwing stubs (J.7).
 5. **Regression-test the direct path.** Assert that a concrete `Int` call to a witness method
    contains no `Integer.valueOf`, `checkcast Integer`, or `MethodHandle.invoke`.
 
+## Bootstrapped match dispatch (ZEP-0183)
+
+The general restart form is implemented behind `[build].match-dispatch = "type-switch"`. The
+`auto` default still resolves to the existing chain until the measurement gate passes. A forced
+eligible match emits one `SwitchBootstraps.typeSwitch` call site per match, one `tableswitch`, and
+restart blocks for nested, applied-identity, and guard failures; the top-level `instanceof` chain
+and the explicit null check are removed. The chain remains the fallback for literal and primitive
+roots, arrays, function shapes, newtypes, holder-backed existentials, nullable or captured roots,
+and any label that is not an ordinary denotable class.
+
+The dedicated `MatchTypeSwitchCompilationTest` covers behavior, duplicate labels, OR-pattern arms,
+nested refutation, applied descriptor mismatches, null and no-match behavior, and emitted shape. The
+runtime hidden-class, linkage, startup, and throughput numbers remain advisory and must be recorded
+here before `auto` is flipped. The static gate is per-fixture host-size non-regression for eligible
+matches plus no aggregate corpus regression.
+
 ## Prioritized backlog
 
 | Priority | Item | Expected effect | Effort / risk |

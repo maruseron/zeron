@@ -3,7 +3,9 @@ package com.maruseron.zeron;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -164,7 +166,8 @@ public class Zeron {
         try {
             if (command.entry() != null) {
                 runProject(command.sourceRoots(), command.entry(), command.libraries(),
-                        command.javaClassPathRoots(), command.standardLibraryMode(), outputDirectory);
+                        command.javaClassPathRoots(), command.standardLibraryMode(), outputDirectory,
+                        CompilationOptions.DEFAULT);
             } else {
                 runFiles(command.sourceFiles(), command.libraries(), command.javaClassPathRoots(),
                         command.standardLibraryMode(), outputDirectory);
@@ -219,7 +222,8 @@ public class Zeron {
         }
         final var compilation = runProject(project.sourceRoots(), target.entry(),
                 project.libraryRoots(), project.javaClassPathRoots(),
-                project.standardLibraryMode(), target.outputDirectory());
+                project.standardLibraryMode(), target.outputDirectory(),
+                project.compilationOptions());
         if (compilation == null || exitCode() != 0) return exitCode();
         if (!command.launch()) return exitCode();
         return runGeneratedClass(compilation.mainClass(), target.outputDirectory(),
@@ -265,7 +269,8 @@ public class Zeron {
         try {
             final var preparation = runTestProject(project.sourceRoots(), project.testRoots(),
                     project.libraryRoots(), project.javaClassPathRoots(),
-                    project.standardLibraryMode(), target, filter, command.failFast());
+                    project.standardLibraryMode(), project.compilationOptions(), target, filter,
+                    command.failFast());
             if (preparation == null || exitCode() != 0) return exitCode();
             final var phaseStart = System.nanoTime();
             final var properties = records == null
@@ -387,6 +392,7 @@ public class Zeron {
                                                      final List<Path> libraryRoots,
                                                      final List<Path> javaClassPathRoots,
                                                      final StandardLibraryMode standardLibraryMode,
+                                                     final CompilationOptions options,
                                                      final ProjectManifest.ProjectTarget target,
                                                      final String filter,
                                                      final boolean failFast) throws IOException {
@@ -408,7 +414,7 @@ public class Zeron {
         units.addFirst(runner.compilationUnit());
         final var programName = "zeron.generated.test.TestRunner";
         runUnits(units, programName, "zeron.generated.test", setup.libraries(),
-                setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory);
+                setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory, options);
         if (exitCode() != 0) return null;
         final var compileFailureTests = tests.stream()
                 .filter(TestRunner.DiscoveredTest::isCompileFailure).toList();
@@ -667,7 +673,8 @@ public class Zeron {
                 ? sourceClassName(Paths.get(paths.getFirst()))
                 : packageName + "." + sourceClassName(Paths.get(paths.getFirst()));
         runUnits(units, programName, packageName, setup.libraries(),
-            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory);
+            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory,
+            CompilationOptions.DEFAULT);
     }
 
     private static ProjectCompilation runProject(final List<Path> roots,
@@ -675,7 +682,8 @@ public class Zeron {
                                    final List<Path> libraryRoots,
                                    final List<Path> javaClassPathRoots,
                                    final StandardLibraryMode standardLibraryMode,
-                                   final Path outputDirectory) throws IOException {
+                                   final Path outputDirectory,
+                                   final CompilationOptions options) throws IOException {
         final var setup = resolveStandardLibrary(standardLibraryMode, libraryRoots);
         validateJavaClassPathRoots(javaClassPathRoots);
         final var absoluteRoots = roots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
@@ -742,7 +750,7 @@ public class Zeron {
                 ? sourceClassName(absoluteEntry)
                 : entryUnit.packageName() + "." + sourceClassName(absoluteEntry);
         runUnits(units, programName, entryUnit.packageName(), setup.libraries(),
-            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory);
+            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory, options);
         return new ProjectCompilation(programName, setup.libraryRoots());
     }
 
@@ -770,10 +778,12 @@ public class Zeron {
                      final List<ZeronLibraryIndex> libraries,
                                  final boolean bundleStandardLibrarySources,
                                  final List<Path> javaClassPathRoots,
-                                 final Path outputDirectory) throws IOException {
+                                 final Path outputDirectory,
+                                 final CompilationOptions options) throws IOException {
         final var compiler = CompilationService.forCompilationUnits(
                         units, outputClassName, packageName, libraries,
-                        bundleStandardLibrarySources, javaClassPathRoots, outputDirectory);
+                        bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard(),
+                        outputDirectory, options);
         final var resolution = compiler.resolveWithDiagnostics();
         resolution.errors().forEach(Zeron::reportResolutionDiagnostic);
         if (!resolution.errors().isEmpty()) return;

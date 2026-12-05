@@ -410,10 +410,13 @@ test fails. Only the erased-class top-level test moves into the JDK-generated de
 pattern conditions, property reads, applied descriptor checks, extraction, bindings, and arm bodies
 stay in the host method.
 
-The current linear chain remains the implementation and the fallback until the measured bytecode
-quality gate passes. Small matches, literal and primitive roots, matches over one erased class,
-non-denotable labels, and unsupported carrier representations keep the chain. String roots,
-primitive roots, and nested decision trees are deferred to separate work.
+The current linear chain remains the default and the fallback until the measured bytecode quality
+gate passes. `[build].match-dispatch` selects `auto`, `chain`, or `type-switch`; `type-switch`
+implements the general restart form for validation and A/B measurement, while `auto` still resolves
+to the chain. Small matches, literal and primitive roots, matches over one erased class,
+non-denotable labels, arrays, function shapes, newtypes, holder-backed existentials, and nullable or
+captured roots keep the chain. String roots, primitive roots, and nested decision trees are deferred
+to separate work.
 
 ## Libraries and compatibility
 

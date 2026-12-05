@@ -111,8 +111,9 @@ readiness, dependencies, and the stabilization goal.
   gate: per-fixture host-size non-regression, no aggregate corpus regression, and recorded
   hidden-class and linkage cost within the chosen threshold. The initial threshold is conservative
   (four distinct labels or six total labels), the direct form follows the restart form, and
-  ahead-of-time or native targets use the chain through the compiler target profile. If the gate
-  fails, the feature remains opt-in or the part stays not Ready.
+  ahead-of-time or native targets use the chain through the compiler target profile. The restart-form
+  emitter and the `[build].match-dispatch` policy are implemented; `auto` still resolves to the chain
+  until the gate passes. If the gate fails, the feature remains opt-in or the part stays not Ready.
 - Do not nominate numeric surface, model metadata, or push producers for this release.
 
 ## Release engineering

@@ -33,7 +33,8 @@ public final class CompilationService {
         context = new CompilationContext(
                 StandardLibrary.withBundledUnits(List.of(new CompilationUnit(null, packageName, declarations))),
                 mainClassName, List.of(), DEFAULT_OUTPUT_DIRECTORY,
-                true, false, List.of(), FunctionBindingRegistry.standard());
+                true, false, List.of(), FunctionBindingRegistry.standard(),
+                CompilationOptions.DEFAULT);
     }
 
     public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
@@ -98,6 +99,20 @@ public final class CompilationService {
                                                            final List<Path> javaClassPathRoots,
                                                            final FunctionBindingRegistry functionBindings,
                                                            final Path outputDirectory) {
+        return forCompilationUnits(units, mainClassName, packageName, libraries,
+                bundleStandardLibrarySources, javaClassPathRoots, functionBindings, outputDirectory,
+                CompilationOptions.DEFAULT);
+    }
+
+    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
+                                                           final String mainClassName,
+                                                           final String packageName,
+                                                           final List<ZeronLibraryIndex> libraries,
+                                                           final boolean bundleStandardLibrarySources,
+                                                           final List<Path> javaClassPathRoots,
+                                                           final FunctionBindingRegistry functionBindings,
+                                                           final Path outputDirectory,
+                                                           final CompilationOptions options) {
         final var combinedUnits = new ArrayList<>(units);
         for (int i = 0; i < libraries.size(); i++) {
             combinedUnits.addAll(libraries.get(i).toCompilationUnits("library-index-" + i));
@@ -107,13 +122,13 @@ public final class CompilationService {
                 : List.copyOf(combinedUnits);
         return new CompilationService(new CompilationContext(compilationUnits, mainClassName,
                 libraries, outputDirectory, false, false, javaClassPathRoots,
-                FunctionBindingRegistry.standard().withBindings(functionBindings)));
+                FunctionBindingRegistry.standard().withBindings(functionBindings), options));
     }
 
     public static CompilationService forStandardLibrary(final Path outputDirectory) {
         return new CompilationService(new CompilationContext(StandardLibrary.bundledUnits(),
                 "zeron.$StandardLibrary", List.of(), outputDirectory, true, true, List.of(),
-                FunctionBindingRegistry.standard()));
+                FunctionBindingRegistry.standard(), CompilationOptions.DEFAULT));
     }
 
     private CompilationService(final CompilationContext context) {

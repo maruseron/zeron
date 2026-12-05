@@ -100,7 +100,7 @@ final class JLineReplTerminal implements ReplTerminal {
                     if (provider == null) return;
                     final var cursor = Math.min(parsedLine.cursor(), parsedLine.line().length());
                     for (final var candidate : provider.apply(parsedLine.line().substring(0, cursor))) {
-                        candidates.add(new Candidate(candidate));
+                        candidates.add(completionCandidate(parsedLine, candidate));
                     }
                 })
                 .build();
@@ -108,6 +108,16 @@ final class JLineReplTerminal implements ReplTerminal {
             final var handler = interruptHandler;
             if (handler != null) handler.run();
         });
+    }
+
+    static Candidate completionCandidate(final org.jline.reader.ParsedLine parsedLine,
+                                         final String completion) {
+        final var word = parsedLine.word();
+        final var wordCursor = Math.min(parsedLine.wordCursor(), word.length());
+        final var memberStart = word.substring(0, wordCursor).lastIndexOf('.');
+        if (memberStart < 0) return new Candidate(completion);
+        final var replacement = word.substring(0, memberStart + 1) + completion;
+        return new Candidate(replacement, completion, null, null, null, null, true);
     }
 
     @Override

@@ -10,8 +10,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class ReplTest {
@@ -104,7 +106,7 @@ public final class ReplTest {
         final var transcript = output.toString(StandardCharsets.UTF_8);
         assertTrue(transcript, transcript.contains("Unknown symbol: 'missing'"));
         assertTrue(transcript, transcript.contains("42"));
-        assertTrue(transcript, transcript.contains("Use :quit to exit"));
+        assertTrue(transcript, transcript.contains(":quit                           Exit the REPL"));
     }
 
     @Test
@@ -126,6 +128,11 @@ public final class ReplTest {
             final var exitCode = Zeron.runCli();
             assertEquals(output.toString(StandardCharsets.UTF_8) + error.toString(StandardCharsets.UTF_8),
                     0, exitCode);
+            if (!Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of())
+                    .bundleStandardLibrarySources()) {
+                assertFalse("REPL output should not contain recompiled standard-library classes",
+                        Files.exists(Path.of("dist", "zeron", "collections", "ArrayList.class")));
+            }
         } finally {
             System.setIn(originalIn);
             System.setOut(originalOut);
@@ -183,7 +190,15 @@ public final class ReplTest {
         assertTrue(transcript, transcript.contains("4"));
         assertTrue(transcript, transcript.contains("Warnings mode: all"));
         assertTrue(transcript, transcript.contains("never used"));
+        assertTrue(transcript, !transcript.contains("generated-scaffolding warning(s) suppressed"));
         assertTrue(transcript, transcript.contains("REPL diagnostics: 0 error(s)"));
+    }
+
+    @Test
+    public void helpPrintsEachCommandOnItsOwnLine() throws Exception {
+        final var transcript = run(":help\n:quit\n");
+        assertTrue(transcript, transcript.contains("Commands:\n  :type/:t"));
+        assertTrue(transcript, transcript.contains("\n  :quit"));
     }
 
     @Test
@@ -386,6 +401,15 @@ public final class ReplTest {
                 + "type Box = (x: Int, y: Int, z: Int); box\n:quit\n");
         assertTrue(transcript, transcript.contains("type generation change"));
         assertTrue(transcript, transcript.contains("Unknown symbol: 'box'"));
+    }
+
+    @Test
+    public void addingATypeDoesNotInvalidateUnrelatedScratchValues() throws Exception {
+        final var transcript = run("1 + 2\nclass A { public b(): Unit = println(\"hello\"); }\n"
+                + "$1\n:quit\n");
+        assertTrue(transcript, transcript.contains("$1: Int = 3"));
+        assertTrue(transcript, transcript.contains("$2: Int = 3"));
+        assertTrue(transcript, !transcript.contains("now stale after a type generation change"));
     }
 
     @Test

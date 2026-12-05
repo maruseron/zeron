@@ -47,6 +47,7 @@ final class ReplAgentClient implements AutoCloseable {
     record Evaluation(ReplValueTree value) {}
 
     private final Path outputDirectory;
+    private final List<Path> runtimeLibraryRoots;
     private final ScheduledExecutorService interruptScheduler =
             Executors.newSingleThreadScheduledExecutor(runnable -> {
                 final var thread = new Thread(runnable, "zeron-repl-interrupt");
@@ -61,12 +62,20 @@ final class ReplAgentClient implements AutoCloseable {
     private volatile boolean interrupted;
     private ScheduledFuture<?> destroyTask;
 
-    private ReplAgentClient(final Path outputDirectory) {
+    private ReplAgentClient(final Path outputDirectory, final List<Path> runtimeLibraryRoots) {
         this.outputDirectory = outputDirectory.toAbsolutePath().normalize();
+        this.runtimeLibraryRoots = runtimeLibraryRoots.stream()
+                .map(path -> path.toAbsolutePath().normalize())
+                .toList();
     }
 
     static ReplAgentClient start(final Path outputDirectory) throws IOException {
-        final var client = new ReplAgentClient(outputDirectory);
+        return start(outputDirectory, List.of());
+    }
+
+    static ReplAgentClient start(final Path outputDirectory,
+                                 final List<Path> runtimeLibraryRoots) throws IOException {
+        final var client = new ReplAgentClient(outputDirectory, runtimeLibraryRoots);
         try {
             client.startProcess();
             return client;
@@ -99,6 +108,7 @@ final class ReplAgentClient implements AutoCloseable {
         if (configured != null && !configured.isBlank()) {
             entries.addAll(List.of(configured.split(java.util.regex.Pattern.quote(File.pathSeparator))));
         }
+        runtimeLibraryRoots.stream().map(Path::toString).forEach(entries::add);
         return String.join(File.pathSeparator, entries);
     }
 

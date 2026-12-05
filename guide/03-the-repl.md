@@ -61,6 +61,11 @@ semicolons and evaluated in source order, so declarations and expressions can sh
 is still the Zeron compiler and runtime, not a separate scripting language, so ordinary typing,
 visibility, imports, and language limitations apply.
 
+Each session uses the installed compiled standard library and its API index when available, rather
+than recompiling standard-library sources with every submission. The execution agent receives that
+library on its classpath; the JVM loads classes as submitted code needs them. Source checkouts and
+installations without a compatible compiled library retain the bundled-source fallback.
+
 Submitted code runs in a separate local JVM that inherits the prompt's working directory,
 environment, and classpath. The prompt itself never loads generated classes or holds submitted
 values. Pressing Ctrl-C during evaluation interrupts the submission; if it does not stop within a
@@ -76,8 +81,10 @@ history. Inspect the session with `:type`/`:t <expression>`, `:info`/`:i <name>`
 <type>`, and `:list`; remove an active snippet, name, or scratch result with `:drop
 <snippet|group|name|$n>`. Mutually recursive declarations share a compilation group shown by
 `:list`; dropping that group removes all its member snippets. Tab completion offers command names,
-visible names, scratch references, and
-members after `.` from a session value's static type, including bundled standard-library types. By default it shows warnings from your own submissions and hides warnings produced by the
+visible names, scratch references, and members after `.` from a session value or expression's
+static type, including inherited methods from bundled standard-library contracts. Completing a
+member replaces only the member name and preserves its receiver. By default it
+shows warnings from your own submissions and hides warnings produced by the
 generated wrapper and by library units.
 `:warnings` prints the current mode, and `:warnings user`, `all`, `summary`, or `off` selects what
 is displayed. The mode changes presentation only, not what the compiler checks. When input is not a

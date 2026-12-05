@@ -51,8 +51,8 @@
   submitted code in a local JVM subprocess. A magic/version handshake, length-prefixed typed frames,
   and a dedicated pipe keep the front end from loading generated classes or holding submitted
   values; user output and error arrive as ordered stream frames. The agent owns one generation
-  class loader and its live value map, creates a new generation after a type, class, contract, or
-  effect declaration, and marks affected values stale. Ctrl-C requests interruption and terminates
+  class loader and its live value map, creates a new generation when an existing runtime type is
+  replaced, and marks live values stale. Ctrl-C requests interruption and terminates
   the agent after a one-second grace period; crashes discard live values and are recovered without
   replaying submissions. `:reset` restarts the agent, clears session declarations and values, and
   retains warning mode and command history. Expression results arrive as bounded value trees with
@@ -69,8 +69,17 @@
   stale. Mutually recursive declarations share a strongly connected compilation group, while
   independent declarations remain separate. Scratch dependencies participate in drop invalidation,
   and references are rejected in nested function, lambda, and member bodies. JLine completion now
-  covers command names, visible session names, scratch references, keywords, and members of
-  session-declared and bundled standard-library types.
+  covers command names, visible session names, scratch references, keywords, and direct or
+  inherited members of session-declared and bundled standard-library types, including members on
+  call-expression receivers; insertion preserves the receiver and replaces only the member name.
+  Default warning presentation hides generated and library warnings
+  without printing suppression-count notices. Adding a new type no longer invalidates unrelated
+  live values; replacing an existing declaration that changes runtime types still starts a fresh
+  generation. `:help` presents commands on separate lines.
+- The REPL now resolves the installed standard-library API index once per session and compiles
+  submissions against it instead of bundling standard-library sources repeatedly. The execution
+  agent adds the compiled library to its classpath; missing or incompatible installations continue
+  to use the bundled-source fallback.
 - Implemented ZEP-0193's suggestion model. Diagnostics can carry structured repair suggestions with
   a title, rationale, one or more edits, and a `determined` or `candidate` applicability; help notes
   are prose-only again, and preferred state is derived as exactly one determined suggestion.

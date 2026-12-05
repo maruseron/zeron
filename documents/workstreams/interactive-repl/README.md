@@ -21,17 +21,20 @@ source-program semantics or turn the REPL into a separate scripting language.
 | 3 | [ZEP-0194](../../zeps/ZEP-0194.md) | Subprocess execution agent with versioned protocol, generation replacement, stale values, bounded value trees, interruption, and reset | 2 | Ready | — |
 | 4 | [ZEP-0194](../../zeps/ZEP-0194.md) | Type, info, and kind queries, context-aware completion, `:list`/`:drop`, SCC compilation groups, scratch references, and typed output | 1–3 | Ready | — |
 | 5 | [ZEP-0194](../../zeps/ZEP-0194.md) | REPL guide updates, `--script` execution, exact transcript validation, and labeled deferred limitations | 1–4 | Accepted | — |
+| 6 | [ZEP-0194](../../zeps/ZEP-0194.md) | Reuse the installed compiled standard-library index for submissions and link its runtime artifact in the execution agent | 2–3 | Ready | — |
 
 ## Sequencing
 
-All five parts share one design record, [ZEP-0194](../../zeps/ZEP-0194.md), accepted on
+All six parts share one design record, [ZEP-0194](../../zeps/ZEP-0194.md), accepted on
 2026-12-02 and finalized on 2026-12-03. Part 1 fixes diagnostics, warning control, parser-backed
 completeness, and suggestion rendering first. Part 2 adds the synthetic session unit, snippet model,
 forward-reference activation rules, and redefinition. Part 3 adds the mandatory subprocess execution
 agent with the versioned protocol, generation replacement, and bounded rendering: production
 execution must be isolated so Ctrl-C can stop runaway code without terminating the prompt. Part 4
 adds introspection, completion, and session commands on top of the agent's types. Part 5 documents
-the result, defines `--script`, and pins the behavior with exact transcript tests.
+the result, defines `--script`, and pins the behavior with exact transcript tests. Part 6 reuses the
+installed compiled standard-library index and runtime artifact instead of recompiling bundled
+sources for each submission.
 
 Part 1 is `Ready`: it landed on 2026-12-04 with parser-backed completeness and unit boundaries,
 user/generated/library diagnostic provenance, `:warnings` presentation modes, suggestion rendering,
@@ -52,7 +55,9 @@ with the `it` alias; dependency-aware scratch invalidation; typed result output;
 completion for commands, session names, scratch references, and members of session-declared and
 bundled standard-library types. The final slice assigns strongly connected declarations to atomic
 compilation groups and rejects scratch references in nested function, lambda, and member bodies.
-Part 5 remains `Accepted`. Every
+Part 5 remains `Accepted`. Part 6 is `Ready`: it resolves the installed standard-library index once
+per session and adds its runtime artifact to the execution-agent classpath, while retaining the
+bundled-source fallback for source checkouts and installations without a compatible artifact. Every
 part is a candidate in the active release plan but none is selected scope. The workstream was dropped from the 0.10.0 plan on 2026-12-02 as too large for that slate,
 and the plan records the drop. A later release plan can nominate the parts again. Each part must
 preserve ordinary Zeron source semantics and leave the REPL usable if a submission fails.

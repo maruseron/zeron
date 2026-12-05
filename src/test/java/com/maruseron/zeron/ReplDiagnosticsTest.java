@@ -46,7 +46,7 @@ public final class ReplDiagnosticsTest {
         final var transcript = output.toString(StandardCharsets.UTF_8);
         assertTrue(transcript, transcript.contains("user warning"));
         assertFalse(transcript, transcript.contains("generated warning"));
-        assertTrue(transcript, transcript.contains("1 generated-scaffolding warning(s) suppressed"));
+        assertFalse(transcript, transcript.contains("suppressed"));
         assertTrue(transcript, transcript.indexOf("user warning") == transcript.lastIndexOf("user warning"));
     }
 

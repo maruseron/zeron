@@ -17,8 +17,6 @@ final class ReplDiagnostics {
     static void print(final List<ReplSubmission.MappedDiagnostic> diagnostics, final Mode mode,
                       final boolean colorize) {
         final var seen = new HashSet<String>();
-        var suppressedGenerated = 0;
-        var suppressedLibrary = 0;
         var errorCount = 0;
         var warningCount = 0;
         for (final var mapped : diagnostics) {
@@ -38,15 +36,11 @@ final class ReplDiagnostics {
                 case GENERATED -> {
                     if (mode == Mode.ALL) {
                         System.out.println(text);
-                    } else if (mode == Mode.USER) {
-                        suppressedGenerated++;
                     }
                 }
                 case LIBRARY -> {
                     if (mode == Mode.ALL) {
                         System.out.println(text);
-                    } else if (mode == Mode.USER) {
-                        suppressedLibrary++;
                     }
                 }
             }
@@ -55,16 +49,6 @@ final class ReplDiagnostics {
             System.out.println("REPL diagnostics: " + errorCount + " error(s), "
                     + warningCount + " warning(s).");
             return;
-        }
-        if (mode == Mode.USER) {
-            if (suppressedGenerated > 0) {
-                System.out.println(suppressedGenerated
-                        + " generated-scaffolding warning(s) suppressed; use :warnings all to see them.");
-            }
-            if (suppressedLibrary > 0) {
-                System.out.println(suppressedLibrary
-                        + " library warning(s) suppressed; use :warnings all to see them.");
-            }
         }
     }
 

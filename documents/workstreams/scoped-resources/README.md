@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md) |
 
 ## Mission
 
@@ -21,9 +21,10 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Shipped | `0.10.0` |
 | 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Ready | — |
 | 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Ready | — |
-| 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | Scoped follow-up for one-shot `Stream` and `Iterator` lifetimes | 8 | Draft | — |
-| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Origin-preserving generic admissibility: `admits scoped`, normalization, member results, and variance | 2, 3, 6 | Deferred | - |
+| 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10 | Draft | — |
+| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Origin- and affinity-preserving generic admissibility: `admits scoped` and `admits once`, normalization, member results, joins, and variance | 2, 3, 6, 10 | Deferred | - |
 | 9 | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6 | Draft | - |
+| 10 | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-bit flow, and the version-1 type-position boundary | 2–3 | Draft | - |
 
 ## Sequencing
 
@@ -45,16 +46,27 @@ signatures, plus a complete negative matrix and the allowed generic-function for
 annotation values cannot express a scoped type syntactically, so they need no separate check. It does
 not block part 5.
 
-Part 8 is the future type-level design: `admits scoped`, container normalization, member-result
-rewriting, variance, joins, and API-index encoding. It is deferred, has no release commitment, and
-is not nominated in the active release plan. The accepted version-1 boundary in part 6 remains in
-force until part 8 is accepted and implemented.
+Part 8 is the future type-level design for both qualifiers: `admits scoped` and `admits once`,
+container normalization, the scoped member-result rewrite and the affine consuming-member rule,
+variance, joins, and API-index encoding. It extends [ZEP-0202](../../zeps/ZEP-0202.md) in place so the
+shared mechanism is specified once. It is deferred, has no release commitment, and is not nominated in
+the active release plan. The accepted version-1 boundary in part 6 remains in force until part 8 is
+accepted and implemented.
 
-Part 7 is the scoped half of the one-shot `Stream` redesign in
-[ZEP-0197](../../zeps/ZEP-0197.md). It cannot begin until part 8 admits generic scoped receivers and
-`admits scoped`; ZEP-0197's one-shot and terminal-closing semantics land independently, so this part
-only adds scoped `Stream.close`, cursor results, and terminal-call sealing after generic scoping
-exists.
+Part 7 is the one-shot `Stream` redesign in [ZEP-0197](../../zeps/ZEP-0197.md). Its runtime lifecycle
+and terminal-closing semantics land independently, but its static surface adopts the `once`
+terminal/operator methods from part 10 and the scoped `Stream.close` and cursor results from part 8.
+The full part therefore cannot begin until parts 10 and 8 are ready. The runtime lifecycle remains the
+backstop for aliases, fields, abandonment, and non-local uses; `once` is binding-level affinity, not
+object-level uniqueness.
+
+Part 10 is the attribute-level first slice of `once`, the affinity sibling of `scoped`. It covers
+parameters, receivers, methods, results, immutable locals, sealing, contracts, extensions, and the
+version-1 type-position boundary, enforced by a per-binding moved bit. Because affinity has no origin,
+it can allow `once Stream<T>` and `once` methods on generic classes without waiting for part 8. The
+type-level completion — `admits once`, `Box<once T> => once Box<T>`, variance, and API-index encoding
+— ships in part 8, and that completion is also what finally makes `scoped once Stream<T>` writable. Version 1 is binding-level affinity with the [ZEP-0197](../../zeps/ZEP-0197.md)
+runtime lifecycle as the backstop, not object-level uniqueness or exactly-once consumption.
 
 ## Out of scope
 

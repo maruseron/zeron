@@ -224,7 +224,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Accepted | Unscheduled | — |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
 | [ZEP-0201](./ZEP-0201.md) | Transparent Type Aliases | Draft | Unscheduled | — |
-| [ZEP-0202](./ZEP-0202.md) | Origin-Preserving Generic Admissibility | Draft | Unscheduled | — |
+| [ZEP-0202](./ZEP-0202.md) | Origin- and Affinity-Preserving Generic Admissibility | Draft | Unscheduled | — |
 | [ZEP-0203](./ZEP-0203.md) | Canonical Witness Selection for Derived Equality and Hashing | Draft | Unscheduled | - |
 | [ZEP-0204](./ZEP-0204.md) | Production Distribution and Installation Layout | Draft | Unscheduled | - |
 | [ZEP-0205](./ZEP-0205.md) | Zeron 1.0 Compatibility and Stability Contract | Draft | Unscheduled | - |
@@ -244,6 +244,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Draft | Unscheduled | - |
 | [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Draft | Unscheduled | - |
 | [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Draft | Unscheduled | - |
+| [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Draft | Unscheduled | - |
 
 ## Release history
 

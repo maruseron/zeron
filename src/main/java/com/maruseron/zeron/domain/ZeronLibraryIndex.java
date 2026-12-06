@@ -220,7 +220,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 .map(suffix -> new Stmt.LiteralSuffix(token(suffix.name()),
                                         suffix.factories().stream()
                                                 .map(factory -> new Stmt.LiteralSuffixFactory(
-                                                        factory.category(), factory.stringInput(),
+                                                        factory.category(), factory.input(),
+                                                        factory.signed(),
                                                         token(factory.constructorName())))
                                                 .toList()))
                                 .toList(),
@@ -837,19 +838,42 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record LiteralSuffixExport(String name, List<LiteralSuffixFactoryExport> factories) {
+    /// Where a suffix provider comes from. Built-in providers and library providers differ only in
+    /// origin and visibility, not in resolution semantics.
+    public enum LiteralSuffixOrigin { INTRINSIC, CLASS, NEWTYPE }
+
+    public record LiteralSuffixExport(String name, LiteralSuffixOrigin origin,
+                                      List<LiteralSuffixFactoryExport> factories) {
         public LiteralSuffixExport {
             Objects.requireNonNull(name);
+            Objects.requireNonNull(origin);
             factories = List.copyOf(factories);
+        }
+
+        public LiteralSuffixExport(final String name,
+                                   final List<LiteralSuffixFactoryExport> factories) {
+            this(name, LiteralSuffixOrigin.CLASS, factories);
         }
     }
 
+    /// One factory per literal category. `input` is null when the declaration omitted an explicit
+    /// input form and the factory parameter type supplies the shipped scalar meaning.
     public record LiteralSuffixFactoryExport(Stmt.LiteralSuffixCategory category,
-                                             boolean stringInput, String constructorName) {
+                                             Stmt.LiteralSuffixInput input,
+                                             boolean signed, String constructorName) {
         public LiteralSuffixFactoryExport {
             Objects.requireNonNull(category);
             Objects.requireNonNull(constructorName);
         }
+
+        public LiteralSuffixFactoryExport(final Stmt.LiteralSuffixCategory category,
+                                          final boolean stringInput,
+                                          final String constructorName) {
+            this(category, stringInput ? Stmt.LiteralSuffixInput.TEXT : null, false,
+                    constructorName);
+        }
+
+        public boolean stringInput() { return input == Stmt.LiteralSuffixInput.TEXT; }
     }
 
     public record ContractExport(String qualifiedName,
@@ -1363,9 +1387,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                         .toList(),
                                 classDeclaration.literalSuffixes().stream()
                                         .map(suffix -> new LiteralSuffixExport(suffix.name().lexeme(),
+                                                LiteralSuffixOrigin.CLASS,
                                                 suffix.factories().stream()
                                                         .map(factory -> new LiteralSuffixFactoryExport(
-                                                                factory.category(), factory.stringInput(),
+                                                                factory.category(), factory.input(),
+                                                                factory.signed(),
                                                                 factory.constructorName().lexeme()))
                                                         .toList()))
                                         .toList(),
@@ -1933,10 +1959,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 output.writeInt(classExport.literalSuffixes().size());
                 for (final var suffix : classExport.literalSuffixes()) {
                     output.writeUTF(suffix.name());
+                    output.writeByte(suffix.origin().ordinal());
                     output.writeInt(suffix.factories().size());
                     for (final var factory : suffix.factories()) {
                         output.writeByte(factory.category().ordinal());
-                        output.writeBoolean(factory.stringInput());
+                        output.writeBoolean(factory.input() != null);
+                        if (factory.input() != null) output.writeByte(factory.input().ordinal());
+                        output.writeBoolean(factory.signed());
                         output.writeUTF(factory.constructorName());
                     }
                 }
@@ -2260,6 +2289,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var literalSuffixes = new ArrayList<LiteralSuffixExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     final var suffixName = input.readUTF();
+                    final var originOrdinal = input.readUnsignedByte();
+                    final var origins = LiteralSuffixOrigin.values();
+                    if (originOrdinal >= origins.length) {
+                        throw new IOException("Invalid literal suffix provider origin.");
+                    }
                     final var factories = new ArrayList<LiteralSuffixFactoryExport>();
                     for (int j = 0, factoryCount = readCount(input); j < factoryCount; j++) {
                         final var categoryOrdinal = input.readUnsignedByte();
@@ -2267,10 +2301,14 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         if (categoryOrdinal >= categories.length) {
                             throw new IOException("Invalid literal suffix category.");
                         }
+                        final var hasInput = input.readBoolean();
+                        final var inputs = Stmt.LiteralSuffixInput.values();
+                        final var inputForm = hasInput ? inputs[input.readUnsignedByte()] : null;
                         factories.add(new LiteralSuffixFactoryExport(categories[categoryOrdinal],
-                                input.readBoolean(), input.readUTF()));
+                                inputForm, input.readBoolean(), input.readUTF()));
                     }
-                    literalSuffixes.add(new LiteralSuffixExport(suffixName, factories));
+                    literalSuffixes.add(new LiteralSuffixExport(suffixName,
+                            origins[originOrdinal], factories));
                 }
                 final var dataClass = input.readBoolean();
                 final var constructorEffects = readTypes(input, context);

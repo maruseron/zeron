@@ -1,0 +1,34 @@
+package zeron.lang;
+
+/// Checked indexing access for `receiver[key]`.
+///
+/// A witness provides `fetch`, the form that expects the key to be present and raises the standard
+/// out-of-range failure otherwise. The optional forms keep their own names: `get` and `at` return
+/// `Option`, so a type can offer both a checked and an optional access without a signature collision.
+public contract Index<K admits mutable, V admits nullable + mutable> {
+    /// Returns the value associated with `key`.
+    ///
+    /// Raises the standard indexing failure when no value exists for `key`.
+    fetch(key: K): V;
+}
+
+/// Checked writable indexing access for `receiver[key] = value`.
+///
+/// The separate capability lets a read-only view support `[]` reads without claiming mutability.
+/// Indexed assignment evaluates the receiver, key, and value once and yields the assigned value,
+/// matching intrinsic array assignment.
+public contract MutableIndex<K admits mutable, V admits nullable + mutable>
+        requires Index<K, V> {
+    /// Associates `value` with `key`, replacing an existing mapping.
+    ///
+    /// The operation is declared without `mut` because a witness cannot implement a mutating
+    /// operation with an implicit receiver; the receiver's own storage provides the mutation, and
+    /// indexed assignment requires a mutable receiver before it looks for this capability.
+    set(key: K, value: V): Unit;
+}
+
+/// Raises the standard indexing failure used by `Index.fetch` implementations.
+///
+/// The helper always fails; the `Boolean` result exists so a witness can call it in statement
+/// position before continuing to the value it returns.
+public external fn indexingFailure(key: String): Boolean;

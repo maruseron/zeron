@@ -1135,15 +1135,14 @@ final class TypeClassEvidence {
                         method.requirementName(),
                         "The witness method's static modifier must match the contract requirement."));
             }
-            if (Stmt.hasReceiverParameter(required.parameters())
+            // A mutating operation is implemented with an explicit receiver: the contract may
+            // declare an implicit one, but the witness must name the reference it mutates.
+            if (!required.isMutating()
+                    && Stmt.hasReceiverParameter(required.parameters())
                     != Stmt.hasReceiverParameter(method.methodSignature().parameters())) {
                 errors.add(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                         method.requirementName(),
                         "The implementation receiver marker must match the contract operation."));
-            }
-            if (required.isMutating() && !contract.higherKinded()) {
-                errors.add(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                        method.requirementName(), "Witnesses cannot implement mutating contract methods."));
             }
             final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
                     required.typeDescriptor(), requiredSlot.applied().substitutions());
@@ -1152,22 +1151,14 @@ final class TypeClassEvidence {
                     && (!Stmt.hasReceiverParameter(method.methodSignature().parameters())
                     || !(implementationType.parameters().getFirst() instanceof ReferenceDescriptor))) {
                 errors.add(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                        method.requirementName(), "A mutating HKT operation must implement its receiver by reference."));
+                        method.requirementName(), "A mutating operation must implement its receiver by reference."));
             }
-            final var compatibleRequiredType = required.isMutating()
-                    ? withReferenceReceiver(requiredType)
-                    : requiredType;
+            final var compatibleRequiredType = mutatingSignature(requiredType, required, witness,
+                    requiredSlot.applied().substitutions());
             if (!DeclarationResolver.compatibleMethodSignatures(context, compatibleRequiredType, required.variadic(),
                     method.methodSignature().typeDescriptor(), method.methodSignature().variadic())) {
                 errors.add(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                         method.requirementName(), "Witness method does not satisfy the contract requirement."));
-            }
-        }
-        for (final var slot : methodSlots) {
-            final var required = slot.method();
-            if (required.isMutating() && !contract.higherKinded()) {
-                errors.add(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                        required.name(), "Witnesses cannot implement contracts with mutating methods."));
             }
         }
         if (contract.higherKinded()) {
@@ -1251,6 +1242,25 @@ final class TypeClassEvidence {
                         java.util.stream.Collectors.joining(", ", "(", ")"))
                 + ": " + TypeFormatter.format(requiredType.returnType()) + effects
                 + " {\n    // TODO: Implement.\n}";
+    }
+
+    /// Builds the signature a mutating operation's witness must match.
+    ///
+    /// An explicit `this` parameter is replaced by a reference. An implicit receiver is not part of
+    /// the declared parameters, so the witness receiver is prepended as a mutable reference to the
+    /// witness target instead.
+    private static FunctionDescriptor mutatingSignature(
+            final FunctionDescriptor function, final Stmt.ContractMethod required,
+            final Stmt.Witness witness,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
+        if (!required.isMutating()) return function;
+        if (Stmt.hasReceiverParameter(required.parameters())) return withReferenceReceiver(function);
+        final var parameters = new ArrayList<TypeDescriptor>();
+        parameters.add(new ReferenceDescriptor(
+                TypeSubstitution.substitute(witness.targetType(), substitutions)));
+        parameters.addAll(function.parameters());
+        return TypeDescriptor.functionWithEffectsOf(function.name(), function.returnType(),
+                parameters, function.typeParameters(), function.raisedEffects());
     }
 
     private static FunctionDescriptor withReferenceReceiver(final FunctionDescriptor function) {
@@ -1478,6 +1488,62 @@ final class TypeClassEvidence {
         } finally {
             resolving.remove(evidenceKey);
         }
+    }
+
+    /// Searches witnesses of a two-parameter capability such as `Index<K, V>`, where `V` is not
+    /// known before the witness is found.
+    ///
+    /// The search matches the witness target against the receiver, takes the fully applied contract
+    /// type from the witness, and keeps the matches whose declared key type accepts the key
+    /// expression's type. Exactly one match returns that applied contract; several are reported as
+    /// ambiguous and none returns null (ZEP-0220).
+    static TypeDescriptor indexingEvidence(final ResolutionContext context,
+                                           final String contractName,
+                                           final TypeDescriptor actualType,
+                                           final TypeDescriptor keyType,
+                                           final com.maruseron.zeron.scan.Token where) {
+        final var actual = actualType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : actualType;
+        if (actual instanceof TypeParameterDescriptor parameter) {
+            for (final var bound : parameter.bounds()) {
+                if (!nominalName(bound).equals(contractName)) continue;
+                final var arguments = typeArguments(bound);
+                if (arguments.size() != 2) continue;
+                if (acceptsKey(context, arguments.getFirst(), keyType)) return bound;
+            }
+            return null;
+        }
+        final var matches = new ArrayList<TypeDescriptor>();
+        for (final var entry : context.typeClassWitnesses) {
+            final var declaration = entry.declaration();
+            if (!isActive(context, entry)) continue;
+            if (!nominalName(declaration.contractType()).equals(contractName)) continue;
+            if (shadowedBySelection(context, declaration, actual)) continue;
+            final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+            if (!matchPattern(declaration.targetType(), actual, declaration.typeParameters(), substitutions)) {
+                continue;
+            }
+            final var applied = TypeSubstitution.substitute(declaration.contractType(), substitutions);
+            final var arguments = typeArguments(applied);
+            if (arguments.size() != 2 || !acceptsKey(context, arguments.getFirst(), keyType)) continue;
+            if (!prerequisitesAvailable(context, declaration, substitutions, where, new HashSet<>())) {
+                continue;
+            }
+            matches.add(applied);
+        }
+        if (matches.size() > 1) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                    "Ambiguous indexing capability for '" + actualType + "' with key '" + keyType + "': "
+                            + matches.stream().map(TypeFormatter::format).toList() + "."));
+        }
+        return matches.size() == 1 ? matches.getFirst() : null;
+    }
+
+    private static boolean acceptsKey(final ResolutionContext context, final TypeDescriptor declared,
+                                      final TypeDescriptor keyType) {
+        if (declared instanceof TypeParameterDescriptor) return true;
+        return context.typeCompatibility.canAssign(declared, keyType)
+                || context.typeCompatibility.canAssign(keyType, declared);
     }
 
     private static boolean isSerializationContract(final TypeDescriptor type, final String simpleName) {

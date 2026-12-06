@@ -15,7 +15,7 @@ import java.util.*;
  */
 public final class PublicMemberCatalog {
     public enum TypeKind { CLASS, CONTRACT, SUM, PRODUCT, NEWTYPE }
-    public enum MemberKind { METHOD, PROPERTY, CONSTRUCTOR }
+    public enum MemberKind { METHOD, PROPERTY, CONSTRUCTOR, PATTERN }
     public enum MemberOrigin { DIRECT, CONTRACT_REQUIREMENT, CONTRACT_DEFAULT, EXTENSION }
 
     public sealed interface TypeRef permits NamedType, GenericType, TypeVariable,
@@ -340,6 +340,11 @@ public final class PublicMemberCatalog {
             declaration.properties().stream().filter(Stmt.Property::isPublic)
                     .forEach(property -> members.add(MemberSpec.property(name, property.name().lexeme(),
                             property.type(), property.isMutating(), provenance(property.name()))));
+            declaration.patterns().stream().filter(Stmt.Pattern::isPublic)
+                    .forEach(pattern -> members.add(MemberSpec.pattern(name, pattern.name().lexeme(),
+                            pattern.outputs().stream().map(output -> new ParameterSpec(
+                                    output.name().lexeme(), output.type(), false, false)).toList(),
+                            provenance(pattern.name()))));
             final var uses = declaration.contractUses().stream()
                     .map(use -> new UseSpec(use.name().lexeme(), use.typeArguments())).toList();
             types.put(name, new TypeSpec(name, TypeKind.CLASS, declaration.typeParameters(), uses,
@@ -458,6 +463,11 @@ public final class PublicMemberCatalog {
                     declaration.properties().forEach(property -> members.add(MemberSpec.property(
                             declaration.qualifiedName(), property.name(), property.type(),
                             property.mutating(), Optional.empty())));
+                    declaration.patterns().forEach(pattern -> members.add(MemberSpec.pattern(
+                            declaration.qualifiedName(), pattern.name(),
+                            pattern.outputs().stream().map(output -> new ParameterSpec(
+                                    output.name(), output.type(), false, false)).toList(),
+                            Optional.empty())));
                     final var uses = declaration.contracts().stream()
                             .map(use -> new UseSpec(use.qualifiedName(), use.typeArguments())).toList();
                     types.put(declaration.qualifiedName(), new TypeSpec(declaration.qualifiedName(),
@@ -1209,12 +1219,24 @@ public final class PublicMemberCatalog {
                     writable, true, writable, 0, false, origin, provenance, "");
         }
 
+        /// A pattern has multiple ordered outputs, no return value, and no callable descriptor. Its
+        /// outputs occupy `parameters` so the mapping round-trips through the API index the same
+        /// way for source and library members.
+        private static MemberSpec pattern(String owner, String name, List<ParameterSpec> outputs,
+                                         Optional<Provenance> provenance) {
+            return new MemberSpec(owner, name, MemberKind.PATTERN, null, outputs, null,
+                    false, true, false, 0, false, MemberOrigin.DIRECT, provenance, "");
+        }
+
         private Member toPublic(String queriedType, MemberOrigin resultOrigin, String originType,
                                 Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
                                 String activationImport, String activationNamespace) {
             final var canonical = signature == null
                     ? kind == MemberKind.PROPERTY
                         ? "property:" + canonicalType(valueType) + ";mut=" + writable
+                        : kind == MemberKind.PATTERN
+                        ? "pattern:" + parameters.stream().map(parameter -> canonicalType(parameter.type()))
+                                .collect(java.util.stream.Collectors.joining(",", "(", ")"))
                         : "constructor:" + parameters.stream().map(parameter -> canonicalType(parameter.type()))
                                 .collect(java.util.stream.Collectors.joining(",", "(", ")"))
                                 + ";var=" + variadic

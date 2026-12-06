@@ -592,6 +592,8 @@ public sealed interface Expr {
         public final Expr index;
         private TypeDescriptor type;
         private ResolvedIntrinsicOperation intrinsicOperation;
+        /// The resolved `Index.fetch` call for a capability receiver, or null for intrinsic arrays.
+        private MemberCall resolvedCall;
 
         public Index(Expr array, Expr index, TypeDescriptor type) {
             this.array = array;
@@ -603,6 +605,8 @@ public sealed interface Expr {
         public void setType(TypeDescriptor type) { this.type = type; }
         public ResolvedIntrinsicOperation intrinsicOperation() { return intrinsicOperation; }
         public void setIntrinsicOperation(ResolvedIntrinsicOperation operation) { intrinsicOperation = operation; }
+        public MemberCall resolvedCall() { return resolvedCall; }
+        public void setResolvedCall(MemberCall call) { resolvedCall = call; }
     }
 
     final class IndexAssignment implements Expr {
@@ -612,6 +616,8 @@ public sealed interface Expr {
         public final Token operator;
         private TypeDescriptor type;
         private ResolvedIntrinsicOperation intrinsicOperation;
+        /// The resolved `MutableIndex.set` call for a capability receiver, or null for arrays.
+        private MemberCall resolvedCall;
 
         public IndexAssignment(Expr array, Expr index, Expr value, Token operator, TypeDescriptor type) {
             this.array = array;
@@ -625,6 +631,8 @@ public sealed interface Expr {
         public void setType(TypeDescriptor type) { this.type = type; }
         public ResolvedIntrinsicOperation intrinsicOperation() { return intrinsicOperation; }
         public void setIntrinsicOperation(ResolvedIntrinsicOperation operation) { intrinsicOperation = operation; }
+        public MemberCall resolvedCall() { return resolvedCall; }
+        public void setResolvedCall(MemberCall call) { resolvedCall = call; }
     }
 
     final class Binary implements Expr {
@@ -1997,6 +2005,7 @@ public sealed interface Expr {
         private final BigDecimal exactDecimal;
         private final Token numericToken;
         private MemberCall numericConversionCall;
+        private BigInteger foldedSignedInteger;
 
         public Literal(Object value, TypeDescriptor type) {
             this(value, type, null, null, null);
@@ -2014,6 +2023,15 @@ public sealed interface Expr {
         public BigInteger exactInteger() { return exactInteger; }
         public BigDecimal exactDecimal() { return exactDecimal; }
         public Token numericToken() { return numericToken; }
+
+        /// The signed value a directly negated literal denotes when its positive magnitude does not
+        /// fit the target but its negation does. Resolution, verification and emission then see one
+        /// value instead of a literal load followed by a second negation.
+        public BigInteger foldedSignedInteger() {
+            return foldedSignedInteger == null ? exactInteger : foldedSignedInteger;
+        }
+
+        public void foldSignedInteger(final BigInteger value) { foldedSignedInteger = value; }
         public MemberCall numericConversionCall() { return numericConversionCall; }
         public void setNumericConversionCall(final MemberCall call) { numericConversionCall = call; }
 
@@ -2109,6 +2127,9 @@ public sealed interface Expr {
         public final Expr right;
         private TypeDescriptor type;
         private MemberCall operatorCall;
+        /// A signed suffix factory received the sign in its value, so the unary minus must not be
+        /// applied a second time during emission.
+        private boolean signFolded;
 
         public Unary(Token operator, Expr right, TypeDescriptor type) {
             this.operator = operator;
@@ -2125,6 +2146,8 @@ public sealed interface Expr {
         }
         public MemberCall operatorCall() { return operatorCall; }
         public void setOperatorCall(final MemberCall call) { operatorCall = call; }
+        public boolean signFolded() { return signFolded; }
+        public void markSignFolded() { signFolded = true; }
 
         public boolean equals(Object obj) {
             if (obj == this) return true;

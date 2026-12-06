@@ -246,21 +246,31 @@ different: a lambda written directly as the initializer of an immutable local `l
 bounded, generic type from the operators in its body.
 
 ```zeron
-let add = (a, b) -> a + b;        // <T: Numeric<T>> (T, T) -> T
+let add = (a, b) -> a + b;        // <T: Additive<T>> (T, T) -> T
 let less = (a, b) -> a < b;       // <T: Comparable<T>> (T, T) -> Boolean
-let ratio = (a, b) -> a / b;      // <T: Fractional<T>> (T, T) -> T
+let ratio = (a, b) -> a / b;      // <T: Divisible<T>> (T, T) -> T
 
-let total = add(1, 2);            // Int, using Numeric<Int>
+let total = add(1, 2);            // Int, using Additive<Int>
 let ordered = less(1.5, 2.5);     // Boolean, using Comparable<Float>
 ```
 
-Each operator contributes a contract requirement instead of fixing a concrete type:
+Each operator contributes a capability requirement instead of fixing a concrete type, following the
+same contracts as direct operator resolution:
 
 | Form | Inferred requirement | Types |
 | --- | --- | --- |
-| `a + b`, `a - b`, `a * b`, `-a` | `Numeric<T>` | operands and result are `T` |
-| `a / b` | `Fractional<T>` | operands and result are `T` |
+| `a + b` | `Additive<T>` | operands and result are `T` |
+| `a - b` | `Subtractive<T>` | operands and result are `T` |
+| `-a` | `Negatable<T>` | operand and result are `T` |
+| `a * b` | `Multiplicative<T>` | operands and result are `T` |
+| `a / b` | `Divisible<T>` | operands and result are `T` |
 | `a < b`, `a <= b`, `a > b`, `a >= b` | `Comparable<T>` | operands are `T`; result is `Boolean` |
+
+A numeric literal operand is the exception: `value -> value + 1` and `(a, b) -> a / 2` keep the
+aggregate requirement (`Numeric<T>` for `+`, `-`, `*`, and unary `-`; `Fractional<T>` for `/`),
+because the literal still needs aggregate construction evidence and the aggregate entails the
+capability. A type that provides only `Additive` therefore works with `(a, b) -> a + b` but not with
+`value -> value + 1`.
 
 The inference is rank-1: the lambda becomes a polymorphic function value whose binders are solved
 separately at each call, so `add` above works for `Int`, `Long`, `Float`, or any other type with
@@ -275,11 +285,15 @@ reassignable binding is not generalized, because different assignments could req
 instantiations. Annotating one or more parameters also constrains the result, and any parameter that
 remains unresolved is diagnosed rather than defaulted.
 
-Some operators are deliberately outside the mapping. `+` on unresolved operands means numeric
-addition, not string concatenation; annotate the parameters or provide an expected function type
-when concatenation is intended. Equality and identity operators do not contribute a requirement, and
-mixed operand types are not promoted by this inference. When an operator's operands are already
-concrete, ordinary checking applies and no hidden requirement is added.
+String concatenation follows the same direction as resolution. `x -> "value: " + x` infers a
+`Display` requirement for the parameter, because only a `String` left operand concatenates. A
+parameter on the left of a `String` operand is inferred as `String`, so `x -> x + "!"` becomes
+`(String) -> String`. Two unresolved operands keep the numeric reading.
+
+Some operators are deliberately outside the mapping. Equality and identity operators do not
+contribute a requirement, and mixed operand types are not promoted by this inference. When an
+operator's operands are already concrete, ordinary checking applies and no hidden requirement is
+added.
 
 ## Polymorphic function values
 

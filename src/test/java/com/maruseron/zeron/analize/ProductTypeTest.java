@@ -137,7 +137,7 @@ public final class ProductTypeTest {
     }
 
     @Test
-    public void matchesConcreteClassesOnlyThroughLiteralPatterns() throws Exception {
+    public void matchesOptedInConcreteClassesThroughDirectRoots() throws Exception {
                 final var suffix = UUID.randomUUID().toString().replace("-", "");
                 final var programName = "ConcreteMatch" + suffix;
                 final var className = "PatternBox" + suffix;

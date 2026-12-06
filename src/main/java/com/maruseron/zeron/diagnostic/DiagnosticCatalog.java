@@ -24,7 +24,7 @@ public final class DiagnosticCatalog {
     public static final Entry UNTERMINATED_BLOCK_COMMENT =
             entry("ZR1003", "Unterminated block comment");
     public static final Entry INTEGER_LITERAL_OUT_OF_RANGE =
-            entry("ZR1004", "Integer literal out of range");
+            entry("ZR1004", "Numeric literal out of range");
     public static final Entry INVALID_CHARACTER_LITERAL =
             entry("ZR1005", "Invalid character literal");
     public static final Entry INVALID_NUMERIC_LITERAL =

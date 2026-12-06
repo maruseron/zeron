@@ -401,9 +401,11 @@ public final class Scanner {
             valid &= consumeDigits(10, false);
         }
         final var isLong = !isDecimal && match('L');
-        if (isLong && peek() == '_') {
+        // The built-in `L` suffix must end the numeric token. A digit, identifier, or separator
+        // character immediately after it makes the literal malformed.
+        if (isLong && isAlphanumeric(peek())) {
             valid = false;
-            while (peek() == '_' || isDigit(peek())) advance();
+            while (isAlphanumeric(peek())) advance();
         }
 
         if (!valid) {
@@ -431,9 +433,9 @@ public final class Scanner {
     private void radixInteger(final int radix) {
         var valid = consumeDigits(radix, false);
         final var isLong = match('L');
-        if (isLong && peek() == '_') {
+        if (isLong && isAlphanumeric(peek())) {
             valid = false;
-            while (peek() == '_' || isDigit(peek())) advance();
+            while (isAlphanumeric(peek())) advance();
         }
         if (!valid) {
             if (current == start + 2 && isAlpha(peek())) {
@@ -510,8 +512,13 @@ public final class Scanner {
 
     private void addLongLiteral(final String digits, final int radix) {
         final var value = new BigInteger(digits, radix);
+        // The built-in `L` suffix is an intrinsic provider with an int64 input form. The scanner
+        // admits the magnitude `2^63` so that a directly negated literal can denote
+        // `Long.MIN_VALUE`; the positive form is rejected once the parser knows the sign.
+        final var provider = com.maruseron.zeron.domain.NumericSuffixProvider.intrinsicLong();
         if (value.compareTo(BigInteger.ONE.shiftLeft(63)) > 0) {
-            integerLiteralOutOfRange(LONG, "Long literal is outside the supported Long range.");
+            integerLiteralOutOfRange(LONG,
+                    provider.suffixName() + " literal is outside the supported Long range.");
         } else {
             addToken(LONG, value);
         }
@@ -525,7 +532,9 @@ public final class Scanner {
 
     private void invalidNumericLiteral(final boolean isDecimal, final boolean isLong) {
         final var type = isDecimal ? DOUBLE : isLong ? LONG : INT;
-        final Object value = type == DOUBLE ? 0.0 : type == LONG ? BigInteger.ZERO : 0;
+        // Error-recovery placeholders must use the same representation as a valid token of their
+        // kind, so later phases never see an `Integer` where a `BigInteger` is expected.
+        final Object value = type == DOUBLE ? 0.0 : BigInteger.ZERO;
         addToken(type, value);
         recordDiagnostic(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
                 span(tokenStart, position()), "Invalid numeric literal.");

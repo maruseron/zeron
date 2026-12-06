@@ -2,10 +2,14 @@ package zeron.numeric;
 
 import java.math.BigInteger as JavaBigInteger;
 
+import zeron.lang.Additive;
 import zeron.lang.Comparable;
 import zeron.lang.Display;
 import zeron.lang.Eq;
 import zeron.lang.Hashable;
+import zeron.lang.Multiplicative;
+import zeron.lang.Negatable;
+import zeron.lang.Subtractive;
 import zeron.lang.Ordering;
 
 external fn bigIntegerFromLiteralText(value: String): &JavaBigInteger;
@@ -125,6 +129,16 @@ public class Integer {
     public toString(): String = bigIntegerToString(this.value);
 }
 
+default delegating witness Additive<Integer> for Integer {}
+
+default delegating witness Subtractive<Integer> for Integer {}
+
+default delegating witness Negatable<Integer> for Integer {}
+
+default delegating witness Multiplicative<Integer> for Integer {}
+
+// Division is deliberately absent: no `Divisible<Integer>` witness exists, so `/` on an Integer
+// is a compile error instead of a silently truncated quotient.
 default delegating witness Numeric<Integer> for Integer {
     static fn fromInteger(value: Integer): Integer = value;
 }

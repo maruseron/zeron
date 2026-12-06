@@ -723,14 +723,30 @@ public sealed interface Stmt {
 
     enum LiteralSuffixCategory { INTEGER, DECIMAL }
 
+    /// How a literal's value reaches its suffix factory. `TEXT` supplies the exact source spelling,
+    /// the bounded forms supply a range-checked value, and `EXACT` supplies the exact carrier
+    /// (`Integer` for integer categories, `Rational` for decimal categories). A declaration may
+    /// omit the form and let the factory parameter type select the existing scalar meaning.
+    enum LiteralSuffixInput { TEXT, INT32, INT64, FLOAT64, EXACT }
+
     record LiteralSuffix(Token name, List<LiteralSuffixFactory> factories) {
         public LiteralSuffix {
             factories = List.copyOf(factories);
         }
     }
 
-    record LiteralSuffixFactory(LiteralSuffixCategory category, boolean stringInput,
-                                Token constructorName) {}
+    /// `input` is null when the declaration omits an explicit input form; the factory parameter
+    /// type then supplies the shipped scalar meaning.
+    record LiteralSuffixFactory(LiteralSuffixCategory category, LiteralSuffixInput input,
+                                boolean signed, Token constructorName) {
+        public LiteralSuffixFactory(final LiteralSuffixCategory category, final boolean stringInput,
+                                    final Token constructorName) {
+            this(category, stringInput ? LiteralSuffixInput.TEXT : null, false, constructorName);
+        }
+
+        /// The shipped `string` marker is the spelling of the `text` input form.
+        public boolean stringInput() { return input == LiteralSuffixInput.TEXT; }
+    }
 
     record Field(Token name, TypeDescriptor type, Expr initializer, boolean readOnly) {
         public Field(final Token name, final TypeDescriptor type) {

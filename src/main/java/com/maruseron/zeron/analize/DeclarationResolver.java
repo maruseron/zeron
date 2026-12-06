@@ -734,14 +734,31 @@ final class DeclarationResolver {
                             "A numeric literal suffix factory must accept exactly one argument."));
                 }
                 final var parameterType = parameters.getFirst();
-                final var accepted = factory.stringInput()
-                        ? parameterType instanceof StringDescriptor
-                        : factory.category() == Stmt.LiteralSuffixCategory.INTEGER
-                                ? parameterType instanceof IntDescriptor || parameterType instanceof LongDescriptor
-                                : parameterType instanceof FloatDescriptor;
+                // An omitted input form keeps the shipped scalar meaning of the parameter type.
+                final var input = factory.input() != null ? factory.input()
+                        : parameterType instanceof StringDescriptor ? Stmt.LiteralSuffixInput.TEXT
+                        : parameterType instanceof IntDescriptor ? Stmt.LiteralSuffixInput.INT32
+                        : parameterType instanceof LongDescriptor ? Stmt.LiteralSuffixInput.INT64
+                        : parameterType instanceof FloatDescriptor ? Stmt.LiteralSuffixInput.FLOAT64
+                        : Stmt.LiteralSuffixInput.EXACT;
+                final var carrier = factory.category() == Stmt.LiteralSuffixCategory.INTEGER
+                        ? "zeron.numeric.Integer" : "zeron.numeric.Rational";
+                final var accepted = switch (input) {
+                    case TEXT -> parameterType instanceof StringDescriptor;
+                    case INT32 -> parameterType instanceof IntDescriptor;
+                    case INT64 -> parameterType instanceof LongDescriptor;
+                    case FLOAT64 -> parameterType instanceof FloatDescriptor;
+                    case EXACT -> carrier.equals(parameterType.name())
+                            || simpleName(carrier).equals(parameterType.name());
+                };
                 if (!accepted) {
-                    final var expected = factory.stringInput() ? "String"
-                            : factory.category() == Stmt.LiteralSuffixCategory.INTEGER ? "Int or Long" : "Float";
+                    final var expected = switch (input) {
+                        case TEXT -> "String";
+                        case INT32 -> "Int";
+                        case INT64 -> "Long";
+                        case FLOAT64 -> "Float";
+                        case EXACT -> simpleName(carrier);
+                    };
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
                             factory.constructorName(),
                             "This numeric literal suffix factory must accept " + expected + "."));

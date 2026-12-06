@@ -4,11 +4,17 @@
 
 ### Compatibility and migration
 
-- The API-index schema advances from 20 to 22, and the standard-library API advances from 24 to 25.
+- The API-index schema advances from 20 to 23, and the standard-library API advances from 24 to 26.
   Schema 21 carried the pinned deep-immutability marker; schema 22 adds exported field lists and
-  pinned immutability facts. Indexes that predate the current schema (12 through 21) are rejected
-  with a rebuild diagnostic rather than partially read; schema 9 remains readable as the
-  pre-`under` reference.
+  pinned immutability facts; schema 23 records numeric literal-suffix input forms, sign modes, and
+  their origin. Indexes that predate the current schema (12 through 22) are rejected with a rebuild
+  diagnostic rather than partially read; schema 9 remains readable as the pre-`under` reference.
+- Arithmetic operators now require per-operator capability contracts instead of the `Numeric`
+  aggregate: `Additive`, `Subtractive`, `Negatable`, `Multiplicative`, and `Divisible` for `+`, `-`,
+  unary `-`, `*`, and `/`; `Numeric` and `Fractional` require those capabilities. A user-defined
+  `witness Numeric<T>` must move `add`, `subtract`, `multiply`, and `negate` onto the capability
+  witnesses; redeclaring an inherited member is an error. `/` on `Integer` is now rejected because
+  no `Divisible<Integer>` witness exists.
 - User-declared effect subtyping with `under` was removed. Effects now match by exact identity,
   including exact applied type arguments for generic effects, and `under` reports a targeted
   migration diagnostic. Replace an effect hierarchy with a named effect-row alias, list the
@@ -18,6 +24,22 @@
 
 ### Compiler and language work
 
+- Class patterns now compute totality soundly across every match root: nested class patterns, named
+  patterns, applied generic identities, and effect-handler arm completeness share one predicate, and
+  an opted-in concrete class is a direct root. Public patterns appear in member discovery and
+  completion as `name(...)` members.
+- Numeric literals and literal patterns are stabilized: signed boundaries fold before range
+  checking, `L` requires a boundary, out-of-range values report `ZR1004` instead of crashing, and a
+  literal-pattern case names the domains it accepts.
+- Numeric literal suffixes are declared through a provider model: a factory names its input form
+  (`text`, `string`, `int32`, `int64`, `float64`, `exact`), sign handling is explicit, and the API
+  index records the origin, input, and sign of every exported suffix.
+- `[]` and `[]=` work for user-defined types through `zeron.lang.Index<K, V>` and
+  `MutableIndex<K, V>`. Intrinsic arrays keep their intrinsic path and bounds behavior; other types
+  resolve through a partially applied witness search, and a missing key raises the standard indexing
+  failure.
+- Let-bound lambda inference now derives per-operator capability bounds, keeps the aggregate bound
+  when an operand is a numeric literal, and follows `String + T` through `Display`.
 - Added the ZEP-0183 match-dispatch policy as `[build].match-dispatch = "auto" | "chain" |
   "type-switch"`. `type-switch` forces the bootstrapped `SwitchBootstraps.typeSwitch` lowering for
   eligible reference-root matches, preserving arm order, duplicate labels, OR alternatives, guards,

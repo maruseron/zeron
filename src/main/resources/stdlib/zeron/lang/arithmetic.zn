@@ -1,0 +1,44 @@
+package zeron.lang;
+
+/// Addition over a type.
+///
+/// `+` on two values of type `T` resolves through this capability, so a type selects addition
+/// independently of the other arithmetic operators.
+public contract Additive<T admits mutable> {
+    /// Returns the sum of this value and `other`.
+    add(other: T): T;
+}
+
+/// Subtraction over a type.
+///
+/// Binary `-` on two values of type `T` resolves through this capability.
+public contract Subtractive<T admits mutable> {
+    /// Returns the difference of this value and `other`.
+    subtract(other: T): T;
+}
+
+/// Multiplicative inversion over a type.
+///
+/// Unary `-` on a value of type `T` resolves through this capability.
+public contract Negatable<T admits mutable> {
+    /// Returns the additive inverse of this value.
+    negate(): T;
+}
+
+/// Multiplication over a type.
+///
+/// `*` on two values of type `T` resolves through this capability.
+public contract Multiplicative<T admits mutable> {
+    /// Returns the product of this value and `other`.
+    multiply(other: T): T;
+}
+
+/// Division over a type.
+///
+/// `/` on two values of type `T` resolves through this capability. A type whose division is not
+/// closed, such as an arbitrary-precision integer, omits the capability rather than rounding
+/// silently.
+public contract Divisible<T admits mutable> {
+    /// Returns the quotient of this value and `other`.
+    divide(other: T): T;
+}

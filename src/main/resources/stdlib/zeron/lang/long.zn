@@ -5,11 +5,27 @@ import zeron.numeric.Integer;
 import zeron.numeric.Numeric;
 import zeron.numeric.Rational;
 
-default witness Numeric<Long> for Long {
+default witness Additive<Long> for Long {
     fn add(other: Long): Long = this + other;
+}
+
+default witness Subtractive<Long> for Long {
     fn subtract(other: Long): Long = this - other;
-    fn multiply(other: Long): Long = this * other;
+}
+
+default witness Negatable<Long> for Long {
     fn negate(): Long = -this;
+}
+
+default witness Multiplicative<Long> for Long {
+    fn multiply(other: Long): Long = this * other;
+}
+
+default witness Divisible<Long> for Long {
+    fn divide(other: Long): Long = this / other;
+}
+
+default witness Numeric<Long> for Long {
     fn abs(): Long = if (this < 0L) then -this else this;
     fn signum(): Long = if (this < 0L) then -1L else if (this > 0L) then 1L else 0L;
     static fn fromInteger(value: Integer): Long = value.toLongExact();

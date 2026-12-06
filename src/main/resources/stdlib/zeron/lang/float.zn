@@ -9,11 +9,27 @@ import zeron.numeric.Numeric;
 import zeron.numeric.Fractional;
 import zeron.numeric.Floating;
 
-default witness Numeric<Float> for Float {
+default witness Additive<Float> for Float {
     fn add(other: Float): Float = this + other;
+}
+
+default witness Subtractive<Float> for Float {
     fn subtract(other: Float): Float = this - other;
-    fn multiply(other: Float): Float = this * other;
+}
+
+default witness Negatable<Float> for Float {
     fn negate(): Float = -this;
+}
+
+default witness Multiplicative<Float> for Float {
+    fn multiply(other: Float): Float = this * other;
+}
+
+default witness Divisible<Float> for Float {
+    fn divide(other: Float): Float = this / other;
+}
+
+default witness Numeric<Float> for Float {
     fn abs(): Float = unsafe Math.abs(this);
     fn signum(): Float =
         if (this < 0.0) then -1.0 else if (this > 0.0) then 1.0 else if (this == 0.0) then 0.0 else this;
@@ -21,7 +37,6 @@ default witness Numeric<Float> for Float {
 }
 
 default witness Fractional<Float> for Float {
-    fn divide(other: Float): Float = this / other;
     fn reciprocal(): Float = 1.0 / this;
     static fn fromRational(value: Rational): Float = value.toFloat();
 }

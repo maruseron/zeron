@@ -378,6 +378,14 @@ final class LspFeatures {
                         item.setKind(CompletionItemKind.Property);
                         items.putIfAbsent(property.name().lexeme(), item);
                     });
+            classDecl.patterns().stream().filter(Stmt.Pattern::isPublic)
+                    .filter(pattern -> pattern.name().lexeme().startsWith(prefix))
+                    .forEach(pattern -> {
+                        final var item = new CompletionItem(pattern.name().lexeme() + "(...)");
+                        item.setInsertText(pattern.name().lexeme() + "(");
+                        item.setKind(CompletionItemKind.Method);
+                        items.putIfAbsent(pattern.name().lexeme(), item);
+                    });
         }
         final var resolution = snapshot.resolution().orElse(null);
         if (resolution == null) return List.copyOf(items.values());
@@ -623,19 +631,22 @@ final class LspFeatures {
     private static CompletionItem memberCompletionItem(final PublicMemberCatalog.Member member) {
         final var label = member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
                 ? member.name()
+                : member.kind() == PublicMemberCatalog.MemberKind.PATTERN
+                ? member.name() + "(...)"
                 : member.name() + member.appliedParameters().stream()
                         .map(parameter -> parameter.name().map(name -> name + ": ").orElse("")
                                 + formatType(parameter.type()))
                         .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
         final var item = new CompletionItem(label);
-        item.setInsertText(member.name());
+        item.setInsertText(member.kind() == PublicMemberCatalog.MemberKind.PATTERN
+                ? member.name() + "(" : member.name());
         final var memberType = member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
                 ? member.appliedValueType().or(() -> member.valueType())
                 : member.appliedReturnType().or(() -> member.returnType());
         memberType.ifPresent(type -> item.setDetail(formatType(type)));
         item.setKind(switch (member.kind()) {
             case CONSTRUCTOR -> CompletionItemKind.Constructor;
-            case METHOD -> CompletionItemKind.Method;
+            case METHOD, PATTERN -> CompletionItemKind.Method;
             case PROPERTY -> CompletionItemKind.Property;
         });
         return item;
@@ -2606,6 +2617,19 @@ final class LspFeatures {
                                             + TypeFormatter.format(property.type()),
                                     CompletionItemKind.Property, property.name(), path, true,
                                     property.name().lexeme(), TypeFormatter.format(property.type()))));
+                    value.patterns().stream().filter(Stmt.Pattern::isPublic)
+                            .forEach(pattern -> add(new Symbol(pattern.name().lexeme(),
+                                    value.name().lexeme() + "." + pattern.name().lexeme(),
+                                    unit.packageName(), null,
+                                    "pattern " + pattern.name().lexeme()
+                                            + pattern.outputs().stream()
+                                                    .map(output -> output.name().lexeme() + ": "
+                                                            + TypeFormatter.format(output.type()))
+                                                    .collect(java.util.stream.Collectors.joining(
+                                                            ", ", "(", ")")),
+                                    CompletionItemKind.Method, pattern.name(), path, true,
+                                    pattern.name().lexeme() + "(...)",
+                                    pattern.name().lexeme() + "(...)")));
                     value.properties().stream().filter(property -> !property.isPublic())
                             .forEach(property -> byToken.putIfAbsent(property.name(),
                                     new Symbol(property.name().lexeme(),

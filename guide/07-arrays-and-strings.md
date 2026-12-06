@@ -139,3 +139,30 @@ Strings are immutable text, while arrays are typed storage. Use the one that fit
 data: a `String` for text, and an array for a fixed number of same-typed elements. Neither is a
 growable list; the standard-library `List<T>` is introduced in
 [collections and iteration](15-collections-and-iteration.md).
+
+## Indexing capabilities
+
+Arrays keep intrinsic indexing: their bounds check is part of the intrinsic lowering and no evidence
+is required. Other types can support the same syntax by providing the indexing capabilities:
+
+```zeron
+import zeron.lang.Index;
+import zeron.lang.MutableIndex;
+
+witness Index<Int, Int> for Grid {
+    fn fetch(key: Int): Int { /* ... */ }
+}
+
+witness MutableIndex<Int, Int> for Grid {
+    fn set(key: Int, value: Int): Unit { /* ... */ }
+}
+```
+
+`Index<K, V>` provides `receiver[key]` through `fetch`, the checked form: a missing key raises the
+standard indexing failure instead of returning an absence value. The optional forms keep their own
+names, such as `get` and `at`, which return `Option`. `MutableIndex<K, V>` adds `set` and enables
+`receiver[key] = value` through a mutable receiver. Indexed assignment evaluates the receiver, key,
+and value once and yields the assigned value, matching arrays.
+
+Read-only types provide only `Index`. Arrays do not provide these witnesses, so generic code that
+needs array indexing continues to use a concrete array type.

@@ -190,13 +190,12 @@ public final class Parser {
                         "A suffix can declare only one factory for each literal category.");
             }
             consume(COLON, "Expect ':' after suffix literal category.");
-            final var stringInput = isSoftKeyword("string")
-                    && current + 1 < tokens.size()
-                    && tokens.get(current + 1).type() == IDENTIFIER;
-            if (stringInput) advance();
+            final var signed = isTrailingFactoryMarker("signed");
+            if (signed) advance();
+            final var input = suffixInputForm();
             final var constructorName = consume(IDENTIFIER, "Expect named constructor for suffix factory.");
             consume(SEMICOLON, "Expect ';' after suffix factory.");
-            factories.add(new Stmt.LiteralSuffixFactory(category, stringInput, constructorName));
+            factories.add(new Stmt.LiteralSuffixFactory(category, input, signed, constructorName));
         }
         consume(RIGHT_BRACE, "Expect '}' after suffix declaration.");
         if (factories.isEmpty()) {
@@ -204,6 +203,29 @@ public final class Parser {
                     "A suffix declaration must support at least one literal category.");
         }
         return new Stmt.LiteralSuffix(name, factories);
+    }
+
+    /// A soft keyword that introduces a factory form rather than naming the factory. It counts only
+    /// when another identifier still follows it, so `ofInt` and a factory named `text` keep working.
+    private boolean isTrailingFactoryMarker(final String lexeme) {
+        return isSoftKeyword(lexeme)
+                && current + 1 < tokens.size()
+                && tokens.get(current + 1).type() == IDENTIFIER;
+    }
+
+    private Stmt.LiteralSuffixInput suffixInputForm() {
+        for (final var form : new String[]{"text", "string", "int32", "int64", "float64", "exact"}) {
+            if (!isTrailingFactoryMarker(form)) continue;
+            advance();
+            return switch (form) {
+                case "text", "string" -> Stmt.LiteralSuffixInput.TEXT;
+                case "int32" -> Stmt.LiteralSuffixInput.INT32;
+                case "int64" -> Stmt.LiteralSuffixInput.INT64;
+                case "float64" -> Stmt.LiteralSuffixInput.FLOAT64;
+                default -> Stmt.LiteralSuffixInput.EXACT;
+            };
+        }
+        return null;
     }
 
     public static Parser of(final List<Token> tokens) {
@@ -4380,11 +4402,15 @@ public final class Parser {
                         "A custom suffix cannot be combined with the built-in 'L' suffix.");
             }
             final var value = (java.math.BigInteger) number.literal();
-            if (value.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
+            if (value.compareTo(java.math.BigInteger.ONE.shiftLeft(63)) > 0) {
                 throw error(number, DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
                         "Positive Long literal is outside the supported Long range.");
             }
-            return new Expr.Literal(value.longValueExact(), TypeDescriptor.ofLong());
+            // The magnitude 2^63 only denotes a value when the literal is directly negated into
+            // `Long.MIN_VALUE`, so it keeps its exact representation until resolution folds it.
+            return value.bitLength() > 63
+                    ? new Expr.Literal(value, TypeDescriptor.ofLong(), value, null, number)
+                    : new Expr.Literal(value.longValueExact(), TypeDescriptor.ofLong(), value, null, number);
         }
 
         if (match(DOUBLE, STRING)) {
@@ -4800,7 +4826,14 @@ public final class Parser {
             if (check(MINUS) && tokens.get(current + 1).type() == INT) {
                 advance();
                 final var number = advance();
-                return literalPattern(keyword, -((Integer) number.literal()), TypeDescriptor.ofInt(), root);
+                final var magnitude = (java.math.BigInteger) number.literal();
+                final var signed = magnitude.negate();
+                if (signed.compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0) {
+                    throw error(number, DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                            "Negative Int literal pattern is outside the supported Int range.");
+                }
+                // An Int pattern always carries a BigInteger value, positive or negative.
+                return literalPattern(keyword, signed, TypeDescriptor.ofInt(), root);
             }
             if (check(MINUS) && tokens.get(current + 1).type() == LONG) {
                 advance();
@@ -4808,13 +4841,19 @@ public final class Parser {
                 final var magnitude = (java.math.BigInteger) number.literal();
                 if (magnitude.compareTo(java.math.BigInteger.ONE.shiftLeft(63)) > 0) {
                     throw error(number, DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                            "Negative Long literal is outside the supported Long range.");
+                            "Negative Long literal pattern is outside the supported Long range.");
                 }
                 return literalPattern(keyword, magnitude.negate().longValueExact(),
                         TypeDescriptor.ofLong(), root);
             }
             if (match(INT)) {
-                return literalPattern(keyword, previous().literal(), TypeDescriptor.ofInt(), root);
+                final var number = previous();
+                final var magnitude = (java.math.BigInteger) number.literal();
+                if (magnitude.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
+                    throw error(number, DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                            "Positive Int literal pattern is outside the supported Int range.");
+                }
+                return literalPattern(keyword, magnitude, TypeDescriptor.ofInt(), root);
             }
             if (match(LONG)) {
                 final var number = previous();

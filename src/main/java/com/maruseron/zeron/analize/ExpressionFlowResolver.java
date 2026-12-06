@@ -64,6 +64,70 @@ final class ExpressionFlowResolver {
         return TypeDescriptor.genericOf(TypeDescriptor.ofName(contract.name().lexeme()), targetType);
     }
 
+    /// Resolves `receiver[key]` through the `Index` capability (ZEP-0220).
+    private static TypeDescriptor resolveIndexedRead(final ResolutionContext context,
+                                                     final Expr.Index index,
+                                                     final TypeDescriptor receiverType,
+                                                     final TypeDescriptor keyType) {
+        final var contractType = TypeClassEvidence.indexingEvidence(context,
+                "zeron.lang.Index", receiverType, keyType, SYNTHETIC_IDENTIFIER);
+        if (contractType == null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    SYNTHETIC_IDENTIFIER,
+                    "Type '" + TypeFormatter.format(receiverType) + "' has no Index capability for key '"
+                            + TypeFormatter.format(keyType) + "'."));
+        }
+        final var call = indexedCall(index.array, "fetch", index.index);
+        call.setRequiredContractType(contractType);
+        final var resolved = MemberInteropResolver.resolveOperatorContractCall(
+                context, call, receiverType, contractType);
+        if (resolved == null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    SYNTHETIC_IDENTIFIER,
+                    "No Index witness provides 'fetch' for '" + TypeFormatter.format(receiverType) + "'."));
+        }
+        index.setResolvedCall(call);
+        return resolved;
+    }
+
+    /// Resolves `receiver[key] = value` through the `MutableIndex` capability (ZEP-0220).
+    ///
+    /// The assignment yields the assigned value, matching intrinsic array assignment.
+    private static TypeDescriptor resolveIndexedWrite(final ResolutionContext context,
+                                                      final Expr.IndexAssignment assignment,
+                                                      final TypeDescriptor receiverType,
+                                                      final TypeDescriptor keyType,
+                                                      final TypeDescriptor valueType) {
+        final var contractType = TypeClassEvidence.indexingEvidence(context,
+                "zeron.lang.MutableIndex", receiverType, keyType, SYNTHETIC_IDENTIFIER);
+        if (contractType == null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    SYNTHETIC_IDENTIFIER,
+                    "Type '" + TypeFormatter.format(receiverType)
+                            + "' has no MutableIndex capability for key '"
+                            + TypeFormatter.format(keyType) + "'."));
+        }
+        final var call = indexedCall(assignment.array, "set", assignment.index, assignment.value);
+        call.setRequiredContractType(contractType);
+        final var resolved = MemberInteropResolver.resolveOperatorContractCall(
+                context, call, receiverType, contractType);
+        if (resolved == null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    SYNTHETIC_IDENTIFIER,
+                    "No MutableIndex witness provides 'set' for '"
+                            + TypeFormatter.format(receiverType) + "'."));
+        }
+        assignment.setResolvedCall(call);
+        return valueType;
+    }
+
+    private static Expr.MemberCall indexedCall(final Expr receiver, final String name,
+                                               final Expr... arguments) {
+        final var token = new Token(TokenType.IDENTIFIER, name, null, SYNTHETIC_IDENTIFIER.span());
+        return new Expr.MemberCall(receiver, token, SYNTHETIC_IDENTIFIER, List.of(arguments),
+                List.of(), TypeDescriptor.ofInfer());
+    }
+
     private static TypeDescriptor operatorTargetType(final TypeDescriptor type) {
         return type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
     }
@@ -116,6 +180,8 @@ final class ExpressionFlowResolver {
         }
         if (expression instanceof Expr.Unary unary && unary.operator.type() == TokenType.MINUS
                 && isNumericExpression(unary.right)) {
+            final var folded = resolveDirectlyNegatedInteger(context, unary, expectedType);
+            if (folded != null) return folded;
             resolveExpectedExpression(context, unary.right, expectedType);
             return resolve(context, unary);
         }
@@ -168,6 +234,58 @@ final class ExpressionFlowResolver {
         return commonType;
     }
 
+    private static Expr.Literal directIntegerLiteral(final Expr expression) {
+        return switch (expression) {
+            case Expr.Literal literal when literal.exactInteger() != null -> literal;
+            case Expr.Grouping grouping -> directIntegerLiteral(grouping.expression);
+            default -> null;
+        };
+    }
+
+    /// A directly negated integer literal is range-checked as the signed value the program denotes.
+    /// Only the bounded minimum folds; every other negative literal keeps the ordinary unary path,
+    /// so a user-defined `Numeric` target still constructs the magnitude and applies negation.
+    private static TypeDescriptor resolveDirectlyNegatedInteger(final ResolutionContext context,
+                                                                final Expr.Unary unary,
+                                                                final TypeDescriptor expectedType) {
+        final var literal = directIntegerLiteral(unary.right);
+        if (literal == null) return null;
+        final var magnitude = literal.exactInteger();
+        final var signed = magnitude.negate();
+        final var target = switch (expectedType) {
+            case null -> (TypeDescriptor) TypeDescriptor.ofInt();
+            case NullableDescriptor nullableExpected -> nullableExpected.baseType();
+            default -> expectedType;
+        };
+        final boolean fitsSigned;
+        final boolean fitsMagnitude;
+        if (target instanceof IntDescriptor) {
+            fitsSigned = inLongRange(signed, Integer.MIN_VALUE, Integer.MAX_VALUE);
+            fitsMagnitude = inLongRange(magnitude, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        } else if (target instanceof LongDescriptor) {
+            fitsSigned = inLongRange(signed, Long.MIN_VALUE, Long.MAX_VALUE);
+            fitsMagnitude = inLongRange(magnitude, Long.MIN_VALUE, Long.MAX_VALUE);
+        } else {
+            return null;
+        }
+        if (!fitsSigned || fitsMagnitude) return null;
+        literal.foldSignedInteger(signed);
+        literal.setType(target);
+        unary.setType(target);
+        return target;
+    }
+
+    private static boolean adjacentTo(final Token operator, final Token literal) {
+        return operator.span().end().offset().longValue()
+                == literal.span().start().offset().longValue();
+    }
+
+    private static boolean inLongRange(final java.math.BigInteger value,
+                                       final long minimum, final long maximum) {
+        return value.compareTo(java.math.BigInteger.valueOf(minimum)) >= 0
+                && value.compareTo(java.math.BigInteger.valueOf(maximum)) <= 0;
+    }
+
     private static boolean isNumericExpression(final Expr expression) {
         return expression instanceof Expr.Literal literal
                 && (literal.exactInteger() != null || literal.exactDecimal() != null)
@@ -181,7 +299,12 @@ final class ExpressionFlowResolver {
     private static boolean resolveNumericLiteral(final ResolutionContext context,
                                                  final Expr.Literal literal,
                                                  final TypeDescriptor expectedType) {
-        if (expectedType.isNullable() || expectedType instanceof NullDescriptor
+        if (expectedType instanceof NullableDescriptor nullableExpected) {
+            // An unsuffixed literal in a nullable numeric type converts to the non-null base type;
+            // the enclosing context then applies the ordinary non-null-to-nullable assignability.
+            return resolveNumericLiteral(context, literal, nullableExpected.baseType());
+        }
+        if (expectedType instanceof NullDescriptor
                 || expectedType instanceof InferDescriptor) return false;
         final var targetType = operatorTargetType(expectedType);
         final boolean decimal = literal.exactDecimal() != null;
@@ -199,8 +322,13 @@ final class ExpressionFlowResolver {
                 || targetType instanceof LongDescriptor && literal.exactInteger() != null
                 && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
                 || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                    where, "Integer literal is outside the expected type's range."));
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where, "Numeric literal is outside the expected type's range."));
+        }
+        if (targetType instanceof FloatDescriptor && literal.exactDecimal() != null
+                && !Double.isFinite(literal.exactDecimal().doubleValue())) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where, "Decimal literal is outside the finite Float range."));
         }
 
         if (expectedType instanceof IntDescriptor || expectedType instanceof LongDescriptor) {
@@ -241,6 +369,12 @@ final class ExpressionFlowResolver {
 
     private static TypeDescriptor resolveSuffixedLiteral(
             final ResolutionContext context, final Expr.SuffixedLiteral literal) {
+        return resolveSuffixedLiteral(context, literal, false);
+    }
+
+    private static TypeDescriptor resolveSuffixedLiteral(
+            final ResolutionContext context, final Expr.SuffixedLiteral literal,
+            final boolean signedInput) {
         final var imported = context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
         if (imported == null) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
@@ -278,42 +412,88 @@ final class ExpressionFlowResolver {
                     mapping.constructorName(), "A numeric literal suffix factory must be a unary named constructor."));
         }
         final var parameterType = constructor.typeDescriptor().parameters().getFirst();
-        final Expr argument;
-        if (mapping.stringInput()) {
-            if (!(parameterType instanceof StringDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                        mapping.constructorName(), "A string suffix factory must accept String."));
+        final var provider = com.maruseron.zeron.domain.NumericSuffixProvider.of(
+                com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
+                imported.ownerName(), suffix.name().lexeme(), mapping);
+        final var input = provider.input() != null
+                ? provider.input() : impliedInput(parameterType, provider.category());
+        // Only a signed category factory includes a directly adjacent prefix minus in the value it
+        // receives; an unsigned factory keeps the ordinary unary-negation meaning.
+        final boolean appliesSign = signedInput && provider.signed();
+        // `text` preserves the exact token spelling, including radix prefixes and separators. A
+        // signed text factory also receives the leading sign.
+        final var textSpelling = appliesSign
+                ? "-" + literal.number().lexeme() : literal.number().lexeme();
+        final var numericSpelling = appliesSign
+                ? "-" + literal.number().lexeme().replace("_", "")
+                : literal.number().lexeme().replace("_", "");
+        final Expr argument = switch (input) {
+            case TEXT -> {
+                if (!(parameterType instanceof StringDescriptor)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                            mapping.constructorName(), "A text suffix factory must accept String."));
+                }
+                yield new Expr.Literal(textSpelling, TypeDescriptor.ofString());
             }
-            argument = new Expr.Literal(literal.number().lexeme(), TypeDescriptor.ofString());
-        } else if (category == Stmt.LiteralSuffixCategory.INTEGER) {
-            final var integer = integerValue(literal);
-            if (parameterType instanceof IntDescriptor) {
-                if (integer.compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
-                        || integer.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+            case INT32 -> {
+                if (!(parameterType instanceof IntDescriptor)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                            mapping.constructorName(), "An int32 suffix factory must accept Int."));
+                }
+                final var value = signedInteger(literal, appliesSign);
+                if (value.compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
+                        || value.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
                             literal.number(), "Integer literal is outside the suffix factory's Int range."));
                 }
-                argument = new Expr.Literal(integer.intValue(), TypeDescriptor.ofInt());
-            } else if (parameterType instanceof LongDescriptor) {
-                if (integer.compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
-                        || integer.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                yield new Expr.Literal(value.intValue(), TypeDescriptor.ofInt());
+            }
+            case INT64 -> {
+                if (!(parameterType instanceof LongDescriptor)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                            mapping.constructorName(), "An int64 suffix factory must accept Long."));
+                }
+                final var value = signedInteger(literal, appliesSign);
+                if (value.compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
+                        || value.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
                             literal.number(), "Integer literal is outside the suffix factory's Long range."));
                 }
-                argument = new Expr.Literal(integer.longValue(), TypeDescriptor.ofLong());
-            } else {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                        mapping.constructorName(), "An integer suffix factory must accept Int, Long, or String."));
-                throw new IllegalStateException("Unreachable");
+                yield new Expr.Literal(value.longValue(), TypeDescriptor.ofLong());
             }
-        } else {
-            if (!(parameterType instanceof FloatDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                        mapping.constructorName(), "A decimal suffix factory must accept Float or String."));
+            case FLOAT64 -> {
+                if (!(parameterType instanceof FloatDescriptor)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                            mapping.constructorName(), "A float64 suffix factory must accept Float."));
+                }
+                final var value = Double.parseDouble(numericSpelling);
+                if (!Double.isFinite(value)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                            literal.number(), "Decimal literal is outside the finite Float range."));
+                }
+                yield new Expr.Literal(value, TypeDescriptor.ofFloat());
             }
-            argument = new Expr.Literal(Double.parseDouble(literal.number().lexeme().replace("_", "")),
-                    TypeDescriptor.ofFloat());
-        }
+            case EXACT -> {
+                final var carrier = TypeDescriptor.ofName(
+                        category == Stmt.LiteralSuffixCategory.INTEGER
+                                ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
+                if (!carrier.equals(parameterType)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                            mapping.constructorName(), "An exact suffix factory must accept "
+                                    + simpleName(carrier.name()) + "."));
+                }
+                yield exactSuffixArgument(context, literal, category, numericSpelling,
+                        mapping.constructorName());
+            }
+        };
 
         final var classToken = new Token(TokenType.IDENTIFIER, imported.ownerName(), null, literal.number().span());
         final var receiver = new Expr.Variable(classToken, TypeDescriptor.ofInfer());
@@ -324,6 +504,67 @@ final class ExpressionFlowResolver {
         literal.setType(resultType);
         context.recordReference(literal.suffix(), suffix.name(), resultType);
         return resultType;
+    }
+
+    /// The shipped declaration vocabulary omitted the input form and let the factory parameter type
+    /// select it. That mapping is retained for `integer: ofInt` and `decimal: ofFloat`.
+    private static Stmt.LiteralSuffixInput impliedInput(final TypeDescriptor parameterType,
+                                                        final Stmt.LiteralSuffixCategory category) {
+        if (parameterType instanceof StringDescriptor) return Stmt.LiteralSuffixInput.TEXT;
+        if (parameterType instanceof IntDescriptor) return Stmt.LiteralSuffixInput.INT32;
+        if (parameterType instanceof LongDescriptor) return Stmt.LiteralSuffixInput.INT64;
+        if (parameterType instanceof FloatDescriptor) return Stmt.LiteralSuffixInput.FLOAT64;
+        return Stmt.LiteralSuffixInput.EXACT;
+    }
+
+    /// Whether the directly negated suffixed literal has a factory that opted into signed input.
+    /// The probe never reports diagnostics; the ordinary resolution path owns them.
+    private static boolean suffixAcceptsSignedInput(final ResolutionContext context,
+                                                    final Expr.SuffixedLiteral literal) {
+        final var imported = context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
+        if (imported == null) return false;
+        final var owner = context.classes.get(imported.ownerName());
+        if (owner == null) return false;
+        final var suffix = owner.literalSuffixes().stream()
+                .filter(candidate -> candidate.name().lexeme().equals(imported.suffixName()))
+                .findFirst().orElse(null);
+        if (suffix == null) return false;
+        final var category = literal.info().kind()
+                == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
+                ? Stmt.LiteralSuffixCategory.INTEGER : Stmt.LiteralSuffixCategory.DECIMAL;
+        return suffix.factories().stream()
+                .filter(factory -> factory.category() == category)
+                .anyMatch(factory -> com.maruseron.zeron.domain.NumericSuffixProvider.of(
+                        com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
+                        imported.ownerName(), suffix.name().lexeme(), factory).signed());
+    }
+
+    private static java.math.BigInteger signedInteger(final Expr.SuffixedLiteral literal,
+                                                      final boolean appliesSign) {
+        final var magnitude = integerValue(literal);
+        return appliesSign ? magnitude.negate() : magnitude;
+    }
+
+    /// `exact` delivers the public exact carrier rather than a compiler-private value: `Integer` for
+    /// integer categories and `Rational` for decimal categories.
+    private static Expr exactSuffixArgument(final ResolutionContext context,
+                                            final Expr.SuffixedLiteral literal,
+                                            final Stmt.LiteralSuffixCategory category,
+                                            final String spelling,
+                                            final Token where) {
+        final var carrierType = TypeDescriptor.ofName(
+                category == Stmt.LiteralSuffixCategory.INTEGER
+                        ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
+        final var carrierToken = new Token(TokenType.IDENTIFIER, carrierType.name(), null,
+                literal.number().span());
+        final var carrierReceiver = new Expr.Variable(carrierToken, TypeDescriptor.ofInfer());
+        final var constructorName = new Token(TokenType.IDENTIFIER, "fromLiteralText", null,
+                literal.number().span());
+        final var call = new Expr.MemberCall(carrierReceiver, constructorName, where,
+                List.of(new Expr.Literal(spelling, TypeDescriptor.ofString())),
+                List.of(), TypeDescriptor.ofInfer());
+        MemberInteropResolver.resolveMemberCall(context, call);
+        return call;
     }
 
     private static java.math.BigInteger integerValue(final Expr.SuffixedLiteral literal) {
@@ -600,6 +841,11 @@ final class ExpressionFlowResolver {
                 final var indexType = resolve(context, index.index);
                 final var arrayType = receiverType instanceof ReferenceDescriptor reference
                         ? reference.baseType() : receiverType;
+                if (!(arrayType instanceof ByteArrayDescriptor) && !(arrayType instanceof ArrayDescriptor)) {
+                    final var resultType = resolveIndexedRead(context, index, receiverType, indexType);
+                    index.setType(resultType);
+                    yield resultType;
+                }
                 final var id = arrayType instanceof ByteArrayDescriptor
                         ? IntrinsicId.BYTE_ARRAY_READ : IntrinsicId.ARRAY_READ;
                 final var typeArguments = arrayType instanceof ArrayDescriptor genericArray
@@ -618,17 +864,28 @@ final class ExpressionFlowResolver {
                 final var receiverType = resolve(context, assignment.array);
                 MemberInteropResolver.ensureMutationThroughThisFieldAllowed(
                         context, assignment.array, SYNTHETIC_IDENTIFIER);
-                if (!(receiverType instanceof ReferenceDescriptor reference)
+                final var capabilityReceiver = !(receiverType instanceof ReferenceDescriptor reference)
                         || !(reference.baseType() instanceof ArrayDescriptor
-                            || reference.baseType() instanceof ByteArrayDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                            assignment.operator,
-                            "Array slot assignment requires a mutable &Array<T> view."));
-                    yield TypeDescriptor.ofUnit();
+                            || reference.baseType() instanceof ByteArrayDescriptor);
+                if (capabilityReceiver) {
+                    // Indexed assignment mutates the receiver, so the existing mutable-receiver rule
+                    // applies before the capability lookup runs.
+                    if (!(receiverType instanceof ReferenceDescriptor)) {
+                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                                assignment.operator,
+                                "Indexed assignment requires a mutable reference to the receiver."));
+                    }
+                    final var keyType = resolve(context, assignment.index);
+                    final var storedType = resolve(context, assignment.value);
+                    final var resultType = resolveIndexedWrite(context, assignment, receiverType,
+                            keyType, storedType);
+                    assignment.setType(resultType);
+                    yield resultType;
                 }
-                    final var indexType = resolve(context, assignment.index);
-                    final var valueType = resolve(context, assignment.value);
-                    final var arrayType = reference.baseType();
+                final var reference = (ReferenceDescriptor) receiverType;
+                final var indexType = resolve(context, assignment.index);
+                final var valueType = resolve(context, assignment.value);
+                final var arrayType = reference.baseType();
                     final var id = arrayType instanceof ByteArrayDescriptor
                             ? IntrinsicId.BYTE_ARRAY_WRITE : IntrinsicId.ARRAY_WRITE;
                     final var typeArguments = arrayType instanceof ArrayDescriptor genericArray
@@ -778,8 +1035,15 @@ final class ExpressionFlowResolver {
                             && binary.right instanceof Expr.Literal) {
                         resolveExpectedExpression(context, binary.right, leftType);
                     }
-                    final var contractName = binary.operator.type() == TokenType.SLASH
-                            ? "zeron.numeric.Fractional" : "zeron.numeric.Numeric";
+                    // Each operator selects its own capability, so a type can support addition
+                    // without division and `/` never falls back to a silently rounding member.
+                    final var contractName = switch (binary.operator.type()) {
+                        case PLUS -> "zeron.lang.Additive";
+                        case MINUS -> "zeron.lang.Subtractive";
+                        case STAR -> "zeron.lang.Multiplicative";
+                        case SLASH -> "zeron.lang.Divisible";
+                        default -> throw new IllegalArgumentException("Unsupported numeric operator.");
+                    };
                     final var methodName = switch (binary.operator.type()) {
                         case PLUS -> "add";
                         case MINUS -> "subtract";
@@ -1069,6 +1333,19 @@ final class ExpressionFlowResolver {
                 yield TypeDescriptor.ofBoolean();
             }
             case Expr.Unary unary -> {
+                if (unary.operator.type() == TokenType.MINUS) {
+                    // A directly adjacent prefix minus participates in a signed suffix factory.
+                    if (unary.right instanceof Expr.SuffixedLiteral suffixed
+                            && adjacentTo(unary.operator, suffixed.number())
+                            && suffixAcceptsSignedInput(context, suffixed)) {
+                        final var resultType = resolveSuffixedLiteral(context, suffixed, true);
+                        unary.setType(resultType);
+                        unary.markSignFolded();
+                        yield resultType;
+                    }
+                    final var folded = resolveDirectlyNegatedInteger(context, unary, null);
+                    if (folded != null) yield folded;
+                }
                 final var operandType = resolve(context, unary.right);
                 if (unary.operator.type() == TokenType.BANG_BANG) {
                     if (operandType instanceof NullableDescriptor nullable) {
@@ -1091,7 +1368,7 @@ final class ExpressionFlowResolver {
                 if (unary.operator.type() == TokenType.MINUS
                         && !isBuiltInArithmeticType(operandType)) {
                     final var resultType = resolveNumericOperator(context, unary.right, operandType,
-                            "zeron.numeric.Numeric", "negate", List.of(), unary.operator);
+                            "zeron.lang.Negatable", "negate", List.of(), unary.operator);
                     unary.setOperatorCall((Expr.MemberCall) resultType.call());
                     unary.setType(resultType.type());
                     yield resultType.type();
@@ -1540,7 +1817,7 @@ final class ExpressionFlowResolver {
                 final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
                         Set.of(), List.of(), MatchRootKind.SEALED);
                 armPatterns.add(pattern);
-                if (arm.guard() == null && pattern.irrefutable()) fullyHandledEffects.add(effect);
+                if (armCoversDomain(arm.guard() != null, pattern)) fullyHandledEffects.add(effect);
             }
         } finally {
             RaisedEffectFlow.endHandledExpression(
@@ -1755,7 +2032,7 @@ final class ExpressionFlowResolver {
                 final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
                         Set.of(), List.of(), MatchRootKind.SEALED);
                 armPatterns.add(pattern);
-                if (arm.guard() == null && pattern.irrefutable()) fullyHandledEffects.add(effect);
+                if (armCoversDomain(arm.guard() != null, pattern)) fullyHandledEffects.add(effect);
             }
             for (int index = 0; index < handler.arms.size(); index++) {
                 final var arm = handler.arms.get(index);
@@ -2270,6 +2547,11 @@ final class ExpressionFlowResolver {
         final boolean dataClassRoot = !sealedRoot && scrutineeClass != null
                 && scrutineeClass.dataClass() && !scrutineeClass.isEffect();
         final boolean productRoot = context.products.containsKey(scrutineeType.name());
+        // A concrete class opts into direct-root matching by exposing at least one public pattern.
+        // The root denotes that exact class; it does not create a closed family of subclasses.
+        final boolean directClassRoot = !sealedRoot && !dataClassRoot && scrutineeClass != null
+                && !scrutineeClass.isEffect()
+                && scrutineeClass.patterns().stream().anyMatch(Stmt.Pattern::isPublic);
         final boolean literalRoot = isLiteralPatternType(scrutineeType);
         final boolean concreteLiteralRoot = isConcretePatternType(context, scrutineeType)
                 && match.arms.stream().anyMatch(arm -> containsLiteralPattern(arm.pattern()));
@@ -2282,6 +2564,10 @@ final class ExpressionFlowResolver {
             rootKind = MatchRootKind.DATA_CLASS;
         } else if (productRoot) {
             rootKind = MatchRootKind.PRODUCT;
+        } else if (directClassRoot) {
+            // An opted-in concrete class selects the direct-class root kind before literal mode, so
+            // a nested literal inside such a case stays an ordinary nested pattern.
+            rootKind = MatchRootKind.CONCRETE_CLASS;
         } else if (literalRoot && match.arms.stream().anyMatch(arm -> containsLiteralPattern(arm.pattern()))) {
             rootKind = MatchRootKind.LITERAL;
         } else if (concreteLiteralRoot) {
@@ -2307,6 +2593,7 @@ final class ExpressionFlowResolver {
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
                 : rootKind == MatchRootKind.PRODUCT || rootKind == MatchRootKind.DATA_CLASS
                 || rootKind == MatchRootKind.CONCRETE_LITERAL
+                || rootKind == MatchRootKind.CONCRETE_CLASS
                 ? new LinkedHashSet<>(Set.of(scrutineeType.name()))
                 : new LinkedHashSet<String>();
         // Arms of a match over a concrete sum may name that sum's cases without qualification,
@@ -2314,9 +2601,10 @@ final class ExpressionFlowResolver {
         final var scrutineeSum = context.sums.get(matchDomainType.name());
         if (scrutineeSum != null) context.pushUnqualifiedSumCases(scrutineeSum);
         final var matchedNames = new LinkedHashSet<String>();
-        final var matchedApplications = new LinkedHashSet<TypeDescriptor>();
         final var coveredNames = new LinkedHashSet<String>();
-        final var coveredApplications = new LinkedHashSet<TypeDescriptor>();
+        // Identities covered by an unguarded, total case. Alternatives of one OR-pattern union
+        // their covered identities; distinct refutable cases never combine into a partition.
+        final var coveredIdentities = new LinkedHashSet<TypeDescriptor>();
         final var matchedLiterals = new LinkedHashSet<LiteralPatternKey>();
         boolean wildcardSeen = false;
         boolean rootCovered = false;
@@ -2337,9 +2625,8 @@ final class ExpressionFlowResolver {
             }
             final var pattern = resolveMatchPattern(context, arm.pattern(), scrutineeType, true,
                     permittedNames, contractArguments, rootKind);
-            if (rootKind == MatchRootKind.APPLIED) {
-                if (!arm.pattern().wildcard() && pattern.matchedType() instanceof GenericDescriptor
-                        && coveredApplications.contains(pattern.matchedType())) {
+            if (!arm.pattern().wildcard() && !pattern.coveredIdentities().isEmpty()) {
+                if (pattern.coveredIdentities().stream().anyMatch(coveredIdentities::contains)) {
                     Zeron.resolutionError(new ResolutionError(
                             DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
                             arm.keyword(), "An applied match case with the same exact identity "
@@ -2392,36 +2679,20 @@ final class ExpressionFlowResolver {
                 endScope(context);
                 if (!pattern.openingBinders().isEmpty()) context.popOpeningScope();
             }
+            // A guarded arm does not cover the case for later arms.
+            if (arm.guard() == null && (pattern.irrefutable() || pattern.identityTotal())) {
+                if (pattern.matchedType() != null) coveredNames.add(pattern.matchedType().name());
+            }
             if (arm.guard() == null) {
-                if (rootKind == MatchRootKind.APPLIED) {
-                    if (pattern.matchedType() instanceof GenericDescriptor) {
-                        matchedApplications.add(pattern.matchedType());
-                    }
-                } else {
-                    matchedNames.addAll(pattern.coveredClasses());
-                }
-                if (pattern.irrefutable()) {
-                    if (pattern.matchedType() instanceof GenericDescriptor) {
-                        coveredApplications.add(pattern.matchedType());
-                    }
-                    if (pattern.matchedType() != null) {
-                        coveredNames.add(pattern.matchedType().name());
-                    }
-                }
-                if (pattern.identityTotal()) {
-                    if (pattern.matchedType() instanceof GenericDescriptor) {
-                        coveredApplications.add(pattern.matchedType());
-                    }
-                    if (pattern.matchedType() != null) {
-                        coveredNames.add(pattern.matchedType().name());
-                    }
-                }
+                matchedNames.addAll(pattern.coveredClasses());
+                coveredIdentities.addAll(pattern.coveredIdentities());
                 matchedLiterals.addAll(pattern.coveredLiterals());
                 if (rootKind == MatchRootKind.APPLIED) {
                     rootCovered = pattern.irrefutable();
                 } else if (rootKind == MatchRootKind.SEALED && matchedNames.containsAll(permittedNames)
                         || (rootKind == MatchRootKind.PRODUCT || rootKind == MatchRootKind.DATA_CLASS
-                        || rootKind == MatchRootKind.CONCRETE_LITERAL)
+                        || rootKind == MatchRootKind.CONCRETE_LITERAL
+                        || rootKind == MatchRootKind.CONCRETE_CLASS)
                         && matchedNames.contains(scrutineeType.name())
                         || rootKind == MatchRootKind.LITERAL
                         && TypeDescriptor.ofBoolean().equals(scrutineeType)
@@ -2445,6 +2716,8 @@ final class ExpressionFlowResolver {
                     ? "a wildcard or a statically total application"
                     : rootKind == MatchRootKind.DATA_CLASS
                     ? "a wildcard or a total data-class pattern"
+                    : rootKind == MatchRootKind.CONCRETE_CLASS
+                    ? "a wildcard or a total class pattern"
                     : "a wildcard or total pattern";
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
                     match.keyword,
@@ -2465,6 +2738,7 @@ final class ExpressionFlowResolver {
         APPLIED,
         PRODUCT,
         DATA_CLASS,
+        CONCRETE_CLASS,
         LITERAL,
         CONCRETE_LITERAL
     }
@@ -2553,11 +2827,24 @@ final class ExpressionFlowResolver {
 
     private record MatchBinding(Token name, TypeDescriptor type) {}
 
+    /// Whether an arm's pattern covers the whole value or effect it tests. Guards are opaque, so
+    /// a guarded arm never establishes coverage. `match` exhaustiveness and effect-handler
+    /// completeness share this single rule.
+    private static boolean armCoversDomain(final boolean guarded, final MatchPatternResolution pattern) {
+        return !guarded && pattern.irrefutable();
+    }
+
+    /// One alternative's resolved pattern.
+    ///
+    /// `identityTotal` is a per-alternative bit meaning "this alternative's applied-identity test
+    /// always succeeds". `coveredIdentities` is the set of exact applications the alternative
+    /// covers, which a single bit and a single `matchedType` cannot express across OR-alternatives.
     private record MatchPatternResolution(Map<String, MatchBinding> bindings,
                                           Set<String> coveredClasses,
                                           Set<LiteralPatternKey> coveredLiterals,
                                           boolean irrefutable,
                                           boolean identityTotal,
+                                          Set<TypeDescriptor> coveredIdentities,
                                           TypeDescriptor matchedType,
                                           List<TypeParameterDescriptor> openingBinders) {
         MatchPatternResolution(final Map<String, MatchBinding> bindings,
@@ -2577,6 +2864,26 @@ final class ExpressionFlowResolver {
                                final TypeDescriptor matchedType) {
             this(bindings, coveredClasses, coveredLiterals, irrefutable, identityTotal, matchedType,
                     List.of());
+        }
+
+        MatchPatternResolution(final Map<String, MatchBinding> bindings,
+                               final Set<String> coveredClasses,
+                               final Set<LiteralPatternKey> coveredLiterals,
+                               final boolean irrefutable,
+                               final boolean identityTotal,
+                               final TypeDescriptor matchedType,
+                               final List<TypeParameterDescriptor> openingBinders) {
+            this(bindings, coveredClasses, coveredLiterals, irrefutable, identityTotal,
+                    identityCoverage(identityTotal, matchedType), matchedType, openingBinders);
+        }
+
+        /// The exact identity a total applied test covers. An unapplied generic target that adopts
+        /// the scrutinee's application carries that application as its matched type, so it is
+        /// covered here as well.
+        private static Set<TypeDescriptor> identityCoverage(final boolean identityTotal,
+                                                            final TypeDescriptor matchedType) {
+            return identityTotal && matchedType instanceof GenericDescriptor
+                    ? Set.of(matchedType) : Set.of();
         }
     }
 
@@ -2598,6 +2905,7 @@ final class ExpressionFlowResolver {
             final var names = first.bindings().keySet();
             final var covered = new LinkedHashSet<String>();
             final var coveredLiterals = new LinkedHashSet<LiteralPatternKey>();
+            final var coveredIdentities = new LinkedHashSet<TypeDescriptor>();
             boolean irrefutable = false;
             for (int i = 0; i < alternatives.size(); i++) {
                 final var alternative = alternatives.get(i);
@@ -2617,16 +2925,21 @@ final class ExpressionFlowResolver {
                 }
                 covered.addAll(alternative.coveredClasses());
                 coveredLiterals.addAll(alternative.coveredLiterals());
+                coveredIdentities.addAll(alternative.coveredIdentities());
                 irrefutable |= alternative.irrefutable();
             }
-            return new MatchPatternResolution(first.bindings(), covered, coveredLiterals, irrefutable, inputType);
+            return new MatchPatternResolution(first.bindings(), covered, coveredLiterals, irrefutable,
+                    irrefutable, coveredIdentities, inputType, List.of());
         }
 
         if (pattern.literal() != null) {
             final var literalType = pattern.literal().getType();
             if (!isLiteralPatternType(literalType)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Literal patterns currently support only Int, Boolean, and String."));
+                        pattern.keyword(), literalType instanceof FloatDescriptor
+                                ? "Floating-point literal patterns are not supported."
+                                : "Literal patterns currently support only Int, Long, Char, Boolean, "
+                                        + "and String."));
             }
             final var valueType = inputType instanceof ReferenceDescriptor reference
                     ? reference.baseType() : inputType;
@@ -3017,13 +3330,20 @@ final class ExpressionFlowResolver {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Match cases must name classes."));
         }
+        // An unapplied target on a generic class inherits the scrutinee's application for both
+        // substitution and coverage instead of introducing a separate refutable identity.
+        final var effectiveClassType = !(patternType instanceof GenericDescriptor)
+                && !classDeclaration.typeParameters().isEmpty()
+                && effectiveInputType instanceof GenericDescriptor input
+                && input.name().equals(patternType.name())
+                ? (TypeDescriptor) input : patternType;
         if (root && rootKind != MatchRootKind.APPLIED) {
-            if (!permittedNames.contains(patternType.name())) {
+            if (!permittedNames.contains(effectiveClassType.name())) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Class '" + patternType.name()
+                        pattern.keyword(), "Class '" + effectiveClassType.name()
                                 + "' is not permitted by the sealed contract."));
             }
-            final var classArguments = patternType instanceof GenericDescriptor generic
+            final var classArguments = effectiveClassType instanceof GenericDescriptor generic
                     ? generic.typeParameters()
                     : List.<TypeDescriptor>of();
             if (!classArguments.equals(contractArguments)) {
@@ -3031,25 +3351,27 @@ final class ExpressionFlowResolver {
                         pattern.keyword(),
                         "Match case type arguments must match the sealed contract's type arguments."));
             }
-        } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternType)) {
+        } else if (!root && !context.typeCompatibility.canTypeTest(inputType, effectiveClassType)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(), "Nested pattern type is incompatible with its extracted value."));
         }
 
-        pattern.resolve(null, patternType, false);
+        pattern.resolve(null, effectiveClassType, false);
         final var bindings = new LinkedHashMap<String, MatchBinding>();
         if (pattern.alias() != null) {
             // A payload-bearing effect is handled as a mutable object: its `mut` members must stay
             // reachable through the alias, without upgrading a read-only value elsewhere.
             final var aliasType = classDeclaration.isEffect()
-                    && context.effectHierarchy.hasState(patternType.name())
-                    ? new ReferenceDescriptor(patternType)
-                    : patternType;
+                    && context.effectHierarchy.hasState(effectiveClassType.name())
+                    ? new ReferenceDescriptor(effectiveClassType)
+                    : effectiveClassType;
             addPatternBinding(context, bindings, pattern.alias(), aliasType);
         }
+        // Totality accumulates: the root or applied-identity test seen above, the named
+        // declaration's own guard, and every nested pattern must all be total.
         boolean refutable = root && rootKind == MatchRootKind.APPLIED
-                ? !patternType.equals(inputType)
-                : !root && !patternType.equals(inputType);
+                ? !effectiveClassType.equals(inputType)
+                : !root && !effectiveClassType.equals(inputType);
         if (pattern.extractor() != null) {
             final var declaration = classDeclaration.patterns().stream()
                     .filter(candidate -> candidate.name().lexeme().equals(pattern.extractor().lexeme()))
@@ -3065,10 +3387,10 @@ final class ExpressionFlowResolver {
                             pattern.extractor(), "Pattern expects " + declaration.outputs().size()
                                     + " outputs, found " + pattern.arguments().size() + "."));
                 }
-                pattern.resolve(declaration, patternType, false);
-                refutable = declaration.refutable();
+                pattern.resolve(declaration, effectiveClassType, false);
+                refutable |= declaration.refutable();
                 final var substitutions = TypeResolver.substitutionsFor(
-                        context, classDeclaration.typeParameters(), patternType);
+                        context, classDeclaration.typeParameters(), effectiveClassType);
                 for (int i = 0; i < declaration.outputs().size(); i++) {
                     final var outputType = TypeSubstitution.substitute(
                             declaration.outputs().get(i).type(), substitutions);
@@ -3095,17 +3417,17 @@ final class ExpressionFlowResolver {
                 }
                 final var resolvedOutput = MemberInteropResolver.resolvedPropertyType(
                         context, patternType.name(), property, patternType);
-                pattern.resolve(null, patternType, true);
+                pattern.resolve(null, effectiveClassType, true);
                 pattern.setResolvedPatternTypes(property.type(), resolvedOutput);
                 final var nested = resolveMatchPattern(context, pattern.arguments().getFirst(), resolvedOutput,
                         false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), pattern.arguments().getFirst().keyword());
-                refutable = !nested.irrefutable();
+                refutable |= !nested.irrefutable();
             }
         }
         return new MatchPatternResolution(bindings,
-                root && !refutable ? Set.of(patternType.name()) : Set.of(),
-                Set.of(), !refutable, pattern.extractor() == null || !refutable, patternType);
+                root && !refutable ? Set.of(effectiveClassType.name()) : Set.of(),
+                Set.of(), !refutable, pattern.extractor() == null || !refutable, effectiveClassType);
     }
 
     private static TypeDescriptor findUnqualifiedPatternSum(final ResolutionContext context,
@@ -4269,14 +4591,33 @@ final class ExpressionFlowResolver {
     }
 
     private static TypeDescriptor resolveLiteral(final ResolutionContext context, final Expr.Literal literal) {
+        final var where = literal.numericToken() == null ? SYNTHETIC_IDENTIFIER : literal.numericToken();
         if (literal.numericConversionCall() == null
                 && literal.exactInteger() != null
                 && literal.getType() instanceof IntDescriptor
-                && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
-                || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)) {
-            final var where = literal.numericToken() == null ? SYNTHETIC_IDENTIFIER : literal.numericToken();
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                    where, "Integer literal is outside the default Int range."));
+                && (literal.foldedSignedInteger()
+                        .compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
+                || literal.foldedSignedInteger()
+                        .compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where, "Numeric literal is outside the default Int range."));
+        }
+        if (literal.numericConversionCall() == null
+                && literal.exactInteger() != null
+                && literal.getType() instanceof LongDescriptor
+                && (literal.foldedSignedInteger()
+                        .compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
+                || literal.foldedSignedInteger()
+                        .compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where, "Numeric literal is outside the default Long range."));
+        }
+        if (literal.numericConversionCall() == null
+                && literal.exactDecimal() != null
+                && literal.getType() instanceof FloatDescriptor
+                && !Double.isFinite(literal.exactDecimal().doubleValue())) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where, "Decimal literal is outside the finite Float range."));
         }
         return literal.getType();
     }

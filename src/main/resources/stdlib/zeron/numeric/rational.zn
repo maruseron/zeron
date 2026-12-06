@@ -2,10 +2,15 @@ package zeron.numeric;
 
 import com.maruseron.zeron.runtime.RationalValue;
 
+import zeron.lang.Additive;
 import zeron.lang.Comparable;
+import zeron.lang.Divisible;
 import zeron.lang.Display;
 import zeron.lang.Eq;
 import zeron.lang.Hashable;
+import zeron.lang.Multiplicative;
+import zeron.lang.Negatable;
+import zeron.lang.Subtractive;
 import zeron.lang.Ordering;
 
 external fn rationalFromLiteralText(value: String): &RationalValue;
@@ -96,6 +101,16 @@ public class Rational is Ratio<Integer>, Hashable<Rational>, Comparable<Rational
         return Ordering.Equal();
     }
 }
+
+default delegating witness Additive<Rational> for Rational {}
+
+default delegating witness Subtractive<Rational> for Rational {}
+
+default delegating witness Negatable<Rational> for Rational {}
+
+default delegating witness Multiplicative<Rational> for Rational {}
+
+default delegating witness Divisible<Rational> for Rational {}
 
 default delegating witness Numeric<Rational> for Rational {
     static fn fromInteger(value: Integer): Rational = Rational.fromInteger(value);

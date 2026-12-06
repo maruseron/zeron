@@ -1425,7 +1425,11 @@ final class MemberInteropResolver {
                     call.name, "This method does not declare type parameters."));
         }
         if (receiverOperation) {
-            ensureAssignable(context, receiverParameter, receiverBaseType, call.name);
+            // A mutating operation takes its receiver by reference, so the reference view of the
+            // receiver is the argument rather than the dereferenced base type.
+            final var receiverArgument = receiverParameter instanceof ReferenceDescriptor
+                    && receiverType instanceof ReferenceDescriptor ? receiverType : receiverBaseType;
+            ensureAssignable(context, receiverParameter, receiverArgument, call.name);
         }
         call.setResolvedDescriptor(resolvedSignature);
         ensureMemberCallArity(call, resolvedSignature, minimumArity,

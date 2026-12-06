@@ -506,17 +506,29 @@ public final class ZeronLibraryIndexTest {
         final var libraryRoot = Files.createTempDirectory(Path.of("target"), "zeron-numeric-library-");
         final var library = parse("Library.zn", """
                 package %s;
+                import zeron.lang.Additive;
+                import zeron.lang.Multiplicative;
+                import zeron.lang.Negatable;
+                import zeron.lang.Subtractive;
                 import zeron.numeric.Integer;
                 import zeron.numeric.Numeric;
                 public class Vector {
                     public property value: Int;
                     public constructor new;
                 }
-                witness Numeric<Vector> for Vector {
+                witness Additive<Vector> for Vector {
                     fn add(other: Vector): Vector = Vector.new(this.value + other.value);
+                }
+                witness Subtractive<Vector> for Vector {
                     fn subtract(other: Vector): Vector = Vector.new(this.value - other.value);
+                }
+                witness Multiplicative<Vector> for Vector {
                     fn multiply(other: Vector): Vector = Vector.new(this.value * other.value);
+                }
+                witness Negatable<Vector> for Vector {
                     fn negate(): Vector = Vector.new(-this.value);
+                }
+                witness Numeric<Vector> for Vector {
                     fn abs(): Vector = Vector.new(this.value.abs());
                     fn signum(): Vector = Vector.new(this.value.signum());
                     static fn fromInteger(value: Integer): Vector = Vector.new(value.toIntExact());

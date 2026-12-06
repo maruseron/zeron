@@ -402,6 +402,58 @@ final class BytecodeEmitter {
         throw new IllegalStateException("Array literal intrinsic has a non-array result type.");
     }
 
+    /// Emits `receiver[key] = value` through a resolved `MutableIndex.set` call.
+    ///
+    /// `set` returns `Unit`, so the assignment keeps its value in a temporary when the result is
+    /// used, matching intrinsic array assignment.
+    private static void emitIndexedCapabilityWrite(final CompilationContext context,
+                                                   final CodeBuilder composer,
+                                                   final Expr.IndexAssignment assignment,
+                                                   final boolean retainResult) {
+        final var call = assignment.resolvedCall();
+        if (call.witnessMethodName() == null) {
+            throw new IllegalStateException("A resolved indexed assignment must dispatch through a witness helper.");
+        }
+        final var storedType = assignment.value.getType();
+        final var storedKind = TypeDescriptor.toJavaClassDesc(storedType).descriptorString();
+        var storedSlot = -1;
+        // The receiver, key, and value are evaluated once, in source order.
+        emitExpr(context, composer, call.receiver);
+        final var helperType = call.witnessMethodType();
+        final var receiverOffset = call.witnessMethodHasReceiver() ? 1 : 0;
+        emitExpr(context, composer, assignment.index);
+        emitConversion(context, composer, context.lastEmittedType,
+                TypeSubstitution.erase(helperType.parameters().get(receiverOffset)));
+        emitExpr(context, composer, assignment.value);
+        if (retainResult) {
+            final var temporary = new Token(TokenType.IDENTIFIER,
+                    "$indexedStore$" + assignment.operator.span().start().line()
+                            + "$" + assignment.operator.span().start().column(), null,
+                    assignment.operator.span());
+            storedSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, temporary, storedType,
+                    BindingMutability.IMMUTABLE);
+            context.symbols.define(temporary);
+            composer.storeLocal(TypeKind.fromDescriptor(storedKind), storedSlot + context.localSlotOffset);
+            NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
+        }
+        emitConversion(context, composer, context.lastEmittedType,
+                TypeSubstitution.erase(helperType.parameters().get(receiverOffset + 1)));
+        emitHiddenArguments(context, composer, call.evidenceArguments(), call.reifiedArguments());
+        final var owner = context.metadata.functionOwner(call.witnessMethodOwner());
+        if (owner == null) {
+            throw new IllegalStateException("Resolved witness helper owner not found.");
+        }
+        composer.invokestatic(ClassDesc.of(owner), call.witnessMethodName(),
+                withHiddenParameters(toJavaMethodDescriptor(helperType),
+                        call.evidenceArguments().size(), call.reifiedArguments().size()));
+        context.lastEmittedType = TypeDescriptor.ofUnit();
+        if (retainResult) {
+            emitPop(context, composer, context.lastEmittedType);
+            NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
+            context.lastEmittedType = storedType;
+        }
+    }
+
     private static void emitArrayRead(CompilationContext context, final CodeBuilder composer,
                                final Expr.Index index,
                                final ResolvedIntrinsicOperation operation ){
@@ -531,8 +583,21 @@ final class BytecodeEmitter {
             case Expr.PropertyCompoundAssignment assignment ->
                     emitPropertyCompoundAssignment(context, composer, assignment);
             case Expr.ArrayLiteral literal -> emitIntrinsicOperation(context, composer, literal, true);
-            case Expr.Index index -> emitIntrinsicOperation(context, composer, index, true);
-            case Expr.IndexAssignment assignment -> emitIntrinsicOperation(context, composer, assignment, true);
+            case Expr.Index index -> {
+                if (index.resolvedCall() != null) {
+                    emitMemberCall(context, composer, index.resolvedCall());
+                    context.lastEmittedType = index.getType();
+                } else {
+                    emitIntrinsicOperation(context, composer, index, true);
+                }
+            }
+            case Expr.IndexAssignment assignment -> {
+                if (assignment.resolvedCall() != null) {
+                    emitIndexedCapabilityWrite(context, composer, assignment, true);
+                } else {
+                    emitIntrinsicOperation(context, composer, assignment, true);
+                }
+            }
             case Expr.Assignment assignment -> {
                 if (assignment.implicitPropertyAssignment() != null) {
                     emitPropertyAssignment(context, composer,
@@ -835,10 +900,10 @@ final class BytecodeEmitter {
                     emitMemberCall(context, composer, literal.numericConversionCall());
                     context.lastEmittedType = literal.getType();
                 } else if (literal.exactInteger() != null && literal.getType() instanceof IntDescriptor) {
-                    composer.ldc(literal.exactInteger().intValueExact());
+                    composer.ldc(literal.foldedSignedInteger().intValueExact());
                     context.lastEmittedType = literal.getType();
                 } else if (literal.exactInteger() != null && literal.getType() instanceof LongDescriptor) {
-                    composer.ldc(literal.exactInteger().longValueExact());
+                    composer.ldc(literal.foldedSignedInteger().longValueExact());
                     context.lastEmittedType = literal.getType();
                 } else switch (literal.value) {
                     case String s -> {
@@ -903,6 +968,10 @@ final class BytecodeEmitter {
                         composer.ixor();
                         context.lastEmittedType = TypeDescriptor.ofInt();
                     }
+                } else if (unary.signFolded()) {
+                    // The signed suffix factory already received the sign in its value.
+                    emitExpr(context, composer, unary.right);
+                    context.lastEmittedType = unary.getType();
                 } else {
                     emitExpr(context, composer, unary.right);
                     final var opcode = TypeDescriptor.toJavaClassDesc(unary.getType()).descriptorString();

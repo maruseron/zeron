@@ -20,13 +20,15 @@ lowering machinery.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | Accepted | — |
+| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | In progress | — |
 
 ## Sequencing
 
 The capability stage follows [ZEP-0219](../../zeps/ZEP-0219.md): inferred operator bounds should use
 the same capability contracts as direct operator resolution. Literal operands keep aggregate evidence
-until literal construction gains its own capability in the numeric-surface workstream.
+until literal construction gains its own capability in the numeric-surface workstream. The capability
+stage is implemented; the callable stage collects a function shape for an invoked parameter, but the
+use site cannot instantiate the resulting scheme yet, so the part stays in progress.
 
 The callable-parameter stage is independent of the operator work. It extends the constraint collector
 with a small unification graph and does not change the runtime function-shape model.

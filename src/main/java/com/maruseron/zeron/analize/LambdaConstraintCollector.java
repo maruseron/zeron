@@ -18,26 +18,104 @@ final class LambdaConstraintCollector {
 
     private final ResolutionContext context;
     private final Expr.Lambda lambda;
-    private final List<TypeParameterDescriptor> provisionalParameters;
+    private final int scopeId;
+    /// Constraint nodes: the lambda's parameters first, then a fresh node per invoked result and
+    /// per unknown argument position of an invoked parameter.
+    private final ArrayList<TypeParameterDescriptor> provisionalParameters;
+    private final List<Integer> parents = new ArrayList<>();
     private final Map<String, Integer> parameterIndices = new HashMap<>();
+    private final Map<TypeParameterDescriptor, Integer> nodeIndices = new HashMap<>();
     private final Map<Integer, List<TypeDescriptor>> bounds = new HashMap<>();
     private final Map<Integer, TypeDescriptor> concreteTypes = new HashMap<>();
+    /// Inferred function shapes for invoked lambda parameters, keyed by the parameter's root.
+    private final Map<Integer, FunctionDescriptor> callableShapes = new HashMap<>();
     private final Set<Integer> generalized = new HashSet<>();
-    private final int[] parents;
 
     private LambdaConstraintCollector(final ResolutionContext context, final Expr.Lambda lambda) {
         this.context = context;
         this.lambda = lambda;
-        final int scope = SCOPES.incrementAndGet();
-        final var parameters = new ArrayList<TypeParameterDescriptor>(lambda.params.size());
-        parents = new int[lambda.params.size()];
-        for (int index = 0; index < lambda.params.size(); index++) {
-            final var parameter = new TypeParameterDescriptor(scope, "LambdaT" + index);
-            parameters.add(parameter);
-            parameterIndices.put(lambda.params.get(index).lexeme(), index);
-            parents[index] = index;
+        this.scopeId = SCOPES.incrementAndGet();
+        this.provisionalParameters = new ArrayList<>(lambda.params.size());
+        for (final var parameter : lambda.params) {
+            parameterIndices.put(parameter.lexeme(), addNode("LambdaT" + provisionalParameters.size()));
         }
-        provisionalParameters = List.copyOf(parameters);
+    }
+
+    private int addNode(final String name) {
+        final var parameter = new TypeParameterDescriptor(scopeId, name);
+        provisionalParameters.add(parameter);
+        nodeIndices.put(parameter, provisionalParameters.size() - 1);
+        parents.add(provisionalParameters.size() - 1);
+        return provisionalParameters.size() - 1;
+    }
+
+    /// Records the function shape of a parameter that the body invokes (ZEP-0228).
+    ///
+    /// The shape's parameters are the argument types, using the caller's constraint nodes where an
+    /// argument is itself a lambda parameter, and its result is a fresh node so later operators,
+    /// members, and callees can constrain it.
+    private void inferCallableParameter(final Expr.Call call) {
+        final var calleeIndex = parameterIndices.getOrDefault(call.callee.lexeme(), -1);
+        if (calleeIndex < 0) return;
+        final var calleeRoot = root(calleeIndex);
+        final var argumentTypes = new ArrayList<TypeDescriptor>(call.arguments.size());
+        for (final var argument : call.arguments) {
+            final var known = inferKnownType(argument);
+            argumentTypes.add(known != null ? known
+                    : provisionalParameters.get(freshNode()));
+        }
+        final var resultType = provisionalParameters.get(freshNode());
+        final var shape = (FunctionDescriptor) TypeDescriptor.functionOf(
+                call.callee.lexeme(), resultType, argumentTypes.toArray(TypeDescriptor[]::new));
+        final var existing = callableShapes.get(calleeRoot);
+        if (existing == null) {
+            callableShapes.put(calleeRoot, shape);
+        } else {
+            // A second invocation must have the same arity and unify its argument and result types
+            // with the first.
+            if (existing.arity() != shape.arity()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                        call.callee,
+                        "Lambda binding '" + call.callee.lexeme()
+                                + "' is invoked at two arities; annotate its function type."));
+                return;
+            }
+            for (int index = 0; index < shape.arity(); index++) {
+                unifyNodes(existing.parameters().get(index), shape.parameters().get(index));
+            }
+            unifyNodes(existing.returnType(), shape.returnType());
+        }
+        generalized.add(calleeRoot);
+        markReferencedNodes(shape);
+    }
+
+    private void unifyNodes(final TypeDescriptor left, final TypeDescriptor right) {
+        final var leftIndex = nodeIndex(left);
+        final var rightIndex = nodeIndex(right);
+        if (leftIndex >= 0 && rightIndex >= 0) {
+            union(leftIndex, rightIndex);
+        } else if (leftIndex >= 0) {
+            concreteTypes.putIfAbsent(root(leftIndex), right);
+        } else if (rightIndex >= 0) {
+            concreteTypes.putIfAbsent(root(rightIndex), left);
+        }
+    }
+
+    private int nodeIndex(final TypeDescriptor type) {
+        return type instanceof TypeParameterDescriptor parameter
+                ? nodeIndices.getOrDefault(parameter, -1) : -1;
+    }
+
+    private void markReferencedNodes(final TypeDescriptor type) {
+        for (int index = 0; index < provisionalParameters.size(); index++) {
+            if (containsTypeParameter(type, provisionalParameters.get(index))) {
+                generalized.add(root(index));
+            }
+        }
+    }
+
+    private int freshNode() {
+        return addNode("LambdaR" + provisionalParameters.size());
     }
 
     static Result collect(final ResolutionContext context, final Expr.Lambda lambda) {
@@ -49,10 +127,11 @@ final class LambdaConstraintCollector {
         final var rootIndices = new LinkedHashSet<Integer>();
         for (final var index : collector.generalized) rootIndices.add(collector.root(index));
         for (final var index : collector.concreteTypes.keySet()) rootIndices.add(collector.root(index));
+        for (final var index : collector.callableShapes.keySet()) rootIndices.add(collector.root(index));
         final var initialRootCount = rootIndices.size();
 
         final var provisionalToCanonical = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
-        for (int index = 0; index < collector.parents.length; index++) {
+        for (int index = 0; index < collector.parents.size(); index++) {
             if (rootIndices.contains(collector.root(index))) {
                 provisionalToCanonical.put(collector.provisionalParameters.get(index),
                         collector.provisionalParameters.get(collector.root(index)));
@@ -60,7 +139,7 @@ final class LambdaConstraintCollector {
         }
 
         final var canonicalBounds = new LinkedHashMap<Integer, LinkedHashSet<TypeDescriptor>>();
-        for (int index = 0; index < collector.parents.length; index++) {
+        for (int index = 0; index < collector.parents.size(); index++) {
             final var root = collector.root(index);
             if (!rootIndices.contains(root)) continue;
             final var destination = canonicalBounds.computeIfAbsent(root, _ -> new LinkedHashSet<>());
@@ -93,13 +172,18 @@ final class LambdaConstraintCollector {
             canonicalToFinal.put(canonical, parameter);
         }
 
-        final var parameters = new ArrayList<TypeDescriptor>(collector.parents.length);
-        for (int index = 0; index < collector.parents.length; index++) {
+        // Only the lambda's own parameters form the parameter list; fresh callable nodes are
+        // generalizable binders, not parameters.
+        final var parameters = new ArrayList<TypeDescriptor>(collector.lambda.params.size());
+        for (int index = 0; index < collector.lambda.params.size(); index++) {
             final var root = collector.root(index);
             final var concrete = collector.concreteTypes.get(root);
+            final var shape = collector.callableShapes.get(root);
             final var canonical = collector.provisionalParameters.get(root);
             parameters.add(concrete != null
                     ? concrete
+                    : shape != null
+                    ? TypeSubstitution.substitute(shape, canonicalToFinal)
                     : rootIndices.contains(root)
                     ? canonicalToFinal.get(canonical)
                     : TypeDescriptor.ofInfer());
@@ -113,7 +197,7 @@ final class LambdaConstraintCollector {
             final LinkedHashMap<Integer, LinkedHashSet<TypeDescriptor>> canonicalBounds) {
         final var scope = collector.provisionalParameters.getFirst().scopeId();
         final var provisionalToCanonical = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
-        for (int index = 0; index < collector.parents.length; index++) {
+        for (int index = 0; index < collector.parents.size(); index++) {
             final var root = collector.root(index);
             if (rootIndices.contains(root)) {
                 provisionalToCanonical.put(collector.provisionalParameters.get(index),
@@ -136,10 +220,13 @@ final class LambdaConstraintCollector {
             typeParameters.add(parameter);
             canonicalToFinal.put(canonical, parameter);
         }
-        final var parameters = new ArrayList<TypeDescriptor>(collector.parents.length);
-        for (int index = 0; index < collector.parents.length; index++) {
+        final var parameters = new ArrayList<TypeDescriptor>(collector.lambda.params.size());
+        for (int index = 0; index < collector.lambda.params.size(); index++) {
             final var root = collector.root(index);
-            parameters.add(rootIndices.contains(root)
+            final var shape = collector.callableShapes.get(root);
+            parameters.add(shape != null
+                    ? TypeSubstitution.substitute(shape, canonicalToFinal)
+                    : rootIndices.contains(root)
                     ? canonicalToFinal.get(collector.provisionalParameters.get(root))
                     : TypeDescriptor.ofInfer());
         }
@@ -193,6 +280,7 @@ final class LambdaConstraintCollector {
                 scan(property.receiver);
             }
             case Expr.Call call -> {
+                inferCallableParameter(call);
                 inferCalleeBounds(call);
                 call.arguments.forEach(this::scan);
             }
@@ -325,18 +413,21 @@ final class LambdaConstraintCollector {
     }
 
     private void inferOperatorBound(final Expr.Binary binary) {
-        final String contractName;
-        switch (binary.operator.type()) {
-            case PLUS, MINUS, STAR -> contractName = "zeron.numeric.Numeric";
-            case SLASH -> contractName = "zeron.numeric.Fractional";
-            case LESS, LESS_EQUAL, GREATER, GREATER_EQUAL -> contractName = "zeron.lang.Comparable";
-            default -> {
-                return;
-            }
-        }
+        final var operator = binary.operator.type();
+        final var capability = switch (operator) {
+            case PLUS -> "zeron.lang.Additive";
+            case MINUS -> "zeron.lang.Subtractive";
+            case STAR -> "zeron.lang.Multiplicative";
+            case SLASH -> "zeron.lang.Divisible";
+            case LESS, LESS_EQUAL, GREATER, GREATER_EQUAL -> "zeron.lang.Comparable";
+            default -> null;
+        };
+        if (capability == null) return;
         final var left = lambdaParameter(binary.left);
         final var right = lambdaParameter(binary.right);
         if (left < 0 && right < 0) return;
+        if (operator == com.maruseron.zeron.scan.TokenType.PLUS
+                && inferStringConcatenation(binary, left, right)) return;
         if (left >= 0 && right >= 0) union(left, right);
         final var target = left >= 0 ? left : right;
         final var other = left >= 0 ? binary.right : binary.left;
@@ -345,14 +436,68 @@ final class LambdaConstraintCollector {
             concreteTypes.putIfAbsent(root(target), concrete);
             return;
         }
+        // A numeric literal keeps the aggregate requirement: the literal still needs aggregate
+        // construction evidence, and the aggregate already entails the capability.
+        final var contractName = isNumericLiteral(other) ? aggregateOperatorContract(operator) : capability;
         addOperatorBound(target, contractName, binary.operator);
+    }
+
+    /// `String + T` reads T through `Display`, so a parameter on the right of a `String` operand
+    /// infers `Display`. A parameter on the left of a `String` operand is a `String` receiver,
+    /// because only a `String` left operand concatenates. Two unresolved operands keep the numeric
+    /// reading.
+    private boolean inferStringConcatenation(final Expr.Binary binary, final int left, final int right) {
+        final var leftKnown = inferKnownType(binary.left);
+        if (leftKnown instanceof StringDescriptor && right >= 0) {
+            addDisplayBound(right, binary.operator);
+            return true;
+        }
+        if (left >= 0 && inferKnownType(binary.right) instanceof StringDescriptor) {
+            concreteTypes.putIfAbsent(root(left), TypeDescriptor.ofString());
+            return true;
+        }
+        return false;
+    }
+
+    private void addDisplayBound(final int parameterIndex, final Token where) {
+        final var contract = context.contracts.values().stream()
+                .filter(candidate -> candidate.name().lexeme().equals("zeron.lang.Display"))
+                .findFirst().orElse(null);
+        if (contract == null) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED, where,
+                    "The standard zeron.lang.Display contract is not available."));
+            return;
+        }
+        final var index = root(parameterIndex);
+        bounds.computeIfAbsent(index, _ -> new ArrayList<>())
+                .add(TypeDescriptor.ofName(contract.name().lexeme()));
+        generalized.add(index);
+    }
+
+    private static String aggregateOperatorContract(final com.maruseron.zeron.scan.TokenType operator) {
+        return switch (operator) {
+            case SLASH -> "zeron.numeric.Fractional";
+            case PLUS, MINUS, STAR -> "zeron.numeric.Numeric";
+            default -> "zeron.lang.Comparable";
+        };
+    }
+
+    private static boolean isNumericLiteral(final Expr expression) {
+        final var candidate = expression instanceof Expr.Grouping grouping
+                ? grouping.expression : expression;
+        return candidate instanceof Expr.Literal literal
+                && (literal.value instanceof Integer || literal.value instanceof Long
+                    || literal.value instanceof Double || literal.value instanceof Byte);
     }
 
     private void inferUnaryOperatorBound(final Expr.Unary unary) {
         if (unary.operator.type() != com.maruseron.zeron.scan.TokenType.MINUS) return;
         final var operand = lambdaParameter(unary.right);
         if (operand < 0) return;
-        addOperatorBound(operand, "zeron.numeric.Numeric", unary.operator);
+        final var contractName = isNumericLiteral(unary.right)
+                ? "zeron.numeric.Numeric" : "zeron.lang.Negatable";
+        addOperatorBound(operand, contractName, unary.operator);
     }
 
     private void addOperatorBound(final int parameterIndex, final String contractName,
@@ -447,6 +592,11 @@ final class LambdaConstraintCollector {
     }
 
     private TypeDescriptor inferKnownType(final Expr expression) {
+        if (expression instanceof Expr.Call call) {
+            final var calleeIndex = parameterIndices.getOrDefault(call.callee.lexeme(), -1);
+            final var shape = calleeIndex < 0 ? null : callableShapes.get(root(calleeIndex));
+            if (shape != null) return shape.returnType();
+        }
         if (expression instanceof Expr.Variable variable) {
             final int parameterIndex = lambdaParameter(variable);
             if (parameterIndex >= 0) return provisionalParameters.get(parameterIndex);
@@ -626,14 +776,16 @@ final class LambdaConstraintCollector {
         final var leftRoot = root(left);
         final var rightRoot = root(right);
         if (leftRoot != rightRoot) {
-            parents[rightRoot] = leftRoot;
+            parents.set(rightRoot, leftRoot);
             final var concrete = concreteTypes.remove(rightRoot);
             if (concrete != null) concreteTypes.putIfAbsent(leftRoot, concrete);
+            final var shape = callableShapes.remove(rightRoot);
+            if (shape != null) callableShapes.putIfAbsent(leftRoot, shape);
         }
     }
 
     private int root(final int index) {
-        if (parents[index] != index) parents[index] = root(parents[index]);
-        return parents[index];
+        if (parents.get(index) != index) parents.set(index, root(parents.get(index)));
+        return parents.get(index);
     }
 }

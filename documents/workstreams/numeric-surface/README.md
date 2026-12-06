@@ -20,8 +20,8 @@ workstream covers the source-facing numeric surface after ZEP-0043 and ZEP-0071.
 | 3 | [ZEP-0044](../../zeps/ZEP-0044.md) | Unit literals, scaled units, dimensions, and exact conversion rules | — | Draft | — |
 | 4 | [ZEP-0045](../../zeps/ZEP-0045.md) | Contract-based operators with different operand and result types | Operator capabilities part 1 | Draft | — |
 | 5 | [ZEP-0046](../../zeps/ZEP-0046.md) | Bounded, destination-declared implicit widening for numeric expressions | Operator capabilities part 1 | Draft | — |
-| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, nullable base-type conversion, decimal overflow, and literal-domain diagnostics | Reconciled with part 1; may land independently | Accepted | — |
-| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Accepted | — |
+| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, nullable base-type conversion, decimal overflow, and literal-domain diagnostics | Reconciled with part 1; may land independently | Ready | — |
+| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Ready | — |
 
 ## Sequencing
 

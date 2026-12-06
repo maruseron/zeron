@@ -16,8 +16,8 @@ operator overloading, implicit conversion, or user-defined precedence.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; partial literal decoupling | — | Accepted | — |
-| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; runtime-checked miss semantics | Part 1 | Accepted | — |
+| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; partial literal decoupling | — | Ready | — |
+| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; runtime-checked miss semantics | Part 1 | Ready | — |
 
 ## Sequencing
 

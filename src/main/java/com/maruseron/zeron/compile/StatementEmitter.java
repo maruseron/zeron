@@ -112,7 +112,8 @@ final class StatementEmitter {
             case Stmt.Expression(Expr expression) -> {
                 if (expression instanceof Expr.PropertyAssignment assignment) {
                     emitPropertyAssignment(context, composer, assignment, false);
-                } else if (expression instanceof Expr.IndexAssignment assignment) {
+                } else if (expression instanceof Expr.IndexAssignment assignment
+                        && assignment.resolvedCall() == null) {
                     emitIntrinsicOperation(context, composer, assignment, false);
                 } else {
                     emitExpr(context, composer, expression);

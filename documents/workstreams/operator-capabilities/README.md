@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
+| Status | Active |
 | ZEPs | [ZEP-0219](../../zeps/ZEP-0219.md), [ZEP-0220](../../zeps/ZEP-0220.md) |
 
 ## Mission
@@ -16,8 +16,8 @@ operator overloading, implicit conversion, or user-defined precedence.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; decouple literal construction from operator eligibility | — | Draft | — |
-| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; checked miss semantics | Part 1 | Draft | — |
+| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; partial literal decoupling | — | Accepted | — |
+| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; runtime-checked miss semantics | Part 1 | Accepted | — |
 
 ## Sequencing
 
@@ -29,6 +29,9 @@ The heterogeneous operator and widening designs in the numeric-surface workstrea
 ([ZEP-0045](../../zeps/ZEP-0045.md), [ZEP-0046](../../zeps/ZEP-0046.md)) build on part 1. They may
 define additional contract shapes for differing operand and result types, but they must not change
 the meaning of the same-type capabilities or reopen the operator symbol set.
+
+Lambda inference part 1 ([ZEP-0228](../../zeps/ZEP-0228.md)) consumes the same capability table, so
+its capability stage lands after part 1. Its callable-parameter stage is independent.
 
 ## Boundaries
 
@@ -42,5 +45,5 @@ the meaning of the same-type capabilities or reopen the operator symbol set.
 
 ## Current focus
 
-Settle the capability granularity and migration path in part 1, then define the indexing capability
-in part 2. No part is assigned to a release.
+Both designs are accepted. Implement the capability-per-symbol migration in part 1, then the
+indexing capability in part 2. No part is assigned to a release; both are release-plan candidates.

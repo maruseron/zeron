@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
+| Status | Active |
 | ZEPs | [ZEP-0221](../../zeps/ZEP-0221.md) |
 
 ## Mission
@@ -15,7 +15,7 @@ explanation resources, and never change program meaning.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0221](../../zeps/ZEP-0221.md) | Lint registry, manifest and command-line levels, and staged rule inventory | [ZEP-0115](../../zeps/ZEP-0115.md) (shipped) | Draft | — |
+| 1 | [ZEP-0221](../../zeps/ZEP-0221.md) | Lint registry, manifest and command-line levels, and staged rule inventory | [ZEP-0115](../../zeps/ZEP-0115.md) (shipped) | Accepted | — |
 
 ## Sequencing
 
@@ -38,4 +38,5 @@ produce noisy warnings.
 - A `forbid` level, per-file policy, or external lint plugin system.
 - Trojan-source and bidirectional-text validation, which remains a non-configurable security check.
 - The `@Deprecated` annotation and public-documentation requirements that enable future rules.
+- A naming-convention policy; the naming-convention rule has no code until that policy exists.
 - Assigning a release version before implementation is selected in the active release plan.

@@ -6,7 +6,7 @@
 | Target version | 0.11.0 (working target; no parts selected) |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-05 |
+| Last reviewed | 2026-12-06 |
 
 | Theme | Stabilization, soundness, and developer tooling. Prioritize correctness gaps in effect handling, flow-fact invalidation, mutability, and class-pattern totality; complete the accepted interactive REPL; begin a tightly bounded bytecode-quality slice; and evaluate a corrective numeric/operator slice plus lint tooling alongside the scoped-resources candidates. |
 
@@ -22,15 +22,16 @@ dependencies satisfied before a part can be selected for release.
 | [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 1 | [ZEP-0193](../zeps/ZEP-0193.md) | Candidate | — | Implementation landed: structured suggestions, derived preferred state, edit validation and stale-edit dropping, terminal and LSP rendering, and the optional version-1 JSON field. Next gate is release selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 5 | [ZEP-0158](../zeps/ZEP-0158.md) | Candidate | Parts 1-3 (shipped) | Implementation landed: `TextReader.open`, `TextWriter.create`, and `HttpClient.use` block entry points, exercised by runtime and compiler tests. Next gate is release selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 6 | [ZEP-0162](../zeps/ZEP-0162.md) | Candidate | Parts 2 and 3 (shipped) | Implementation landed: targeted `ZR2041` diagnostics for scoped type arguments, instantiations, arrays, type parameters, function types, and host signatures, with the negative matrix. Next gate is release selection at scope freeze. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 7 | [ZEP-0197](../zeps/ZEP-0197.md) | Candidate | Parts 8 (ZEP-0202) and 10 (ZEP-0222); one-shot design accepted | Accept the one-shot model and terminal-closing design, then adopt `once` terminal/operator methods and the scoped `Stream.close`/cursor surface after parts 10 and 8. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 8 | [ZEP-0202](../zeps/ZEP-0202.md) | Candidate | Parts 2, 3, and 6 (shipped); part 10 | Accept the shared `scoped`/`once` type-level design and implement normalization, admissibility, variance, joins, and API-index encoding. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 10 | [ZEP-0222](../zeps/ZEP-0222.md) | Candidate | Parts 2 and 3 (shipped) | Accept the attribute-level `once` design, implement the moved-bit checker and consuming/`borrow` methods, then adopt on `Stream`. | — |
-| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 1 | [ZEP-0216](../zeps/ZEP-0216.md) | Candidate | — | Accept the stabilization design and land the class-pattern totality fix, direct class roots, and public member-discovery surface. | — |
-| [Numeric surface](../workstreams/numeric-surface/README.md) | 6 | [ZEP-0217](../zeps/ZEP-0217.md) | Candidate | Numeric-surface part 1 (reconciliation only; part 6 may land independently) | Reconcile the nullable contextual conversion with the literal-construction model, then implement the crash, signed-boundary, and literal-pattern range fixes. | — |
-| [Numeric surface](../workstreams/numeric-surface/README.md) | 7 | [ZEP-0218](../zeps/ZEP-0218.md) | Candidate | Numeric-surface parts 1–3 (design coordination) | Accept the suffix provider model and land it before the literal-construction parts depend on it. | — |
-| [Operator capabilities](../workstreams/operator-capabilities/README.md) | 1 | [ZEP-0219](../zeps/ZEP-0219.md) | Candidate | — | Accept the capability-per-symbol design and migrate the shipped `Numeric`/`Fractional` mapping. | — |
-| [Operator capabilities](../workstreams/operator-capabilities/README.md) | 2 | [ZEP-0220](../zeps/ZEP-0220.md) | Candidate | Operator-capabilities part 1 | Accept the `Index`/`MutableIndex` design after part 1 and land it in tandem with ZEP-0219. | — |
-| [Lint coverage and configuration](../workstreams/lint-coverage/README.md) | 1 | [ZEP-0221](../zeps/ZEP-0221.md) | Candidate | ZEP-0115 (shipped) | Accept the registry and configuration design, migrate the existing warnings, then stage the rule inventory. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 8 | [ZEP-0202](../zeps/ZEP-0202.md) | Candidate | Parts 2, 3, and 6 (shipped); part 10 (accepted) | Design accepted 2026-12-06. Implement admissibility, normalization, constructor introduction, `get`/`isEmpty` views, and API-index encoding. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 10 | [ZEP-0222](../zeps/ZEP-0222.md) | Candidate | Parts 2 and 3 (shipped) | Design accepted 2026-12-06. Implement the moved-declaration checker, `once`/`borrow` flags and sealing, branch result promotion, and API-index encoding. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 11 | [ZEP-0223](../zeps/ZEP-0223.md) | Candidate | Part 8 (ZEP-0202) | Design accepted 2026-12-06. Implement the read-only multi-element `FrozenList` fixture: admissibility, normalization, non-empty construction, `at`/`first`/`last` element views, `size`/`isEmpty` observations, and API-index encoding after part 8. | - |
+| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 1 | [ZEP-0216](../zeps/ZEP-0216.md) | Candidate | — | Design accepted 2026-12-06. Land the class-pattern totality fix first, then direct class roots, applied-identity coverage, and the public member-discovery surface. | — |
+| [Numeric surface](../workstreams/numeric-surface/README.md) | 6 | [ZEP-0217](../zeps/ZEP-0217.md) | Candidate | Reconciled with numeric-surface part 1; part 6 may land independently | Design accepted 2026-12-06. Implement token invariants, signed `Int`/`Long` boundaries with minimal minimum folding, literal-pattern ranges, nullable base-type conversion, decimal overflow, and literal-domain diagnostics. | — |
+| [Numeric surface](../workstreams/numeric-surface/README.md) | 7 | [ZEP-0218](../zeps/ZEP-0218.md) | Candidate | Numeric-surface parts 1–3 (design coordination) | Design accepted 2026-12-06. Implement the shared provider path, signed-before-range behavior, and fixed category/factory mapping before dependent literal-construction work; advance the API-index schema and rebuild libraries together. | — |
+| [Operator capabilities](../workstreams/operator-capabilities/README.md) | 1 | [ZEP-0219](../zeps/ZEP-0219.md) | Candidate | — | Design accepted 2026-12-06. Add the `zeron.lang` capabilities, migrate the shipped `Numeric`/`Fractional` mapping, and keep inferred-lambda bounds on the aggregates. | — |
+| [Operator capabilities](../workstreams/operator-capabilities/README.md) | 2 | [ZEP-0220](../zeps/ZEP-0220.md) | Candidate | Operator-capabilities part 1 | Design accepted 2026-12-06. Add `Index`/`MutableIndex`, the partially applied witness search, and the AST/emitter plumbing; land after part 1. | — |
+| [Lambda inference](../workstreams/lambda-inference/README.md) | 1 | [ZEP-0228](../zeps/ZEP-0228.md) | Candidate | Operator-capabilities part 1 for the capability stage; callable stage independent | Design accepted 2026-12-06. Implement capability operator inference with the numeric-literal guard and `String +`/`Display` rules, then callable-parameter inference. | — |
+| [Lint coverage and configuration](../workstreams/lint-coverage/README.md) | 1 | [ZEP-0221](../zeps/ZEP-0221.md) | Candidate | ZEP-0115 (shipped) | Design accepted 2026-12-06. Migrate the existing warnings, then stage the rule inventory. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 8 | [ZEP-0195](../zeps/ZEP-0195.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed: call-boundary invalidation keeps binding-value and `Length` facts, drops heap observations, and routes the exemption through the derived immutability query. Next gate is release selection at scope freeze; closure and host-boundary execution tests are still missing. | — |
 | [Static verification](../workstreams/static-verification/README.md) | 9 | [ZEP-0196](../zeps/ZEP-0196.md) | Candidate | Parts 1, 3, and 8 | Implementation landed: derivation, `admits immutable`, diagnostics, pinned tri-state facts, complete field exports, the fact-semantics version, and external requirement edges in schema 22. Focused separate-compilation tests pass; next gate is release selection at scope freeze. | — |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 1 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | - | Implementation landed: parser-backed completeness and unit spans, submission source maps with user/generated/library provenance, `:warnings user\|all\|summary\|off`, user-span suggestion rendering, JLine 4 terminal rendering, and non-interactive prompt suppression. Next gate is release selection at scope freeze. | - |
@@ -51,8 +52,12 @@ readiness, dependencies, and the stabilization goal.
 ## Explicit exclusions
 
 - Model metadata work.
-- Push-producer exploration (ZEP-0188 and ZEP-0189). The one-shot stream part is nominated
-  separately as scoped-resources part 7 (ZEP-0197).
+- Push-producer exploration (ZEP-0188 and ZEP-0189). The one-shot stream part (scoped-resources
+  part 7, ZEP-0197) is **not** nominated: its static surface needs the multi-element and
+  transformation slices 11-12 (ZEP-0223 and ZEP-0224) plus standard-library adoption (part 15,
+  ZEP-0227), so it belongs to the release plan that carries those slices.
+- Scoped-resources parts 12-15 (ZEP-0224, ZEP-0225, ZEP-0226, and ZEP-0227) are not nominated. Part 12
+  is the first candidate for the next plan after part 11 lands; parts 13-15 are later follow-ups.
 - Numeric-surface parts 1–5 are not nominated; only corrective part 6 (ZEP-0217) and provider part 7
   (ZEP-0218) are candidates.
 - Bytecode-quality part 2 (ZEP-0096), parts 3–5 (ZEP-0180–0182), part 7 (ZEP-0187), part 10
@@ -81,25 +86,32 @@ readiness, dependencies, and the stabilization goal.
   scalar observations, so the implementation must add conservative call invalidation and the
   intrinsic-carrier eligibility seed without changing current program behavior. Part 9 then
   generalizes eligibility with derived deep immutability; part 8 does not block on it.
-- Scoped-resources parts 5 and 6 are implemented; their next gate is selection. Parts 7, 8, and 10
-  are now candidates. Part 10 (ZEP-0222) supplies the attribute-level `once` slice; part 8
-  (ZEP-0202) completes `scoped` and `once` type-level admissibility in place; part 7 (ZEP-0197)
-  covers the one-shot `Stream` surface after parts 10 and 8. Version-1 `once` is binding-level affinity
-  with the runtime lifecycle as the backstop, not object-level uniqueness or exactly-once
-  consumption. Part 5's entry points (`TextReader.open`, `TextWriter.create`, `HttpClient.use`) are
-  per-type APIs and reuse the cycle's standard-library API version 25. Part 6 adds targeted `ZR2041`
-  diagnostics and a negative matrix, with no runtime descriptor or index change. ZEP-0197's one-shot
-  and terminal-closing runtime semantics land independently, but its static surface adopts `once`
-  from part 10 and the scoped close/cursor surface from part 8.
+- Scoped-resources parts 5 and 6 are implemented; their next gate is selection. Parts 8, 10, and 11
+  are candidates. Part 10 (ZEP-0222) is accepted and supplies the attribute-level `once` slice; part 8
+  (ZEP-0202) is the accepted read-only single-slot type-level slice; part 11 (ZEP-0223) extends it to
+  read-only multi-element access on the `FrozenList` fixture. Version-1 `once` is a binding mode with a
+  uniform moved-declaration set and the runtime lifecycle as the backstop, not object-level uniqueness
+  or exactly-once consumption. Part 5's entry points (`TextReader.open`, `TextWriter.create`,
+  `HttpClient.use`) are per-type APIs and reuse the cycle's standard-library API version 25. Part 6
+  adds targeted `ZR2041` diagnostics and a negative matrix, with no runtime descriptor or index change.
+  Parts 12-15 (ZEP-0224-ZEP-0227) are later follow-ups and are not nominated; part 12 is the first
+  candidate for the next plan. ZEP-0197 (part 7) is not nominated because its static surface depends
+  on parts 11, 12, and 15; its runtime lifecycle and terminal-closing semantics remain independently
+  designable, but the full part waits for the container arc and adoption.
 - Pattern-matching part 1 (ZEP-0216) is the release-blocking class-pattern totality fix and also
   completes direct class roots and the public member-discovery surface. Numeric-surface part 6
-  (ZEP-0217) repairs shipped literal behavior and must reconcile its nullable contextual conversion
-  with the part 1 construction model; part 7 (ZEP-0218) defines the suffix provider foundation and
-  should land before parts 1–3 depend on it. Operator-capabilities parts 1 and 2 (ZEP-0219 and
-  ZEP-0220) share the capability-per-symbol mechanism and should be reviewed together; part 2
-  depends on part 1. Lint coverage (ZEP-0221) is tooling only, reuses the existing warning channel,
-  and does not change program meaning. All are Draft and none is Ready; the next gate for each is
-  design acceptance and implementation.
+  (ZEP-0217) repairs shipped literal behavior and is accepted: its nullable conversion unwraps to the
+  non-null base type, and general propagation remains part 1. Part 7 (ZEP-0218) is accepted: its
+  suffix-provider implementation should land before parts 1–3 depend on it; compiled libraries can
+  move directly to the new index schema and be rebuilt together. Operator-capabilities parts 1
+  and 2 (ZEP-0219 and ZEP-0220) share the capability-per-symbol mechanism and were accepted together
+  on 2026-12-06; part 2 depends on part 1. Lambda inference part 1 (ZEP-0228) consumes the capability
+  table and is accepted alongside it; its callable-parameter stage is independent. Lint coverage
+  (ZEP-0221) is accepted tooling only, reuses the existing warning channel, and does not change
+  program meaning. Scoped-resources parts 8, 10, and 11, pattern-matching part 1, numeric-surface
+  parts 6 and 7, operator-capabilities parts 1 and 2, and lambda-inference part 1 are accepted; the
+  rest are Draft and none is Ready. The next gate for each is implementation where accepted,
+  otherwise design acceptance.
 - The entire REPL is a five-part, sequential workstream. Completing it alongside the soundness work
   and bytecode quality may make this broader than a stabilization-heavy release. Reassess at scope
   freeze rather than treating this candidate slate as a commitment.
@@ -155,8 +167,11 @@ readiness, dependencies, and the stabilization goal.
 
 ## Dropped or deferred
 
-- No parts are dropped. Scoped-resources part 7 ([ZEP-0197](../zeps/ZEP-0197.md)) was previously
-  deferred here; it is now nominated as a candidate as of 2026-12-05.
+- No parts are dropped. Scoped-resources part 7 (ZEP-0197) was removed from the candidate list on
+  2026-12-06: its static surface depends on parts 11, 12, and 15, so it moves to the release plan that
+  carries those slices. Its runtime one-shot lifecycle remains designable independently.
+- Scoped-resources parts 12-15 (ZEP-0224-ZEP-0227) are future parts with no nomination. Part 12 is the
+  first candidate for the next plan once part 11 lands.
 - Other explicit exclusions above have not been nominated as candidates.
 
 ## Publishing checklist

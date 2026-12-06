@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
+| Status | Active |
 | ZEPs | [ZEP-0044](../../zeps/ZEP-0044.md), [ZEP-0045](../../zeps/ZEP-0045.md), [ZEP-0046](../../zeps/ZEP-0046.md), [ZEP-0074](../../zeps/ZEP-0074.md), [ZEP-0075](../../zeps/ZEP-0075.md), [ZEP-0217](../../zeps/ZEP-0217.md), [ZEP-0218](../../zeps/ZEP-0218.md) |
 
 ## Mission
@@ -20,14 +20,15 @@ workstream covers the source-facing numeric surface after ZEP-0043 and ZEP-0071.
 | 3 | [ZEP-0044](../../zeps/ZEP-0044.md) | Unit literals, scaled units, dimensions, and exact conversion rules | — | Draft | — |
 | 4 | [ZEP-0045](../../zeps/ZEP-0045.md) | Contract-based operators with different operand and result types | Operator capabilities part 1 | Draft | — |
 | 5 | [ZEP-0046](../../zeps/ZEP-0046.md) | Bounded, destination-declared implicit widening for numeric expressions | Operator capabilities part 1 | Draft | — |
-| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, and nullable contextual conversion | Coordinate with part 1 | Draft | — |
-| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Draft | — |
+| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, nullable base-type conversion, decimal overflow, and literal-domain diagnostics | Reconciled with part 1; may land independently | Accepted | — |
+| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Accepted | — |
 
 ## Sequencing
 
 Parts 1 and 2 cover literal construction and should be designed against one shared resolution model.
-Part 6 repairs shipped literal and literal-pattern behavior and may land independently, but its
-nullable contextual conversion rule must be reconciled with the part 1 model.
+Part 6 repairs shipped literal and literal-pattern behavior and may land independently. Its nullable
+conversion rule is reconciled with part 1: it unwraps to the non-null base type and leaves general and
+composite propagation to part 1.
 Part 3 builds on the shipped custom suffix mechanism in ZEP-0043 and should be coordinated with the
 literal-construction parts so unit suffixes do not become a separate, inconsistent grammar.
 Part 7 defines the provider foundation for parts 1, 2, and 3; those parts should be designed against
@@ -51,6 +52,7 @@ may be adopted. No part is assigned to a release.
 
 ## Current focus
 
-Settle the suffix provider model in ZEP-0218 first, then review the literal-construction designs in
-ZEP-0075 and ZEP-0074 against it. After that, settle the relationship between heterogeneous operators
-and implicit widening in ZEP-0045/ZEP-0046.
+Implement the accepted literal and literal-pattern stabilization in ZEP-0217 and the suffix provider
+foundation in ZEP-0218 before parts 1–3 depend on them. Then review the literal-construction designs
+in ZEP-0075 and ZEP-0074 against that provider model. After that, settle the relationship between
+heterogeneous operators and implicit widening in ZEP-0045/ZEP-0046.

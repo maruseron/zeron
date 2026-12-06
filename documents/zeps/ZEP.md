@@ -224,7 +224,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Accepted | Unscheduled | — |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
 | [ZEP-0201](./ZEP-0201.md) | Transparent Type Aliases | Draft | Unscheduled | — |
-| [ZEP-0202](./ZEP-0202.md) | Origin- and Affinity-Preserving Generic Admissibility | Draft | Unscheduled | — |
+| [ZEP-0202](./ZEP-0202.md) | Read-Only Single-Slot Generic Admissibility | Accepted | Unscheduled | — |
 | [ZEP-0203](./ZEP-0203.md) | Canonical Witness Selection for Derived Equality and Hashing | Draft | Unscheduled | - |
 | [ZEP-0204](./ZEP-0204.md) | Production Distribution and Installation Layout | Draft | Unscheduled | - |
 | [ZEP-0205](./ZEP-0205.md) | Zeron 1.0 Compatibility and Stability Contract | Draft | Unscheduled | - |
@@ -238,13 +238,19 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
 | [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Draft | Unscheduled | - |
 | [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
-| [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Draft | Unscheduled | - |
-| [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Draft | Unscheduled | - |
-| [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Draft | Unscheduled | - |
-| [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Draft | Unscheduled | - |
-| [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Draft | Unscheduled | - |
-| [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Draft | Unscheduled | - |
-| [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Draft | Unscheduled | - |
+| [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Accepted | Unscheduled | - |
+| [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Accepted | Unscheduled | - |
+| [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Accepted | Unscheduled | - |
+| [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Accepted | Unscheduled | - |
+| [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Accepted | Unscheduled | - |
+| [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Accepted | Unscheduled | - |
+| [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Accepted | Unscheduled | - |
+| [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Accepted | Unscheduled | - |
+| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Draft | Unscheduled | - |
+| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Draft | Unscheduled | - |
+| [ZEP-0226](./ZEP-0226.md) | Origin and Affinity Relationships | Draft | Unscheduled | - |
+| [ZEP-0227](./ZEP-0227.md) | Standard-Library Container Adoption | Draft | Unscheduled | - |
+| [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Accepted | Unscheduled | - |
 
 ## Release history
 

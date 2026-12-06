@@ -33,6 +33,16 @@ Pick the range that matches the phase that detects the problem.
 Use the next free number in the range. Never reuse a retired code and never renumber. Changing a
 code is a user-visible break.
 
+### Literal-domain exception
+
+Numeric literal spelling and value-range diagnostics are a deliberate, narrow exception to the phase
+rule. `ZR1004` (numeric literal out of range) and `ZR1006` (invalid numeric literal) may be emitted
+by whichever phase can decide the rule: scanning for token spelling or a token-declared range,
+parsing for a syntactic literal pattern, and resolution for a target-dependent range. `ZR2030`
+remains the resolution family for suffix declaration, import, and usage; ordinary type mismatches
+remain `ZR2014`. This exception is defined by [ZEP-0217](../zeps/ZEP-0217.md) and does not apply to
+non-literal diagnostics.
+
 ## Adding a diagnostic
 
 1. **Add the catalog entry.** Follow the existing style and keep `ENTRIES` ordered by code.

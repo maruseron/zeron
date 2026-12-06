@@ -21,8 +21,9 @@ shape"; `ZR2029`–`ZR2034` carry the effect, suffix, protocol, contract-impleme
 and top-level families; `ZR2035`–`ZR2042` carry opening patterns, reified type use, witness
 declarations, witness lookup, handler forms, annotations, scoped-value use, and patterns. `matches`
 restrictions moved to `ZR2010`, sealed-contract declaration checks to `ZR1110`, and the misrouted
-`ZR2012`, `ZR2003`, `ZR1004`, and `ZR1104` sites to their family codes. `ZR2008` is now "Invalid
-match expression".
+`ZR2012`, `ZR2003`, and `ZR1104` sites to their family codes. `ZR1004` literal-range sites are
+retained by design under the literal-domain exception defined by
+[ZEP-0217](../zeps/ZEP-0217.md). `ZR2008` is now "Invalid match expression".
 
 ## Method
 
@@ -186,7 +187,7 @@ These are defects independent of any split; several can be fixed without a new c
 | --- | --- | --- |
 | Name resolution reported as a mutation error | `ExpressionFlowResolver.java:675` | ``Unknown value 'x'.`` uses `ZR2012`; it is `ZR2001` |
 | Ambiguous names reported as import errors | `MemberInteropResolver.java:3356`, `:3383`, `:3413`, `:3494`, `:1592` | Ambiguous type/function/namespace/extension uses `ZR2003`, but no import is involved; `ZR2002` is the family |
-| Scanning code used during typing | `ExpressionFlowResolver.java:202`, `:293`, `:300`, `:4302` | "Integer literal is outside the expected type's range" uses `ZR1004` after the scanner |
+| ~~Scanning code used during typing~~ | `ExpressionFlowResolver.java:202`, `:293`, `:300`, `:4302` | Superseded by [ZEP-0217](../zeps/ZEP-0217.md): literal value-range checks are a deliberate literal-domain exception, so resolver use of `ZR1004` is intended. |
 | Interop-generics limitation in three codes | `Parser.java:1238` (`ZR1104`), `DeclarationRegistry.java:528` (`ZR2024`), `TypeResolver.java:337` (`ZR2007`) | The same "external functions cannot be generic" rule appears as three different codes |
 | Same message, two codes | `Parser.java:1020` (`ZR1108`) and `StatementResolver.java:115` (`ZR2015`) | "Extensions can target only nominal Zeron types and supported built-in types." |
 | Same message, two codes | `DeclarationResolver.java:830` (`ZR2015`) and `ImportResolver.java:156` (`ZR2003`) | "The built-in 'L' suffix is reserved." |

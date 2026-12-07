@@ -41,6 +41,14 @@
   witness implements it with an explicit reference receiver. `ArrayList<T>`, `HashMap<K, V>`,
   `SortedMap<K, V>`, and `IdentityHashMap<K, V>` implement the capabilities directly, and
   `zeron.lang.indexingFailure<V>` raises the shared failure from a `fetch` that must produce a value.
+- `String` provides `Comparable<String>`, so `<`, `<=`, `>`, and `>=` order strings by Unicode code
+  unit through the host `String.compareTo`, and `String` keys work with `SortedMap`, `SortedSet`,
+  `PriorityQueue`, `sorted`, and `sort`. The order agrees with `Eq<String>` and `Hashable<String>` and
+  is not locale-sensitive.
+- `Float`, `Char`, and `Boolean` provide `Comparable`, so ordered collections accept them as element
+  and key types. `Float` orders by `Double.compare` and therefore agrees with `Eq<Float>` and
+  `Hashable<Float>` (`NaN` equal to itself and after every other value, `-0.0` before `0.0`); `Char`
+  orders by code point; `false` orders before `true`.
 - Let-bound lambda inference now derives per-operator capability bounds, keeps the aggregate bound
   when an operand is a numeric literal, follows `String + T` through `Display`, and infers the shape
   of an invoked parameter from the call. The resulting scheme instantiates at use sites from argument

@@ -217,6 +217,8 @@ public final class FunctionBindingRegistry {
                 TypeDescriptor.ofBoolean(), string, string);
         final var stringEndsWith = TypeDescriptor.functionOf("stringEndsWith",
                 TypeDescriptor.ofBoolean(), string, string);
+        final var compareStrings = TypeDescriptor.functionOf("compareStrings", TypeDescriptor.ofInt(),
+                string, string);
         final var stringLength = TypeDescriptor.functionOf("stringLength", TypeDescriptor.ofInt(), string);
         final var stringIsEmpty = TypeDescriptor.functionOf("stringIsEmpty", TypeDescriptor.ofBoolean(), string);
         final var stringSubstring = TypeDescriptor.functionOf("stringSubstring",
@@ -271,6 +273,8 @@ public final class FunctionBindingRegistry {
                 TypeDescriptor.ofBoolean(), string);
         final var stringToFloat = TypeDescriptor.functionOf("stringToFloat",
                 TypeDescriptor.ofFloat(), string);
+        final var compareFloats = TypeDescriptor.functionOf("compareFloats", TypeDescriptor.ofInt(),
+                TypeDescriptor.ofFloat(), TypeDescriptor.ofFloat());
         final var charToInt = TypeDescriptor.functionOf("charToInt",
                 TypeDescriptor.ofInt(), TypeDescriptor.ofChar());
         final var intToChar = TypeDescriptor.functionOf("intToChar",
@@ -472,6 +476,13 @@ public final class FunctionBindingRegistry {
                         new Binding(rationalToString, new InstanceMethod(
                                 ClassDesc.of("com.maruseron.zeron.runtime.RationalValue"), "displayText",
                                 MethodTypeDesc.of(ConstantDescs.CD_String)))),
+                Map.entry("zeron.lang.compareFloats",
+                        new Binding(compareFloats, new StaticMethod(ClassDesc.of("java.lang.Double"),
+                                "compare", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_double,
+                                        ConstantDescs.CD_double)))),
+                Map.entry("zeron.lang.compareStrings",
+                        new Binding(compareStrings, new InstanceMethod(stringClass, "compareTo",
+                                MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_String)))),
                 Map.entry("zeron.lang.stringLength",
                         new Binding(stringLength, new InstanceMethod(stringClass, "length",
                                 MethodTypeDesc.of(ConstantDescs.CD_int)))),

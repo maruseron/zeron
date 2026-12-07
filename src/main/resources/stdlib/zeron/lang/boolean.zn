@@ -1,0 +1,10 @@
+package zeron.lang;
+
+/// Orders `Boolean` values with `false` before `true`.
+default witness Comparable<Boolean> for Boolean {
+    fn compareTo(other: Boolean): Ordering {
+        if (this == other) return Ordering.Equal();
+        if (this) return Ordering.Greater();
+        return Ordering.Less();
+    }
+}

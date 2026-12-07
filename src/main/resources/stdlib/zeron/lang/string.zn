@@ -326,6 +326,20 @@ namespace String {
     }
 }
 
+/// Orders strings by Unicode code unit, matching `String.compareTo`.
+///
+/// The order is the code-unit order of the underlying `String`, so it is consistent with `Eq<String>`
+/// and `Hashable<String>` and with the host's `compareTo`. It is not locale-sensitive.
+default witness Comparable<String> for String {
+    fn compareTo(other: String): Ordering {
+        let difference = compareStrings(this, other);
+        if (difference < 0) return Ordering.Less();
+        if (difference > 0) return Ordering.Greater();
+        return Ordering.Equal();
+    }
+}
+
+external fn compareStrings(left: String?, right: String?): Int;
 external fn stringLength(value: String?): Int;
 external fn stringIsEmpty(value: String?): Boolean;
 external fn stringIndexOf(value: String?, search: String?): Int;

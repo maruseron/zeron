@@ -119,6 +119,101 @@ public final class CollectionContractsTest {
         }
     }
 
+    @Test
+    public void stringsOrderByCodeUnit() throws Exception {
+        final var output = Files.createTempDirectory("zeron-string-ordering-");
+        try {
+            final var source = """
+                    package app;
+
+                    import zeron.collections.SortedMap;
+                    import zeron.lang.Ordering;
+
+                    fn paired(): Boolean = "apple" < "banana";
+                    fn equalValue(): Boolean {
+                        if ("same".compareTo("same") matches Ordering.Equal()) return true;
+                        return false;
+                    }
+
+                    fn keys(): String {
+                        let mut map = SortedMap<String, Int>.empty();
+                        map.put("b", 2);
+                        map.put("a", 1);
+                        map.put("c", 3);
+                        let mut text = "";
+                        for (let entry in map) text = text + entry.fst;
+                        return text;
+                    }
+                    """;
+            final var compiler = CompilationService.forCompilationUnits(
+                    List.of(parse(source)), "app.Ordered", "app", List.of(), true, List.of(), output);
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass("app.Ordered");
+                assertEquals(true, generated.getMethod("paired").invoke(null));
+                assertEquals(true, generated.getMethod("equalValue").invoke(null));
+                assertEquals("abc", generated.getMethod("keys").invoke(null));
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void primitiveTypesOrderNaturally() throws Exception {
+        final var output = Files.createTempDirectory("zeron-primitive-ordering-");
+        try {
+            final var source = """
+                    package app;
+
+                    import zeron.collections.SortedSet;
+                    import zeron.lang.Option;
+                    import zeron.lang.Ordering;
+
+                    fn floats(): Boolean {
+                        if (1.5.compareTo(2.5) matches Ordering.Less()) return true;
+                        return false;
+                    }
+
+                    fn nanIsEqualToItself(): Boolean {
+                        let nan = 0.0 / 0.0;
+                        if (nan.compareTo(nan) matches Ordering.Equal()) return true;
+                        return false;
+                    }
+
+                    fn chars(): Boolean = 'a' < 'b';
+                    fn booleans(): Boolean = false < true;
+
+                    fn smallestFloat(): Float {
+                        let mut set = SortedSet<Float>.empty();
+                        set.add(2.5);
+                        set.add(1.5);
+                        return match (set.first()) {
+                            case Option.Some(value) -> value;
+                            case Option.None() -> 0.0;
+                        };
+                    }
+                    """;
+            final var compiler = CompilationService.forCompilationUnits(
+                    List.of(parse(source)), "app.OrderedPrimitives", "app", List.of(), true, List.of(), output);
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass("app.OrderedPrimitives");
+                assertEquals(true, generated.getMethod("floats").invoke(null));
+                assertEquals(true, generated.getMethod("nanIsEqualToItself").invoke(null));
+                assertEquals(true, generated.getMethod("chars").invoke(null));
+                assertEquals(true, generated.getMethod("booleans").invoke(null));
+                assertEquals(1.5, (Double) generated.getMethod("smallestFloat").invoke(null), 0.0);
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
     private static CompilationUnit parse(final String source) {
         final var result = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("Main.zn");

@@ -75,6 +75,14 @@ class Rank is Comparable<Rank> {
 }
 ```
 
+The standard library provides this witness for `Int`, `Long`, `Float`, `Char`, `Boolean`,
+`String`, `Integer`, and `Rational`, so each works as an element or key type in `SortedSet`,
+`SortedMap`, and `PriorityQueue`. `String` orders by Unicode code unit through the host
+`String.compareTo`, which is the same order as `Eq<String>` and `Hashable<String>` and is not a
+locale-sensitive collation. `Char` orders by code point, `false` comes before `true`, and `Float`
+orders by `Double.compare`, matching `Eq<Float>` and `Hashable<Float>`: `NaN` is equal to itself and
+orders after every other value, and `-0.0` orders before `0.0`.
+
 Once this implementation is in scope, code can use `Rank` values with the relational operators.
 `<` is true for `Less`; `<=` is true for `Less` or `Equal`; `>` is true for `Greater`; and `>=`
 is true for `Greater` or `Equal`. A generic function using these operators must state the same capability as a bound:

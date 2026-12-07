@@ -36,6 +36,17 @@ default witness Numeric<Float> for Float {
     static fn fromInteger(value: Integer): Float = value.toFloat();
 }
 
+/// Orders `Float` values by `Double.compare`, matching `Eq<Float>` and `Hashable<Float>`: every `NaN`
+/// orders after every other value and equal to itself, and `-0.0` orders before `0.0`.
+default witness Comparable<Float> for Float {
+    fn compareTo(other: Float): Ordering {
+        let difference = compareFloats(this, other);
+        if (difference < 0) return Ordering.Less();
+        if (difference > 0) return Ordering.Greater();
+        return Ordering.Equal();
+    }
+}
+
 default witness Fractional<Float> for Float {
     fn reciprocal(): Float = 1.0 / this;
     static fn fromRational(value: Rational): Float = value.toFloat();
@@ -81,4 +92,5 @@ public extension Float {
     public fn toInt(): Option<Int> = floatToInt(this);
 }
 
+external fn compareFloats(left: Float, right: Float): Int;
 external fn floatToInt(value: Float): Option<Int>;

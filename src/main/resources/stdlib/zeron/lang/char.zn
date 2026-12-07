@@ -9,5 +9,16 @@ public extension Char {
     public fn toString(): String = charToString(this);
 }
 
+/// Orders characters by code point.
+default witness Comparable<Char> for Char {
+    fn compareTo(other: Char): Ordering {
+        let mine = this.toInt();
+        let theirs = other.toInt();
+        if (mine < theirs) return Ordering.Less();
+        if (mine > theirs) return Ordering.Greater();
+        return Ordering.Equal();
+    }
+}
+
 external fn charToInt(value: Char): Int;
 external fn charToString(value: Char): String;

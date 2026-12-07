@@ -26,6 +26,10 @@ final class AffinityFlow {
     /// Results whose value is affine even though the expression is not a binding, such as a `once`
     /// call result or a conditional joining one. A flow promotion, never a subtype join.
     private final IdentityHashMap<Expr, Boolean> affineResults = new IdentityHashMap<>();
+    /// Arguments already consumed by an earlier analysis of the same expression node. Generic
+    /// inference may resolve a call more than once; re-checking the identical node is not a second
+    /// use of the binding.
+    private final IdentityHashMap<Expr, Token> consumedArguments = new IdentityHashMap<>();
     private final Deque<CaptureFrame> captures = new ArrayDeque<>();
     private IdentityHashMap<Token, String> visibleOuter = new IdentityHashMap<>();
 
@@ -210,6 +214,8 @@ final class AffinityFlow {
             return;
         }
         final var name = declaration.lexeme();
+        if (context.frame.flowState.isConsumed(declaration)
+                && consumedArguments.get(expression) == declaration) return;
         if (context.frame.flowState.isConsumed(declaration)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                     "A 'once' value was already consumed; '" + name + "' cannot be passed to "
@@ -224,6 +230,7 @@ final class AffinityFlow {
             return;
         }
         context.frame.flowState.markConsumed(declaration);
+        consumedArguments.put(expression, declaration);
     }
 
     /// A binding declared inside a loop is fresh on each iteration, so a consumption recorded by the
@@ -268,7 +275,8 @@ final class AffinityFlow {
     void checkArgument(final Expr argument, final boolean onceParameter, final Token where) {
         if (argument == null) return;
         final var declaration = declarationOf(argument);
-        if (declaration != null && context.frame.flowState.isConsumed(declaration)) {
+        if (declaration != null && context.frame.flowState.isConsumed(declaration)
+                && consumedArguments.get(argument) != declaration) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                     "A 'once' value was already consumed; '" + declaration.lexeme()
                             + "' cannot be used again."));
@@ -296,7 +304,9 @@ final class AffinityFlow {
                         final FunctionDescriptor descriptor, final int offset) {
         if (descriptor == null) return;
         for (int index = 0; index < arguments.size() && index + offset < descriptor.arity(); index++) {
-            checkArgument(arguments.get(index), descriptor.isOnceParameter(index + offset), where);
+            final var parameterIndex = index + offset;
+            checkArgument(arguments.get(index), descriptor.isOnceParameter(parameterIndex)
+                    || ContainerQualifiers.isOnce(descriptor.parameters().get(parameterIndex)), where);
         }
     }
 
@@ -311,9 +321,15 @@ final class AffinityFlow {
         final var descriptor = resolvedDescriptor(call);
         // An extension method carries its receiver as the first invocation parameter.
         final var extension = call.resolvedExtensionMethod() != null;
+        final var container = ContainerQualifiers.qualified(call.receiver.getType());
+        // A member that returns the element on an affine container is the consuming view: it
+        // transfers the element, and the element stays at-most-once.
+        final var elementResult = container != null
+                && ContainerQualifiers.returnsElement(context, container, call);
         final var consumesReceiver = descriptor != null && (extension
                 ? descriptor.isOnceParameter(0)
-                : descriptor.onceReceiver());
+                : descriptor.onceReceiver())
+                || container != null && container.isOnce() && elementResult;
         final var borrowsReceiver = descriptor != null && descriptor.borrowReceiver();
         final var sealed = isSealed(call.receiver);
         if (sealed && !consumesReceiver && !borrowsReceiver) {
@@ -321,11 +337,35 @@ final class AffinityFlow {
                     call.name, "A 'once' value can only be used through 'once' or 'borrow' members; '"
                             + call.name.lexeme() + "' is neither."));
         }
+        final var introduction = introduceAffineContainer(call);
         if (descriptor != null) {
-            checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
+            if (!introduction) {
+                checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
+            }
             if (descriptor.onceResult()) affineResults.put(call, Boolean.TRUE);
         }
+        if (container != null && container.isOnce() && elementResult) {
+            affineResults.put(call, Boolean.TRUE);
+        }
         if (consumesReceiver) consume(call.receiver, call.name, "a 'once' member");
+    }
+
+    /// Introduction: constructing an admitted affine container consumes an affine element and
+    /// yields an affine container. The store into the container transfers the element; it is not a
+    /// plain reuse of an ordinary value.
+    private boolean introduceAffineContainer(final Expr.MemberCall call) {
+        if (call.resolvedClassName() == null) return false;
+        final var declaration = context.classes.get(call.resolvedClassName());
+        if (declaration == null || declaration.typeParameters().stream()
+                .noneMatch(parameter -> parameter.admitsOnceArguments())) return false;
+        var introduced = false;
+        for (final var argument : call.arguments) {
+            if (!isAffine(argument)) continue;
+            consume(argument, call.name, "an admitted 'once' container");
+            introduced = true;
+        }
+        if (introduced) affineResults.put(call, Boolean.TRUE);
+        return true;
     }
 
     void checkProperty(final Expr.Property property) {
@@ -339,6 +379,12 @@ final class AffinityFlow {
     void checkReturn(final Expr value, final Token where) {
         if (value == null || !isUsedUp(value)) return;
         if (!context.frame.onceReturnAllowed) {
+            // An affine container is the transfer form: its result type carries the element
+            // affinity, so an ordinary result type is still safe.
+            if (ContainerQualifiers.isOnce(context.frame.expectedReturnTypes.peek())) {
+                consume(value, where, "an admitted 'once' container");
+                return;
+            }
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                     "A 'once' value cannot leave through an ordinary result; declare the result 'once'."));
             return;

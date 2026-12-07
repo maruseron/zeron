@@ -2697,6 +2697,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             output.writeBoolean(parameter.isReified());
             output.writeBoolean(parameter.admitsImmutableArguments());
             output.writeBoolean(parameter.isStoredExistential());
+            output.writeBoolean(parameter.admitsScopedArguments());
+            output.writeBoolean(parameter.admitsOnceArguments());
         }
         for (final var parameter : parameters) {
             output.writeInt(parameter.bounds().size());
@@ -2718,6 +2720,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         final var reified = new ArrayList<Boolean>(count);
         final var immutableArguments = new ArrayList<Boolean>(count);
         final var stored = new ArrayList<Boolean>(count);
+        final var scopedArguments = new ArrayList<Boolean>(count);
+        final var onceArguments = new ArrayList<Boolean>(count);
         final var parameters = new ArrayList<TypeParameterDescriptor>(count);
         for (int i = 0; i < count; i++) {
             names.add(input.readUTF());
@@ -2736,6 +2740,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             reified.add(input.readBoolean());
             immutableArguments.add(input.readBoolean());
             stored.add(READ_VERSION.get() >= 14 && input.readBoolean());
+            scopedArguments.add(READ_VERSION.get() >= 25 && input.readBoolean());
+            onceArguments.add(READ_VERSION.get() >= 25 && input.readBoolean());
         }
         for (int i = 0; i < count; i++) {
             final var parameter = new TypeParameterDescriptor(context.runtimeScope(scopes.get(i)),
@@ -2747,6 +2753,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 parameter.markImmutableArguments();
             }
             if (stored.get(i)) parameter.markStoredExistential();
+            if (scopedArguments.get(i)) parameter.markScopedArguments();
+            if (onceArguments.get(i)) parameter.markOnceArguments();
             parameters.add(parameter);
             context.parameters.put(new WireTypeParameter(scopes.get(i), names.get(i)), parameter);
         }
@@ -2763,6 +2771,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         old.isEffectRowKind(),                         old.admitsMutableArguments(), old.isReified());
                 if (old.admitsImmutableArguments()) parameter.markImmutableArguments();
                 if (old.isStoredExistential()) parameter.markStoredExistential();
+                if (old.admitsScopedArguments()) parameter.markScopedArguments();
+                if (old.admitsOnceArguments()) parameter.markOnceArguments();
                 parameters.set(i, parameter);
                 context.parameters.put(new WireTypeParameter(scopes.get(i), names.get(i)), parameter);
             }
@@ -2814,6 +2824,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 // extra wire kind; closed applications use the same encoding.
                 output.writeByte(9);
                 output.writeUTF(generic.baseType().name());
+                output.writeBoolean(generic.isScoped());
+                output.writeBoolean(generic.isOnce());
                 output.writeInt(generic.typeParameters().size());
                 for (final var argument : generic.typeParameters()) writeType(output, argument, context);
             }
@@ -2903,9 +2915,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 // application is rebound to the declaring parameter and an unbound reference is
                 // rejected instead of being silently erased.
                 final var base = TypeDescriptor.ofName(input.readUTF());
+                final var scoped = READ_VERSION.get() >= 25 && input.readBoolean();
+                final var once = READ_VERSION.get() >= 25 && input.readBoolean();
                 final var arguments = new ArrayList<TypeDescriptor>();
                 for (int i = 0, count = readCount(input); i < count; i++) arguments.add(readType(input, context));
-                yield TypeDescriptor.genericOf(base, arguments);
+                yield TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once);
             }
             case 10 -> TypeDescriptor.arrayOf(readType(input, context));
             case 11 -> readType(input, context).toNullable();

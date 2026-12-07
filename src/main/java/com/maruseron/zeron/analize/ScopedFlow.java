@@ -298,7 +298,8 @@ final class ScopedFlow {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                         "A scoped receiver block must be written inline at the call site."));
             }
-            checkArgument(arguments.get(index), descriptor.isScopedParameter(parameterIndex), where);
+            checkArgument(arguments.get(index), descriptor.isScopedParameter(parameterIndex)
+                    || ContainerQualifiers.isScoped(descriptor.parameters().get(parameterIndex)), where);
         }
     }
 
@@ -331,6 +332,11 @@ final class ScopedFlow {
     void checkMemberCall(final Expr.MemberCall call) {
         final var receiverOrigin = originOf(call.receiver);
         final var descriptor = resolvedDescriptor(call);
+        final var container = ContainerQualifiers.qualified(call.receiver.getType());
+        // A qualified container was admitted by its declaration's member shape: its element-returning
+        // member is the only escaping surface, and the view rewrites it to a scoped result. Ordinary
+        // observations such as `isEmpty` therefore stay callable without a 'scoped' modifier.
+        final var containerView = container != null;
         // An extension method carries its receiver as the first invocation parameter, so the
         // scoped receiver flag lives there and the remaining flags shift by one.
         final var extension = call.resolvedExtensionMethod() != null;
@@ -341,7 +347,7 @@ final class ScopedFlow {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
                     "Only 'scoped' members are callable on a scoped block receiver."));
         }
-        if (receiverOrigin != null && isSealed(call.receiver)) {
+        if (receiverOrigin != null && isSealed(call.receiver) && !containerView) {
             if (!receiverScoped) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         call.name, "A scoped value can only be used through 'scoped' members; '"
@@ -354,13 +360,51 @@ final class ScopedFlow {
             }
         }
         if (descriptor != null) {
-            checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
+            if (admitsScopedElement(call)) {
+                // Introduction: the admitted element parameter accepts a scoped value and the
+                // constructed container carries the argument's origin.
+                for (final var argument : call.arguments) {
+                    checkArgument(argument, true, call.name);
+                }
+            } else {
+                checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
+            }
             if (descriptor.scopedResult()) {
                 results.put(call, receiverOrigin != null
                         ? receiverOrigin
                         : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
+            } else if (container != null && container.isScoped()
+                    && ContainerQualifiers.returnsElement(context, container, call)) {
+                // Elimination: a `get` on a scoped container yields the element at the receiver's
+                // origin, so it cannot outlive the container.
+                results.put(call, receiverOrigin != null
+                        ? receiverOrigin
+                        : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
             }
         }
+        final var resultContainer = ContainerQualifiers.qualified(call.getType());
+        if (resultContainer != null && resultContainer.isScoped()) {
+            // Introduction: constructing a scoped container carries the element's origin.
+            Origin origin = receiverOrigin;
+            if (origin == null) {
+                for (final var argument : call.arguments) {
+                    origin = originOf(argument);
+                    if (origin != null) break;
+                }
+            }
+            results.put(call, origin != null
+                    ? origin
+                    : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
+        }
+    }
+
+    /// Whether this member call constructs a class whose admitted element parameter accepts a
+    /// scoped argument.
+    private boolean admitsScopedElement(final Expr.MemberCall call) {
+        if (call.resolvedClassName() == null) return false;
+        final var declaration = context.classes.get(call.resolvedClassName());
+        return declaration != null && declaration.typeParameters().stream()
+                .anyMatch(parameter -> parameter.admitsScopedArguments());
     }
 
     void checkProperty(final Expr.Property property) {

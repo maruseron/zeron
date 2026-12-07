@@ -33,7 +33,7 @@ public final class TypeFormatter {
             case ByteArrayDescriptor _ -> "ByteArray";
             case GenericDescriptor generic -> generic.baseType().name()
                     + generic.typeParameters().stream()
-                    .map(TypeFormatter::formatTypeArgument)
+                    .map(argument -> formatTypeArgument(generic, argument))
                     .collect(Collectors.joining(", ", "<", ">"));
             case TypeProjectionDescriptor projection ->
                     (projection.kind() == TypeProjectionDescriptor.Kind.OUT ? "out " : "in ")
@@ -95,6 +95,16 @@ public final class TypeFormatter {
                 .collect(Collectors.joining(", ", "{", "}"));
     }
 
+    /// ZEP-0202 source form: the qualifier is written on the element argument and the canonical
+    /// outer form is internal, so a qualified container prints as `Box<scoped T>`.
+    private static String formatTypeArgument(final GenericDescriptor container,
+                                             final TypeDescriptor type) {
+        final var inner = formatTypeArgument(type);
+        if (!container.isQualified() || container.typeParameters().getFirst() != type) return inner;
+        return (container.isScoped() ? "scoped " : "")
+                + (container.isOnce() ? "once " : "") + inner;
+    }
+
     private static String formatTypeArgument(final TypeDescriptor type) {
         if (type instanceof TypeParameterDescriptor parameter && parameter.isAnonymousExistential()) {
             final var builder = new StringBuilder();
@@ -138,6 +148,8 @@ public final class TypeFormatter {
         if (parameter.admitsImmutableArguments()) markers.add("immutable");
         if (parameter.isEffectKind()) markers.add("effect");
         if (parameter.isEffectRowKind()) markers.add("effect...");
+        if (parameter.admitsScopedArguments()) markers.add("scoped");
+        if (parameter.admitsOnceArguments()) markers.add("once");
         return markers;
     }
 }

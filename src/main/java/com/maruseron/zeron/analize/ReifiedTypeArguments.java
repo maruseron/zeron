@@ -148,6 +148,15 @@ final class ReifiedTypeArguments {
             case ReferenceDescriptor reference -> ensureDescribable(context, reference.baseType(), where);
             case ArrayDescriptor array -> ensureDescribable(context, array.elementType(), where);
             case GenericDescriptor generic -> {
+                if (generic.isQualified()) {
+                    // ZEP-0202: origins and affinity are static and never reified.
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_REIFIED_TYPE_USE, where,
+                            "A qualified container '" + TypeFormatter.format(type)
+                                    + "' has no runtime type descriptor; an origin or affinity "
+                                    + "cannot be reified."));
+                    return;
+                }
                 for (final var argument : generic.typeParameters()) {
                     ensureDescribable(context, argument, where);
                 }

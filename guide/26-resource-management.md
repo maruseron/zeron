@@ -54,7 +54,9 @@ operations are the `scoped` members of the handle, such as `readAll`, `write`, a
 A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
 one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. See
 [references and mutation](08-references-and-mutation.md) for the affinity rules, and ZEP-0197 for
-the stream adoption that follows.
+the stream adoption that follows. A read-only single-slot container can also preserve a `scoped` or
+`once` element through `admits scoped` / `admits once`; the bundled stream entry points do not adopt
+that form yet, because standard-library container adoption is a later slice.
 
 ## Multiple resources and cleanup order
 

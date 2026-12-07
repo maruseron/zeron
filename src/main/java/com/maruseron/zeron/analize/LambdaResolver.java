@@ -767,10 +767,12 @@ final class LambdaResolver {
                 }
                 declare(context, SYNTHETIC_VAR, parameter, parameterType, BindingMutability.IMMUTABLE);
                 define(context, parameter);
-                if (expectedType.isScopedParameter(i)) {
+                if (expectedType.isScopedParameter(i)
+                        || ContainerQualifiers.isScoped(expectedType.parameters().get(i))) {
                     context.scopedFlow.bindParameter(parameter, parameter.lexeme());
                 }
-                if (expectedType.isOnceParameter(i)) {
+                if (expectedType.isOnceParameter(i)
+                        || ContainerQualifiers.isOnce(expectedType.parameters().get(i))) {
                     context.affinityFlow.bindParameter(parameter, parameter.lexeme());
                 }
             }
@@ -1071,13 +1073,15 @@ final class LambdaResolver {
                     extension.typeDescriptor(), extension.defaultValues(), extension.minimumArity());
             // An extension has no `Self`: its receiver is parameter zero, and a scoped receiver
             // makes `this` the origin a receiver-tied result must derive from.
-            if (extension.typeDescriptor().isScopedParameter(0)) {
+            if (extension.typeDescriptor().isScopedParameter(0)
+                    || ContainerQualifiers.isScoped(extension.typeDescriptor().parameters().getFirst())) {
                 context.frame.scopedReceiverOrigin = context.scopedFlow.bindReceiver(
                         extension.parameters().getFirst(), extension.name().lexeme());
                 context.frame.scopedReturnAllowed = extension.typeDescriptor().scopedResult();
             }
             if (extension.typeDescriptor().isOnceParameter(0)
-                    || extension.typeDescriptor().borrowReceiver()) {
+                    || extension.typeDescriptor().borrowReceiver()
+                    || ContainerQualifiers.isOnce(extension.typeDescriptor().parameters().getFirst())) {
                 context.affinityFlow.bindReceiver(extension.parameters().getFirst());
             }
             resolveStmts(context, extension.body());
@@ -1131,10 +1135,10 @@ final class LambdaResolver {
             declare(context, SYNTHETIC_VAR, parameterNames.get(i), parameterType,
                     BindingMutability.IMMUTABLE);
             define(context, parameterNames.get(i));
-            if (descriptor.isScopedParameter(i)) {
+            if (descriptor.isScopedParameter(i) || ContainerQualifiers.isScoped(parameterType)) {
                 context.scopedFlow.bindParameter(parameterNames.get(i), parameterNames.get(i).lexeme());
             }
-            if (descriptor.isOnceParameter(i)) {
+            if (descriptor.isOnceParameter(i) || ContainerQualifiers.isOnce(parameterType)) {
                 context.affinityFlow.bindParameter(parameterNames.get(i), parameterNames.get(i).lexeme());
             }
         }

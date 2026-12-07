@@ -61,10 +61,10 @@ public final class TypeSubstitution {
                     new ReferenceDescriptor(substitute(reference.baseType(), substitutions));
             case ArrayDescriptor array ->
                     TypeDescriptor.arrayOf(substitute(array.elementType(), substitutions));
-            case GenericDescriptor generic -> TypeDescriptor.genericOf(generic.baseType(),
+            case GenericDescriptor generic -> TypeDescriptor.qualifiedGenericOf(generic.baseType(),
                     generic.typeParameters().stream()
                             .map(argument -> substitute(argument, substitutions))
-                            .toList());
+                            .toList(), generic.isScoped(), generic.isOnce());
             case TypeProjectionDescriptor projection -> new TypeProjectionDescriptor(
                     projection.kind(), substitute(projection.bound(), substitutions));
             case CapturedTypeDescriptor capture -> new CapturedTypeDescriptor(capture.id(),
@@ -88,6 +88,8 @@ public final class TypeSubstitution {
                             parameter.isReified());
                     if (parameter.isStoredExistential()) copy.markStoredExistential();
                     if (parameter.admitsImmutableArguments()) copy.markImmutableArguments();
+                    if (parameter.admitsScopedArguments()) copy.markScopedArguments();
+                    if (parameter.admitsOnceArguments()) copy.markOnceArguments();
                     typeParameters.add(copy);
                 }
                 final var returnType = substitute(function.returnType(), substitutions);

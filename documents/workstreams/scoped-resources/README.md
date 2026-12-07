@@ -22,7 +22,7 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Ready | — |
 | 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Ready | — |
 | 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15 | Draft | — |
-| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Accepted | - |
+| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Ready | - |
 | 9 | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6 | Draft | - |
 | 10 | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Ready | - |
 | 11 | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Accepted | - |
@@ -57,9 +57,12 @@ scoped<o> Box<T>` and `Box<once T> => once Box<T>`, constructor introduction, `g
 elimination, the receiver-conditional member view, invariant containers, and API-index encoding. It is
 deliberately limited to one slot and one element accessor so the hard parts — relative origins,
 receiver-conditional views, introduction/elimination, and API-index identity — are proved before the
-surface grows. It was accepted on 2026-12-06 and is nominated as a candidate in the active release
-plan; it is not `Ready`. The accepted version-1 boundary in part 6 remains in force until part 8 is
-implemented.
+surface grows. It was accepted on 2026-12-06 and implemented on 2026-12-07; the parser, type model, flow
+checks, diagnostics, API-index schema 25, `Box<T>` fixture, and focused tests are in place. Part 6's
+version-1 boundary now applies only to declarations that do not opt in: an admitted single-slot
+container accepts `Box<scoped T>` / `Box<once T>`, while arrays, higher-kinded applications, host
+signatures, and unadmitted parameters keep the targeted rejections. Part 8 remains a candidate in
+the active release plan until selection.
 
 Part 7 is the one-shot `Stream` redesign in [ZEP-0197](../../zeps/ZEP-0197.md). Its runtime lifecycle
 and terminal-closing semantics land independently, but its static surface adopts the `once`
@@ -75,8 +78,9 @@ version-1 type-position boundary, enforced by a per-declaration moved set that a
 locals consumed by a `once` context. Version 1 models `once` as a binding mode with explicit `borrow`
 methods and no subtype edge. Because affinity has no origin, it can allow `once Stream<T>` and `once`
 methods on generic classes without waiting for part 8. The type-level completion — `admits once`,
-`Box<once T> => once Box<T>`, receiver views, and API-index encoding — ships in part 8, and that
-completion is also what finally makes `scoped once Stream<T>` writable. Version 1 is binding-level
+`Box<once T> => once Box<T>`, receiver views, and API-index encoding — landed in part 8
+(ZEP-0202, 2026-12-07), and that completion is also what finally makes `scoped once Stream<T>`
+writable for an admitted single-slot container. Version 1 is binding-level
 affinity with the [ZEP-0197](../../zeps/ZEP-0197.md) runtime lifecycle as the backstop, not object-level
 uniqueness or exactly-once consumption. [ZEP-0222](../../zeps/ZEP-0222.md) was accepted on 2026-12-06;
 the part is `Accepted` until implementation lands.

@@ -289,7 +289,7 @@
           }
         },
         {
-          "match": "\\b(admits)\\b(?=\\s+(?:nullable|mutable|effect)\\b)",
+          "match": "\\b(admits)\\b(?=\\s+(?:nullable|mutable|immutable|effect|scoped|once)\\b)",
           "captures": {
             "1": {
               "name": "keyword.control.zeron"
@@ -297,7 +297,7 @@
           }
         },
         {
-          "match": "\\b(nullable|mutable)\\b(?=\\s*(?:\\+|,|>))",
+          "match": "\\b(nullable|mutable|immutable|scoped|once)\\b(?=\\s*(?:\\+|,|>))",
           "captures": {
             "1": {
               "name": "keyword.control.zeron"

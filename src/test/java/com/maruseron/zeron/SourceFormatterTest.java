@@ -43,6 +43,28 @@ public final class SourceFormatterTest {
     }
 
     @Test
+    public void preservesAdmissibilityMarkersAndQualifiedTypeArguments() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = """
+                class Box<T admits scoped+once>{value:T;
+                public constructor new;public get():T=this.value;
+                public borrow fn isEmpty():Boolean=false;}
+                fn take(box:Box<scoped Int>):Unit=();
+                fn alsoTake(box:Box<once Int>):Unit=();
+                """;
+
+        final var result = SourceFormatter.format(source, "QualifiedBox.zn", style);
+
+        assertTrue(result.diagnostics().toString(), result.formattedSource().isPresent());
+        final var formatted = result.formattedSource().orElseThrow();
+        assertTrue(formatted, formatted.contains("T admits scoped + once"));
+        assertTrue(formatted, formatted.contains("Box<scoped Int>"));
+        assertTrue(formatted, formatted.contains("Box<once Int>"));
+        final var repeated = SourceFormatter.format(formatted, "QualifiedBox.zn", style);
+        assertEquals(formatted, repeated.formattedSource().orElseThrow());
+    }
+
+    @Test
     public void formatsDelegatingWitnessDeclarations() throws Exception {
         final var source = """
                 contract Render<T>{label():String;}

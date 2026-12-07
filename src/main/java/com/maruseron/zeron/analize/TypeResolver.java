@@ -476,6 +476,28 @@ final class TypeResolver {
                             "Type '" + name + "' expects " + arity + " type arguments, found "
                                     + generic.typeParameters().size() + "."));
                 }
+                // ZEP-0202: a qualified argument is only admissible when the declaration opted in.
+                // The first slice is a single element parameter, so admitting any parameter of the
+                // application is enough here; the multi-element slices bind the qualifier to its
+                // exact position.
+                if (generic.isScoped() && !genericParameters.isEmpty()
+                        && genericParameters.stream()
+                                .noneMatch(TypeParameterDescriptor::admitsScopedArguments)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
+                            "Type parameter '" + genericParameters.getFirst().name() + "' of '" + name
+                                    + "' does not admit a scoped type argument; add 'admits scoped' to "
+                                    + "the parameter or pass an unqualified argument."));
+                }
+                if (generic.isOnce() && !genericParameters.isEmpty()
+                        && genericParameters.stream()
+                                .noneMatch(TypeParameterDescriptor::admitsOnceArguments)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
+                            "Type parameter '" + genericParameters.getFirst().name() + "' of '" + name
+                                    + "' does not admit an affine type argument; add 'admits once' to "
+                                    + "the parameter or pass an unqualified argument."));
+                }
                 for (int index = 0; index < genericParameters.size(); index++) {
                     final var argument = generic.typeParameters().get(index);
                     final var projected = argument instanceof TypeProjectionDescriptor projection;
@@ -590,8 +612,9 @@ final class TypeResolver {
             case NullableDescriptor nullable -> isWellFormedEffectArgument(nullable.baseType());
             case ReferenceDescriptor reference -> isWellFormedEffectArgument(reference.baseType());
             case ArrayDescriptor array -> isWellFormedEffectArgument(array.elementType());
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .allMatch(TypeResolver::isWellFormedEffectArgument);
+            case GenericDescriptor generic -> !generic.isQualified()
+                    && generic.typeParameters().stream()
+                            .allMatch(TypeResolver::isWellFormedEffectArgument);
             default -> true;
         };
     }

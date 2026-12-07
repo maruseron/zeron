@@ -152,7 +152,7 @@ test('highlights admits clauses and generic admissibility markers', () => {
   const admitsPattern = grammar.repository['contextual-keywords'].patterns
     .find(pattern => pattern.match.includes('(admits)'));
   const markerPattern = grammar.repository['contextual-keywords'].patterns
-    .find(pattern => pattern.match.includes('(nullable|mutable)'));
+    .find(pattern => pattern.match.includes('(nullable|mutable'));
   assert.ok(admitsPattern);
   assert.ok(markerPattern);
 
@@ -166,6 +166,11 @@ test('highlights admits clauses and generic admissibility markers', () => {
   const markers = new RegExp(markerPattern.match, 'g');
   const source = 'fn read<T: Display admits nullable + mutable, E admits effect...>(value: T): T = value;';
   assert.deepEqual(Array.from(source.matchAll(markers), match => match[1]), ['nullable', 'mutable']);
+  const qualified = new RegExp(markerPattern.match, 'g');
+  assert.deepEqual(
+    Array.from('class Box<T admits scoped + once>(value: T) {}'.matchAll(qualified),
+      match => match[1]),
+    ['scoped', 'once']);
   assert.equal(markers.test('let nullable = true; fn read(nullable: Int): Int = 1;'), false);
 });
 

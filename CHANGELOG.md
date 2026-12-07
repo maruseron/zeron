@@ -4,12 +4,14 @@
 
 ### Compatibility and migration
 
-- The API-index schema advances from 20 to 24, and the standard-library API advances from 24 to 26.
+- The API-index schema advances from 20 to 25, and the standard-library API advances from 24 to 26.
   Schema 21 carried the pinned deep-immutability marker; schema 22 adds exported field lists and
   pinned immutability facts; schema 23 records numeric literal-suffix input forms, sign modes, and
-  their origin; schema 24 records the `once` and `borrow` affinity flags of exported signatures.
-  Indexes that predate the current schema (12 through 23) are rejected with a rebuild
-  diagnostic rather than partially read; schema 9 remains readable as the pre-`under` reference.
+  their origin; schema 24 records the `once` and `borrow` affinity flags of exported signatures;
+  schema 25 records `admits scoped` / `admits once` on type parameters and the qualified-container
+  flags of generic applications. Indexes that predate the current schema (12 through 24) are
+  rejected with a rebuild diagnostic rather than partially read; schema 9 remains readable as the
+  pre-`under` reference.
 - Arithmetic operators now require per-operator capability contracts instead of the `Numeric`
   aggregate: `Additive`, `Subtractive`, `Negatable`, `Multiplicative`, and `Divisible` for `+`, `-`,
   unary `-`, `*`, and `/`; `Numeric` and `Fractional` require those capabilities. A user-defined
@@ -51,7 +53,19 @@
   and `borrow` members, may initialize only an immutable `let`, may leave only through a `once`
   result, and cannot be stored, captured, indexed, iterated, or raised as an effect payload. The
   flags are recorded in the API index and honored by contracts, defaults, overrides, and extensions;
-  host signatures reject them, and type-level `once` remains deferred to ZEP-0202.
+  host signatures reject them; type-level `once` for an admitted container arrives with ZEP-0202
+  below.
+- Read-only single-slot generic admissibility is implemented (ZEP-0202). A type parameter opts in
+  with `admits scoped` or `admits once`, and only an opted-in container accepts a qualified element
+  argument. The writable source form is the inner `Box<scoped T>` / `Box<once T>`; it normalizes to
+  the internal outer form `scoped<o> Box<T>` / `once Box<T>`, which the API index records and the
+  formatter prints back as the inner form. The slice admits one immutable slot, a constructor, `get`,
+  and independent `borrow` observations; mutating, collection-returning, callback-taking, and other
+  element-returning members are rejected. Construction introduces the qualifier (a scoped argument
+  ties the container to the argument's origin; an affine argument moves into the container), and
+  `get` eliminates it (a scoped receiver yields a scoped element, an affine receiver is consumed and
+  yields an affine element). Admissibility markers participate in contract conformance. Other
+  container shapes remain in ZEP-0223 through ZEP-0227.
 - `String` provides `Comparable<String>`, so `<`, `<=`, `>`, and `>=` order strings by Unicode code
   unit through the host `String.compareTo`, and `String` keys work with `SortedMap`, `SortedSet`,
   `PriorityQueue`, `sorted`, and `sort`. The order agrees with `Eq<String>` and `Hashable<String>` and

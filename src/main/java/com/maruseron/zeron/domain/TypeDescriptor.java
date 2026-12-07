@@ -132,6 +132,30 @@ public sealed interface TypeDescriptor
         return new GenericDescriptor(baseType, typeParams);
     }
 
+    /// Creates a qualified container application in the canonical outer form (ZEP-0202).
+    static GenericDescriptor qualifiedGenericOf(final NominalDescriptor baseType,
+                                                final List<TypeDescriptor> typeParams,
+                                                final boolean scoped, final boolean once) {
+        return new GenericDescriptor(baseType, typeParams, scoped, once);
+    }
+
+    /// The canonical qualified container carried by this type, looking through `&` and `?`
+    /// wrappers, or null when the type is not a qualified generic application.
+    static GenericDescriptor qualifiedContainer(final TypeDescriptor type) {
+        if (type == null) return null;
+        var base = type;
+        while (true) {
+            if (base instanceof NullableDescriptor nullable) {
+                base = nullable.baseType();
+            } else if (base instanceof ReferenceDescriptor reference) {
+                base = reference.baseType();
+            } else {
+                break;
+            }
+        }
+        return base instanceof GenericDescriptor generic && generic.isQualified() ? generic : null;
+    }
+
     static ArrayDescriptor arrayOf(final TypeDescriptor elementType) {
         return new ArrayDescriptor(elementType);
     }

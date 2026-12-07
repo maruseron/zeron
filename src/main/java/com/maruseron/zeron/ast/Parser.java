@@ -1736,7 +1736,8 @@ public final class Parser {
             parseAdmitsClause(markers, parameter.lexeme(), true,
                     DiagnosticCatalog.INVALID_GENERIC_DECLARATION);
             if (higherKinded && (markers.nullable || markers.effectKind
-                    || markers.effectRowKind || markers.mutable || markers.immutable)) {
+                    || markers.effectRowKind || markers.mutable || markers.immutable
+                    || markers.scoped || markers.once)) {
                 error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                         "Admissibility markers cannot be applied to higher-kinded type parameters.");
                 markers.nullable = false;
@@ -1744,21 +1745,27 @@ public final class Parser {
                 markers.effectRowKind = false;
                 markers.mutable = false;
                 markers.immutable = false;
+                markers.scoped = false;
+                markers.once = false;
             }
-            if (markers.immutable && (markers.mutable || markers.effectKind || markers.effectRowKind)) {
+            if (markers.immutable && (markers.mutable || markers.effectKind || markers.effectRowKind
+                    || markers.scoped || markers.once)) {
                 error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
-                        "'admits immutable' cannot be combined with 'mutable' or 'effect'; no mutable "
-                                + "reference view is deeply immutable.");
+                        "'admits immutable' cannot be combined with another admissibility marker; "
+                                + "a qualified container is a flow promise, not a deep-immutability fact.");
                 markers.immutable = false;
             }
             if ((markers.effectKind || markers.effectRowKind)
-                    && (markers.nullable || markers.mutable)) {
+                    && (markers.nullable || markers.mutable || markers.scoped || markers.once)) {
                 error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
-                        "The 'effect' marker cannot be combined with 'nullable' or 'mutable'.");
+                        "The 'effect' marker cannot be combined with 'nullable', 'mutable', "
+                                + "'scoped', or 'once'.");
                 markers.nullable = false;
                 markers.effectKind = false;
                 markers.effectRowKind = false;
                 markers.mutable = false;
+                markers.scoped = false;
+                markers.once = false;
             }
             if (markers.reified && higherKinded) {
                 error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
@@ -1780,6 +1787,8 @@ public final class Parser {
                         variance, markers.nullable, markers.effectKind, markers.effectRowKind,
                         markers.mutable, markers.reified);
                 if (markers.immutable) descriptor.markImmutableArguments();
+                if (markers.scoped) descriptor.markScopedArguments();
+                if (markers.once) descriptor.markOnceArguments();
                 parameters.put(parameter.lexeme(), descriptor);
             }
         } while (match(COMMA));
@@ -1787,6 +1796,20 @@ public final class Parser {
         if (parameters.isEmpty()) error(declarationName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                 "A generic declaration must declare a type parameter.");
         return parameters;
+    }
+
+    /// A qualified type argument is only meaningful on a generic container. Higher-kinded
+    /// applications, holes, and the intrinsic array don't preserve the qualifier, so the marker is
+    /// rejected with the general container message.
+    private void rejectQualifiedArgumentsNoContainer(final Token where,
+                                                     final List<TypeArgumentQualifiers> qualifiers) {
+        for (final var qualifier : qualifiers) {
+            if (!qualifier.scoped() && !qualifier.once()) continue;
+            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    qualifier.scoped()
+                            ? "A scoped type argument requires a generic container type."
+                            : "A 'once' type argument requires a generic container type.");
+        }
     }
 
     private boolean isAdmitsClause() {
@@ -1857,6 +1880,20 @@ public final class Parser {
                 }
                 markers.immutable = true;
                 found = true;
+            } else if (check(IDENTIFIER) && peek().lexeme().equals("scoped")) {
+                final var marker = advance();
+                if (markers.scoped) {
+                    markerError(marker, "Duplicate 'scoped' admissibility marker.", recover, entry);
+                }
+                markers.scoped = true;
+                found = true;
+            } else if (check(IDENTIFIER) && peek().lexeme().equals("once")) {
+                final var marker = advance();
+                if (markers.once) {
+                    markerError(marker, "Duplicate 'once' admissibility marker.", recover, entry);
+                }
+                markers.once = true;
+                found = true;
             } else if (match(MUT)) {
                 markerError(previous(), "'mut' was replaced by 'mutable'; write '"
                         + label + " admits mutable'.", recover, entry);
@@ -1923,6 +1960,8 @@ public final class Parser {
         private boolean immutable;
         private boolean effectKind;
         private boolean effectRowKind;
+        private boolean scoped;
+        private boolean once;
         private boolean reified;
     }
 
@@ -3240,9 +3279,11 @@ public final class Parser {
 
             var isGeneric = false;
             List<TypeDescriptor> inner = null;
+            List<TypeArgumentQualifiers> innerQualifiers = List.of();
             while (match(LESS)) {
                 isGeneric = true;
-                inner = collectTypeArguments(true);
+                inner = collectTypeArguments(true, true);
+                innerQualifiers = lastTypeArgumentQualifiers;
                 consume(GREATER, "Expect '>' after type.");
             }
 
@@ -3280,15 +3321,42 @@ public final class Parser {
                         error(firstTypeName, DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
                                 "A higher-kinded type parameter takes exactly one type argument.");
                     }
+                    rejectQualifiedArgumentsNoContainer(firstTypeName, innerQualifiers);
                     type = new AppliedConstructorDescriptor(parameter, inner.getFirst());
                 } else if (type instanceof NominalDescriptor nominal && inner.contains(TypeDescriptor.ofInfer())) {
+                    rejectQualifiedArgumentsNoContainer(firstTypeName, innerQualifiers);
                     type = new TypeConstructorDescriptor(nominal, inner);
                 } else if (type.name().equals("Array")) {
                     if (inner.size() != 1) error(firstTypeName, DiagnosticCatalog.INVALID_ARRAY_TYPE_OR_LITERAL,
                             "Array expects one element type.");
+                    for (final var qualifier : innerQualifiers) {
+                        if (!qualifier.scoped() && !qualifier.once()) continue;
+                        error(firstTypeName, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                                qualifier.scoped()
+                                        ? "A scoped array is not supported in this version; indexing "
+                                                + "would expose the scoped value. Use a scoped concrete "
+                                                + "class or an admitted single-slot container."
+                                        : "An affine array is not supported; its elements could be "
+                                                + "extracted more than once.");
+                    }
                     type = TypeDescriptor.arrayOf(inner.getFirst());
                 } else if (type instanceof NominalDescriptor nominal) {
-                    type = TypeDescriptor.genericOf(nominal, inner);
+                    var scopedContainer = false;
+                    var onceContainer = false;
+                    var qualifiedCount = 0;
+                    for (final var qualifier : innerQualifiers) {
+                        if (!qualifier.scoped() && !qualifier.once()) continue;
+                        qualifiedCount++;
+                        scopedContainer |= qualifier.scoped();
+                        onceContainer |= qualifier.once();
+                    }
+                    if (qualifiedCount > 1) {
+                        error(firstTypeName, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                                "Only one type argument can be qualified; a single-slot container "
+                                        + "carries one element qualifier.");
+                    }
+                    type = TypeDescriptor.qualifiedGenericOf(nominal, inner,
+                            scopedContainer, onceContainer);
                 } else {
                     error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                             "Only nominal types can have type arguments.");
@@ -3428,22 +3496,65 @@ public final class Parser {
     }
 
     private List<TypeDescriptor> collectTypeArguments() {
-        return collectTypeArguments(false);
+        return collectTypeArguments(false, false);
     }
 
     private List<TypeDescriptor> collectTypeArguments(final boolean allowProjections) {
+        return collectTypeArguments(allowProjections, false);
+    }
+
+    private List<TypeDescriptor> collectTypeArguments(final boolean allowProjections,
+                                                      final boolean allowQualifiers) {
         final var previousScopedPosition = scopedTypePosition;
-        scopedTypePosition = ScopedTypePosition.TYPE_ARGUMENT;
+        // A host signature keeps its boundary inside nested type arguments, so a qualified
+        // argument there is rejected rather than read as a container opt-in.
+        scopedTypePosition = previousScopedPosition == ScopedTypePosition.HOST_SIGNATURE
+                ? ScopedTypePosition.HOST_SIGNATURE
+                : ScopedTypePosition.TYPE_ARGUMENT;
         try {
-            return collectTypeArgumentsInPosition(allowProjections);
+            return collectTypeArgumentsInPosition(allowProjections, allowQualifiers);
         } finally {
             scopedTypePosition = previousScopedPosition;
         }
     }
 
-    private List<TypeDescriptor> collectTypeArgumentsInPosition(final boolean allowProjections) {
+    /// The qualifier flags of the most recent type-argument list. ZEP-0202 normalizes
+    /// `Box<scoped T>` to the container-level form, so the enclosing generic application reads these
+    /// flags immediately after parsing its argument list and never sees an argument-level qualifier.
+    private record TypeArgumentQualifiers(boolean scoped, boolean once) {
+        static final TypeArgumentQualifiers NONE = new TypeArgumentQualifiers(false, false);
+    }
+
+    private List<TypeArgumentQualifiers> lastTypeArgumentQualifiers = List.of();
+
+    private List<TypeDescriptor> collectTypeArgumentsInPosition(final boolean allowProjections,
+                                                               final boolean allowQualifiers) {
         final var typeArgs = new ArrayList<TypeDescriptor>();
+        final var qualifiers = new ArrayList<TypeArgumentQualifiers>();
         do {
+            var argumentScoped = false;
+            var argumentOnce = false;
+            if (allowQualifiers && matchSoftKeyword("scoped")) {
+                if (scopedTypePosition == ScopedTypePosition.HOST_SIGNATURE) {
+                    error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                            "A scoped type argument cannot appear in an external (host) signature.");
+                } else {
+                    argumentScoped = true;
+                    argumentOnce = matchSoftKeyword("once");
+                }
+            } else if (allowQualifiers && matchSoftKeyword("once")) {
+                if (scopedTypePosition == ScopedTypePosition.HOST_SIGNATURE) {
+                    error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                            "A 'once' type argument cannot appear in an external (host) signature.");
+                } else {
+                    argumentOnce = true;
+                    if (matchSoftKeyword("scoped")) {
+                        error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "The canonical order is 'scoped once'.");
+                    }
+                }
+            }
+            qualifiers.add(new TypeArgumentQualifiers(argumentScoped, argumentOnce));
             if (match(LET)) {
                 final var keyword = previous();
                 if (pendingOpeningTypeParameters == null) {
@@ -3466,6 +3577,7 @@ public final class Parser {
                 parameter.markOpeningBinder();
                 pendingOpeningTypeParameters.add(parameter);
                 typeArgs.add(parameter);
+                qualifiers.set(qualifiers.size() - 1, TypeArgumentQualifiers.NONE);
                 continue;
             }
             if (match(STAR)) {
@@ -3475,6 +3587,7 @@ public final class Parser {
                 }
                 typeArgs.add(new TypeProjectionDescriptor(TypeProjectionDescriptor.Kind.OUT,
                         TypeDescriptor.ofAny().toNullable()));
+                qualifiers.set(qualifiers.size() - 1, TypeArgumentQualifiers.NONE);
                 continue;
             }
             if (check(IDENTIFIER) && peek().lexeme().equals("reified")
@@ -3485,6 +3598,7 @@ public final class Parser {
                 advance();
                 consume(COLON, "Expect ':' after 'reified _'.");
                 typeArgs.add(anonymousExistential(leading, true));
+                qualifiers.set(qualifiers.size() - 1, TypeArgumentQualifiers.NONE);
                 continue;
             }
             if (check(IDENTIFIER) && peek().lexeme().equals("reified")
@@ -3495,10 +3609,12 @@ public final class Parser {
                 error(leading, DiagnosticCatalog.INVALID_REIFIED_TYPE_USE,
                         "'reified' is a leading capability; write 'reified _:'.");
                 typeArgs.add(anonymousExistential(leading, true));
+                qualifiers.set(qualifiers.size() - 1, TypeArgumentQualifiers.NONE);
                 continue;
             }
             if (match(COLON)) {
                 typeArgs.add(anonymousExistential(previous(), false));
+                qualifiers.set(qualifiers.size() - 1, TypeArgumentQualifiers.NONE);
                 continue;
             }
             final TypeProjectionDescriptor.Kind projectionKind;
@@ -3517,10 +3633,23 @@ public final class Parser {
             } else {
                 argument = collectType();
             }
+            if (argumentScoped || argumentOnce) {
+                if (projectionKind != null) {
+                    error(previous(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                            "A projection cannot be qualified; write the qualifier on the element "
+                                    + "type of an admitted container.");
+                }
+                if (argument instanceof TypeParameterDescriptor parameter
+                        && (parameter.isEffectKind() || parameter.isEffectRowKind())) {
+                    error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                            "An effect type argument cannot be scoped or affine.");
+                }
+            }
             typeArgs.add(projectionKind == null
                     ? argument
                     : new TypeProjectionDescriptor(projectionKind, argument));
         } while (match(COMMA));
+        lastTypeArgumentQualifiers = List.copyOf(qualifiers);
         return typeArgs;
     }
 
@@ -3547,6 +3676,13 @@ public final class Parser {
             }
             parseAdmitsClause(markers, "_", false,
                     DiagnosticCatalog.INVALID_OPENING_PATTERN);
+            if (markers.scoped || markers.once) {
+                error(where, DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        "'admits scoped' and 'admits once' are declared on a named type parameter; "
+                                + "an anonymous existential cannot admit a qualified argument.");
+                markers.scoped = false;
+                markers.once = false;
+            }
         } finally {
             pendingAnonymousTypeParameters = previousSink;
         }

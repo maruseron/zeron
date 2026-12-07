@@ -551,8 +551,9 @@ final class MemberInteropResolver {
                                             final TypeDescriptor expectedType) {
         final var result = withWitnessSelection(context, call,
                 () -> resolveMemberCallInSelection(context, call, expectedType));
-        // Affinity is checked here too because some expected-type paths enter through this overload
-        // without passing the plain one.
+        // Affinity and scoped views are checked here too because some expected-type paths enter
+        // through this overload without passing the plain one.
+        context.scopedFlow.checkMemberCall(call);
         context.affinityFlow.checkMemberCall(call);
         return result;
     }
@@ -2084,10 +2085,11 @@ final class MemberInteropResolver {
             call.setVariadic(((ArrayDescriptor) instantiatedParameters.getLast()).elementType(), fixedArity);
         }
 
-        final TypeDescriptor constructedType = typeParameters.isEmpty()
-                ? TypeDescriptor.of(declaration.name().lexeme())
-                : TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
-                        typeParameters.stream().map(substitutions::get).toList());
+        final var constructedType = qualifyConstructedContainer(context, declaration, call,
+                typeParameters.isEmpty()
+                        ? TypeDescriptor.of(declaration.name().lexeme())
+                        : TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
+                                typeParameters.stream().map(substitutions::get).toList()));
         final var constructorToken = factory.canonical()
                 ? declaration.constructor().name()
                 : factory.named().name();
@@ -2115,6 +2117,36 @@ final class MemberInteropResolver {
         if (factory.canonical()) CheckedConstruction.check(context, call, declaration);
         call.setType(result);
         return result;
+    }
+
+    /// Introduction (ZEP-0202): the qualifier of the constructed element moves to the container.
+    /// A scoped or affine argument makes the constructed type the canonical qualified form, which is
+    /// what a caller can then pass to a qualified parameter and what the receiver views read.
+    private static TypeDescriptor qualifyConstructedContainer(final ResolutionContext context,
+                                                              final Stmt.ClassDecl declaration,
+                                                              final Expr.MemberCall call,
+                                                              final TypeDescriptor constructed) {
+        if (!(constructed instanceof GenericDescriptor generic)) return constructed;
+        if (generic.isQualified() || declaration.typeParameters().isEmpty()) return constructed;
+        final var parameters = declaration.typeParameters();
+        final var scopedAdmitted = parameters.stream()
+                .anyMatch(TypeParameterDescriptor::admitsScopedArguments);
+        final var onceAdmitted = parameters.stream()
+                .anyMatch(TypeParameterDescriptor::admitsOnceArguments);
+        var scoped = false;
+        var once = false;
+        for (final var argument : call.arguments) {
+            if (scopedAdmitted && !scoped && context.scopedFlow.originOf(argument) != null) {
+                scoped = true;
+            }
+            if (onceAdmitted && !once && context.affinityFlow.isAffine(argument)) {
+                once = true;
+            }
+        }
+        return scoped || once
+                ? TypeDescriptor.qualifiedGenericOf(generic.baseType(), generic.typeParameters(),
+                        scoped, once)
+                : constructed;
     }
 
     private static FunctionDescriptor canonicalFactoryDescriptor(final Stmt.ClassDecl declaration) {

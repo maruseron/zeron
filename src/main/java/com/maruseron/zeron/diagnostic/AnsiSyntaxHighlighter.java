@@ -80,8 +80,10 @@ public final class AnsiSyntaxHighlighter {
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
             case "delegating" -> followsDelegatingDeclaration(tokens, index);
-            case "scoped" -> followsScopedMarker(tokens, index);
-            case "once" -> followsAffinityMarker(tokens, index, true);
+            case "scoped" -> followsScopedMarker(tokens, index)
+                    || isGenericAdmissibilityMarker(tokens, index);
+            case "once" -> followsAffinityMarker(tokens, index, true)
+                    || isGenericAdmissibilityMarker(tokens, index);
             case "borrow" -> followsAffinityMarker(tokens, index, false);
             default -> false;
         };
@@ -219,7 +221,9 @@ public final class AnsiSyntaxHighlighter {
                     && !(token.type() == TokenType.IDENTIFIER
                             && (token.lexeme().equals("nullable")
                                     || token.lexeme().equals("mutable")
-                                    || token.lexeme().equals("immutable")))) {
+                                    || token.lexeme().equals("immutable")
+                                    || token.lexeme().equals("scoped")
+                                    || token.lexeme().equals("once")))) {
                 return false;
             }
             cursor = previousSignificantIndex(tokens, cursor);

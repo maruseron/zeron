@@ -13,18 +13,21 @@ import static org.junit.Assert.assertTrue;
 public final class ScopedGenericBoundaryTest {
     @Test
     public void rejectsScopedTypesInTypeArgumentPositions() {
-        assertParseDiagnosticContaining("""
+        // ZEP-0202: a qualified argument parses, and a declaration that did not opt in rejects it
+        // during resolution. The first slice is a single-slot container, so the marker must be
+        // admitted by the container's type parameter.
+        assertResolutionErrorContaining("""
                 class Box<T> {
                     public constructor new;
                 }
                 fn take(box: Box<scoped &File>): Unit = ();
-                """, "cannot be used as a type argument");
-        assertParseDiagnosticContaining("""
+                """, "does not admit a scoped type argument");
+        assertResolutionErrorContaining("""
                 class Box<T> {
                     public constructor new;
                 }
                 fn take(box: Box<Box<scoped &File>>): Unit = ();
-                """, "cannot be used as a type argument");
+                """, "does not admit a scoped type argument");
     }
 
     @Test
@@ -132,6 +135,15 @@ public final class ScopedGenericBoundaryTest {
                     public scoped fn size(): Long = 0L;
                 }
                 """);
+    }
+
+    private static void assertResolutionErrorContaining(final String source, final String fragment) {
+        final var result = new ResolutionService().resolveWithDiagnostics(
+                parse(source).compilationUnit().declarations());
+        final var messages = result.errors().toString();
+        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
+                messages.contains(fragment));
     }
 
     private static void assertNoResolutionErrors(final String source) {

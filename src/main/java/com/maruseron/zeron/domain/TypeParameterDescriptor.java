@@ -30,6 +30,12 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     private final boolean effectRowKind;
     private boolean mutableArguments;
     private boolean immutableArguments;
+    /// ZEP-0202: this parameter may receive a `scoped` type argument, which qualifies the
+    /// enclosing container and preserves the element's origin.
+    private boolean scopedArguments;
+    /// ZEP-0202: this parameter may receive an affine (`once`) type argument, which makes the
+    /// enclosing container affine.
+    private boolean onceArguments;
     private boolean reified;
     private boolean storedExistential;
     private boolean openingBinder;
@@ -171,6 +177,8 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         final var copy = new TypeParameterDescriptor(scopeId, name, bounds, higherKinded, variance,
                 false, effectKind, effectRowKind, mutableArguments, reified);
         copy.immutableArguments = immutableArguments;
+        copy.scopedArguments = scopedArguments;
+        copy.onceArguments = onceArguments;
         copy.storedExistential = storedExistential;
         copy.openingBinder = openingBinder;
         copy.openedActualType = openedActualType;
@@ -251,6 +259,32 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
                     "'admits immutable' cannot be combined with another admissibility marker: " + name);
         }
         immutableArguments = true;
+    }
+
+    /// Whether a `scoped` type argument may be supplied for this parameter (ZEP-0202).
+    public boolean admitsScopedArguments() {
+        return scopedArguments;
+    }
+
+    /// Whether an affine (`once`) type argument may be supplied for this parameter (ZEP-0202).
+    public boolean admitsOnceArguments() {
+        return onceArguments;
+    }
+
+    public void markScopedArguments() {
+        if (effectKind || effectRowKind || higherKinded || immutableArguments) {
+            throw new IllegalStateException(
+                    "'admits scoped' cannot be combined with another admissibility marker: " + name);
+        }
+        scopedArguments = true;
+    }
+
+    public void markOnceArguments() {
+        if (effectKind || effectRowKind || higherKinded || immutableArguments) {
+            throw new IllegalStateException(
+                    "'admits once' cannot be combined with another admissibility marker: " + name);
+        }
+        onceArguments = true;
     }
 
     /// Whether this parameter was introduced by lowering an anonymous existential from a

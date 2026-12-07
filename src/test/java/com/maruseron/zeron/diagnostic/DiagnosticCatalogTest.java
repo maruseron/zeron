@@ -26,7 +26,7 @@ public final class DiagnosticCatalogTest {
             }
             assertEquals(entry, DiagnosticCatalog.find(entry.code()).orElseThrow());
         }
-        assertEquals(82, DiagnosticCatalog.entries().size());
+        assertEquals(84, DiagnosticCatalog.entries().size());
     }
 
     @Test

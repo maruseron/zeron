@@ -62,6 +62,11 @@ An `Iterable<T>` can make an iterator. The iterator's `next()` method returns a 
 `Step.Yield(item)` when there is another item, or `Step<T>.Done()` when it has reached the end.
 This iterator-specific result keeps exhaustion separate from `Option<T>`, which represents the
 presence or absence of a value and is explained in [Option and Result](19-option-and-result.md).
+
+These bundled containers do not admit `scoped` or `once` elements yet: multi-element access and
+standard-library adoption are later slices. A read-only single-slot container can opt in with
+`admits scoped` / `admits once`; see [generics](13-generics.md) for the supported shape and the
+`Box<scoped T>` source form.
 The loop takes care of asking for items until there are no more.
 
 An iterator is mutable because it remembers its position and moves forward each time `next()` is

@@ -198,7 +198,12 @@ typeParameter = [ 'out' ], [ 'reified' ], IDENTIFIER, [ "<", '_', ">" ],
    cannot be combined with `out`, higher-kinded or effect-row parameters, and class/contract
    type parameters cannot be reified. `effect` does not take a response type; write a
    `Responds<R>` bound instead. *)
-admissibilityMarker = 'nullable' | 'mutable' | "effect", [ "..." ] ;
+admissibilityMarker = 'nullable' | 'mutable' | 'immutable' | 'scoped' | 'once'
+                    | "effect", [ "..." ] ;
+(* [CHANGED] ZEP-0202: a type parameter opts in to a qualified argument with `admits scoped` or
+   `admits once`. The markers are per parameter and order-insensitive; the formatter prints
+   `nullable`, `mutable`, `immutable`, effect markers, `scoped`, then `once`. *)
+qualifiedTypeArgument = [ "scoped" ], [ "once" ], projectedTypeArgument ;
 parameters = [ parameter, { ",", parameter } ] ;
 
 (* [CHANGED] Annotations: parameters are annotation targets (e.g. @Entity in ZEP-0031).
@@ -433,7 +438,10 @@ typeAtom = qualifiedName, [ "<", typeArgumentsBody, ">" ]
          | "(", ")", "->", type, [ performsClause ]
          | "(", type, ")", [ "->", type, [ performsClause ] ]
          | "(", type, ",", type, { ",", type }, ")", "->", type, [ performsClause ] ;
-typeArgumentsBody = projectedTypeArgument, { ",", projectedTypeArgument } ;
+typeArgumentsBody = qualifiedTypeArgument, { ",", qualifiedTypeArgument } ;
+(* [CHANGED] ZEP-0202: only the inner source form `Box<scoped T>` / `Box<once T>` is writable.
+   The qualifier normalizes to the container, so it is accepted only in a declared type position;
+   an array, a higher-kinded application, a constructor hole, or a projection rejects it. *)
 
 (* [NEW] ZEP-0104: `*` is the universal read-only projection `out Any?`. An anonymous
    existential `[reified _]: bounds admits markers` is accepted only as a direct argument of
@@ -562,8 +570,9 @@ anonymousObjectMember = [ "public" | "private" ], [ "mut" ], "property", IDENTIF
    - Namespace members are functions and immutable values; public mutable values remain unsupported.
    - `model` and `data` are soft keywords.
    - A type parameter lists ordinary contract bounds after `:` and admissibility markers after
-   `admits`. The markers are `nullable`, `mutable`, `effect`, and `effect...`; `effect...`
-   denotes an effect-row parameter. A leading `reified` passes a runtime applied-type descriptor
+   `admits`. The markers are `nullable`, `mutable`, `immutable`, `scoped`, `once`, `effect`, and
+   `effect...`; `effect...` denotes an effect-row parameter. `scoped` and `once` opt the parameter
+   into a qualified argument (ZEP-0202); `immutable` cannot be combined with them. A leading `reified` passes a runtime applied-type descriptor
    and is permitted only on callable type parameters; class and contract type parameters reject
    it. An effect marker never takes a response type; use a `Responds<R>` bound instead.
    - The `out` prefix is allowed on class, contract, sum, and product type parameters. A

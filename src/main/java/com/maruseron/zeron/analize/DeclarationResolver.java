@@ -142,6 +142,7 @@ final class DeclarationResolver {
                 TypeResolver.validateTypeParameterBound(context, parameter, contract.name()));
         validateRequiredContracts(context, contract);
         validateSealedContract(context, contract);
+        Resolver.attemptMember(context, () -> AdmittedContainerRules.validateContract(context, contract));
         final var methodNames = new HashSet<String>();
         for (final var method : contract.methods()) {
             if (!methodNames.add(method.name().lexeme())) {
@@ -178,6 +179,45 @@ final class DeclarationResolver {
         }
         VariancePositionValidator.validate(context, contract);
         validateContractComposition(context, contract);
+    }
+
+    /// ZEP-0202: the admissibility markers change what a declaration accepts, so an implementation
+    /// must not add, drop, or change `admits scoped` / `admits once` relative to the contract's type
+    /// parameter it binds.
+    private static void validateAdmissibilityConformance(final Stmt.ContractDecl contract,
+                                                         final Stmt.ContractUse use) {
+        final var count = Math.min(contract.typeParameters().size(), use.typeArguments().size());
+        for (var index = 0; index < count; index++) {
+            final var contractParameter = contract.typeParameters().get(index);
+            if (!(use.typeArguments().get(index) instanceof TypeParameterDescriptor argument)) continue;
+            final var scopedMismatch = contractParameter.admitsScopedArguments()
+                    != argument.admitsScopedArguments();
+            final var onceMismatch = contractParameter.admitsOnceArguments()
+                    != argument.admitsOnceArguments();
+            if (!scopedMismatch && !onceMismatch) continue;
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT,
+                    use.name(), "Type parameter '" + argument.name()
+                            + "' must declare the same admissibility markers as contract '"
+                            + contract.name().lexeme() + "' parameter '" + contractParameter.name()
+                            + "': expected '" + markerText(contractParameter)
+                            + "', found '" + markerText(argument) + "'."));
+        }
+    }
+
+    private static String markerText(final TypeParameterDescriptor parameter) {
+        final var scoped = parameter.admitsScopedArguments() ? "admits scoped" : "";
+        final var once = parameter.admitsOnceArguments() ? "admits once" : "";
+        return (scoped + (scoped.isEmpty() || once.isEmpty() ? "" : " ") + once).isEmpty()
+                ? "no qualified argument" : scoped + (scoped.isEmpty() || once.isEmpty() ? "" : " ") + once;
+    }
+
+    /// ZEP-0202: a qualified container is a value-level flow promise. Storing it in a field or
+    /// property would publish the element beyond the binding that owns its origin or affinity.
+    private static void rejectQualifiedStoredType(final TypeDescriptor type, final Token where) {
+        if (TypeDescriptor.qualifiedContainer(type) == null) return;
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
+                "A scoped or affine container cannot be stored in a field or property; keep it in a "
+                        + "local or pass it to a qualified parameter."));
     }
 
     private static boolean extensionTargets(final Stmt.ExtensionMethod extension,
@@ -476,6 +516,7 @@ final class DeclarationResolver {
             Resolver.attemptMember(context,
                     () -> TypeResolver.validateTypeParameterBound(context, parameter, declaration.name()));
         }
+        Resolver.attemptMember(context, () -> AdmittedContainerRules.validateClass(context, declaration));
         final var fieldNames = new HashSet<String>();
         final var invalidFields = Collections.newSetFromMap(new IdentityHashMap<Stmt.Field, Boolean>());
         for (final var field : declaration.fields()) {
@@ -485,6 +526,7 @@ final class DeclarationResolver {
                             field.name(), "Duplicate class member."));
                 }
                 TypeResolver.validateType(context, field.type(), field.name());
+                rejectQualifiedStoredType(field.type(), field.name());
             })) invalidFields.add(field);
         }
 
@@ -513,6 +555,7 @@ final class DeclarationResolver {
                             property.name(), "Duplicate class member."));
                 }
                 TypeResolver.validateType(context, property.type(), property.name());
+                rejectQualifiedStoredType(property.type(), property.name());
                 if (property.isMutating() && property.setterBody() == null && property.isCustom()) {
                     Zeron.resolutionError(new ResolutionError(
                             DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
@@ -614,6 +657,7 @@ final class DeclarationResolver {
                                     + contractUse.typeArguments().size() + "."));
                 }
                 validateContractUse(context, contractUse);
+                validateAdmissibilityConformance(contract, contractUse);
                 if (contract.isSealed() && contract.permittedClasses().stream()
                         .noneMatch(permitted -> permitted.name().lexeme().equals(declaration.name().lexeme()))) {
                     Zeron.resolutionError(new ResolutionError(
@@ -1111,10 +1155,13 @@ final class DeclarationResolver {
             }
             declare(context, SYNTHETIC_VAR, parameter, method.typeDescriptor().parameters().get(i), BindingMutability.IMMUTABLE);
             define(context, parameter);
-            if (method.typeDescriptor().isScopedParameter(i)) {
+            final var parameterType = method.typeDescriptor().parameters().get(i);
+            if (method.typeDescriptor().isScopedParameter(i)
+                    || ContainerQualifiers.isScoped(parameterType)) {
                 context.scopedFlow.bindParameter(parameter, parameter.lexeme());
             }
-            if (method.typeDescriptor().isOnceParameter(i)) {
+            if (method.typeDescriptor().isOnceParameter(i)
+                    || ContainerQualifiers.isOnce(parameterType)) {
                 context.affinityFlow.bindParameter(parameter, parameter.lexeme());
             }
         }
@@ -1593,6 +1640,10 @@ final class DeclarationResolver {
                     || requiredParameter.isEffectRowKind() != implementationParameter.isEffectRowKind()
                     || requiredParameter.admitsMutableArguments()
                             != implementationParameter.admitsMutableArguments()
+                    || requiredParameter.admitsScopedArguments()
+                            != implementationParameter.admitsScopedArguments()
+                    || requiredParameter.admitsOnceArguments()
+                            != implementationParameter.admitsOnceArguments()
                     || requiredParameter.isReified() != implementationParameter.isReified()) {
                 return false;
             }

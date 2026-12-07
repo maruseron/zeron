@@ -166,6 +166,37 @@ recorded classification instead of re-deriving it from the exported declarations
 keep references to types defined in other libraries as explicit dependencies; a missing or
 version-mismatched fact is treated as not immutable, never as an assertion.
 
+## Scoped and affine type arguments
+
+A `scoped` or `once` value normally cannot be stored in a generic container, because the container's
+members could publish or duplicate it. A declaration opts in per type parameter:
+
+```zeron
+class Box<T admits scoped + once> {
+    value: T;
+
+    public constructor new;
+
+    public get(): T = this.value;
+    public borrow fn isEmpty(): Boolean = false;
+}
+```
+
+Write the qualifier on the element argument: `Box<scoped T>` or `Box<once T>`. The compiler
+normalizes it to a qualifier on the container, so the container is non-escaping or affine as a
+whole. A declaration that does not opt in rejects a qualified argument with `ZR2046`.
+
+The admitted shape is deliberately narrow in this version: one immutable slot, a constructor that
+takes the element, `get`, and observations that neither take nor return the element, such as a
+`borrow fn`. Mutating, collection-returning, callback-taking, and other element-returning members
+are rejected with `ZR2047`. Constructing the container moves an affine element into it and ties a
+scoped container to the element's origin; `get` yields a scoped element, while on an affine container
+it consumes the container and yields an affine element. A generic method opts in the same way, so
+`fn take<T admits once>(value: T)` accepts an affine argument, and its body checks `T` under the
+relative qualifier assumption. A qualified container cannot be stored in a field or property, named
+in an effect, or reified, because none of those positions can preserve the flow promise.
+Multi-element containers, transformations, mutation, variance, and joins belong to later slices.
+
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the
 [generic type-system design](../documents/design_documents/design-document-19_generic-type-system.md).

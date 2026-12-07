@@ -218,7 +218,7 @@ public final class SymbolTable {
             if (reportShadowing
                     && !name.lexeme().equals("_")
                     && name.type() != TokenType.THIS) {
-                Zeron.warning(name, DiagnosticCatalog.SHADOWED_LOCAL,
+                Zeron.lint(name, DiagnosticCatalog.SHADOWED_LOCAL,
                         "Local '" + name.lexeme() + "' shadows an outer declaration.");
             }
             shadowedSymbols.computeIfAbsent(name.lexeme(), _ -> new ArrayDeque<>()).push(previous);

@@ -96,6 +96,40 @@ zeron build --no-warnings
 The language server publishes warnings with warning severity, so editors can distinguish them from
 errors without changing whether the document resolves.
 
+## Lint levels and configuration
+
+Warnings are lint rules with a stable `ZR####` identity, a group (`correctness`, `stylistic`, or
+`pedantic`), and a built-in default level. Configure them per project in `zeron.toml`:
+
+```toml
+[lints]
+correctness = "warn"
+stylistic = "allow"
+
+[lints.rules]
+ZR3011 = "deny"
+```
+
+A target may override either layer with `[targets.<name>.lints]`, using the same group keys and a
+nested `[targets.<name>.lints.rules]` table. The levels are:
+
+- `allow` — the rule reports nothing and creates no diagnostic.
+- `warn` — the rule reports a warning; `--deny-warnings` and `deny-warnings` can still fail the
+  invocation after the stage completes.
+- `deny` — the rule reports an error-severity diagnostic without throwing or aborting later
+  diagnostics, and the invocation fails with status 71.
+
+`--lint` is repeatable and accepts a known lint code or a group name:
+
+```text
+zeron build --lint ZR3011=allow --lint stylistic=warn
+```
+
+Precedence is highest first: `--lint`, the selected target's `[lints]`, the project `[lints]`, then
+the rule's built-in default. Within one scope a rule entry outranks a group entry. Groups are bulk
+defaults, so a rule keeps its built-in level when no applicable group entry names its group.
+`--no-warnings` hides only warning-severity diagnostics; `deny` lints remain visible.
+
 ## Check the compiler version
 
 Print the version of the running Zeron distribution from any directory, without a project manifest:

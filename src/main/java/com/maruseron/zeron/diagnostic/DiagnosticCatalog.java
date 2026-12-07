@@ -186,6 +186,86 @@ public final class DiagnosticCatalog {
             warning("ZR3021", "Guarded construction always returns None");
     public static final Entry DO_OVER_STREAM =
             warning("ZR3020", "`do` over `Stream` duplicates a for-expression");
+    public static final Entry NEVER_REASSIGNED_MUT =
+            warning("ZR3022", "Mutable local is never reassigned");
+    public static final Entry UNUSED_PARAMETER =
+            warning("ZR3023", "Unused parameter");
+    public static final Entry UNUSED_PRIVATE_TYPE =
+            warning("ZR3024", "Unused private type");
+    public static final Entry UNUSED_PRIVATE_MEMBER =
+            warning("ZR3025", "Unused private member");
+    public static final Entry REDUNDANT_CONDITION =
+            warning("ZR3026", "Redundant condition");
+    public static final Entry SELF_COMPARISON =
+            warning("ZR3027", "Suspicious self-comparison");
+    public static final Entry REDUNDANT_OPERATION =
+            warning("ZR3028", "Redundant operation");
+    public static final Entry SUSPICIOUS_INTEGER_OPERATION =
+            warning("ZR3029", "Suspicious integer operation");
+    public static final Entry NAN_COMPARISON =
+            warning("ZR3030", "NaN comparison");
+    public static final Entry FLOAT_EQUALITY =
+            warning("ZR3031", "Floating-point equality");
+    public static final Entry ORPHAN_EXPRESSION_STATEMENT =
+            warning("ZR3032", "Orphan expression statement");
+    public static final Entry UNRELEASED_DISPOSABLE =
+            warning("ZR3033", "Unreleased disposable");
+    public static final Entry POINTLESS_ASSIGNMENT =
+            warning("ZR3034", "Pointless assignment");
+    public static final Entry DEAD_STORE =
+            warning("ZR3035", "Dead store");
+    public static final Entry UNUSED_TYPE_PARAMETER =
+            warning("ZR3036", "Unused type parameter");
+    public static final Entry REDUNDANT_NULL_CHECK =
+            warning("ZR3037", "Redundant null check");
+    public static final Entry NULLABLE_LOCAL_ALWAYS_NONNULL =
+            warning("ZR3038", "Nullable local is always non-null");
+    public static final Entry NULLABLE_LOCAL_NEVER_NONNULL =
+            warning("ZR3039", "Nullable local is never non-null");
+    public static final Entry UNCONDITIONAL_DIRECT_RECURSION =
+            warning("ZR3040", "Unconditional direct recursion");
+    public static final Entry DUPLICATE_IF_CONDITION =
+            warning("ZR3041", "Duplicate if condition");
+    public static final Entry DUPLICATE_IF_BRANCH =
+            warning("ZR3042", "Duplicate if branch");
+    public static final Entry EMPTY_LOOP_BODY =
+            warning("ZR3044", "Empty loop body");
+    public static final Entry EMPTY_STATEMENT =
+            warning("ZR3045", "Empty statement");
+    public static final Entry IMPOSSIBLE_LENGTH_COMPARISON =
+            warning("ZR3046", "Impossible length comparison");
+    public static final Entry UNNECESSARY_EFFECT_HANDLER =
+            warning("ZR3047", "Unnecessary effect handler");
+    public static final Entry EMPTY_EFFECT_CASE =
+            warning("ZR3048", "Empty effect case");
+    public static final Entry PRIVATE_TYPE_LEAK =
+            warning("ZR3049", "Private type leak");
+    public static final Entry UNUSED_SUM_CASE =
+            warning("ZR3050", "Unused sum case");
+    public static final Entry UNUSED_CONSTANT =
+            warning("ZR3051", "Unused constant");
+    public static final Entry UNUSED_EFFECT_ROW_ALIAS =
+            warning("ZR3052", "Unused effect-row alias");
+    public static final Entry UNUSED_PERFORMS_CLAUSE =
+            warning("ZR3053", "Unused performs clause");
+    public static final Entry USED_UNDERSCORE_BINDING =
+            warning("ZR3054", "Used underscore binding");
+    public static final Entry EMPTY_BLOCK =
+            warning("ZR3056", "Empty block");
+    public static final Entry REDUNDANT_PARENTHSES =
+            warning("ZR3057", "Redundant parentheses");
+    public static final Entry REDUNDANT_ELSE_AFTER_RETURN =
+            warning("ZR3058", "Redundant else after return");
+    public static final Entry REDUNDANT_TYPE_ANNOTATION =
+            warning("ZR3060", "Redundant type annotation");
+    public static final Entry LENGTH_COMPARISON_STYLE =
+            warning("ZR3061", "Length comparison style");
+    public static final Entry BOOLEAN_IF =
+            warning("ZR3062", "Boolean if expression");
+    public static final Entry REDUNDANT_UNIT_RETURN =
+            warning("ZR3063", "Redundant Unit return");
+    public static final Entry DISCARDED_TASK_HANDLE =
+            warning("ZR3064", "Discarded Task handle");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
             entry("ZR4001", "Package does not match source directory");
 
@@ -273,6 +353,46 @@ public final class DiagnosticCatalog {
             DIRECT_TASK_VALUE,
             CONSTANT_TRY_NEW_ALWAYS_NONE,
             DO_OVER_STREAM,
+            NEVER_REASSIGNED_MUT,
+            UNUSED_PARAMETER,
+            UNUSED_PRIVATE_TYPE,
+            UNUSED_PRIVATE_MEMBER,
+            REDUNDANT_CONDITION,
+            SELF_COMPARISON,
+            REDUNDANT_OPERATION,
+            SUSPICIOUS_INTEGER_OPERATION,
+            NAN_COMPARISON,
+            FLOAT_EQUALITY,
+            ORPHAN_EXPRESSION_STATEMENT,
+            UNRELEASED_DISPOSABLE,
+            POINTLESS_ASSIGNMENT,
+            DEAD_STORE,
+            UNUSED_TYPE_PARAMETER,
+            REDUNDANT_NULL_CHECK,
+            NULLABLE_LOCAL_ALWAYS_NONNULL,
+            NULLABLE_LOCAL_NEVER_NONNULL,
+            UNCONDITIONAL_DIRECT_RECURSION,
+            DUPLICATE_IF_CONDITION,
+            DUPLICATE_IF_BRANCH,
+            EMPTY_LOOP_BODY,
+            EMPTY_STATEMENT,
+            IMPOSSIBLE_LENGTH_COMPARISON,
+            UNNECESSARY_EFFECT_HANDLER,
+            EMPTY_EFFECT_CASE,
+            PRIVATE_TYPE_LEAK,
+            UNUSED_SUM_CASE,
+            UNUSED_CONSTANT,
+            UNUSED_EFFECT_ROW_ALIAS,
+            UNUSED_PERFORMS_CLAUSE,
+            USED_UNDERSCORE_BINDING,
+            EMPTY_BLOCK,
+            REDUNDANT_PARENTHSES,
+            REDUNDANT_ELSE_AFTER_RETURN,
+            REDUNDANT_TYPE_ANNOTATION,
+            LENGTH_COMPARISON_STYLE,
+            BOOLEAN_IF,
+            REDUNDANT_UNIT_RETURN,
+            DISCARDED_TASK_HANDLE,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH);
 
     private static final Map<DiagnosticCode, Entry> ENTRIES_BY_CODE;

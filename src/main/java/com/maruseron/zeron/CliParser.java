@@ -2,15 +2,22 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticCode;
+import com.maruseron.zeron.diagnostic.LintConfiguration;
+import com.maruseron.zeron.diagnostic.LintGroup;
+import com.maruseron.zeron.diagnostic.LintLevel;
+import com.maruseron.zeron.diagnostic.LintPolicy;
+import com.maruseron.zeron.diagnostic.LintRegistry;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 final class CliParser {
     private CliParser() {}
@@ -135,6 +142,8 @@ final class CliParser {
         var failFast = false;
         var jsonDiagnostics = false;
         String reportPath = null;
+        final var lintOverrides = LintConfiguration.builder();
+        final var lintKeys = new HashSet<String>();
         for (var index = 1; index < args.length; index++) {
             final var argument = args[index];
             if (argument.equals("--debug") || argument.equals("-d")) {
@@ -195,6 +204,12 @@ final class CliParser {
                     return invalid("The --diagnostics option may only be specified once.");
                 }
                 jsonDiagnostics = true;
+            } else if (argument.equals("--lint")) {
+                if (++index >= args.length) {
+                    return invalid(args[0] + " --lint requires <rule-or-group>=<level>.");
+                }
+                final var lintError = addLintOverride(lintOverrides, lintKeys, args[index]);
+                if (lintError.isPresent()) return invalid(lintError.get());
             } else if (argument.equals("--manifest")) {
                 if (++index >= args.length) {
                     return invalid(args[0] + " --manifest requires a TOML file.");
@@ -241,7 +256,7 @@ final class CliParser {
         return parsed(new ProjectCommand(launch, testCommand, manifest, debug,
                 Optional.ofNullable(targetName), project, target, denyWarnings, noWarnings,
                 Optional.ofNullable(testFilter), listTests, failFast, jsonDiagnostics,
-                Optional.ofNullable(reportPath)));
+                Optional.ofNullable(reportPath), lintOverrides.build()));
     }
 
     private static ParseResult parseLspCommand(final String[] args) {
@@ -327,6 +342,8 @@ final class CliParser {
         var debug = false;
         var denyWarnings = false;
         var noWarnings = false;
+        final var lintOverrides = LintConfiguration.builder();
+        final var lintKeys = new HashSet<String>();
 
         for (var index = 0; index < args.length; index++) {
             final var argument = args[index];
@@ -342,6 +359,10 @@ final class CliParser {
                     return invalid("The --no-warnings option may only be specified once.");
                 }
                 noWarnings = true;
+            } else if (argument.equals("--lint")) {
+                if (++index >= args.length) return invalid("--lint requires <rule-or-group>=<level>.");
+                final var lintError = addLintOverride(lintOverrides, lintKeys, args[index]);
+                if (lintError.isPresent()) return invalid(lintError.get());
             } else if (argument.equals("--root")) {
                 if (++index >= args.length) return invalid("--root requires a directory.");
                 sourceRoots.add(Paths.get(args[index]));
@@ -379,6 +400,7 @@ final class CliParser {
 
         if (standardLibraryOutput != null) {
             if (noWarnings) return invalid("--no-warnings requires compilation input.");
+            if (!lintKeys.isEmpty()) return invalid("--lint requires compilation input.");
             if (entry != null || !sourceRoots.isEmpty() || !sourceFiles.isEmpty()
                     || !libraryRoots.isEmpty() || !javaClassPathRoots.isEmpty()) {
                 return invalid("--build-stdlib cannot be combined with source or library inputs.");
@@ -399,6 +421,7 @@ final class CliParser {
         if (entry == null && sourceRoots.isEmpty() && sourceFiles.isEmpty()) {
             if (denyWarnings) return invalid("--deny-warnings requires compilation input.");
             if (noWarnings) return invalid("--no-warnings requires compilation input.");
+            if (!lintKeys.isEmpty()) return invalid("--lint requires compilation input.");
             if (jarOutput != null) return invalid("--jar-output requires compilation input.");
             if (!libraryRoots.isEmpty() || !javaClassPathRoots.isEmpty()
                     || standardLibraryMode == StandardLibraryMode.COMPILED) {
@@ -458,7 +481,44 @@ final class CliParser {
             if (collision.isPresent()) return invalid(collision.get());
         }
         return parsed(new Compile(sourceFiles, sourceRoots, entry, libraryRoots, javaClassPathRoots,
-                standardLibraryMode, jarOutput, debug, denyWarnings, noWarnings));
+                standardLibraryMode, jarOutput, debug, denyWarnings, noWarnings,
+                lintOverrides.build()));
+    }
+
+    private static Optional<String> addLintOverride(final LintConfiguration.Builder builder,
+                                                    final Set<String> keys,
+                                                    final String spec) {
+        final var equals = spec.indexOf('=');
+        if (equals <= 0 || equals == spec.length() - 1) {
+            return Optional.of("--lint requires <rule-or-group>=<level>.");
+        }
+        final var key = spec.substring(0, equals).trim();
+        final var value = spec.substring(equals + 1).trim();
+        if (key.isEmpty() || value.isEmpty()) {
+            return Optional.of("--lint requires <rule-or-group>=<level>.");
+        }
+        final var level = LintLevel.fromManifestName(value).orElse(null);
+        if (level == null) {
+            return Optional.of("Unknown lint level '" + value + "'; use allow, warn, or deny.");
+        }
+        if (key.matches("ZR[0-9]{4}")) {
+            final var code = new DiagnosticCode(key);
+            if (!LintRegistry.isLint(code)) {
+                return Optional.of("Unknown lint code: " + key);
+            }
+            if (!keys.add(key)) return Optional.of("Duplicate --lint override for '" + key + "'.");
+            builder.rule(code, level);
+            return Optional.empty();
+        }
+        final var group = LintGroup.fromManifestName(key).orElse(null);
+        if (group == null) {
+            return Optional.of("Unknown lint rule or group: " + key);
+        }
+        if (!keys.add(group.manifestName())) {
+            return Optional.of("Duplicate --lint override for '" + key + "'.");
+        }
+        builder.group(group, level);
+        return Optional.empty();
     }
 
     private static Optional<String> readableFileError(final Path path, final String description) {
@@ -627,16 +687,22 @@ final class CliParser {
                           ProjectManifest project, ProjectManifest.ProjectTarget target,
                           Boolean denyWarningsOverride, boolean noWarnings,
                           Optional<String> testFilter, boolean listTests, boolean failFast,
-                          boolean jsonDiagnostics, Optional<String> reportPath)
+                          boolean jsonDiagnostics, Optional<String> reportPath,
+                          LintConfiguration lintOverrides)
             implements Invocation {
         ProjectCommand {
             targetName = targetName == null ? Optional.empty() : targetName;
             testFilter = testFilter == null ? Optional.empty() : testFilter;
             reportPath = reportPath == null ? Optional.empty() : reportPath;
+            lintOverrides = lintOverrides == null ? LintConfiguration.EMPTY : lintOverrides;
         }
 
         public boolean denyWarnings() {
             return denyWarningsOverride != null ? denyWarningsOverride : target.denyWarnings();
+        }
+
+        public LintPolicy lintPolicy() {
+            return new LintPolicy(List.of(lintOverrides, target.lints(), project.lints()));
         }
     }
 
@@ -672,13 +738,18 @@ final class CliParser {
     record Compile(List<String> sourceFiles, List<Path> sourceRoots, Path entry,
                    List<Path> libraries, List<Path> javaClassPathRoots,
                    StandardLibraryMode standardLibraryMode, Path jarOutput, boolean debug,
-                   boolean denyWarnings, boolean noWarnings)
+                   boolean denyWarnings, boolean noWarnings, LintConfiguration lintOverrides)
             implements Invocation {
         Compile {
             sourceFiles = List.copyOf(sourceFiles);
             sourceRoots = List.copyOf(sourceRoots);
             libraries = List.copyOf(libraries);
             javaClassPathRoots = List.copyOf(javaClassPathRoots);
+            lintOverrides = lintOverrides == null ? LintConfiguration.EMPTY : lintOverrides;
+        }
+
+        public LintPolicy lintPolicy() {
+            return new LintPolicy(List.of(lintOverrides));
         }
     }
 

@@ -56,6 +56,8 @@ final class ResolutionContext {
     final Map<Token, Resolver.SinkProtocol> sinkProtocols = new IdentityHashMap<>();
     final Map<Token, Token> referenceTargets = new IdentityHashMap<>();
     final Set<Token> mutableUses = new java.util.LinkedHashSet<>();
+    final Set<Token> reassignedBindings = new java.util.LinkedHashSet<>();
+    final Set<String> reassignedBindingNames = new java.util.LinkedHashSet<>();
     final Set<Stmt.Function> newtypeWitnessHelpers =
             Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<Token, TypeDescriptor> referenceTypes = new IdentityHashMap<>();

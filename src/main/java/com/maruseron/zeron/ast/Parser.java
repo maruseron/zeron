@@ -1000,7 +1000,7 @@ public final class Parser {
             final var closingBrace = consume(RIGHT_BRACE, "Expect '}' after witness members.");
             if (sourceName == null && bundleTarget == null) {
                 if (!isDefault) {
-                    Zeron.warning(Diagnostic.atToken(
+                    Zeron.lint(Diagnostic.atToken(
                             DiagnosticCatalog.ANONYMOUS_WITNESS_DEPRECATED, keyword,
                             keyword.span().sourcePath(),
                             "Anonymous witness declarations are deprecated.")
@@ -3978,7 +3978,7 @@ public final class Parser {
         if (keyword.type() == WHILE
                 && condition instanceof Expr.Literal literal
                 && Boolean.TRUE.equals(literal.value)) {
-            com.maruseron.zeron.Zeron.warning(keyword, DiagnosticCatalog.WHILE_TRUE_LOOP,
+            com.maruseron.zeron.Zeron.lint(keyword, DiagnosticCatalog.WHILE_TRUE_LOOP,
                     "'while (true)' can be written as 'loop'.");
         }
         final var openingBinders = directOpeningBinders(condition);

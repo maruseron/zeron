@@ -92,6 +92,18 @@ public final class CompilationService {
     }
 
     public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
+                                                          final String mainClassName,
+                                                          final String packageName,
+                                                          final List<ZeronLibraryIndex> libraries,
+                                                          final boolean bundleStandardLibrarySources,
+                                                          final List<Path> javaClassPathRoots,
+                                                          final CompilationOptions options) {
+        return forCompilationUnits(units, mainClassName, packageName, libraries,
+                bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard(),
+                DEFAULT_OUTPUT_DIRECTORY, options);
+    }
+
+    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
                                                            final String mainClassName,
                                                            final String packageName,
                                                            final List<ZeronLibraryIndex> libraries,

@@ -11,6 +11,9 @@ import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticFormatter;
 import com.maruseron.zeron.diagnostic.ExplanationFormatter;
+import com.maruseron.zeron.diagnostic.LintLevel;
+import com.maruseron.zeron.diagnostic.LintPolicy;
+import com.maruseron.zeron.diagnostic.LintRegistry;
 import com.maruseron.zeron.diagnostic.TerminalColorSupport;
 import com.maruseron.zeron.diagnostic.DiagnosticCode;
 import com.maruseron.zeron.diagnostic.Severity;
@@ -46,9 +49,13 @@ public class Zeron {
     static boolean hadResolutionError = false;
     static boolean hadCompilationError = false;
     private static boolean hadWarning = false;
+    private static boolean hadLintError = false;
     private static boolean denyWarnings = false;
     private static boolean suppressWarnings = false;
+    private static LintPolicy lintPolicy = LintPolicy.DEFAULT;
     private static final List<Diagnostic> warnings = new java.util.ArrayList<>();
+    private static final List<Diagnostic> lintErrors = new java.util.ArrayList<>();
+    private static final java.util.Set<String> lintErrorKeys = new java.util.HashSet<>();
     private static final List<Diagnostic> emittedDiagnostics = new java.util.ArrayList<>();
     private static boolean jsonDiagnostics = false;
     private static String diagnosticsCommand = "unknown";
@@ -72,10 +79,14 @@ public class Zeron {
         hadResolutionError = false;
         hadCompilationError = false;
         hadWarning = false;
+        hadLintError = false;
         denyWarnings = false;
         suppressWarnings = false;
+        lintPolicy = LintPolicy.DEFAULT;
         warnings.clear();
         warningKeys.clear();
+        lintErrors.clear();
+        lintErrorKeys.clear();
         debugEnabled = false;
         replSession = false;
         sourceLines.clear();
@@ -102,6 +113,11 @@ public class Zeron {
         }
         final var invocation = ((CliParser.Parsed) parseResult).invocation();
         debugEnabled = invocation.debug();
+        if (invocation instanceof CliParser.ProjectCommand projectCommand) {
+            setLintPolicy(projectCommand.lintPolicy());
+        } else if (invocation instanceof CliParser.Compile compilationCommand) {
+            setLintPolicy(compilationCommand.lintPolicy());
+        }
         denyWarnings = invocation instanceof CliParser.ProjectCommand project && project.denyWarnings()
                 || invocation instanceof CliParser.Compile compilation && compilation.denyWarnings();
         suppressWarnings = invocation instanceof CliParser.ProjectCommand project && project.noWarnings()
@@ -163,14 +179,15 @@ public class Zeron {
         final var outputDirectory = command.jarOutput() == null
                 ? Paths.get("dist")
                 : Files.createTempDirectory("zeron-jar-stage-");
+        final var options = CompilationOptions.DEFAULT.withLintPolicy(command.lintPolicy());
         try {
             if (command.entry() != null) {
                 runProject(command.sourceRoots(), command.entry(), command.libraries(),
                         command.javaClassPathRoots(), command.standardLibraryMode(), outputDirectory,
-                        CompilationOptions.DEFAULT);
+                        options);
             } else {
                 runFiles(command.sourceFiles(), command.libraries(), command.javaClassPathRoots(),
-                        command.standardLibraryMode(), outputDirectory);
+                        command.standardLibraryMode(), outputDirectory, options);
             }
             if (command.jarOutput() != null && exitCode() == 0) {
                 ZeronLibraryJar.write(outputDirectory, command.jarOutput());
@@ -223,7 +240,7 @@ public class Zeron {
         final var compilation = runProject(project.sourceRoots(), target.entry(),
                 project.libraryRoots(), project.javaClassPathRoots(),
                 project.standardLibraryMode(), target.outputDirectory(),
-                project.compilationOptions());
+                project.compilationOptions().withLintPolicy(command.lintPolicy()));
         if (compilation == null || exitCode() != 0) return exitCode();
         if (!command.launch()) return exitCode();
         return runGeneratedClass(compilation.mainClass(), target.outputDirectory(),
@@ -269,7 +286,8 @@ public class Zeron {
         try {
             final var preparation = runTestProject(project.sourceRoots(), project.testRoots(),
                     project.libraryRoots(), project.javaClassPathRoots(),
-                    project.standardLibraryMode(), project.compilationOptions(), target, filter,
+                    project.standardLibraryMode(),
+                    project.compilationOptions().withLintPolicy(command.lintPolicy()), target, filter,
                     command.failFast());
             if (preparation == null || exitCode() != 0) return exitCode();
             final var phaseStart = System.nanoTime();
@@ -556,6 +574,7 @@ public class Zeron {
 
     private static int exitCode() {
         if (hadError) return 65;
+        if (hadLintError) return 71;
         if (hadResolutionError) return 71;
         if (hadCompilationError) return 70;
         if (denyWarnings && hadWarning) return 71;
@@ -651,7 +670,8 @@ public class Zeron {
                                  final List<Path> libraryRoots,
                                  final List<Path> javaClassPathRoots,
                                  final StandardLibraryMode standardLibraryMode,
-                                 final Path outputDirectory) throws IOException {
+                                 final Path outputDirectory,
+                                 final CompilationOptions options) throws IOException {
         final var setup = resolveStandardLibrary(standardLibraryMode, libraryRoots);
         validateJavaClassPathRoots(javaClassPathRoots);
         final var units = new ArrayList<CompilationUnit>();
@@ -673,8 +693,7 @@ public class Zeron {
                 ? sourceClassName(Paths.get(paths.getFirst()))
                 : packageName + "." + sourceClassName(Paths.get(paths.getFirst()));
         runUnits(units, programName, packageName, setup.libraries(),
-            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory,
-            CompilationOptions.DEFAULT);
+            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory, options);
     }
 
     private static ProjectCompilation runProject(final List<Path> roots,
@@ -1030,9 +1049,12 @@ public class Zeron {
         hadResolutionError = false;
         hadCompilationError = false;
         hadWarning = false;
+        hadLintError = false;
         suppressWarnings = false;
         warnings.clear();
         warningKeys.clear();
+        lintErrors.clear();
+        lintErrorKeys.clear();
         sourceLines.clear();
     }
 
@@ -1130,12 +1152,67 @@ public class Zeron {
         return List.copyOf(warnings);
     }
 
+    /// Selects the effective lint policy for subsequent lint emission. Callers set it before any
+    /// phase that can report a lint, so parser-local advisories honor the same policy as the
+    /// post-resolution pass.
+    public static void setLintPolicy(final LintPolicy policy) {
+        lintPolicy = policy == null ? LintPolicy.DEFAULT : policy;
+    }
+
+    public static LintPolicy lintPolicy() {
+        return lintPolicy;
+    }
+
+    /// Reports one lint rule at the offending token. `allow` produces nothing, `warn` delegates to
+    /// the warning channel, and `deny` records a non-throwing error-severity diagnostic that the
+    /// resolver merges into its error list.
+    public static void lint(final Token token, final DiagnosticCatalog.Entry entry,
+                            final String message) {
+        lint(Diagnostic.atToken(entry, token, token.span().sourcePath(), message));
+    }
+
+    public static void lint(final Diagnostic diagnostic) {
+        final var rule = LintRegistry.find(diagnostic.code()).orElse(null);
+        if (rule == null) {
+            warning(diagnostic);
+            return;
+        }
+        switch (lintPolicy.levelFor(rule)) {
+            case ALLOW -> {
+            }
+            case WARN -> warning(diagnostic);
+            case DENY -> {
+                final var key = diagnostic.code() + "|" + diagnostic.primarySpan() + "|"
+                        + diagnostic.message();
+                if (!lintErrorKeys.add(key)) return;
+                lintErrors.add(new Diagnostic(diagnostic.code(), Severity.ERROR,
+                        diagnostic.message(), diagnostic.primarySpan(), diagnostic.labels(),
+                        diagnostic.notes(), diagnostic.helps(), diagnostic.suggestions()));
+                hadLintError = true;
+            }
+        }
+    }
+
+    /// Returns the deny-level lint diagnostics produced since the previous drain and clears them.
+    /// The resolver calls this once per compilation so each result owns its lint errors exactly
+    /// once, including parser- and symbol-local ones.
+    public static List<Diagnostic> drainLintErrors() {
+        if (lintErrors.isEmpty()) return List.of();
+        final var drained = List.copyOf(lintErrors);
+        lintErrors.clear();
+        lintErrorKeys.clear();
+        return drained;
+    }
+
     /// Starts a fresh warning collection without disturbing error state, used by repeated
     /// language-server analyses that parse several files before resolving them.
     public static void clearWarnings() {
         warnings.clear();
         warningKeys.clear();
         hadWarning = false;
+        lintErrors.clear();
+        lintErrorKeys.clear();
+        hadLintError = false;
     }
 
     private static void reportStageDiagnostic(final Diagnostic diagnostic) {

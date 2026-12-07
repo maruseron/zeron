@@ -1,6 +1,11 @@
 package com.maruseron.zeron;
 
 import com.maruseron.zeron.compile.CompilationOptions;
+import com.maruseron.zeron.diagnostic.DiagnosticCode;
+import com.maruseron.zeron.diagnostic.LintConfiguration;
+import com.maruseron.zeron.diagnostic.LintGroup;
+import com.maruseron.zeron.diagnostic.LintLevel;
+import com.maruseron.zeron.diagnostic.LintRegistry;
 import org.tomlj.Toml;
 import org.tomlj.TomlArray;
 import org.tomlj.TomlParseResult;
@@ -25,20 +30,23 @@ record ProjectManifest(List<Path> sourceRoots,
                        List<Path> javaClassPathRoots,
                        List<Path> javaSourceRoots,
                        boolean denyWarnings,
+                       LintConfiguration lints,
                        CompilationOptions compilationOptions,
                        Optional<String> defaultTargetName,
                        Map<String, ProjectTarget> targets,
                        Optional<ProjectTarget> implicitTarget) {
     private static final Set<String> TOP_LEVEL_KEYS =
-            Set.of("project", "platform", "dependencies", "build", "targets");
+            Set.of("project", "platform", "dependencies", "build", "lints", "targets");
     private static final Set<String> PROJECT_KEYS =
             Set.of("entry", "source-roots", "test-roots", "output", "default-target");
     private static final Set<String> PLATFORM_KEYS = Set.of("stdlib");
     private static final Set<String> DEPENDENCY_KEYS =
             Set.of("zeron-libraries", "java-classpath", "java-sources");
     private static final Set<String> BUILD_KEYS = Set.of("deny-warnings", "match-dispatch");
+    private static final Set<String> LINT_KEYS =
+            Set.of("correctness", "stylistic", "pedantic", "rules");
     private static final Set<String> TARGET_KEYS = Set.of("entry", "output", "deny-warnings", "kind",
-            "compile-failure-roots");
+            "compile-failure-roots", "lints");
     enum TargetKind { APPLICATION, TEST }
     private static final Pattern TARGET_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
 
@@ -48,15 +56,25 @@ record ProjectManifest(List<Path> sourceRoots,
                          boolean denyWarnings,
                          boolean implicit,
                          TargetKind kind,
-                         List<Path> compileFailureRoots) {
+                         List<Path> compileFailureRoots,
+                         LintConfiguration lints) {
         ProjectTarget {
             if (name == null) name = "";
             compileFailureRoots = List.copyOf(compileFailureRoots);
+            if (lints == null) lints = LintConfiguration.EMPTY;
         }
 
         ProjectTarget(final String name, final Path entry, final Path outputDirectory,
                       final boolean denyWarnings, final boolean implicit, final TargetKind kind) {
-            this(name, entry, outputDirectory, denyWarnings, implicit, kind, List.of());
+            this(name, entry, outputDirectory, denyWarnings, implicit, kind, List.of(),
+                    LintConfiguration.EMPTY);
+        }
+
+        ProjectTarget(final String name, final Path entry, final Path outputDirectory,
+                      final boolean denyWarnings, final boolean implicit, final TargetKind kind,
+                      final List<Path> compileFailureRoots) {
+            this(name, entry, outputDirectory, denyWarnings, implicit, kind, compileFailureRoots,
+                    LintConfiguration.EMPTY);
         }
 
         public String displayName() {
@@ -123,6 +141,7 @@ record ProjectManifest(List<Path> sourceRoots,
                 ? new CompilationOptions(CompilationOptions.MatchDispatchMode.parse(
                         optionalString(build, "match-dispatch", "auto", "[build]")))
                 : CompilationOptions.DEFAULT;
+        final var lints = parseLints(document, "lints", "[lints]");
 
         final var platform = optionalTable(document, "platform");
         if (platform != null) requireKeys(platform, PLATFORM_KEYS, "[platform]");
@@ -191,6 +210,7 @@ record ProjectManifest(List<Path> sourceRoots,
                         outputDirectory.resolve(name), "[targets." + name + "]");
                 final var targetDenyWarnings = optionalBoolean(table, "deny-warnings",
                         denyWarnings, "[targets." + name + "]");
+                final var targetLints = parseLints(table, "lints", "[targets." + name + ".lints]");
                 final var compileFailureRoots = resolvePaths(baseDirectory,
                         optionalStringArray(table, "compile-failure-roots",
                                 "[targets." + name + "]"));
@@ -208,7 +228,7 @@ record ProjectManifest(List<Path> sourceRoots,
                     }
                 }
                 targets.put(name, new ProjectTarget(name, targetEntry, targetOutput,
-                        targetDenyWarnings, false, targetKind, compileFailureRoots));
+                        targetDenyWarnings, false, targetKind, compileFailureRoots, targetLints));
             }
         }
         if (defaultTargetName.isPresent() && !targets.containsKey(defaultTargetName.get())) {
@@ -217,7 +237,7 @@ record ProjectManifest(List<Path> sourceRoots,
         }
         final Optional<ProjectTarget> implicitTarget = configuredEntry
                 .map(targetEntry -> new ProjectTarget("", targetEntry, outputDirectory, denyWarnings,
-                        true, TargetKind.APPLICATION));
+                        true, TargetKind.APPLICATION, List.of(), lints));
         if (implicitTarget.isEmpty() && defaultTargetName.isEmpty()
                 && testRoots.isEmpty()
                 && targets.values().stream().noneMatch(target -> target.kind() == TargetKind.TEST)) {
@@ -249,7 +269,7 @@ record ProjectManifest(List<Path> sourceRoots,
                 .orElse(null);
         return new ProjectManifest(sourceRoots, testRoots, selectedEntry, outputDirectory,
                 standardLibraryMode, libraryRoots, javaClassPathRoots, javaSourceRoots,
-                denyWarnings, compilationOptions, defaultTargetName, targets, implicitTarget);
+                denyWarnings, lints, compilationOptions, defaultTargetName, targets, implicitTarget);
     }
 
     ProjectTarget selectTarget(final Optional<String> requestedName) {
@@ -294,7 +314,7 @@ record ProjectManifest(List<Path> sourceRoots,
                     + String.join(", ", testTargets.stream().map(ProjectTarget::name).toList()) + ".");
         }
         return new ProjectTarget("", null, outputDirectory.resolve("test"), denyWarnings,
-                false, TargetKind.TEST);
+                false, TargetKind.TEST, List.of(), lints);
     }
 
     List<ProjectTarget> effectiveTargets() {
@@ -324,6 +344,60 @@ record ProjectManifest(List<Path> sourceRoots,
             throw new IllegalArgumentException("Target " + target.displayName()
                     + " entry source must be under a configured source root: " + target.entry());
         }
+    }
+
+    private static LintConfiguration parseLints(final TomlTable parent,
+                                                final String key,
+                                                final String label) {
+        if (!parent.contains(key)) return LintConfiguration.EMPTY;
+        final var raw = parent.get(key);
+        if (!(raw instanceof TomlTable table)) {
+            throw new IllegalArgumentException(label + " must be a TOML table.");
+        }
+        return parseLintTable(table, label);
+    }
+
+    private static LintConfiguration parseLintTable(final TomlTable table, final String label) {
+        requireKeys(table, LINT_KEYS, label);
+        final var builder = LintConfiguration.builder();
+        for (final var group : LintGroup.values()) {
+            final var key = group.manifestName();
+            if (table.contains(key)) {
+                builder.group(group, parseLintLevel(table, key, label));
+            }
+        }
+        if (table.contains("rules")) {
+            final var rawRules = table.get("rules");
+            if (!(rawRules instanceof TomlTable rules)) {
+                throw new IllegalArgumentException(label + ".rules must be a TOML table.");
+            }
+            for (final var key : rules.keySet().stream().sorted().toList()) {
+                if (!key.matches("ZR[0-9]{4}")) {
+                    throw new IllegalArgumentException("Unknown lint code '" + key + "' in "
+                            + label + ".rules.");
+                }
+                final var code = new DiagnosticCode(key);
+                if (!LintRegistry.isLint(code)) {
+                    throw new IllegalArgumentException("Unknown lint code '" + key + "' in "
+                            + label + ".rules.");
+                }
+                builder.rule(code, parseLintLevel(rules, key, label + ".rules"));
+            }
+        }
+        return builder.build();
+    }
+
+    private static LintLevel parseLintLevel(final TomlTable table,
+                                            final String key,
+                                            final String context) {
+        final var raw = table.get(key);
+        if (!(raw instanceof String value)) {
+            throw new IllegalArgumentException(context + "." + key
+                    + " must be a string level: allow, warn, or deny.");
+        }
+        return LintLevel.fromManifestName(value).orElseThrow(() ->
+                new IllegalArgumentException("Unknown lint level '" + value + "' in "
+                        + context + "." + key + "; use allow, warn, or deny."));
     }
 
     private static Path resolvePath(final Path baseDirectory, final String value) {

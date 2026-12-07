@@ -1,10 +1,12 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.diagnostic.LintPolicy;
+
 import java.util.Objects;
 
 /// Compiler policy that does not change source semantics or the public API index. Kept immutable
 /// and threaded explicitly so tests and release builds can select a policy without global state.
-public record CompilationOptions(MatchDispatchMode matchDispatchMode) {
+public record CompilationOptions(MatchDispatchMode matchDispatchMode, LintPolicy lintPolicy) {
     public enum MatchDispatchMode {
         AUTO,
         CHAIN,
@@ -22,7 +24,7 @@ public record CompilationOptions(MatchDispatchMode matchDispatchMode) {
     }
 
     public static final CompilationOptions DEFAULT =
-            new CompilationOptions(MatchDispatchMode.AUTO);
+            new CompilationOptions(MatchDispatchMode.AUTO, LintPolicy.DEFAULT);
 
     /// Flips `auto` from the chain to the bootstrapped match path without changing the manifest
     /// schema. Kept `false` until the ZEP-0183 measurement gate passes.
@@ -30,5 +32,14 @@ public record CompilationOptions(MatchDispatchMode matchDispatchMode) {
 
     public CompilationOptions {
         matchDispatchMode = Objects.requireNonNull(matchDispatchMode, "matchDispatchMode");
+        lintPolicy = Objects.requireNonNull(lintPolicy, "lintPolicy");
+    }
+
+    public CompilationOptions(final MatchDispatchMode matchDispatchMode) {
+        this(matchDispatchMode, LintPolicy.DEFAULT);
+    }
+
+    public CompilationOptions withLintPolicy(final LintPolicy policy) {
+        return new CompilationOptions(matchDispatchMode, Objects.requireNonNull(policy));
     }
 }

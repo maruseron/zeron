@@ -112,7 +112,7 @@ final class CheckedConstruction {
     }
 
     private static void warn(final Expr.MemberCall call) {
-        Zeron.warning(call.name, DiagnosticCatalog.CONSTANT_TRY_NEW_ALWAYS_NONE,
+        Zeron.lint(call.name, DiagnosticCatalog.CONSTANT_TRY_NEW_ALWAYS_NONE,
                 "This guarded construction always returns None: the validator is false for the"
                         + " supplied value.");
     }

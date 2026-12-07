@@ -6,7 +6,7 @@
 `zeron.toml` is a declarative description of compilation inputs and project targets. It is
 TOML, and every path inside it resolves relative to the manifest file unless the path is
 absolute. The accepted top-level tables are `[project]`, `[platform]`, `[dependencies]`,
-`[build]`, and `[targets.<name>]`; unknown keys in any table are rejected.
+`[build]`, `[lints]`, and `[targets.<name>]`; unknown keys in any table are rejected.
 
 ## `[project]`
 
@@ -59,6 +59,28 @@ Named application or test targets.
 | `deny-warnings` | boolean | [build].deny-warnings | optional | Per-target warning policy. | Command-line options take precedence. |
 | `compile-failure-roots` | array of strings | [] | optional | Directories holding deliberately invalid @CompileFailure fixtures. | Only valid on a test target, and must not overlap a project source root. |
 
+## `[lints]`
+
+Project-wide lint levels.
+
+| Key | Type | Default | Requirement | Description | Constraints |
+| --- | --- | --- | --- | --- | --- |
+| `correctness` | string | rule default | optional | Default level for correctness rules without a specific rule entry. | One of allow, warn, or deny. |
+| `stylistic` | string | rule default | optional | Default level for stylistic rules without a specific rule entry. | One of allow, warn, or deny. |
+| `pedantic` | string | rule default | optional | Default level for pedantic rules without a specific rule entry. | One of allow, warn, or deny. |
+| `rules.<ZR####>` | string | rule default | optional | Per-rule lint level, for example [lints.rules] ZR3011 = "warn". | The code must name a lint in this compiler; one of allow, warn, or deny. |
+
+## `[targets.<name>.lints]`
+
+Per-target lint level overrides.
+
+| Key | Type | Default | Requirement | Description | Constraints |
+| --- | --- | --- | --- | --- | --- |
+| `correctness` | string | [lints].correctness | optional | Target-wide default for correctness rules. | Outranks a project rule entry because the target scope is higher. |
+| `stylistic` | string | [lints].stylistic | optional | Target-wide default for stylistic rules. | Outranks a project rule entry because the target scope is higher. |
+| `pedantic` | string | [lints].pedantic | optional | Target-wide default for pedantic rules. | Outranks a project rule entry because the target scope is higher. |
+| `rules.<ZR####>` | string | [lints].rules | optional | Per-rule level for the selected target. | The code must name a lint in this compiler; one of allow, warn, or deny. |
+
 ## Path resolution
 
 Relative paths resolve against the directory containing the manifest. Source roots must
@@ -92,3 +114,14 @@ output; it does not change the deny policy. Effective settings resolve in this o
 
 The same resolved entry, output, and policy are used by `zeron build` and `zeron run`, so a
 target cannot build differently from how it runs.
+
+## Lint policy and precedence
+
+`[lints]` sets project-wide group and rule levels, and `[targets.<name>.lints]` overrides
+them for one target. Levels are `allow`, `warn`, and `deny`. Groups are bulk defaults: a rule
+keeps its built-in level when no applicable group entry mentions its group. Within one
+scope, a per-rule entry outranks a group entry. Across scopes, the highest scope wins
+regardless of specificity, so a target group setting overrides a project rule setting.
+`--lint` is repeatable and outranks both manifest scopes. `deny` reports an error-severity
+diagnostic without throwing, so later lints and errors still run, and the invocation fails
+with status 71.

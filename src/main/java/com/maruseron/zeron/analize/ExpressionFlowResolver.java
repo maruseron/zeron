@@ -951,6 +951,9 @@ final class ExpressionFlowResolver {
                             assignment.name,
                             "Cannot reassign immutable binding '" + assignment.name.lexeme() + "'."));
                 }
+                context.reassignedBindings.add(binding.name());
+                context.reassignedBindingNames.add(binding.name().lexeme());
+                context.recordReference(assignment.name, binding.name(), binding.type());
                 final var expectedType = binding.type();
                 final var resolvedType = MemberInteropResolver.resolveArgument(context, assignment.value, expectedType);
                 if (context.containsEscapingOpeningBinder(resolvedType)
@@ -2346,7 +2349,7 @@ final class ExpressionFlowResolver {
                             + TypeFormatter.format(type) + "."));
         }
         if (doExpression.comprehensionShape() && isConcreteStream(doExpression, type)) {
-            Zeron.warning(doExpression.keyword, DiagnosticCatalog.DO_OVER_STREAM,
+            Zeron.lint(doExpression.keyword, DiagnosticCatalog.DO_OVER_STREAM,
                     "A 'do' block over 'Stream' is a collection comprehension; use a "
                             + "for-expression with 'yield'. Use 'do' when sequencing an 'Option', "
                             + "a 'Result', or a type parameter bounded by 'Monad'.");
@@ -4072,6 +4075,9 @@ final class ExpressionFlowResolver {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED, assignment.name,
                     "Cannot reassign immutable binding '" + assignment.name.lexeme() + "'."));
         }
+        context.reassignedBindings.add(binding.name());
+        context.reassignedBindingNames.add(binding.name().lexeme());
+        context.recordReference(assignment.name, binding.name(), binding.type());
         if (binding.lvt() == SymbolTable.GLOBAL) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED, assignment.name,
                     "'??=' is currently supported only for mutable local bindings."));
@@ -4708,7 +4714,7 @@ final class ExpressionFlowResolver {
         if (!(task.typeParameters().get(1) instanceof EffectRowDescriptor row) || !row.isEmpty()) {
             return;
         }
-        Zeron.warning(call.name, DiagnosticCatalog.DIRECT_TASK_VALUE,
+        Zeron.lint(call.name, DiagnosticCatalog.DIRECT_TASK_VALUE,
                 "Task.value() blocks without performing Await; use await(task) so an enclosing "
                         + "Await handler controls the waiting policy.");
     }

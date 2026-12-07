@@ -389,11 +389,13 @@ public final class Resolver {
         }
         Zeron.debug("resolution finished successfully with symbol table: \n" + context.symbols);
         final var entryPoint = resolveEntryPoint(context, units, importsByUnit);
+        final var errors = new ArrayList<>(context.diagnostics.snapshot());
+        errors.addAll(Zeron.drainLintErrors());
         return new ResolutionResult(
                 entryPoint,
                 context.symbols,
                 context.types,
-                context.diagnostics.snapshot(),
+                errors,
                 context.classes,
                 context.contracts,
                 context.sums,

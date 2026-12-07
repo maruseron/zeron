@@ -63,19 +63,19 @@ final class CliMetadata {
             new Command("build", "zeron build [<target>] [options]",
                     "Compile the selected project target without launching it.",
                     List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
-                            "--diagnostics"),
+                            "--lint", "--diagnostics"),
                     "With no target name, selects [project].default-target, or the implicit project target "
                     + "described by [project].entry and [project].output."),
             new Command("run", "zeron run [<target>] [options]",
                     "Compile and launch the selected project target.",
                     List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
-                            "--diagnostics"),
+                            "--lint", "--diagnostics"),
                     "Uses the same target resolution and warning policy as 'zeron build', then launches the "
                     + "generated main class from that target's output directory."),
             new Command("test", "zeron test [<target>] [options]",
                     "Build and run the selected test target's generated runner.",
                     List.of("--manifest", "--debug", "--deny-warnings", "--no-deny-warnings", "--no-warnings",
-                            "--filter", "--list", "--fail-fast", "--diagnostics", "--report"),
+                            "--lint", "--filter", "--list", "--fail-fast", "--diagnostics", "--report"),
                     "Selects a target with kind = \"test\", or synthesizes an implicit test target when "
                     + "none exists. The generated runner reports each test and exits with its status. "
                     + "Tests marked @CompileFailure run through the host compiler after the runner."),
@@ -115,7 +115,15 @@ final class CliMetadata {
                     + "with --deny-warnings."),
             new Option("--no-warnings", "", "", Set.of("build", "run", "test"),
                     "Hide warning diagnostics.",
-                    "Errors still print, and collected warnings still participate in --deny-warnings."),
+                    "Errors still print, and collected warnings still participate in --deny-warnings. "
+                    + "Deny-level lints are errors and remain visible."),
+            new Option("--lint", "", "rule|group=level", Set.of("build", "run", "test"),
+                    "Override one lint rule or group level.",
+                    "Repeatable. The left side is a known ZR#### lint code or a group name "
+                    + "(correctness, stylistic, pedantic); the right side is allow, warn, or deny. A "
+                    + "command-line override outranks target and project configuration. Duplicate keys, "
+                    + "unknown codes, unknown groups, and invalid levels are usage errors. Standalone "
+                    + "compilation accepts the same option."),
             new Option("--root", "", "dir", Set.of(),
                     "Add a standalone project source root.",
                     "Repeatable. Standalone project compilation requires both --root and --entry."),
@@ -217,7 +225,33 @@ final class CliMetadata {
                             "optional", "Per-target warning policy.", "Command-line options take precedence."),
                     new ManifestKey("targets.<name>", "compile-failure-roots", "array of strings", "[]",
                             "optional", "Directories holding deliberately invalid @CompileFailure fixtures.",
-                            "Only valid on a test target, and must not overlap a project source root."))));
+                            "Only valid on a test target, and must not overlap a project source root."))),
+            new ManifestTable("lints", "Project-wide lint levels.", List.of(
+                    new ManifestKey("lints", "correctness", "string", "rule default", "optional",
+                            "Default level for correctness rules without a specific rule entry.",
+                            "One of allow, warn, or deny."),
+                    new ManifestKey("lints", "stylistic", "string", "rule default", "optional",
+                            "Default level for stylistic rules without a specific rule entry.",
+                            "One of allow, warn, or deny."),
+                    new ManifestKey("lints", "pedantic", "string", "rule default", "optional",
+                            "Default level for pedantic rules without a specific rule entry.",
+                            "One of allow, warn, or deny."),
+                    new ManifestKey("lints", "rules.<ZR####>", "string", "rule default", "optional",
+                            "Per-rule lint level, for example [lints.rules] ZR3011 = \"warn\".",
+                            "The code must name a lint in this compiler; one of allow, warn, or deny."))),
+            new ManifestTable("targets.<name>.lints", "Per-target lint level overrides.", List.of(
+                    new ManifestKey("targets.<name>.lints", "correctness", "string", "[lints].correctness",
+                            "optional", "Target-wide default for correctness rules.",
+                            "Outranks a project rule entry because the target scope is higher."),
+                    new ManifestKey("targets.<name>.lints", "stylistic", "string", "[lints].stylistic",
+                            "optional", "Target-wide default for stylistic rules.",
+                            "Outranks a project rule entry because the target scope is higher."),
+                    new ManifestKey("targets.<name>.lints", "pedantic", "string", "[lints].pedantic",
+                            "optional", "Target-wide default for pedantic rules.",
+                            "Outranks a project rule entry because the target scope is higher."),
+                    new ManifestKey("targets.<name>.lints", "rules.<ZR####>", "string", "[lints].rules",
+                            "optional", "Per-rule level for the selected target.",
+                            "The code must name a lint in this compiler; one of allow, warn, or deny."))));
 
     static Optional<Command> command(final String name) {
         return COMMANDS.stream().filter(command -> command.name().equals(name)).findFirst();

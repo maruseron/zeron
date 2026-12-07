@@ -776,6 +776,7 @@ final class LambdaResolver {
                     context.affinityFlow.bindParameter(parameter, parameter.lexeme());
                 }
             }
+            trackLambdaReassignments(context, lambda.body);
 
             TypeDescriptor returnType = TypeDescriptor.ofUnit();
             for (final var stmt : lambda.body) {
@@ -847,6 +848,100 @@ final class LambdaResolver {
             context.exitInferableReifiedScope(false, lambdaTypeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
+    }
+
+    private static void trackLambdaReassignments(final ResolutionContext context,
+                                                  final List<Stmt> body) {
+        for (final var statement : body) {
+            if (statement instanceof Stmt.Var variable) {
+                trackLambdaReassignments(context, variable.initializer());
+            } else if (statement instanceof Stmt.Expression expression) {
+                trackLambdaReassignments(context, expression.expression());
+            } else if (statement instanceof Stmt.Return returned) {
+                trackLambdaReassignments(context, returned.value());
+            } else if (statement instanceof Stmt.Block block) {
+                trackLambdaReassignments(context, block.statements());
+            } else if (statement instanceof Stmt.If branch) {
+                trackLambdaReassignments(context, branch.condition());
+                trackLambdaReassignments(context, branch.thenBranch());
+                if (branch.elseBranch() != null) {
+                    trackLambdaReassignments(context, branch.elseBranch());
+                }
+            } else if (statement instanceof Stmt.While loop) {
+                trackLambdaReassignments(context, loop.condition());
+                trackLambdaReassignments(context, loop.body());
+            } else if (statement instanceof Stmt.For loop) {
+                trackLambdaReassignments(context, loop.iterable());
+                trackLambdaReassignments(context, loop.body());
+            } else if (statement instanceof Stmt.Using using) {
+                for (final var resource : using.resources()) {
+                    trackLambdaReassignments(context, resource.declaration().initializer());
+                }
+                trackLambdaReassignments(context, using.body());
+            }
+        }
+    }
+
+    private static void trackLambdaReassignments(final ResolutionContext context,
+                                                  final Stmt statement) {
+        if (statement == null) return;
+        if (statement instanceof Stmt.Block block) {
+            trackLambdaReassignments(context, block.statements());
+        } else if (statement instanceof Stmt.Expression expression) {
+            trackLambdaReassignments(context, expression.expression());
+        } else if (statement instanceof Stmt.Return returned) {
+            trackLambdaReassignments(context, returned.value());
+        } else if (statement instanceof Stmt.Var variable) {
+            trackLambdaReassignments(context, variable.initializer());
+        } else if (statement instanceof Stmt.If branch) {
+            trackLambdaReassignments(context, branch.condition());
+            trackLambdaReassignments(context, branch.thenBranch());
+            if (branch.elseBranch() != null) trackLambdaReassignments(context, branch.elseBranch());
+        } else if (statement instanceof Stmt.While loop) {
+            trackLambdaReassignments(context, loop.condition());
+            trackLambdaReassignments(context, loop.body());
+        } else if (statement instanceof Stmt.For loop) {
+            trackLambdaReassignments(context, loop.iterable());
+            trackLambdaReassignments(context, loop.body());
+        } else if (statement instanceof Stmt.Using using) {
+            for (final var resource : using.resources()) {
+                trackLambdaReassignments(context, resource.declaration().initializer());
+            }
+            trackLambdaReassignments(context, using.body());
+        }
+    }
+
+    private static void trackLambdaReassignments(final ResolutionContext context,
+                                                  final Expr expression) {
+        if (expression == null) return;
+        if (expression instanceof Expr.Assignment assignment) {
+            trackLambdaReassignment(context, assignment.name);
+            trackLambdaReassignments(context, assignment.value);
+        } else if (expression instanceof Expr.CoalesceAssignment assignment) {
+            trackLambdaReassignment(context, assignment.name);
+            trackLambdaReassignments(context, assignment.value);
+        } else if (expression instanceof Expr.Binary binary) {
+            trackLambdaReassignments(context, binary.left);
+            trackLambdaReassignments(context, binary.right);
+        } else if (expression instanceof Expr.Call call) {
+            call.arguments.forEach(argument -> trackLambdaReassignments(context, argument));
+        } else if (expression instanceof Expr.Invoke invoke) {
+            trackLambdaReassignments(context, invoke.callee);
+            for (final var argument : invoke.arguments) {
+                trackLambdaReassignments(context, argument);
+            }
+        } else if (expression instanceof Expr.Lambda lambda) {
+            trackLambdaReassignments(context, lambda.body);
+        }
+    }
+
+    private static void trackLambdaReassignment(final ResolutionContext context, final Token name) {
+        if (!context.symbols.containsSymbol(name)) return;
+        final var binding = context.symbols.getSymbol(name);
+        if (!binding.mutability().isReassignable()) return;
+        context.reassignedBindings.add(binding.name());
+        context.reassignedBindingNames.add(binding.name().lexeme());
+        context.recordReference(name, binding.name(), binding.type());
     }
 
     static void validateCodeModelLambda(final ResolutionContext context,

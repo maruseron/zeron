@@ -27,6 +27,15 @@
 
 ### Compiler and language work
 
+- Lint configuration is available (ZEP-0221, stage 1). The existing `ZR3010`–`ZR3021` warnings are
+  now a registry-backed lint layer with `allow`, `warn`, and `deny` levels. Projects configure group
+  and rule levels in `[lints]` and `[targets.<name>.lints]`, and `--lint <rule-or-group>=<level>`
+  overrides both. Defaults, codes, messages, and spans are unchanged; `deny` reports an
+  error-severity diagnostic without aborting later analysis and exits with status 71. ZEP-0221's
+  accepted lint inventory is registered, cataloged, and routed through the lint policy. The shipped
+  analyses include never-reassigned mutable locals, unused declarations and parameters, conservative
+  expression and statement shapes, nullable/disposable lifetime probes, effect-handler shapes,
+  private API leaks, and the stylistic/pedantic rule family.
 - Class patterns now compute totality soundly across every match root: nested class patterns, named
   patterns, applied generic identities, and effect-handler arm completeness share one predicate, and
   an opted-in concrete class is a direct root. Public patterns appear in member discovery and

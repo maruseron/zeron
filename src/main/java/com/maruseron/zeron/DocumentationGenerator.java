@@ -43,7 +43,8 @@ public final class DocumentationGenerator {
                 Successful commands exit with status 0. Invalid invocations, including unknown targets and
                 conflicting options, exit with status 64. A parse or resolution failure exits with status 65
                 or 71, and a compilation failure exits with status 70. With `--deny-warnings`, reported
-                warnings fail a successful stage with status 71.
+                warnings fail a successful stage with status 71. A `deny`-level lint fails the invocation
+                with status 71 without aborting the rest of the analysis.
 
                 ## Commands
 
@@ -95,7 +96,7 @@ public final class DocumentationGenerator {
                 `zeron.toml` is a declarative description of compilation inputs and project targets. It is
                 TOML, and every path inside it resolves relative to the manifest file unless the path is
                 absolute. The accepted top-level tables are `[project]`, `[platform]`, `[dependencies]`,
-                `[build]`, and `[targets.<name>]`; unknown keys in any table are rejected.
+                `[build]`, `[lints]`, and `[targets.<name>]`; unknown keys in any table are rejected.
 
                 """);
         for (final var table : CliMetadata.MANIFEST_TABLES) {
@@ -147,6 +148,17 @@ public final class DocumentationGenerator {
 
                 The same resolved entry, output, and policy are used by `zeron build` and `zeron run`, so a
                 target cannot build differently from how it runs.
+
+                ## Lint policy and precedence
+
+                `[lints]` sets project-wide group and rule levels, and `[targets.<name>.lints]` overrides
+                them for one target. Levels are `allow`, `warn`, and `deny`. Groups are bulk defaults: a rule
+                keeps its built-in level when no applicable group entry mentions its group. Within one
+                scope, a per-rule entry outranks a group entry. Across scopes, the highest scope wins
+                regardless of specificity, so a target group setting overrides a project rule setting.
+                `--lint` is repeatable and outranks both manifest scopes. `deny` reports an error-severity
+                diagnostic without throwing, so later lints and errors still run, and the invocation fails
+                with status 71.
                 """);
         return builder.toString();
     }

@@ -15,7 +15,7 @@ explanation resources, and never change program meaning.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0221](../../zeps/ZEP-0221.md) | Lint registry, manifest and command-line levels, and staged rule inventory | [ZEP-0115](../../zeps/ZEP-0115.md) (shipped) | Accepted | — |
+| 1 | [ZEP-0221](../../zeps/ZEP-0221.md) | Lint registry, manifest and command-line levels, and staged rule inventory | [ZEP-0115](../../zeps/ZEP-0115.md) (shipped) | Ready | — |
 
 ## Sequencing
 

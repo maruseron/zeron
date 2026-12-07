@@ -243,7 +243,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Implemented | Unscheduled | - |
 | [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Implemented | Unscheduled | - |
 | [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Implemented | Unscheduled | - |
-| [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Accepted | Unscheduled | - |
+| [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Implemented | Unscheduled | - |
 | [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Implemented | Unscheduled | - |
 | [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Implemented | Unscheduled | - |
 | [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Draft | Unscheduled | - |

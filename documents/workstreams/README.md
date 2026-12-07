@@ -36,7 +36,7 @@ only some of its parts.
 | [Effectful iteration and push producers](push-producers/README.md) | Proposed | 3 draft | Explore one compositional protocol for pure, effectful, and asynchronous producers ([ZEP-0188](../zeps/ZEP-0188.md), [ZEP-0189](../zeps/ZEP-0189.md)) and one-shot streams ([ZEP-0197](../zeps/ZEP-0197.md)) |
 | [Higher-kinded abstractions](higher-kinded-abstractions/README.md) | Proposed | 1 draft | Explore multiple varying type slots for category-like contracts ([ZEP-0192](../zeps/ZEP-0192.md)) |
 | [Diagnostic usability](diagnostic-usability/README.md) | Active | 1 accepted | Add contextual repair suggestions backed by compiler facts ([ZEP-0193](../zeps/ZEP-0193.md)) |
-| [Lint coverage and configuration](lint-coverage/README.md) | Active | 1 accepted | Expand advisory lint coverage with per-project and per-target levels ([ZEP-0221](../zeps/ZEP-0221.md)) |
+| [Lint coverage and configuration](lint-coverage/README.md) | Active | 1 ready | Expand advisory lint coverage with per-project and per-target levels ([ZEP-0221](../zeps/ZEP-0221.md)) |
 | [Interactive REPL](interactive-repl/README.md) | Active | 5 ready, 1 accepted | Warning control, snippet session, execution agent, introspection, compiled standard-library reuse, and transcript validation ([ZEP-0194](../zeps/ZEP-0194.md)) |
 | [Library breadth](library-breadth/README.md) | Complete | 8 shipped | Released in `0.9.0`; no open parts |
 | [Test infrastructure](test-infrastructure/README.md) | Complete | 2 shipped | Released in `0.10.0`; per-test timing, JSON reports, and JSON diagnostics ([ZEP-0175](../zeps/ZEP-0175.md)) |

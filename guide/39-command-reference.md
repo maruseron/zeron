@@ -14,7 +14,8 @@ root after changing the metadata.
 Successful commands exit with status 0. Invalid invocations, including unknown targets and
 conflicting options, exit with status 64. A parse or resolution failure exits with status 65
 or 71, and a compilation failure exits with status 70. With `--deny-warnings`, reported
-warnings fail a successful stage with status 71.
+warnings fail a successful stage with status 71. A `deny`-level lint fails the invocation
+with status 71 without aborting the rest of the analysis.
 
 ## Commands
 
@@ -176,7 +177,19 @@ Applies to: `build`, `run`, `test`.
 
 Hide warning diagnostics.
 
-Errors still print, and collected warnings still participate in --deny-warnings.
+Errors still print, and collected warnings still participate in --deny-warnings. Deny-level lints are errors and remain visible.
+
+Applies to: `build`, `run`, `test`.
+
+### `--lint`
+
+```text
+--lint <rule|group=level>
+```
+
+Override one lint rule or group level.
+
+Repeatable. The left side is a known ZR#### lint code or a group name (correctness, stylistic, pedantic); the right side is allow, warn, or deny. A command-line override outranks target and project configuration. Duplicate keys, unknown codes, unknown groups, and invalid levels are usage errors. Standalone compilation accepts the same option.
 
 Applies to: `build`, `run`, `test`.
 

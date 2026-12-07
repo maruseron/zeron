@@ -4,10 +4,12 @@ import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.domain.JavaClassPath;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.LintPolicy;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
@@ -124,13 +126,15 @@ public final class ProjectAnalysisWorkspace {
     private final List<Path> javaClassPathRoots;
     private final List<Path> javaSourceRoots;
     private final List<Path> javaSourceArchives;
+    private final LintPolicy lintPolicy;
 
     private ProjectAnalysisWorkspace(final List<Path> sourceRoots,
                                      final Optional<Path> entry,
                                      final boolean bundleStandardLibrarySources,
                                      final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
                                      final List<Path> javaClassPathRoots,
-                                     final List<Path> javaSourceRoots) {
+                                     final List<Path> javaSourceRoots,
+                                     final LintPolicy lintPolicy) {
         roots = sourceRoots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
         this.libraries = List.copyOf(libraries);
         this.entry = entry;
@@ -144,6 +148,7 @@ public final class ProjectAnalysisWorkspace {
         this.javaSourceRoots = javaSourceRoots.stream()
                 .map(path -> path.toAbsolutePath().normalize()).toList();
         this.javaSourceArchives = discoverJavaSourceArchives(this.javaClassPathRoots);
+        this.lintPolicy = lintPolicy == null ? LintPolicy.DEFAULT : lintPolicy;
     }
 
     private static List<Path> discoverJavaSourceArchives(final List<Path> javaClassPathRoots) {
@@ -192,7 +197,8 @@ public final class ProjectAnalysisWorkspace {
         }
         return new ProjectAnalysisWorkspace(analysisRoots, Optional.ofNullable(project.entry()),
                 standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                project.javaClassPathRoots(), project.javaSourceRoots());
+                project.javaClassPathRoots(), project.javaSourceRoots(),
+                new LintPolicy(List.of(project.lints())));
     }
 
     public static ProjectAnalysisWorkspace openSourceWorkspace(final Path workspaceRoot) throws IOException {
@@ -203,13 +209,13 @@ public final class ProjectAnalysisWorkspace {
         final var standardLibraryRoot = standardLibrarySourceRoot(root);
         if (standardLibraryRoot.isPresent()) {
             return new ProjectAnalysisWorkspace(List.of(standardLibraryRoot.get()), Optional.empty(),
-                    false, List.of(), List.of(), List.of());
+                    false, List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
         }
         final var standardLibrary = Zeron.resolveStandardLibrary(
                 StandardLibraryMode.SOURCE, List.of());
         return new ProjectAnalysisWorkspace(List.of(root), Optional.empty(),
                 standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                List.of(), List.of());
+                List.of(), List.of(), LintPolicy.DEFAULT);
     }
 
     public List<Path> sourceRoots() {
@@ -235,6 +241,7 @@ public final class ProjectAnalysisWorkspace {
     public Snapshot analyze(final Map<Path, Overlay> overlays) throws IOException {
         Objects.requireNonNull(overlays);
         Zeron.clearWarnings();
+        Zeron.setLintPolicy(lintPolicy);
         checkCancellation();
         final var normalizedOverlays = new HashMap<Path, Overlay>();
         final var previewOverlays = new HashMap<Path, Overlay>();
@@ -368,7 +375,7 @@ public final class ProjectAnalysisWorkspace {
         }
         final var compiler = CompilationService.forCompilationUnits(
                 compilerUnits, "ZeronLanguageServer", analysisUnit.packageName(), libraries,
-                false, javaClassPathRoots);
+                false, javaClassPathRoots, CompilationOptions.DEFAULT.withLintPolicy(lintPolicy));
         checkCancellation();
         final var resolution = compiler.resolveWithDiagnostics();
         checkCancellation();

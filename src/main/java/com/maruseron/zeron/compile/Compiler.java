@@ -12,6 +12,7 @@ public final class Compiler {
     private Compiler() {}
 
     static com.maruseron.zeron.analize.ResolutionResult resolve(final CompilationContext context) {
+        com.maruseron.zeron.Zeron.setLintPolicy(context.options.lintPolicy());
         context.resolution = new ResolutionService("", context.javaClassPathRoots,
                 context.functionBindings, context.libraries)
                 .resolveUnitsWithDiagnostics(context.compilationUnits);

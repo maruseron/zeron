@@ -372,3 +372,44 @@
 - `This guarded construction always returns None: the validator is false for the supplied value.`
 
 - `A 'do' block over 'Stream' is a collection comprehension; use a for-expression with 'yield'. Use 'do' when sequencing an 'Option', a 'Result', or a type parameter bounded by 'Monad'.`
+
+- `Local '{name}' is declared 'let mut' but never reassigned; use 'let'.`
+- `Parameter '{name}' is never used.`
+- `Private type '{name}' is never referenced in the project.`
+- `Private member '{name}' is never referenced.`
+- `This condition is redundant.`
+- `This comparison uses the same side-effect-free operand on both sides.`
+- `This operation is redundant.`
+- `This integer operation is suspicious or out of range.`
+- `A comparison with NaN can only be checked by an explicit NaN predicate.`
+- `Floating-point values should not be compared with exact equality.`
+- `This expression statement discards a non-Unit value.`
+- `This disposable value is not released.`
+- `This assignment writes the variable to itself or to its current value.`
+- `This local store is overwritten before it is read.`
+- `Unused generic type parameter '{name}'.`
+- `This null check is redundant for the current type or flow state.`
+- `This nullable local is provably non-null on every path.`
+- `This nullable local is never assigned a non-null value.`
+- `This function or method recurses directly without a proven base case.`
+- `This if condition duplicates an earlier condition in the chain.`
+- `This if branch duplicates an earlier branch.`
+- `This loop body is empty or unreachable.`
+- `This empty statement is stray or has an unintended target.`
+- `This length comparison is impossible for the collection or array.`
+- `This effect handler is unnecessary for the body.`
+- `This effect handler case is empty.`
+- `Public declaration exposes private type '{name}'.`
+- `Private sum case '{name}' is never used.`
+- `Private constant '{name}' is never used.`
+- `Private effect-row alias '{name}' is never used.`
+- `Declared performs clause '{name}' is never used.`
+- `Binding '_' is referenced; it is the discard convention.`
+- `This block or body is empty.`
+- `These parentheses do not affect parsing or readability.`
+- `The else branch is unnecessary after a terminating branch.`
+- `This local type annotation repeats the inferred type.`
+- `This length comparison has a preferred isEmpty-style form.`
+- `This if expression can be written as a Boolean expression.`
+- `This final return of Unit is redundant.`
+- `A produced Task handle is discarded or never observed.`

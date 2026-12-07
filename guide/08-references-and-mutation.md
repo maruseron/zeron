@@ -107,5 +107,51 @@ class File {
 ```
 
 A receiver-tied result stays sealed and carries the receiver's origin. Contract requirements,
-contract defaults, overrides, and extension methods intentionally reject `scoped` in this slice;
-they are tracked by ZEP-0185.
+contract defaults, overrides, and extension methods may declare `scoped` members; an implementation
+or extension must keep the marker, and may not drop it.
+
+## Once values
+
+`once` is the multiplicity sibling of `scoped`: a declaration attribute, not a type. A `once`
+binding is affine, so it may be consumed at most once on any execution path.
+
+```zeron
+class Stream {
+    public constructor new;
+    public once fn forEach(action: (Int) -> Unit): Unit = ();
+    public borrow fn isClosed(): Boolean = false;
+}
+
+fn drain(stream: once Stream): Unit = stream.forEach(value -> ());
+```
+
+`once` is written before a parameter or result type, and `once fn` or `borrow fn` declares a
+consuming or non-consuming method. `once` and `scoped` compose in the order `scoped once`.
+
+A `once` value is sealed. Only `once` and `borrow` members are callable through it; reading a field
+or property, indexing it, iterating it, storing it in a field, global, or array slot, capturing it
+in a lambda, and raising it as an effect payload are rejected. Passing it to an ordinary parameter is
+rejected as well, because that would lose the at-most-once restriction; passing a plain value to a
+`once` parameter is allowed, since the restriction only strengthens.
+
+The rule applies to plain locals too, not only to `once`-declared bindings. A local that a consuming
+call uses is consumed, and a second consuming use is rejected:
+
+```zeron
+fn drainAll(): Unit {
+    let stream = Stream.new();
+    stream.forEach(value -> ());
+    stream.forEach(value -> ()); // rejected: already consumed
+}
+```
+
+A conditional or `match` result that joins an affine branch is affine, so consuming it twice is
+rejected even though the other branch was ordinary. A binding that one path consumes stays consumed
+after the join, and a binding declared outside a loop cannot be consumed inside it, because the body
+may run again. A binding declared and consumed inside one iteration is ordinary and accepted.
+
+A `once` value may initialize only an immutable `let`, may leave through a `once` result, and is
+consumed by that return. Inside a `once` or `borrow` method, `this` starts unconsumed, so the body may
+forward the receiver once. Consuming and borrowing methods are recorded in the API index, are honored
+by contracts, defaults, and extensions, and are rejected on host signatures, array types, primitives,
+and function values. `Stream` adoption of these terminals is tracked by ZEP-0197.

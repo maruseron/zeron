@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Complete |
-| ZEPs | [ZEP-0085](../../zeps/ZEP-0085.md), [ZEP-0163](../../zeps/ZEP-0163.md), [ZEP-0167](../../zeps/ZEP-0167.md), [ZEP-0168](../../zeps/ZEP-0168.md), [ZEP-0170](../../zeps/ZEP-0170.md), [ZEP-0186](../../zeps/ZEP-0186.md) |
+| Status | Active |
+| ZEPs | [ZEP-0085](../../zeps/ZEP-0085.md), [ZEP-0163](../../zeps/ZEP-0163.md), [ZEP-0167](../../zeps/ZEP-0167.md), [ZEP-0168](../../zeps/ZEP-0168.md), [ZEP-0170](../../zeps/ZEP-0170.md), [ZEP-0186](../../zeps/ZEP-0186.md), [ZEP-0229](../../zeps/ZEP-0229.md), [ZEP-0230](../../zeps/ZEP-0230.md) |
 
 ## Mission
 
@@ -24,11 +24,14 @@ resource scoping, and bytecode representation changes have their own workstreams
 | 4 | [ZEP-0085](../../zeps/ZEP-0085.md) | Default inferred bindings to read-only projections and add explicit `mut` preservation of a mutable view | — | Rejected | — |
 | 5 | [ZEP-0186](../../zeps/ZEP-0186.md) | Add apply, mapping, filtering, and bind pipe operators with a scoped subject placeholder, zero-argument extension references, and argument-bearing extension calls; syntax-only, with no new runtime or type-system subsystem | — | Shipped | `0.10.0` |
 | 6 | [ZEP-0170](../../zeps/ZEP-0170.md) | Warn when a comprehension-shaped `do` block targets concrete `Stream<_>` where a `for` expression is clearer; advisory only | — | Shipped | `0.10.0` |
+| 7 | [ZEP-0229](../../zeps/ZEP-0229.md) | Type-directed aggregate literals: bracket literals take their shape from the expected type, with product construction through the canonical constructor and sequence opt-in through a public `of` constructor or factory | — | Draft | — |
+| 8 | [ZEP-0230](../../zeps/ZEP-0230.md) | Aggregate patterns: bracket patterns for nominal products and exact-length or trailing-rest array destructuring, mirroring aggregate literals | Part 7 | Draft | — |
 
 ## Sequencing
 
 The parts were designed independently. Parts 1, 3, 5, and 6 shipped in `0.10.0`; parts 2 and 4
-are `Rejected`. All current parts are complete.
+are `Rejected`. Parts 7 and 8 are new `Draft` slices that add aggregate literal construction and
+the matching aggregate pattern dual; part 8 depends on part 7 so the two spellings stay aligned.
 
 Additional small proposals can join this workstream when they share the same test: the change is
 independently shippable, has a concrete ergonomics benefit, and does not introduce a new language
@@ -41,5 +44,8 @@ subsystem.
   workstreams.
 - Numeric literal, unit, suffix, and operator design belongs to the
   [numeric surface](../numeric-surface/README.md) workstream.
+- Aggregate literal and aggregate pattern syntax live here as one matched pair. Class-pattern
+  semantics, direct roots, and coverage stay with
+  [pattern matching and destructuring](../pattern-matching/README.md).
 - No part should be treated as `Ready` until its design is accepted and its implementation and
   separate-compilation checks are complete.

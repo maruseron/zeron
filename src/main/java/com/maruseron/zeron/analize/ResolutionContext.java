@@ -87,6 +87,8 @@ final class ResolutionContext {
     final DeclarationRegistry declarationRegistrar;
     final FunctionResolutionFrame frame = new FunctionResolutionFrame();
     final ScopedFlow scopedFlow = new ScopedFlow(this);
+    /// ZEP-0222 affinity: affine declarations and their per-path moved state.
+    final AffinityFlow affinityFlow = new AffinityFlow(this);
     final StatementResolver statementResolver;
     final CallResolver callResolver;
     String packageName;

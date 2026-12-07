@@ -2648,6 +2648,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var scoped : function.scopedParameterFlags()) output.writeBoolean(scoped);
         output.writeBoolean(function.scopedReceiver());
         output.writeBoolean(function.scopedResult());
+        for (final var once : function.onceParameterFlags()) output.writeBoolean(once);
+        output.writeBoolean(function.onceReceiver());
+        output.writeBoolean(function.onceResult());
+        output.writeBoolean(function.borrowReceiver());
     }
 
     private static FunctionDescriptor readFunction(final DataInputStream input,
@@ -2664,11 +2668,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (int i = 0; i < parameters.size(); i++) scopedParameters.add(input.readBoolean());
         final var scopedReceiver = input.readBoolean();
         final var scopedResult = input.readBoolean();
+        final var onceParameters = new ArrayList<Boolean>();
+        for (int i = 0; i < parameters.size(); i++) onceParameters.add(input.readBoolean());
+        final var onceReceiver = input.readBoolean();
+        final var onceResult = input.readBoolean();
+        final var borrowReceiver = input.readBoolean();
         final var function = receiverType == null
                 ? TypeDescriptor.functionWithEffectsOf(name, returnType, parameters, typeParameters, effects)
                 : TypeDescriptor.receiverFunctionOf(name, receiverType, returnType,
                         parameters, typeParameters, effects);
-        return function.withScopedSignature(scopedParameters, scopedReceiver, scopedResult);
+        return function.withScopedSignature(scopedParameters, scopedReceiver, scopedResult)
+                .withAffinitySignature(onceParameters, onceReceiver, onceResult, borrowReceiver);
     }
 
     private static void writeTypeParameters(final DataOutputStream output,

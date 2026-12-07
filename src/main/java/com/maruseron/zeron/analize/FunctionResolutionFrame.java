@@ -48,6 +48,8 @@ final class FunctionResolutionFrame {
     Stmt.ClassDecl currentMethodOwner;
     ScopedFlow.Origin scopedReceiverOrigin;
     boolean scopedReturnAllowed;
+    /// True inside a callable whose declared result is `once`; a `once` value may leave through it.
+    boolean onceReturnAllowed;
     /// True inside a lambda whose receiver is a scoped block receiver; only scoped members are
     /// callable through that receiver, unlike a scoped method body where `this` is the owner.
     boolean scopedBlockReceiver;

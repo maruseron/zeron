@@ -230,6 +230,7 @@ final class ExpressionFlowResolver {
         final var commonType = ensureCommonParent(context, iff.paren, thenType, elseType);
         context.frame.flowState = FlowState.join(thenFlow, elseFlow);
         context.scopedFlow.joinBranchOrigins(iff, iff.paren, thenOrigin, elseOrigin);
+        context.affinityFlow.joinBranchResults(iff, iff.thenExpr, iff.elseExpr);
         iff.setType(commonType);
         return commonType;
     }
@@ -641,6 +642,8 @@ final class ExpressionFlowResolver {
             case Expr.PropertyAssignment assignment -> {
                 context.scopedFlow.rejectStore(assignment.value, assignment.property.name,
                         "field or property '" + assignment.property.name.lexeme() + "'");
+                context.affinityFlow.rejectStore(assignment.value, assignment.property.name,
+                        "field or property '" + assignment.property.name.lexeme() + "'");
                 MutationTracking.markRoot(context, assignment.property.receiver);
                 if (assignment.property.safeNavigation()) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
@@ -836,6 +839,7 @@ final class ExpressionFlowResolver {
             }
             case Expr.Index index -> {
                 context.scopedFlow.rejectIndexing(index.array, SYNTHETIC_IDENTIFIER);
+                context.affinityFlow.rejectIndexing(index.array, SYNTHETIC_IDENTIFIER);
                 final var receiverType = resolve(context, index.array);
                 requireNullCheckForTypeParameter(context, index.array, receiverType, SYNTHETIC_IDENTIFIER);
                 final var indexType = resolve(context, index.index);
@@ -859,6 +863,9 @@ final class ExpressionFlowResolver {
             case Expr.IndexAssignment assignment -> {
                 context.scopedFlow.rejectIndexing(assignment.array, SYNTHETIC_IDENTIFIER);
                 context.scopedFlow.rejectStore(assignment.value, assignment.operator,
+                        "an array slot");
+                context.affinityFlow.rejectIndexing(assignment.array, SYNTHETIC_IDENTIFIER);
+                context.affinityFlow.rejectStore(assignment.value, assignment.operator,
                         "an array slot");
                 MutationTracking.markRoot(context, assignment.array);
                 final var receiverType = resolve(context, assignment.array);
@@ -1200,6 +1207,7 @@ final class ExpressionFlowResolver {
                 // The payload is checked before the effect expression is typed so a scoped payload
                 // is reported as an escape rather than as an ordinary argument mismatch.
                 context.scopedFlow.rejectRaisedPayload(perform);
+                context.affinityFlow.rejectRaisedPayload(perform);
                 final var effectType = resolve(context, perform.effect);
                 final var nominalType = effectType instanceof ReferenceDescriptor reference
                         ? reference.baseType() : effectType;
@@ -1410,6 +1418,7 @@ final class ExpressionFlowResolver {
                 yield TypeDescriptor.ofInfer();
             }
             case Expr.Variable variable -> {
+                context.affinityFlow.reference(variable);
                 final var resumeToken = context.resumeTokens.get(variable.name.lexeme());
                 if (resumeToken != null && (resumeToken.isEmpty() || !resumeToken.peek().continuation())) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
@@ -2611,6 +2620,7 @@ final class ExpressionFlowResolver {
         final var incomingFlow = context.frame.flowState.copy();
         final var armFlows = new ArrayList<FlowState>();
         final var armOrigins = new ArrayList<ScopedFlow.Origin>();
+        final var armExpressions = new ArrayList<Expr>();
         TypeDescriptor resultType = null;
 
         for (final var arm : match.arms) {
@@ -2669,6 +2679,7 @@ final class ExpressionFlowResolver {
                 }
                 final var armResultType = resolve(context, arm.expression());
                 armOrigins.add(context.scopedFlow.originOf(arm.expression()));
+                armExpressions.add(arm.expression());
                 resultType = resultType == null
                         ? armResultType
                         : ensureCommonParent(context, arm.keyword(), resultType, armResultType);
@@ -2729,6 +2740,7 @@ final class ExpressionFlowResolver {
         context.frame.flowState = joinedFlow;
         context.scopedFlow.joinBranchOrigins(match, match.keyword,
                 armOrigins.toArray(ScopedFlow.Origin[]::new));
+        context.affinityFlow.joinBranchResults(match, armExpressions.toArray(Expr[]::new));
         match.setType(resultType);
         return resultType;
     }

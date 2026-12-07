@@ -56,6 +56,11 @@ final class FlowState {
     /// Scoped origins keyed by the declaration token of the scoped binding. Keying by declaration
     /// rather than by name keeps branch-local and shadowed bindings distinct through joins.
     private final IdentityHashMap<Token, ScopedFlow.Origin> scopedOrigins = new IdentityHashMap<>();
+    /// ZEP-0222 affinity declarations keyed by declaration token, carrying the loop depth at which
+    /// the binding was introduced so a later consumption inside an outer loop can be reported.
+    private final IdentityHashMap<Token, Integer> affineDeclarations = new IdentityHashMap<>();
+    /// Declarations whose single permitted consumption already happened on this path.
+    private final IdentityHashMap<Token, Boolean> consumedDeclarations = new IdentityHashMap<>();
     private boolean reachable = true;
 
     FlowState copy() {
@@ -64,6 +69,8 @@ final class FlowState {
         copy.scalarFacts.addAll(scalarFacts);
         copy.writeCounts.putAll(writeCounts);
         copy.scopedOrigins.putAll(scopedOrigins);
+        copy.affineDeclarations.putAll(affineDeclarations);
+        copy.consumedDeclarations.putAll(consumedDeclarations);
         copy.reachable = reachable;
         return copy;
     }
@@ -77,6 +84,10 @@ final class FlowState {
         writeCounts.putAll(source.writeCounts);
         scopedOrigins.clear();
         scopedOrigins.putAll(source.scopedOrigins);
+        affineDeclarations.clear();
+        affineDeclarations.putAll(source.affineDeclarations);
+        consumedDeclarations.clear();
+        consumedDeclarations.putAll(source.consumedDeclarations);
         reachable = source.reachable;
     }
 
@@ -90,6 +101,45 @@ final class FlowState {
 
     IdentityHashMap<Token, ScopedFlow.Origin> scopedOrigins() {
         return scopedOrigins;
+    }
+
+    void markAffine(final Token declaration, final int loopDepth) {
+        if (declaration == null) return;
+        final var existing = affineDeclarations.get(declaration);
+        if (existing == null || loopDepth < existing) affineDeclarations.put(declaration, loopDepth);
+    }
+
+    boolean isAffine(final Token declaration) {
+        return declaration != null && affineDeclarations.containsKey(declaration);
+    }
+
+    /// The loop depth at which the declaration was introduced, or -1 when it is not affine.
+    int affineLoopDepth(final Token declaration) {
+        if (declaration == null) return -1;
+        final var depth = affineDeclarations.get(declaration);
+        return depth == null ? -1 : depth;
+    }
+
+    void markConsumed(final Token declaration) {
+        if (declaration != null) consumedDeclarations.put(declaration, Boolean.TRUE);
+    }
+
+    boolean isConsumed(final Token declaration) {
+        return declaration != null && consumedDeclarations.containsKey(declaration);
+    }
+
+    /// A fresh declaration starts unconsumed, which also resets a loop-local binding carried over
+    /// by the previous analysis of the same body.
+    void clearConsumed(final Token declaration) {
+        if (declaration != null) consumedDeclarations.remove(declaration);
+    }
+
+    IdentityHashMap<Token, Integer> affineDeclarations() {
+        return affineDeclarations;
+    }
+
+    IdentityHashMap<Token, Boolean> consumedDeclarations() {
+        return consumedDeclarations;
     }
 
     static FlowState unreachable() {
@@ -203,6 +253,15 @@ final class FlowState {
                 joined.scopedOrigins.put(entry.getKey(), entry.getValue());
             }
         }
+        // Affinity is preserved when either reaching path keeps it, and a binding consumed on any
+        // reaching path stays consumed after the join: at-most-once is a restriction, so the
+        // conservative direction is the safe one.
+        joined.affineDeclarations.putAll(left.affineDeclarations);
+        for (final var entry : right.affineDeclarations.entrySet()) {
+            joined.markAffine(entry.getKey(), entry.getValue());
+        }
+        joined.consumedDeclarations.putAll(left.consumedDeclarations);
+        joined.consumedDeclarations.putAll(right.consumedDeclarations);
         return joined;
     }
 
@@ -210,7 +269,9 @@ final class FlowState {
         if (reachable != other.reachable || facts.size() != other.facts.size()
                 || scalarFacts.size() != other.scalarFacts.size()
                 || writeCounts.size() != other.writeCounts.size()
-                || scopedOrigins.size() != other.scopedOrigins.size()) return false;
+                || scopedOrigins.size() != other.scopedOrigins.size()
+                || affineDeclarations.size() != other.affineDeclarations.size()
+                || consumedDeclarations.size() != other.consumedDeclarations.size()) return false;
         for (final var entry : facts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.facts.get(entry.getKey()))) return false;
         }
@@ -223,6 +284,12 @@ final class FlowState {
         for (final var entry : scopedOrigins.entrySet()) {
             final var otherOrigin = other.scopedOrigins.get(entry.getKey());
             if (otherOrigin == null || otherOrigin.token() != entry.getValue().token()) return false;
+        }
+        for (final var entry : affineDeclarations.entrySet()) {
+            if (!Objects.equals(entry.getValue(), other.affineDeclarations.get(entry.getKey()))) return false;
+        }
+        for (final var declaration : consumedDeclarations.keySet()) {
+            if (!other.consumedDeclarations.containsKey(declaration)) return false;
         }
         return true;
     }

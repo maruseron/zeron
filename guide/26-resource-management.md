@@ -51,6 +51,11 @@ points; each acquires the resource, runs a sealed receiver block, and disposes i
 operations are the `scoped` members of the handle, such as `readAll`, `write`, and `send`. See
 [file system and text I/O](27-file-system-and-text-io.md) for the file and text forms.
 
+A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
+one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. See
+[references and mutation](08-references-and-mutation.md) for the affinity rules, and ZEP-0197 for
+the stream adoption that follows.
+
 ## Multiple resources and cleanup order
 
 Bindings are acquired left-to-right. Each successfully acquired resource is disposed exactly once

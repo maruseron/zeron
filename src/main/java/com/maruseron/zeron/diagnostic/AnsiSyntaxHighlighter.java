@@ -81,6 +81,8 @@ public final class AnsiSyntaxHighlighter {
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
             case "delegating" -> followsDelegatingDeclaration(tokens, index);
             case "scoped" -> followsScopedMarker(tokens, index);
+            case "once" -> followsAffinityMarker(tokens, index, true);
+            case "borrow" -> followsAffinityMarker(tokens, index, false);
             default -> false;
         };
     }
@@ -93,13 +95,28 @@ public final class AnsiSyntaxHighlighter {
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
             case FN, MUT, AMPERSAND -> true;
-            case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme());
+            case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme())
+                    || tokens.get(next).lexeme().equals("once");
             default -> false;
         };
     }
 
     private static boolean describeScopedTypeName(final String lexeme) {
         return !lexeme.isEmpty() && Character.isUpperCase(lexeme.charAt(0));
+    }
+
+    /// `once` is a soft keyword: a method modifier (`once fn`, `once mut fn`, `scoped once fn`), or a
+    /// parameter, receiver, or result marker before a type name (`once Stream`). `borrow` is a method
+    /// modifier only. A binding or call that happens to be named `once` or `borrow` is not.
+    private static boolean followsAffinityMarker(final List<Token> tokens, final int index,
+                                                 final boolean bindingMarker) {
+        final var next = nextSignificantIndex(tokens, index);
+        if (next < 0) return false;
+        return switch (tokens.get(next).type()) {
+            case FN, MUT -> true;
+            case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme());
+            default -> false;
+        };
     }
 
     private static boolean followsDelegatingDeclaration(final List<Token> tokens, final int index) {

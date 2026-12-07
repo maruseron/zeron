@@ -15,6 +15,7 @@ import com.maruseron.zeron.domain.TypeConstructorDescriptor;
 import com.maruseron.zeron.domain.BooleanDescriptor;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.ByteArrayDescriptor;
+import com.maruseron.zeron.domain.CharDescriptor;
 import com.maruseron.zeron.domain.ByteDescriptor;
 import com.maruseron.zeron.domain.EffectRowDescriptor;
 import com.maruseron.zeron.domain.FloatDescriptor;
@@ -24,6 +25,7 @@ import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.StringDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.TypeProjectionDescriptor;
@@ -1075,12 +1077,19 @@ public final class Parser {
                 final var memberDocumentation = documentationBefore(peek());
                 final var memberAnnotations = annotationApplications();
                 final var methodPublic = match(PUBLIC);
-                final var isScoped = matchSoftKeyword("scoped");
+                final var markers = matchMethodMarkers();
+                final var isScoped = markers.scoped();
+                final var isOnce = markers.once();
+                final var isBorrow = markers.borrow();
                 final var isMutating = match(MUT);
                 if (match(PROPERTY)) {
                     if (isScoped) {
                         error(previous(), DiagnosticCatalog.INVALID_PROPERTY_DECLARATION,
                                 "Extension properties cannot be scoped; declare a scoped method instead.");
+                    }
+                    if (isOnce || isBorrow) {
+                        error(previous(), DiagnosticCatalog.INVALID_PROPERTY_DECLARATION,
+                                "Extension properties cannot consume or borrow their receiver.");
                     }
                     if (isMutating) {
                         error(previous(), DiagnosticCatalog.INVALID_PROPERTY_DECLARATION,
@@ -1109,8 +1118,8 @@ public final class Parser {
                     }
                     continue;
                 }
-                consume(FN, isScoped
-                        ? "Expect 'fn' after 'scoped'."
+                consume(FN, markers.any()
+                        ? "Expect 'fn' after the method modifiers."
                         : "Extension methods must be declared with 'fn'.");
                 final var methodName = consumeMemberName("Expect extension method name.");
                 if (isScoped && !extensionTypeParameters.isEmpty()) {
@@ -1123,7 +1132,7 @@ public final class Parser {
                 activeTypeParameters.putAll(methodTypeParameters);
                 try {
                     final var parsed = methodSignature(methodName, false,
-                            List.copyOf(methodTypeParameters.values()), isScoped);
+                            List.copyOf(methodTypeParameters.values()), isScoped, isOnce, isBorrow);
                     if (parsed.receiverParameter()) {
                         error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Extension methods already have an implicit receiver.");
@@ -1146,8 +1155,15 @@ public final class Parser {
                     final var scopedParameters = new ArrayList<Boolean>(parsed.scopedParameters().size() + 1);
                     scopedParameters.add(isScoped);
                     scopedParameters.addAll(parsed.scopedParameters());
+                    // The receiver is the first invocation parameter, so affinity and borrowing on the
+                    // extension receiver are expressed through the method flags.
+                    final var onceParameters = new ArrayList<Boolean>(parsed.typeDescriptor().onceParameterFlags().size() + 1);
+                    onceParameters.add(isOnce);
+                    onceParameters.addAll(parsed.typeDescriptor().onceParameterFlags());
                     functionType.withScopedSignature(List.copyOf(scopedParameters), false,
-                            parsed.scopedResult());
+                            parsed.scopedResult())
+                            .withAffinitySignature(List.copyOf(onceParameters), false,
+                                    parsed.typeDescriptor().onceResult(), isBorrow);
                     final var parameterTokens = new ArrayList<Token>();
                     parameterTokens.add(new Token(THIS, "this", null, methodName.span()));
                     parameterTokens.addAll(parsed.parameters());
@@ -1495,6 +1511,7 @@ public final class Parser {
             final var parameterNames = new ArrayList<Token>();
             final var parameterTypes = new ArrayList<TypeDescriptor>();
             final var scopedParameters = new ArrayList<Boolean>();
+            final var onceParameters = new ArrayList<Boolean>();
             final var defaultValues = new ArrayList<Expr>();
             final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
             final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -1516,15 +1533,23 @@ public final class Parser {
                         parameterAnnotations.add(annotationApplications());
                         parameterNames.add(consume(IDENTIFIER, "Expect parameter name."));
                         consume(COLON, "Expect ':' after parameter name.");
-                        final var scoped = matchSoftKeyword("scoped");
+                        final var markers = matchBindingMarkers();
+                        final var scoped = markers.scoped();
+                        final var once = markers.once();
                         final var parameterType = collectType();
                         variadic = match(ELLIPSIS);
                         if (variadic && scoped) {
                             error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "A variadic parameter cannot be scoped.");
                         }
+                        if (variadic && once) {
+                            error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "A variadic parameter cannot be consumed once; its array is reusable.");
+                        }
                         if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
+                        if (once) validateAffineType(parameterType, parameterNames.getLast());
                         scopedParameters.add(scoped);
+                        onceParameters.add(once);
                         final var effectiveParameterType = variadic
                                 ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                         validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -1555,8 +1580,10 @@ public final class Parser {
 
             TypeDescriptor returnType = TypeDescriptor.ofUnit();
             final var hasExplicitReturnType = match(COLON);
+            final var onceResult = hasExplicitReturnType && matchSoftKeyword("once");
             if (hasExplicitReturnType) {
                 returnType = collectType();
+                if (onceResult) validateAffineType(returnType, name);
             }
             if ((!typeParameters.isEmpty() || !anonymousTypeParameters.isEmpty())
                     && !hasExplicitReturnType) {
@@ -1579,7 +1606,8 @@ public final class Parser {
             allTypeParameters.addAll(anonymousTypeParameters);
             final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType, parameterTypes,
                     allTypeParameters, raisedEffects)
-                    .withScopedSignature(scopedParameters, false, false);
+                    .withScopedSignature(scopedParameters, false, false)
+                    .withAffinitySignature(onceParameters, false, onceResult, false);
             final var targetName = annotationTargetName(name.lexeme());
             for (var index = 0; index < parameterAnnotations.size(); index++) {
                 recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER, targetName, descriptor.descriptor(),
@@ -2081,9 +2109,12 @@ public final class Parser {
                             documentedMemberName = named.name();
                         }
                     } else {
-                        final var isScoped = matchSoftKeyword("scoped");
+                        final var markers = matchMethodMarkers();
+                        final var isScoped = markers.scoped();
+                        final var isOnce = markers.once();
+                        final var isBorrow = markers.borrow();
                         final var isMutating = match(MUT);
-                        if (isScoped) match(FN);
+                        if (markers.any()) match(FN);
                         if (match(STATIC)) {
                             if (isMutating) {
                                 error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
@@ -2092,6 +2123,10 @@ public final class Parser {
                             if (isScoped) {
                                 error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                         "Static functions cannot be scoped.");
+                            }
+                            if (isOnce || isBorrow) {
+                                error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Static functions have no receiver to consume or borrow.");
                             }
                             consume(FN, "Expect 'fn' after 'static'.");
                             if (isEffect || isDataClass) {
@@ -2111,12 +2146,18 @@ public final class Parser {
                                     "Patterns cannot be marked mut.");
                             if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Patterns cannot be scoped.");
+                            if (isOnce || isBorrow) error(previous(),
+                                    DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Patterns cannot consume or borrow a receiver.");
                             final var pattern = classPattern(isPublic);
                             patterns.add(pattern);
                             documentedMemberName = pattern.name();
                         } else if (match(PROPERTY)) {
                             if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Properties cannot be scoped.");
+                            if (isOnce || isBorrow) error(previous(),
+                                    DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Properties cannot consume or borrow a receiver.");
                             final var propertyName = consume(IDENTIFIER, "Expect property name.");
                             consume(COLON, "Expect ':' after property name.");
                             properties.add(classProperty(propertyName, isPublic, isMutating));
@@ -2131,8 +2172,13 @@ public final class Parser {
                                 error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                         "Scoped methods are not supported on generic, effect, or data classes.");
                             }
-                            final var method = classMethod(isPublic, isMutating, isScoped, memberName, name,
-                                    isTopLevelPublic);
+                            if ((isOnce || isBorrow) && (isEffect || isDataClass)) {
+                                error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Consuming and borrowing methods are not supported on effect or "
+                                                + "data classes.");
+                            }
+                            final var method = classMethod(isPublic, isMutating, isScoped, isOnce, isBorrow,
+                                    memberName, name, isTopLevelPublic);
                             methods.add(method);
                             memberTarget = Stmt.AnnotationTarget.METHOD;
                             memberSignature = method.typeDescriptor().descriptor();
@@ -2144,9 +2190,12 @@ public final class Parser {
                     error(previous(), DiagnosticCatalog.INVALID_VISIBILITY,
                             "Constructors must declare 'public' or 'private' visibility.");
                 } else {
-                    final var isScoped = matchSoftKeyword("scoped");
+                    final var markers = matchMethodMarkers();
+                    final var isScoped = markers.scoped();
+                    final var isOnce = markers.once();
+                    final var isBorrow = markers.borrow();
                     final var isMutating = match(MUT);
-                    if (isScoped) match(FN);
+                    if (markers.any()) match(FN);
                     if (match(STATIC)) {
                         if (isMutating) {
                             error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
@@ -2155,6 +2204,10 @@ public final class Parser {
                         if (isScoped) {
                             error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Static functions cannot be scoped.");
+                        }
+                        if (isOnce || isBorrow) {
+                            error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Static functions have no receiver to consume or borrow.");
                         }
                         consume(FN, "Expect 'fn' after 'static'.");
                         if (isEffect || isDataClass) {
@@ -2171,6 +2224,9 @@ public final class Parser {
                     } else if (match(PROPERTY)) {
                         if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Properties cannot be scoped.");
+                        if (isOnce || isBorrow) error(previous(),
+                                DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "Properties cannot consume or borrow a receiver.");
                         final var propertyName = consume(IDENTIFIER, "Expect property name.");
                         consume(COLON, "Expect ':' after property name.");
                         properties.add(classProperty(propertyName, false, isMutating));
@@ -2184,8 +2240,8 @@ public final class Parser {
                             error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Scoped methods are not supported on generic, effect, or data classes.");
                         }
-                        final var method = classMethod(false, isMutating, isScoped, memberName, name,
-                                isTopLevelPublic);
+                        final var method = classMethod(false, isMutating, isScoped, isOnce, isBorrow,
+                                memberName, name, isTopLevelPublic);
                         methods.add(method);
                         memberTarget = Stmt.AnnotationTarget.METHOD;
                         memberSignature = method.typeDescriptor().descriptor();
@@ -2193,6 +2249,9 @@ public final class Parser {
                     } else if (isMutating) {
                         throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "'mut' must precede a method or property.");
+                    } else if (isOnce || isBorrow) {
+                        throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "'once' and 'borrow' must precede a class method.");
                     } else if (isScoped) {
                         throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "'scoped' must precede a class method.");
@@ -2389,13 +2448,120 @@ public final class Parser {
         }
     }
 
+    /// The affinity and confinement markers of a binding position. The canonical order is
+    /// `scoped once`.
+    private record BindingMarkers(boolean scoped, boolean once) {}
+
+    /// The modifiers before an instance method: `scoped`, `once`, `borrow`, or the composed
+    /// `scoped once`.
+    private record MethodMarkers(boolean scoped, boolean once, boolean borrow) {
+        boolean any() {
+            return scoped || once || borrow;
+        }
+    }
+
+    /// Consumes the optional `scoped` and `once` markers before a parameter or result type.
+    /// `borrow` is a method modifier only in this version, so a bare marker here is reported as
+    /// unsupported rather than read as a type name.
+    private BindingMarkers matchBindingMarkers() {
+        if (matchSoftKeyword("borrow")) {
+            error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "A 'borrow' binding is not supported in this version; declare a 'borrow' method "
+                            + "or extension instead.");
+            return new BindingMarkers(false, false);
+        }
+        var once = false;
+        if (matchSoftKeyword("scoped")) {
+            once = matchSoftKeyword("once");
+            return new BindingMarkers(true, once);
+        }
+        if (matchSoftKeyword("once")) {
+            once = true;
+            if (matchSoftKeyword("scoped")) {
+                error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        "The canonical order is 'scoped once'.");
+            }
+        }
+        return new BindingMarkers(false, once);
+    }
+
+    /// Consumes the optional method modifiers. `scoped` and `once` compose in that order; `borrow`
+    /// is exclusive because it states that the receiver is not consumed.
+    private MethodMarkers matchMethodMarkers() {
+        var once = false;
+        if (matchSoftKeyword("scoped")) {
+            once = matchSoftKeyword("once");
+            return new MethodMarkers(true, once, false);
+        }
+        if (matchSoftKeyword("once")) {
+            once = true;
+            if (matchSoftKeyword("scoped")) {
+                error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        "The canonical order is 'scoped once'.");
+            }
+        } else if (matchSoftKeyword("borrow")) {
+            if (check(IDENTIFIER) && (peek().lexeme().equals("scoped")
+                    || peek().lexeme().equals("once"))) {
+                error(peek(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        "A 'borrow' method cannot also be 'scoped' or 'once'.");
+                advance();
+            }
+            return new MethodMarkers(false, false, true);
+        }
+        return new MethodMarkers(false, once, false);
+    }
+
+    /// Rejects an affinity marker on a value that cannot be consumed: primitives, `Unit`, arrays,
+    /// function values, and effect types have no binding to restrict.
+    private void validateAffineType(final TypeDescriptor type, final Token where) {
+        var base = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
+        if (base instanceof NullableDescriptor nullable) base = nullable.baseType();
+        final var reason = switch (base) {
+            case ArrayDescriptor ignored -> "an array";
+            case FunctionDescriptor ignored -> "a function value";
+            case IntDescriptor ignored -> "a primitive";
+            case LongDescriptor ignored -> "a primitive";
+            case FloatDescriptor ignored -> "a primitive";
+            case ByteDescriptor ignored -> "a primitive";
+            case BooleanDescriptor ignored -> "a primitive";
+            case CharDescriptor ignored -> "a primitive";
+            case UnitDescriptor ignored -> "'Unit'";
+            case NullDescriptor ignored -> "'null'";
+            case TypeParameterDescriptor parameter when parameter.isEffectKind()
+                    || parameter.isEffectRowKind() -> "an effect";
+            default -> null;
+        };
+        if (reason != null) {
+            error(where, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "A 'once' binding cannot name " + reason
+                            + "; only a class, contract, or type-parameter value can be consumed.");
+        }
+    }
+
     /// Rejects a `scoped` marker in a type position that does not admit one. A valid marker is
     /// consumed by the parameter, receiver, or scoped-result grammar before the type is parsed, so
     /// any marker reaching here is misplaced and would otherwise be read as a type name.
     private void rejectMisplacedScopedMarker() {
-        if (!check(IDENTIFIER) || !peek().lexeme().equals("scoped")) return;
-        final var marker = advance();
-        error(marker, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+        if (!check(IDENTIFIER)) return;
+        final var marker = peek().lexeme();
+        final var scoped = marker.equals("scoped");
+        final var once = marker.equals("once");
+        if (!scoped && !once) return;
+        advance();
+        if (once) {
+            error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    switch (scopedTypePosition) {
+                        case TYPE_ARGUMENT -> "A 'once' type cannot be used as a type argument; container "
+                                + "affinity is not enabled in this version. Consume the value through a "
+                                + "'once' parameter or member instead.";
+                        case HOST_SIGNATURE ->
+                                "A 'once' type cannot appear in an external (host) signature.";
+                        case DECLARATION -> "A 'once' marker is only valid on a parameter, a receiver, "
+                                + "or a method result.";
+                    });
+            return;
+        }
+        error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                 switch (scopedTypePosition) {
                     case TYPE_ARGUMENT -> "A scoped type cannot be used as a type argument; a generic "
                             + "container would expose the scoped value through its members. Pass the "
@@ -2431,13 +2597,24 @@ public final class Parser {
                                     final Token name,
                                     final Token className,
                                     final boolean classIsPublic) {
+        return classMethod(isPublic, isMutating, isScoped, false, false, name, className, classIsPublic);
+    }
+
+    private Stmt.Method classMethod(final boolean isPublic,
+                                    final boolean isMutating,
+                                    final boolean isScoped,
+                                    final boolean isOnce,
+                                    final boolean isBorrow,
+                                    final Token name,
+                                    final Token className,
+                                    final boolean classIsPublic) {
         final var methodTypeParameters = typeParameterDeclaration(name, true, true);
         final var enclosingTypeParameters = activeTypeParameters;
         activeTypeParameters = new LinkedHashMap<>(enclosingTypeParameters);
         activeTypeParameters.putAll(methodTypeParameters);
         try {
             final var signature = methodSignature(name, false,
-                    List.copyOf(methodTypeParameters.values()), isScoped);
+                    List.copyOf(methodTypeParameters.values()), isScoped, isOnce, isBorrow);
             if (signature.receiverParameter()) {
                 error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                         "Class methods do not declare receiver parameters.");
@@ -2454,7 +2631,9 @@ public final class Parser {
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
                             - signature.defaultValues().size(), signature.variadic());
             method.typeDescriptor().withScopedSignature(signature.scopedParameters(),
-                    isScoped, signature.scopedResult());
+                    isScoped, signature.scopedResult())
+                    .withAffinitySignature(signature.typeDescriptor().onceParameterFlags(),
+                            isOnce, signature.typeDescriptor().onceResult(), isBorrow);
             return method;
         } finally {
             activeTypeParameters = enclosingTypeParameters;
@@ -2696,10 +2875,13 @@ public final class Parser {
                 final var memberDocumentation = documentationBefore(peek());
                 final var memberAnnotations = annotationApplications();
                 final var isDefault = match(DEFAULT);
-                final var isScoped = matchSoftKeyword("scoped");
+                final var markers = matchMethodMarkers();
+                final var isScoped = markers.scoped();
+                final var isOnce = markers.once();
+                final var isBorrow = markers.borrow();
                 final var isMutating = match(MUT);
                 final var isStatic = match(STATIC);
-                if (isScoped) match(FN);
+                if (markers.any()) match(FN);
                 if (match(CONSTRUCTOR)) {
                     throw error(previous(), DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "Contract constructor requirements were removed; pass a factory explicitly "
@@ -2716,6 +2898,10 @@ public final class Parser {
                     if (isScoped) {
                         error(propertyName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                                 "Contract properties cannot be scoped; declare a scoped method instead.");
+                    }
+                    if (isOnce || isBorrow) {
+                        error(propertyName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                                "Contract properties cannot consume or borrow a receiver.");
                     }
                     consume(COLON, "Expect ':' after property name.");
                     final var propertyType = collectStoredType();
@@ -2740,13 +2926,17 @@ public final class Parser {
                     error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "HKT contract default methods cannot be static.");
                 }
+                if (isStatic && (isOnce || isBorrow)) {
+                    error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                            "Static contract methods have no receiver to consume or borrow.");
+                }
                 final var methodTypeParameters = typeParameterDeclaration(methodName, true, true);
                 final var enclosingMethodTypeParameters = activeTypeParameters;
                 activeTypeParameters = new LinkedHashMap<>(enclosingMethodTypeParameters);
                 activeTypeParameters.putAll(methodTypeParameters);
                 try {
                     final var signature = methodSignature(methodName, !isDefault,
-                            List.copyOf(methodTypeParameters.values()), isScoped);
+                            List.copyOf(methodTypeParameters.values()), isScoped, isOnce, isBorrow);
                     if (signature.receiverParameter() && !isHigherKinded) {
                         error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Only HKT contract methods may declare a receiver parameter.");
@@ -2798,17 +2988,27 @@ public final class Parser {
     private ParsedMethod methodSignature(final Token name,
                                          final boolean isContract,
                                          final List<TypeParameterDescriptor> typeParameters) {
-        return methodSignature(name, isContract, typeParameters, false);
+        return methodSignature(name, isContract, typeParameters, false, false, false);
     }
 
     private ParsedMethod methodSignature(final Token name,
                                          final boolean isContract,
                                          final List<TypeParameterDescriptor> typeParameters,
                                          final boolean scopedMethod) {
+        return methodSignature(name, isContract, typeParameters, scopedMethod, false, false);
+    }
+
+    private ParsedMethod methodSignature(final Token name,
+                                         final boolean isContract,
+                                         final List<TypeParameterDescriptor> typeParameters,
+                                         final boolean scopedMethod,
+                                         final boolean onceMethod,
+                                         final boolean borrowMethod) {
         consume(LEFT_PAREN, "Expect '(' after method name.");
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
         final var scopedParameters = new ArrayList<Boolean>();
+        final var onceParameters = new ArrayList<Boolean>();
         final var defaultValues = new ArrayList<Expr>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
         final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -2840,7 +3040,9 @@ public final class Parser {
                         parameterNames.add(consume(IDENTIFIER, "Expect parameter name."));
                     }
                     consume(COLON, "Expect ':' after parameter name.");
-                    final var scoped = matchSoftKeyword("scoped");
+                    final var markers = matchBindingMarkers();
+                    final var scoped = markers.scoped();
+                    final var once = markers.once();
                     final var parameterType = collectType();
                     variadic = match(ELLIPSIS);
                     if (receiverParameter && (variadic || check(EQUAL))) {
@@ -2855,8 +3057,14 @@ public final class Parser {
                         error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "A variadic parameter cannot be scoped.");
                     }
+                    if (variadic && once) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A variadic parameter cannot be consumed once; its array is reusable.");
+                    }
                     if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
+                    if (once) validateAffineType(parameterType, parameterNames.getLast());
                     scopedParameters.add(scoped);
+                    onceParameters.add(once);
                     final var effectiveParameterType = variadic
                             ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                     validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -2892,8 +3100,11 @@ public final class Parser {
         final var allTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters);
         allTypeParameters.addAll(anonymousTypeParameters);
         final var hasReturnType = match(COLON);
-        final var scopedResult = hasReturnType && matchSoftKeyword("scoped");
+        final var resultMarkers = hasReturnType ? matchBindingMarkers() : new BindingMarkers(false, false);
+        final var scopedResult = resultMarkers.scoped();
+        final var onceResult = resultMarkers.once();
         final var returnType = hasReturnType ? collectType() : TypeDescriptor.ofUnit();
+        if (onceResult) validateAffineType(returnType, name);
         final var raisedEffects = parseRaisedEffects();
         if (!hasReturnType) error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                 "Class and contract methods require an explicit return type.");
@@ -2905,7 +3116,8 @@ public final class Parser {
 
         final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
                 parameterTypes, allTypeParameters, raisedEffects)
-                .withScopedSignature(scopedParameters, scopedMethod, scopedResult);
+                .withScopedSignature(scopedParameters, scopedMethod, scopedResult)
+                .withAffinitySignature(onceParameters, onceMethod, onceResult, borrowMethod);
         if (isContract) {
             consume(SEMICOLON, "Expect ';' after contract method signature.");
             return new ParsedMethod(List.copyOf(parameterNames), descriptor, List.of(),
@@ -2922,7 +3134,8 @@ public final class Parser {
             return new ParsedMethod(List.copyOf(parameterNames),
                     TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
                             parameterTypes, allTypeParameters, raisedEffects)
-                            .withScopedSignature(scopedParameters, scopedMethod, scopedResult),
+                            .withScopedSignature(scopedParameters, scopedMethod, scopedResult)
+                            .withAffinitySignature(onceParameters, onceMethod, onceResult, borrowMethod),
                     body, List.copyOf(defaultValues), variadic, receiverParameter,
                     List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
         }
@@ -2973,30 +3186,43 @@ public final class Parser {
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
                 final var scopedParameters = new ArrayList<Boolean>();
+                final var onceParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
-                        final var scoped = matchSoftKeyword("scoped");
+                        final var markers = matchBindingMarkers();
+                        final var scoped = markers.scoped();
+                        final var once = markers.once();
                         scopedParameters.add(scoped);
+                        onceParameters.add(once);
                         parameters.add(collectType());
                         if (scoped) validateScopedType(parameters.getLast(), previous(), false);
+                        if (once) validateAffineType(parameters.getLast(), previous());
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after lambda parameter types.");
                 if (match(ARROW)) {
+                    final var onceResult = matchSoftKeyword("once");
                     final var returnType = collectType();
                     final var raisedEffects = parseRaisedEffects();
+                    if (onceResult) validateAffineType(returnType, previous());
                     type = TypeDescriptor.functionWithEffectsOf("", returnType, parameters,
-                            List.of(), raisedEffects).withScopedSignature(scopedParameters, false, false);
+                            List.of(), raisedEffects).withScopedSignature(scopedParameters, false, false)
+                            .withAffinitySignature(onceParameters, false, onceResult, false);
                 } else if (parameters.size() == 1 && !(check(DOT) && checkNext(LEFT_PAREN))) {
-                    if (scopedParameters.getFirst()) {
+                    if (scopedParameters.getFirst() || onceParameters.getFirst()) {
                         error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                "A scoped parameter is only valid in a function type.");
+                                "A scoped or 'once' parameter is only valid in a function type.");
                     }
                     type = parameters.getFirst();
                 } else if (parameters.size() == 1) {
                     // `(scoped &File).() -> T`: the parenthesized type is the receiver of a
                     // receiver function type, so the scoped marker applies to the receiver.
                     scopedReceiverType = scopedParameters.getFirst();
+                    if (onceParameters.getFirst()) {
+                        error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A 'once' receiver type is not supported in this version; declare a "
+                                        + "'once' method instead.");
+                    }
                     type = parameters.getFirst();
                 } else {
                     error(previous(), DiagnosticCatalog.EXPECTED_SYNTAX,

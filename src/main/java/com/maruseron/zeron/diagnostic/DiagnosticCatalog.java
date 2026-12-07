@@ -153,6 +153,8 @@ public final class DiagnosticCatalog {
             entry("ZR2043", "Guarded construction predicate is false");
     public static final Entry GUARDED_CONSTRUCTION_PREDICATE_MISSING =
             entry("ZR2044", "Guarded construction predicate is not exported");
+    public static final Entry INVALID_ONCE_VALUE_USE =
+            entry("ZR2045", "Invalid once-value use");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -251,6 +253,7 @@ public final class DiagnosticCatalog {
             INVALID_PATTERN,
             GUARDED_CONSTRUCTION_PREDICATE_FALSE,
             GUARDED_CONSTRUCTION_PREDICATE_MISSING,
+            INVALID_ONCE_VALUE_USE,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

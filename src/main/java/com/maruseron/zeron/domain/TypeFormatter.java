@@ -58,6 +58,7 @@ public final class TypeFormatter {
                                     + typeParameterConstraints(parameter))
                             .collect(Collectors.joining(", ", "<", ">")))
                     + formatParameters(function)
+                    + (function.onceResult() ? "once " : "")
                     + format(function.returnType())
                     + (function.raisedEffects().isEmpty() ? ""
                             : " performs " + formatEffectSet(function.raisedEffects()));
@@ -67,12 +68,14 @@ public final class TypeFormatter {
     private static String formatParameters(final FunctionDescriptor function) {
         if (function.receiverType() == null && function.typeParameters().isEmpty()
                 && function.parameters().size() == 1 && !function.isScopedParameter(0)
+                && !function.isOnceParameter(0)
                 && canUseUnaryShorthand(function.parameters().getFirst())) {
             return format(function.parameters().getFirst()) + " -> ";
         }
         final var parameters = new java.util.ArrayList<String>();
         for (var index = 0; index < function.parameters().size(); index++) {
             parameters.add((function.isScopedParameter(index) ? "scoped " : "")
+                    + (function.isOnceParameter(index) ? "once " : "")
                     + format(function.parameters().get(index)));
         }
         return parameters.stream().collect(Collectors.joining(", ", "(", ") -> "));

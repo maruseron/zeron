@@ -434,7 +434,11 @@ final class DeclarationResolver {
             context.frame.scopedReceiverOrigin =
                     context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
         }
+        if (methodType.onceReceiver() || methodType.borrowReceiver()) {
+            context.affinityFlow.bindReceiver(thisToken);
+        }
         context.frame.scopedReturnAllowed = methodType.scopedResult();
+        context.frame.onceReturnAllowed = methodType.onceResult();
         try {
             if (method.isDefault()) {
                 resolveStmts(context, method.body());
@@ -1082,7 +1086,11 @@ final class DeclarationResolver {
             context.frame.scopedReceiverOrigin =
                     context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
         }
+        if (method.typeDescriptor().onceReceiver() || method.typeDescriptor().borrowReceiver()) {
+            context.affinityFlow.bindReceiver(thisToken);
+        }
         context.frame.scopedReturnAllowed = method.typeDescriptor().scopedResult();
+        context.frame.onceReturnAllowed = method.typeDescriptor().onceResult();
         context.frame.receiverScopes.push(
                 new FunctionResolutionFrame.ReceiverScope(thisType, thisToken));
         for (final var field : owner.fields()) {
@@ -1105,6 +1113,9 @@ final class DeclarationResolver {
             define(context, parameter);
             if (method.typeDescriptor().isScopedParameter(i)) {
                 context.scopedFlow.bindParameter(parameter, parameter.lexeme());
+            }
+            if (method.typeDescriptor().isOnceParameter(i)) {
+                context.affinityFlow.bindParameter(parameter, parameter.lexeme());
             }
         }
         try {
@@ -1557,12 +1568,16 @@ final class DeclarationResolver {
         if (requiredVariadic != implementationVariadic
                 || required.scopedReceiver() && !implementation.scopedReceiver()
                 || required.scopedResult() != implementation.scopedResult()
+                || required.onceReceiver() && !implementation.onceReceiver()
+                || required.borrowReceiver() != implementation.borrowReceiver()
+                || required.onceResult() != implementation.onceResult()
                 || required.typeParameters().size() != implementation.typeParameters().size()
                 || required.arity() != implementation.arity()) return false;
         for (int i = 0; i < required.arity(); i++) {
             // A requirement's restriction cannot be removed by an implementation, but an
             // implementation may restrict itself further than the requirement asks.
             if (required.isScopedParameter(i) && !implementation.isScopedParameter(i)) return false;
+            if (required.isOnceParameter(i) && !implementation.isOnceParameter(i)) return false;
         }
         final var methodSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         for (int i = 0; i < required.typeParameters().size(); i++) {

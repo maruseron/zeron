@@ -7,6 +7,8 @@ not a container for unfinished scope. See [ZEP-0176](../zeps/ZEP-0176.md) for th
 ## Model
 
 - A **workstream** has one stable slug, one folder, and one `README.md`.
+- A **workstream** is a durable home for more than a one- or two-part concern; small concerns attach
+  to an existing workstream instead of creating a new page.
 - A **part** is an independently scoped, independently shippable slice with a stable workstream-local
   number.
 - A **ZEP** records a design decision. ZEP numbers stay global and permanent in
@@ -39,12 +41,12 @@ only some of its parts.
 | [Library breadth](library-breadth/README.md) | Complete | 8 shipped | Released in `0.9.0`; no open parts |
 | [Test infrastructure](test-infrastructure/README.md) | Complete | 2 shipped | Released in `0.10.0`; per-test timing, JSON reports, and JSON diagnostics ([ZEP-0175](../zeps/ZEP-0175.md)) |
 | [Model metadata and mapping](model-metadata/README.md) | Active | 1 shipped, 4 open | `MAPPING` clause annotations shipped in `0.10.0`; consumption and adapters await model-system coordination ([ZEP-0091](../zeps/ZEP-0091.md), [ZEP-0097](../zeps/ZEP-0097.md), [ZEP-0101](../zeps/ZEP-0101.md)) |
-| [Scoped resources](scoped-resources/README.md) | Active | 4 shipped, 2 ready, 3 accepted, 6 draft | `Self`, scoped values, receiver methods, and contract/extension forms shipped in `0.10.0` ([ZEP-0184](../zeps/ZEP-0184.md), [ZEP-0160](../zeps/ZEP-0160.md), [ZEP-0161](../zeps/ZEP-0161.md), [ZEP-0185](../zeps/ZEP-0185.md)); the version-1 generic rejection boundary is accepted ([ZEP-0162](../zeps/ZEP-0162.md)); `once` is accepted ([ZEP-0222](../zeps/ZEP-0222.md)); the read-only single-slot and multi-element fixture designs are accepted, with the multi-element slice nominated ([ZEP-0202](../zeps/ZEP-0202.md), [ZEP-0223](../zeps/ZEP-0223.md)); standard-library container adoption is drafted ([ZEP-0227](../zeps/ZEP-0227.md)); the 1.0 resource contract is drafted ([ZEP-0214](../zeps/ZEP-0214.md)); stream lifetimes wait for the container arc and adoption ([ZEP-0197](../zeps/ZEP-0197.md)) |
+| [Scoped resources](scoped-resources/README.md) | Active | 4 shipped, 3 ready, 2 accepted, 6 draft | `Self`, scoped values, receiver methods, and contract/extension forms shipped in `0.10.0` ([ZEP-0184](../zeps/ZEP-0184.md), [ZEP-0160](../zeps/ZEP-0160.md), [ZEP-0161](../zeps/ZEP-0161.md), [ZEP-0185](../zeps/ZEP-0185.md)); the version-1 generic rejection boundary is accepted ([ZEP-0162](../zeps/ZEP-0162.md)); `once` is implemented ([ZEP-0222](../zeps/ZEP-0222.md)); the read-only single-slot and multi-element fixture designs are accepted, with the multi-element slice nominated ([ZEP-0202](../zeps/ZEP-0202.md), [ZEP-0223](../zeps/ZEP-0223.md)); standard-library container adoption is drafted ([ZEP-0227](../zeps/ZEP-0227.md)); the 1.0 resource contract is drafted ([ZEP-0214](../zeps/ZEP-0214.md)); stream lifetimes wait for the container arc and adoption ([ZEP-0197](../zeps/ZEP-0197.md)) |
 | [Continuation tooling](continuation-tooling/README.md) | Proposed | 2 open | Portable continuation backend and debug metadata ([ZEP-0172](../zeps/ZEP-0172.md), [ZEP-0173](../zeps/ZEP-0173.md)) |
 | [Java interop](java-interop/README.md) | Proposed | 1 draft | Remaining interop inventory; expected to split ([ZEP-0149](../zeps/ZEP-0149.md)) |
 | [Bytecode quality and optimization](bytecode-quality/README.md) | Active | 4 accepted, 6 open | Quality baseline and local cleanup, `Unit`-as-`void`, lambda and shape emission, direct evidence inlining, primitive specialization, witness-interface evidence, bootstrap runtime, hidden anonymous values, and match/instance dispatch ([ZEP-0095](../zeps/ZEP-0095.md), [ZEP-0096](../zeps/ZEP-0096.md), [ZEP-0180](../zeps/ZEP-0180.md), [ZEP-0181](../zeps/ZEP-0181.md), [ZEP-0182](../zeps/ZEP-0182.md), [ZEP-0183](../zeps/ZEP-0183.md), [ZEP-0187](../zeps/ZEP-0187.md), [ZEP-0198](../zeps/ZEP-0198.md), [ZEP-0199](../zeps/ZEP-0199.md), [ZEP-0200](../zeps/ZEP-0200.md)) |
 | [Static newtype verification](static-verification/README.md) | Active | 3 shipped, 2 accepted, 4 draft | Fact IR, checked construction, and comparison/refined-type facts shipped in 0.10.0 ([ZEP-0138](../zeps/ZEP-0138.md), [ZEP-0139](../zeps/ZEP-0139.md), [ZEP-0140](../zeps/ZEP-0140.md)); sound call invalidation ([ZEP-0195](../zeps/ZEP-0195.md)) and derived deep immutability ([ZEP-0196](../zeps/ZEP-0196.md)) are accepted, and parts 4–7 await accepted designs |
-| [Language ergonomics](language-ergonomics/README.md) | Complete | 4 shipped, 2 rejected | Released in `0.10.0`; no open parts ([ZEP-0163](../zeps/ZEP-0163.md), [ZEP-0168](../zeps/ZEP-0168.md), [ZEP-0186](../zeps/ZEP-0186.md), [ZEP-0170](../zeps/ZEP-0170.md)) |
+| [Language ergonomics](language-ergonomics/README.md) | Active | 4 shipped, 2 rejected, 2 draft | Aggregate literal construction and its pattern dual are drafted ([ZEP-0229](../zeps/ZEP-0229.md), [ZEP-0230](../zeps/ZEP-0230.md)) |
 | [Pattern matching and destructuring](pattern-matching/README.md) | Active | 1 ready | Sound class-pattern totality, direct class roots, and public patterns in member discovery ([ZEP-0216](../zeps/ZEP-0216.md)) |
 | [Numeric surface](numeric-surface/README.md) | Active | 2 ready, 5 open | Literal stabilization and the suffix-provider foundation are implemented; contextual construction, units, newtype suffixes, heterogeneous operators, and widening remain open ([ZEP-0217](../zeps/ZEP-0217.md), [ZEP-0218](../zeps/ZEP-0218.md), [ZEP-0075](../zeps/ZEP-0075.md), [ZEP-0074](../zeps/ZEP-0074.md), [ZEP-0044](../zeps/ZEP-0044.md), [ZEP-0045](../zeps/ZEP-0045.md), [ZEP-0046](../zeps/ZEP-0046.md)) |
 | [Operator capabilities](operator-capabilities/README.md) | Active | 2 ready | One capability per operator symbol, plus indexing capabilities that the bundled collections implement ([ZEP-0219](../zeps/ZEP-0219.md), [ZEP-0220](../zeps/ZEP-0220.md)) |
@@ -80,6 +82,24 @@ row when available.
 | `0.8.0` | 2026-11-20 | Legacy release set | 25 ZEPs; [release record](../zeps/ZEP.md#080--normalization-and-nominal-implementation) |
 | `0.7.0` | 2026-11-14 | Legacy release set | 15 ZEPs; [release record](../zeps/ZEP.md#070--type-identity-reification-and-type-bounds) |
 | `0.6.0` | — | Legacy release set | 25 ZEPs; [tracker](../zeps/ZEP.md) |
+
+## Creating a workstream
+
+A workstream is a durable home, not a container for a single proposal. Create a new workstream only
+when the concern already has, or is credibly expected to grow to, more than two independently
+shippable parts.
+
+Do not create a workstream for a one- or two-part concern: it adds a permanent page without adding
+durable planning value, and it makes the index noisy. Record the ZEP as usual and attach it as a
+numbered part of an existing workstream whose mission fits. Contained type-checking, inference,
+literal, and contract smoothing belongs to [language ergonomics](language-ergonomics/README.md);
+numeric literals and operators belong to [numeric surface](numeric-surface/README.md); pattern
+semantics and coverage belong to [pattern matching](pattern-matching/README.md). If no existing
+workstream fits, the ZEP may remain outside the workstream layer.
+
+This applies to new pages. Existing small workstream pages remain valid, and their parts may be
+folded into a fitting concern when the page is next touched. See
+[ZEP-0176](../zeps/ZEP-0176.md#workstream-creation-threshold) for the process decision.
 
 ## Maintaining a workstream
 

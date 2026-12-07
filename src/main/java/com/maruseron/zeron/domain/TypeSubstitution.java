@@ -117,7 +117,9 @@ public final class TypeSubstitution {
     private static FunctionDescriptor inheritScopedSignature(final FunctionDescriptor copy,
                                                               final FunctionDescriptor source) {
         return copy.withScopedSignature(source.scopedParameterFlags(),
-                source.scopedReceiver(), source.scopedResult());
+                source.scopedReceiver(), source.scopedResult())
+                .withAffinitySignature(source.onceParameterFlags(), source.onceReceiver(),
+                        source.onceResult(), source.borrowReceiver());
     }
 
     /** Maps a declaration's type parameters to the arguments of an applied use of that declaration. */

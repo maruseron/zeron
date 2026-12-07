@@ -57,8 +57,8 @@ final class LspFeatures {
             "handle", "if", "implement", "import", "in", "is", "let", "loop",
             "match", "mut", "namespace", "newtype", "not", "null", "object", "or",
             "package", "pattern", "property", "public", "perform", "performs", "responds", "return", "sealed",
-            "scoped", "super", "this", "throw", "true", "try", "type", "unsafe", "using", "var", "while",
-            "witness");
+            "scoped", "once", "borrow", "super", "this", "throw", "true", "try", "type", "unsafe",
+            "using", "var", "while", "witness");
     private LspFeatures() {}
 
     static CompletionList completion(final ProjectAnalysisWorkspace.Snapshot snapshot,

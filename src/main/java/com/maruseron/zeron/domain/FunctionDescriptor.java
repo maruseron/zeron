@@ -18,6 +18,10 @@ public final class FunctionDescriptor implements TypeDescriptor {
     private List<Boolean> scopedParameters = List.of();
     private boolean scopedReceiver;
     private boolean scopedResult;
+    private List<Boolean> onceParameters = List.of();
+    private boolean onceReceiver;
+    private boolean onceResult;
+    private boolean borrowReceiver;
 
     FunctionDescriptor(String name, TypeDescriptor returnType, List<TypeDescriptor> parameters) {
         this(name, returnType, parameters, List.of(), List.of(), List.of());
@@ -162,6 +166,47 @@ public final class FunctionDescriptor implements TypeDescriptor {
         return scopedResult;
     }
 
+    /// Affinity is source-level flow metadata, like scopedness: it stays off descriptor equality so
+    /// a consuming and a reusable declaration can share overload identity while call validation and
+    /// contract conformance still compare the flags explicitly.
+    public FunctionDescriptor withAffinitySignature(final List<Boolean> parameterFlags,
+                                                     final boolean onceReceiver,
+                                                     final boolean onceResult,
+                                                     final boolean borrowReceiver) {
+        if (parameterFlags.size() != parameters.size()) {
+            throw new IllegalArgumentException("Once parameter flags must match the parameter count.");
+        }
+        onceParameters = List.copyOf(parameterFlags);
+        this.onceReceiver = onceReceiver;
+        this.onceResult = onceResult;
+        this.borrowReceiver = borrowReceiver;
+        return this;
+    }
+
+    public List<Boolean> onceParameterFlags() {
+        if (!onceParameters.isEmpty()) return onceParameters;
+        return java.util.Collections.nCopies(parameters.size(), false);
+    }
+
+    public boolean isOnceParameter(final int index) {
+        return index >= 0 && index < onceParameters.size() && onceParameters.get(index);
+    }
+
+    /// Whether the call consumes its receiver binding.
+    public boolean onceReceiver() {
+        return onceReceiver;
+    }
+
+    /// Whether the result is a fresh affine value rather than a reusable one.
+    public boolean onceResult() {
+        return onceResult;
+    }
+
+    /// Whether the method inspects a sealed affine receiver without consuming it.
+    public boolean borrowReceiver() {
+        return borrowReceiver;
+    }
+
     /// Type parameters a caller may write explicitly. Lowered anonymous existentials are part of
     /// the signature and ABI, but they are inferred from arguments rather than supplied by the
     /// caller.
@@ -200,7 +245,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
 
     FunctionDescriptor asHandler() {
         return new FunctionDescriptor(name, null, returnType, parameters, typeParameters, raisedEffects,
-                handledEffects, true).withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult);
+                handledEffects, true).withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult)
+                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver);
     }
 
     public boolean isGeneric() {
@@ -218,7 +264,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
     public FunctionDescriptor toReturnType(final TypeDescriptor returnType) {
         return new FunctionDescriptor(name, receiverType, returnType, parameters, typeParameters, raisedEffects,
                 handledEffects, handlerShape).withHiddenSlots(hiddenEvidenceCount, hiddenDescriptorCount)
-                .withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult);
+                .withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult)
+                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver);
     }
 
     @Override

@@ -144,6 +144,7 @@ final class MemberInteropResolver {
     static TypeDescriptor resolveProperty(final ResolutionContext context, final Expr.Property property) {
         final var resolved = resolveProperty(context, property, null, false);
         context.scopedFlow.checkProperty(property);
+        context.affinityFlow.checkProperty(property);
         return applyStableMemberFact(context, property, resolved);
     }
 
@@ -479,8 +480,9 @@ final class MemberInteropResolver {
 
     static TypeDescriptor resolveMemberCall(final ResolutionContext context, final Expr.MemberCall call) {
         final var result = withWitnessSelection(context, call,
-                () -> resolveMemberCall(context, call, null));
+                () -> resolveMemberCallInSelection(context, call, null));
         context.scopedFlow.checkMemberCall(call);
+        context.affinityFlow.checkMemberCall(call);
         return result;
     }
 
@@ -547,8 +549,12 @@ final class MemberInteropResolver {
 
     static TypeDescriptor resolveMemberCall(final ResolutionContext context, final Expr.MemberCall call,
                                             final TypeDescriptor expectedType) {
-        return withWitnessSelection(context, call,
+        final var result = withWitnessSelection(context, call,
                 () -> resolveMemberCallInSelection(context, call, expectedType));
+        // Affinity is checked here too because some expected-type paths enter through this overload
+        // without passing the plain one.
+        context.affinityFlow.checkMemberCall(call);
+        return result;
     }
 
     private static TypeDescriptor resolveMemberCallInSelection(final ResolutionContext context,

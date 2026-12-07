@@ -3,9 +3,10 @@ package com.maruseron.zeron;
 import java.nio.file.Path;
 
 public final class ZeronVersions {
-    /// Schema 23 adds the numeric-literal suffix provider record (origin, input form, sign mode)
-    /// from ZEP-0218. Alpha has no legacy readers: compiled libraries are rebuilt together.
-    public static final int API_INDEX_SCHEMA_VERSION = 23;
+    /// Schema 24 adds the `once`/`borrow` affinity flags from ZEP-0222: per-parameter and per-result
+    /// affinity plus the consuming/borrowing receiver mode. Alpha has no legacy readers: compiled
+    /// libraries are rebuilt together.
+    public static final int API_INDEX_SCHEMA_VERSION = 24;
     public static final int STANDARD_LIBRARY_API_VERSION = 26;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

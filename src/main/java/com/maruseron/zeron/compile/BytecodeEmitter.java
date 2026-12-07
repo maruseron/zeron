@@ -2234,8 +2234,8 @@ final class BytecodeEmitter {
     private static void emitBuiltInStringValue(final CompilationContext context,
                                                final CodeBuilder composer,
                                                final TypeDescriptor valueType) {
-        final var type = valueType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : valueType;
+        final var type = NewtypeRepresentations.resolve(valueType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : valueType);
         if (type instanceof StringDescriptor || type instanceof InferDescriptor) {
             context.lastEmittedType = TypeDescriptor.ofString();
             return;

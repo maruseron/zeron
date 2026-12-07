@@ -589,6 +589,8 @@ public final class NewtypeTest {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("constructedEquality").invoke(null));
                 assertFalse((Boolean) program.getMethod("constructedInequality").invoke(null));
+                assertEquals("table: users", program.getMethod("concatenated", String.class)
+                        .invoke(null, "users"));
             }
         } finally {
             deleteTree(Path.of("dist"));

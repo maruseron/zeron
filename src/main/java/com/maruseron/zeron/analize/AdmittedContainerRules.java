@@ -14,10 +14,12 @@ import com.maruseron.zeron.scan.Token;
 
 import java.util.Set;
 
-/// ZEP-0202: an admitted container must keep the read-only single-slot shape the first slice can
-/// preserve. The rules are deliberately structural. They do not try to infer provenance for an
-/// arbitrary method body: a member shape outside the supported surface is rejected, and the later
-/// container slices widen it.
+/// ZEP-0202 and ZEP-0223: an admitted container must keep a read-only shape the slice can preserve.
+/// The single-slot affine shape and the read-only multi-element shape share one member boundary; the
+/// difference is that an affine container may hold exactly one element, while a scoped-only container
+/// may hold several elements and expose indexed and bounded element reads. The rules are structural:
+/// they never infer provenance for an arbitrary body, and a member shape outside the supported
+/// surface is rejected so a later container slice can widen it explicitly.
 final class AdmittedContainerRules {
     private AdmittedContainerRules() {}
 
@@ -34,6 +36,16 @@ final class AdmittedContainerRules {
             reject(declaration.name(), container,
                     "data-class components and initializer blocks");
         }
+        if (element.admitsOnceArguments()) {
+            validateSingleSlot(declaration, container, element);
+        } else {
+            validateMultiElement(declaration, container, element);
+        }
+    }
+
+    private static void validateSingleSlot(final Stmt.ClassDecl declaration,
+                                           final String container,
+                                           final TypeParameterDescriptor element) {
         final var slotCount = declaration.fields().size() + declaration.properties().size();
         if (slotCount != 1) {
             reject(declaration.name(), container,
@@ -73,10 +85,49 @@ final class AdmittedContainerRules {
             if (method.isMutating()) {
                 reject(method.name(), container, "a mutating member");
             }
-            checkMethod(container, element, method.name(), method.typeDescriptor());
+            checkSingleSlotMethod(container, element, method.name(), method.typeDescriptor());
         }
         for (final var function : declaration.staticFunctions()) {
-            checkMethod(container, element, function.name(), function.typeDescriptor());
+            checkSingleSlotMethod(container, element, function.name(), function.typeDescriptor());
+        }
+    }
+
+    private static void validateMultiElement(final Stmt.ClassDecl declaration,
+                                             final String container,
+                                             final TypeParameterDescriptor element) {
+        for (final var property : declaration.properties()) {
+            if (property.isMutating()) {
+                reject(property.name(), container, "a mutating member");
+            }
+        }
+        // Every public construction entry point must take at least one element directly. This is what
+        // makes the fixture non-empty: a container without an element has no origin to give its reads.
+        if (declaration.constructor().isPublic()
+                && !takesElementDirectly(declaration.canonicalConstructorTypes(), element)) {
+            reject(declaration.constructor().name(), container,
+                    "an empty constructor; an admitted multi-element container requires at least one '"
+                            + element.name() + "' element");
+        }
+        for (final var constructor : declaration.namedConstructors()) {
+            if (!constructor.isPublic()) continue;
+            if (constructor.typeDescriptor().parameters().stream()
+                    .anyMatch(parameter -> parameter instanceof FunctionDescriptor)) {
+                reject(constructor.name(), container, "a callback-taking member");
+            }
+            if (!takesElementDirectly(constructor.typeDescriptor().parameters(), element)) {
+                reject(constructor.name(), container,
+                        "an empty factory; an admitted multi-element container requires at least one '"
+                                + element.name() + "' element");
+            }
+        }
+        for (final var method : declaration.methods()) {
+            if (method.isMutating()) {
+                reject(method.name(), container, "a mutating member");
+            }
+            checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
+        }
+        for (final var function : declaration.staticFunctions()) {
+            checkMultiElementMethod(container, element, function.name(), function.typeDescriptor());
         }
     }
 
@@ -87,11 +138,16 @@ final class AdmittedContainerRules {
         if (!contract.properties().isEmpty()) {
             reject(contract.properties().getFirst().name(), container, "a property member");
         }
+        final var affine = element.admitsOnceArguments();
         for (final var method : contract.methods()) {
             if (method.isMutating()) {
                 reject(method.name(), container, "a mutating member");
             }
-            checkMethod(container, element, method.name(), method.typeDescriptor());
+            if (affine) {
+                checkSingleSlotMethod(container, element, method.name(), method.typeDescriptor());
+            } else {
+                checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
+            }
         }
     }
 
@@ -110,36 +166,75 @@ final class AdmittedContainerRules {
         return parameter.admitsScopedArguments() || parameter.admitsOnceArguments();
     }
 
-    private static void checkMethod(final String container,
-                                    final TypeParameterDescriptor element,
-                                    final Token name,
-                                    final FunctionDescriptor descriptor) {
+    private static boolean takesElementDirectly(final java.util.List<TypeDescriptor> parameters,
+                                                final TypeParameterDescriptor element) {
+        return parameters.stream().anyMatch(parameter -> parameter.equals(element));
+    }
+
+    private static void checkSingleSlotMethod(final String container,
+                                              final TypeParameterDescriptor element,
+                                              final Token name,
+                                              final FunctionDescriptor descriptor) {
         final var parameters = Set.of(element);
+        if (rejectUnsupportedInputs(container, element, name, descriptor, parameters)) return;
+        final var scalar = scalarResult(container, name, descriptor);
+        if (scalar == null) return;
+        if (TypeSubstitution.containsAnyTypeParameter(scalar, parameters)
+                && !(name.lexeme().equals("get") && descriptor.arity() == 0 && scalar.equals(element))) {
+            reject(name, container, "an element-returning member other than 'get'");
+        }
+    }
+
+    private static void checkMultiElementMethod(final String container,
+                                                final TypeParameterDescriptor element,
+                                                final Token name,
+                                                final FunctionDescriptor descriptor) {
+        final var parameters = Set.of(element);
+        if (rejectUnsupportedInputs(container, element, name, descriptor, parameters)) return;
+        final var scalar = scalarResult(container, name, descriptor);
+        if (scalar == null) return;
+        if (!TypeSubstitution.containsAnyTypeParameter(scalar, parameters)) return;
+        // A read-only multi-element container may expose several element views, including an indexed
+        // one. Anything that returns the element is an accessor; it must not also take the element,
+        // because that would be a construction or transformation surface this slice does not own.
+        if (!scalar.equals(element)) {
+            reject(name, container, "a member that returns a derived element type");
+        }
+    }
+
+    private static boolean rejectUnsupportedInputs(final String container,
+                                                   final TypeParameterDescriptor element,
+                                                   final Token name,
+                                                   final FunctionDescriptor descriptor,
+                                                   final Set<TypeParameterDescriptor> parameters) {
         for (final var parameter : descriptor.parameters()) {
             if (parameter instanceof FunctionDescriptor) {
                 reject(name, container, "a callback-taking member");
-                return;
+                return true;
             }
             if (TypeSubstitution.containsAnyTypeParameter(parameter, parameters)) {
                 reject(name, container, "a member that takes the element");
-                return;
+                return true;
             }
         }
+        return false;
+    }
+
+    private static TypeDescriptor scalarResult(final String container,
+                                               final Token name,
+                                               final FunctionDescriptor descriptor) {
         final var result = descriptor.returnType();
         final var scalar = result instanceof ReferenceDescriptor reference
                 ? reference.baseType() : result;
         if (scalar instanceof FunctionDescriptor) {
             reject(name, container, "a function-returning member");
-            return;
+            return null;
         }
         if (isCollection(scalar)) {
             reject(name, container, "a collection-returning member");
-            return;
+            return null;
         }
-        if (TypeSubstitution.containsAnyTypeParameter(scalar, parameters)
-                && !(name.lexeme().equals("get") && descriptor.arity() == 0 && scalar.equals(element))) {
-            reject(name, container, "an element-returning member other than 'get'");
-        }
+        return scalar;
     }
 
     private static boolean isCollection(final TypeDescriptor type) {
@@ -153,7 +248,8 @@ final class AdmittedContainerRules {
     private static void reject(final Token where, final String container, final String shape) {
         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.UNSUPPORTED_ADMITTED_CONTAINER_MEMBER,
                 where, "Admitted container '" + container + "' may not declare " + shape
-                        + ". A single-slot admitted container supports one immutable slot, a "
-                        + "constructor, 'get', and independent 'borrow' observations."));
+                        + ". A read-only admitted container supports immutable storage, non-empty "
+                        + "construction, element-returning accessors, and independent 'borrow' "
+                        + "observations; it cannot publish, transform, or consume several elements."));
     }
 }

@@ -476,10 +476,10 @@ final class TypeResolver {
                             "Type '" + name + "' expects " + arity + " type arguments, found "
                                     + generic.typeParameters().size() + "."));
                 }
-                // ZEP-0202: a qualified argument is only admissible when the declaration opted in.
-                // The first slice is a single element parameter, so admitting any parameter of the
-                // application is enough here; the multi-element slices bind the qualifier to its
-                // exact position.
+                // ZEP-0202 and ZEP-0223: a qualified argument is only admissible when the
+                // declaration opted in. The read-only container slices have one element parameter,
+                // so admitting any parameter of the application is enough here; multi-parameter
+                // containers bind the qualifier to its exact position in a later slice.
                 if (generic.isScoped() && !genericParameters.isEmpty()
                         && genericParameters.stream()
                                 .noneMatch(TypeParameterDescriptor::admitsScopedArguments)) {

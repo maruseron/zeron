@@ -362,8 +362,23 @@ final class ScopedFlow {
         if (descriptor != null) {
             if (admitsScopedElement(call)) {
                 // Introduction: the admitted element parameter accepts a scoped value and the
-                // constructed container carries the argument's origin.
+                // constructed container carries the argument's origin. A multi-element construction
+                // may pass several scoped elements; they must all share one origin rather than being
+                // joined into a container with a single derived origin.
+                Origin shared = null;
                 for (final var argument : call.arguments) {
+                    final var argumentOrigin = originOf(argument);
+                    if (argumentOrigin != null) {
+                        if (shared == null) {
+                            shared = argumentOrigin;
+                        } else if (shared.token() != argumentOrigin.token()) {
+                            Zeron.resolutionError(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
+                                    "Elements combined in one admitted container must share a single "
+                                            + "origin; found " + shared.description() + " and "
+                                            + argumentOrigin.description() + "."));
+                        }
+                    }
                     checkArgument(argument, true, call.name);
                 }
             } else {

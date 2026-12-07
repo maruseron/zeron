@@ -25,7 +25,7 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Ready | - |
 | 9 | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6 | Draft | - |
 | 10 | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Ready | - |
-| 11 | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Accepted | - |
+| 11 | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Ready | - |
 | 12 | [ZEP-0224](../../zeps/ZEP-0224.md) | Transformations and structural equality: callback result origins, single-slot consumption rules, and scoped comparison | 11 | Draft | - |
 | 13 | [ZEP-0225](../../zeps/ZEP-0225.md) | Mutable containers, write origin checks, declaration-site covariance, and use-site projections | 11 | Draft | - |
 | 14 | [ZEP-0226](../../zeps/ZEP-0226.md) | Cross-origin and affine joins, internal tops, parameter-to-result equations, empty-container origins, and multi-parameter/multi-source containers | 11–13 | Draft | - |
@@ -86,7 +86,10 @@ uniqueness or exactly-once consumption. [ZEP-0222](../../zeps/ZEP-0222.md) was a
 the part is `Accepted` until implementation lands.
 
 Parts 11-15 continue the container-admissibility arc after part 8. Part 11 ([ZEP-0223](../../zeps/ZEP-0223.md))
-adds read-only multi-element access on the `FrozenList` fixture. Part 12 ([ZEP-0224](../../zeps/ZEP-0224.md))
+adds read-only multi-element access on the `FrozenList` fixture. It was implemented on 2026-12-07:
+the scoped-only multi-element member boundary, indexed and bounded element views, non-empty
+construction, mixed-origin rejection, and API-index round trips are covered by
+`AdmittedContainerTest`, and no standard-library signature changed. Part 12 ([ZEP-0224](../../zeps/ZEP-0224.md))
 adds transformations and structural equality. Part 13 ([ZEP-0225](../../zeps/ZEP-0225.md)) adds mutable
 containers, covariance, and projections. Part 14 ([ZEP-0226](../../zeps/ZEP-0226.md)) adds joins, tops,
 equations, empty-container origins, and multi-parameter/multi-source containers. Part 11 is nominated in the active release plan;

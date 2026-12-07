@@ -3335,7 +3335,7 @@ public final class Parser {
                                 qualifier.scoped()
                                         ? "A scoped array is not supported in this version; indexing "
                                                 + "would expose the scoped value. Use a scoped concrete "
-                                                + "class or an admitted single-slot container."
+                                                + "class or an admitted container."
                                         : "An affine array is not supported; its elements could be "
                                                 + "extracted more than once.");
                     }
@@ -3352,7 +3352,7 @@ public final class Parser {
                     }
                     if (qualifiedCount > 1) {
                         error(firstTypeName, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
-                                "Only one type argument can be qualified; a single-slot container "
+                                "Only one type argument can be qualified; an admitted container "
                                         + "carries one element qualifier.");
                     }
                     type = TypeDescriptor.qualifiedGenericOf(nominal, inner,

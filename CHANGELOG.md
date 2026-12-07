@@ -66,6 +66,16 @@
   `get` eliminates it (a scoped receiver yields a scoped element, an affine receiver is consumed and
   yields an affine element). Admissibility markers participate in contract conformance. Other
   container shapes remain in ZEP-0223 through ZEP-0227.
+- Read-only multi-element generic admissibility is implemented (ZEP-0223). A scoped-only admitted
+  container may store several elements and expose several element views, including indexed access,
+  while keeping the receiver-conditional view: every element-returning member yields a scoped
+  element from a scoped receiver, and non-element observations such as `size` and `isEmpty` stay
+  callable. Construction still moves an affine element into a single-slot container, but a
+  multi-element container rejects `admits once`, requires at least one direct element at every
+  public construction entry point, and rejects mixing elements from different origins. Callbacks,
+  collection and cursor returns, transformations, and writes remain outside the read-only surface.
+  The purpose-built `FrozenList<T>` fixture lives in tests; no standard-library signature changes
+  and the API-index schema stays at 25.
 - `String` provides `Comparable<String>`, so `<`, `<=`, `>`, and `>=` order strings by Unicode code
   unit through the host `String.compareTo`, and `String` keys work with `SortedMap`, `SortedSet`,
   `PriorityQueue`, `sorted`, and `sort`. The order agrees with `Eq<String>` and `Hashable<String>` and

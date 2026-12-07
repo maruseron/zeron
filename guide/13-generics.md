@@ -186,16 +186,40 @@ Write the qualifier on the element argument: `Box<scoped T>` or `Box<once T>`. T
 normalizes it to a qualifier on the container, so the container is non-escaping or affine as a
 whole. A declaration that does not opt in rejects a qualified argument with `ZR2046`.
 
-The admitted shape is deliberately narrow in this version: one immutable slot, a constructor that
-takes the element, `get`, and observations that neither take nor return the element, such as a
-`borrow fn`. Mutating, collection-returning, callback-taking, and other element-returning members
-are rejected with `ZR2047`. Constructing the container moves an affine element into it and ties a
-scoped container to the element's origin; `get` yields a scoped element, while on an affine container
-it consumes the container and yields an affine element. A generic method opts in the same way, so
-`fn take<T admits once>(value: T)` accepts an affine argument, and its body checks `T` under the
-relative qualifier assumption. A qualified container cannot be stored in a field or property, named
-in an effect, or reified, because none of those positions can preserve the flow promise.
-Multi-element containers, transformations, mutation, variance, and joins belong to later slices.
+The admitted shape is deliberately narrow. A scoped-only container may keep read-only storage and
+expose several element views, including an indexed one, plus observations that neither take nor
+return the element, such as a `borrow fn size()`:
+
+```zeron
+class FrozenList<T admits scoped> {
+    head: T;
+    rest: Array<T>;
+
+    private constructor new;
+
+    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+
+    public borrow fn size(): Int = this.rest.length + 1;
+    public borrow fn isEmpty(): Boolean = false;
+    public borrow fn at(index: Int): T = this.head;
+    public borrow fn first(): T = this.head;
+    public borrow fn last(): T = this.head;
+}
+```
+
+Every public constructor or factory must take at least one element directly, so the container is
+never empty and every read has an element and an origin. A qualified receiver rewrites each
+element view to a scoped element; `size` and `isEmpty` stay ordinary observations. A container that
+declares `admits once` stays single-slot: it has one immutable slot, a constructor that takes the
+element, `get`, and non-element observations. Constructing an affine container moves the element
+into it, and `get` consumes the container. Mutating, collection-returning, cursor-returning,
+callback-taking, transforming, and empty-construction shapes are rejected with `ZR2047`, and
+mixing elements from different origins in one construction is rejected. A generic method opts in
+the same way, so `fn take<T admits once>(value: T)` accepts an affine argument, and its body checks
+`T` under the relative qualifier assumption. A qualified container cannot be stored in a field or
+property, named in an effect, or reified, because none of those positions can preserve the flow
+promise. Transformations, equality, mutation, variance, joins, and standard-library adoption belong
+to later slices.
 
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the

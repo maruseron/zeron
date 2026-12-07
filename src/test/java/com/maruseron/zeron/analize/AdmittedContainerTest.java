@@ -20,8 +20,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/// ZEP-0202: `admits scoped` / `admits once`, container normalization, introduction and
-/// elimination, and the read-only single-slot member boundary.
+/// ZEP-0202 and ZEP-0223: `admits scoped` / `admits once`, container normalization, introduction
+/// and elimination, the read-only single-slot member boundary, and the multi-element `FrozenList`
+/// read surface.
 public final class AdmittedContainerTest {
     private static final String BOX = """
             class File {
@@ -34,6 +35,41 @@ public final class AdmittedContainerTest {
 
                 public get(): T = this.value;
                 public borrow fn isEmpty(): Boolean = false;
+            }
+            """;
+
+    /// ZEP-0223: a read-only multi-element fixture. The canonical constructor is private so the only
+    /// public introduction form is `of`, which requires at least one element.
+    private static final String FROZEN_LIST = """
+            class File {
+                public constructor new;
+            }
+            class FrozenList<T admits scoped> {
+                head: T;
+                tail: Array<T>;
+
+                private constructor new;
+
+                public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+
+                public borrow fn size(): Int = this.tail.length + 1;
+                public borrow fn isEmpty(): Boolean = false;
+
+                public borrow fn at(index: Int): T {
+                    if (index == 0) {
+                        return this.head;
+                    }
+                    return this.tail[index - 1];
+                }
+
+                public borrow fn first(): T = this.head;
+
+                public borrow fn last(): T {
+                    if (this.tail.length == 0) {
+                        return this.head;
+                    }
+                    return this.tail[this.tail.length - 1];
+                }
             }
             """;
 
@@ -140,6 +176,147 @@ public final class AdmittedContainerTest {
     }
 
     @Test
+    public void readsElementsFromAMultiElementContainer() {
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn use(values: FrozenList<Int>): Int {
+                    if (values.isEmpty()) return 0;
+                    return values.at(0) + values.first() + values.last() + values.size();
+                }
+                """);
+    }
+
+    @Test
+    public void preservesTheContainerOriginThroughEveryElementView() {
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn keep(file: scoped File): Unit = ();
+                fn use(file: scoped File): Unit {
+                    let list = FrozenList.of(file, file);
+                    keep(list.at(0));
+                    keep(list.first());
+                    keep(list.last());
+                    if (not list.isEmpty()) {
+                        let count = list.size();
+                    }
+                }
+                """);
+    }
+
+    @Test
+    public void rejectsEscapingEveryScopedElementView() {
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn leak(list: FrozenList<scoped File>): File = list.at(0);
+                """, "escapes through the return type");
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn leak(list: FrozenList<scoped File>): File = list.first();
+                """, "escapes through the return type");
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn leak(list: FrozenList<scoped File>): File = list.last();
+                """, "escapes through the return type");
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn count(list: FrozenList<scoped File>): Int = list.size();
+                fn empty(list: FrozenList<scoped File>): Boolean = list.isEmpty();
+                """);
+    }
+
+    @Test
+    public void rejectsMixedOriginMultiElementConstruction() {
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn join(first: scoped File, second: scoped File): Unit {
+                    let list = FrozenList.of(first, second);
+                }
+                """, "single origin");
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn pick(flag: Boolean, first: scoped File, second: scoped File): Unit {
+                    let list = if (flag) then FrozenList.of(first) else FrozenList.of(second);
+                }
+                """, "single origin");
+    }
+
+    @Test
+    public void rejectsEscapingAScopedMultiElementContainer() {
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn leak(file: scoped File): FrozenList<scoped File> = FrozenList.of(file);
+                """, "escapes through the return type");
+    }
+
+    @Test
+    public void requiresNonEmptyMultiElementConstruction() {
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn empty(): Unit {
+                    let list = FrozenList.of();
+                }
+                """, "Expected at least 1");
+        assertResolutionErrorContaining("""
+                class EmptyList<T admits scoped> {
+                    items: Array<T>;
+                    public constructor new;
+                    public borrow fn size(): Int = 0;
+                }
+                fn make(): EmptyList<Int> = EmptyList.new([]);
+                """, "empty constructor");
+    }
+
+    @Test
+    public void rejectsMultiElementAffinity() {
+        assertResolutionErrorContaining("""
+                class FrozenOnce<T admits scoped + once> {
+                    head: T;
+                    tail: Array<T>;
+                    public constructor new;
+                    public get(): T = this.head;
+                    public first(): T = this.head;
+                }
+                """, "more than one slot");
+        assertResolutionErrorContaining("""
+                class FrozenOnce<T admits once> {
+                    items: Array<T>;
+                    public constructor new;
+                    public at(index: Int): T = this.items[index];
+                }
+                """, "slot that is not one immutable");
+    }
+
+    @Test
+    public void rejectsTransformingOrCursorMembersOnAMultiElementContainer() {
+        assertResolutionErrorContaining("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public map<R>(transform: (T) -> R): FrozenList<R> = null;
+                }
+                """, "callback-taking member");
+        assertResolutionErrorContaining("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public all(): Array<T> = [this.head];
+                }
+                """, "collection-returning member");
+        assertResolutionErrorContaining("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public cursor(): Iterator<T> = null;
+                }
+                """, "collection-returning member");
+        assertResolutionErrorContaining("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public replaced(next: T): T = next;
+                }
+                """, "takes the element");
+        assertResolutionErrorContaining("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public mut clear(): Unit { }
+                }
+                """, "mutating member");
+
+    }
+
+    @Test
     public void rejectsUnadmittedQualifiedArguments() {
         assertResolutionErrorContaining("""
                 class File {
@@ -190,7 +367,7 @@ public final class AdmittedContainerTest {
                 }
                 """, "callback-taking member");
         assertResolutionErrorContaining("""
-                class Box<T admits scoped> {
+                class Box<T admits scoped + once> {
                     first: T;
                     second: T;
                     public constructor new;
@@ -343,12 +520,67 @@ public final class AdmittedContainerTest {
     }
 
     @Test
+    public void libraryIndexRoundTripsAMultiElementContainer() throws IOException {
+        final var unit = parseWithDiagnostics("""
+                package multi;
+                public class File {
+                    public constructor new;
+                }
+                public class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn isEmpty(): Boolean = false;
+                    public borrow fn at(index: Int): T = this.head;
+                    public borrow fn first(): T = this.head;
+                    public borrow fn last(): T = this.head;
+                }
+                public fn take(list: FrozenList<scoped File>): Unit = ();
+                """).compilationUnit();
+        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
+                _ -> "multi", function -> function.typeDescriptor(), value -> value.type(),
+                _ -> "multi", "multi", true);
+        final var path = Path.of("target", "multi-index-" + UUID.randomUUID() + ".bin");
+        try {
+            index.writeTo(path);
+            final var loaded = ZeronLibraryIndex.readFrom(path);
+            final var list = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("multi.FrozenList"))
+                    .findFirst().orElseThrow();
+            assertTrue(list.typeParameters().getFirst().admitsScopedArguments());
+            assertFalse(list.typeParameters().getFirst().admitsOnceArguments());
+            assertTrue(list.methods().stream().anyMatch(method -> method.name().equals("at")));
+            assertTrue(list.methods().stream().anyMatch(method -> method.name().equals("first")));
+            assertTrue(list.methods().stream().anyMatch(method -> method.name().equals("last")));
+            final var take = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
+                    .map(ZeronLibraryIndex.FunctionExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().endsWith("take"))
+                    .findFirst().orElseThrow();
+            final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
+            assertTrue(parameter.isScoped());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
     public void qualifiersDoNotChangeTheRuntimeDescriptor() {
         final var plain = TypeDescriptor.genericOf(TypeDescriptor.ofName("Box"),
                 List.of(TypeDescriptor.ofString()));
         final var qualified = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("Box"),
                 List.of(TypeDescriptor.ofString()), true, true);
         assertEquals(TypeDescriptor.toJavaClassDesc(plain), TypeDescriptor.toJavaClassDesc(qualified));
+        final var plainList = TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"),
+                List.of(TypeDescriptor.ofString()));
+        final var qualifiedList = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("FrozenList"),
+                List.of(TypeDescriptor.ofString()), true, false);
+        assertEquals(TypeDescriptor.toJavaClassDesc(plainList),
+                TypeDescriptor.toJavaClassDesc(qualifiedList));
     }
 
     private static void assertNoResolutionErrors(final String source) {

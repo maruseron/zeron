@@ -2238,6 +2238,12 @@ final class MemberInteropResolver {
                 if (expectedArgument instanceof TypeParameterDescriptor parameter
                         && parameter.isStoredExistential()) continue;
                 if (expectedArgument instanceof InferDescriptor) continue;
+                // The expected type only supplies parameters the arguments left unknown. Once an
+                // argument has inferred a parameter, that inferred type is authoritative: unifying
+                // it against a rigid expected argument, such as the type parameter of the enclosing
+                // call whose argument this expression is, would reject a match the enclosing call
+                // still has to decide.
+                if (substitutions.containsKey(patternGeneric.typeParameters().get(index))) continue;
                 TypeUnifier.unify(patternGeneric.typeParameters().get(index), expectedArgument,
                         substitutions, where, projector);
             }

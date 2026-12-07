@@ -412,7 +412,8 @@ final class BytecodeEmitter {
                                                    final boolean retainResult) {
         final var call = assignment.resolvedCall();
         if (call.witnessMethodName() == null) {
-            throw new IllegalStateException("A resolved indexed assignment must dispatch through a witness helper.");
+            emitNominalIndexedWrite(context, composer, assignment, call, retainResult);
+            return;
         }
         final var storedType = assignment.value.getType();
         final var storedKind = TypeDescriptor.toJavaClassDesc(storedType).descriptorString();
@@ -446,6 +447,51 @@ final class BytecodeEmitter {
         composer.invokestatic(ClassDesc.of(owner), call.witnessMethodName(),
                 withHiddenParameters(toJavaMethodDescriptor(helperType),
                         call.evidenceArguments().size(), call.reifiedArguments().size()));
+        context.lastEmittedType = TypeDescriptor.ofUnit();
+        if (retainResult) {
+            emitPop(context, composer, context.lastEmittedType);
+            NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
+            context.lastEmittedType = storedType;
+        }
+    }
+
+    /// Emits `receiver[key] = value` through a class that implements `MutableIndex` nominally, so
+    /// `set` is an ordinary member method rather than a witness helper.
+    private static void emitNominalIndexedWrite(final CompilationContext context,
+                                                final CodeBuilder composer,
+                                                final Expr.IndexAssignment assignment,
+                                                final Expr.MemberCall call,
+                                                final boolean retainResult) {
+        final var method = call.resolvedSourceMethod();
+        if (method == null) {
+            throw new IllegalStateException("A resolved nominal indexed assignment must name its method.");
+        }
+        final var ownerName = call.resolvedOwnerName() != null
+                ? call.resolvedOwnerName() : nominalName(context, call.receiver.getType());
+        final var erased = (FunctionDescriptor) TypeSubstitution.erase(method.typeDescriptor());
+        final var storedType = assignment.value.getType();
+        final var storedKind = TypeDescriptor.toJavaClassDesc(storedType).descriptorString();
+        var storedSlot = -1;
+        // The receiver, key, and value are evaluated once, in source order.
+        emitExpr(context, composer, call.receiver);
+        if (call.receiverRequiresCast()) composer.checkcast(ClassDesc.of(ownerName));
+        emitExpr(context, composer, assignment.index);
+        emitConversion(context, composer, context.lastEmittedType, erased.parameters().get(0));
+        emitExpr(context, composer, assignment.value);
+        if (retainResult) {
+            final var temporary = new Token(TokenType.IDENTIFIER,
+                    "$indexedStore$" + assignment.operator.span().start().line()
+                            + "$" + assignment.operator.span().start().column(), null,
+                    assignment.operator.span());
+            storedSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, temporary, storedType,
+                    BindingMutability.IMMUTABLE);
+            context.symbols.define(temporary);
+            composer.storeLocal(TypeKind.fromDescriptor(storedKind), storedSlot + context.localSlotOffset);
+            NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
+        }
+        emitConversion(context, composer, context.lastEmittedType, erased.parameters().get(1));
+        composer.invokevirtual(ClassDesc.of(ownerName), call.name.lexeme(),
+                toJavaMethodDescriptor(erased));
         context.lastEmittedType = TypeDescriptor.ofUnit();
         if (retainResult) {
             emitPop(context, composer, context.lastEmittedType);

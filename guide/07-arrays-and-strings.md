@@ -148,21 +148,35 @@ is required. Other types can support the same syntax by providing the indexing c
 ```zeron
 import zeron.lang.Index;
 import zeron.lang.MutableIndex;
+import zeron.lang.indexingFailure;
 
 witness Index<Int, Int> for Grid {
-    fn fetch(key: Int): Int { /* ... */ }
+    fn fetch(key: Int): Int {
+        if (key >= 0 and key < this.cells.length) return this.cells[key];
+        return indexingFailure<Int>("No cell at index " + key.toString() + ".");
+    }
 }
 
 witness MutableIndex<Int, Int> for Grid {
-    fn set(key: Int, value: Int): Unit { /* ... */ }
+    fn set(this: &Grid, key: Int, value: Int): Unit {
+        if (key >= 0 and key < this.cells.length) this.cells[key] = value;
+    }
 }
 ```
 
 `Index<K, V>` provides `receiver[key]` through `fetch`, the checked form: a missing key raises the
 standard indexing failure instead of returning an absence value. The optional forms keep their own
-names, such as `get` and `at`, which return `Option`. `MutableIndex<K, V>` adds `set` and enables
-`receiver[key] = value` through a mutable receiver. Indexed assignment evaluates the receiver, key,
-and value once and yields the assigned value, matching arrays.
+names, such as `get` and `at`, which return `Option`. `indexingFailure` is the standard failure
+helper; its result type lets `fetch` fail in an expression that must produce a value.
+
+`MutableIndex<K, V>` adds a mutating `set` and enables `receiver[key] = value`. Indexed assignment
+requires a mutable receiver, evaluates the receiver, key, and value once, and yields the assigned
+value, matching arrays. Because `set` is mutating, a witness implements it with an explicit
+reference receiver (`this: &Grid`).
 
 Read-only types provide only `Index`. Arrays do not provide these witnesses, so generic code that
 needs array indexing continues to use a concrete array type.
+
+The bundled collections provide the capability themselves: `ArrayList<T>` and the map classes take
+`[]` reads and `[]=` writes. See
+[Collections and iteration](./15-collections-and-iteration.md#indexed-access).

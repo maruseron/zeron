@@ -238,11 +238,11 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
 | [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Draft | Unscheduled | - |
 | [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
-| [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Accepted | Unscheduled | - |
-| [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Accepted | Unscheduled | - |
-| [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Accepted | Unscheduled | - |
-| [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Accepted | Unscheduled | - |
-| [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Accepted | Unscheduled | - |
+| [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Implemented | Unscheduled | - |
+| [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Implemented | Unscheduled | - |
+| [ZEP-0218](./ZEP-0218.md) | Numeric Literal Suffix Provider Model | Implemented | Unscheduled | - |
+| [ZEP-0219](./ZEP-0219.md) | Operator Capability Granularity | Implemented | Unscheduled | - |
+| [ZEP-0220](./ZEP-0220.md) | Indexing Capabilities | Implemented | Unscheduled | - |
 | [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Accepted | Unscheduled | - |
 | [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Accepted | Unscheduled | - |
 | [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Accepted | Unscheduled | - |
@@ -250,7 +250,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Draft | Unscheduled | - |
 | [ZEP-0226](./ZEP-0226.md) | Origin and Affinity Relationships | Draft | Unscheduled | - |
 | [ZEP-0227](./ZEP-0227.md) | Standard-Library Container Adoption | Draft | Unscheduled | - |
-| [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Accepted | Unscheduled | - |
+| [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Unscheduled | - |
 
 ## Release history
 

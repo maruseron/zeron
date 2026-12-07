@@ -295,6 +295,32 @@ contribute a requirement, and mixed operand types are not promoted by this infer
 operator's operands are already concrete, ordinary checking applies and no hidden requirement is
 added.
 
+### Callable parameters
+
+Invoking a parameter gives it a function type built from the invocation: the arguments become its
+parameters and its result is a fresh binder.
+
+```zeron
+fn double(value: Int): Int = value * 2;
+
+let apply = (value, f) -> f(value);      // <T, R> (T, (T) -> R) -> R
+let total = apply(21, double);           // Int, using (Int) -> Int
+let incremented = apply(20, (x: Int) -> x + 1);
+```
+
+Only the invocation's argument types and result become binders; the invoked parameter's own binder
+disappears, so every binder has something to solve it at the call site. Later operators and callees
+constrain the result, and a second invocation at another arity is diagnosed instead of guessed:
+
+```zeron
+let combined = (f, value) -> f(value) * 2;  // <T, R: Multiplicative<R>> (T, (T) -> R) -> R
+```
+
+The inferred scheme instantiates like any other generic function value: from the arguments at each
+call, from an expected function type, or from explicit type arguments (`apply::<Int, Int>(...)`).
+A parameter that is never invoked keeps an ordinary unconstrained binder, which caller inference
+must supply.
+
 ## Polymorphic function values
 
 A function type can quantify its own type parameters. A leading binder list makes it **rank-2**:

@@ -951,10 +951,8 @@ public final class Parser {
                     } finally {
                         activeTypeParameters = enclosingMethodTypeParameters;
                     }
-                    if (parsed.receiverParameter() && !higherKinded) {
-                        error(methodName, DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
-                                "Only HKT witness methods may declare a receiver parameter.");
-                    }
+                    // A declared receiver names the reference the operation mutates, so it is also
+                    // allowed for a mutating operation on a first-order contract.
                     final var sourceMethod = new Stmt.Function(methodName, parsed.parameters(),
                             parsed.typeDescriptor(), parsed.body(), false, parsed.defaultValues(),
                             parsed.parameters().size() - (parsed.variadic() ? 1 : 0)
@@ -962,12 +960,13 @@ public final class Parser {
                     final var helperName = new Token(IDENTIFIER,
                             SyntheticNames.witnessMethod(name, methodName.lexeme()), null, methodName.span());
                     final var helperParameters = new ArrayList<Token>();
-                    if (!higherKinded && !isStatic) {
+                    final var implicitReceiver = !higherKinded && !isStatic && !parsed.receiverParameter();
+                    if (implicitReceiver) {
                         helperParameters.add(new Token(THIS, "this", null, methodName.span()));
                     }
                     helperParameters.addAll(parsed.parameters());
                     final var helperTypes = new ArrayList<TypeDescriptor>();
-                    if (!higherKinded && !isStatic) helperTypes.add(targetType);
+                    if (implicitReceiver) helperTypes.add(targetType);
                     helperTypes.addAll(parsed.typeDescriptor().parameters());
                     final var helperTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters.values());
                     helperTypeParameters.addAll(methodTypeParameters.values());
@@ -978,7 +977,7 @@ public final class Parser {
                             parsed.typeDescriptor().raisedEffects());
                     final var implementation = new Stmt.Function(helperName, helperParameters, helperType,
                             parsed.body(), false, parsed.defaultValues(),
-                            (higherKinded || isStatic ? 0 : 1) + parsed.parameters().size()
+                            (implicitReceiver ? 1 : 0) + parsed.parameters().size()
                                     - (parsed.variadic() ? 1 : 0)
                                     - parsed.defaultValues().size(), parsed.variadic());
                     methods.add(new Stmt.WitnessMethod(methodName, sourceMethod, implementation, isStatic));

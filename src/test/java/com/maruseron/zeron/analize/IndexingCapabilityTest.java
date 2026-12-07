@@ -30,13 +30,12 @@ public final class IndexingCapabilityTest {
             witness Index<Int, Int> for Box {
                 fn fetch(key: Int): Int {
                     if (key < this.slots.length) return this.slots[key];
-                    if (indexingFailure(key.toString())) return 0;
-                    return 0;
+                    return indexingFailure<Int>(key.toString());
                 }
             }
 
             witness MutableIndex<Int, Int> for Box {
-                fn set(key: Int, value: Int): Unit {
+                fn set(this: &Box, key: Int, value: Int): Unit {
                     if (key < this.slots.length) this.slots[key] = value;
                 }
             }
@@ -109,7 +108,7 @@ public final class IndexingCapabilityTest {
         final var error = assertThrows(ResolutionError.class, () -> resolve(
                 BOX.replace("""
                         witness MutableIndex<Int, Int> for Box {
-                            fn set(key: Int, value: Int): Unit {
+                            fn set(this: &Box, key: Int, value: Int): Unit {
                                 if (key < this.slots.length) this.slots[key] = value;
                             }
                         }

@@ -20,15 +20,16 @@ lowering machinery.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | In progress | — |
+| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | Ready | — |
 
 ## Sequencing
 
 The capability stage follows [ZEP-0219](../../zeps/ZEP-0219.md): inferred operator bounds should use
 the same capability contracts as direct operator resolution. Literal operands keep aggregate evidence
-until literal construction gains its own capability in the numeric-surface workstream. The capability
-stage is implemented; the callable stage collects a function shape for an invoked parameter, but the
-use site cannot instantiate the resulting scheme yet, so the part stays in progress.
+until literal construction gains its own capability in the numeric-surface workstream. Both stages
+are implemented: an invoked parameter is generalized from the invocation's arguments and result, and
+the scheme instantiates at the use site from argument types, an expected function type, or explicit
+type arguments.
 
 The callable-parameter stage is independent of the operator work. It extends the constraint collector
 with a small unification graph and does not change the runtime function-shape model.
@@ -50,5 +51,5 @@ workstream when each has a concrete use case and an evidence-coverage review.
 
 ## Current focus
 
-Review and implement [ZEP-0228](../../zeps/ZEP-0228.md). The capability stage follows the operator
-capabilities work; the callable-parameter stage is independent.
+[ZEP-0228](../../zeps/ZEP-0228.md) part 1 is implemented and Ready for a release plan. Follow-up
+constraint sources listed under Boundaries need a concrete use case before they join the workstream.

@@ -178,6 +178,28 @@ function that adds elements takes `Sink<T>`, one that edits by position takes
 takes `Removable<T>`. `Sized`, `RandomAccess`, `Reversible`, `Sortable`, and `Clearable` describe
 the remaining optional capabilities.
 
+### Indexed access
+
+`ArrayList<T>` and the bundled map classes implement the indexing capabilities, so `[]` and `[]=`
+work on a concrete receiver:
+
+```zeron
+let mut names = ArrayList.of("Ada", "Grace");
+let second = names[1];
+names[1] = "Hopper";
+
+let mut ages = HashMap.of(Pair.new("Ada", 36));
+ages["Alan"] = 41;
+let age = ages["Ada"];
+```
+
+`[]` is the checked form of `at`/`get`: a missing index or key raises the standard
+`IndexOutOfBoundsException` instead of returning `Option`. Use `at` or `get` when the absence is
+expected. `[]=` mutates the collection, so it needs a mutable receiver, and it evaluates the
+receiver, key, and value once. `ArrayList` bounds-checks against its element count, not its spare
+capacity. The contracts `List<T>`, `Map<K, V>`, and `RandomAccess<T>` do not require indexing, so a
+function that indexes through `[]` takes a concrete collection type or its own bound.
+
 The standard library also ships baseline alternative implementations, which show that the contracts
 do not prescribe storage:
 

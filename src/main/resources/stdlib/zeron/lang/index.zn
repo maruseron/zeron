@@ -21,14 +21,21 @@ public contract MutableIndex<K admits mutable, V admits nullable + mutable>
         requires Index<K, V> {
     /// Associates `value` with `key`, replacing an existing mapping.
     ///
-    /// The operation is declared without `mut` because a witness cannot implement a mutating
-    /// operation with an implicit receiver; the receiver's own storage provides the mutation, and
+    /// The operation is mutating, so a witness implements it with an explicit reference receiver and
     /// indexed assignment requires a mutable receiver before it looks for this capability.
-    set(key: K, value: V): Unit;
+    mut set(key: K, value: V): Unit;
 }
 
 /// Raises the standard indexing failure used by `Index.fetch` implementations.
 ///
-/// The helper always fails; the `Boolean` result exists so a witness can call it in statement
-/// position before continuing to the value it returns.
-public external fn indexingFailure(key: String): Boolean;
+/// The result type lets `fetch` fail in an expression that must produce a value: the call never
+/// returns, and the zero-length array read that follows exists only to give the expression its type.
+/// Prefer `receiver.get(key)` or `receiver.at(key)` where the caller can handle the absence.
+public fn indexingFailure<V admits nullable + mutable>(key: String): V {
+    if (raiseIndexingFailure("No value for key '" + key + "'.")) { }
+    let empty: Array<V> = [];
+    return empty[0];
+}
+
+/// Raises the standard indexing failure for `message`; the `Boolean` result never returns.
+external fn raiseIndexingFailure(message: String): Boolean;

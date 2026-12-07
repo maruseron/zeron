@@ -85,7 +85,9 @@ final class LambdaConstraintCollector {
             }
             unifyNodes(existing.returnType(), shape.returnType());
         }
-        generalized.add(calleeRoot);
+        // The parameter's own binder is replaced by the shape in the scheme's parameter list, so
+        // generalizing it would leave a binder no argument can supply. Only the shape's nodes are
+        // generalizable: the argument nodes it mentions and its fresh result node.
         markReferencedNodes(shape);
     }
 
@@ -127,7 +129,6 @@ final class LambdaConstraintCollector {
         final var rootIndices = new LinkedHashSet<Integer>();
         for (final var index : collector.generalized) rootIndices.add(collector.root(index));
         for (final var index : collector.concreteTypes.keySet()) rootIndices.add(collector.root(index));
-        for (final var index : collector.callableShapes.keySet()) rootIndices.add(collector.root(index));
         final var initialRootCount = rootIndices.size();
 
         final var provisionalToCanonical = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();

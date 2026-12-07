@@ -2,8 +2,11 @@ package zeron.collections;
 
 import zeron.lang.Eq;
 import zeron.lang.Hashable;
+import zeron.lang.Index;
+import zeron.lang.MutableIndex;
 import zeron.lang.Option;
 import zeron.lang.Pair;
+import zeron.lang.indexingFailure;
 
 fn hashKey<T: Hashable<T>>(key: T): Long = key.hash();
 
@@ -16,6 +19,8 @@ fn equalKeys<T: Eq<T>>(left: T, right: T): Boolean = left == right;
 /// order is not specified.
 public class HashMap<K: Hashable<K>, V admits mutable>
     is Map<K, V>,
+       Index<K, V>,
+       MutableIndex<K, V>,
        Sized<Pair<K, V>>,
        KeyedSink<K, V>,
        Clearable {
@@ -63,6 +68,22 @@ public class HashMap<K: Hashable<K>, V admits mutable>
 
     /// Returns the value stored for `key`, or `None` when the key is absent.
     public get(key: K): Option<V> = table.get(key);
+
+    /// Returns the value stored for `key`, raising the standard indexing failure when absent.
+    ///
+    /// This is the checked form of `get`, and it is what `map[key]` calls.
+    public fetch(key: K): V =
+        match (this.table.get(key)) {
+            case Some(value) -> value;
+            case None() -> indexingFailure<V>("No mapping for the requested key.");
+        };
+
+    /// Stores `value` for `key`, replacing an existing mapping.
+    ///
+    /// This is what `map[key] = value` calls. Use `put` to observe the replaced value.
+    public mut set(key: K, value: V): Unit {
+        this.table.put(key, value);
+    }
 
     /// Stores `value` for `key`, returning the value it replaced or `None` for a new key.
     public mut put(key: K, value: V): Option<V> = table.put(key, value);

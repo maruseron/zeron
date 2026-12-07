@@ -2,7 +2,10 @@ package zeron.collections;
 
 import zeron.internal.unwrapSome;
 import zeron.lang.Comparable;
+import zeron.lang.Index;
+import zeron.lang.MutableIndex;
 import zeron.lang.Option;
+import zeron.lang.indexingFailure;
 import zeron.lang.Ordering;
 import zeron.lang.Pair;
 
@@ -45,6 +48,8 @@ class SortedKeyIterator<K: Comparable<K>, V admits mutable> is Iterator<K> {
 /// iterating is a programming error.
 public class SortedMap<K: Comparable<K>, V admits mutable>
     is Map<K, V>,
+       Index<K, V>,
+       MutableIndex<K, V>,
        Sized<Pair<K, V>>,
        Sequenced<Pair<K, V>>,
        Clearable {
@@ -101,6 +106,22 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
     public containsKey(key: K): Boolean = this.indexOf(key) >= 0;
 
     /// Returns the value stored for `key`, or `None` when the key is absent.
+    /// Returns the value stored for `key`, raising the standard indexing failure when absent.
+    ///
+    /// This is the checked form of `get`, and it is what `map[key]` calls.
+    public fetch(key: K): V =
+        match (this.get(key)) {
+            case Some(value) -> value;
+            case None() -> indexingFailure<V>("No mapping for the requested key.");
+        };
+
+    /// Stores `value` for `key`, replacing an existing mapping.
+    ///
+    /// This is what `map[key] = value` calls. Use `put` to observe the replaced value.
+    public mut set(key: K, value: V): Unit {
+        this.put(key, value);
+    }
+
     public get(key: K): Option<V> {
         let index = this.indexOf(key);
         if (index < 0) return Option<V>.None();

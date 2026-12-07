@@ -1513,6 +1513,12 @@ final class TypeClassEvidence {
             }
             return null;
         }
+        // A class that names the capability in its `is` clause implements it nominally, so its
+        // contract closure supplies the applied contract. This is how the bundled collections adopt
+        // indexing without a generic witness, which a first-order contract cannot express.
+        final var nominalContract = nominalIndexingContract(
+                context, contractName, nominalName(actual), typeArguments(actual), keyType);
+        if (nominalContract != null) return nominalContract;
         final var matches = new ArrayList<TypeDescriptor>();
         for (final var entry : context.typeClassWitnesses) {
             final var declaration = entry.declaration();
@@ -1537,6 +1543,34 @@ final class TypeClassEvidence {
                             + matches.stream().map(TypeFormatter::format).toList() + "."));
         }
         return matches.size() == 1 ? matches.getFirst() : null;
+    }
+
+    /// Finds the applied contract when `typeName` implements it nominally and the applied key type
+    /// accepts `keyType`. Returns `null` when the class does not name the contract or no class is
+    /// declared under that name.
+    private static TypeDescriptor nominalIndexingContract(
+            final ResolutionContext context,
+            final String contractName,
+            final String typeName,
+            final List<TypeDescriptor> typeArguments,
+            final TypeDescriptor keyType) {
+        final var declaration = context.classes.get(typeName);
+        if (declaration == null) return null;
+        final var classSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+        for (int index = 0; index < declaration.typeParameters().size()
+                && index < typeArguments.size(); index++) {
+            classSubstitutions.put(declaration.typeParameters().get(index), typeArguments.get(index));
+        }
+        for (final var applied : ContractComposition.forClass(context, declaration)) {
+            if (!applied.use().name().lexeme().equals(contractName)) continue;
+            final var arguments = applied.use().typeArguments().stream()
+                    .map(argument -> TypeSubstitution.substitute(argument, classSubstitutions))
+                    .toList();
+            if (arguments.size() != 2) continue;
+            if (!acceptsKey(context, arguments.getFirst(), keyType)) continue;
+            return TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName), arguments);
+        }
+        return null;
     }
 
     private static boolean acceptsKey(final ResolutionContext context, final TypeDescriptor declared,

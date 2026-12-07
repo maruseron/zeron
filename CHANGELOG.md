@@ -37,9 +37,14 @@
 - `[]` and `[]=` work for user-defined types through `zeron.lang.Index<K, V>` and
   `MutableIndex<K, V>`. Intrinsic arrays keep their intrinsic path and bounds behavior; other types
   resolve through a partially applied witness search, and a missing key raises the standard indexing
-  failure.
+  failure. `MutableIndex.set` is mutating, so indexed assignment requires a mutable receiver, and a
+  witness implements it with an explicit reference receiver. `ArrayList<T>`, `HashMap<K, V>`,
+  `SortedMap<K, V>`, and `IdentityHashMap<K, V>` implement the capabilities directly, and
+  `zeron.lang.indexingFailure<V>` raises the shared failure from a `fetch` that must produce a value.
 - Let-bound lambda inference now derives per-operator capability bounds, keeps the aggregate bound
-  when an operand is a numeric literal, and follows `String + T` through `Display`.
+  when an operand is a numeric literal, follows `String + T` through `Display`, and infers the shape
+  of an invoked parameter from the call. The resulting scheme instantiates at use sites from argument
+  types, an expected function type, or explicit type arguments.
 - Added the ZEP-0183 match-dispatch policy as `[build].match-dispatch = "auto" | "chain" |
   "type-switch"`. `type-switch` forces the bootstrapped `SwitchBootstraps.typeSwitch` lowering for
   eligible reference-root matches, preserving arm order, duplicate labels, OR alternatives, guards,

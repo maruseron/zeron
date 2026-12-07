@@ -90,6 +90,58 @@ public final class LambdaConstraintExpansionTest {
                 """);
     }
 
+    @Test
+    public void callableParameterShapesInstantiateAtUseSites() throws Exception {
+        final var main = compileAndLoad(HEADER + """
+                fn double(x: Int): Int = x * 2;
+
+                fn applyTwice(): Int {
+                    let apply = (a, f) -> f(a);
+                    return apply(21, double) * 2;
+                }
+
+                fn applyToLambda(): Int {
+                    let apply = (a, f) -> f(a);
+                    return apply(20, (x: Int) -> x + 1);
+                }
+                """, "app.Callable");
+        assertEquals(84, main.getMethod("applyTwice").invoke(null));
+        assertEquals(21, main.getMethod("applyToLambda").invoke(null));
+    }
+
+    @Test
+    public void callableParameterShapesAcceptAnExpectedType() {
+        resolve(HEADER + """
+                fn double(x: Int): Int = x * 2;
+
+                fn asValue(): Int {
+                    let apply = (a, f) -> f(a);
+                    let concrete: (Int, (Int) -> Int) -> Int = apply;
+                    return concrete(21, double);
+                }
+
+                fn explicit(): Int {
+                    let apply = (a, f) -> f(a);
+                    return apply::<Int, Int>(21, double);
+                }
+                """);
+    }
+
+    @Test
+    public void oneCallableParameterKeepsItsOwnBinder() throws Exception {
+        // Only the invocation's argument and result nodes are generalized, so a single-parameter
+        // shape instantiates from its argument's function type.
+        final var main = compileAndLoad(HEADER + """
+                fn increment(x: Int): Int = x + 1;
+
+                fn invoke(): Int {
+                    let call = f -> f(41);
+                    return call(increment);
+                }
+                """, "app.Invoke");
+        assertEquals(42, main.getMethod("invoke").invoke(null));
+    }
+
 
     private static Class<?> compileAndLoad(final String source, final String className) throws Exception {
         final var unit = unit(source);

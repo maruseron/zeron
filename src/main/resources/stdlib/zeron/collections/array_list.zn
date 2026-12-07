@@ -2,6 +2,9 @@ package zeron.collections;
 
 import zeron.control.Foldable;
 import zeron.internal.unwrapSome;
+import zeron.lang.Index;
+import zeron.lang.MutableIndex;
+import zeron.lang.indexingFailure;
 
 // These private self-calls are compiler intrinsics lowered to direct array operations.
 fn allocateArray<T admits nullable + mutable>(size: Int): &Array<T> = allocateArray<T>(size);
@@ -36,6 +39,8 @@ public class ArrayList<T admits mutable>
        RandomAccess<T>,
        Sequenced<T>,
        PositionalEditor<T>,
+       Index<Int, T>,
+       MutableIndex<Int, T>,
        Clearable,
        Reversible<ArrayList<_>>,
        InPlaceReversible<ArrayList<_>>,
@@ -93,6 +98,25 @@ public class ArrayList<T admits mutable>
     /// Returns the element at `index`, or `None` when the index is out of range.
     public at(index: Int): Option<T> =
         if (checkIndex(index)) then Option.Some(values[index]) else Option.None<T>();
+
+    /// Returns the element at `index`, raising the standard indexing failure when out of range.
+    ///
+    /// This is the checked form of `at`, and it is what `list[index]` calls.
+    public fetch(index: Int): T {
+        if (checkIndex(index)) return this.values[index];
+        return indexingFailure<T>("No element at index " + index.toString() + ".");
+    }
+
+    /// Replaces the element at `index`, raising the standard indexing failure when out of range.
+    ///
+    /// This is what `list[index] = value` calls. Use `replaceAt` to handle an out-of-range index.
+    public mut set(index: Int, value: T): Unit {
+        if (checkIndex(index)) {
+            this.values[index] = value;
+            return;
+        }
+        indexingFailure<Unit>("No element at index " + index.toString() + ".");
+    }
 
     /// Returns the first element, or `None` when the list is empty.
     public first(): Option<T> = at(0);

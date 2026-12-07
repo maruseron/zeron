@@ -135,7 +135,7 @@ public final class FunctionBindingRegistry {
                 "characterCodingExceptionAsIOException",
                 TypeDescriptor.ofName("java.io.IOException"),
                 TypeDescriptor.ofName("java.nio.charset.CharacterCodingException"));
-        final var indexingFailure = TypeDescriptor.functionOf("indexingFailure",
+        final var indexingFailure = TypeDescriptor.functionOf("raiseIndexingFailure",
                 TypeDescriptor.ofBoolean(), TypeDescriptor.ofString());
         final var checkedNumericConversion = TypeDescriptor.functionOf("floatToInt",
                 TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.lang.Option"), TypeDescriptor.ofInt()),
@@ -303,7 +303,7 @@ public final class FunctionBindingRegistry {
                 Map.entry("zeron.io.characterCodingExceptionAsIOException",
                         new Binding(codingExceptionConversion, new IntrinsicBinding(
                                 IntrinsicId.CHARACTER_CODING_EXCEPTION_TO_IO_EXCEPTION))),
-                Map.entry("zeron.lang.indexingFailure",
+                Map.entry("zeron.lang.raiseIndexingFailure",
                         new Binding(indexingFailure, new StaticMethod(
                                 ClassDesc.of("com.maruseron.zeron.runtime.IndexingSupport"),
                                 "fail", MethodTypeDesc.of(ConstantDescs.CD_boolean,

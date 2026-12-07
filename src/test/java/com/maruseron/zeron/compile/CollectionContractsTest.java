@@ -66,6 +66,59 @@ public final class CollectionContractsTest {
         }
     }
 
+    @Test
+    public void namedConstructorInfersClassArgumentsFromPairArguments() throws Exception {
+        final var output = Files.createTempDirectory("zeron-collection-pairs-");
+        try {
+            final var source = """
+                    package app;
+
+                    import zeron.collections.HashMap;
+                    import zeron.lang.Pair;
+
+                    fn lookup(): Int = HashMap.of(Pair.new("a", 7), Pair.new("b", 8))["b"];
+                    fn count(): Int = HashMap.of(Pair.new(1, "one")).size;
+                    """;
+            final var compiler = CompilationService.forCompilationUnits(
+                    List.of(parse(source)), "app.Pairs", "app", List.of(), true, List.of(), output);
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass("app.Pairs");
+                assertEquals(8, generated.getMethod("lookup").invoke(null));
+                assertEquals(1, generated.getMethod("count").invoke(null));
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void namedConstructorRejectsArgumentsTheExpectedTypeRulesOut() throws Exception {
+        final var output = Files.createTempDirectory("zeron-collection-pair-mismatch-");
+        try {
+            final var source = """
+                    package app;
+
+                    import zeron.collections.HashMap;
+                    import zeron.lang.Pair;
+
+                    fn explicit(): Int = HashMap<Int, String>.of(Pair.new("k", 7)).size;
+
+                    fn bound(): Unit {
+                        let map: HashMap<Int, String> = HashMap.of(Pair.new("k", 7));
+                    }
+                    """;
+            final var compiler = CompilationService.forCompilationUnits(
+                    List.of(parse(source)), "app.Mismatch", "app", List.of(), false, List.of(), output);
+            final var errors = compiler.resolveWithDiagnostics().errors();
+            assertEquals(errors.toString(), 2, errors.size());
+        } finally {
+            deleteTree(output);
+        }
+    }
+
     private static CompilationUnit parse(final String source) {
         final var result = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("Main.zn");

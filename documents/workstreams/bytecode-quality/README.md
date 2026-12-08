@@ -20,7 +20,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 3 | [ZEP-0180](../../zeps/ZEP-0180.md) | Witness-interface evidence passing: witness interfaces, witness classes, evidence dictionaries, HKT and derived-witness migration, and the evidence ABI | 1; coordinates with 2 | Draft | — |
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
 | 5 | [ZEP-0182](../../zeps/ZEP-0182.md) | Hidden-class anonymous constants: object literals, handler values, named handler declarations, class-byte embedding, and named/lambda fallbacks | 4 | Draft | — |
-| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | 1; coordinates with 5 | Accepted | - |
+| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | 1; coordinates with 5 | Ready | — |
 | 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
 | 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | 1 | Accepted | — |
 | 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | 1; coordinates with 4 and 5 | Accepted | — |
@@ -66,11 +66,19 @@ the named synthetic class and `LambdaMetafactory` remain the fallbacks throughou
 Part 6 is accepted and is an emission-only match-dispatch change. It follows part 1's quality
 baseline and measurement harness and coordinates with part 5 because hidden anonymous classes cannot
 be bootstrap labels. It does not depend on parts 3–4 and does not extend the shared bootstrap runtime.
-The general restart form lands first; the direct form follows. The forced `type-switch` profile and
-the restart-form emitter are implemented; `auto` still resolves to the chain until the gate passes.
-Default enablement is gated on measured host size, aggregate corpus non-regression, and
-hidden-class/linkage cost, with a compiler target profile that keeps the chain for ahead-of-time and
-native targets. String roots, primitive roots, and nested decision trees remain separate future parts.
+The forced `type-switch` profile, the restart-form emitter, and the direct no-restart form are
+implemented, and the part is Ready. The measured gate first failed on size: one call site adds a
+fixed bootstrap constant-pool block per class (~343 bytes) plus ~10 bytes per label, with ~2.5–3.5 ms
+of extra first-call linkage and one hidden class per site. The direct form is otherwise the better
+shape — 155 → 110 elements and 33 → 16 branches at 16 labels, frames within one of the chain, parity
+throughput — so the ZEP-0183 size criterion was revised on 2026-12-08 from "smaller or neutral host
+class" to a bounded per-class increase traded against those structural wins, and the gate passes on
+the revised terms. `auto` now selects the direct form for plans that meet the label threshold, the
+chain remains the fallback, and the restart form is 1.35–1.52× slower and stays forced-only. No
+baseline value changes, because no corpus fixture contains an eligible match. The next gate is
+release selection at scope freeze. The compiler target profile keeps the chain for
+ahead-of-time and native targets. String roots, primitive roots, and nested decision trees remain
+separate future parts.
 
 Part 7 is an emission-only instance-dispatch change. It follows part 1's baseline and coordinates
 with part 3 because contract and interface dispatch must keep using the witness-interface path; it

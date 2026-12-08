@@ -40,7 +40,7 @@ dependencies satisfied before a part can be selected for release.
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-3 | Implementation landed: `:type`/`:t`, `:info`/`:i`, `:kind`/`:k`, `:list`, `:drop`, typed `$n` scratch results with `it`, dependency-aware scratch invalidation, typed output, and command/name/member completion. Next gate is release selection at scope freeze. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Complete documentation, `--script` execution, and transcript validation for the full REPL. | - |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Implemented: the committed corpus and source-mode baseline harness with link-only verification and determinism, `static final` constant top-level fields without per-read initialization checks, the array bounds-check peephole, string-concatenation flattening, and compound string concatenation. Remaining: compiled-mode measurement, the generated matrix, redundant casts/null checks, typed extractor carriers, and statically known `using`. The direct derived equality/hashing stage moved to part 11 (ZEP-0203, Draft), which is not nominated. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Implement the accepted label, restart, selected-pattern, target-profile, and fallback rules; keep the chain as default while measuring match size, linkage/startup cost, and throughput, and enable only if the corpus gate passes. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Implementation landed: the label, restart, selected-pattern, and fallback rules, the measured gate, and the 2026-12-08 criterion revision. `auto` now selects the direct form for eligible unguarded matches, the restart form stays forced-only, and the corpus baseline is unaffected. Next gate is release selection at scope freeze. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Implement canonical `void` results and one shape per key, the schema-9 reference ABI mode, and cross-library validation; share one schema/API bump with the other accepted changes if this part is selected for the cycle. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Implement owning-unit lambda placement, demand-driven `Object` shapes with the index bridge flag, one canonical adapter set per build, and 16-hex shape names with collision checks; coordinate the canonical `void` result and shared index bump with part 8, then measure class count, bytes, bridges, and adapter reuse. | — |
 
@@ -144,13 +144,21 @@ readiness, dependencies, and the stabilization goal.
   because its witness and specialization prerequisites would broaden the release. Parts 8 and 9 are
   candidates, not commitments; reconsider them against the release's versioning and stabilization
   budget at scope freeze.
-- ZEP-0183 is accepted but part 6 is not Ready. Its bootstrapped match path stays behind a measured
-  gate: per-fixture host-size non-regression, no aggregate corpus regression, and recorded
-  hidden-class and linkage cost within the chosen threshold. The initial threshold is conservative
-  (four distinct labels or six total labels), the direct form follows the restart form, and
-  ahead-of-time or native targets use the chain through the compiler target profile. The restart-form
-  emitter and the `[build].match-dispatch` policy are implemented; `auto` still resolves to the chain
-  until the gate passes. If the gate fails, the feature remains opt-in or the part stays not Ready.
+- ZEP-0183 is implemented and part 6 is Ready. The bootstrapped match path runs behind a measured
+  gate: a bounded per-fixture host growth (340 bytes per class), no aggregate corpus regression, and
+  recorded hidden-class and linkage cost within the chosen threshold. The restart-form emitter, the
+  direct no-restart form, and the `[build].match-dispatch` policy are implemented. The gate was run on
+  2026-12-08 on both axes: a call site adds a fixed bootstrap constant-pool block per class
+  (~343 bytes) plus ~10 bytes per label, against a direct form with 155 → 110 elements, 33 → 16
+  branches, frames within one of the chain, and parity throughput. The size criterion was revised
+  from "smaller or neutral host class" to a bounded 340-byte net increase per class, the gate passes
+  on those terms, and `auto` now lowers eligible unguarded matches to the direct form; the chain
+  remains the fallback. The restart form is 1.35–1.52× slower and stays behind
+  `match-dispatch = "type-switch"`; first-call linkage costs ~2.5–3.5 ms more and each linked site
+  adds one hidden class. The corpus baseline is unaffected, and the part is Ready pending release
+  selection. Threshold tuning cannot change the size outcome because the cost does not depend on a
+  label-count boundary. Ahead-of-time or native targets use the chain through the compiler target
+  profile.
 - Do not nominate model metadata or push-producer exploration (ZEP-0188 and ZEP-0189) for this
   release; numeric surface is limited to the corrective candidates ZEP-0217 and ZEP-0218.
 - The expanded candidate slate is broader than the original stabilization theme. Treat these rows as

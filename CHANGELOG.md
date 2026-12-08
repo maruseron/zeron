@@ -100,10 +100,16 @@
 - Added the ZEP-0183 match-dispatch policy as `[build].match-dispatch = "auto" | "chain" |
   "type-switch"`. `type-switch` forces the bootstrapped `SwitchBootstraps.typeSwitch` lowering for
   eligible reference-root matches, preserving arm order, duplicate labels, OR alternatives, guards,
-  nested refutation, applied identity, and null/no-match behavior. `auto` remains the default and
-  still lowers to the existing chain until the bytecode-quality measurement gate passes. Literal and
-  primitive roots, arrays, function shapes, newtypes, holder-backed existentials, and non-denotable
-  labels keep the chain.
+  nested refutation, applied identity, and null/no-match behavior. A direct no-restart form is used
+  when every arm is unguarded and every selected alternative is total after its label test; otherwise
+  the restart protocol runs. `auto` now lowers eligible unguarded matches to the direct form by
+  default, after the measured size criterion was revised to a bounded increase: a call site adds a
+  fixed bootstrap constant-pool block per class (~343 bytes) plus ~10 bytes per label, and the direct
+  form returns fewer instructions, about half the branches, and stack-map frames within one of the
+  chain at parity throughput. `auto` never selects the restart form, which is 1.35–1.52× slower and
+  stays behind `type-switch`; `chain` forces the old lowering. Literal and primitive
+  roots, arrays, function shapes, newtypes, holder-backed existentials, and non-denotable labels keep
+  the chain.
 - Advanced interactive REPL part 1 (ZEP-0194). Submissions now use parser-backed completeness with a
   tri-state result and top-level unit spans, and the evaluator maps diagnostics and suggestion edits
   from generated scaffolding back to user coordinates. Generated and library warnings are hidden by

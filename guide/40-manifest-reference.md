@@ -45,7 +45,7 @@ Typed compiler policy shared by all targets.
 | Key | Type | Default | Requirement | Description | Constraints |
 | --- | --- | --- | --- | --- | --- |
 | `deny-warnings` | boolean | false | optional | Treat reported warnings as a failed build after the stage completes. | A target may override this setting; command-line options override both. |
-| `match-dispatch` | string | auto | optional | Select the match-dispatch lowering: auto, chain, or type-switch. | auto keeps the existing chain until the ZEP-0183 measurement gate passes; type-switch forces the bootstrapped path for validation. |
+| `match-dispatch` | string | auto | optional | Select the match-dispatch lowering: auto, chain, or type-switch. | auto lowers eligible unguarded matches to the bootstrapped direct form and keeps the chain otherwise; chain forces the chain and type-switch forces both bootstrapped forms. |
 
 ## `[targets.<name>]`
 

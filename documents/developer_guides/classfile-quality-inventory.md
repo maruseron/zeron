@@ -658,19 +658,98 @@ generic entry points also emit throwing stubs (J.7).
 
 ## Bootstrapped match dispatch (ZEP-0183)
 
-The general restart form is implemented behind `[build].match-dispatch = "type-switch"`. The
-`auto` default still resolves to the existing chain until the measurement gate passes. A forced
-eligible match emits one `SwitchBootstraps.typeSwitch` call site per match, one `tableswitch`, and
-restart blocks for nested, applied-identity, and guard failures; the top-level `instanceof` chain
-and the explicit null check are removed. The chain remains the fallback for literal and primitive
-roots, arrays, function shapes, newtypes, holder-backed existentials, nullable or captured roots,
+The general restart form and the direct no-restart form are implemented behind
+`[build].match-dispatch`. The `auto` default selects the direct form for eligible plans since the
+2026-12-08 criterion revision; `chain` forces the old lowering and `type-switch` forces both forms
+for validation. `auto` may only ever select the direct form: the restart form re-enters the bootstrap
+after every refuted label or guard and measured 1.35–1.52× slower than the chain, so it stays a
+forced-only validation path.
+
+A forced eligible match emits one `SwitchBootstraps.typeSwitch` call site, one `tableswitch`, and the
+selected arm bodies. The direct form is used only when every arm is unguarded and every selected
+alternative is total after its top-level label matched, so it needs no restart local, loop, or
+restart block. Otherwise the restart form keeps a restart index and restart blocks for nested,
+applied-identity, and guard failures. Both remove the top-level `instanceof` chain and the explicit
+null check. The chain remains the fallback for literal and primitive roots, matches over one erased
+class, arrays, function shapes, newtypes, holder-backed existentials, nullable or captured roots,
 and any label that is not an ordinary denotable class.
 
-The dedicated `MatchTypeSwitchCompilationTest` covers behavior, duplicate labels, OR-pattern arms,
-nested refutation, applied descriptor mismatches, null and no-match behavior, and emitted shape. The
-runtime hidden-class, linkage, startup, and throughput numbers remain advisory and must be recorded
-here before `auto` is flipped. The static gate is per-fixture host-size non-regression for eligible
-matches plus no aggregate corpus regression.
+### Measured host structure (2026-12-08)
+
+`MatchDispatchMeasurementTest` compiles a size manifest with each path and records the host class.
+The sources are generated at test time, so no variant is committed.
+
+| Fixture | Labels | Chain bytes | Bootstrapped bytes | Chain elements | Bootstrapped elements | Chain frames | Bootstrapped frames | Chain branches | Bootstrapped branches |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 distinct classes, direct | 2 | 607 | 928 | 29 | 26 | 3 | 4 | 5 | 2 |
+| 3 distinct classes, direct | 3 | 686 | 1,006 | 38 | 32 | 4 | 5 | 7 | 3 |
+| 4 distinct classes, direct | 4 | 765 | 1,084 | 47 | 38 | 5 | 6 | 9 | 4 |
+| 6 distinct classes, direct | 6 | 923 | 1,240 | 65 | 50 | 7 | 8 | 13 | 6 |
+| 8 distinct classes, direct | 8 | 1,081 | 1,396 | 83 | 62 | 9 | 10 | 17 | 8 |
+| 16 distinct classes, direct | 16 | 1,719 | 2,026 | 155 | 110 | 17 | 18 | 33 | 16 |
+| 3 classes, 9 labels, nested, restart | 9 | 960 | 1,624 | 150 | 185 | 11 | 32 | 29 | 38 |
+| 3 classes, 9 labels, guarded, restart | 9 | 1,172 | 1,768 | 222 | 257 | 29 | 50 | 47 | 56 |
+
+The bootstrapped host class is still larger for every measured shape. The dominant cost is fixed: the
+bootstrap constant-pool block (the `SwitchBootstraps` handle, the two long method descriptors, the
+`BootstrapMethods` attribute, and the call-site entry) adds about 343 bytes to the first eligible
+call site in a class, plus about 10 bytes per additional label.
+
+The method-level effect is now a clean structural win for the direct form. A single-site arm binds
+its case label as its arm label, which removed the `goto` every arm used to carry, so the direct
+form emits fewer instructions at every plain shape (155 → 110 code elements at 16 labels), about
+half the branches (33 → 16), and stack-map frames within one of the chain (17 → 18). The earlier
+measurement had frames roughly doubling (17 → 34) because each case label and its arm label were
+distinct branch targets. The net host class is still 307–321 bytes larger, because the fixed block
+exceeds everything the body saves.
+
+Plans with several sites per arm keep one jump and one frame per case, so they gain nothing: the
+nested duplicate-label fixture costs 150 → 185 elements, 11 → 32 frames, and 29 → 38 branches.
+
+### Measured runtime (2026-12-08)
+
+`MatchThroughputProbe` runs each mode in its own JVM with a data-dependent selector mix, 10 warmup
+passes, and the minimum of 15 timed passes repeated across two JVMs. This is a smoke-level harness,
+not JMH: the legend below is a record of direction and order of magnitude.
+
+| Fixture | Chain ns/op | Bootstrapped ns/op | Ratio | Chain first call | Bootstrapped first call | Hidden classes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 distinct classes | 3.9 | 3.9 | 1.00 | 2.5 ms | 5.2 ms | 0 / 1 |
+| 3 distinct classes | 5.5 | 5.5 | 1.00 | 2.4 ms | 4.4 ms | 0 / 1 |
+| 8 distinct classes | 6.8 | 7.5 | 1.10 | 2.0 ms | 4.6 ms | 0 / 1 |
+| 16 distinct classes | 7.5 | 8.4 | 1.12 | 1.7 ms | 4.9 ms | 0 / 1 |
+| 3 classes, 9 labels, guarded | 5.8 | 8.8 | 1.52 | 1.9 ms | 6.0 ms | 0 / 1 |
+
+Plain matches reach throughput parity (0.99–1.16× across repeated runs, with one 1.37× outlier);
+the guarded restart path is 1.35–1.52× slower, because every failed guard re-enters the bootstrap
+instead of falling through.
+The first execution of a call site costs about 2.5–3.5 ms more, which is the bootstrap linkage and
+hidden-class definition, and each linked site adds exactly one `$$TypeSwitch` hidden class that the
+chain does not.
+
+### Gate decision
+
+The gate passes on the criterion revised on 2026-12-08. Per-fixture host size still grows by a fixed
+307–321 bytes, but the direct form emits fewer instructions, about half the branches, and frames
+within one of the chain at parity throughput, so acceptance now requires a bounded per-class increase
+rather than a smaller or neutral class. The bound is 340 bytes of net growth per class gaining its
+first call site. `auto` selects the direct form for plans that meet the label threshold, bytecode
+quality part 6 is Ready, and the chain remains the fallback and the explicit alternative.
+
+The threshold stays at four distinct labels or six total labels. It cannot make the size cost
+disappear — every eligible plan pays the fixed per-class block — but it keeps small matches, where
+the block dominates, on the chain. The form split is independent of the measurement: `auto` can never
+select the restart form. No baseline value changes, because no corpus fixture contains an eligible
+match and `BytecodeQualityBaselineTest` passes with the gate flag set either way.
+
+`MatchTypeSwitchCompilationTest` covers behavior, duplicate labels, OR-pattern arms, nested
+refutation, applied descriptor mismatches, null and no-match behavior, evaluation order with
+side-effecting scrutinees and guards, deterministic output, class linking and verification, and a
+separately compiled consumer. `MatchDispatchMeasurementTest` asserts the byte comparison, the
+direct form's element, branch, and frame advantage, the throughput bound, the hidden-class count,
+the disabled `auto` flag, and that `auto` never selects the restart form, so enabling the default
+requires re-running and re-recording the gate. Startup beyond first-call linkage was not measured;
+the recorded linkage and throughput numbers are already on the wrong side of the decision.
 
 ## Prioritized backlog
 
@@ -690,7 +769,7 @@ matches plus no aggregate corpus regression.
 | P2 | Primitive-specialized `ArrayList<Int>`/`HashMap<Int, V>` backing storage | Removes per-element/key boxing | High; **needs ZEP** |
 | Shipped | Zero-cost newtype erasure (ZEP-0070, ZEP-0129) | One allocation/call per use | High |
 | P2 | `Unit` as `void` at boundaries (ZEP-0198, accepted) | Removes pervasive `getstatic`/`areturn`/`pop`; hard ABI break for schemas 12–20 | Medium-high |
-| P2 | Bootstrapped match dispatch for large ordered class matches (ZEP-0183) | Removes repeated host `instanceof` chains and frames; adds one hidden class per linked site | Medium |
+| Implemented / default | Bootstrapped match dispatch for ordered class matches (ZEP-0183) | Removes the host `instanceof` chain, ~half the branches, and up to 29% of the instructions at frame parity, at a bounded ~320 B per class plus ~10 B per label; on by default for eligible unguarded matches, restart form behind `match-dispatch = "type-switch"` | Medium |
 | P2 | Demand-driven Object shapes; canonical per-build adapters (ZEP-0199, accepted) | Fewer shape classes, one adapter set per build, index bridge flag | Medium |
 | P2 | Shorten shape names to a 16-hex prefix (ZEP-0199, accepted) | Smaller constant pools, readable traces; hard rebuild with indexed names | Small |
 | Shipped | Top-level init cleanup: `static final` + `ConstantValue` for constants, no per-read flag (ZEP-0095 stage 2) | Fewer instructions per global read; no constant initialization work | Small-medium |

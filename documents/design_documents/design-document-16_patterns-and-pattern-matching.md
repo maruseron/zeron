@@ -410,13 +410,18 @@ test fails. Only the erased-class top-level test moves into the JDK-generated de
 pattern conditions, property reads, applied descriptor checks, extraction, bindings, and arm bodies
 stay in the host method.
 
-The current linear chain remains the default and the fallback until the measured bytecode quality
-gate passes. `[build].match-dispatch` selects `auto`, `chain`, or `type-switch`; `type-switch`
-implements the general restart form for validation and A/B measurement, while `auto` still resolves
-to the chain. Small matches, literal and primitive roots, matches over one erased class,
-non-denotable labels, arrays, function shapes, newtypes, holder-backed existentials, and nullable or
-captured roots keep the chain. String roots, primitive roots, and nested decision trees are deferred
-to separate work.
+The direct form is now the default for eligible matches. It emits fewer instructions, roughly half
+the branches, and frames within one of the chain at parity throughput, at a bounded cost of about
+320 bytes per class gaining its first call site plus ~10 bytes per label; the size criterion was
+revised on 2026-12-08 to accept that trade. The restart form is 1.35–1.52× slower and stays a
+forced-only validation path. `[build].match-dispatch` selects `auto`, `chain`, or `type-switch`;
+`auto` selects the direct form for eligible plans and keeps the chain otherwise, and it may never
+select the restart form. The chain remains the fallback for literal and primitive roots, arrays,
+function shapes, newtypes, holder-backed existentials, and non-denotable labels. The direct form applies only when every arm is unguarded and every selected
+alternative is total after its label test, so it needs no restart local, loop, or restart block.
+Small matches, literal and primitive roots, matches over one erased class, non-denotable labels,
+arrays, function shapes, newtypes, holder-backed existentials, and nullable or captured roots keep
+the chain. String roots, primitive roots, and nested decision trees are deferred to separate work.
 
 ## Libraries and compatibility
 

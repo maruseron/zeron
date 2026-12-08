@@ -209,8 +209,9 @@ final class CliMetadata {
                             "A target may override this setting; command-line options override both."),
                     new ManifestKey("build", "match-dispatch", "string", "auto", "optional",
                             "Select the match-dispatch lowering: auto, chain, or type-switch.",
-                            "auto keeps the existing chain until the ZEP-0183 measurement gate passes; "
-                                    + "type-switch forces the bootstrapped path for validation."))),
+                            "auto lowers eligible unguarded matches to the bootstrapped direct "
+                                    + "form and keeps the chain otherwise; chain forces the chain "
+                                    + "and type-switch forces both bootstrapped forms."))),
             new ManifestTable("targets.<name>", "Named application or test targets.", List.of(
                     new ManifestKey("targets.<name>", "kind", "string", "application", "optional",
                             "Target kind: application or test.",

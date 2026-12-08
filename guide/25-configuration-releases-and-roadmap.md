@@ -48,9 +48,9 @@ deny-warnings = true
 `[project].entry` and `[build].deny-warnings`, and defaults its output to
 `<project.output>/<name>`. Effective outputs must be distinct, and every target entry must be under
 a configured source root. Command-line `--deny-warnings` and `--no-deny-warnings` override manifest
-policy. `[build].match-dispatch` selects `auto`, `chain`, or `type-switch`; `auto` keeps the existing
-chain until the ZEP-0183 measurement gate passes, and `type-switch` forces the bootstrapped path for
-validation. The choice is baked into generated classes, so a compiled library carries the policy used
+policy. `[build].match-dispatch` selects `auto`, `chain`, or `type-switch`; `auto` lowers eligible
+unguarded matches to the bootstrapped direct form and keeps the `instanceof` chain otherwise, `chain`
+forces the chain, and `type-switch` forces both bootstrapped forms for validation. The choice is baked into generated classes, so a compiled library carries the policy used
 to build it. See the generated [command reference](39-command-reference.md) and
 [manifest reference](40-manifest-reference.md) for every command, option, key, default, and
 validation rule. When

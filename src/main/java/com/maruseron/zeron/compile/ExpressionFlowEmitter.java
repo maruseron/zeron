@@ -601,7 +601,7 @@ final class ExpressionFlowEmitter {
         emitExpr(context, composer, match.scrutinee);
         storePipelineValue(context, composer, scrutinee, match.scrutinee.getType());
         final var plan = buildMatchLabelPlan(match);
-        if (plan != null && useBootstrappedMatch(context, plan)) {
+        if (plan != null && useBootstrappedMatch(context, match, plan)) {
             emitTypeSwitchMatch(context, composer, match, scrutinee, plan);
         } else {
             emitMatchChain(context, composer, match, scrutinee);
@@ -750,19 +750,29 @@ final class ExpressionFlowEmitter {
     }
 
     private static boolean useBootstrappedMatch(final CompilationContext context,
+                                                final Expr.Match match,
                                                 final MatchLabelPlan plan) {
-        return switch (context.options.matchDispatchMode()) {
-            case CHAIN -> false;
-            case TYPE_SWITCH -> true;
-            case AUTO -> CompilationOptions.AUTO_TYPE_SWITCH_GATE_PASSED
-                    && meetsMatchLabelThreshold(plan);
-        };
-    }
-
-    private static boolean meetsMatchLabelThreshold(final MatchLabelPlan plan) {
         final Set<ClassDesc> distinct = new HashSet<>();
         for (final var site : plan.sites()) distinct.add(site.label());
-        return meetsMatchLabelThreshold(plan.sites().size(), distinct.size());
+        return shouldBootstrapMatch(context.options.matchDispatchMode(),
+                CompilationOptions.AUTO_TYPE_SWITCH_GATE_PASSED, canEmitDirectMatch(match, plan),
+                plan.sites().size(), distinct.size());
+    }
+
+    /// `auto` may only select the direct form. The restart form re-enters the bootstrap after every
+    /// refuted label or failed guard and measured 1.35–1.52× slower than the chain, so it stays a
+    /// forced-only validation path regardless of the host-size gate.
+    static boolean shouldBootstrapMatch(final CompilationOptions.MatchDispatchMode mode,
+                                        final boolean gatePassed,
+                                        final boolean directForm,
+                                        final int totalLabels,
+                                        final int distinctLabels) {
+        return switch (mode) {
+            case CHAIN -> false;
+            case TYPE_SWITCH -> true;
+            case AUTO -> gatePassed && directForm
+                    && meetsMatchLabelThreshold(totalLabels, distinctLabels);
+        };
     }
 
     static boolean meetsMatchLabelThreshold(final int totalLabels, final int distinctLabels) {
@@ -776,6 +786,146 @@ final class ExpressionFlowEmitter {
                                             final Expr.Match match,
                                             final Bind scrutinee,
                                             final MatchLabelPlan plan) {
+        if (canEmitDirectMatch(match, plan)) {
+            emitDirectTypeSwitchMatch(context, composer, match, scrutinee, plan);
+        } else {
+            emitRestartTypeSwitchMatch(context, composer, match, scrutinee, plan);
+        }
+    }
+
+    /// The direct form is sound only when no arm has a guard and every selected alternative is total
+    /// after its top-level label has matched. Then the call site is followed by one `tableswitch`
+    /// into the selected arm bodies, with no restart local, loop, or restart block.
+    private static boolean canEmitDirectMatch(final Expr.Match match, final MatchLabelPlan plan) {
+        final var appliedSource = matchAppliedSource(match);
+        for (final var arm : match.arms) {
+            if (arm.guard() != null) return false;
+        }
+        for (final var site : plan.sites()) {
+            if (canRefuteAfterLabel(site.pattern(), appliedSource)) return false;
+        }
+        return true;
+    }
+
+    /// Mirrors the failure branches of {@link #emitSelectedMatchPattern}: a selected alternative
+    /// refutes when it repeats an applied-identity test, when a refutable named-pattern helper
+    /// returns `null`, or when a nested pattern performs its own test. A wildcard, a binding, and a
+    /// total property read have no failure path.
+    private static boolean canRefuteAfterLabel(final Expr.MatchPattern pattern,
+                                               final TypeDescriptor appliedSource) {
+        if (pattern.wildcard() || pattern.binding() != null) return false;
+        if (pattern.literal() != null) return true;
+        if (!pattern.alternatives().isEmpty()) {
+            for (final var alternative : pattern.alternatives()) {
+                if (canRefuteAfterLabel(alternative, appliedSource)) return true;
+            }
+            return false;
+        }
+        if (shouldEmitAppliedDescriptor(appliedSource, pattern.resolvedType())) return true;
+        // A refutable named pattern can fail through its own condition; a total one always produces
+        // its outputs, so its `null` failure branch is unreachable.
+        if (pattern.extractor() != null && !pattern.legacyProperty()
+                && (pattern.declaration() == null || pattern.declaration().refutable())) {
+            return true;
+        }
+        for (final var argument : pattern.arguments()) {
+            if (canRefuteNestedPattern(argument)) return true;
+        }
+        return false;
+    }
+
+    /// A nested argument is emitted through `emitMatchPattern`, which repeats the erased-class test
+    /// or the literal test. Only a wildcard and a plain binding are failure-free there.
+    private static boolean canRefuteNestedPattern(final Expr.MatchPattern pattern) {
+        if (!pattern.alternatives().isEmpty()) {
+            for (final var alternative : pattern.alternatives()) {
+                if (canRefuteNestedPattern(alternative)) return true;
+            }
+            return false;
+        }
+        if (pattern.literal() != null) return true;
+        return !pattern.wildcard() && pattern.binding() == null;
+    }
+
+    private static void emitDirectTypeSwitchMatch(final CompilationContext context,
+                                                  final CodeBuilder composer,
+                                                  final Expr.Match match,
+                                                  final Bind scrutinee,
+                                                  final MatchLabelPlan plan) {
+        final var sites = plan.sites();
+        final var siteCount = sites.size();
+        final var done = composer.newLabel();
+        final var noMatch = composer.newLabel();
+        final var appliedSource = matchAppliedSource(match);
+
+        // An arm with a single site binds its case label as the arm label: the selected pattern then
+        // falls straight into the arm body, with no `goto` and one stack-map frame instead of two.
+        final var armSiteCounts = new int[match.arms.size()];
+        for (final var site : sites) armSiteCounts[site.armIndex()]++;
+        final var caseLabels = new Label[siteCount];
+        final var armLabels = new Label[match.arms.size()];
+        for (var index = 0; index < siteCount; index++) {
+            final var armIndex = sites.get(index).armIndex();
+            caseLabels[index] = composer.newLabel();
+            if (armSiteCounts[armIndex] == 1) armLabels[armIndex] = caseLabels[index];
+        }
+        for (var index = 0; index < armLabels.length; index++) {
+            if (armLabels[index] == null) armLabels[index] = composer.newLabel();
+        }
+
+        final var selectorClass = TypeDescriptor.toJavaClassDesc(match.scrutinee.getType());
+        final var invocationType = MethodTypeDesc.of(
+                ConstantDescs.CD_int, selectorClass, ConstantDescs.CD_int);
+        final var bootstrapArguments = sites.stream()
+                .map(site -> (ConstantDesc) site.label())
+                .toArray(ConstantDesc[]::new);
+
+        loadPipelineValue(context, composer, scrutinee, scrutinee.type());
+        composer.iconst_0();
+        composer.invokedynamic(DynamicCallSiteDesc.of(TYPE_SWITCH_BOOTSTRAP, "typeSwitch",
+                invocationType, bootstrapArguments));
+        final var cases = new ArrayList<SwitchCase>();
+        for (var index = 0; index < siteCount; index++) {
+            cases.add(SwitchCase.of(index, caseLabels[index]));
+        }
+        composer.tableswitch(noMatch, cases);
+
+        for (var armIndex = 0; armIndex < match.arms.size(); armIndex++) {
+            final var arm = match.arms.get(armIndex);
+            beginScope(context);
+            try {
+                declareMatchBindings(context, arm.pattern());
+                for (var index = 0; index < siteCount; index++) {
+                    final var site = sites.get(index);
+                    if (site.armIndex() != armIndex) continue;
+                    composer.labelBinding(caseLabels[index]);
+                    // A total plan never reaches this failure target; if the plan is ever wrong, the
+                    // match reports the no-match error instead of looping.
+                    emitSelectedMatchPattern(context, composer, site.pattern(), scrutinee,
+                            noMatch, appliedSource);
+                    if (caseLabels[index] != armLabels[armIndex]) {
+                        composer.goto_(armLabels[armIndex]);
+                    }
+                }
+                if (armSiteCounts[armIndex] != 1) composer.labelBinding(armLabels[armIndex]);
+                emitExpr(context, composer, arm.expression());
+                emitConversion(context, composer, context.lastEmittedType, match.getType());
+                composer.goto_(done);
+            } finally {
+                endScope(context);
+            }
+        }
+
+        composer.labelBinding(noMatch);
+        emitNoMatchThrow(composer);
+        composer.labelBinding(done);
+    }
+
+    private static void emitRestartTypeSwitchMatch(final CompilationContext context,
+                                                   final CodeBuilder composer,
+                                                   final Expr.Match match,
+                                                   final Bind scrutinee,
+                                                   final MatchLabelPlan plan) {
         final var sites = plan.sites();
         final var siteCount = sites.size();
         final var done = composer.newLabel();

@@ -1,0 +1,50 @@
+# Witness Coherence
+
+| Field | Value |
+| --- | --- |
+| Status | Active |
+| ZEPs | [ZEP-0231](../../zeps/ZEP-0231.md), [ZEP-0232](../../zeps/ZEP-0232.md), [ZEP-0233](../../zeps/ZEP-0233.md) |
+
+## Mission
+
+Make contract evidence coherent when it is captured beyond the scope in which it was selected, and
+optionally make that choice visible in the type when code must relate values that share a witness.
+
+The first part is the common-case policy: a declaration whose instances store evidence must select
+canonical evidence, so the applied type determines the value's semantics. The later parts add an
+opt-in evidence index for APIs that need more than one coherent witness, or that must require two
+structures to use the same one. The work keeps runtime evidence erased and static dispatch intact.
+
+## Parts
+
+| Part | ZEP | Scope | Depends on | Status | Shipped |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [ZEP-0231](../../zeps/ZEP-0231.md) | Canonical evidence capture: a `canonical` bound qualifier, scope-independent provider selection, canonical closure through prerequisites and derived evidence, and adoption by `HashMap` and the hash-based collections | [ZEP-0203](../../zeps/ZEP-0203.md) shares the canonical selector | Draft | — |
+| 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Draft | — |
+| 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, and `SortedMap`, same-witness operations, builders, and existential `Map`/`Set` views | Parts 1 and 2 | Draft | — |
+
+## Sequencing
+
+Part 1 is the intended first landing. It fixes the practical `HashMap` coherence problem for key
+types that have one reasonable hash/equality meaning, without new type-identity machinery.
+
+Part 2 is a separate, additive front-end feature. It is not required for the standard collections and
+should proceed only when there is a concrete need for multiple coherent witnesses or for a same-witness
+relationship in a signature.
+
+Part 3 applies part 2 to the standard collections. It should not start before part 1 has established
+canonical defaulting, so the ordinary `HashMap<K, V>` spelling remains unchanged.
+
+## Boundaries
+
+- Not a general redesign of contract dispatch, generic bounds, or inference.
+- Not a runtime witness-identity mechanism. Evidence stays erased; the witness index is a source-level
+  refinement only.
+- Not a replacement for the unbounded `Map<K, V>` and `Set<T>` abstractions. The unindexed contracts
+  remain the existential views.
+- Not a place for hash-law enforcement, key stability, or serialization guarantees. `Stable<T>` stays
+  rejected by [ZEP-0014](../../zeps/ZEP-0014.md).
+- Not a general dependent-type feature. The evidence binder is restricted to contract witnesses and
+  the type parameters they constrain.
+- No part becomes `Ready` until its design is accepted and its implementation, separate-compilation
+  checks, and bytecode-identity checks are complete.

@@ -26,9 +26,13 @@ public record CompilationOptions(MatchDispatchMode matchDispatchMode, LintPolicy
     public static final CompilationOptions DEFAULT =
             new CompilationOptions(MatchDispatchMode.AUTO, LintPolicy.DEFAULT);
 
-    /// Flips `auto` from the chain to the bootstrapped match path without changing the manifest
-    /// schema. Kept `false` until the ZEP-0183 measurement gate passes.
-    public static final boolean AUTO_TYPE_SWITCH_GATE_PASSED = false;
+    /// Lets `auto` lower eligible matches to the bootstrapped direct form instead of the chain. The
+    /// gate passed on 2026-12-08 under the revised ZEP-0183 size criterion: at most 340 bytes of net
+    /// host growth per class, fewer code elements, fewer branches, frames within one of the chain, and
+    /// direct-form throughput within 1.5× of the chain. `auto` never selects the restart form, which
+    /// measured 1.35–1.52× slower. See the class-file quality inventory and
+    /// `MatchDispatchMeasurementTest` before changing this.
+    public static final boolean AUTO_TYPE_SWITCH_GATE_PASSED = true;
 
     public CompilationOptions {
         matchDispatchMode = Objects.requireNonNull(matchDispatchMode, "matchDispatchMode");

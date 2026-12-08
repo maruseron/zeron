@@ -205,7 +205,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0180](./ZEP-0180.md) | Witness-Interface Evidence Passing | Draft | Unscheduled | — |
 | [ZEP-0181](./ZEP-0181.md) | Bootstrapped Constants and Shared Bytecode Runtime | Draft | Unscheduled | — |
 | [ZEP-0182](./ZEP-0182.md) | Hidden-Class Anonymous Constants | Draft | Unscheduled | — |
-| [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Accepted | Unscheduled | - |
+| [ZEP-0183](./ZEP-0183.md) | Switch-Bootstrapped Match Dispatch | Implemented | Unscheduled | - |
 | [ZEP-0184](./ZEP-0184.md) | Nominal `Self` in Classes and Contracts | Implemented | Shipped | 0.10.0 |
 | [ZEP-0185](./ZEP-0185.md) | Scoped Methods in Contracts and Extensions | Implemented | Shipped | 0.10.0 |
 | [ZEP-0186](./ZEP-0186.md) | Piped Application, Mapping, Filtering, and Bind Operators | Implemented | Shipped | 0.10.0 |
@@ -253,6 +253,9 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Unscheduled | - |
 | [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Draft | Unscheduled | - |
 | [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Draft | Unscheduled | - |
+| [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Draft | Unscheduled | - |
+| [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Draft | Unscheduled | - |
+| [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
 
 ## Release history
 

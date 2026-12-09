@@ -27,7 +27,8 @@ public final class RuntimeSupportEmissionTest {
             compiler.resolve();
             compiler.compile();
 
-            assertTrue(Files.exists(output.resolve(Path.of("zeron", "lang", "Unit.class"))));
+            // A program whose only `Unit` results are lowered needs no `Unit` reference at all.
+            assertFalse(Files.exists(output.resolve(Path.of("zeron", "lang", "Unit.class"))));
             for (final var support : List.of(
                     "zeron/runtime/RaisedEffect.class",
                     "zeron/runtime/EffectValue.class",

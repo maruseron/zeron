@@ -76,6 +76,24 @@ final class DeclarationEmitter {
                             toJavaMethodDescriptor(emittedFunctionType), witnessSlots.size());
                     final var completeMethodDescriptor = BytecodeEmitter.withReifiedParameters(
                             methodDescriptor, reifiedSlots.size());
+                    final var launchableEntryMain = entryHolder && name.lexeme().equals("main")
+                            && functionType.returnType() instanceof UnitDescriptor
+                            && (functionType.parameters().isEmpty()
+                                || functionType.parameters().size() == 1
+                                    && functionType.parameters().getFirst() instanceof ArrayDescriptor array
+                                    && array.elementType() instanceof StringDescriptor);
+                    // The declaration and the generated runner read the same policy, so a stage that
+                    // flips the entry result cannot leave them disagreeing. The entry is lowered by
+                    // its own surface predicate rather than the ordinary declaration one.
+                    final var loweredFunction = launchableEntryMain
+                            ? UnitAbi.entryResultDescriptor().equals(ConstantDescs.CD_void)
+                            : UnitAbi.emitsVoidResult(context, function, emittedFunctionType);
+                    final var emittedMethodDescriptor = launchableEntryMain
+                            ? completeMethodDescriptor.changeReturnType(UnitAbi.entryResultDescriptor())
+                            : loweredFunction
+                                    ? completeMethodDescriptor.changeReturnType(
+                                            ConstantDescs.CD_void)
+                                    : completeMethodDescriptor;
                     if (entryHolder && name.lexeme().equals("main")
                             && functionType.parameters().isEmpty()
                             && functionType.returnType() instanceof UnitDescriptor) {
@@ -90,7 +108,7 @@ final class DeclarationEmitter {
                     }
                     classBuilder.withMethod(
                             name.lexeme(),
-                            completeMethodDescriptor,
+                            emittedMethodDescriptor,
                             ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL,
                             methodBuilder -> {
                                 final var signature = ClassSignatureEmitter.methodSignature(
@@ -102,7 +120,9 @@ final class DeclarationEmitter {
                                 methodBuilder.withCode(composer -> {
                                     beginScope(context);
                                     final var previousReturnType = context.currentReturnType;
+                                    final var previousResultIsVoid = context.currentResultIsVoid;
                                     context.currentReturnType = emittedFunctionType.returnType();
+                                    context.currentResultIsVoid = loweredFunction;
                                     final var paramTypes = emittedFunctionType.parameters();
                                     for (int i = 0; i < parameters.size(); i++) {
                                         context.symbols.declareSymbol(declaration, parameters.get(i), paramTypes.get(i),
@@ -130,7 +150,9 @@ final class DeclarationEmitter {
                                         },
                                         builder -> {
                                             if (externalFunction != null) {
-                                                emitExternalFunction(context, builder, externalFunction.typeDescriptor(), binding);
+                                                emitExternalFunction(context, builder,
+                                                        externalFunction.typeDescriptor(), binding,
+                                                        loweredFunction);
                                             } else if (extensionMethod != null) {
                                                 StatementEmitter.emitStmts(context, builder, extensionMethod.body());
                                             } else {
@@ -139,11 +161,16 @@ final class DeclarationEmitter {
                                         });
                                     if (externalFunction == null
                                             && functionType.returnType() instanceof UnitDescriptor) {
-                                        emitUnitValue(context, composer);
-                                        composer.areturn();
+                                        if (loweredFunction) {
+                                            composer.return_();
+                                        } else {
+                                            emitUnitValue(context, composer);
+                                            composer.areturn();
+                                        }
                                     }
                                     endScope(context);
                                     context.currentReturnType = previousReturnType;
+                                    context.currentResultIsVoid = previousResultIsVoid;
                                     //Zeron.debug(currentFunction.toString());
                                 });
                             });
@@ -204,15 +231,16 @@ final class DeclarationEmitter {
                             handler = null;
                             done = null;
                         }
+                        final var mainResult = UnitAbi.entryResultDescriptor();
                         if (passArguments) composer.aload(0);
                         if (entryPoint.runEvidence() == null) {
                             composer.invokestatic(composer.constantPool().methodRefEntry(
                                     ClassDesc.of(context.currentHolderName),
                                     "main",
-                                    MethodTypeDesc.of(UNIT_CLASS, passArguments
+                                    MethodTypeDesc.of(mainResult, passArguments
                                             ? List.of(ConstantDescs.CD_Object.arrayType())
                                             : List.of())));
-                            composer.pop();
+                            if (!mainResult.equals(ConstantDescs.CD_void)) composer.pop();
                         } else {
                             composer.invokestatic(composer.constantPool().methodRefEntry(
                                     ClassDesc.of(context.currentHolderName),
@@ -225,8 +253,8 @@ final class DeclarationEmitter {
                             emitEvidenceArguments(context, composer, List.of(entryPoint.runEvidence()));
                             composer.loadLocal(kind, 1);
                             composer.invokevirtual(ClassDesc.of("java.lang.invoke.MethodHandle"), "invoke",
-                                    MethodTypeDesc.of(UNIT_CLASS, valueClass));
-                            composer.pop();
+                                    MethodTypeDesc.of(mainResult, valueClass));
+                            if (!mainResult.equals(ConstantDescs.CD_void)) composer.pop();
                         }
                         if (handlesAwait) {
                             composer.invokestatic(entrySupport, "popAwaitHandler", emptyVoidMethod());
@@ -281,10 +309,15 @@ final class DeclarationEmitter {
                             functionType.hiddenDescriptorCount(),
                             RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
                     final var javaSam = lambda.javaSamTarget();
+                    // A Zeron `Unit` shape is `invoke(…)V`; a Java SAM decides by its own erased
+                    // result, so a host SAM that literally returns the singleton keeps the
+                    // reference form (ZEP-0198 stage 6).
+                    final var voidReturn = javaSam == null
+                            ? TypeDescriptor.isVoidResult(functionType.returnType())
+                            : javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
                     classBuilder.withMethodBody(
                         context.lambdaPlan.lambdaMethodName(lambda),
-                        toJavaMethodDescriptor(functionType, implementationParameters, javaSam != null
-                                && javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void)),
+                        toJavaMethodDescriptor(functionType, implementationParameters, voidReturn),
                         ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
                         composer -> LambdaSupportEmitter.emitLambdaImplementation(context, composer, lambda));
                 }
@@ -331,8 +364,13 @@ final class DeclarationEmitter {
         final var typeDescriptor = function.typeDescriptor();
         final var witnessSlots = BytecodeEmitter.witnessSlots(context, typeDescriptor);
         final var reifiedSlots = BytecodeEmitter.reifiedSlots(typeDescriptor);
-        final var methodDescriptor = BytecodeEmitter.withHiddenParameters(
-                toJavaMethodDescriptor(typeDescriptor), witnessSlots.size(), reifiedSlots.size());
+        final var lowered = UnitAbi.emitsVoidResult(function, typeDescriptor);
+        final var methodDescriptor = lowered
+                ? BytecodeEmitter.withHiddenParameters(
+                        toJavaMethodDescriptor(typeDescriptor), witnessSlots.size(), reifiedSlots.size())
+                        .changeReturnType(ConstantDescs.CD_void)
+                : BytecodeEmitter.withHiddenParameters(
+                        toJavaMethodDescriptor(typeDescriptor), witnessSlots.size(), reifiedSlots.size());
         classBuilder.withMethod(function.name().lexeme(), methodDescriptor,
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
                 methodBuilder -> {
@@ -344,7 +382,9 @@ final class DeclarationEmitter {
                     methodBuilder.withCode(composer -> {
                         beginScope(context);
                         final var previousReturnType = context.currentReturnType;
+                        final var previousResultIsVoid = context.currentResultIsVoid;
                         context.currentReturnType = typeDescriptor.returnType();
+                        context.currentResultIsVoid = lowered;
                         for (int i = 0; i < function.parameters().size(); i++) {
                             final var parameter = function.parameters().get(i);
                             context.symbols.declareSymbol(function, parameter,
@@ -361,11 +401,16 @@ final class DeclarationEmitter {
                                 typeDescriptor.typeParameters());
                         StatementEmitter.emitStmts(context, composer, function.body());
                         if (typeDescriptor.returnType() instanceof UnitDescriptor) {
-                            emitUnitValue(context, composer);
-                            composer.areturn();
+                            if (lowered) {
+                                composer.return_();
+                            } else {
+                                emitUnitValue(context, composer);
+                                composer.areturn();
+                            }
                         }
                         endScope(context);
                         context.currentReturnType = previousReturnType;
+                        context.currentResultIsVoid = previousResultIsVoid;
                     });
                 });
         if (!witnessSlots.isEmpty() || !reifiedSlots.isEmpty()) {
@@ -428,6 +473,7 @@ final class DeclarationEmitter {
         final var implementationDescriptor = BytecodeEmitter.withHiddenParameters(
                 toJavaMethodDescriptor(implementationType), implementationSlots.size(),
                 implementationReifiedSlots.size());
+        final var implementationLowered = UnitAbi.emitsVoidResult(implementation, implementationType);
         if (bridgeDescriptor.equals(implementationDescriptor)) return;
         classBuilder.withMethodBody(implementation.name().lexeme(), bridgeDescriptor,
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
@@ -449,7 +495,16 @@ final class DeclarationEmitter {
                         code.aload(slot);
                         slot++;
                     }
-                    code.invokestatic(owner, implementation.name().lexeme(), implementationDescriptor);
+                    code.invokestatic(owner, implementation.name().lexeme(),
+                            implementationLowered
+                                    ? implementationDescriptor.changeReturnType(
+                                            ConstantDescs.CD_void)
+                                    : implementationDescriptor);
+                    if (implementationLowered) {
+                        // The bridge keeps the contract's reference descriptor, so it materializes
+                        // the singleton after the lowered implementation returns (ZEP-0198 §3).
+                        emitUnitValue(context, code);
+                    }
                     final var erasedReturn = erasedContractType.returnType();
                     emitConversion(context, code, implementationType.returnType(), erasedReturn);
                     code.return_(TypeKind.fromDescriptor(
@@ -476,9 +531,13 @@ final class DeclarationEmitter {
                     functionType.returnType(), functionType.parameters().subList(0, suppliedArity)
                             .toArray(TypeDescriptor[]::new));
             final var runtimeWrapper = (FunctionDescriptor) TypeSubstitution.erase(wrapperType);
-            final var wrapperDescriptor = BytecodeEmitter.withReifiedParameters(
+            final var lowered = UnitAbi.emitsVoidResult(function, functionType);
+            final var descriptor = BytecodeEmitter.withReifiedParameters(
                     BytecodeEmitter.withEvidenceParameters(
                             toJavaMethodDescriptor(runtimeWrapper), witnessCount), reifiedCount);
+            final var wrapperDescriptor = lowered
+                    ? descriptor.changeReturnType(ConstantDescs.CD_void)
+                    : descriptor;
             final var hiddenStart = java.util.stream.IntStream.range(0, suppliedArity)
                     .map(index -> TypeKind.fromDescriptor(TypeDescriptor.toJavaClassDesc(
                             TypeSubstitution.erase(functionType.parameters().get(index)))
@@ -545,10 +604,20 @@ final class DeclarationEmitter {
                                             toJavaMethodDescriptor((FunctionDescriptor)
                                                     TypeSubstitution.erase(functionType)), witnessCount),
                                     reifiedCount);
+                            // The wrapper and the declaration it forwards to share one result form,
+                            // so a lowered `Unit` function has no value to move through the wrapper.
                             code.invokestatic(ClassDesc.of(owner), function.name().lexeme(),
-                                    implementationDescriptor);
-                            code.return_(TypeKind.fromDescriptor(TypeDescriptor.toJavaClassDesc(
-                                    TypeSubstitution.erase(functionType.returnType())).descriptorString()));
+                                    lowered
+                                            ? implementationDescriptor.changeReturnType(
+                                                    ConstantDescs.CD_void)
+                                            : implementationDescriptor);
+                            if (lowered) {
+                                code.return_();
+                            } else {
+                                code.return_(TypeKind.fromDescriptor(TypeDescriptor.toJavaClassDesc(
+                                        TypeSubstitution.erase(functionType.returnType()))
+                                        .descriptorString()));
+                            }
                         } finally {
                             endScope(context);
                             context.localSlotOffset = previousOffset;

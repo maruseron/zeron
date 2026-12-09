@@ -19,6 +19,11 @@ external-class facades may expose static methods and may intentionally bind a fi
 a Java varargs method while hiding its optional tail. Imports and signatures are checked during
 resolution. Passing a prebuilt Java array as a varargs argument is not generally supported.
 
+A Java `void` method and a Zeron `Unit` result are the same ordinary boundary: the wrapper for a host
+`void` binding is emitted with a `void` result, and a Zeron `Unit` function exposed to Java is a
+`void` method. A host method whose Java signature literally returns a `zeron.lang.Unit` object is
+not that ordinary mapping and is bound through an explicit adapter rather than declared `void`.
+
 Interop is not Java reflection or a general Java type system. Raw generic types, inherited-member
 search, Java fields beyond the implemented subset, arbitrary Java arrays, and implicit conversion
 of already-typed function values are unsupported. Effect-free lambdas and top-level function

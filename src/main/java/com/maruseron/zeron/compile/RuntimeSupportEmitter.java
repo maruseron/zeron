@@ -290,7 +290,19 @@ final class RuntimeSupportEmitter {
                                     code.loadLocal(kind, slotIndex);
                                     slotIndex += kind == TypeKind.LONG || kind == TypeKind.DOUBLE ? 2 : 1;
                                 }
-                                code.invokeinterface(ITERABLE_CLASS, method.name().lexeme(), methodType);
+                                // The bridge keeps the reference result its evidence MethodHandle
+                                // declares, but the contract interface moved to `void` for a `Unit`
+                                // result (ZEP-0198 stage 5), so the invocation follows the contract
+                                // and the bridge materializes the singleton for its own descriptor.
+                                final var contractResultVoid = TypeDescriptor.isVoidResult(
+                                        erased.returnType());
+                                code.invokeinterface(ITERABLE_CLASS, method.name().lexeme(),
+                                        contractResultVoid
+                                                ? methodType.changeReturnType(ConstantDescs.CD_void)
+                                                : methodType);
+                                if (contractResultVoid) {
+                                    code.getstatic(UNIT_CLASS, "INSTANCE", UNIT_CLASS);
+                                }
                                 code.return_(TypeKind.fromDescriptor(methodType.returnType().descriptorString()));
                             });
                 }
@@ -317,9 +329,13 @@ final class RuntimeSupportEmitter {
         code.aaload();
         BytecodeEmitter.emitConversion(context, code, TypeDescriptor.ofAny(), elementType);
         final var erasedCallback = (FunctionDescriptor) TypeSubstitution.erase(callback);
+        final var callbackVoid = TypeDescriptor.isVoidResult(erasedCallback.returnType());
         code.invokeinterface(TypeDescriptor.toJavaClassDesc(erasedCallback), "invoke",
-                BytecodeEmitter.toJavaMethodDescriptor(erasedCallback));
-        code.pop();
+                callbackVoid
+                        ? BytecodeEmitter.toJavaMethodDescriptor(erasedCallback)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : BytecodeEmitter.toJavaMethodDescriptor(erasedCallback));
+        if (!callbackVoid) code.pop();
         code.iload(2);
         code.iconst_1();
         code.iadd();
@@ -631,9 +647,9 @@ final class RuntimeSupportEmitter {
                         code.iload(3);
                         code.aaload();
                         code.checkcast(DISPOSABLE_CLASS);
+                        // `dispose` is an exact-`Unit` contract method and declares `()V`.
                         code.invokeinterface(DISPOSABLE_CLASS, "dispose",
-                                MethodTypeDesc.of(UNIT_CLASS));
-                        code.pop();
+                                MethodTypeDesc.ofDescriptor("()V"));
                         code.invokestatic(DISPOSE_GUARD_CLASS, "exit", emptyVoidMethod());
                         code.labelBinding(endDispose);
                         code.goto_(next);
@@ -929,17 +945,26 @@ final class RuntimeSupportEmitter {
             final var objectShapeKey = FunctionShapeKey.of(objectShape);
             final var objectInterface = ClassDesc.of(FunctionShapeNames.interfaceName(objectShapeKey));
             final var polymorphic = type.hasHiddenSlots();
-            final var methodDescriptor = polymorphic
+            final var declaredDescriptor = polymorphic
                     ? BytecodeEmitter.withHiddenParameters(methodDescriptor(type),
                             type.hiddenEvidenceCount(), type.hiddenDescriptorCount())
                     : methodDescriptor(type);
-            if (!polymorphic && !methodDescriptor.equals(methodDescriptor(objectShape))) {
+            // A source shape whose result is exactly non-nullable `Unit` declares `invoke(…)V`
+            // (ZEP-0198 stage 6). An older `Object`-shaped bridge, when present, still returns the
+            // reference and loads the singleton.
+            final var resultVoid = TypeDescriptor.isVoidResult(type.returnType());
+            final var methodDescriptor = resultVoid
+                    ? declaredDescriptor.changeReturnType(ConstantDescs.CD_void)
+                    : declaredDescriptor;
+            final var objectMethodDescriptor = methodDescriptor(objectShape);
+            final var needsObjectBridge = !polymorphic && !methodDescriptor.equals(objectMethodDescriptor);
+            if (needsObjectBridge) {
                 builder.withInterfaceSymbols(java.util.List.of(objectInterface));
             }
             builder.withMethod("invoke", methodDescriptor,
                     ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT, _ -> {});
-            if (!polymorphic && !methodDescriptor.equals(methodDescriptor(objectShape))) {
-                builder.withMethod("invoke", methodDescriptor(objectShape), ClassFile.ACC_PUBLIC,
+            if (needsObjectBridge) {
+                builder.withMethod("invoke", objectMethodDescriptor, ClassFile.ACC_PUBLIC,
                         methodBuilder -> methodBuilder.withCode(code -> {
                             code.aload(0);
                             for (int index = 0; index < type.invocationParameters().size(); index++) {
@@ -948,7 +973,10 @@ final class RuntimeSupportEmitter {
                                 emitObjectToFunctionType(code, parameter);
                             }
                             code.invokeinterface(classDesc, "invoke", methodDescriptor);
-                            if (type.returnType() instanceof NeverDescriptor) {
+                            if (resultVoid) {
+                                final var unitClass = ClassDesc.of("zeron.lang.Unit");
+                                code.getstatic(unitClass, "INSTANCE", unitClass);
+                            } else if (type.returnType() instanceof NeverDescriptor) {
                                 code.aconst_null();
                             } else {
                                 emitFunctionResultToObject(code, type.returnType());

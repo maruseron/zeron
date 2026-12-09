@@ -149,12 +149,14 @@ evidence overhead (L).
 (`RuntimeSupportEmitter.java:45-68`). `TypeDescriptor.toJavaClassDesc` maps both `Unit` and
 `Unit?` to `zeron.lang.Unit` (`TypeDescriptor.java:189,209,236`). Consequently:
 
+Before ZEP-0198 - and still true for contract methods at stage 4:
+
 - Every `Unit`-returning method returns a reference and executes `getstatic Unit.INSTANCE; areturn`.
 - Every call site in statement position executes `pop`.
 - `Unit` values stored in arrays, fields, or generic positions are references to the singleton.
 - Function shapes that return `Unit` carry a reference return type instead of `void`.
 
-Measured in `main.ignore`:
+Stage 0 measured `main.ignore`:
 
 ```text
 public static zeron.lang.Unit ignore(int);
@@ -168,6 +170,60 @@ caller:
 The allocation is one-time, but the `getstatic`/`areturn`/`pop` sequence, the reference return
 type, and the extra shape distinctions are paid everywhere. It also prevents direct interop with
 Java `void` methods without adapters.
+
+**Measured after stage 3 (2026-12-08):** `UnitVoidAbiTest` compiles a small fixture and records the
+boundary after top-level functions and the entry flip. The before-state in the
+[ZEP-0198 stage table](../zeps/ZEP-0198.md#implementation-stages) keeps the stage 0 record; the rows
+below are the stage that flipped them.
+
+| Method | Descriptor | Statement `pop` | `Unit.INSTANCE` loads | Return |
+| --- | --- | --- | --- | --- |
+| `fn ignore(value: Int): Unit` | `(I)V` | 0 | 0 | `return` |
+| `fn callsIgnore(value: Int): Unit { ignore(value); }` | `(I)V` | 0 | 0 | `return` |
+| `fn returnsIgnore(value: Int): Unit = ignore(value)` | `(I)V` | 0 | 0 | `return` |
+| `fn main(): Unit` | `()V` | 0 | 0 | `return` |
+
+Default-argument wrappers and variadic call sites follow their declaration, and the fixture also
+asserts their `V` results. `LoweredSizeProbe` measured the `minimal` fixture at 1,433,985 bytes before
+the flip and 1,433,689 after it: -296 bytes at the same class count. The committed baseline did not
+change, and `BytecodeQualityBaselineTest` passes.
+
+**Measured after stage 4 (2026-12-09):** class methods, class static functions, property setters, and
+extension methods follow the same rule. `UnitVoidAbiTest.stageFourLowersMethodsSettersAndExtensions`
+compiles a `Counter` class with a mutating method, a class static function, an implicit property
+setter, and an extension method, then asserts `()V`, `(L…Counter;)V`, `(I)V`, and
+`(L…Counter;)V` respectively, no statement `pop` at the call sites, no `getstatic Unit.INSTANCE` in a
+lowered body, and a successful reflective run. A class method or property that satisfies a contract
+requirement keeps the reference form until stage 5, because the contract interface and its dispatch
+sites must flip together. Toggling the `METHOD` surface off and on in the same tree measures the
+size: `minimal` moves 1,433,752 -> 1,431,828 bytes (524 classes) and `collections` moves
+1,556,946 -> 1,555,022 bytes (529 classes), -1,924 bytes each because the standard library carries the
+methods. `LoweredSizeProbe` now accepts `-Dzeron.size.fixture=collections`. The standard-library
+suite (147 tests plus three compile-failure checks) is the runtime evidence for this stage.
+
+**Measured after stages 5-8 (2026-12-09):** contract methods, default bodies, implementations,
+property setters, and their bridges flip together; a `Unit` function shape declares `invoke(…)V` with
+an Object-shaped bridge that loads the singleton; lambda implementations, template factories, function
+values, handler applications, and adapters use the same result form; a host `void` binding emits a
+`void` wrapper and stops materializing. `FunctionShapeKey` is `zeron-function-shape-v3`, and
+`API_INDEX_SCHEMA_VERSION` is 26, so stale shape classes and old indexes cannot satisfy a new call.
+`UnitVoidAbiTest` covers each surface, and `ClassContractTest`, `JavaInteropTest`, the 147-test
+standard-library suite, and `ZeronLibraryIndexTest` are the runtime evidence. The standard-library
+suite exposed two fixed `Unit` descriptors outside the declaration surfaces (`Iterator.close` and
+`Disposable.dispose`); both now invoke `()V`. On the committed corpus, bytes and `pop` improve while
+`unitInstance` rises from 157 to 197 because every Object-shaped `Unit` bridge now loads the singleton
+after a `void` invoke: `minimal` 1,434,048 -> 1,431,226 bytes and 550 -> 407 pops, `lambdas`
+1,434,498 -> 1,431,682 and 550 -> 407, `collections` 1,557,236 -> 1,554,420 and 552 -> 409, at
+unchanged class counts. The gate keeps bytes, methods, and `pop` as hard caps and records
+`unitInstance` as the ZEP-0198 §7 trend.
+
+`UnitCallThroughputProbe` measures the runtime side over a two-million-call statement loop: eight
+measured runs per inlining mode, sixteen child JVMs per compiler state. With the default JIT the
+lowered and reference forms are at parity
+(medians 2.034 vs 2.045 ns/call) because the small callee inlines. With inlining disabled so the
+call boundary survives, the lowered form averages 7.682 ns/call against 7.775: about 1.2% faster,
+matching the removed `getstatic` and `pop`. The change is a size and descriptor cleanup, not a
+throughput win.
 
 **Direction:** accepted as [ZEP-0198](../zeps/ZEP-0198.md) on 2026-12-03. JVM `void` is the canonical
 result for a source result that is exactly non-nullable `Unit`, and expression statements emit no

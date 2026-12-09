@@ -427,7 +427,13 @@ public final class FlowTypingTest {
                     for (int source = 0; source < runtimeValues.length; source++) {
                         final var sourceIndex = source;
                         if (source == target) {
-                            assertEquals(runtimeValues[target], checked.invoke(null, runtimeValues[source]));
+                            if (targetName.equals("Unit")) {
+                                // An exact-`Unit` top-level declaration lowers to `void` (ZEP-0198).
+                                assertNull(checked.invoke(null, runtimeValues[source]));
+                            } else {
+                                assertEquals(runtimeValues[target],
+                                        checked.invoke(null, runtimeValues[source]));
+                            }
                             assertEquals(runtimeValues[target], safe.invoke(null, runtimeValues[source]));
                         } else {
                             final var castFailure = assertThrows(InvocationTargetException.class,

@@ -55,6 +55,12 @@ final class CompilationContext {
     SymbolTable symbols;
     TypeDescriptor lastEmittedType;
     TypeDescriptor currentReturnType;
+    /// ZEP-0198: the last expression left no value because a lowered `Unit` declaration returned
+    /// `void`. A converter materializes `Unit.INSTANCE`; a discarding statement does not pop.
+    boolean lastEmittedVoid;
+    /// The declaration currently being emitted has a `void` result, so its `return` statements emit
+    /// `return_` instead of producing a `Unit` value.
+    boolean currentResultIsVoid;
     /// Inside a generic effect's named constructor the hidden application descriptor is a local
     /// parameter; constructing the canonical payload forwards it unchanged.
     Token currentEffectDescriptorToken;

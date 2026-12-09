@@ -155,6 +155,8 @@ public record ResolutionResult(
                 : null;
     }
 
+    
+
     public Stmt.Method implementationFor(final Stmt.ClassDecl declaration,
                                          final Stmt.ContractUse requiredUse,
                                          final Stmt.ContractMethod required) {

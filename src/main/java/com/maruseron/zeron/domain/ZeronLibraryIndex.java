@@ -1829,6 +1829,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             READ_VERSION.set(previousVersion);
         }
         if (input.read() != -1) throw new IOException("Trailing data in Zeron library index.");
+        if (version == LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES) {
+            rejectLegacyUnitExports(declarations);
+        }
         return new ZeronLibraryIndex(standardLibraryApiVersion, declarations);
     }
 
@@ -1846,6 +1849,69 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         final var index = readFrom(indexPath);
         validateStandardLibraryCompatibility(index);
         return index;
+    }
+
+    /// A schema-9 index predates the canonical `void` `Unit` ABI. The loader cannot carry a
+    /// per-artifact result form through import, so a declaration that exports a `Unit` result is
+    /// rejected instead of emitting a descriptor that disagrees with its provider (ZEP-0198 §5).
+    static void rejectLegacyUnitExports(final List<ExportedDeclaration> declarations)
+            throws IOException {
+        for (final var declaration : declarations) {
+            final var offender = legacyUnitExport(declaration);
+            if (offender == null) continue;
+            throw new IOException("Legacy Zeron API index version "
+                    + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES
+                    + " exports a `Unit` result for '" + offender
+                    + "', which uses the old reference-returning ABI. Rebuild the library "
+                    + "against schema " + VERSION + ".");
+        }
+    }
+
+    /// The first `Unit`-exporting member of an older index declaration, or `null` when the
+    /// declaration has no `Unit` result. A mutating property implies an exact-`Unit` setter.
+    static String legacyUnitExport(final ExportedDeclaration declaration) {
+        return switch (declaration) {
+            case FunctionExport function when isUnitResult(function.signature()) ->
+                    function.qualifiedName();
+            case ExtensionExport extension when isUnitResult(extension.signature()) ->
+                    extension.qualifiedName();
+            case ContractExport contract -> contract.methods().stream()
+                    .filter(method -> isUnitResult(method.signature()))
+                    .findFirst()
+                    .map(method -> contract.qualifiedName() + "." + method.name())
+                    .orElseGet(() -> propertyUnitExport(contract.qualifiedName(),
+                            contract.properties()));
+            case ClassExport type -> type.methods().stream()
+                    .filter(method -> isUnitResult(method.signature()))
+                    .findFirst()
+                    .map(method -> type.qualifiedName() + "." + method.name())
+                    .orElseGet(() -> propertyUnitExport(type.qualifiedName(), type.properties()));
+            case WitnessExport witness -> witness.methods().stream()
+                    .filter(method -> isUnitResult(method.methodSignature())
+                            || isUnitResult(method.helperType()))
+                    .findFirst()
+                    .map(method -> witness.qualifiedName() + "." + method.requirementName())
+                    .orElse(null);
+            case ExternalClassExport external -> external.methods().stream()
+                    .filter(method -> isUnitResult(method.signature()))
+                    .findFirst()
+                    .map(method -> external.qualifiedName() + "." + method.signature().name())
+                    .orElse(null);
+            default -> null;
+        };
+    }
+
+    private static String propertyUnitExport(final String owner,
+                                             final List<PropertyExport> properties) {
+        return properties.stream()
+                .filter(PropertyExport::mutating)
+                .findFirst()
+                .map(property -> owner + "." + property.name())
+                .orElse(null);
+    }
+
+    private static boolean isUnitResult(final FunctionDescriptor signature) {
+        return signature.returnType() instanceof UnitDescriptor;
     }
 
     private static void validateStandardLibraryCompatibility(final ZeronLibraryIndex index) throws IOException {

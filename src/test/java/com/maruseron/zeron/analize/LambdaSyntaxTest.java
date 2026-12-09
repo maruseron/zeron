@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public final class LambdaSyntaxTest {
     @Test
@@ -45,7 +46,9 @@ public final class LambdaSyntaxTest {
                 assertEquals(6, generated.getMethod("withTypedTrailingLambda").invoke(null));
                 assertEquals(7, generated.getMethod("withTypedLambda").invoke(null));
                 assertEquals(7, generated.getMethod("withTwoParameters").invoke(null));
-                assertEquals("Unit", generated.getMethod("withTrailingBlock").invoke(null).toString());
+                assertEquals("void",
+                        generated.getMethod("withTrailingBlock").getReturnType().getName());
+                assertNull(generated.getMethod("withTrailingBlock").invoke(null));
                 assertEquals(9, generated.getMethod("withGenericTrailingLambda").invoke(null));
             }
         } finally {

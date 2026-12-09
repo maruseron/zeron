@@ -121,6 +121,18 @@ final class StatementEmitter {
                 }
             }
             case Stmt.Return(Expr expression, Token _) -> {
+                if (context.currentResultIsVoid) {
+                    // A lowered `Unit` declaration returns `void`: the expression cannot leave a
+                    // result behind, and active cleanups still run before the return (ZEP-0198 §2).
+                    if (expression != null) {
+                        emitExpr(context, composer, expression);
+                        emitPop(context, composer, context.lastEmittedType);
+                    }
+                    emitIteratorClosesToDepth(context, composer, 0);
+                    emitUsingCleanupsToDepth(context, composer, 0);
+                    composer.return_();
+                    break;
+                }
                 if (!context.activeUsingScopes.isEmpty() || !context.activeIterators.isEmpty()) {
                     if (expression == null) {
                         emitUnitValue(context, composer);
@@ -294,9 +306,10 @@ final class StatementEmitter {
         for (final var active : context.activeIterators) {
             if (remaining-- <= 0) break;
             composer.aload(active.local().lvt() + context.localSlotOffset);
+            // `close` is an exact-`Unit` contract method, so the interface declares `()V`
+            // (ZEP-0198 stage 5) and there is no result to drop.
             composer.invokeinterface(ClassDesc.of("zeron.collections.Iterator"), "close",
-                    MethodTypeDesc.of(ClassDesc.of("zeron.lang.Unit")));
-            composer.pop();
+                    MethodTypeDesc.ofDescriptor("()V"));
         }
     }
 

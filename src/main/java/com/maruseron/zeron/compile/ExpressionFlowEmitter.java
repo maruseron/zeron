@@ -1744,8 +1744,15 @@ final class ExpressionFlowEmitter {
         loadPipelineValue(context, composer, handlerValue, handlerType);
         loadPipelineValue(context, composer, exception, TypeDescriptor.ofAny());
         composer.checkcast(carrier);
+        // A handler whose source result is exactly `Unit` uses a `void` shape (ZEP-0198 stage 6);
+        // the handler expression still yields a material `Unit` value here.
+        final var handlerVoid = TypeDescriptor.isVoidResult(handlerType.returnType());
         composer.invokeinterface(TypeDescriptor.toJavaClassDesc(handlerType), "invoke",
-                toJavaMethodDescriptor(handlerType));
+                handlerVoid
+                        ? toJavaMethodDescriptor(handlerType)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : toJavaMethodDescriptor(handlerType));
+        if (handlerVoid) emitUnitValue(context, composer);
         emitConversion(context, composer, handlerType.returnType(), handle.getType());
         composer.labelBinding(done);
         composer.exceptionCatch(start, end, catchLabel, carrier);

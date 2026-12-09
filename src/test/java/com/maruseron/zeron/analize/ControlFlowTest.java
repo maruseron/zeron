@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -403,8 +404,10 @@ public final class ControlFlowTest {
             try (final var loader = new URLClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals("Unit", generated.getMethod("earlyReturn").invoke(null).toString());
-                assertEquals("Unit", generated.getMethod("methodReturn").invoke(null).toString());
+                assertEquals("void", generated.getMethod("earlyReturn").getReturnType().getName());
+                assertEquals("void", generated.getMethod("methodReturn").getReturnType().getName());
+                assertNull(generated.getMethod("earlyReturn").invoke(null));
+                assertNull(generated.getMethod("methodReturn").invoke(null));
             }
         } finally {
             Files.deleteIfExists(classFile);

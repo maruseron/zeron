@@ -324,12 +324,20 @@ final class BytecodeEmitter {
                                         final String propertyName,
                                         final TypeDescriptor declaredType ){
         final var setterName = Stmt.propertySetterName(propertyName);
+        final var lowered = UnitAbi.emitsVoidSetter(context, ownerName, propertyName);
         final var descriptor = toJavaMethodDescriptor(TypeDescriptor.functionOf(
                 setterName, TypeDescriptor.ofUnit(), declaredType));
+        final var invocation = lowered
+                ? descriptor.changeReturnType(ConstantDescs.CD_void)
+                : descriptor;
         if (context.resolution.contracts().containsKey(ownerName)) {
-            composer.invokeinterface(ClassDesc.of(ownerName), setterName, descriptor);
+            composer.invokeinterface(ClassDesc.of(ownerName), setterName, invocation);
         } else {
-            composer.invokevirtual(ClassDesc.of(ownerName), setterName, descriptor);
+            composer.invokevirtual(ClassDesc.of(ownerName), setterName, invocation);
+        }
+        if (lowered) {
+            context.lastEmittedVoid = true;
+            context.lastEmittedType = TypeDescriptor.ofUnit();
         }
     }
 
@@ -562,6 +570,8 @@ final class BytecodeEmitter {
     }
 
     static void emitExpr(CompilationContext context, final CodeBuilder composer, final Expr expr ){
+        // The void flag describes only the most recent expression emission (ZEP-0198).
+        context.lastEmittedVoid = false;
         switch (expr) {
             case Expr.Property property -> {
                 if (property.namespaceValueSymbol() != null) {
@@ -853,13 +863,19 @@ final class BytecodeEmitter {
                 final var generatedInterface = javaSam == null
                         ? TypeDescriptor.toJavaClassDesc(functionType)
                         : TypeDescriptor.toJavaClassDesc(javaSam.interfaceType());
+                // A Zeron shape with an exact-`Unit` result declares `invoke(…)V` (ZEP-0198
+                // stage 6); a Java SAM decides by its own erased result.
+                final var voidReturn = javaSam == null
+                        ? TypeDescriptor.isVoidResult(functionType.returnType())
+                        : javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
                 final var samMethodType = javaSam == null
-                        ? toJavaMethodDescriptor(functionType) : javaSam.erasedMethodType();
+                        ? toJavaMethodDescriptor(functionType, functionType.invocationParameters(),
+                                voidReturn)
+                        : javaSam.erasedMethodType();
                 final var instantiatedMethodType = javaSam == null
                         ? samMethodType : javaSam.instantiatedMethodType();
                 final var implementationType = toJavaMethodDescriptor(functionType,
-                        implementationParameters, javaSam != null
-                                && javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void));
+                        implementationParameters, voidReturn);
                 final var metafactoryType = MethodTypeDesc.of(
                     ClassDesc.of("java.lang.invoke.CallSite"),
                     ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
@@ -1654,8 +1670,18 @@ final class BytecodeEmitter {
         if (runtimeType.hasHiddenSlots()) {
             emitHiddenArguments(context, composer, invoke.evidenceArguments(), invoke.reifiedArguments());
         }
+        final var invokeVoid = !invoke.safe
+                && TypeDescriptor.isVoidResult(runtimeType.returnType());
         composer.invokeinterface(TypeDescriptor.toJavaClassDesc(runtimeType), "invoke",
-                toJavaMethodDescriptor(runtimeType));
+                invokeVoid
+                        ? toJavaMethodDescriptor(runtimeType)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : toJavaMethodDescriptor(runtimeType));
+        if (invokeVoid) {
+            context.lastEmittedVoid = true;
+            context.lastEmittedType = TypeDescriptor.ofUnit();
+            return;
+        }
         final var resultType = invoke.safe
                 ? TypeSubstitution.erase(invoke.getType())
                 : functionType.isGeneric() ? TypeSubstitution.erase(invoke.getType()) : null;
@@ -1734,11 +1760,20 @@ final class BytecodeEmitter {
                 final var invokedType = emittedArguments < fixedArity
                         ? prefixFunctionType(runtimeType, emittedArguments)
                         : runtimeType;
-                final var invocation = withHiddenParameters(toJavaMethodDescriptor(invokedType),
+                final var lowered = isLoweredFunctionCall(context, call, functionType);
+                final var invocation = withHiddenParameters(lowered
+                                ? toJavaMethodDescriptor(invokedType)
+                                        .changeReturnType(ConstantDescs.CD_void)
+                                : toJavaMethodDescriptor(invokedType),
                         call.evidenceArguments().size(), call.reifiedArguments().size());
                 composer.invokestatic(ClassDesc.of(functionOwner),
                         functionName.substring(functionName.lastIndexOf('.') + 1),
                         invocation);
+                if (lowered) {
+                    context.lastEmittedVoid = true;
+                    context.lastEmittedType = TypeDescriptor.ofUnit();
+                    return;
+                }
             } else {
                 for (int i = 0; i < call.arguments.size(); i++) {
                     emitExpr(context, composer, call.arguments.get(i));
@@ -1746,11 +1781,23 @@ final class BytecodeEmitter {
                 }
                 emitHiddenArguments(context, composer, call.evidenceArguments(), call.reifiedArguments());
                 final var invokedType = prefixFunctionType(runtimeType, call.arguments.size());
-                final var invocation = withHiddenParameters(toJavaMethodDescriptor(invokedType),
+                // Decide from the declaration's own type. `invokedType` is erased for a generic
+                // function, and erasure would hide the type parameters that keep its result a
+                // reference at the boundary.
+                final var lowered = isLoweredFunctionCall(context, call, functionType);
+                final var invocation = withHiddenParameters(lowered
+                                ? toJavaMethodDescriptor(invokedType)
+                                        .changeReturnType(ConstantDescs.CD_void)
+                                : toJavaMethodDescriptor(invokedType),
                         call.evidenceArguments().size(), call.reifiedArguments().size());
                 composer.invokestatic(ClassDesc.of(functionOwner),
                         functionName.substring(functionName.lastIndexOf('.') + 1),
                         invocation);
+                if (lowered) {
+                    context.lastEmittedVoid = true;
+                    context.lastEmittedType = TypeDescriptor.ofUnit();
+                    return;
+                }
             }
             if (functionType.isGeneric()) {
                 final var instantiated = TypeSubstitution.erase(call.getType());
@@ -1806,15 +1853,33 @@ final class BytecodeEmitter {
             emitHiddenArguments(context, composer, call.evidenceArguments(), call.reifiedArguments());
         }
 
-        composer.invokeinterface(TypeDescriptor.toJavaClassDesc(invocationType), "invoke",
-                toJavaMethodDescriptor(invocationType));
-        if (functionType.isGeneric() || constrainedTemplate) {
+                    final var lowered = TypeDescriptor.isVoidResult(invocationType.returnType());
+            composer.invokeinterface(TypeDescriptor.toJavaClassDesc(invocationType), "invoke",
+                    lowered
+                            ? toJavaMethodDescriptor(invocationType)
+                                    .changeReturnType(ConstantDescs.CD_void)
+                            : toJavaMethodDescriptor(invocationType));
+            if (lowered) {
+                context.lastEmittedVoid = true;
+                context.lastEmittedType = TypeDescriptor.ofUnit();
+            } else if (functionType.isGeneric() || constrainedTemplate) {
             final var instantiatedReturn = TypeSubstitution.erase(call.getType());
             emitConversion(context, composer, invocationType.returnType(), instantiatedReturn);
             context.lastEmittedType = call.getType();
         } else {
             context.lastEmittedType = functionType.returnType();
         }
+    }
+
+    /// Whether the call targets a declaration whose emitted result is `void` (ZEP-0198 stage 3).
+    /// A library declaration without a local body keeps the reference form, and a generic or
+    /// evidenced function erases its result and is excluded by `UnitAbi`.
+    private static boolean isLoweredFunctionCall(final CompilationContext context,
+                                                 final Expr.Call call,
+                                                 final FunctionDescriptor declaredType) {
+        final var declaration = call.resolvedFunctionDeclaration();
+        if (declaration == null) return false;
+        return UnitAbi.emitsVoidResult(context, declaration, declaredType);
     }
 
     private static boolean isInferredConstrainedLambdaBinding(final com.maruseron.zeron.analize.Bind binding) {
@@ -2388,10 +2453,20 @@ final class BytecodeEmitter {
                 emitExpr(context, composer, call.arguments.get(index));
                 emitConversion(context, composer, context.lastEmittedType, runtimeType.parameters().get(index));
             }
+            final var lowered = TypeDescriptor.isVoidResult(runtimeType.returnType());
             composer.invokeinterface(TypeDescriptor.toJavaClassDesc(runtimeType), "invoke",
-                    toJavaMethodDescriptor(runtimeType));
-            emitConversion(context, composer, runtimeType.returnType(), TypeSubstitution.erase(call.getType()));
-            context.lastEmittedType = call.getType();
+                    lowered
+                            ? toJavaMethodDescriptor(runtimeType)
+                                    .changeReturnType(ConstantDescs.CD_void)
+                            : toJavaMethodDescriptor(runtimeType));
+            if (lowered) {
+                context.lastEmittedVoid = true;
+                context.lastEmittedType = TypeDescriptor.ofUnit();
+            } else {
+                emitConversion(context, composer, runtimeType.returnType(),
+                        TypeSubstitution.erase(call.getType()));
+                context.lastEmittedType = call.getType();
+            }
             return;
         }
         if (call.functionProperty() != null) {
@@ -2613,6 +2688,12 @@ final class BytecodeEmitter {
         final var resolvedDescriptor = call.resolvedDescriptor() == null
             ? descriptor
             : call.resolvedDescriptor();
+        // A contract dispatch site and the contract interface flip together (ZEP-0198 stage 5),
+        // so the call form follows the contract method when one is selected.
+        final var loweredMethod = contractMethod != null
+                ? UnitAbi.emitsVoidContractMethod(contractMethod)
+                : classMethod != null && classOwner != null
+                        && UnitAbi.emitsVoidMethod(context, classOwner, classMethod, descriptor);
 
         if (!receiverOnStack) emitExpr(context, composer, call.receiver);
         if (call.receiverRequiresCast()) composer.checkcast(ClassDesc.of(ownerName));
@@ -2647,14 +2728,17 @@ final class BytecodeEmitter {
                 : prefixFunctionType(descriptor, emittedArguments);
         final var methodType = withHiddenParameters(toJavaMethodDescriptor(invokedType),
                 call.evidenceArguments().size(), call.reifiedArguments().size());
+        final var invocationType = loweredMethod
+                ? methodType.changeReturnType(ConstantDescs.CD_void)
+                : methodType;
         if (contractMethod != null) {
             composer.invokeinterface(ClassDesc.of(ownerName), call.name.lexeme(),
-                    methodType);
+                    invocationType);
         } else if (classOwner != null && classOwner.isEffect() && classMethod.isPublic()
                 && classOwner.typeParameters().isEmpty()
                 && context.resolution.isStatelessEffect(ownerName)) {
             composer.invokeinterface(ClassDesc.of(ownerName), call.name.lexeme(),
-                    methodType);
+                    invocationType);
         } else if (!classMethod.isPublic() && context.emittingLambdaImplementation
                 && !isSamePackage(ownerName, context.mainClassName)) {
             final var erasedDescriptor = (FunctionDescriptor) TypeSubstitution.erase(invokedType);
@@ -2666,10 +2750,15 @@ final class BytecodeEmitter {
                             call.evidenceArguments().size(), call.reifiedArguments().size()));
         } else if (!classMethod.isPublic() && !context.emittingLambdaImplementation) {
             composer.invokespecial(ClassDesc.of(ownerName), call.name.lexeme(),
-                    methodType);
+                    invocationType);
         } else {
             composer.invokevirtual(ClassDesc.of(ownerName), call.name.lexeme(),
-                    methodType);
+                    invocationType);
+        }
+        if (loweredMethod) {
+            context.lastEmittedVoid = true;
+            context.lastEmittedType = TypeDescriptor.ofUnit();
+            return;
         }
         final var erasedReturnType = TypeSubstitution.erase(descriptor.returnType());
         emitConversion(context, composer, erasedReturnType, resolvedDescriptor.returnType());
@@ -2708,8 +2797,17 @@ final class BytecodeEmitter {
             emitExpr(context, composer, call.arguments.get(index));
             emitConversion(context, composer, context.lastEmittedType, runtimeType.parameters().get(index));
         }
+        final var lowered = TypeDescriptor.isVoidResult(runtimeType.returnType());
         composer.invokeinterface(TypeDescriptor.toJavaClassDesc(runtimeType), "invoke",
-                toJavaMethodDescriptor(runtimeType));
+                lowered
+                        ? toJavaMethodDescriptor(runtimeType)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : toJavaMethodDescriptor(runtimeType));
+        if (lowered) {
+            context.lastEmittedVoid = true;
+            context.lastEmittedType = TypeDescriptor.ofUnit();
+            return;
+        }
         emitConversion(context, composer, runtimeType.returnType(), TypeSubstitution.erase(call.getType()));
         context.lastEmittedType = call.getType();
     }
@@ -2817,9 +2915,16 @@ final class BytecodeEmitter {
                     ? prefixFunctionType(runtimeType, emittedArguments + 1)
                     : runtimeType
                 : prefixFunctionType(runtimeType, emittedArguments + 1);
+        final var lowered = UnitAbi.emitsVoidResult(extension, sourceType);
+        final var invocationType = withHiddenParameters(toJavaMethodDescriptor(invokedType),
+                call.evidenceArguments().size(), call.reifiedArguments().size());
         composer.invokestatic(ClassDesc.of(owner), extension.name().lexeme(),
-                withHiddenParameters(toJavaMethodDescriptor(invokedType),
-                        call.evidenceArguments().size(), call.reifiedArguments().size()));
+                lowered ? invocationType.changeReturnType(ConstantDescs.CD_void) : invocationType);
+        if (lowered) {
+            context.lastEmittedVoid = true;
+            context.lastEmittedType = TypeDescriptor.ofUnit();
+            return;
+        }
         emitConversion(context, composer, runtimeType.returnType(), call.getType());
         context.lastEmittedType = call.getType();
     }
@@ -3392,7 +3497,8 @@ final class BytecodeEmitter {
 
     static void emitExternalFunction(CompilationContext context, final CodeBuilder composer,
                                       final FunctionDescriptor signature,
-                                      final FunctionBindingRegistry.Binding binding ){
+                                      final FunctionBindingRegistry.Binding binding,
+                                      final boolean lowered ){
         final var target = binding.target();
         if (target instanceof FunctionBindingRegistry.IntrinsicBinding intrinsicBinding) {
             emitExternalFunctionArguments(context, composer, signature);
@@ -3483,8 +3589,14 @@ final class BytecodeEmitter {
             throw new IllegalStateException("Unsupported external function binding target.");
         }
         if (methodDescriptor.returnType().equals(ConstantDescs.CD_void)) {
-            emitUnitValue(context, composer);
-            composer.areturn();
+            // A lowered external wrapper returns nothing; a wrapper still on the reference form
+            // materializes the singleton for its own descriptor (ZEP-0198 stage 7).
+            if (lowered) {
+                composer.return_();
+            } else {
+                emitUnitValue(context, composer);
+                composer.areturn();
+            }
         } else {
             emitJavaReturnAdaptation(context, composer, methodDescriptor.returnType(), signature.returnType());
             composer.return_(TypeKind.fromDescriptor(
@@ -3987,9 +4099,15 @@ final class BytecodeEmitter {
 
     static void emitUnitValue(CompilationContext context, final CodeBuilder composer ){
         composer.getstatic(UNIT_CLASS, "INSTANCE", UNIT_CLASS);
+        context.lastEmittedVoid = false;
     }
 
     static void emitPop(CompilationContext context, final CodeBuilder composer, final TypeDescriptor type ){
+        if (context.lastEmittedVoid) {
+            // A discarded result of a lowered declaration produced no value to drop.
+            context.lastEmittedVoid = false;
+            return;
+        }
         switch (TypeDescriptor.toJavaClassDesc(type).descriptorString()) {
             case "V" -> {}
             case "D", "J" -> composer.pop2();
@@ -4354,6 +4472,11 @@ final class BytecodeEmitter {
                                        final TypeDescriptor targetType,
                                        final TypeDescriptor sourceRepresentation,
                                        final TypeDescriptor sourceValueType ){
+        if (context.lastEmittedVoid) {
+            // A lowered declaration produced no value, and reaching a conversion means the caller
+            // needs a material `Unit` here (ZEP-0198 §3).
+            emitUnitValue(context, composer);
+        }
         if (StoredExistentialSupport.isHolderType(targetType)) {
             context.lastEmittedType = targetType;
             return;

@@ -22,7 +22,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 5 | [ZEP-0182](../../zeps/ZEP-0182.md) | Hidden-class anonymous constants: object literals, handler values, named handler declarations, class-byte embedding, and named/lambda fallbacks | 4 | Draft | — |
 | 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | 1; coordinates with 5 | Ready | — |
 | 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
-| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | 1 | Accepted | — |
+| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | 1 | Ready | — |
 | 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | 1; coordinates with 4 and 5 | Accepted | — |
 | 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 and 11 | Draft | — |
 | 11 | [ZEP-0203](../../zeps/ZEP-0203.md) | Canonical witness selection for derived equality and hashing: scope-independent component selection, direct derived helper bodies, the index/fallback rule, and the shared component evidence plan | 1; coordinates with 10 | Draft | — |
@@ -89,8 +89,37 @@ non-nullable `Unit`. It follows part 1 because the baseline and gates come first
 material value emits the `void` call and then loads `Unit.INSTANCE`, so the ABI does not depend on
 caller use or whole-program analysis. The new library-index schema is the ABI marker and is a hard
 break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
-The part requires a coordinated schema and standard-library API bump in the same cycle as the other
-accepted changes. It interacts with part 9's shape identity, where one canonical shape per key
+The part takes its own schema and standard-library API bump (25 → 26); the single-bump-per-cycle
+rule was retired on 2026-12-08. Implementation is tracked as the nine stages recorded in
+[ZEP-0198's implementation stages](../../zeps/ZEP-0198.md#implementation-stages). Stages 0-4
+landed on 2026-12-08 and 2026-12-09: they record the `Unit` boundary in `UnitVoidAbiTest`, pin
+`TypeDescriptor.isVoidResult` and `toJavaResultClassDesc`, add the `UnitAbi` policy and the
+function-reference and entry-runner wiring, flip ordinary top-level functions and the entry to
+`void`, and then flip class methods, class static functions, property setters, and extension methods
+with their member-call and extension-call sites. Default-argument wrappers and variadic call sites
+follow their declaration; generic or evidenced results keep the reference at the erased boundary,
+contract methods and properties keep it until stage 5, and an HKT or cross-package lambda bridge
+materializes the singleton when it keeps a reference descriptor. The stage 3 probe measured the
+`minimal` fixture at -296 bytes with an unchanged class count, and the committed baseline still gates
+the corpus. Stage 4 measures -1,924 bytes on both probed corpora with the `METHOD` surface toggled:
+`minimal` moves 1,433,752 -> 1,431,828 (524 classes) and `collections` 1,556,946 -> 1,555,022 (529
+classes), since the standard library carries the methods. It is verified by the
+class/extension/setter assertions, `ClassContractTest`, and the 147-test standard-library suite.
+`UnitCallThroughputProbe` finds steady-state parity (the small callee inlines) and about 1.2% less
+time per call when inlining is disabled, so the stage is a size and descriptor cleanup rather than a
+throughput win. Stages 5-8 landed on 2026-12-09 and complete the ABI: contract declarations,
+defaults, implementations, property setters, and bridges flip together; a `Unit` shape declares
+`invoke(…)V` with an Object-shaped bridge that loads the singleton; lambda implementations, template
+factories, function values, handler applications, and adapters use the result form; a host `void`
+binding emits a `void` wrapper and stops materializing; and the index schema is 26 with
+`FunctionShapeKey` v3. A schema-9 index that exports a `Unit` result is rejected rather than mixed
+with the canonical ABI. On the committed corpus, bytes move `minimal` 1,434,048 -> 1,431,226,
+`lambdas` 1,434,498 -> 1,431,682, and `collections` 1,557,236 -> 1,554,420; `pop` moves 550 -> 407 and
+552 -> 409. `unitInstance` rises 157 -> 197, the intended Object-bridge materialization, and is
+recorded as the ZEP-0198 §7 trend rather than a hard cap. The part is Ready: stages 0-8 are verified
+by `UnitVoidAbiTest`, `ClassContractTest`, `JavaInteropTest`, `FunctionShapeKeyTest`, `LambdaSyntaxTest`,
+`ZeronLibraryIndexTest`, `LegacyUnitAbiTest`, `BytecodeQualityBaselineTest`, and the 147-test
+standard-library suite. It interacts with part 9's shape identity, where one canonical shape per key
 returns `void` and an Object-shaped bridge materializes the instance, and with part 10's evidence
 parameter materialization.
 

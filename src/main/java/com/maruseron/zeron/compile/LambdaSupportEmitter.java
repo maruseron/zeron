@@ -21,7 +21,11 @@ final class LambdaSupportEmitter {
                 ? TypeDescriptor.toJavaClassDesc(functionType)
                 : TypeDescriptor.toJavaClassDesc(javaSam.interfaceType());
         final var samMethodType = javaSam == null
-                ? toJavaMethodDescriptor(functionType) : javaSam.erasedMethodType();
+                ? (TypeDescriptor.isVoidResult(functionType.returnType())
+                        ? toJavaMethodDescriptor(functionType)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : toJavaMethodDescriptor(functionType))
+                : javaSam.erasedMethodType();
         final var instantiatedMethodType = javaSam == null
                 ? samMethodType : javaSam.instantiatedMethodType();
         final var helper = context.lambdaPlan.functionReference(reference);
@@ -103,19 +107,42 @@ final class LambdaSupportEmitter {
         for (int index = 0; index < targetType.hiddenDescriptorCount(); index++) {
             composer.aload(targetDescriptorBase + index);
         }
+        // The source declaration may be lowered to a `void` result while the target shape keeps the
+        // reference form, so the bridge's own invocation has to follow the declaration. The
+        // declaration's own type decides, not the erased reference type instantiated for the
+        // function value: a generic source keeps its reference descriptor at every call site.
+        final var declaration = reference.declaration();
+        final var declaredType = declaration == null
+                ? sourceType
+                : declaration.typeDescriptor().returnType() instanceof InferDescriptor
+                        ? context.symbols.getFunctionType(
+                                context.resolution.functionSymbolToken(declaration.name()))
+                        : declaration.typeDescriptor();
+        final var sourceEmitsVoid = declaration != null
+                && UnitAbi.emitsVoidResult(context, declaration, declaredType);
+        final var sourceDescriptor = toJavaMethodDescriptor(sourceType);
         composer.invokestatic(ClassDesc.of(owner),
             reference.functionName().substring(reference.functionName().lastIndexOf('.') + 1),
-            withHiddenParameters(toJavaMethodDescriptor(sourceType),
+            withHiddenParameters(sourceEmitsVoid
+                            ? sourceDescriptor.changeReturnType(ConstantDescs.CD_void)
+                            : sourceDescriptor,
                     reference.evidenceArguments().size() + targetType.hiddenEvidenceCount(),
                     reference.reifiedArguments().size() + targetType.hiddenDescriptorCount()));
-        final var voidReturn = reference.javaSamTarget() != null
-                && reference.javaSamTarget().erasedMethodType().returnType()
-                        .equals(ConstantDescs.CD_void);
+        final var referenceSam = reference.javaSamTarget();
+        final var voidReturn = referenceSam != null
+                ? referenceSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void)
+                : TypeDescriptor.isVoidResult(targetType.returnType());
         if (voidReturn) {
-            if (!(sourceType.returnType() instanceof UnitDescriptor)) {
-                emitPop(context, composer, sourceType.returnType());
-            }
+            // A `void` host shape discards whatever the source produced. Before the ABI switch the
+            // source still returns the `Unit` reference, so it must be dropped here; a `Unit` source
+            // used to be skipped, which left a value on the stack at `return`.
+            if (!sourceEmitsVoid) emitPop(context, composer, sourceType.returnType());
             composer.return_();
+        } else if (sourceEmitsVoid) {
+            // A reference-returning shape over a lowered source materializes the singleton.
+            emitUnitValue(context, composer);
+            composer.return_(TypeKind.fromDescriptor(
+                TypeDescriptor.toJavaClassDesc(targetType.returnType()).descriptorString()));
         } else {
             emitConversion(context, composer, sourceType.returnType(), targetType.returnType());
             composer.return_(TypeKind.fromDescriptor(
@@ -139,10 +166,14 @@ final class LambdaSupportEmitter {
         for (int index = 0; index < reference.targetType().hiddenDescriptorCount(); index++) {
             parameters.add(RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE);
         }
+        // A Zeron shape with an exact-`Unit` result is `void`; a Java SAM decides by its own
+        // erased method type, so a host method that literally returns the singleton keeps the
+        // reference form.
         return toJavaMethodDescriptor(reference.targetType(), parameters,
                 reference.javaSamTarget() != null
-                        && reference.javaSamTarget().erasedMethodType().returnType()
-                                .equals(ConstantDescs.CD_void));
+                        ? reference.javaSamTarget().erasedMethodType().returnType()
+                                .equals(ConstantDescs.CD_void)
+                        : TypeDescriptor.isVoidResult(reference.targetType().returnType()));
     }
 
 
@@ -154,7 +185,8 @@ final class LambdaSupportEmitter {
         final var captures = context.lambdaPlan.captures(lambda);
         final var javaSam = lambda.javaSamTarget();
         final var voidReturn = javaSam != null
-                && javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
+                ? javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void)
+                : TypeDescriptor.isVoidResult(functionType.returnType());
         final var evidenceFields = BytecodeEmitter.evidenceFields(
                 context, functionType.typeParameters(), "lambda",
                 context.lambdaPlan.lambdaMethodName(lambda));
@@ -269,6 +301,11 @@ final class LambdaSupportEmitter {
         final var functionType = (FunctionDescriptor) lambda.getType();
         final var erasedFunctionType = (FunctionDescriptor) TypeSubstitution.erase(functionType);
         final var samType = erasedFunctionType.withHiddenSlots(0, 0);
+        // The template factory creates the same shape the lambda implementation implements, so a
+        // `Unit` result is `void` here as well (ZEP-0198 stage 6).
+        final var samDescriptor = TypeDescriptor.isVoidResult(samType.returnType())
+                ? toJavaMethodDescriptor(samType).changeReturnType(ConstantDescs.CD_void)
+                : toJavaMethodDescriptor(samType);
         final var captures = context.lambdaPlan.captureTypes(lambda);
         final var evidenceCount = BytecodeEmitter.evidenceFields(
                 context, functionType.typeParameters(), "lambda",
@@ -298,7 +335,11 @@ final class LambdaSupportEmitter {
                 DirectMethodHandleDesc.Kind.STATIC,
                 ClassDesc.of(context.mainClassName),
                 context.lambdaPlan.lambdaMethodName(lambda),
-                toJavaMethodDescriptor(samType, implementationParameters).descriptorString());
+                (TypeDescriptor.isVoidResult(samType.returnType())
+                        ? toJavaMethodDescriptor(samType, implementationParameters)
+                                .changeReturnType(ConstantDescs.CD_void)
+                        : toJavaMethodDescriptor(samType, implementationParameters))
+                        .descriptorString());
         final var metafactoryType = MethodTypeDesc.of(
                 ClassDesc.of("java.lang.invoke.CallSite"),
                 ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
@@ -316,9 +357,9 @@ final class LambdaSupportEmitter {
                 metafactory,
                 "invoke",
                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(samType), invokedParameters),
-                toJavaMethodDescriptor(samType),
+                samDescriptor,
                 implementation,
-                toJavaMethodDescriptor(samType)));
+                samDescriptor));
         composer.areturn();
     }
 
@@ -326,6 +367,7 @@ final class LambdaSupportEmitter {
     static void emitNullableFunctionAdapterImplementation(CompilationContext context, final CodeBuilder composer,
                                                            final FunctionDescriptor sourceType,
                                                            final FunctionDescriptor targetType ){
+        final var targetVoid = TypeDescriptor.isVoidResult(targetType.returnType());
         final var nullValue = composer.newLabel();
         composer.aload(0);
         composer.invokestatic(ClassDesc.of("java.util.Objects"), "isNull",
@@ -333,12 +375,20 @@ final class LambdaSupportEmitter {
         composer.ifne(nullValue);
         composer.aload(0);
         emitFunctionAdapter(context, composer, sourceType, targetType);
-        composer.return_(TypeKind.fromDescriptor(
-                TypeDescriptor.toJavaClassDesc(targetType).descriptorString()));
+        if (targetVoid) {
+            composer.return_();
+        } else {
+            composer.return_(TypeKind.fromDescriptor(
+                    TypeDescriptor.toJavaClassDesc(targetType).descriptorString()));
+        }
         composer.labelBinding(nullValue);
-        composer.aconst_null();
-        composer.return_(TypeKind.fromDescriptor(
-                TypeDescriptor.toJavaClassDesc(targetType).descriptorString()));
+        if (targetVoid) {
+            composer.return_();
+        } else {
+            composer.aconst_null();
+            composer.return_(TypeKind.fromDescriptor(
+                    TypeDescriptor.toJavaClassDesc(targetType).descriptorString()));
+        }
     }
 
     static void emitFunctionAdapter(CompilationContext context, final CodeBuilder composer,
@@ -346,7 +396,10 @@ final class LambdaSupportEmitter {
                                     final FunctionDescriptor targetType ){
         final var sourceInterface = TypeDescriptor.toJavaClassDesc(sourceType);
         final var targetInterface = TypeDescriptor.toJavaClassDesc(targetType);
-        final var targetMethodType = toJavaMethodDescriptor(targetType);
+        final var targetVoid = TypeDescriptor.isVoidResult(targetType.returnType());
+        final var targetMethodType = targetVoid
+                ? toJavaMethodDescriptor(targetType).changeReturnType(ConstantDescs.CD_void)
+                : toJavaMethodDescriptor(targetType);
                 final var adapterName = context.lambdaPlan.adapterName(sourceType, targetType) != null
                 ? context.lambdaPlan.adapterName(sourceType, targetType)
                 : context.lambdaPlan.ensureAdapterName(sourceType, targetType);
@@ -370,7 +423,11 @@ final class LambdaSupportEmitter {
             DirectMethodHandleDesc.Kind.STATIC,
                         ClassDesc.of(context.currentHolderName),
             adapterName,
-            toJavaMethodDescriptor(targetType, implementationParameters).descriptorString());
+            (targetVoid
+                    ? toJavaMethodDescriptor(targetType, implementationParameters)
+                            .changeReturnType(ConstantDescs.CD_void)
+                    : toJavaMethodDescriptor(targetType, implementationParameters))
+                    .descriptorString());
         composer.invokedynamic(DynamicCallSiteDesc.of(
                 metafactory,
                 "invoke",
@@ -400,11 +457,29 @@ final class LambdaSupportEmitter {
         for (var hidden = 0; hidden < witnessCount + reifiedCount; hidden++) {
             composer.aload(slot++);
         }
-        composer.invokeinterface(TypeDescriptor.toJavaClassDesc(sourceType), "invoke",
-            BytecodeEmitter.withHiddenParameters(toJavaMethodDescriptor(sourceType),
-                    witnessCount, reifiedCount));
         final var sourceReturn = sourceType.returnType();
         final var targetReturn = targetType.returnType();
+        final var sourceVoid = TypeDescriptor.isVoidResult(sourceReturn);
+        final var targetVoid = TypeDescriptor.isVoidResult(targetReturn);
+        composer.invokeinterface(TypeDescriptor.toJavaClassDesc(sourceType), "invoke",
+            BytecodeEmitter.withHiddenParameters(sourceVoid
+                            ? toJavaMethodDescriptor(sourceType)
+                                    .changeReturnType(ConstantDescs.CD_void)
+                            : toJavaMethodDescriptor(sourceType),
+                    witnessCount, reifiedCount));
+        if (targetVoid) {
+            if (!sourceVoid) emitPop(context, composer, sourceReturn);
+            composer.return_();
+            return;
+        }
+        if (sourceVoid) {
+            // The source produced no value, but the target shape returns a reference. The only
+            // exact-`Unit` source in that case is materialized here (ZEP-0198 §3).
+            emitUnitValue(context, composer);
+            composer.return_(TypeKind.fromDescriptor(
+                    TypeDescriptor.toJavaClassDesc(targetReturn).descriptorString()));
+            return;
+        }
         if (sourceReturn instanceof NeverDescriptor) {
             if (!(targetReturn instanceof NeverDescriptor)) {
                 composer.aconst_null();

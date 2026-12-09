@@ -33,9 +33,14 @@ public final class CompilationDiagnosticsTest {
             compiler.resolve();
             compiler.compile();
 
-            assertJava25Class(output.resolve("Main.class"));
-            assertJava25Class(output.resolve("Box.class"));
-            assertJava25Class(output.resolve("zeron/lang/Unit.class"));
+            try (final var classes = Files.walk(output)) {
+                final var emitted = classes.filter(path -> path.toString().endsWith(".class"))
+                        .toList();
+                assertFalse(emitted.isEmpty());
+                for (final var classFile : emitted) {
+                    assertJava25Class(classFile);
+                }
+            }
         } finally {
             deleteTree(output);
         }

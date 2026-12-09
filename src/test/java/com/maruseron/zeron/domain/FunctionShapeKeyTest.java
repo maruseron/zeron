@@ -27,7 +27,7 @@ public final class FunctionShapeKeyTest {
                 .startsWith("zeron.runtime.Lambda$V2$1$String$To$Int$"));
         assertTrue(FunctionShapeNames.interfaceName(first).matches(
                 "zeron\\.runtime\\.Lambda\\$V2\\$1\\$String\\$To\\$Int\\$[0-9a-f]{64}"));
-        assertTrue(FunctionShapeKey.of(first).canonicalEncoding().startsWith("zeron-function-shape-v1;"));
+        assertTrue(FunctionShapeKey.of(first).canonicalEncoding().startsWith("zeron-function-shape-v3;"));
     }
 
     @Test
@@ -41,7 +41,7 @@ public final class FunctionShapeKeyTest {
         assertNotEquals(FunctionShapeKey.of(ordinary), FunctionShapeKey.of(evidence));
         assertNotEquals(FunctionShapeKey.of(evidence), FunctionShapeKey.of(twoDescriptors));
         assertTrue(FunctionShapeKey.of(evidence).canonicalEncoding()
-                .startsWith("zeron-function-shape-v2-e1-d0;"));
+                .startsWith("zeron-function-shape-v3-e1-d0;"));
         assertNotEquals(FunctionShapeNames.interfaceName(ordinary),
                 FunctionShapeNames.interfaceName(evidence));
     }

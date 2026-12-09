@@ -12,6 +12,13 @@
   flags of generic applications. Indexes that predate the current schema (12 through 24) are
   rejected with a rebuild diagnostic rather than partially read; schema 9 remains readable as the
   pre-`under` reference.
+- `Unit` results at JVM boundaries (ZEP-0198) now emit `void` when the source result is exactly
+  non-nullable `Unit`: declarations, contract methods and defaults, function shapes, lambdas, and
+  host `void` bindings use `V`, statement positions carry no `pop`, and the singleton is loaded only
+  at erased or host positions. The API-index schema advances to 26 and function-shape keys use the
+  `zeron-function-shape-v3` encoding, so compiled libraries and generated shape classes must be
+  rebuilt once. Schema 9 remains readable, but a schema-9 index that exports a `Unit` result is
+  rejected because the older reference-returning ABI cannot be mixed with the canonical form.
 - Arithmetic operators now require per-operator capability contracts instead of the `Numeric`
   aggregate: `Additive`, `Subtractive`, `Negatable`, `Multiplicative`, and `Divisible` for `+`, `-`,
   unary `-`, `*`, and `/`; `Numeric` and `Fractional` require those capabilities. A user-defined

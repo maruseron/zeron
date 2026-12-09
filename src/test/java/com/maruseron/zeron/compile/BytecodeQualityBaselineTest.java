@@ -51,6 +51,11 @@ public final class BytecodeQualityBaselineTest {
                 record(fixture, metrics, measured);
                 if (!update) {
                     for (final var entry : metrics.entrySet()) {
+                        // ZEP-0198 §7 records `getstatic` counts, including `unitInstance`, as a
+                        // trend rather than a threshold: the canonical `void` ABI materializes the
+                        // singleton at erased Object-shaped bridges, so this count rises while
+                        // bytes, methods, and `pop` keep falling.
+                        if (entry.getKey().equals("instr.unitInstance")) continue;
                         final var key = fixture + "." + entry.getKey();
                         final var expected = baseline.get(key);
                         assertTrue("Baseline is missing " + key, expected != null);

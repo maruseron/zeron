@@ -4,8 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 public final class FunctionShapeKey {
-    private static final String ENCODING_VERSION = "zeron-function-shape-v1;";
-    private static final String POLYMORPHIC_ENCODING_VERSION = "zeron-function-shape-v2-e";
+    // Version 3 flips an exact-`Unit` result to a `void` invoke descriptor (ZEP-0198 stage 6), so
+    // an old generated shape class cannot satisfy a new call.
+    private static final String ENCODING_VERSION = "zeron-function-shape-v3;";
+    private static final String POLYMORPHIC_ENCODING_VERSION = "zeron-function-shape-v3-e";
     private static final int MAX_READABLE_SIGNATURE_LENGTH = 64;
 
     private final String canonicalEncoding;

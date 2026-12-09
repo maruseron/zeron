@@ -297,6 +297,19 @@ public sealed interface TypeDescriptor
         };
     }
 
+    /// Whether a source result of this type is emitted as the JVM `void` result. Only an exactly
+    /// non-nullable `Unit` qualifies: `Unit?`, arrays, fields, generic and evidence slots, captured
+    /// and projected types, and host object positions keep the reference (ZEP-0198).
+    static boolean isVoidResult(final TypeDescriptor type) {
+        return type instanceof UnitDescriptor;
+    }
+
+    /// The descriptor of a declaration or invocation result. This is the only place `Unit` maps to
+    /// `void`; stored, erased, nullable, and host-object positions keep `toJavaClassDesc`.
+    static ClassDesc toJavaResultClassDesc(final TypeDescriptor type) {
+        return isVoidResult(type) ? ConstantDescs.CD_void : toJavaClassDesc(type);
+    }
+
     static ClassDesc toJavaWrapper(final TypeDescriptor td) {
         return switch (td) {
             case InferDescriptor         _ ->

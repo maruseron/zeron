@@ -179,6 +179,9 @@ public final class CliParserTest {
     @Test
     public void parsesReplAndStandardLibraryBuildCommands() throws Exception {
         assertFalse(((CliParser.Repl) parse()).debug());
+        final var transcript = createFile("transcript.script");
+        final var replWithScript = (CliParser.Repl) parse("repl", "--script", transcript.toString());
+        assertEquals(Optional.of(transcript), replWithScript.script());
         final var outputDirectory = temporaryFolder.getRoot().toPath().resolve("stdlib");
         final var jarOutput = temporaryFolder.getRoot().toPath().resolve("stdlib.jar");
         final var build = (CliParser.BuildStandardLibrary) parse(

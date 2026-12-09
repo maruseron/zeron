@@ -57,6 +57,16 @@ final class CliMetadata {
     static final List<Command> COMMANDS = List.of(
             new Command("version", "zeron version", "Print the running Zeron distribution version.",
                     List.of(), "The alias 'zeron --version' has the same behavior."),
+            new Command("repl", "zeron repl [--script <file>] [--debug]",
+                    "Start the interactive REPL or execute a transcript.",
+                    List.of("--script", "--debug"),
+                    "With no arguments, 'zeron' starts the same prompt. With --script, reads a "
+                    + "transcript file, executes its inputs, suppresses prompts and color, and does "
+                    + "not compare expected output. It exits 0 when every submission is accepted, "
+                    + "1 when a submission is rejected or its evaluation fails, and 2 for usage, "
+                    + "transcript-format, or execution-agent startup failure. Transcript lines "
+                    + "beginning with '>' start a submission, '...' continues one, '#' is a comment, "
+                    + "and other lines are treated as expected output and ignored."),
             new Command("init", "zeron init", "Create a starter manifest and entry source.",
                     List.of(), "Writes zeron.toml and src/main.zn in the current directory and refuses "
                     + "to overwrite either file."),
@@ -102,7 +112,7 @@ final class CliMetadata {
                     "Select the project manifest.",
                     "Defaults to zeron.toml in the current directory. Paths inside the manifest resolve "
                     + "relative to the manifest file."),
-            new Option("--debug", "-d", "", Set.of("build", "run", "test", "lsp"),
+            new Option("--debug", "-d", "", Set.of("build", "run", "test", "lsp", "repl"),
                     "Print compiler traces.",
                     "Writes parser, resolver, and compiler traces to stderr. The short alias is -d."),
             new Option("--deny-warnings", "", "", Set.of("build", "run", "test"),
@@ -124,6 +134,11 @@ final class CliMetadata {
                     + "command-line override outranks target and project configuration. Duplicate keys, "
                     + "unknown codes, unknown groups, and invalid levels are usage errors. Standalone "
                     + "compilation accepts the same option."),
+            new Option("--script", "", "file", Set.of("repl"),
+                    "Execute a REPL transcript instead of reading the terminal.",
+                    "The transcript format uses '>' input lines, '...' continuation lines, '#' "
+                    + "comments, and ignores other lines as expected output. Prompts and color are "
+                    + "suppressed, and expected output is not compared. See guide/03-the-repl.md."),
             new Option("--root", "", "dir", Set.of(),
                     "Add a standalone project source root.",
                     "Repeatable. Standalone project compilation requires both --root and --entry."),

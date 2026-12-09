@@ -439,9 +439,12 @@ final class DeclarationEmitter {
             final var reifiedCount = BytecodeEmitter.reifiedSlots(sourceType).size();
             final var adapterDescriptor = BytecodeEmitter.withHiddenParameters(
                     toJavaMethodDescriptor(targetType, parameters), witnessCount, reifiedCount);
+            final var loweredAdapterDescriptor = TypeDescriptor.isVoidResult(targetType.returnType())
+                    ? adapterDescriptor.changeReturnType(ConstantDescs.CD_void)
+                    : adapterDescriptor;
             classBuilder.withMethodBody(
                     adapter.name(),
-                    adapterDescriptor,
+                    loweredAdapterDescriptor,
                     ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
                     composer -> LambdaSupportEmitter.emitFunctionAdapterImplementation(
                             context, composer, sourceType, targetType, witnessCount, reifiedCount));

@@ -220,7 +220,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Accepted | Unscheduled | - |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Accepted | Unscheduled | - |
 | [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
-| [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Accepted | Unscheduled | — |
+| [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Implemented | Unscheduled | — |
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Accepted | Unscheduled | — |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
 | [ZEP-0201](./ZEP-0201.md) | Transparent Type Aliases | Draft | Unscheduled | — |

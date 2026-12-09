@@ -15,7 +15,9 @@ Successful commands exit with status 0. Invalid invocations, including unknown t
 conflicting options, exit with status 64. A parse or resolution failure exits with status 65
 or 71, and a compilation failure exits with status 70. With `--deny-warnings`, reported
 warnings fail a successful stage with status 71. A `deny`-level lint fails the invocation
-with status 71 without aborting the rest of the analysis.
+with status 71 without aborting the rest of the analysis. `zeron repl --script` uses its
+own statuses: 0 when every submission is accepted, 1 when a submission is rejected or its
+evaluation fails, and 2 for usage, transcript-format, or execution-agent startup failure.
 
 ## Commands
 
@@ -28,6 +30,16 @@ zeron version
 Print the running Zeron distribution version.
 
 The alias 'zeron --version' has the same behavior.
+
+### `repl`
+
+```text
+zeron repl [--script <file>] [--debug]
+```
+
+Start the interactive REPL or execute a transcript.
+
+With no arguments, 'zeron' starts the same prompt. With --script, reads a transcript file, executes its inputs, suppresses prompts and color, and does not compare expected output. It exits 0 when every submission is accepted, 1 when a submission is rejected or its evaluation fails, and 2 for usage, transcript-format, or execution-agent startup failure. Transcript lines beginning with '>' start a submission, '...' continues one, '#' is a comment, and other lines are treated as expected output and ignored.
 
 ### `init`
 
@@ -143,7 +155,7 @@ Print compiler traces.
 
 Writes parser, resolver, and compiler traces to stderr. The short alias is -d.
 
-Applies to: `build`, `lsp`, `run`, `test`.
+Applies to: `build`, `lsp`, `repl`, `run`, `test`.
 
 ### `--deny-warnings`
 
@@ -192,6 +204,18 @@ Override one lint rule or group level.
 Repeatable. The left side is a known ZR#### lint code or a group name (correctness, stylistic, pedantic); the right side is allow, warn, or deny. A command-line override outranks target and project configuration. Duplicate keys, unknown codes, unknown groups, and invalid levels are usage errors. Standalone compilation accepts the same option.
 
 Applies to: `build`, `run`, `test`.
+
+### `--script`
+
+```text
+--script <file>
+```
+
+Execute a REPL transcript instead of reading the terminal.
+
+The transcript format uses '>' input lines, '...' continuation lines, '#' comments, and ignores other lines as expected output. Prompts and color are suppressed, and expected output is not compared. See guide/03-the-repl.md.
+
+Applies to: `repl`.
 
 ### `--root`
 

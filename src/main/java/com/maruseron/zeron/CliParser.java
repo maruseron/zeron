@@ -48,6 +48,9 @@ final class CliParser {
                 case "build", "run", "test" -> {
                     return parseProjectCommand(args);
                 }
+                case "repl" -> {
+                    return parseReplCommand(args);
+                }
                 case "fmt" -> {
                     return parseFormatCommand(args);
                 }
@@ -108,6 +111,31 @@ final class CliParser {
             }
         }
         return parseStandalone(args);
+    }
+
+    private static ParseResult parseReplCommand(final String[] args) {
+        var debug = false;
+        Path script = null;
+        for (var index = 1; index < args.length; index++) {
+            final var argument = args[index];
+            if (argument.equals("--debug") || argument.equals("-d")) {
+                if (debug) return invalid("The repl --debug option may only be specified once.");
+                debug = true;
+            } else if (argument.equals("--script")) {
+                if (script != null) return invalid("The repl --script option may only be specified once.");
+                if (++index >= args.length) return invalid("--script requires a transcript file.");
+                script = Paths.get(args[index]);
+            } else if (argument.startsWith("-")) {
+                return invalid("Unknown repl option: " + argument);
+            } else {
+                return invalid("Usage: zeron repl [--script <file>]");
+            }
+        }
+        if (script != null) {
+            final var fileError = readableFileError(script, "REPL transcript");
+            if (fileError.isPresent()) return invalid(fileError.get());
+        }
+        return parsed(new Repl(debug, Optional.ofNullable(script)));
     }
 
     private static ParseResult parseFormatCommand(final String[] args) {
@@ -427,7 +455,7 @@ final class CliParser {
                     || standardLibraryMode == StandardLibraryMode.COMPILED) {
                 return invalid("Library options require source files or a project entry.");
             }
-            return parsed(new Repl(debug));
+            return parsed(new Repl(debug, Optional.empty()));
         }
 
         if (entry != null || !sourceRoots.isEmpty()) {
@@ -733,7 +761,11 @@ final class CliParser {
 
     record BuildStandardLibrary(Path outputDirectory, Path jarOutput, boolean debug) implements Invocation {}
 
-    record Repl(boolean debug) implements Invocation {}
+    record Repl(boolean debug, Optional<Path> script) implements Invocation {
+        Repl {
+            script = script == null ? Optional.empty() : script;
+        }
+    }
 
     record Compile(List<String> sourceFiles, List<Path> sourceRoots, Path entry,
                    List<Path> libraries, List<Path> javaClassPathRoots,

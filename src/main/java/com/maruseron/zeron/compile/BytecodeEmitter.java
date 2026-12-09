@@ -498,8 +498,13 @@ final class BytecodeEmitter {
             NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
         }
         emitConversion(context, composer, context.lastEmittedType, erased.parameters().get(1));
+        final var methodDescriptor = toJavaMethodDescriptor(erased);
+        final var owner = context.resolution.classes().get(ownerName);
+        final var lowered = owner != null
+                && UnitAbi.emitsVoidMethod(context, owner, method, erased);
         composer.invokevirtual(ClassDesc.of(ownerName), call.name.lexeme(),
-                toJavaMethodDescriptor(erased));
+                lowered ? methodDescriptor.changeReturnType(ConstantDescs.CD_void) : methodDescriptor);
+        context.lastEmittedVoid = lowered;
         context.lastEmittedType = TypeDescriptor.ofUnit();
         if (retainResult) {
             emitPop(context, composer, context.lastEmittedType);
@@ -869,8 +874,11 @@ final class BytecodeEmitter {
                         ? TypeDescriptor.isVoidResult(functionType.returnType())
                         : javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
                 final var samMethodType = javaSam == null
-                        ? toJavaMethodDescriptor(functionType, functionType.invocationParameters(),
-                                voidReturn)
+                        ? withHiddenParameters(
+                                toJavaMethodDescriptor(functionType,
+                                        functionType.invocationParameters(), voidReturn),
+                                functionType.hiddenEvidenceCount(),
+                                functionType.hiddenDescriptorCount())
                         : javaSam.erasedMethodType();
                 final var instantiatedMethodType = javaSam == null
                         ? samMethodType : javaSam.instantiatedMethodType();

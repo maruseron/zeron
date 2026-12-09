@@ -109,7 +109,8 @@ public class Zeron {
         final var parseResult = CliParser.parse(args);
         if (parseResult instanceof CliParser.InvalidArguments invalidArguments) {
             System.err.println("error: " + invalidArguments.message());
-            return USAGE_ERROR_EXIT_CODE;
+            return args.length > 0 && args[0].equals("repl")
+                    ? Repl.SCRIPT_ERROR_EXIT_CODE : USAGE_ERROR_EXIT_CODE;
         }
         final var invocation = ((CliParser.Parsed) parseResult).invocation();
         debugEnabled = invocation.debug();
@@ -151,7 +152,7 @@ public class Zeron {
                 yield successful ? 0 : exitCode() == 0 ? 1 : exitCode();
             }
             case CliParser.BuildStandardLibrary build -> buildStandardLibraryCommand(build);
-            case CliParser.Repl _ -> runRepl();
+            case CliParser.Repl command -> runRepl(command);
             case CliParser.Compile compilation -> runCompilation(compilation);
         };
     }
@@ -165,9 +166,10 @@ public class Zeron {
         return exitCode();
     }
 
-    private static int runRepl() throws IOException {
+    private static int runRepl(final CliParser.Repl command) throws IOException {
         replSession = true;
         try {
+            if (command.script().isPresent()) return Repl.runScript(command.script().get());
             Repl.runPrompt();
         } finally {
             replSession = false;

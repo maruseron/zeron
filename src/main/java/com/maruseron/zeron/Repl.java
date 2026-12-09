@@ -30,15 +30,51 @@ final class Repl {
 
     private Repl() {}
 
+    static final int SCRIPT_ERROR_EXIT_CODE = 2;
+
     static void runPrompt() throws IOException {
+        runSession(ReplTerminal.open());
+    }
+
+    static int runScript(final Path transcript) throws IOException {
+        final List<String> source;
+        try {
+            source = Files.readAllLines(transcript,
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (final IOException exception) {
+            System.err.println("error: Unable to read REPL transcript " + transcript + ": "
+                    + exception.getMessage());
+            return SCRIPT_ERROR_EXIT_CODE;
+        }
+        final var parsed = Transcript.parse(source);
+        if (parsed.error() != null) {
+            System.err.println("error: " + parsed.error());
+            return SCRIPT_ERROR_EXIT_CODE;
+        }
+        final Outcome outcome;
+        try (final var terminal = new ScriptReplTerminal(parsed.lines())) {
+            outcome = runSession(terminal);
+        }
+        if (outcome.agentStartupFailed()) return SCRIPT_ERROR_EXIT_CODE;
+        return outcome.failed() ? 1 : 0;
+    }
+
+    private record Outcome(boolean failed, boolean agentStartupFailed) {}
+
+    private static Outcome runSession(final ReplTerminal terminal) throws IOException {
         warningsMode = ReplDiagnostics.Mode.USER;
         final var outputDirectory = Paths.get("dist");
         Files.createDirectories(outputDirectory);
         final var standardLibrary = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of());
         final var session = new ReplSession();
         final var agents = new AtomicReference<ReplAgentClient>();
-        try (final var terminal = ReplTerminal.open()) {
-            agents.set(startAgent(outputDirectory, terminal, standardLibrary.libraryRoots()));
+        var failed = false;
+        var agentStartupFailed = false;
+        try (terminal) {
+            final var initialAgent = startAgent(outputDirectory, terminal,
+                    standardLibrary.libraryRoots());
+            agents.set(initialAgent);
+            if (initialAgent == null) agentStartupFailed = true;
             terminal.setCompletionProvider(line -> completions(line, session, standardLibrary));
             terminal.onInterrupt(() -> {
                 final var agent = agents.get();
@@ -46,7 +82,7 @@ final class Repl {
             });
             final var submission = new StringBuilder();
             for (;;) {
-                final var line = terminal.readLine(submission.isEmpty() ? "zeron > " : "... ");
+                final var line = terminal.readLine(submission.isEmpty() ? "> " : "... ");
                 if (line == null) {
                     if (!submission.isEmpty()) {
                         terminal.err("Incomplete REPL submission discarded at end of input.");
@@ -74,8 +110,14 @@ final class Repl {
                         session.reset();
                         final var previous = agents.getAndSet(null);
                         if (previous != null) previous.close();
-                        agents.set(startAgent(outputDirectory, terminal, standardLibrary.libraryRoots()));
-                        if (agents.get() != null) terminal.out("Session reset.");
+                        final var resetAgent = startAgent(outputDirectory, terminal,
+                                standardLibrary.libraryRoots());
+                        agents.set(resetAgent);
+                        if (resetAgent == null) {
+                            agentStartupFailed = true;
+                        } else {
+                            terminal.out("Session reset.");
+                        }
                         continue;
                     }
                     if (command.equals(":warnings") || command.startsWith(":warnings ")) {
@@ -116,14 +158,17 @@ final class Repl {
                         == SubmissionCompleteness.INCOMPLETE) continue;
                 final var expression = submission.toString().trim();
                 submission.setLength(0);
-                if (!expression.isEmpty()) {
-                    submitInput(expression, session, agents, outputDirectory, standardLibrary, terminal);
+                if (!expression.isEmpty()
+                        && !submitInput(expression, session, agents, outputDirectory,
+                                standardLibrary, terminal)) {
+                    failed = true;
                 }
             }
         } finally {
             final var agent = agents.getAndSet(null);
             if (agent != null) agent.close();
         }
+        return new Outcome(failed, agentStartupFailed);
     }
 
     private static ReplAgentClient startAgent(final Path outputDirectory,
@@ -138,21 +183,24 @@ final class Repl {
         }
     }
 
-    private static void submitInput(final String input,
-                                    final ReplSession session,
-                                    final AtomicReference<ReplAgentClient> agents,
-                                    final Path outputDirectory,
-                                    final Zeron.StandardLibrarySetup standardLibrary,
-                                    final ReplTerminal terminal) throws IOException {
+    private static boolean submitInput(final String input,
+                                       final ReplSession session,
+                                       final AtomicReference<ReplAgentClient> agents,
+                                       final Path outputDirectory,
+                                       final Zeron.StandardLibrarySetup standardLibrary,
+                                       final ReplTerminal terminal) throws IOException {
+        var succeeded = true;
         for (final var segment : TopLevelSnippets.split(input)) {
             final var snippet = segment.strip();
             if (!snippet.isEmpty()) {
-                evaluateSubmission(snippet, session, agents, outputDirectory, standardLibrary, terminal);
+                succeeded &= evaluateSubmission(snippet, session, agents, outputDirectory,
+                        standardLibrary, terminal);
             }
         }
+        return succeeded;
     }
 
-    private static void evaluateSubmission(final String input,
+    private static boolean evaluateSubmission(final String input,
                                            final ReplSession session,
                                            final AtomicReference<ReplAgentClient> agents,
                                            final Path outputDirectory,
@@ -168,17 +216,19 @@ final class Repl {
                 .findFirst()
                 .orElseThrow();
         if (firstToken.type() == TokenType.IMPORT) {
-            rememberImports(input, sourcePath, session, outputDirectory, standardLibrary, terminal);
-            return;
+            return rememberImports(input, sourcePath, session, outputDirectory, standardLibrary,
+                    terminal);
         }
         if (firstToken.type() == TokenType.PACKAGE || firstToken.type() == TokenType.NAMESPACE) {
             terminal.err("The REPL session is one synthetic compilation unit; package and namespace "
                     + "declarations are not supported. Submit the declaration without them.");
-            return;
+            return false;
         }
         if (isAnalysisDeclaration(firstToken.type())) {
-            if (!validateScratchReferences(input, session, terminal, false)) return;
-            if (submitDeclaration(input, session, className, outputDirectory, standardLibrary, terminal)) {
+            if (!validateScratchReferences(input, session, terminal, false)) return false;
+            final var outcome = submitDeclaration(input, session, className, outputDirectory,
+                    standardLibrary, terminal);
+            if (outcome == DeclarationOutcome.ACCEPTED_TYPE_CHANGE) {
                 final var stale = new ArrayList<>(session.invalidateValues());
                 stale.addAll(session.invalidateScratches());
                 final var agent = agents.get();
@@ -199,10 +249,10 @@ final class Repl {
                             + " now stale after a type generation change.");
                 }
             }
-            return;
+            return outcome != DeclarationOutcome.REJECTED;
         }
         final var isDeclaration = firstToken.type() == TokenType.LET;
-        if (!validateScratchReferences(input, session, terminal, true)) return;
+        if (!validateScratchReferences(input, session, terminal, true)) return false;
         final var executionInput = rewriteScratchReferences(input);
         final var declaredName = isDeclaration ? declarationName(executionInput) : null;
         final var provider = declaredName == null ? null : session.provider(declaredName);
@@ -223,13 +273,13 @@ final class Repl {
         final var parsed = Parser.of(Scanner.from(submission.source, submission.sourcePath)
                         .scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics(submission.sourcePath);
-        if (reportStage(parsed.diagnostics(), submission, terminal)) return;
+        if (reportStage(parsed.diagnostics(), submission, terminal)) return false;
 
         final var compiler = CompilationService.forCompilationUnits(List.of(parsed.compilationUnit()),
                 className, "", standardLibrary.libraries(), standardLibrary.bundleStandardLibrarySources(),
                 List.of(), outputDirectory);
         final var resolution = compiler.resolveWithDiagnostics();
-        if (reportStage(resolution.errors(), submission, terminal)) return;
+        if (reportStage(resolution.errors(), submission, terminal)) return false;
 
         final var function = parsed.compilationUnit().declarations().stream()
                 .filter(Stmt.Function.class::isInstance)
@@ -245,13 +295,13 @@ final class Repl {
         final TypeDescriptor newBindingType = variableType(newBinding);
         final TypeDescriptor resultType = variableType(resultVariable);
         final var compilation = compiler.compileWithDiagnostics();
-        if (reportStage(compilation.diagnostics(), submission, terminal)) return;
-        if (!compilation.successful()) return;
+        if (reportStage(compilation.diagnostics(), submission, terminal)) return false;
+        if (!compilation.successful()) return false;
         reportStage(List.of(), submission, terminal);
         final var agent = agents.get();
         if (agent == null) {
             terminal.err("Execution is unavailable. Run :reset after fixing execution-agent startup.");
-            return;
+            return false;
         }
         try {
             final var parameterNames = parameters.stream()
@@ -286,6 +336,7 @@ final class Repl {
                     terminal.out(evaluation.value().render());
                 }
             }
+            return true;
         } catch (final ReplAgentClient.AgentException exception) {
             if (exception.interrupted() || exception.lost()) {
                 final var stale = new ArrayList<>(session.invalidateValues());
@@ -299,6 +350,7 @@ final class Repl {
             } else {
                 terminal.err(exception.getMessage());
             }
+            return false;
         }
     }
 
@@ -322,12 +374,14 @@ final class Repl {
     private record DeclarationAnalysis(List<Diagnostic> diagnostics, boolean successful,
                                        boolean onlyUnknownSymbols, ResolutionResult resolution) {}
 
-    private static boolean submitDeclaration(final String input,
-                                             final ReplSession session,
-                                             final String className,
-                                             final Path outputDirectory,
-                                             final Zeron.StandardLibrarySetup standardLibrary,
-                                             final ReplTerminal terminal) throws IOException {
+    private enum DeclarationOutcome { ACCEPTED, ACCEPTED_TYPE_CHANGE, PENDING, REJECTED }
+
+    private static DeclarationOutcome submitDeclaration(final String input,
+                                                        final ReplSession session,
+                                                        final String className,
+                                                        final Path outputDirectory,
+                                                        final Zeron.StandardLibrarySetup standardLibrary,
+                                                        final ReplTerminal terminal) throws IOException {
         final var parsed = SubmissionParse.parse(input, "<repl>");
         final var names = parsed.units().stream()
                 .flatMap(unit -> unit.declaredNames().stream())
@@ -335,7 +389,7 @@ final class Repl {
                 .toList();
         if (names.isEmpty()) {
             terminal.err("A declaration submission must declare a name.");
-            return false;
+            return DeclarationOutcome.REJECTED;
         }
         final var replacesDeclaration = names.stream()
                 .map(session::provider)
@@ -352,7 +406,8 @@ final class Repl {
                 terminal.out("Session: " + String.join(", ", commit.stale())
                         + " now stale after redefinition.");
             }
-            return changesRuntimeTypes;
+            return changesRuntimeTypes
+                    ? DeclarationOutcome.ACCEPTED_TYPE_CHANGE : DeclarationOutcome.ACCEPTED;
         }
         if (analysis.onlyUnknownSymbols()) {
             session.keepPending(candidate);
@@ -360,14 +415,14 @@ final class Repl {
             terminal.out("Snippet " + candidate.label() + " pending: unresolved name(s) "
                     + (unresolved.isEmpty() ? session.pendingNames() : unresolved)
                     + ". It will activate when they are declared.");
-            return false;
+            return DeclarationOutcome.PENDING;
         }
         session.reject(candidate);
         final var mapped = new ArrayList<ReplSubmission.MappedDiagnostic>();
         analysis.diagnostics().forEach(diagnostic -> mapped.add(
                 new ReplSubmission.MappedDiagnostic(diagnostic, ReplSubmission.Origin.GENERATED)));
         ReplDiagnostics.print(mapped, warningsMode, terminal.color());
-        return false;
+        return DeclarationOutcome.REJECTED;
     }
 
     private static boolean definesType(final String input) {
@@ -863,28 +918,28 @@ final class Repl {
         };
     }
 
-    private static void rememberImports(final String input,
-                                        final String sourcePath,
-                                        final ReplSession session,
-                                        final Path outputDirectory,
-                                        final Zeron.StandardLibrarySetup standardLibrary,
-                                        final ReplTerminal terminal) throws IOException {
+    private static boolean rememberImports(final String input,
+                                           final String sourcePath,
+                                           final ReplSession session,
+                                           final Path outputDirectory,
+                                           final Zeron.StandardLibrarySetup standardLibrary,
+                                           final ReplTerminal terminal) throws IOException {
         Zeron.rememberSource(sourcePath, input);
         final var parsed = Parser.of(Scanner.from(input, sourcePath).scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics(sourcePath);
         Zeron.reportParseDiagnostics(parsed.diagnostics());
-        if (Zeron.hadError) return;
+        if (Zeron.hadError) return false;
         if (!parsed.compilationUnit().declarations().isEmpty()
                 || parsed.compilationUnit().imports().isEmpty()) {
             terminal.err("An import submission may contain only import declarations.");
-            return;
+            return false;
         }
         final var resolution = CompilationService.forCompilationUnits(List.of(parsed.compilationUnit()),
                 sourcePath.replaceFirst("\\.zn$", ""), "", standardLibrary.libraries(),
                 standardLibrary.bundleStandardLibrarySources(), List.of())
                 .resolveWithDiagnostics();
         resolution.errors().forEach(Zeron::reportResolutionDiagnostic);
-        if (!resolution.errors().isEmpty()) return;
+        if (!resolution.errors().isEmpty()) return false;
 
         final var sources = TopLevelSnippets.split(input).stream()
                 .map(String::strip)
@@ -903,6 +958,7 @@ final class Repl {
         }
         retryPendingDeclarations(session, sourcePath.replaceFirst("\\.zn$", "") + "Decl",
                 outputDirectory, standardLibrary, terminal);
+        return true;
     }
 
     private static void retryPendingDeclarations(final ReplSession session,
@@ -1207,5 +1263,46 @@ final class Repl {
         return tokens.get(tokenIndex).type() == TokenType.IDENTIFIER
                 ? tokens.get(tokenIndex).lexeme()
                 : null;
+    }
+
+    private record Block(int line, List<String> lines) {}
+
+    /// Parses the `--script` transcript format. `>` starts a submission, `...` continues one, `#`
+    /// is a comment, and other lines are expected output that only the test harness compares.
+    private record Transcript(List<String> lines, String error) {
+        static Transcript parse(final List<String> source) {
+            final var blocks = new ArrayList<Block>();
+            for (var index = 0; index < source.size(); index++) {
+                final var line = source.get(index);
+                if (line.startsWith(">")) {
+                    blocks.add(new Block(index + 1, new ArrayList<>()));
+                    blocks.getLast().lines().add(stripMarker(line, ">"));
+                } else if (line.startsWith("...")) {
+                    if (blocks.isEmpty()) {
+                        return new Transcript(List.of(), "line " + (index + 1)
+                                + ": continuation line has no preceding '>' input.");
+                    }
+                    blocks.getLast().lines().add(stripMarker(line, "..."));
+                }
+            }
+            final var lines = new ArrayList<String>();
+            for (final var block : blocks) {
+                final var text = String.join("\n", block.lines());
+                final var input = text.strip();
+                if (input.isEmpty()) continue;
+                if (!input.startsWith(":") && SubmissionParse.parse(text, "<repl-script>")
+                        .completeness() == SubmissionCompleteness.INCOMPLETE) {
+                    return new Transcript(List.of(), "line " + block.line()
+                            + ": incomplete input at the end of a transcript submission.");
+                }
+                lines.addAll(block.lines());
+            }
+            return new Transcript(List.copyOf(lines), null);
+        }
+
+        private static String stripMarker(final String line, final String marker) {
+            final var rest = line.substring(marker.length());
+            return rest.startsWith(" ") ? rest.substring(1) : rest;
+        }
     }
 }

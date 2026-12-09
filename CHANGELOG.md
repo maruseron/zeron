@@ -168,6 +168,14 @@
   without printing suppression-count notices. Adding a new type no longer invalidates unrelated
   live values; replacing an existing declaration that changes runtime types still starts a fresh
   generation. `:help` presents commands on separate lines.
+- Advanced interactive REPL part 5 with transcripts and the completed guide. `zeron repl` accepts
+  `--script <file>` and executes `>` input lines, `...` continuations, and `#` comments while
+  treating other lines as expected output that it does not compare. Prompts and color are suppressed
+  for scripts, and the command exits `0` when every submission is accepted, `1` when a submission is
+  rejected or its evaluation fails, and `2` for usage, transcript-format, or execution-agent startup
+  failure. The interactive prompts are now `> ` and `... `, the REPL guide documents the implemented
+  commands, session limits, no-replay and type-generation rules, and the deferred list, and exact
+  transcript tests compare captured output and exit status in the harness.
 - The REPL now resolves the installed standard-library API index once per session and compiles
   submissions against it instead of bundling standard-library sources repeatedly. The execution
   agent adds the compiled library to its classpath; missing or incompatible installations continue

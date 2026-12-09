@@ -8,6 +8,7 @@ final class CliHelp {
 
             Usage:
               zeron                         Start the REPL
+              zeron repl [--script <file>]  Start the REPL or execute a transcript
               zeron version
               zeron --version
               zeron <source.zn>... [flags]  Compile source files
@@ -24,6 +25,7 @@ final class CliHelp {
               zeron help [command|option]
 
             Flags:
+              --script <file>         Execute a REPL transcript instead of reading the terminal
               --manifest <file>       Select a project manifest for build/run
               --debug, -d             Print compiler traces
               --deny-warnings         Fail the build when warnings are reported

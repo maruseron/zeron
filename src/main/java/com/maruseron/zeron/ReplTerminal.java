@@ -85,6 +85,40 @@ final class PlainReplTerminal implements ReplTerminal {
     }
 }
 
+/// Replays transcript input for `zeron repl --script`. Prompts, color, and completion are off;
+/// expected-output lines are removed before the terminal is constructed.
+final class ScriptReplTerminal implements ReplTerminal {
+    private final java.util.List<String> lines;
+    private int index;
+
+    ScriptReplTerminal(final java.util.List<String> lines) {
+        this.lines = java.util.List.copyOf(lines);
+    }
+
+    @Override
+    public String readLine(final String prompt) {
+        return index < lines.size() ? lines.get(index++) : null;
+    }
+
+    @Override
+    public void out(final String text) {
+        System.out.println(text);
+    }
+
+    @Override
+    public void err(final String text) {
+        System.err.println(text);
+    }
+
+    @Override
+    public boolean color() {
+        return false;
+    }
+
+    @Override
+    public void close() {}
+}
+
 final class JLineReplTerminal implements ReplTerminal {
     private final Terminal terminal;
     private final LineReader reader;

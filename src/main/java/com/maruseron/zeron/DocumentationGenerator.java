@@ -44,7 +44,9 @@ public final class DocumentationGenerator {
                 conflicting options, exit with status 64. A parse or resolution failure exits with status 65
                 or 71, and a compilation failure exits with status 70. With `--deny-warnings`, reported
                 warnings fail a successful stage with status 71. A `deny`-level lint fails the invocation
-                with status 71 without aborting the rest of the analysis.
+                with status 71 without aborting the rest of the analysis. `zeron repl --script` uses its
+                own statuses: 0 when every submission is accepted, 1 when a submission is rejected or its
+                evaluation fails, and 2 for usage, transcript-format, or execution-agent startup failure.
 
                 ## Commands
 

@@ -1,0 +1,2 @@
+# A submission that ends while the parser still expects input is a format error.
+> let value = (

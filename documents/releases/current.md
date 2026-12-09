@@ -6,7 +6,7 @@
 | Target version | 0.11.0 (working target; no parts selected) |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-06 |
+| Last reviewed | 2026-12-09 |
 
 | Theme | Stabilization, soundness, and developer tooling. Prioritize correctness gaps in effect handling, flow-fact invalidation, mutability, and class-pattern totality; complete the accepted interactive REPL; begin a tightly bounded bytecode-quality slice; and evaluate a corrective numeric/operator slice plus lint tooling alongside the scoped-resources candidates. |
 
@@ -38,10 +38,10 @@ dependencies satisfied before a part can be selected for release.
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 2 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 1 | Implementation landed: synthetic session unit with persistent `fn`/type/contract declarations, semicolon-separated snippets, forward-reference activation, declaration and `let` redefinition, unified import/value/declaration providers, import replacement by simple name, kind-changing redefinition, resolution-backed dependencies, and stale-value exclusion. Next gate is release selection at scope freeze. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 3 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Part 2 | Implementation landed: local JVM subprocess agent with versioned handshake and typed frames, stream forwarding, generation class loaders, agent-owned values, type-generation invalidation, bounded value trees, Ctrl-C interruption with forced recovery, crash invalidation, and `:reset`. Next gate is release selection at scope freeze. | - |
 | [Interactive REPL](../workstreams/interactive-repl/README.md) | 4 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-3 | Implementation landed: `:type`/`:t`, `:info`/`:i`, `:kind`/`:k`, `:list`, `:drop`, typed `$n` scratch results with `it`, dependency-aware scratch invalidation, typed output, and command/name/member completion. Next gate is release selection at scope freeze. | - |
-| [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Complete documentation, `--script` execution, and transcript validation for the full REPL. | - |
+| [Interactive REPL](../workstreams/interactive-repl/README.md) | 5 | [ZEP-0194](../zeps/ZEP-0194.md) | Candidate | Parts 1-4 | Implementation landed: `zeron repl --script` transcript execution with 0/1/2 statuses, `> `/`... ` prompts, exact transcript tests, and the completed REPL guide with deferred limitations. Next gate is release selection at scope freeze. | - |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Implemented: the committed corpus and source-mode baseline harness with link-only verification and determinism, `static final` constant top-level fields without per-read initialization checks, the array bounds-check peephole, string-concatenation flattening, and compound string concatenation. Remaining: compiled-mode measurement, the generated matrix, redundant casts/null checks, typed extractor carriers, and statically known `using`. The direct derived equality/hashing stage moved to part 11 (ZEP-0203, Draft), which is not nominated. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 6 | [ZEP-0183](../zeps/ZEP-0183.md) | Candidate | Part 1; coordinate with part 5 | Implementation landed: the label, restart, selected-pattern, and fallback rules, the measured gate, and the 2026-12-08 criterion revision. `auto` now selects the direct form for eligible unguarded matches, the restart form stays forced-only, and the corpus baseline is unaffected. Next gate is release selection at scope freeze. | — |
-| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Implement canonical `void` results and one shape per key, the schema-9 reference ABI mode, and cross-library validation; share one schema/API bump with the other accepted changes if this part is selected for the cycle. | — |
+| [Bytecode quality](../workstreams/bytecode-quality/README.md) | 8 | [ZEP-0198](../zeps/ZEP-0198.md) | Candidate | Part 1; coordinate with part 9 | Implementation landed: canonical `void` result lowering across declarations, statements, contracts, lambdas, shapes, adapters, host bindings, and schema-26 libraries. All nine stages are implemented; focused rank-2, callback, iterable, extension, and collection-indexing tests pass. Next gate is release selection at scope freeze. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 9 | [ZEP-0199](../zeps/ZEP-0199.md) | Candidate | Part 1; coordinate with parts 4, 5, and 8 | Implement owning-unit lambda placement, demand-driven `Object` shapes with the index bridge flag, one canonical adapter set per build, and 16-hex shape names with collision checks; coordinate the canonical `void` result and shared index bump with part 8, then measure class count, bytes, bridges, and adapter reuse. | — |
 
 ## Selected scope
@@ -126,7 +126,7 @@ readiness, dependencies, and the stabilization goal.
   defines canonical component selection and the shared evidence plan; it is Draft and not
   nominated. ZEP-0198–ZEP-0200 own the `Unit`, shape/adapter, and direct-evidence work split from
   the original proposal.
-- ZEP-0198 is accepted. Exact non-nullable `Unit` results become JVM `void`, with local
+- ZEP-0198 is implemented and Ready. Exact non-nullable `Unit` results become JVM `void`, with local
   `Unit.INSTANCE` materialization only at erased or host positions. The ABI is not use-dependent, so
   a caller that needs a material value always materializes it locally. The new index schema is a hard
   break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.

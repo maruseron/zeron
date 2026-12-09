@@ -1,12 +1,15 @@
 # The REPL
 
-Run `zeron` with no arguments to start the interactive prompt. Enter an expression to compile and
-evaluate it:
+Run `zeron` with no arguments, or `zeron repl`, to start the interactive prompt. Enter an expression
+to compile and evaluate it:
 
 ```text
 > 1 + 2
 $1: Int = 3
 ```
+
+Interactive input uses `> ` for a new submission and `... ` for a continuation line. Both prompts
+are suppressed when input is not a terminal, and `zeron repl --script` suppresses them as well.
 
 Each non-`Unit` expression or statement produces a numbered scratch result such as `$1`. Use the
 number in a later top-level expression or `let` initializer, or use `it` for the latest result
@@ -93,6 +96,34 @@ shell, and names still need to be imported if they are not in scope. For
 example, to use the standard-library `ArrayList`, first enter `import zeron.collections.ArrayList;`.
 Collected for-expressions can then use that type as a collector, as shown in
 [subject 16](16-for-expressions.md).
+
+## Scripted transcripts
+
+`zeron repl --script <file>` executes the input lines of a transcript without prompts or color. A
+line beginning with `>` starts a submission, `...` continues the previous submission, `#` is a
+comment, and every other line is expected output. The command ignores expected output rather than
+comparing it; the test suite performs exact transcript comparison. A continuation line without an
+input line, or a submission that ends while the parser still expects more input, is a
+transcript-format error.
+
+The command exits `0` when every submission is accepted, `1` when a submission is rejected or its
+evaluation fails, and `2` for usage errors, transcript-format errors, or execution-agent startup
+failure. `zeron repl` without `--script` starts the ordinary interactive prompt.
+
+## Session limits and deferred behavior
+
+Values are rendered with a default depth of 6, at most 200 nodes, 12 entries per collection and 100
+total, 120-character strings, 64 KiB of serialized output, 250 ms per value, and 1 s per submission.
+A soft display timeout abandons rendering and keeps the execution agent. A dependency change never
+replays a value-producing submission: compiled dependents become stale, evaluated values survive
+unless their type or provenance contains a replaced type, and replacing a type starts a new runtime
+generation that invalidates old instances.
+
+The REPL does not implement REPL-only weak type variables, typed holes, persistent command history,
+sandboxing, interactive standard input, live project or classpath reloading, or remote execution
+agents. Underconstrained types require an explicit annotation, submitted code receives end-of-input
+on standard input, and project or classpath changes require a new session. Submitted code runs with
+the same filesystem, network, and process access as `zeron run`.
 
 Use the REPL for short experiments: check a type, try a library operation, or evaluate a small
 expression before placing it in a project. Declarations and values live only for the current REPL

@@ -84,7 +84,7 @@ Part 7 is an emission-only instance-dispatch change. It follows part 1's baselin
 with part 3 because contract and interface dispatch must keep using the witness-interface path; it
 does not depend on parts 4–6.
 
-Part 8 is accepted and changes `Unit` results to `void` whenever the source result is exactly
+Part 8 is implemented and changes `Unit` results to `void` whenever the source result is exactly
 non-nullable `Unit`. It follows part 1 because the baseline and gates come first. A use that needs a
 material value emits the `void` call and then loads `Unit.INSTANCE`, so the ABI does not depend on
 caller use or whole-program analysis. The new library-index schema is the ABI marker and is a hard
@@ -116,7 +116,8 @@ binding emits a `void` wrapper and stops materializing; and the index schema is 
 with the canonical ABI. On the committed corpus, bytes move `minimal` 1,434,048 -> 1,431,226,
 `lambdas` 1,434,498 -> 1,431,682, and `collections` 1,557,236 -> 1,554,420; `pop` moves 550 -> 407 and
 552 -> 409. `unitInstance` rises 157 -> 197, the intended Object-bridge materialization, and is
-recorded as the ZEP-0198 §7 trend rather than a hard cap. The part is Ready: stages 0-8 are verified
+recorded as the ZEP-0198 §7 trend rather than a hard cap. The part is Ready: stages 0-8 are
+implemented and the focused suite is verified
 by `UnitVoidAbiTest`, `ClassContractTest`, `JavaInteropTest`, `FunctionShapeKeyTest`, `LambdaSyntaxTest`,
 `ZeronLibraryIndexTest`, `LegacyUnitAbiTest`, `BytecodeQualityBaselineTest`, and the 147-test
 standard-library suite. It interacts with part 9's shape identity, where one canonical shape per key

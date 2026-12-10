@@ -219,32 +219,6 @@
   applies all edits of one suggestion in one `TextDocumentEdit`, honors `context.only`, never marks
   alternatives preferred, and drops stale or invalid suggestions instead of throwing. The version-1
   diagnostics document gains an optional `suggestions` array.
-- Applied ZEP-0095's array-local peephole. Array reads and writes no longer emit an explicit
-  `Objects.checkIndex`; the JVM operation performs the bounds check and throws
-  `ArrayIndexOutOfBoundsException`, the accepted subtype of the source-level
-  `IndexOutOfBoundsException`. The array null check and operand evaluation order are unchanged.
-- Advanced ZEP-0095 with the committed quality corpus and gate. `BytecodeQualityBaselineTest`
-  compiles the fixtures under `src/test/fixtures/bytecode-quality` in source standard-library
-  mode, records class count, bytes, method count, per-category classes, generated
-  lambdas/adapters/shapes/derived helpers, and selected instruction counts against
-  `baseline.properties`, links every emitted class without running its initializer, and requires
-  the class files from two compilations of one fixture to be identical. The baseline is a
-  non-regression gate
-  and is regenerated only with `-Dzeron.bytecode.baseline.update=true`.
-- Implemented ZEP-0095's top-level constant stage. An immutable top-level value with a
-  compile-time-constant initializer now emits a `static final` field with a `ConstantValue`
-  attribute and is removed from the initialization plan. Its accessor reads the field directly,
-  without the per-read `$zeron$initialized$...` flag or the empty `$zeron$initialize` call.
-  Exported constants are still read through the field or accessor and are never inlined into another
-  compilation unit. Non-constant values keep the per-read guard because an indirect read during
-  `<clinit>`, such as through a function value, must still fail instead of observing the default;
-  an accessor declared outside the entry holder also keeps the empty `$zeron$initialize` trigger so
-  the entry holder initializes the value first.
-- Implemented ZEP-0095's string-concatenation peepholes. A left-associative `+` chain over strings
-  now emits one `StringConcatFactory` call site with one recipe instead of one call site per binary
-  operator, preserving operand order, null rendering, and `Display` evidence. Property compound
-  assignment on strings reuses the resolver's stringification evidence, so `value += text` compiles
-  and evaluates its operands once instead of failing when the operation is rebuilt without evidence.
 - Implemented ZEP-0190. Effect declarations no longer accept `under`; effect rows, handler cases,
   coverage, and dispatch use exact effect identity, while `performs Effect` and an unguarded,
   irrefutable `case Effect` remain the only catch-all. Generated effect payloads no longer encode

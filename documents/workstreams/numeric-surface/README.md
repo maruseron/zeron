@@ -20,8 +20,8 @@ workstream covers the source-facing numeric surface after ZEP-0043 and ZEP-0071.
 | 3 | [ZEP-0044](../../zeps/ZEP-0044.md) | Unit literals, scaled units, dimensions, and exact conversion rules | — | Draft | — |
 | 4 | [ZEP-0045](../../zeps/ZEP-0045.md) | Contract-based operators with different operand and result types | Operator capabilities part 1 | Draft | — |
 | 5 | [ZEP-0046](../../zeps/ZEP-0046.md) | Bounded, destination-declared implicit widening for numeric expressions | Operator capabilities part 1 | Draft | — |
-| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, nullable base-type conversion, decimal overflow, and literal-domain diagnostics | Reconciled with part 1; may land independently | Ready | — |
-| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Ready | — |
+| 6 | [ZEP-0217](../../zeps/ZEP-0217.md) | Numeric literal crash fixes, signed boundaries, literal-pattern range checks, nullable base-type conversion, decimal overflow, and literal-domain diagnostics | Reconciled with part 1; may land independently | Shipped | `0.11.0` |
+| 7 | [ZEP-0218](../../zeps/ZEP-0218.md) | Suffix provider model: one resolution path, nominal owners, category/input descriptors, sign policy, and API-index contract | Coordinate with parts 1–3 | Shipped | `0.11.0` |
 
 ## Sequencing
 
@@ -39,7 +39,7 @@ Parts 4 and 5 share the operator design space. ZEP-0045 defines heterogeneous op
 ZEP-0046 defines widening from one operand type to another. Both build on the same-type capability
 granularity in [operator capabilities part 1](../operator-capabilities/README.md). Their relationship
 must be decided before either becomes `Ready`: they may be alternatives, complementary, or only one
-may be adopted. No part is assigned to a release.
+may be adopted. No remaining part is assigned to a release.
 
 ## Boundaries
 
@@ -52,7 +52,6 @@ may be adopted. No part is assigned to a release.
 
 ## Current focus
 
-Implement the accepted literal and literal-pattern stabilization in ZEP-0217 and the suffix provider
-foundation in ZEP-0218 before parts 1–3 depend on them. Then review the literal-construction designs
-in ZEP-0075 and ZEP-0074 against that provider model. After that, settle the relationship between
+Parts 6 and 7 shipped in `0.11.0`: literal stabilization and the suffix provider foundation. Review
+the literal-construction designs in ZEP-0075 and ZEP-0074 against that provider model. After that, settle the relationship between
 heterogeneous operators and implicit widening in ZEP-0045/ZEP-0046.

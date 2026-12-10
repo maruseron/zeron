@@ -20,10 +20,10 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 3 | [ZEP-0180](../../zeps/ZEP-0180.md) | Witness-interface evidence passing: witness interfaces, witness classes, evidence dictionaries, HKT and derived-witness migration, and the evidence ABI | 1; coordinates with 2 | Draft | — |
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
 | 5 | [ZEP-0182](../../zeps/ZEP-0182.md) | Hidden-class anonymous constants: object literals, handler values, named handler declarations, class-byte embedding, and named/lambda fallbacks | 4 | Draft | — |
-| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | Coordinates with 5 | Ready | — |
+| 6 | [ZEP-0183](../../zeps/ZEP-0183.md) | Switch-bootstrapped match dispatch: `SwitchBootstraps.typeSwitch` top-level labels, restart protocol, selected-pattern emission, target profiles, measured enablement gate, and chain fallback | Coordinates with 5 | Shipped | `0.11.0` |
 | 7 | [ZEP-0187](../../zeps/ZEP-0187.md) | Concrete instance dispatch to static nestmate methods: scoping remaining `invokevirtual` sites and a static+nestmate lowering for the class-owned subset | 1; coordinates with 3 | Draft | — |
-| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | Coordinates with 9 | Ready | — |
-| 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | Coordinates with 4, 5, and 8 | Ready | — |
+| 8 | [ZEP-0198](../../zeps/ZEP-0198.md) | `Unit` as `void` at JVM boundaries: canonical declaration and statement lowering, one canonical shape per key, local materialization, adapters, and the compiled-library ABI rule | Coordinates with 9 | Shipped | `0.11.0` |
+| 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | Coordinates with 4, 5, and 8 | Shipped | `0.11.0` |
 | 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 and 11 | Draft | — |
 | 11 | [ZEP-0203](../../zeps/ZEP-0203.md) | Canonical witness selection for derived equality and hashing: scope-independent component selection, direct derived helper bodies, the index/fallback rule, and the shared component evidence plan | 1; coordinates with 10 | Draft | — |
 
@@ -68,7 +68,7 @@ Part 6 is accepted and is an emission-only match-dispatch change. Its dedicated 
 complete, and it coordinates with part 5 because hidden anonymous classes cannot be bootstrap labels.
 It does not depend on parts 1 or 3–4 and does not extend the shared bootstrap runtime.
 The forced `type-switch` profile, the restart-form emitter, and the direct no-restart form are
-implemented, and the part is Ready. The measured gate first failed on size: one call site adds a
+implemented, and the part shipped in `0.11.0`. The measured gate first failed on size: one call site adds a
 fixed bootstrap constant-pool block per class (~343 bytes) plus ~10 bytes per label, with ~2.5–3.5 ms
 of extra first-call linkage and one hidden class per site. The direct form is otherwise the better
 shape — 155 → 110 elements and 33 → 16 branches at 16 labels, frames within one of the chain, parity
@@ -76,8 +76,8 @@ throughput — so the ZEP-0183 size criterion was revised on 2026-12-08 from "sm
 class" to a bounded per-class increase traded against those structural wins, and the gate passes on
 the revised terms. `auto` now selects the direct form for plans that meet the label threshold, the
 chain remains the fallback, and the restart form is 1.35–1.52× slower and stays forced-only. No
-baseline value changes, because no corpus fixture contains an eligible match. The next gate is
-release-specific validation tracked in the active plan. The compiler target profile keeps the chain for
+baseline value changes, because no corpus fixture contains an eligible match. The release-specific
+validation completed before shipment. The compiler target profile keeps the chain for
 ahead-of-time and native targets. String roots, primitive roots, and nested decision trees remain
 separate future parts.
 
@@ -92,8 +92,9 @@ are not prerequisites. A use that needs a material value emits the `void` call a
 `Unit.INSTANCE`, so the ABI does not depend on caller use or whole-program analysis. The new
 library-index schema is the ABI marker and is a hard
 break for schemas 12–20; schema 9 remains readable as the old reference-returning ABI per artifact.
-The part takes its own schema and standard-library API bump (25 → 26); the single-bump-per-cycle
-rule was retired on 2026-12-08. Implementation is tracked as the nine stages recorded in
+The part's original schema and standard-library API bump was 25 → 26; the single-bump-per-cycle
+rule was retired on 2026-12-08. Parts 8 and 9 shipped together in `0.11.0` with schema 27 and API 27.
+Implementation is tracked as the nine stages recorded in
 [ZEP-0198's implementation stages](../../zeps/ZEP-0198.md#implementation-stages). Stages 0-4
 landed on 2026-12-08 and 2026-12-09: they record the `Unit` boundary in `UnitVoidAbiTest`, pin
 `TypeDescriptor.isVoidResult` and `toJavaResultClassDesc`, add the `UnitAbi` policy and the
@@ -114,21 +115,22 @@ throughput win. Stages 5-8 landed on 2026-12-09 and complete the ABI: contract d
 defaults, implementations, property setters, and bridges flip together; a `Unit` shape declares
 `invoke(…)V` with an Object-shaped bridge that loads the singleton; lambda implementations, template
 factories, function values, handler applications, and adapters use the result form; a host `void`
-binding emits a `void` wrapper and stops materializing; and the index schema is 26 with
-`FunctionShapeKey` v3. A schema-9 index that exports a `Unit` result is rejected rather than mixed
-with the canonical ABI. On the committed corpus, bytes move `minimal` 1,434,048 -> 1,431,226,
+binding emits a `void` wrapper and stops materializing; and the stage-8 index schema was 26 with
+`FunctionShapeKey` v3. The coordinated release schema is 27. A schema-9 index that exports a `Unit`
+result is rejected rather than mixed with the canonical ABI. On the committed corpus, bytes move
+`minimal` 1,434,048 -> 1,431,226,
 `lambdas` 1,434,498 -> 1,431,682, and `collections` 1,557,236 -> 1,554,420; `pop` moves 550 -> 407 and
 552 -> 409. `unitInstance` rises 157 -> 197, the intended Object-bridge materialization, and is
-recorded as the ZEP-0198 §7 trend rather than a hard cap. The part is Ready: stages 0-8 are
-implemented and the focused suite is verified
-by `UnitVoidAbiTest`, `ClassContractTest`, `JavaInteropTest`, `FunctionShapeKeyTest`, `LambdaSyntaxTest`,
+recorded as the ZEP-0198 §7 trend rather than a hard cap. Part 8 shipped in `0.11.0` after stages 0-8
+were implemented and the focused suite was verified by `UnitVoidAbiTest`, `ClassContractTest`,
+`JavaInteropTest`, `FunctionShapeKeyTest`, `LambdaSyntaxTest`,
 `ZeronLibraryIndexTest`, `LegacyUnitAbiTest`, `BytecodeQualityBaselineTest`, and the 147-test
 standard-library suite. It interacts with part 9's shape identity, where one canonical shape per key
 returns `void` and an Object-shaped bridge materializes the instance, and with part 10's evidence
 parameter materialization.
 
-Part 9 is accepted and moves lambda bodies, method references, and template factories to their
-declaring owner. Its focused shape, index, and collision checks plus the existing source-mode corpus
+Part 9 is implemented and shipped in `0.11.0`; it moves lambda bodies, method references, and template
+factories to their declaring owner. Its focused shape, index, and collision checks plus the existing source-mode corpus
 check are sufficient release gates; the unfinished ZEP-0095 measurement and generated matrix are not
 prerequisites. It makes `Object` shapes demand-driven per compilation, records an `Object`-bridge
 flag in the index, and lets a consumer upcast or emit the deterministic `Object` shape and a local
@@ -138,8 +140,8 @@ build-wide and index collision checks, and the emitted name is recorded in the i
 with part 4 for shared runtime placement and part 5 for the hidden-class fallback.
 Shape identity and naming interact with part 8's canonical `void` result: part 8 keeps one shape per
 source key, and part 9 owns placement, demand, adapter deduplication, and shortened names. The change
-is a hard rebuild; if both parts ship in the same cycle, their shape, name, and index changes share
-one version bump. Stage 0 and stage 1 landed on 2026-12-09: `LambdaEmissionTest` records the
+was a hard rebuild; parts 8 and 9 shipped together in `0.11.0` with one coordinated version bump.
+Stage 0 and stage 1 landed on 2026-12-09: `LambdaEmissionTest` records the
 before-state, and lambda bodies, template factories, and function-reference helpers now emit in
 their declaring holder, class, contract, effect, or HKT default owner with per-owner names. A
 class-owned lambda reads its own private members directly; other classes keep the existing nest and
@@ -159,7 +161,7 @@ direct path is defined against the final witness-interface fallback, and it coor
 when a specialized entry point is also available. The direct path remains the preferred emission
 when it applies; the erased and specialized paths remain the fallbacks.
 
-No part is assigned to a release.
+Parts 6, 8, and 9 shipped in `0.11.0`; remaining parts have no release assignment.
 
 ## Boundaries
 

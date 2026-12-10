@@ -16,8 +16,8 @@ operator overloading, implicit conversion, or user-defined precedence.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; partial literal decoupling | — | Ready | — |
-| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; runtime-checked miss semantics | Part 1 | Ready | — |
+| 1 | [ZEP-0219](../../zeps/ZEP-0219.md) | One capability per arithmetic operator; `Numeric`/`Fractional` as aggregates; partial literal decoupling | — | Shipped | `0.11.0` |
+| 2 | [ZEP-0220](../../zeps/ZEP-0220.md) | `Index`/`MutableIndex` capabilities for `[]` reads and writes; arrays stay intrinsic; runtime-checked miss semantics | Part 1 | Shipped | `0.11.0` |
 
 ## Sequencing
 
@@ -45,5 +45,5 @@ its capability stage lands after part 1. Its callable-parameter stage is indepen
 
 ## Current focus
 
-Both designs are accepted. Implement the capability-per-symbol migration in part 1, then the
-indexing capability in part 2. No part is assigned to a release; both are release-plan candidates.
+Both parts shipped in `0.11.0`: part 1 establishes capability-per-symbol resolution, and part 2
+applies that pattern to indexing.

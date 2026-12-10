@@ -19,13 +19,13 @@ response-typed effects, structured concurrency, and continuation semantics shipp
 | 2 | [ZEP-0160](../../zeps/ZEP-0160.md) | `scoped` non-escape attribute, origin tokens, sealing, and escape checking | 1 | Shipped | `0.10.0` |
 | 3 | [ZEP-0161](../../zeps/ZEP-0161.md) | Class `scoped fn` / `scoped mut fn`, explicit `scoped Self` results, and sealing call rules | 1, 2 | Shipped | `0.10.0` |
 | 4 | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Shipped | `0.10.0` |
-| 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Ready | — |
-| 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Ready | — |
+| 5 | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Shipped | `0.11.0` |
+| 6 | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Shipped | `0.11.0` |
 | 7 | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15 | Draft | — |
-| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Ready | - |
+| 8 | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Shipped | `0.11.0` |
 | 9 | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6 | Draft | - |
-| 10 | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Ready | - |
-| 11 | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Ready | - |
+| 10 | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Shipped | `0.11.0` |
+| 11 | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Shipped | `0.11.0` |
 | 12 | [ZEP-0224](../../zeps/ZEP-0224.md) | Transformations and structural equality: callback result origins, single-slot consumption rules, and scoped comparison | 11 | Draft | - |
 | 13 | [ZEP-0225](../../zeps/ZEP-0225.md) | Mutable containers, write origin checks, declaration-site covariance, and use-site projections | 11 | Draft | - |
 | 14 | [ZEP-0226](../../zeps/ZEP-0226.md) | Cross-origin and affine joins, internal tops, parameter-to-result equations, empty-container origins, and multi-parameter/multi-source containers | 11–13 | Draft | - |
@@ -42,8 +42,8 @@ Part 5 is the first user-visible consumer: an expression-valued resource block w
 scoped `&File`. Its compiler surface, the `File.read` entry point, and the text reader, text writer,
 and HTTP client entry points are implemented and validated. The entry points are per-type APIs; they
 do not require generic scoped admissibility, and they reuse the cycle's standard-library API version
-rather than bumping it again. It was dropped from the 0.10.0 plan on 2026-12-02; its cleanup rules
-agree with the shipped concurrency and resumption semantics.
+rather than bumping it again. It was dropped from the 0.10.0 plan on 2026-12-02 and shipped in
+0.11.0; its cleanup rules agree with the shipped concurrency and resumption semantics.
 
 Part 6 is the version-1 rejection boundary. It is implemented as targeted diagnostics for scoped type
 arguments, generic instantiations, arrays, type parameters, function types, and external (host)
@@ -61,8 +61,7 @@ surface grows. It was accepted on 2026-12-06 and implemented on 2026-12-07; the 
 checks, diagnostics, API-index schema 25, `Box<T>` fixture, and focused tests are in place. Part 6's
 version-1 boundary now applies only to declarations that do not opt in: an admitted single-slot
 container accepts `Box<scoped T>` / `Box<once T>`, while arrays, higher-kinded applications, host
-signatures, and unadmitted parameters keep the targeted rejections. Part 8 remains a candidate in
-the active release plan until selection.
+signatures, and unadmitted parameters keep the targeted rejections. Part 8 shipped in `0.11.0`.
 
 Part 7 is the one-shot `Stream` redesign in [ZEP-0197](../../zeps/ZEP-0197.md). Its runtime lifecycle
 and terminal-closing semantics land independently, but its static surface adopts the `once`
@@ -82,8 +81,8 @@ methods on generic classes without waiting for part 8. The type-level completion
 (ZEP-0202, 2026-12-07), and that completion is also what finally makes `scoped once Stream<T>`
 writable for an admitted single-slot container. Version 1 is binding-level
 affinity with the [ZEP-0197](../../zeps/ZEP-0197.md) runtime lifecycle as the backstop, not object-level
-uniqueness or exactly-once consumption. [ZEP-0222](../../zeps/ZEP-0222.md) was accepted on 2026-12-06;
-the part is `Accepted` until implementation lands.
+uniqueness or exactly-once consumption. [ZEP-0222](../../zeps/ZEP-0222.md) was accepted on 2026-12-06
+and shipped in `0.11.0`.
 
 Parts 11-15 continue the container-admissibility arc after part 8. Part 11 ([ZEP-0223](../../zeps/ZEP-0223.md))
 adds read-only multi-element access on the `FrozenList` fixture. It was implemented on 2026-12-07:
@@ -92,8 +91,8 @@ construction, mixed-origin rejection, and API-index round trips are covered by
 `AdmittedContainerTest`, and no standard-library signature changed. Part 12 ([ZEP-0224](../../zeps/ZEP-0224.md))
 adds transformations and structural equality. Part 13 ([ZEP-0225](../../zeps/ZEP-0225.md)) adds mutable
 containers, covariance, and projections. Part 14 ([ZEP-0226](../../zeps/ZEP-0226.md)) adds joins, tops,
-equations, empty-container origins, and multi-parameter/multi-source containers. Part 11 is nominated in the active release plan;
-parts 12–14 are future parts with no release nomination. Part 15 ([ZEP-0227](../../zeps/ZEP-0227.md)) adopts
+equations, empty-container origins, and multi-parameter/multi-source containers. Part 11 shipped in
+`0.11.0`; parts 12–14 are future parts with no release nomination. Part 15 ([ZEP-0227](../../zeps/ZEP-0227.md)) adopts
 `Option` and the `Iterable`/`Iterator`/`Step` hierarchy, including receiver-tied cursors, after
 parts 11-14. The sequence is deliberately staged: read access, then observation/transformation, then
 writing/substitutability, then relationships, then standard-library adoption.

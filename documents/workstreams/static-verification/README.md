@@ -23,8 +23,8 @@ than adding independent ad-hoc checks.
 | 5 | [ZEP-0142](../../zeps/ZEP-0142.md) | Interval and difference-bound facts over stable terms | 1, 3 | Draft | — |
 | 6 | [ZEP-0143](../../zeps/ZEP-0143.md) | `IntRange` bounds, half-open ranges, and loop facts | 5 | Draft | — |
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Draft | — |
-| 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Ready | — |
-| 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Ready | — |
+| 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
+| 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
 
 ## Sequencing
 
@@ -39,7 +39,7 @@ can be implemented incrementally; part 8 does not block on part 9 because its in
 is already sound.
 
 The parts are dependency-ordered and can ship incrementally. Parts 1–3 shipped in `0.10.0`; parts
-4–9 are not part of that release. Parts 8 and 9 are `Ready`: call invalidation and the single eligibility query are implemented, and
+8 and 9 shipped in `0.11.0`. Call invalidation and the single eligibility query are implemented, and
 part 9's pinned tri-state facts, complete field exports, fact-semantics version, and external
 requirement edges are implemented in schema 22. Focused tests cover derivation, separate
 compilation, and consumer-side rejection; closure and host-boundary execution tests remain the
@@ -55,7 +55,7 @@ follow-up gap for part 8.
 
 ## Current focus
 
-Parts 1–3 shipped in 0.10.0. Parts 8 and 9 are implemented and `Ready`, including pinned
+Parts 1–3 shipped in 0.10.0. Parts 8 and 9 shipped in `0.11.0`, including pinned
 API-index facts for separate compilation. Parts 4–7 stay `Draft` until their designs are
 accepted. Predicate functions ([ZEP-0141](../../zeps/ZEP-0141.md)) and interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts

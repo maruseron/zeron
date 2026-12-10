@@ -20,7 +20,7 @@ lowering machinery.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | Ready | — |
+| 1 | [ZEP-0228](../../zeps/ZEP-0228.md) | Capability operator inference for let-bound lambdas and callable-parameter inference from invocation shape | Operator-capabilities part 1 for the capability stage; the callable stage is independent | Shipped | `0.11.0` |
 
 ## Sequencing
 
@@ -51,5 +51,5 @@ workstream when each has a concrete use case and an evidence-coverage review.
 
 ## Current focus
 
-[ZEP-0228](../../zeps/ZEP-0228.md) part 1 is implemented and Ready for a release plan. Follow-up
+[ZEP-0228](../../zeps/ZEP-0228.md) part 1 shipped in `0.11.0`. Follow-up
 constraint sources listed under Boundaries need a concrete use case before they join the workstream.

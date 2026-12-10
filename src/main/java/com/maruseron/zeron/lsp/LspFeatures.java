@@ -731,8 +731,7 @@ final class LspFeatures {
         final var typeParameter = symbols.typeParameterAt(path, token, offset, typeNamePosition);
         if (typeParameter != null) {
             final var contents = new MarkupContent(MarkupKind.MARKDOWN,
-                    "```zeron\n" + formatHoverText(typeParameterDetail(typeParameter), resolution)
-                            + "\n```");
+                    hoverCodeFence(formatHoverText(typeParameterDetail(typeParameter), resolution)));
             final var hover = new Hover(contents);
             hover.setRange(DocumentCoordinates.rangeOf(text, token));
             return withDefinitionLink(hover, snapshot, path, params);
@@ -751,6 +750,9 @@ final class LspFeatures {
         if (symbol == null && typeNamePosition) {
             symbol = symbols.resolveType(path, token);
         }
+        if (symbol == null) {
+            symbol = symbols.byToken(token);
+        }
         if (symbol == null && target == null && type == null) {
             symbol = symbols.resolveExtension(path, token);
         }
@@ -768,6 +770,7 @@ final class LspFeatures {
         final var modelDetail = symbolModel ? symbol.detail()
                 : type == null ? null : symbols.modelDetail(type);
         final var details = new ArrayList<String>();
+        final var evidence = new ArrayList<String>();
         if (callSiteType != null) {
             final var parameterNames = symbol == null ? List.<String>of() : symbols.parameterNames(symbol);
             final var rawSignature = token.type() == TokenType.LEFT_PAREN
@@ -806,7 +809,7 @@ final class LspFeatures {
             }
         } else if (symbol != null) {
             details.add(symbol.detail());
-            details.addAll(typeEvidenceDetails(snapshot, path, symbol));
+            evidence.addAll(typeEvidenceContracts(snapshot, path, symbol));
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
         if (bundledEffect != null
@@ -824,7 +827,8 @@ final class LspFeatures {
                 && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
             details.add(modelDetail);
         }
-        if (type != null && callSiteType == null && modelDetail == null) {
+        if (type != null && callSiteType == null && modelDetail == null
+                && (symbol == null || symbol.kind() != CompletionItemKind.Variable)) {
             final var formatted = formatHoverType(type, resolution);
             if (details.stream().noneMatch(detail -> detail.contains(formatted))) {
                 details.add(isDeclaration
@@ -848,7 +852,8 @@ final class LspFeatures {
             }
         }
         final var contents = new MarkupContent(MarkupKind.MARKDOWN,
-                "```zeron\n" + String.join("\n", deduplicateHoverDetails(details)) + "\n```"
+                hoverCodeFence(String.join("\n", deduplicateHoverDetails(details)))
+                        + evidenceMarkdown(evidence)
                         + documentation(snapshot, symbol));
         final var hover = new Hover(contents);
         hover.setRange(DocumentCoordinates.rangeOf(text, token));
@@ -976,7 +981,32 @@ final class LspFeatures {
 
     private static String formatHoverType(final TypeDescriptor type,
                                           final ResolutionResult resolution) {
+        final var anonymousType = anonymousContractType(type, resolution);
+        if (anonymousType != null) {
+            return formatHoverText(anonymousType, resolution);
+        }
         return formatHoverText(TypeFormatter.format(type), resolution);
+    }
+
+    private static String anonymousContractType(final TypeDescriptor type,
+                                                final ResolutionResult resolution) {
+        if (resolution == null) return null;
+        final var baseType = type instanceof ReferenceDescriptor reference
+                ? reference.baseType() : type;
+        if (!(baseType instanceof NominalDescriptor nominal)
+                || !simpleTypeName(nominal.name()).startsWith("$zeron$anonymous$")) {
+            return null;
+        }
+        final var declaration = resolution.classes().get(nominal.name());
+        if (declaration == null) return null;
+        final var contracts = declaration.contractUses().stream()
+                .map(contract -> simpleTypeName(contract.name().lexeme())
+                        + contract.typeArguments().stream()
+                                .map(TypeFormatter::format)
+                                .collect(java.util.stream.Collectors.joining(", ", "<", ">")))
+                .collect(java.util.stream.Collectors.joining(" + "));
+        return (type instanceof ReferenceDescriptor ? "&" : "")
+                + "anonymous " + (contracts.isEmpty() ? "object" : contracts);
     }
 
     private static String typeParameterDetail(final TypeParameterDescriptor parameter) {
@@ -1083,8 +1113,7 @@ final class LspFeatures {
     }
 
     private static String wrapLongHoverDetail(final String detail) {
-        if (detail.contains("\n") || detail.length() <= SIGNATURE_HOVER_LINE_LIMIT
-                || detail.startsWith("Evidence available here:")) {
+        if (detail.contains("\n") || detail.length() <= SIGNATURE_HOVER_LINE_LIMIT) {
             return detail;
         }
         final var generic = detail.indexOf('<');
@@ -1160,6 +1189,18 @@ final class LspFeatures {
                 + "\n" + text.substring(close);
     }
 
+    private static String hoverCodeFence(final String text) {
+        return "```zeron-hover\n" + text + "\n```";
+    }
+
+    private static String evidenceMarkdown(final List<String> evidence) {
+        if (evidence.isEmpty()) return "";
+        return "\n\n**Evidence available here:**\n\n"
+                + evidence.stream().distinct()
+                        .map(contract -> "- " + contract)
+                        .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
     private static String documentation(final ProjectAnalysisWorkspace.Snapshot snapshot,
                                         final SymbolIndex.Symbol symbol) {
         if (symbol == null) return "";
@@ -1188,9 +1229,9 @@ final class LspFeatures {
         return boundary < 0 ? detail : detail.substring(0, boundary);
     }
 
-    private static List<String> typeEvidenceDetails(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                    final Path path,
-                                                    final SymbolIndex.Symbol symbol) {
+    private static List<String> typeEvidenceContracts(final ProjectAnalysisWorkspace.Snapshot snapshot,
+                                                      final Path path,
+                                                      final SymbolIndex.Symbol symbol) {
         if (symbol.kind() != CompletionItemKind.Class || symbol.token() == null) return List.of();
         final var declarationUnit = snapshot.units().stream()
                 .filter(unit -> Objects.equals(snapshot.filesByCompilerPath().get(unit.sourcePath()), symbol.path()))
@@ -1224,10 +1265,7 @@ final class LspFeatures {
             }
         }
         if (visibleWitnesses.isEmpty()) return List.of();
-        final var details = new ArrayList<String>();
-        details.add("\nEvidence available here:");
-        visibleWitnesses.stream().sorted().map(contract -> "  " + contract).forEach(details::add);
-        return List.copyOf(details);
+        return visibleWitnesses.stream().sorted().toList();
     }
 
     private static Hover builtinTypeHover(final ProjectAnalysisWorkspace.Snapshot snapshot,
@@ -1238,13 +1276,9 @@ final class LspFeatures {
         final var details = new ArrayList<String>();
         details.add("intrinsic type " + builtinTypeLabel(token.lexeme()));
         final var evidence = builtinEvidenceDetails(snapshot, path, token.lexeme());
-        if (!evidence.isEmpty()) {
-            details.add("");
-            details.add("Evidence available here:");
-            evidence.stream().map(contract -> "  " + contract).forEach(details::add);
-        }
         final var contents = new MarkupContent(MarkupKind.MARKDOWN,
-                "```zeron\n" + String.join("\n", details) + "\n```");
+                hoverCodeFence(String.join("\n", details))
+                        + evidenceMarkdown(evidence));
         final var hover = new Hover(contents);
         hover.setRange(DocumentCoordinates.rangeOf(text, token));
         return withDefinitionLink(hover, snapshot, path, params);
@@ -2321,7 +2355,7 @@ final class LspFeatures {
                 if (path == null) continue;
                 final var type = resolution.referenceType(entry.getKey());
                 if (type == null) continue;
-                final var formattedType = TypeFormatter.format(type);
+                final var formattedType = formatHoverType(type, resolution);
                 final var symbol = new Symbol(target.lexeme(), target.lexeme(),
                         packagesByPath.getOrDefault(path, ""), null,
                         "value " + target.lexeme() + ": " + formattedType,
@@ -2690,6 +2724,20 @@ final class LspFeatures {
                     value.methods().forEach(method -> addMethod(method.name(), method.typeDescriptor(),
                             unit.packageName(), value.name().lexeme(), path,
                             method.parameters().stream().map(Token::lexeme).toList()));
+                    value.methods().forEach(method -> {
+                        final var parameterTypes = method.typeDescriptor().parameters();
+                        for (var index = 0; index < method.parameters().size()
+                                && index < parameterTypes.size(); index++) {
+                            final var parameter = method.parameters().get(index);
+                            final var qualifiedName = qualify(unit.packageName(), value.name().lexeme())
+                                    + "." + method.name().lexeme() + "." + parameter.lexeme();
+                            byToken.putIfAbsent(parameter, new Symbol(parameter.lexeme(), qualifiedName,
+                                    unit.packageName(), null,
+                                    "value " + parameter.lexeme() + ": "
+                                            + TypeFormatter.format(parameterTypes.get(index)),
+                                    CompletionItemKind.Variable, parameter, path, true));
+                        }
+                    });
                     value.properties().forEach(property -> add(new Symbol(property.name().lexeme(),
                             value.name().lexeme() + "." + property.name().lexeme(),
                             unit.packageName(), null,
@@ -2834,10 +2882,9 @@ final class LspFeatures {
                         witness.delegating() ? null : sourceMethod.name(), null, false);
                 add(symbol);
                 byToken.put(method.implementation().name(), symbol);
+                byToken.put(sourceMethod.name(), symbol);
                 if (witness.delegating()) {
                     witnessRequirementTokens.put(method.implementation().name(), method.requirementName());
-                } else {
-                    byToken.put(sourceMethod.name(), symbol);
                 }
                 witnessMethods.put(method.implementation().name(), detail);
             }

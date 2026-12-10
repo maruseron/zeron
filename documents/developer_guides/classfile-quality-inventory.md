@@ -205,8 +205,9 @@ suite (147 tests plus three compile-failure checks) is the runtime evidence for 
 property setters, and their bridges flip together; a `Unit` function shape declares `invoke(…)V` with
 an Object-shaped bridge that loads the singleton; lambda implementations, template factories, function
 values, handler applications, and adapters use the same result form; a host `void` binding emits a
-`void` wrapper and stops materializing. `FunctionShapeKey` is `zeron-function-shape-v3`, and
-`API_INDEX_SCHEMA_VERSION` is 26, so stale shape classes and old indexes cannot satisfy a new call.
+`void` wrapper and stops materializing. `FunctionShapeKey` is `zeron-function-shape-v3`, and `API_INDEX_SCHEMA_VERSION` advanced to 26 for
+that change (schema 27 adds the ZEP-0199 shape table), so stale shape classes and old indexes cannot
+satisfy a new call.
 `UnitVoidAbiTest` covers each surface, and `ClassContractTest`, `JavaInteropTest`, the 147-test
 standard-library suite, and `ZeronLibraryIndexTest` are the runtime evidence. The standard-library
 suite exposed two fixed `Unit` descriptors outside the declaration surfaces (`Iterator.close` and
@@ -406,9 +407,23 @@ Several effects compound:
   in a deterministic holder. Cross-artifact sharing waits for ZEP-0181.
 - Shorten shape names to a 16-hex prefix plus a bounded readable signature, with build-wide and
   provider-index collision checks. Record the emitted name in the index; the change is a hard rebuild
-  sharing one schema/API bump with ZEP-0198 when both ship.
+  sharing one schema/API bump with the stage-3 shape table when both ship in the same cycle, otherwise
+  taking the next bump.
 
 These items are recorded as [ZEP-0199](../zeps/ZEP-0199.md).
+
+**Stage 1 update (2026-12-09):** lambda bodies, template factories, and function-reference helpers
+now emit in their declaring holder, class, contract, effect, or HKT default owner, with per-owner
+`$lambda$N`, `$lambdaTemplateFactory$N`, and `$functionRef$N` names. A class-owned lambda accesses
+its own private members directly; other classes keep the existing nest and cross-package bridge
+rule. Stage 2 adds canonical adapters: keys include shape identity, result form, and hidden-slot
+arity, names come from the key rather than discovery order, and each distinct adapter is emitted
+once in the entry holder, which is written after every other holder and class. Nullable adapters
+share that holder. Stage 3 makes `Object` shapes demand-driven: a typed shape carries the
+`Object` super-interface and boxing bridge only when a conversion crosses into its canonical
+`Object` form or a provider index reports the flag; an unbridged provider forces a consumer-local
+`Object` shape and adapter, and hidden-slot shapes never carry a bridge. The index schema and
+standard-library API advance to 27 with the shape table. Shortened shape names remain stage 4.
 
 ## F. Unused standard-library and runtime code in every output
 

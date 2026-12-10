@@ -4,55 +4,86 @@ import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ContractComposition;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.ast.SyntheticNames;
 import com.maruseron.zeron.domain.*;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 final class LambdaCompilationPlan {
     record FunctionAdapter(FunctionDescriptor source, FunctionDescriptor target, String name) {}
     record NullableFunctionAdapter(FunctionDescriptor source, FunctionDescriptor target, String name) {}
-    record FunctionReference(String functionName, Stmt.FunctionDeclaration declaration, FunctionDescriptor sourceType,
-                             FunctionDescriptor targetType, String helperName, JavaSamTarget javaSamTarget,
+    record FunctionReference(String owner, String functionName, Stmt.FunctionDeclaration declaration,
+                             FunctionDescriptor sourceType, FunctionDescriptor targetType,
+                             String helperName, JavaSamTarget javaSamTarget,
                              List<Expr.EvidenceArgument> evidenceArguments,
                              List<TypeDescriptor> reifiedArguments) {}
 
-    private record FunctionAdapterKey(String sourceInterface, String targetInterface) {}
+    private record FunctionAdapterKey(String sourceInterface, String targetInterface,
+                                      boolean sourceVoid, boolean targetVoid,
+                                      int sourceEvidence, int sourceDescriptors,
+                                      int targetEvidence, int targetDescriptors) {}
     private record FunctionAdapterDefinition(FunctionDescriptor source, FunctionDescriptor target,
                                              String name) {}
-    private record FunctionReferenceKey(String functionName, Stmt.FunctionDeclaration declaration,
+    private record FunctionReferenceKey(String owner, String functionName,
+                                        Stmt.FunctionDeclaration declaration,
                                         FunctionDescriptor targetType, JavaSamTarget javaSamTarget,
                                         List<TypeDescriptor> reifiedArguments) {}
     private record LambdaMemberKey(String owner, String member) {}
 
     private final SymbolTable symbols;
+    private final CompilationMetadata metadata;
+    private final String mainClassName;
     private final Map<String, Stmt.ClassDecl> classes = new LinkedHashMap<>();
     private final Map<String, Stmt.ContractDecl> contracts = new LinkedHashMap<>();
     private final Map<FunctionShapeKey, FunctionDescriptor> functionShapes = new LinkedHashMap<>();
+    private final Map<FunctionShapeKey, FunctionDescriptor> objectShapes = new LinkedHashMap<>();
+    private final Set<FunctionShapeKey> objectBridgeDemand = new HashSet<>();
+    private final Set<FunctionShapeKey> bridgedShapes = new HashSet<>();
+    private final Map<String, Boolean> providerShapeFlags;
     private final Map<String, FunctionShapeKey> functionShapeNames = new HashMap<>();
     private final List<Expr.Lambda> lambdaImplementations = new ArrayList<>();
+    private final Map<Expr.Lambda, String> lambdaOwners = new IdentityHashMap<>();
     private final Map<Expr.Lambda, String> lambdaMethodNames = new IdentityHashMap<>();
     private final Map<Expr.Lambda, String> lambdaTemplateFactoryNames = new IdentityHashMap<>();
+    private final Map<String, Integer> lambdaNameCounters = new HashMap<>();
+    private final Map<String, Integer> templateFactoryNameCounters = new HashMap<>();
     private final Map<Expr.Lambda, List<Token>> lambdaCaptures = new IdentityHashMap<>();
     private final Map<Expr.Lambda, List<TypeDescriptor>> lambdaCaptureTypes = new IdentityHashMap<>();
     private final Map<FunctionAdapterKey, FunctionAdapterDefinition> functionAdapters = new LinkedHashMap<>();
     private final Map<FunctionAdapterKey, FunctionAdapterDefinition> nullableFunctionAdapters = new LinkedHashMap<>();
+    private final Map<String, FunctionAdapterKey> adapterNames = new HashMap<>();
     private final Map<FunctionReferenceKey, FunctionReference> functionReferences = new LinkedHashMap<>();
+    private final Map<String, Integer> functionReferenceNameCounters = new HashMap<>();
     private final Map<Expr.Variable, FunctionReference> referencesByExpression = new IdentityHashMap<>();
     private final Set<LambdaMemberKey> lambdaFieldReads = new HashSet<>();
     private final Set<LambdaMemberKey> lambdaFieldWrites = new HashSet<>();
     private final Set<LambdaMemberKey> lambdaMethodCalls = new HashSet<>();
     private Map<String, TypeDescriptor> activeCaptureTypes;
+    private String activeOwner;
 
-    LambdaCompilationPlan(final List<Stmt> declarations, final SymbolTable symbols) {
-        this(declarations, declarations, symbols);
+    LambdaCompilationPlan(final List<Stmt> declarations,
+                          final List<Stmt> signatureDeclarations,
+                          final SymbolTable symbols,
+                          final CompilationMetadata metadata,
+                          final String mainClassName) {
+        this(declarations, signatureDeclarations, symbols, metadata, mainClassName, Map.of());
     }
 
     LambdaCompilationPlan(final List<Stmt> declarations,
                           final List<Stmt> signatureDeclarations,
-                          final SymbolTable symbols) {
+                          final SymbolTable symbols,
+                          final CompilationMetadata metadata,
+                          final String mainClassName,
+                          final Map<String, Boolean> providerShapeFlags) {
         this.symbols = symbols;
+        this.metadata = metadata;
+        this.mainClassName = mainClassName;
+        this.providerShapeFlags = Map.copyOf(providerShapeFlags);
         for (final var declaration : signatureDeclarations) {
             if (declaration instanceof Stmt.ClassDecl classDeclaration) {
                 classes.put(classDeclaration.name().lexeme(), classDeclaration);
@@ -62,14 +93,50 @@ final class LambdaCompilationPlan {
         }
         collectLambdaShapes(declarations);
         collectLambdaCaptures();
+        finalizeFunctionShapes();
     }
 
     Map<FunctionShapeKey, FunctionDescriptor> functionShapes() {
         return Collections.unmodifiableMap(functionShapes);
     }
 
+    /// ZEP-0199 stage 3: whether the emitted typed shape declares the `Object`-shaped
+    /// super-interface and boxing bridge. Object-shape interfaces themselves never carry a bridge.
+    boolean hasObjectSuperinterface(final FunctionShapeKey key) {
+        return bridgedShapes.contains(key);
+    }
+
+    boolean hasObjectSuperinterface(final FunctionDescriptor type) {
+        return hasObjectSuperinterface(FunctionShapeKey.of(type));
+    }
+
+    /// Whether this compilation must emit a shape with the `Object` super-interface. A shape in
+    /// the plan uses the per-build decision; a lazily ensured shape adopts the provider flag when
+    /// the provider already emitted it.
+    boolean objectBridgeFor(final FunctionShapeKey key) {
+        return bridgedShapes.contains(key)
+                || Boolean.TRUE.equals(providerShapeFlags.get(key.canonicalEncoding()));
+    }
+
     List<Expr.Lambda> lambdaImplementations() {
         return List.copyOf(lambdaImplementations);
+    }
+
+    List<Expr.Lambda> lambdaImplementationsOwnedBy(final String owner) {
+        return lambdaImplementations.stream()
+                .filter(lambda -> owner.equals(lambdaOwners.get(lambda)))
+                .toList();
+    }
+
+    List<Expr.Lambda> lambdaTemplateFactoriesOwnedBy(final String owner) {
+        return lambdaImplementations.stream()
+                .filter(lambda -> owner.equals(lambdaOwners.get(lambda))
+                        && lambdaTemplateFactoryNames.containsKey(lambda))
+                .toList();
+    }
+
+    String lambdaOwner(final Expr.Lambda lambda) {
+        return lambdaOwners.get(lambda);
     }
 
     String lambdaMethodName(final Expr.Lambda lambda) {
@@ -119,9 +186,10 @@ final class LambdaCompilationPlan {
     String ensureAdapterName(final FunctionDescriptor source, final FunctionDescriptor target) {
         final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
         final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
-        final var adapter = functionAdapters.computeIfAbsent(adapterKey(erasedSource, erasedTarget),
+        final var key = adapterKey(erasedSource, erasedTarget);
+        final var adapter = functionAdapters.computeIfAbsent(key,
                 _ -> new FunctionAdapterDefinition(erasedSource, erasedTarget,
-                        "$adapter$" + functionAdapters.size()));
+                        stableAdapterName("$adapter$", key)));
         return adapter.name();
     }
 
@@ -139,8 +207,25 @@ final class LambdaCompilationPlan {
         return List.copyOf(functionReferences.values());
     }
 
+    List<FunctionReference> functionReferencesOwnedBy(final String owner) {
+        return functionReferences.values().stream()
+                .filter(reference -> owner.equals(reference.owner()))
+                .toList();
+    }
+
     FunctionReference functionReference(final Expr.Variable expression) {
         return referencesByExpression.get(expression);
+    }
+
+    /// ZEP-0199 stage 2: the entry holder is the artifact's deterministic adapter holder. The
+    /// entry holder is emitted after every other holder and class, so it sees adapters registered
+    /// by all units, namespaces, classes, and lambda bodies.
+    String adapterHolder() {
+        return mainClassName;
+    }
+
+    boolean hasAdapters() {
+        return !functionAdapters.isEmpty() || !nullableFunctionAdapters.isEmpty();
     }
 
     private void collectLambdaShapes(final List<Stmt> statements) {
@@ -158,6 +243,44 @@ final class LambdaCompilationPlan {
     }
 
     private void collectLambdaShapes(final Stmt statement, final TypeDescriptor enclosingReturnType) {
+        final var previousOwner = activeOwner;
+        activeOwner = ownerFor(statement, previousOwner);
+        try {
+            collectLambdaShapesInStatement(statement, enclosingReturnType);
+        } finally {
+            activeOwner = previousOwner;
+        }
+    }
+
+    private String ownerFor(final Stmt statement, final String fallback) {
+        final var inherited = fallback == null ? mainClassName : fallback;
+        return switch (statement) {
+            case Stmt.ClassDecl declaration -> declaration.name().lexeme();
+            case Stmt.ContractDecl declaration -> declaration.higherKinded()
+                    && declaration.methods().stream().anyMatch(Stmt.ContractMethod::isDefault)
+                    ? SyntheticNames.hktDefaultOwner(declaration.name().lexeme())
+                    : declaration.name().lexeme();
+            case Stmt.FunctionDeclaration declaration ->
+                    metadata.declarationOwner(declaration, inherited);
+            case Stmt.Var variable -> metadata.declarationOwner(variable, inherited);
+            case Stmt.Witness witness -> witnessOwner(witness, inherited);
+            case Stmt.SumDecl declaration -> declaration.name().lexeme();
+            case Stmt.ProductDecl declaration -> declaration.name().lexeme();
+            case Stmt.NewtypeDecl declaration -> declaration.name().lexeme();
+            default -> inherited;
+        };
+    }
+
+    private String witnessOwner(final Stmt.Witness witness, final String fallback) {
+        for (final var method : witness.methods()) {
+            final var owner = metadata.declarationOwner(method.implementation(), null);
+            if (owner != null) return owner;
+        }
+        return fallback;
+    }
+
+    private void collectLambdaShapesInStatement(final Stmt statement,
+                                                final TypeDescriptor enclosingReturnType) {
         switch (statement) {
             case Stmt.ClassDecl declaration -> {
                 for (final var field : declaration.fields()) collectFunctionShapes(field.type());
@@ -273,32 +396,7 @@ final class LambdaCompilationPlan {
         switch (type) {
             case FunctionDescriptor function -> {
                 final var erasedFunction = (FunctionDescriptor) TypeSubstitution.erase(function);
-                final var shapeKey = FunctionShapeKey.of(erasedFunction);
-                final var interfaceName = FunctionShapeNames.interfaceName(shapeKey);
-                final var previousKey = functionShapeNames.putIfAbsent(interfaceName, shapeKey);
-                if (previousKey != null && !previousKey.equals(shapeKey)) {
-                    throw new IllegalStateException("Function shape digest collision for " + interfaceName);
-                }
-                functionShapes.putIfAbsent(shapeKey, erasedFunction);
-                final List<TypeDescriptor> erasedParameters = Collections.nCopies(
-                        erasedFunction.arity(), TypeDescriptor.ofName("java.lang.Object"));
-                final var objectShape = erasedFunction.receiverType() == null
-                        ? TypeDescriptor.functionWithEffectsOf(erasedFunction.name(),
-                                TypeDescriptor.ofName("java.lang.Object"), erasedParameters, List.of(), List.of())
-                        : TypeDescriptor.receiverFunctionOf(erasedFunction.name(),
-                                TypeDescriptor.ofName("java.lang.Object"),
-                                TypeDescriptor.ofName("java.lang.Object"), erasedParameters, List.of(), List.of());
-                if (!erasedFunction.hasHiddenSlots()) {
-                    final var objectShapeKey = FunctionShapeKey.of(objectShape);
-                    final var objectInterfaceName = FunctionShapeNames.interfaceName(objectShapeKey);
-                    final var previousObjectKey = functionShapeNames.putIfAbsent(
-                            objectInterfaceName, objectShapeKey);
-                    if (previousObjectKey != null && !previousObjectKey.equals(objectShapeKey)) {
-                        throw new IllegalStateException(
-                                "Function shape digest collision for " + objectInterfaceName);
-                    }
-                    functionShapes.putIfAbsent(objectShapeKey, objectShape);
-                }
+                addTypedShape(erasedFunction);
                 if (erasedFunction.receiverType() != null) collectFunctionShapes(erasedFunction.receiverType());
                 for (final var parameter : erasedFunction.parameters()) collectFunctionShapes(parameter);
                 collectFunctionShapes(erasedFunction.returnType());
@@ -392,13 +490,17 @@ final class LambdaCompilationPlan {
             case Expr.Lambda lambda -> {
                 if (lambda.getType() instanceof FunctionDescriptor functionType) {
                     collectFunctionShapes(functionType);
+                    final var owner = activeOwner == null ? mainClassName : activeOwner;
+                    lambdaOwners.put(lambda, owner);
                     if (!lambdaMethodNames.containsKey(lambda)) {
-                        lambdaMethodNames.put(lambda, "$lambda$" + lambdaMethodNames.size());
+                        final var index = lambdaNameCounters.merge(owner, 1, Integer::sum) - 1;
+                        lambdaMethodNames.put(lambda, "$lambda$" + index);
                         lambdaImplementations.add(lambda);
                     }
                     if (lambda.typeParameters().isEmpty() && hasInferredContractBounds(functionType)) {
+                        final var index = templateFactoryNameCounters.merge(owner, 1, Integer::sum) - 1;
                         lambdaTemplateFactoryNames.putIfAbsent(lambda,
-                                "$lambdaTemplateFactory$" + lambdaTemplateFactoryNames.size());
+                                "$lambdaTemplateFactory$" + index);
                     }
                     collectLambdaShapes(lambda.body, functionType.returnType());
                 }
@@ -542,19 +644,24 @@ final class LambdaCompilationPlan {
     private void collectFunctionReference(final Expr.Variable expression) {
         final var sourceType = (FunctionDescriptor) TypeSubstitution.erase(expression.sourceFunctionType());
         final var targetType = (FunctionDescriptor) TypeSubstitution.erase(expression.specializedFunctionType());
-        final var key = new FunctionReferenceKey(expression.resolvedFunctionName(),
+        final var owner = activeOwner == null ? mainClassName : activeOwner;
+        final var key = new FunctionReferenceKey(owner, expression.resolvedFunctionName(),
                 expression.resolvedFunctionDeclaration(), targetType, expression.javaSamTarget(),
                 expression.reifiedArguments());
         final var reference = functionReferences.computeIfAbsent(key,
-                _ -> new FunctionReference(expression.resolvedFunctionName(),
+                _ -> new FunctionReference(owner, expression.resolvedFunctionName(),
                         expression.resolvedFunctionDeclaration(), sourceType, targetType,
-                        "$functionRef$" + functionReferences.size(), expression.javaSamTarget(),
+                        nextFunctionReferenceName(owner), expression.javaSamTarget(),
                         expression.evidenceArguments(), expression.reifiedArguments()));
         referencesByExpression.put(expression, reference);
         for (int i = 0; i < targetType.arity(); i++) {
             collectFunctionAdapters(targetType.parameters().get(i), sourceType.parameters().get(i));
         }
         collectFunctionAdapters(sourceType.returnType(), targetType.returnType());
+    }
+
+    private String nextFunctionReferenceName(final String owner) {
+        return "$functionRef$" + (functionReferenceNameCounters.merge(owner, 1, Integer::sum) - 1);
     }
 
     private void collectLambdaCaptures() {
@@ -1033,7 +1140,8 @@ final class LambdaCompilationPlan {
         }
 
         if (call.name.lexeme().equals("new") && call.receiver instanceof Expr.Variable typeName) {
-            final var declaration = classes.get(typeName.name.lexeme());
+            final var declaration = classes.get(call.resolvedClassName() != null
+                    ? call.resolvedClassName() : typeName.name.lexeme());
             if (declaration == null) return;
             final var constructorTypes = declaration.canonicalConstructorTypes();
             for (int i = 0; i < Math.min(call.arguments.size(), constructorTypes.size()); i++) {
@@ -1238,14 +1346,38 @@ final class LambdaCompilationPlan {
         if (sourceType == null || targetType == null) return;
         final var source = functionView(sourceType);
         final var target = functionView(targetType);
-        if (source == null || target == null || !registerFunctionAdapter(source, target)) return;
+        if (source == null || target == null) return;
+        final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
+        final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
+        addTypedShape(erasedSource);
+        addTypedShape(erasedTarget);
+        if (isCanonicalObjectShape(erasedSource)) addObjectShape(erasedSource);
+        if (isCanonicalObjectShape(erasedTarget)) addObjectShape(erasedTarget);
+
+        // ZEP-0199 stage 3: a typed value crossing into its own `Object` shape can use the typed
+        // shape's super-interface bridge instead of a standalone adapter. A provider that already
+        // compiled the typed shape without the bridge forbids that, so the adapter path remains.
+        if (!erasedSource.hasHiddenSlots() && !erasedTarget.hasHiddenSlots()
+                && isObjectShapeOf(erasedSource, erasedTarget)) {
+            final var sourceKey = FunctionShapeKey.of(erasedSource);
+            if (bridgeAllowedFor(sourceKey)) {
+                objectBridgeDemand.add(sourceKey);
+                return;
+            }
+            registerFunctionAdapter(source, target);
+            addObjectShape(erasedTarget);
+            return;
+        }
+
+        if (!registerFunctionAdapter(source, target)) return;
 
         if (isNullableFunctionView(sourceType) && isNullableFunctionView(targetType)) {
-            final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
-            final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
-            nullableFunctionAdapters.computeIfAbsent(adapterKey(erasedSource, erasedTarget),
-                    _ -> new FunctionAdapterDefinition(erasedSource, erasedTarget,
-                            "$nullableAdapter$" + nullableFunctionAdapters.size()));
+            final var erasedNullableSource = (FunctionDescriptor) TypeSubstitution.erase(source);
+            final var erasedNullableTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
+            final var key = adapterKey(erasedNullableSource, erasedNullableTarget);
+            nullableFunctionAdapters.computeIfAbsent(key,
+                    _ -> new FunctionAdapterDefinition(erasedNullableSource, erasedNullableTarget,
+                            stableAdapterName("$nullableAdapter$", key)));
         }
 
         if (target.receiverType() != null) {
@@ -1282,20 +1414,130 @@ final class LambdaCompilationPlan {
         if (source.hasHiddenSlots() || target.hasHiddenSlots()) return false;
         final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
         final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
-        if (TypeDescriptor.toJavaClassDesc(erasedSource).equals(TypeDescriptor.toJavaClassDesc(erasedTarget))) {
+        final var key = adapterKey(erasedSource, erasedTarget);
+        if (key.sourceInterface().equals(key.targetInterface())
+                && key.sourceVoid() == key.targetVoid()) {
             return false;
         }
-        functionAdapters.computeIfAbsent(adapterKey(erasedSource, erasedTarget),
+        functionAdapters.computeIfAbsent(key,
                 _ -> new FunctionAdapterDefinition(erasedSource, erasedTarget,
-                        "$adapter$" + functionAdapters.size()));
+                        stableAdapterName("$adapter$", key)));
         return true;
+    }
+
+    /// ZEP-0199 stage 3: register a typed shape exactly once and reject a digest collision.
+    private void addTypedShape(final FunctionDescriptor erasedFunction) {
+        final var key = FunctionShapeKey.of(erasedFunction);
+        final var interfaceName = FunctionShapeNames.interfaceName(key);
+        final var previousKey = functionShapeNames.putIfAbsent(interfaceName, key);
+        if (previousKey != null && !previousKey.equals(key)) {
+            throw new IllegalStateException("Function shape digest collision for " + interfaceName);
+        }
+        functionShapes.putIfAbsent(key, erasedFunction);
+    }
+
+    /// ZEP-0199 stage 3: register a demanded `Object`-shaped interface independently of the typed
+    /// shapes. The interface is emitted only when an adapter or a typed-shape bridge needs it.
+    private void addObjectShape(final FunctionDescriptor erasedFunction) {
+        final var objectShape = isCanonicalObjectShape(erasedFunction)
+                ? erasedFunction : objectShapeOf(erasedFunction);
+        final var key = FunctionShapeKey.of(objectShape);
+        final var interfaceName = FunctionShapeNames.interfaceName(key);
+        final var previousKey = functionShapeNames.putIfAbsent(interfaceName, key);
+        if (previousKey != null && !previousKey.equals(key)) {
+            throw new IllegalStateException("Function shape digest collision for " + interfaceName);
+        }
+        objectShapes.putIfAbsent(key, objectShape);
+    }
+
+    /// Whether this compilation may attach the `Object` super-interface and bridge to a typed
+    /// shape. A provider index that reports the shape without the bridge forbids it; an unknown
+    /// shape is emitted by this compilation, which is free to add the bridge.
+    private boolean bridgeAllowedFor(final FunctionShapeKey key) {
+        final var provider = providerShapeFlags.get(key.canonicalEncoding());
+        return provider == null || provider;
+    }
+
+    private void finalizeFunctionShapes() {
+        for (final var key : List.copyOf(functionShapes.keySet())) {
+            final var descriptor = functionShapes.get(key);
+            final var provider = providerShapeFlags.get(key.canonicalEncoding());
+            final var bridge = !descriptor.hasHiddenSlots()
+                    && (provider != null ? provider : objectBridgeDemand.contains(key));
+            if (!bridge) continue;
+            bridgedShapes.add(key);
+            addObjectShape(objectShapeOf(descriptor));
+        }
+        functionShapes.putAll(objectShapes);
+    }
+
+    static FunctionDescriptor objectShapeOf(final FunctionDescriptor type) {
+        final var objectType = TypeDescriptor.ofName("java.lang.Object");
+        final List<TypeDescriptor> objectParameters =
+                Collections.nCopies(type.arity(), objectType);
+        return type.receiverType() == null
+                ? TypeDescriptor.functionWithEffectsOf(type.name(), objectType,
+                        objectParameters, List.of(), List.of())
+                : TypeDescriptor.receiverFunctionOf(type.name(), objectType, objectType,
+                        objectParameters, List.of(), List.of());
+    }
+
+    static boolean isObjectShapeOf(final FunctionDescriptor source,
+                                   final FunctionDescriptor target) {
+        return FunctionShapeKey.of(objectShapeOf(source)).equals(FunctionShapeKey.of(target));
+    }
+
+    /// The canonical `Object` shape of an arity: every parameter and the result are
+    /// `java.lang.Object`. A partially erased shape such as `(Object) -> Unit` is not this shape;
+    /// its own `Object` form is a separate interface.
+    private static boolean isCanonicalObjectShape(final FunctionDescriptor type) {
+        if (type.hasHiddenSlots()) return false;
+        if (type.receiverType() != null && !isJavaObject(type.receiverType())) return false;
+        for (final var parameter : type.parameters()) {
+            if (!isJavaObject(parameter)) return false;
+        }
+        return isJavaObject(type.returnType());
+    }
+
+    private static boolean isJavaObject(final TypeDescriptor type) {
+        return type instanceof NominalDescriptor nominal
+                && nominal.name().equals("java.lang.Object");
     }
 
     private static FunctionAdapterKey adapterKey(final FunctionDescriptor source,
                                                  final FunctionDescriptor target) {
         return new FunctionAdapterKey(
                 TypeDescriptor.toJavaClassDesc(source).descriptorString(),
-                TypeDescriptor.toJavaClassDesc(target).descriptorString());
+                TypeDescriptor.toJavaClassDesc(target).descriptorString(),
+                TypeDescriptor.isVoidResult(source.returnType()),
+                TypeDescriptor.isVoidResult(target.returnType()),
+                source.hiddenEvidenceCount(), source.hiddenDescriptorCount(),
+                target.hiddenEvidenceCount(), target.hiddenDescriptorCount());
+    }
+
+    /// Adapter names come from the canonical key, not from registration order, so two builds that
+    /// discover the same adapter in a different order still emit the same holder methods.
+    private String stableAdapterName(final String prefix, final FunctionAdapterKey key) {
+        final var encoding = key.sourceInterface() + "|" + key.sourceVoid() + "|"
+                + key.sourceEvidence() + "|" + key.sourceDescriptors() + "->"
+                + key.targetInterface() + "|" + key.targetVoid() + "|"
+                + key.targetEvidence() + "|" + key.targetDescriptors();
+        final var digest = sha256(encoding);
+        final var name = prefix + HexFormat.of().formatHex(digest, 0, 8);
+        final var previous = adapterNames.putIfAbsent(name, key);
+        if (previous != null && !previous.equals(key)) {
+            throw new IllegalStateException("Function adapter name collision for " + name);
+        }
+        return name;
+    }
+
+    private static byte[] sha256(final String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (final NoSuchAlgorithmException exception) {
+            throw new AssertionError("SHA-256 is required by the Java platform", exception);
+        }
     }
 
     private Bind lookupCapture(final Token name) {

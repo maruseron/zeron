@@ -134,7 +134,20 @@ build-wide and index collision checks, and the emitted name is recorded in the i
 Shape identity and naming interact with part 8's canonical `void` result: part 8 keeps one shape per
 source key, and part 9 owns placement, demand, adapter deduplication, and shortened names. The change
 is a hard rebuild; if both parts ship in the same cycle, their shape, name, and index changes share
-one version bump.
+one version bump. Stage 0 and stage 1 landed on 2026-12-09: `LambdaEmissionTest` records the
+before-state, and lambda bodies, template factories, and function-reference helpers now emit in
+their declaring holder, class, contract, effect, or HKT default owner with per-owner names. A
+class-owned lambda reads its own private members directly; other classes keep the existing nest and
+cross-package bridge rule. Stage 2 landed on the same date: adapters are keyed by erased shape
+identity, result form, and hidden-slot arity; names come from that key; and each distinct adapter is
+emitted once in the entry holder, which is emitted after every other holder and class. Nullable
+adapters use the same canonical holder. Stage 3 landed on the same date: typed shapes carry the
+`Object` super-interface and boxing bridge only when the compilation demands an erased conversion or
+the provider index reports the bridge; hidden-slot shapes never carry one. A consumer of an unbridged
+provider emits the deterministic `Object` shape and a local adapter, while a bridged provider lets it
+upcast without an adapter. The index schema and standard-library API advance to 27 with a
+function-shape table keyed by the canonical encoding and carrying the bridge flag. Shape names remain
+unchanged; shortening stays with stage 4.
 
 Part 10 inlines statically selected witnesses at concrete call sites. It follows part 3 because the
 direct path is defined against the final witness-interface fallback, and it coordinates with part 2

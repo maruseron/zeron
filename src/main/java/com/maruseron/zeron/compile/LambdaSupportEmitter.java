@@ -48,7 +48,7 @@ final class LambdaSupportEmitter {
             metafactoryType.descriptorString());
         final var implementation = MethodHandleDesc.of(
             DirectMethodHandleDesc.Kind.STATIC,
-            ClassDesc.of(context.mainClassName),
+            ClassDesc.of(helper.owner()),
             helper.helperName(),
             functionReferenceMethodType(helper).descriptorString());
         emitEvidenceArguments(context, composer, helper.evidenceArguments());
@@ -150,6 +150,62 @@ final class LambdaSupportEmitter {
         }
         }
 
+    /// ZEP-0199 stage 1: emit the lambda bodies, template factories, and function-reference helpers
+    /// written in `owner` into that owner's class file. The call sites already name the owner, so
+    /// no entry-holder hoisting or synthetic cross-package access bridge is needed for a lambda
+    /// that stays in its declaring class.
+    static void emitOwnedLambdaSupport(final CompilationContext context,
+                                       final ClassBuilder classBuilder,
+                                       final String owner) {
+        for (final var lambda : context.lambdaPlan.lambdaImplementationsOwnedBy(owner)) {
+            final var functionType = (FunctionDescriptor) lambda.getType();
+            final var implementationParameters = new ArrayList<TypeDescriptor>();
+            implementationParameters.addAll(context.lambdaPlan.captureTypes(lambda));
+            final var evidenceFields = BytecodeEmitter.evidenceFields(
+                    context, functionType.typeParameters(), "lambda",
+                    context.lambdaPlan.lambdaMethodName(lambda));
+            final var template = context.lambdaPlan.lambdaTemplateFactoryName(lambda) != null;
+            if (template) {
+                implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
+                        TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
+            }
+            implementationParameters.addAll(functionType.invocationParameters());
+            if (!template) {
+                implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
+                        TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
+            }
+            implementationParameters.addAll(Collections.nCopies(
+                    functionType.hiddenDescriptorCount(),
+                    RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
+            final var javaSam = lambda.javaSamTarget();
+            final var voidReturn = javaSam == null
+                    ? TypeDescriptor.isVoidResult(functionType.returnType())
+                    : javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
+            classBuilder.withMethodBody(
+                    context.lambdaPlan.lambdaMethodName(lambda),
+                    toJavaMethodDescriptor(functionType, implementationParameters, voidReturn),
+                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                    composer -> emitLambdaImplementation(context, composer, lambda));
+        }
+
+        for (final var lambda : context.lambdaPlan.lambdaTemplateFactoriesOwnedBy(owner)) {
+            classBuilder.withMethodBody(context.lambdaPlan.lambdaTemplateFactoryName(lambda),
+                    MethodTypeDesc.of(ConstantDescs.CD_Object,
+                            ConstantDescs.CD_Object.arrayType(),
+                            ClassDesc.of("java.lang.invoke.MethodHandle").arrayType()),
+                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                    composer -> emitLambdaTemplateFactory(context, composer, lambda));
+        }
+
+        for (final var reference : context.lambdaPlan.functionReferencesOwnedBy(owner)) {
+            classBuilder.withMethodBody(
+                    reference.helperName(),
+                    functionReferenceMethodType(reference),
+                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                    composer -> emitFunctionReferenceImplementation(context, composer, reference));
+        }
+    }
+
     static MethodTypeDesc functionReferenceMethodType(
             final LambdaCompilationPlan.FunctionReference reference) {
         final var parameters = new ArrayList<TypeDescriptor>();
@@ -209,10 +265,12 @@ final class LambdaSupportEmitter {
         final var previousOffset = context.localSlotOffset;
         final var previousReturnType = context.currentReturnType;
         final var previousLambdaImplementation = context.emittingLambdaImplementation;
+        final var previousLambdaOwner = context.currentLambdaOwner;
         beginScope(context);
         context.localSlotOffset = 0;
         context.currentReturnType = functionType.returnType();
         context.emittingLambdaImplementation = true;
+        context.currentLambdaOwner = context.lambdaPlan.lambdaOwner(lambda);
         try {
             for (int i = 0; i < captures.size(); i++) {
                 final var capture = captures.get(i);
@@ -292,6 +350,7 @@ final class LambdaSupportEmitter {
             context.localSlotOffset = previousOffset;
             context.currentReturnType = previousReturnType;
             context.emittingLambdaImplementation = previousLambdaImplementation;
+            context.currentLambdaOwner = previousLambdaOwner;
         }
     }
 
@@ -333,7 +392,7 @@ final class LambdaSupportEmitter {
         implementationParameters.addAll(erasedFunctionType.invocationParameters());
         final var implementation = MethodHandleDesc.of(
                 DirectMethodHandleDesc.Kind.STATIC,
-                ClassDesc.of(context.mainClassName),
+                ClassDesc.of(context.lambdaPlan.lambdaOwner(lambda)),
                 context.lambdaPlan.lambdaMethodName(lambda),
                 (TypeDescriptor.isVoidResult(samType.returnType())
                         ? toJavaMethodDescriptor(samType, implementationParameters)
@@ -400,7 +459,7 @@ final class LambdaSupportEmitter {
         final var targetMethodType = targetVoid
                 ? toJavaMethodDescriptor(targetType).changeReturnType(ConstantDescs.CD_void)
                 : toJavaMethodDescriptor(targetType);
-                final var adapterName = context.lambdaPlan.adapterName(sourceType, targetType) != null
+        final var adapterName = context.lambdaPlan.adapterName(sourceType, targetType) != null
                 ? context.lambdaPlan.adapterName(sourceType, targetType)
                 : context.lambdaPlan.ensureAdapterName(sourceType, targetType);
         final var implementationParameters = new ArrayList<TypeDescriptor>();
@@ -421,7 +480,7 @@ final class LambdaSupportEmitter {
                 metafactoryType.descriptorString());
         final var implementation = MethodHandleDesc.of(
             DirectMethodHandleDesc.Kind.STATIC,
-                        ClassDesc.of(context.currentHolderName),
+            ClassDesc.of(context.lambdaPlan.adapterHolder()),
             adapterName,
             (targetVoid
                     ? toJavaMethodDescriptor(targetType, implementationParameters)
@@ -435,6 +494,72 @@ final class LambdaSupportEmitter {
                 targetMethodType,
                 implementation,
             targetMethodType));
+    }
+
+    /// ZEP-0199 stage 2: emit each canonical adapter once into the artifact's entry holder. The
+    /// loops keep growing the plan because an adapter body can require another erased conversion;
+    /// nullable adapters are emitted after the plain adapters they call.
+    static void emitCanonicalAdapterMethods(final CompilationContext context,
+                                            final ClassBuilder classBuilder) {
+        final var emitted = new HashSet<String>();
+        while (true) {
+            var emittedAny = false;
+            final var adapters = context.lambdaPlan.adapters().stream()
+                    .sorted(Comparator.comparing(LambdaCompilationPlan.FunctionAdapter::name))
+                    .toList();
+            for (final var adapter : adapters) {
+                if (!emitted.add(adapter.name())) continue;
+                emitFunctionAdapterMethod(context, classBuilder, adapter);
+                emittedAny = true;
+            }
+            final var nullableAdapters = context.lambdaPlan.nullableAdapters().stream()
+                    .sorted(Comparator.comparing(
+                            LambdaCompilationPlan.NullableFunctionAdapter::name))
+                    .toList();
+            for (final var adapter : nullableAdapters) {
+                if (!emitted.add(adapter.name())) continue;
+                emitNullableFunctionAdapterMethod(context, classBuilder, adapter);
+                emittedAny = true;
+            }
+            if (!emittedAny) return;
+        }
+    }
+
+    private static void emitFunctionAdapterMethod(final CompilationContext context,
+                                                  final ClassBuilder classBuilder,
+                                                  final LambdaCompilationPlan.FunctionAdapter adapter) {
+        final var sourceType = adapter.source();
+        final var targetType = adapter.target();
+        final var parameters = new ArrayList<TypeDescriptor>();
+        parameters.add(sourceType);
+        parameters.addAll(targetType.invocationParameters());
+        final var witnessCount = BytecodeEmitter.witnessSlots(context, sourceType).size();
+        final var reifiedCount = BytecodeEmitter.reifiedSlots(sourceType).size();
+        final var adapterDescriptor = BytecodeEmitter.withHiddenParameters(
+                toJavaMethodDescriptor(targetType, parameters), witnessCount, reifiedCount);
+        final var loweredAdapterDescriptor = TypeDescriptor.isVoidResult(targetType.returnType())
+                ? adapterDescriptor.changeReturnType(ConstantDescs.CD_void)
+                : adapterDescriptor;
+        classBuilder.withMethodBody(
+                adapter.name(),
+                loweredAdapterDescriptor,
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                composer -> emitFunctionAdapterImplementation(
+                        context, composer, sourceType, targetType, witnessCount, reifiedCount));
+    }
+
+    private static void emitNullableFunctionAdapterMethod(
+            final CompilationContext context,
+            final ClassBuilder classBuilder,
+            final LambdaCompilationPlan.NullableFunctionAdapter adapter) {
+        final var sourceClass = TypeDescriptor.toJavaClassDesc(adapter.source());
+        final var targetClass = TypeDescriptor.toJavaClassDesc(adapter.target());
+        classBuilder.withMethodBody(
+                adapter.name(),
+                MethodTypeDesc.of(targetClass, sourceClass),
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                composer -> emitNullableFunctionAdapterImplementation(
+                        context, composer, adapter.source(), adapter.target()));
     }
 
     static void emitFunctionAdapterImplementation(final CompilationContext context,

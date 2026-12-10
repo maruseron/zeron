@@ -41,6 +41,8 @@ final class NominalTypeEmitter {
 
             final var contractPath = outputPath(context, contractName);
             Files.createDirectories(contractPath.getParent());
+            final var previousHolder = context.currentHolderName;
+            context.currentHolderName = contractName;
             final var sumDeclaration = context.compilationUnits.stream()
                     .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
                     .map(NamespaceMembers.Member::declaration)
@@ -165,8 +167,9 @@ final class NominalTypeEmitter {
                                         ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT, _ -> {});
                             }
                         }
-
+                        LambdaSupportEmitter.emitOwnedLambdaSupport(context, builder, contractName);
                     });
+            context.currentHolderName = previousHolder;
         }
 
         for (final var declaration : context.resolution.classes().values()) {
@@ -405,6 +408,8 @@ final class NominalTypeEmitter {
         interfaceNames.remove(className);
         final var classPath = outputPath(context, className);
         Files.createDirectories(classPath.getParent());
+        final var previousHolder = context.currentHolderName;
+        context.currentHolderName = className;
         context.classFile.buildTo(classPath.toAbsolutePath(), classDesc, builder -> {
             builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
             builder.withFlags((declaration.isPublic() ? ClassFile.ACC_PUBLIC : 0)
@@ -444,7 +449,9 @@ final class NominalTypeEmitter {
                         toJavaMethodDescriptor(factoryType), flags,
                         code -> emitNamedConstructor(context, code, constructor, List.of(), false, null));
             }
+            LambdaSupportEmitter.emitOwnedLambdaSupport(context, builder, className);
         });
+        context.currentHolderName = previousHolder;
         final var implementationPath = outputPath(context, implementationName);
         context.classFile.buildTo(implementationPath.toAbsolutePath(), implementationDesc, builder -> {
             builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
@@ -494,6 +501,8 @@ final class NominalTypeEmitter {
         final var interfaces = interfaceNames.stream().map(ClassDesc::of).toList();
         final var classPath = outputPath(context, className);
         Files.createDirectories(classPath.getParent());
+        final var previousHolder = context.currentHolderName;
+        context.currentHolderName = className;
         context.classFile.buildTo(classPath.toAbsolutePath(),
                 classDesc,
                 builder -> {
@@ -819,7 +828,9 @@ final class NominalTypeEmitter {
                                     implementation, generatedBridges);
                         }
                     }
+                    LambdaSupportEmitter.emitOwnedLambdaSupport(context, builder, className);
                 });
+        context.currentHolderName = previousHolder;
     }
 
     /// Emits the compiler-only factory that constructs a `PropertyRef`. The member name contains
@@ -2222,7 +2233,7 @@ final class NominalTypeEmitter {
                 builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
                 owner.methods().stream().filter(Stmt.ContractMethod::isDefault)
                         .forEach(method -> emitHktContractDefaultHelper(context, builder, owner, method));
-                DeclarationEmitter.emitFunctionAdapters(context, builder);
+                LambdaSupportEmitter.emitOwnedLambdaSupport(context, builder, helperOwner);
             });
         } finally {
             context.currentHolderName = previousHolder;

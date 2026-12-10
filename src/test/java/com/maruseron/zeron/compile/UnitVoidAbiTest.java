@@ -415,9 +415,20 @@ public final class UnitVoidAbiTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-unit-shapes-");
         final var source = """
                 package %s;
+                class Producer<T> {
+                    make: () -> T;
+                    public constructor new;
+                    public produce(): T {
+                        let callback = this.make;
+                        return callback();
+                    }
+                }
                 fn run(): Int {
                     let action: () -> Unit = () -> { };
                     action();
+                    // The generic field erases to `() -> Object`, which is the canonical Object
+                    // shape of `() -> Unit`; stage 3 demands the bridge here.
+                    let producer = Producer<Unit>.new(action);
                     let apply: (Int) -> Unit = (value) -> { };
                     apply(7);
                     return 0;

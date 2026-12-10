@@ -142,7 +142,7 @@ final class WarningAnalysis {
         final var path = unit.sourcePath();
         if (path == null) return false;
         final var normalized = path.replace('\\', '/');
-        return normalized.startsWith("zeron/")
+        return normalized.startsWith("zeron/") || normalized.matches("root\\d+/zeron/.*")
                 || normalized.startsWith("/stdlib/")
                 || normalized.startsWith("stdlib/");
     }

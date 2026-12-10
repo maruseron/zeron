@@ -288,74 +288,11 @@ final class DeclarationEmitter {
                     });
         }
 
-                if (entryHolder) for (final var lambda : context.lambdaPlan.lambdaImplementations()) {
-                    final var functionType = (FunctionDescriptor) lambda.getType();
-                    final var implementationParameters = new ArrayList<TypeDescriptor>();
-                    implementationParameters.addAll(context.lambdaPlan.captureTypes(lambda));
-                    final var evidenceFields = BytecodeEmitter.evidenceFields(
-                            context, functionType.typeParameters(), "lambda",
-                            context.lambdaPlan.lambdaMethodName(lambda));
-                    final var template = context.lambdaPlan.lambdaTemplateFactoryName(lambda) != null;
-                    if (template) {
-                        implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
-                                TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
-                    }
-                    implementationParameters.addAll(functionType.invocationParameters());
-                    if (!template) {
-                        implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
-                                TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
-                    }
-                    implementationParameters.addAll(Collections.nCopies(
-                            functionType.hiddenDescriptorCount(),
-                            RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
-                    final var javaSam = lambda.javaSamTarget();
-                    // A Zeron `Unit` shape is `invoke(…)V`; a Java SAM decides by its own erased
-                    // result, so a host SAM that literally returns the singleton keeps the
-                    // reference form (ZEP-0198 stage 6).
-                    final var voidReturn = javaSam == null
-                            ? TypeDescriptor.isVoidResult(functionType.returnType())
-                            : javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void);
-                    classBuilder.withMethodBody(
-                        context.lambdaPlan.lambdaMethodName(lambda),
-                        toJavaMethodDescriptor(functionType, implementationParameters, voidReturn),
-                        ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
-                        composer -> LambdaSupportEmitter.emitLambdaImplementation(context, composer, lambda));
-                }
-
-                if (entryHolder) for (final var lambda : context.lambdaPlan.lambdaImplementations()) {
-                    final var factoryName = context.lambdaPlan.lambdaTemplateFactoryName(lambda);
-                    if (factoryName == null) continue;
-                    classBuilder.withMethodBody(factoryName,
-                            MethodTypeDesc.of(ConstantDescs.CD_Object,
-                                    ConstantDescs.CD_Object.arrayType(),
-                                    ClassDesc.of("java.lang.invoke.MethodHandle").arrayType()),
-                            ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
-                            composer -> LambdaSupportEmitter.emitLambdaTemplateFactory(
-                                    context, composer, lambda));
-                }
-
-                emitFunctionAdapters(context, classBuilder);
-
-                    if (entryHolder) for (final var adapter : context.lambdaPlan.nullableAdapters()) {
-                        final var sourceType = adapter.source();
-                        final var targetType = adapter.target();
-                        final var sourceClass = TypeDescriptor.toJavaClassDesc(sourceType);
-                        final var targetClass = TypeDescriptor.toJavaClassDesc(targetType);
-                        classBuilder.withMethodBody(
-                            adapter.name(),
-                            MethodTypeDesc.of(targetClass, sourceClass),
-                            ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
-                            composer -> LambdaSupportEmitter.emitNullableFunctionAdapterImplementation(context, 
-                                composer, sourceType, targetType));
-                    }
-
-                    if (entryHolder) for (final var reference : context.lambdaPlan.functionReferences()) {
-                        classBuilder.withMethodBody(
-                                reference.helperName(),
-                                LambdaSupportEmitter.functionReferenceMethodType(reference),
-                                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
-                                composer -> LambdaSupportEmitter.emitFunctionReferenceImplementation(context, composer, reference));
-                    }
+        LambdaSupportEmitter.emitOwnedLambdaSupport(context, classBuilder,
+                context.currentHolderName);
+        if (entryHolder) {
+            LambdaSupportEmitter.emitCanonicalAdapterMethods(context, classBuilder);
+        }
     }
 
     static void generateClassHktImplementationHelper(final CompilationContext context,
@@ -424,31 +361,6 @@ final class DeclarationEmitter {
                 context.metadata.hktBridgeSignature(function));
         emitDefaultArgumentWrappers(context, classBuilder, function, typeDescriptor,
                 witnessSlots.size(), reifiedSlots.size());
-    }
-
-    static void emitFunctionAdapters(final CompilationContext context, final ClassBuilder classBuilder) {
-        var adapterIndex = 0;
-        while (adapterIndex < context.lambdaPlan.adapters().size()) {
-            final var adapter = context.lambdaPlan.adapters().get(adapterIndex++);
-            final var sourceType = adapter.source();
-            final var targetType = adapter.target();
-            final var parameters = new ArrayList<TypeDescriptor>();
-            parameters.add(sourceType);
-            parameters.addAll(targetType.invocationParameters());
-            final var witnessCount = BytecodeEmitter.witnessSlots(context, sourceType).size();
-            final var reifiedCount = BytecodeEmitter.reifiedSlots(sourceType).size();
-            final var adapterDescriptor = BytecodeEmitter.withHiddenParameters(
-                    toJavaMethodDescriptor(targetType, parameters), witnessCount, reifiedCount);
-            final var loweredAdapterDescriptor = TypeDescriptor.isVoidResult(targetType.returnType())
-                    ? adapterDescriptor.changeReturnType(ConstantDescs.CD_void)
-                    : adapterDescriptor;
-            classBuilder.withMethodBody(
-                    adapter.name(),
-                    loweredAdapterDescriptor,
-                    ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
-                    composer -> LambdaSupportEmitter.emitFunctionAdapterImplementation(
-                            context, composer, sourceType, targetType, witnessCount, reifiedCount));
-        }
     }
 
     private static void generateHktImplementationBridge(final CompilationContext context,

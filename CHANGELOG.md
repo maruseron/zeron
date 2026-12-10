@@ -4,14 +4,15 @@
 
 ### Compatibility and migration
 
-- The API-index schema advances from 20 to 25, and the standard-library API advances from 24 to 26.
+- The API-index schema advances from 20 to 27, and the standard-library API advances from 24 to 27.
   Schema 21 carried the pinned deep-immutability marker; schema 22 adds exported field lists and
   pinned immutability facts; schema 23 records numeric literal-suffix input forms, sign modes, and
   their origin; schema 24 records the `once` and `borrow` affinity flags of exported signatures;
   schema 25 records `admits scoped` / `admits once` on type parameters and the qualified-container
-  flags of generic applications. Indexes that predate the current schema (12 through 24) are
-  rejected with a rebuild diagnostic rather than partially read; schema 9 remains readable as the
-  pre-`under` reference.
+  flags of generic applications; schema 26 carries the canonical `void` `Unit` result ABI; schema 27
+  adds the exported function-shape table with the `Object`-super-interface flag. Indexes that predate
+  the current schema (12 through 26) are rejected with a rebuild diagnostic rather than partially
+  read; schema 9 remains readable as the pre-`under` reference.
 - `Unit` results at JVM boundaries (ZEP-0198) now emit `void` when the source result is exactly
   non-nullable `Unit`: declarations, contract methods and defaults, function shapes, lambdas, and
   host `void` bindings use `V`, statement positions carry no `pop`, and the singleton is loaded only
@@ -34,6 +35,21 @@
 
 ### Compiler and language work
 
+- Lambda bodies, template factories, and function-reference helpers now emit in their declaring
+  holder, class, contract, effect, or HKT default owner instead of the entry holder (ZEP-0199
+  stage 1). A lambda in its declaring class accesses private members directly; other classes keep
+  the existing nest and cross-package bridge rule. Shape names and the library index are unchanged.
+- Function adapters are canonical per build (ZEP-0199 stage 2): the key includes the erased source
+  and target shapes, both result forms, and hidden-slot arity, and the name is derived from that key
+  rather than discovery order. Each distinct plain or nullable adapter is emitted once in the entry
+  holder, and every call site names that holder explicitly. Shape names and the library index are
+  unchanged.
+- `Object` shapes are demand-driven (ZEP-0199 stage 3): a typed function shape receives the
+  `Object`-shaped super-interface and boxing bridge only when the compilation actually crosses into
+  its canonical `Object` form. A provider that already emitted the shape records the flag in the
+  library index; a consumer upcasts when the flag is set and otherwise emits the deterministic
+  `Object` shape and a local adapter. Hidden-slot shapes never carry a bridge. The API-index schema
+  and standard-library API advance to 27 with the new shape table.
 - Lint configuration is available (ZEP-0221, stage 1). The existing `ZR3010`–`ZR3021` warnings are
   now a registry-backed lint layer with `allow`, `warn`, and `deny` levels. Projects configure group
   and rule levels in `[lints]` and `[targets.<name>.lints]`, and `--lint <rule-or-group>=<level>`

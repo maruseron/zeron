@@ -46,6 +46,7 @@ final class CompilationContext {
     final CompilationOptions options;
     final Map<Stmt, String> sourcePathsByDeclaration = new IdentityHashMap<>();
     private final Map<ClassDesc, ClassHierarchyResolver.ClassHierarchyInfo> generatedTypes = new HashMap<>();
+    private final Map<FunctionShapeKey, Boolean> emittedShapes = new HashMap<>();
 
     ResolutionResult resolution;
     LambdaCompilationPlan lambdaPlan;
@@ -67,6 +68,9 @@ final class CompilationContext {
     String currentEffectDescriptorOwner;
     int localSlotOffset;
     boolean emittingLambdaImplementation;
+    /// ZEP-0199: the class or holder that owns the lambda body currently being emitted. Access
+    /// bridges compare a member's owner against this, not against the entry holder.
+    String currentLambdaOwner;
     int loopTemporaryCount;
     int propertyTemporaryCount;
     final Deque<Label> loopExitLabels = new ArrayDeque<>();
@@ -155,15 +159,25 @@ final class CompilationContext {
         generatedTypes.put(ClassDesc.of(name), ClassHierarchyResolver.ClassHierarchyInfo.ofInterface());
     }
 
+    void recordEmittedShape(final FunctionShapeKey key, final boolean objectBridge) {
+        emittedShapes.put(key, objectBridge);
+    }
+
+    Map<FunctionShapeKey, Boolean> emittedShapes() {
+        return Map.copyOf(emittedShapes);
+    }
+
     void ensureFunctionShape(final FunctionShapeKey key, final FunctionDescriptor erasedType) {
         final var name = FunctionShapeNames.interfaceName(key);
         if (generatedTypes.containsKey(ClassDesc.of(name))) return;
         registerGeneratedInterface(name);
+        final var objectBridge = lambdaPlan != null && lambdaPlan.objectBridgeFor(key);
         try {
-            RuntimeSupportEmitter.emitFunctionShape(outputDirectory, key, erasedType);
+            RuntimeSupportEmitter.emitFunctionShape(outputDirectory, key, erasedType, objectBridge);
         } catch (final IOException failure) {
             throw new IllegalStateException("Could not emit function shape " + name, failure);
         }
+        recordEmittedShape(key, objectBridge);
     }
 
     void refreshResolvedDeclarations() {

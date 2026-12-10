@@ -31,47 +31,24 @@ final class BytecodeEmitter {
                 .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
                 .map(NamespaceMembers.Member::declaration).toList();
         context.lambdaPlan = new LambdaCompilationPlan(context.topLevelDeclarations, signatureDeclarations,
-                context.symbols);
+                context.symbols, context.metadata, context.mainClassName,
+                providerShapeFlags(context.libraries));
         if (context.lambdaPlan.hasLambdaTemplates()) {
             RuntimeSupportEmitter.emitLambdaTemplateSupportClass(context.outputDirectory);
         }
         for (final var shape : context.lambdaPlan.functionShapes().entrySet()) {
             context.registerGeneratedInterface(FunctionShapeNames.interfaceName(shape.getKey()));
-            RuntimeSupportEmitter.emitFunctionShape(context.outputDirectory, shape.getKey(), shape.getValue());
+            final var objectBridge = context.lambdaPlan.hasObjectSuperinterface(shape.getKey());
+            RuntimeSupportEmitter.emitFunctionShape(context.outputDirectory, shape.getKey(),
+                    shape.getValue(), objectBridge);
+            context.recordEmittedShape(shape.getKey(), objectBridge);
         }
         final var hasNamespaceValues = context.compilationUnits.stream().filter(unit -> !unit.metadataOnly())
                 .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
                 .anyMatch(member -> member.namespaceName() != null
                         && member.declaration() instanceof Stmt.Var);
-        for (var unitIndex = 0; unitIndex < context.compilationUnits.size(); unitIndex++) {
-            final var unit = context.compilationUnits.get(unitIndex);
-            if (unit.metadataOnly()) continue;
-            final var isEntryHolder = unitIndex == 0;
-            final var holderName = isEntryHolder ? context.mainClassName
-                    : context.metadata.holderName(unit, unitIndex);
-            final var unitDeclarations = NamespaceMembers.flatten(unit.declarations()).stream()
-                    .filter(member -> member.namespaceName() == null)
-                    .map(NamespaceMembers.Member::declaration).toList();
-            final var hasTopLevelStorage = unitDeclarations.stream()
-                    .anyMatch(declaration -> declaration instanceof Stmt.FunctionDeclaration
-                        || declaration instanceof Stmt.Var)
-                    || isEntryHolder && hasNamespaceValues
-                    || isEntryHolder && !context.initializationPlan.order().isEmpty()
-                    || (isEntryHolder && !context.lambdaPlan.lambdaImplementations().isEmpty());
-            if ((unitIndex != 0 || context.libraryBuild) && !hasTopLevelStorage) continue;
-            final var holderPath = outputPath(context, holderName);
-            Files.createDirectories(holderPath.getParent());
-            context.currentHolderName = holderName;
-            context.classFile.buildTo(holderPath.toAbsolutePath(), ClassDesc.of(holderName), builder -> {
-                builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
-                builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL);
-                final var nestMembers = nestMembersForMainClass(context);
-                if (holderName.equals(context.mainClassName) && !nestMembers.isEmpty()
-                        && !context.lambdaPlan.lambdaImplementations().isEmpty()) {
-                    builder.with(NestMembersAttribute.ofSymbols(nestMembers));
-                }
-                DeclarationEmitter.generateClass(context, builder, unitDeclarations, isEntryHolder);
-            });
+        for (var unitIndex = 1; unitIndex < context.compilationUnits.size(); unitIndex++) {
+            emitUnitHolder(context, unitIndex, false, hasNamespaceValues);
         }
         final var namespaceDeclarations = new LinkedHashMap<String, List<Stmt>>();
         for (final var unit : context.compilationUnits) {
@@ -97,6 +74,9 @@ final class BytecodeEmitter {
             });
         }
         NominalTypeEmitter.emit(context);
+        // ZEP-0199 stage 2: the entry holder is the canonical adapter holder, so it is emitted
+        // after every other holder and class has registered its adapters.
+        emitUnitHolder(context, 0, true, hasNamespaceValues);
         RuntimeSupportEmitter.emitReferencedRuntimeSupport(context);
         final var immutabilityFacts = com.maruseron.zeron.analize.ImmutabilityFacts.exporter(
                 context.resolution, context.libraries);
@@ -111,8 +91,63 @@ final class BytecodeEmitter {
                 context.metadata::valueOwner,
                 context.mainClassName,
                 context.includeBundledSourcesInIndex,
-                immutabilityFacts);
+                immutabilityFacts,
+                exportedShapes(context));
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+    }
+
+    private static Map<String, Boolean> providerShapeFlags(final List<ZeronLibraryIndex> libraries) {
+        final var flags = new HashMap<String, Boolean>();
+        for (final var library : libraries) {
+            for (final var shape : library.shapes()) {
+                flags.putIfAbsent(shape.canonicalEncoding(), shape.objectSuperinterface());
+            }
+        }
+        return flags;
+    }
+
+    private static List<ZeronLibraryIndex.FunctionShapeExport> exportedShapes(
+            final CompilationContext context) {
+        return context.emittedShapes().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(
+                        Comparator.comparing(FunctionShapeKey::canonicalEncoding)))
+                .map(entry -> new ZeronLibraryIndex.FunctionShapeExport(
+                        entry.getKey().canonicalEncoding(), entry.getValue()))
+                .toList();
+    }
+
+    private static void emitUnitHolder(final CompilationContext context,
+                                       final int unitIndex,
+                                       final boolean isEntryHolder,
+                                       final boolean hasNamespaceValues) throws IOException {
+        final var unit = context.compilationUnits.get(unitIndex);
+        if (unit.metadataOnly()) return;
+        final var holderName = isEntryHolder ? context.mainClassName
+                : context.metadata.holderName(unit, unitIndex);
+        final var unitDeclarations = NamespaceMembers.flatten(unit.declarations()).stream()
+                .filter(member -> member.namespaceName() == null)
+                .map(NamespaceMembers.Member::declaration).toList();
+        final var hasTopLevelStorage = unitDeclarations.stream()
+                .anyMatch(declaration -> declaration instanceof Stmt.FunctionDeclaration
+                    || declaration instanceof Stmt.Var)
+                || isEntryHolder && hasNamespaceValues
+                || isEntryHolder && !context.initializationPlan.order().isEmpty()
+                || isEntryHolder && !context.lambdaPlan.lambdaImplementations().isEmpty()
+                || isEntryHolder && context.lambdaPlan.hasAdapters();
+        if ((unitIndex != 0 || context.libraryBuild) && !hasTopLevelStorage) return;
+        final var holderPath = outputPath(context, holderName);
+        Files.createDirectories(holderPath.getParent());
+        context.currentHolderName = holderName;
+        context.classFile.buildTo(holderPath.toAbsolutePath(), ClassDesc.of(holderName), builder -> {
+            builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
+            builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL);
+            final var nestMembers = nestMembersForMainClass(context);
+            if (holderName.equals(context.mainClassName) && !nestMembers.isEmpty()
+                    && !context.lambdaPlan.lambdaImplementations().isEmpty()) {
+                builder.with(NestMembersAttribute.ofSymbols(nestMembers));
+            }
+            DeclarationEmitter.generateClass(context, builder, unitDeclarations, isEntryHolder);
+        });
     }
 
     static Path outputPath(CompilationContext context, final String binaryName ){
@@ -164,7 +199,7 @@ final class BytecodeEmitter {
         emitConversion(context, composer, context.lastEmittedType, fieldType);
         emitConversion(context, composer, fieldType, erasedFieldType);
         if (retainResult) duplicateValueUnderReceiver(composer, erasedFieldType);
-        if (context.emittingLambdaImplementation && !isSamePackage(owner, context.mainClassName)) {
+        if (needsLambdaAccessBridge(context, owner)) {
             composer.invokestatic(ClassDesc.of(owner), NominalTypeEmitter.lambdaFieldWriteBridge(property.name.lexeme()),
                     MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of(owner),
                             TypeDescriptor.toJavaClassDesc(erasedFieldType)));
@@ -629,7 +664,7 @@ final class BytecodeEmitter {
                     final var fieldType = declarationFieldType(context, owner, property.name.lexeme());
                     emitExpr(context, composer, property.receiver);
                     final var erasedFieldType = TypeSubstitution.erase(fieldType);
-                    if (context.emittingLambdaImplementation && !isSamePackage(owner, context.mainClassName)) {
+                    if (needsLambdaAccessBridge(context, owner)) {
                         composer.invokestatic(ClassDesc.of(owner), NominalTypeEmitter.lambdaFieldReadBridge(property.name.lexeme()),
                                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(erasedFieldType), ClassDesc.of(owner)));
                     } else {
@@ -899,7 +934,7 @@ final class BytecodeEmitter {
                     metafactoryType.descriptorString());
                 final var implementation = MethodHandleDesc.of(
                     DirectMethodHandleDesc.Kind.STATIC,
-                    ClassDesc.of(context.mainClassName),
+                    ClassDesc.of(context.lambdaPlan.lambdaOwner(lambda)),
                     context.lambdaPlan.lambdaMethodName(lambda),
                         implementationType.descriptorString());
                 composer.invokedynamic(DynamicCallSiteDesc.of(
@@ -1071,7 +1106,7 @@ final class BytecodeEmitter {
                     emitExpr(context, composer, variable.implicitFieldReceiver());
                     final var owner = variable.implicitFieldOwner();
                     final var erasedFieldType = TypeSubstitution.erase(variable.implicitFieldType());
-                    if (context.emittingLambdaImplementation && !isSamePackage(owner, context.mainClassName)) {
+                    if (needsLambdaAccessBridge(context, owner)) {
                         composer.invokestatic(ClassDesc.of(owner), NominalTypeEmitter.lambdaFieldReadBridge(variable.name.lexeme()),
                                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(erasedFieldType),
                                         ClassDesc.of(owner)));
@@ -1904,7 +1939,7 @@ final class BytecodeEmitter {
         final var factoryDescriptor = MethodTypeDesc.of(ConstantDescs.CD_Object,
                 ConstantDescs.CD_Object.arrayType(), methodHandleClass.arrayType());
         final var factory = MethodHandleDesc.of(DirectMethodHandleDesc.Kind.STATIC,
-                ClassDesc.of(context.mainClassName),
+                ClassDesc.of(context.lambdaPlan.lambdaOwner(lambda)),
                 context.lambdaPlan.lambdaTemplateFactoryName(lambda),
                 factoryDescriptor.descriptorString());
         final var captures = context.lambdaPlan.captures(lambda);
@@ -2747,8 +2782,7 @@ final class BytecodeEmitter {
                 && context.resolution.isStatelessEffect(ownerName)) {
             composer.invokeinterface(ClassDesc.of(ownerName), call.name.lexeme(),
                     invocationType);
-        } else if (!classMethod.isPublic() && context.emittingLambdaImplementation
-                && !isSamePackage(ownerName, context.mainClassName)) {
+        } else if (!classMethod.isPublic() && needsLambdaAccessBridge(context, ownerName)) {
             final var erasedDescriptor = (FunctionDescriptor) TypeSubstitution.erase(invokedType);
             final var bridgeParameters = new ArrayList<TypeDescriptor>();
             bridgeParameters.add(TypeDescriptor.of(ownerName));
@@ -2874,7 +2908,7 @@ final class BytecodeEmitter {
         final var owner = nominalName(context, nonNullType(property.receiver.getType()));
         final var fieldType = declarationFieldType(context, owner, property.name.lexeme());
         final var erasedFieldType = TypeSubstitution.erase(fieldType);
-        if (context.emittingLambdaImplementation && !isSamePackage(owner, context.mainClassName)) {
+        if (needsLambdaAccessBridge(context, owner)) {
             composer.invokestatic(ClassDesc.of(owner), NominalTypeEmitter.lambdaFieldReadBridge(property.name.lexeme()),
                     MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(erasedFieldType), ClassDesc.of(owner)));
         } else {
@@ -4002,6 +4036,15 @@ final class BytecodeEmitter {
                 .toList();
     }
 
+    /// ZEP-0199 stage 1: a lambda emitted in its declaring class can reach that class's private
+    /// members directly. A different class still uses the existing nest or cross-package bridge
+    /// rule, which is keyed on the entry holder's package.
+    static boolean needsLambdaAccessBridge(final CompilationContext context, final String owner) {
+        return context.emittingLambdaImplementation
+                && !owner.equals(context.currentLambdaOwner)
+                && !isSamePackage(owner, context.mainClassName);
+    }
+
     static boolean isSamePackage(final String first, final String second) {
         final var firstSeparator = first.lastIndexOf('.');
         final var secondSeparator = second.lastIndexOf('.');
@@ -4530,13 +4573,20 @@ final class BytecodeEmitter {
             final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(sourceFunction);
             final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(targetFunction);
             if (!TypeDescriptor.toJavaClassDesc(erasedSource).equals(TypeDescriptor.toJavaClassDesc(erasedTarget))) {
+                // ZEP-0199 stage 3: a typed shape that carries the `Object` super-interface flows
+                // into its own `Object` shape by upcast; no adapter body is needed.
+                if (LambdaCompilationPlan.isObjectShapeOf(erasedSource, erasedTarget)
+                        && context.lambdaPlan.hasObjectSuperinterface(erasedSource)) {
+                    context.lastEmittedType = targetType;
+                    return;
+                }
                 if (isNullableFunctionView(context, sourceType) && isNullableFunctionView(context, targetType)) {
                     final var adapterName = context.lambdaPlan.nullableAdapterName(erasedSource, erasedTarget);
                     if (adapterName == null) {
                         throw new IllegalStateException("Missing nullable function adapter for "
                                 + erasedSource + " to " + erasedTarget);
                     }
-                    composer.invokestatic(ClassDesc.of(context.mainClassName), adapterName,
+                    composer.invokestatic(ClassDesc.of(context.lambdaPlan.adapterHolder()), adapterName,
                             MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(erasedTarget),
                                     TypeDescriptor.toJavaClassDesc(erasedSource)));
                 } else {

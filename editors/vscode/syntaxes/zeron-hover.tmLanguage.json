@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Zeron Hover",
+  "scopeName": "source.zeron.hover",
+  "patterns": [
+    {
+      "include": "#hover-labels"
+    },
+    {
+      "include": "source.zeron"
+    }
+  ],
+  "repository": {
+    "hover-labels": {
+      "patterns": [
+        {
+          "name": "keyword.other.hover-label.zeron",
+          "match": "^(?:intrinsic|value|type(?=\\s*:)|constructor|external|model|witness method|function value|extension on|anonymous)\\b"
+        }
+      ]
+    }
+  }
+}

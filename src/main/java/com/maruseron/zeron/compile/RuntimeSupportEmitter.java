@@ -409,7 +409,9 @@ final class RuntimeSupportEmitter {
                     final var key = FunctionShapeKey.of(erasedCallback);
                     if (context.lambdaPlan.functionShapes().containsKey(key)) continue;
                     context.registerGeneratedInterface(FunctionShapeNames.interfaceName(key));
-                    emitFunctionShape(context.outputDirectory, key, erasedCallback);
+                    final var objectBridge = context.lambdaPlan.objectBridgeFor(key);
+                    emitFunctionShape(context.outputDirectory, key, erasedCallback, objectBridge);
+                    context.recordEmittedShape(key, objectBridge);
                 }
             }
         }
@@ -925,7 +927,8 @@ final class RuntimeSupportEmitter {
 
     static void emitFunctionShape(final Path outputDirectory,
                                  final FunctionShapeKey shapeKey,
-                                 final FunctionDescriptor type) throws IOException {
+                                 final FunctionDescriptor type,
+                                 final boolean objectBridge) throws IOException {
         final var className = FunctionShapeNames.interfaceName(shapeKey);
         final var classDesc = ClassDesc.of(className);
         final var outFile = outputDirectory.resolve(className.replace('.', '/') + ".class");
@@ -934,14 +937,7 @@ final class RuntimeSupportEmitter {
         ClassFile.of().buildTo(outFile, classDesc, builder -> {
             builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
             builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_INTERFACE | ClassFile.ACC_ABSTRACT);
-            final var objectType = TypeDescriptor.ofName("java.lang.Object");
-            final List<TypeDescriptor> objectParameters =
-                    java.util.Collections.nCopies(type.arity(), objectType);
-            final var objectShape = type.receiverType() == null
-                    ? TypeDescriptor.functionWithEffectsOf(type.name(), objectType,
-                            objectParameters, java.util.List.of(), java.util.List.of())
-                    : TypeDescriptor.receiverFunctionOf(type.name(), objectType, objectType,
-                            objectParameters, java.util.List.of(), java.util.List.of());
+            final var objectShape = LambdaCompilationPlan.objectShapeOf(type);
             final var objectShapeKey = FunctionShapeKey.of(objectShape);
             final var objectInterface = ClassDesc.of(FunctionShapeNames.interfaceName(objectShapeKey));
             final var polymorphic = type.hasHiddenSlots();
@@ -950,14 +946,16 @@ final class RuntimeSupportEmitter {
                             type.hiddenEvidenceCount(), type.hiddenDescriptorCount())
                     : methodDescriptor(type);
             // A source shape whose result is exactly non-nullable `Unit` declares `invoke(…)V`
-            // (ZEP-0198 stage 6). An older `Object`-shaped bridge, when present, still returns the
+            // (ZEP-0198 stage 6). An `Object`-shaped bridge, when demanded, still returns the
             // reference and loads the singleton.
             final var resultVoid = TypeDescriptor.isVoidResult(type.returnType());
             final var methodDescriptor = resultVoid
                     ? declaredDescriptor.changeReturnType(ConstantDescs.CD_void)
                     : declaredDescriptor;
             final var objectMethodDescriptor = methodDescriptor(objectShape);
-            final var needsObjectBridge = !polymorphic && !methodDescriptor.equals(objectMethodDescriptor);
+            // ZEP-0199 stage 3: the `Object` super-interface and boxing bridge are demand-driven.
+            final var needsObjectBridge = objectBridge
+                    && !polymorphic && !methodDescriptor.equals(objectMethodDescriptor);
             if (needsObjectBridge) {
                 builder.withInterfaceSymbols(java.util.List.of(objectInterface));
             }

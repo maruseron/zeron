@@ -47,6 +47,13 @@
           ".zn"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "zeron-hover",
+        "aliases": [
+          "Zeron Hover"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -54,6 +61,11 @@
         "language": "zeron",
         "scopeName": "source.zeron",
         "path": "./syntaxes/zeron.tmLanguage.json"
+      },
+      {
+        "language": "zeron-hover",
+        "scopeName": "source.zeron.hover",
+        "path": "./syntaxes/zeron-hover.tmLanguage.json"
       }
     ],
     "configuration": {

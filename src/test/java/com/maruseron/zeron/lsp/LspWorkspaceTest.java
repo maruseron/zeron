@@ -4,6 +4,7 @@ import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ZeronVersions;
+import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -120,7 +121,14 @@ public class LspWorkspaceTest {
         final var hover = hoverAt(snapshot, project.entry(), source, "value: Int", "value: ".length());
 
         assertTrue("Unexpected hover: " + hover, hover.contains("intrinsic type Int"));
+        assertTrue("Expected the hover grammar fence: " + hover, hover.startsWith("```zeron-hover\n"));
+        final var fenceEnd = hover.indexOf("\n```", "```zeron-hover".length());
+        assertTrue("Missing closing hover fence: " + hover, fenceEnd >= 0);
+        assertFalse("Evidence leaked into the signature fence: " + hover,
+                hover.substring(0, fenceEnd).contains("Evidence available here"));
         assertTrue("Unexpected hover: " + hover, hover.contains("Evidence available here:"));
+        assertTrue("Evidence should be a Markdown list: " + hover, hover.contains("- Integral<Int>"));
+        assertTrue("Unexpected hover: " + hover, hover.indexOf("Evidence available here:") > fenceEnd);
         assertTrue("Unexpected hover: " + hover, hover.contains("Integral<Int>"));
         assertTrue("Unexpected hover: " + hover, hover.contains("Display"));
         assertTrue("Unexpected hover: " + hover, hover.contains("Eq<Int>"));
@@ -732,6 +740,22 @@ public class LspWorkspaceTest {
         assertTrue(snapshot.resolution().orElseThrow().errors().isEmpty());
         assertTrue(snapshot.unassociatedDiagnostics().isEmpty());
         assertTrue(snapshot.sourceText().containsKey(source));
+    }
+
+    @Test
+    public void directlyOpenedFoldableContractDoesNotLintAbstractParameters() throws Exception {
+        final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
+        final var control = stdlib.resolve(Path.of("zeron", "control", "control.zn"))
+                .toAbsolutePath().normalize();
+        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+
+        assertFalse("Abstract parameter was reported unused: "
+                        + snapshot.diagnostics().getOrDefault(control, List.of()),
+                snapshot.diagnostics().getOrDefault(control, List.of()).stream()
+                        .anyMatch(diagnostic -> diagnostic.code().equals(
+                                        DiagnosticCatalog.UNUSED_PARAMETER.code())
+                                && diagnostic.primarySpan().start().line() == 119
+                                && diagnostic.message().contains("'initial'")));
     }
 
     @Test
@@ -1632,6 +1656,44 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void abstractHigherKindedContractParametersHoverWithDeclaredTypes() throws Exception {
+        final var source = """
+                public contract Foldable<F<_>> {
+                    foldLeft<A admits mutable, B admits mutable>(
+                        this: F<A>, initial: B, combine: (B, A) -> B
+                    ): B;
+                    default count<A admits mutable>(this: F<A>): Int =
+                        this.foldLeft(0, (count, _) -> count + 1);
+                }
+                class LinkedList<T admits mutable> is Foldable<LinkedList<_>> {
+                    public property value: T;
+                    public constructor new;
+                    implementation Foldable<LinkedList<_>> {
+                        fn foldLeft<A admits mutable, B admits mutable>(
+                            this: LinkedList<A>, initial: B, combine: (B, A) -> B
+                        ): B = combine(initial, this.value);
+                    }
+                }
+                """;
+        final var project = project(source);
+        final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+        final var receiverHover = hoverAt(snapshot, project.entry(), source, "this: F<A>");
+        final var initialHover = hoverAt(snapshot, project.entry(), source, "initial: B");
+
+        assertTrue("Unexpected receiver hover: " + receiverHover,
+                receiverHover.contains("value this: F<A>"));
+        assertFalse("Concrete implementation type leaked into receiver hover: " + receiverHover,
+                receiverHover.contains("LinkedList<A>"));
+        assertTrue("Unexpected parameter hover: " + initialHover,
+                initialHover.contains("value initial: B"));
+        assertFalse("Abstract parameter was reported unused: " + snapshot.diagnostics(),
+                snapshot.diagnostics().getOrDefault(project.entry(), List.of()).stream()
+                        .anyMatch(diagnostic -> diagnostic.code().equals(
+                                        DiagnosticCatalog.UNUSED_PARAMETER.code())
+                                && diagnostic.message().contains("'initial'")));
+    }
+
+    @Test
     public void witnessMethodHoverUsesSourceNamesInListMonadSample() throws Exception {
         final var manifest = TestPaths.projectFile("sample_programs", "list_monad", "zeron.toml")
                 .toAbsolutePath().normalize();
@@ -1747,6 +1809,27 @@ public class LspWorkspaceTest {
 
         assertFalse(completion.getItems().toString(), completion.getItems().stream()
                 .anyMatch(item -> item.getLabel().equals("BigInteger")));
+    }
+
+    @Test
+    public void hoverImplementationMethodsInBundledSourcePreviews() throws Exception {
+        final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
+        final var path = stdlib.resolve(Path.of("zeron", "collections", "array_list.zn"));
+        final var source = Files.readString(path);
+        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+        final var hover = hoverAt(snapshot, path, source, "fn reverse<A>", "fn ".length());
+
+        assertTrue("Unexpected hover: " + hover, hover.contains("fn reverse"));
+        assertTrue("Unexpected hover: " + hover,
+                hover.contains("extension on ArrayList<_> via InPlaceReversible<ArrayList<_>>"));
+
+        final var delegatingPath = stdlib.resolve(Path.of("zeron", "collections", "linked_list.zn"));
+        final var delegatingSource = Files.readString(delegatingPath);
+        final var delegatingHover = hoverAt(snapshot, delegatingPath, delegatingSource,
+                "fn empty<A admits mutable>()", "fn ".length());
+
+        assertTrue("Unexpected delegating hover: " + delegatingHover,
+                delegatingHover.contains("fn empty<A admits mutable>() -> &LinkedList<A>"));
     }
 
     @Test
@@ -2708,6 +2791,20 @@ public class LspWorkspaceTest {
         assertTrue(location.getUri(), location.getUri().endsWith("/json.zn"));
         assertEquals("Encode", textAtRange(location,
                 Files.readString(Path.of(URI.create(location.getUri())))));
+    }
+
+    @Test
+    public void hoverOnAnonymousIteratorReceiverHidesGeneratedClassName() throws Exception {
+        final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
+        final var path = stdlib.resolve(Path.of("zeron", "collections", "stream.zn"));
+        final var source = Files.readString(path);
+        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+        final var hover = hoverAt(snapshot, path, source, "this.current");
+
+        assertTrue("Unexpected hover: " + hover,
+                hover.contains("value this: &anonymous Iterator<T>"));
+        assertFalse("Generated anonymous class name leaked into hover: " + hover,
+                hover.contains("$zeron$anonymous$"));
     }
 
     private static String textAtRange(final Location location, final String text) {

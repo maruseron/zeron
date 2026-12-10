@@ -2,8 +2,10 @@ package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionShapeKey;
+import com.maruseron.zeron.domain.FunctionShapeNames;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
@@ -24,15 +26,16 @@ import java.util.UUID;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /// ZEP-0199 harness. Stage 0 recorded the before-state for lambda placement, adapter emission, and
-/// shape naming; stage 1 flipped the placement assertions, stage 2 flipped adapter duplication, and
-/// stage 3 flipped the eager `Object` shape. Stage 4 will flip the shape-name form. The helpers read
-/// emitted class files directly, so each stage compares structure instead of relying on a manual
-/// `javap` pass.
+/// shape naming; stage 1 flipped the placement assertions, stage 2 flipped adapter duplication,
+/// stage 3 flipped the eager `Object` shape, and stage 4 flipped the shape-name form and pinned the
+/// provider-index name. The helpers read emitted class files directly, so each stage compares
+/// structure instead of relying on a manual `javap` pass.
 public final class LambdaEmissionTest {
-    private static final String CLASS_PREFIX = "zeron.runtime.Lambda$V2$";
+    private static final String CLASS_PREFIX = "zeron.runtime.Lambda$V3$";
 
     @Test
     public void placesLambdaBodiesInTheirDeclaringOwner() throws Exception {
@@ -226,9 +229,12 @@ public final class LambdaEmissionTest {
                             .startsWith(CLASS_PREFIX.replace('.', '/')))
                     .toList();
             assertFalse("At least one function shape is emitted.", shapes.isEmpty());
-            assertTrue("The current shape name ends in the full 64-hex digest.",
+            assertTrue("The rendered shape name ends in a 16-hex content prefix.",
                     shapes.stream().allMatch(emitted -> emitted.model().thisClass()
-                            .asInternalName().matches(".*\\$[0-9a-f]{64}$")));
+                            .asInternalName().matches(".*\\$[0-9a-f]{16}")));
+            assertTrue("The rendered shape name carries the V3 format version.",
+                    shapes.stream().allMatch(emitted -> emitted.model().thisClass()
+                            .asInternalName().startsWith(CLASS_PREFIX.replace('.', '/'))));
             assertTrue("A typed shape declares its concrete invoke descriptor.",
                     shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(), "(I)I")));
             assertFalse("No Object-shaped interface is emitted for a shape with no erased use.",
@@ -313,6 +319,10 @@ public final class LambdaEmissionTest {
                     .orElseThrow(() -> new AssertionError("The provider index records the shape."));
             assertFalse("A provider with no erased use records no Object bridge.",
                     shaped.objectSuperinterface());
+            assertEquals("The provider index records the rendered shape name.",
+                    FunctionShapeNames.interfaceName(TypeDescriptor.functionOf("",
+                            TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
+                    shaped.name());
 
             final var client = """
                     package %s;
@@ -394,6 +404,10 @@ public final class LambdaEmissionTest {
                     .orElseThrow(() -> new AssertionError("The provider index records the shape."));
             assertTrue("A provider with an erased use records the Object bridge.",
                     shaped.objectSuperinterface());
+            assertEquals("The bridged provider records the same rendered shape name.",
+                    FunctionShapeNames.interfaceName(TypeDescriptor.functionOf("",
+                            TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
+                    shaped.name());
 
             final var client = """
                     package %s;
@@ -435,6 +449,63 @@ public final class LambdaEmissionTest {
         } finally {
             deleteTree(libraryOutput);
             deleteTree(clientOutput);
+        }
+    }
+
+    @Test
+    public void rejectsAShapeNameThatCollidesWithAProviderIndex() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var packageName = "lambdaNameCollision" + suffix;
+        final var output = Files.createTempDirectory(Path.of("target"),
+                "zeron-lambda-name-collision-");
+        final var key = FunctionShapeKey.of(TypeDescriptor.functionOf("",
+                TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
+        // A provider that attaches this compilation's rendered name to another encoding.
+        final var conflicting = new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION,
+                List.of(), List.of(new ZeronLibraryIndex.FunctionShapeExport(
+                        key.canonicalEncoding() + "-other",
+                        FunctionShapeNames.interfaceName(key), false)));
+        final var source = """
+                package %s;
+                fn make(): (Int) -> Int = (value) -> value + 1;
+                fn use(): Int = make()(1);
+                """.formatted(packageName);
+        try {
+            final var failure = assertThrows(IllegalStateException.class,
+                    () -> compile(List.of(parse("Main.zn", source)), packageName + ".Main",
+                            packageName, List.of(conflicting), output));
+            assertTrue(failure.getMessage(),
+                    failure.getMessage().contains("collision with a provider index"));
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void rejectsAProviderNameThatDisagreesWithTheRenderedShapeName() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var packageName = "lambdaNameMismatch" + suffix;
+        final var output = Files.createTempDirectory(Path.of("target"),
+                "zeron-lambda-name-mismatch-");
+        final var key = FunctionShapeKey.of(TypeDescriptor.functionOf("",
+                TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
+        final var mismatched = new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION,
+                List.of(), List.of(new ZeronLibraryIndex.FunctionShapeExport(
+                        key.canonicalEncoding(),
+                        "zeron.runtime.Lambda$V3$Stale$0000000000000000", false)));
+        final var source = """
+                package %s;
+                fn make(): (Int) -> Int = (value) -> value + 1;
+                fn use(): Int = make()(1);
+                """.formatted(packageName);
+        try {
+            final var failure = assertThrows(IllegalStateException.class,
+                    () -> compile(List.of(parse("Main.zn", source)), packageName + ".Main",
+                            packageName, List.of(mismatched), output));
+            assertTrue(failure.getMessage(),
+                    failure.getMessage().contains("but this compiler renders"));
+        } finally {
+            deleteTree(output);
         }
     }
 

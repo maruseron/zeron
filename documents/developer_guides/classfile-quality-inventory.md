@@ -387,11 +387,13 @@ Several effects compound:
    private fields/methods used by lambdas in other packages
    (`NominalTypeEmitter.java:1486-1542`). These widen the class surface, add methods, and expose
    otherwise private state to Java reflection/callers.
-5. **Shape names are very long.** `FunctionShapeNames.interfaceName` concatenates a readable
+5. **Shape names were very long.** `FunctionShapeNames.interfaceName` concatenated a readable
    signature and the full 64-character SHA-256 hex digest
    (`FunctionShapeNames.java:14-19`), e.g.
-   `zeron.runtime.Lambda$V2$2$Ref$ArrayList$Int$To$Ref$ArrayList$<64 hex>`. Each reference repeats
-   that UTF-8 string in constant pools and class-file names.
+   `zeron.runtime.Lambda$V2$2$Ref$ArrayList$Int$To$Ref$ArrayList$<64 hex>`. Each reference repeated
+   that UTF-8 string in constant pools and class-file names. ZEP-0199 stage 4 now renders
+   `zeron.runtime.Lambda$V3$<readable>$<16 hex>`, records that name in the index, and rejects a
+   collision with another shape or a provider-index name.
 
 **Direction:** accepted as [ZEP-0199](../zeps/ZEP-0199.md) on 2026-12-03.
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026, 10 DEC
+
 ### Compatibility and migration
 
 - The API-index schema advances from 20 to 27, and the standard-library API advances from 24 to 27.
@@ -50,6 +52,18 @@
   library index; a consumer upcasts when the flag is set and otherwise emits the deterministic
   `Object` shape and a local adapter. Hidden-slot shapes never carry a bridge. The API-index schema
   and standard-library API advance to 27 with the new shape table.
+- Extension calls on a function-typed newtype no longer adapt the receiver to the substituted
+  shape. The receiver is converted to the extension's erased declared parameter, so `IO<Int>.run()`
+  passes the `() -> Object` value the callee invokes instead of a `() -> Int` value that only
+  implements the typed shape. This surfaced once `Object` bridges became demand-driven; the typed
+  shape's upcast bridge still covers the typed-to-`Object` direction.
+- Shape interface names are shortened (ZEP-0199 stage 4) to
+  `zeron.runtime.Lambda$V3$<readable>$<16 hex>`, a bounded readable signature plus a 16-hex content
+  prefix of the canonical encoding. The rendered-name format version is separate from the canonical
+  shape encoding, so renaming a shape does not change shape identity. The library index records each
+  provider shape's rendered name; a build rejects a name that collides with another shape or with a
+  provider-index name, and rejects a provider name that disagrees with this compiler's rendering. The
+  shape table keeps schema 27 because stages 3 and 4 ship in the same cycle.
 - Lint configuration is available (ZEP-0221, stage 1). The existing `ZR3010`–`ZR3021` warnings are
   now a registry-backed lint layer with `allow`, `warn`, and `deny` levels. Projects configure group
   and rule levels in `[lints]` and `[targets.<name>.lints]`, and `--lint <rule-or-group>=<level>`
@@ -269,6 +283,52 @@
   instantiation, array, type parameter, function type, or external (host) signature is rejected with
   a targeted `ZR2041` diagnostic that names the position and the escape it would allow, instead of a
   generic syntax error. Concrete scoped parameters inside generic functions keep working.
+- Implemented ZEP-0216's class-pattern stabilization. Totality analysis now keeps a class test or
+  applied-identity test refutable when a named pattern follows it, so a non-exhaustive match is   no longer accepted as total; effect-handler completeness uses the corrected result. Direct class
+  roots work for generic and non-generic classes, and public patterns appear in member discovery
+  from both source and library-index declarations.
+- Implemented ZEP-0217's numeric literal stabilization. Malformed integer literals report their
+  literal-domain diagnostic instead of crashing the parser, negative `Int` literal patterns resolve,
+  signed boundaries are folded before the range check so `Int.MIN_VALUE` and the `Long` boundary are
+  writable and `1L2` is rejected as one malformed literal, and an out-of-range literal or literal
+  pattern reports `ZR1004` rather than reaching emission. `ZR1004` is retitled "Numeric literal out
+  of range" and covers scanning, parsing, pattern, and suffix-input ranges, and a nullable expected
+  type converts an unsuffixed literal to its non-null base type.
+- Implemented ZEP-0218's suffix provider model. The built-in `L` suffix and library-declared
+  suffixes share one resolution path; suffixes may be owned by classes and newtypes, declared input
+  forms select the exact-value or string channel, and an explicit sign policy decides whether a
+  suffix sees the sign. Public suffixes export their origin, input forms, and sign mode through the
+  schema-23 index records.
+- Implemented ZEP-0220's indexing capabilities. `receiver[key]` resolves through `Index<K, V>` and
+  `receiver[key] = value` through `MutableIndex<K, V>`, with the key and value types inferred from
+  the receiver and key expression. Intrinsic arrays and byte arrays keep their highest-precedence
+  behavior, a missing capability is a static error, and a runtime miss raises the same
+  `IndexOutOfBoundsException` family as array indexing. `ArrayList`, `HashMap`, `SortedMap`, and
+  `IdentityHashMap` adopt the new capabilities; `set` is available only through a mutable receiver.
+- Implemented ZEP-0228's lambda inference expansion. A `let`-bound lambda now infers the per-operator
+  capabilities (`Additive`, `Subtractive`, `Negatable`, `Multiplicative`, `Divisible`) instead of
+  the aggregate `Numeric`/`Fractional` bound, and operator inference is skipped when an operand is a
+  literal so the literal keeps its contextual default. `String + T` resolves through `Display`, and
+  an unannotated parameter that the body invokes infers a function type from the call arguments,
+  the expected type, or explicit type arguments.
+
+### Language server
+
+- Hover evidence is split by contract and rendered as a `zeron-hover` fence instead of a Markdown
+  list. A closed set of standard contracts that nearly every type carries (`Decode`, `Encode`,
+  `Codec`, `Shape`, `Display`, `Eq`, `Hashable`, `Comparable`, `Main`, and the arithmetic and
+  index-operator contracts) collapses into a `+N more` details block, while the other witnesses
+  visible from the current file stay in the open `**Evidence:**` fence. A hover with only standard
+  evidence shows just the collapsed block, and a fully project-derived type now leads with its
+  distinctive contracts.
+- Hovering a value whose type mentions a bounded type parameter lists the parameter's constraints
+  again. The value line keeps its own type and only the constraint note is added.
+- Hovering a contract requirement at its own declaration no longer resolves to a delegating
+  witness's synthesized implementation, so the requirement keeps its signature and documentation.
+- A Java member declared by an external facade now hovers as just the facade declaration. The call
+  site's positional signature and the host binary signature are suppressed because the facade
+  already carries the source parameter names and source type names. A member without a facade keeps
+  its binary signature, and a call site without a facade keeps its call-site shape.
 
 ## [0.10.0] - 2026, 2 DEC
 

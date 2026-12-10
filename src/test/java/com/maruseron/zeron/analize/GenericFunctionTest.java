@@ -1210,7 +1210,8 @@ public final class GenericFunctionTest {
         final var lambdaClasses = new HashMap<String, byte[]>();
         try (final var files = Files.walk(Path.of("dist"))) {
             for (final var file : files
-                    .filter(path -> path.getFileName().toString().startsWith("Lambda$V2$"))
+                    .filter(path -> path.getFileName().toString()
+                            .startsWith("Lambda$" + FunctionShapeNames.NAME_FORMAT_VERSION + "$"))
                     .toList()) {
                 lambdaClasses.put(Path.of("dist").relativize(file).toString(), Files.readAllBytes(file));
             }

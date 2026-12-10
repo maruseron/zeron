@@ -5,9 +5,12 @@ import java.util.Objects;
 
 public final class FunctionShapeKey {
     // Version 3 flips an exact-`Unit` result to a `void` invoke descriptor (ZEP-0198 stage 6), so
-    // an old generated shape class cannot satisfy a new call.
-    private static final String ENCODING_VERSION = "zeron-function-shape-v3;";
-    private static final String POLYMORPHIC_ENCODING_VERSION = "zeron-function-shape-v3-e";
+    // an old generated shape class cannot satisfy a new call. The rendered name is versioned
+    // separately in `FunctionShapeNames.NAME_FORMAT_VERSION`, so shortening a shape name does not
+    // change shape identity.
+    public static final String CANONICAL_ENCODING_VERSION = "zeron-function-shape-v3";
+    private static final String ENCODING_VERSION = CANONICAL_ENCODING_VERSION + ";";
+    private static final String POLYMORPHIC_ENCODING_VERSION = CANONICAL_ENCODING_VERSION + "-e";
     private static final int MAX_READABLE_SIGNATURE_LENGTH = 64;
 
     private final String canonicalEncoding;

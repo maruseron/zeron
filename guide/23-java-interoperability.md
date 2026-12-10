@@ -137,8 +137,11 @@ a top-level function reference converts; a stored Zeron function value requires 
 ## Editor support
 
 The language server surfaces the same interop boundary the compiler resolves. Hover on a Java type
-or member shows its binary name and supported signature, plus the external facade binding when one
-exists. Completion after a qualified type offers its supported constructors, static methods, and
+shows its binary name and supported signature. A Java member that an external facade declares shows
+only the facade's declaration, because it already names the source parameters and uses source type
+names; a member without a facade shows its binary signature instead, and a call site that has no
+facade falls back to the call-site shape. Completion after a qualified type offers its supported
+constructors, static methods, and
 static fields; completion after a value offers instance methods and fields. When a facade exists,
 only its declared members are suggested, because the resolver rejects the rest. Each hover ends
 with a `Go to definition` link to the same target as definition navigation.

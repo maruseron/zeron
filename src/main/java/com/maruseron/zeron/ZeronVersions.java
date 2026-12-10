@@ -3,9 +3,11 @@ package com.maruseron.zeron;
 import java.nio.file.Path;
 
 public final class ZeronVersions {
-    /// Schema 27 is the ZEP-0199 stage 3 shape-demand ABI: the index carries a function-shape
-    /// table recording whether each emitted typed shape has the `Object`-shaped super-interface and
-    /// boxing bridge. Schema 26 was the ZEP-0198 canonical `void` result ABI. Schema 25 adds the
+    /// Schema 27 is the ZEP-0199 shape ABI: the index carries a function-shape table recording the
+    /// provider's rendered shape class name (stage 4) and whether each emitted typed shape has the
+    /// `Object`-shaped super-interface and boxing bridge (stage 3). Both stages ship in the same
+    /// unreleased cycle, so they share one bump. Schema 26 was the ZEP-0198 canonical `void` result
+    /// ABI. Schema 25 adds the
     /// ZEP-0202 container-admissibility encoding: `admits scoped` / `admits once` on type parameters
     /// plus the qualified-container flags on generic applications. Schema 24 added the ZEP-0222
     /// affinity flags. Alpha has no legacy readers: compiled libraries are rebuilt together.

@@ -37,9 +37,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 List<FunctionShapeExport> shapes) {
     private static final int MAGIC = 0x5A415049;
     public static final int VERSION = ZeronVersions.API_INDEX_SCHEMA_VERSION;
-    /// ZEP-0199 stage 3 adds the exported function-shape table (`FunctionShapeExport`). Indexes
+    /// ZEP-0199 stages 3-4 add the exported function-shape table (`FunctionShapeExport`). Indexes
     /// from before this schema are rebuilt because a shape may or may not carry the `Object`
-    /// super-interface.
+    /// super-interface and carries the provider's rendered class name.
     private static final int SCHEMA_WITH_FUNCTION_SHAPES = 27;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
@@ -63,13 +63,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         this(standardLibraryApiVersion, declarations, List.of());
     }
 
-    /// ZEP-0199 stage 3: one exported function-shape record. `objectSuperinterface` records
-    /// whether the provider's typed shape already carries the `Object`-shaped super-interface and
-    /// boxing bridge; a consumer that needs the erased form either upcasts or emits a local
-    /// `Object` shape and adapter.
-    public record FunctionShapeExport(String canonicalEncoding, boolean objectSuperinterface) {
+    /// ZEP-0199 stages 3-4: one exported function-shape record. `name` is the rendered interface
+    /// class name the provider emitted, and `objectSuperinterface` records whether the provider's
+    /// typed shape already carries the `Object`-shaped super-interface and boxing bridge; a consumer
+    /// that needs the erased form either upcasts or emits a local `Object` shape and adapter.
+    public record FunctionShapeExport(String canonicalEncoding, String name,
+                                      boolean objectSuperinterface) {
         public FunctionShapeExport {
             Objects.requireNonNull(canonicalEncoding);
+            Objects.requireNonNull(name);
         }
     }
 
@@ -1821,6 +1823,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             output.writeInt(shapes.size());
             for (final var shape : shapes) {
                 output.writeUTF(shape.canonicalEncoding());
+                output.writeUTF(shape.name());
                 output.writeBoolean(shape.objectSuperinterface());
             }
         }
@@ -1873,7 +1876,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (version >= SCHEMA_WITH_FUNCTION_SHAPES) {
             final var shapeCount = readCount(input);
             for (int i = 0; i < shapeCount; i++) {
-                shapes.add(new FunctionShapeExport(input.readUTF(), input.readBoolean()));
+                shapes.add(new FunctionShapeExport(input.readUTF(), input.readUTF(),
+                        input.readBoolean()));
             }
         }
         if (input.read() != -1) throw new IOException("Trailing data in Zeron library index.");

@@ -6,11 +6,11 @@ This document records the current JVM lowering for Zeron lambdas, the limits of 
 
 ## Current Lowering
 
-For each distinct function signature used by a lambda, the compiler emits a public functional interface in `zeron.runtime`. Its name begins with `Lambda$V2$`, includes a shortened, sanitized summary of the arity and parameter/result types, and ends with the SHA-256 digest of the canonical `FunctionShapeKey` encoding. The digest remains the identity; the readable portion is diagnostic only and may be truncated. The generated name is not the language-level type identity. Its single abstract method is named `invoke` and has the JVM parameter and return descriptors for that signature.
+For each distinct function signature used by a lambda, the compiler emits a public functional interface in `zeron.runtime`. Its name begins with `Lambda$V3$`, includes a shortened, sanitized summary of the arity and parameter/result types, and ends with a 16-hex content prefix of the SHA-256 digest of the canonical `FunctionShapeKey` encoding. The digest remains the identity; the readable portion is diagnostic only and may be truncated. The generated name is not the language-level type identity. Its single abstract method is named `invoke` and has the JVM parameter and return descriptors for that signature.
 
 Each lambda expression gets a separate public static synthetic helper in the generated main class, such as `$lambda$0`. For file compilation, the class name comes from the source filename without its extension. At the expression's call site, `invokedynamic` links that helper to the signature interface through `java.lang.invoke.LambdaMetafactory`. Calls through function-valued parameters use `invokeinterface`.
 
-[ZEP-0199](../zeps/ZEP-0199.md) accepts a later emission change: lambda bodies, method references, and template factories move to their declaring owner; `Object` shapes become demand-driven; adapters are canonicalized per build and emitted once; and shape names shorten to a 16-hex prefix with indexed identity. This section describes the lowering in effect until that part is implemented.
+[ZEP-0199](../zeps/ZEP-0199.md) implements that emission change: lambda bodies, method references, and template factories are emitted in their declaring owner; `Object` shapes are demand-driven; adapters are canonicalized per build and emitted once; and shape names carry a 16-hex content prefix, with the emitted name recorded in the library index. The rendered-name format version is separate from the canonical encoding version, so a name change does not change shape identity.
 
 This design has useful properties already:
 

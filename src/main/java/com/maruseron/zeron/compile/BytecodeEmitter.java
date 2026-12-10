@@ -32,7 +32,7 @@ final class BytecodeEmitter {
                 .map(NamespaceMembers.Member::declaration).toList();
         context.lambdaPlan = new LambdaCompilationPlan(context.topLevelDeclarations, signatureDeclarations,
                 context.symbols, context.metadata, context.mainClassName,
-                providerShapeFlags(context.libraries));
+                providerShapeFlags(context.libraries), providerShapeNames(context.libraries));
         if (context.lambdaPlan.hasLambdaTemplates()) {
             RuntimeSupportEmitter.emitLambdaTemplateSupportClass(context.outputDirectory);
         }
@@ -106,13 +106,24 @@ final class BytecodeEmitter {
         return flags;
     }
 
+    private static Map<String, String> providerShapeNames(final List<ZeronLibraryIndex> libraries) {
+        final var names = new HashMap<String, String>();
+        for (final var library : libraries) {
+            for (final var shape : library.shapes()) {
+                names.putIfAbsent(shape.canonicalEncoding(), shape.name());
+            }
+        }
+        return names;
+    }
+
     private static List<ZeronLibraryIndex.FunctionShapeExport> exportedShapes(
             final CompilationContext context) {
         return context.emittedShapes().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(
                         Comparator.comparing(FunctionShapeKey::canonicalEncoding)))
                 .map(entry -> new ZeronLibraryIndex.FunctionShapeExport(
-                        entry.getKey().canonicalEncoding(), entry.getValue()))
+                        entry.getKey().canonicalEncoding(),
+                        FunctionShapeNames.interfaceName(entry.getKey()), entry.getValue()))
                 .toList();
     }
 
@@ -2927,12 +2938,14 @@ final class BytecodeEmitter {
         final var owner = context.metadata.functionOwner(extension);
         if (owner == null) throw new IllegalStateException("Resolved extension has no JVM owner.");
         final var sourceType = extension.typeDescriptor();
-        final var resolvedType = call.resolvedDescriptor();
         final var runtimeType = (FunctionDescriptor) TypeSubstitution.erase(sourceType);
-        final var resolvedRuntimeType = (FunctionDescriptor) TypeSubstitution.erase(resolvedType);
         if (!receiverOnStack) emitExpr(context, composer, call.receiver);
+        // The JVM descriptor is the erased declaration, so the receiver uses the declared erased
+        // parameter rather than the substituted instantiation. A function-typed newtype such as
+        // `IO<A> = () -> A` keeps `() -> Object` at the boundary; converting to `() -> Int` here
+        // would hand the callee a typed shape where it invokes the `Object` shape.
         emitConversion(context, composer, context.lastEmittedType,
-                TypeSubstitution.erase(resolvedRuntimeType.parameters().getFirst()));
+                runtimeType.parameters().getFirst());
         if (call.variadicElementType() != null) {
             final var callableArguments = TypeDescriptor.functionOf(sourceType.name(),
                     sourceType.returnType(),

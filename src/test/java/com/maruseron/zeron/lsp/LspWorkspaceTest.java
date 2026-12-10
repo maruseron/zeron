@@ -125,14 +125,23 @@ public class LspWorkspaceTest {
         final var fenceEnd = hover.indexOf("\n```", "```zeron-hover".length());
         assertTrue("Missing closing hover fence: " + hover, fenceEnd >= 0);
         assertFalse("Evidence leaked into the signature fence: " + hover,
-                hover.substring(0, fenceEnd).contains("Evidence available here"));
-        assertTrue("Unexpected hover: " + hover, hover.contains("Evidence available here:"));
-        assertTrue("Evidence should be a Markdown list: " + hover, hover.contains("- Integral<Int>"));
-        assertTrue("Unexpected hover: " + hover, hover.indexOf("Evidence available here:") > fenceEnd);
-        assertTrue("Unexpected hover: " + hover, hover.contains("Integral<Int>"));
-        assertTrue("Unexpected hover: " + hover, hover.contains("Display"));
-        assertTrue("Unexpected hover: " + hover, hover.contains("Eq<Int>"));
-        assertTrue("Unexpected hover: " + hover, hover.contains("Hashable<Int>"));
+                hover.substring(0, fenceEnd).contains("**Evidence:**"));
+        final var evidenceStart = hover.indexOf("**Evidence:**");
+        final var detailsStart = hover.indexOf("<details>");
+        assertTrue("Unexpected hover: " + hover, evidenceStart > fenceEnd);
+        assertTrue("Standard contracts should collapse: " + hover, detailsStart > evidenceStart);
+        final var visibleEvidence = hover.substring(evidenceStart, detailsStart);
+        final var collapsedEvidence = hover.substring(detailsStart);
+        assertTrue("Evidence should use a hover fence: " + hover,
+                visibleEvidence.contains("```zeron-hover\n"));
+        assertTrue("Unexpected hover: " + hover, visibleEvidence.contains("Integral<Int>"));
+        assertFalse("Standard contract stayed visible: " + hover, visibleEvidence.contains("Eq<Int>"));
+        assertFalse("Standard contract stayed visible: " + hover, visibleEvidence.contains("Display"));
+        assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Eq<Int>"));
+        assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Hashable<Int>"));
+        assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Display"));
+        assertTrue("Missing collapsed count: " + hover,
+                collapsedEvidence.matches("(?s)<details>\\n<summary>\\+\\d+ more</summary>.*"));
     }
 
     @Test
@@ -1210,6 +1219,10 @@ public class LspWorkspaceTest {
         assertTrue(appHover, appHover.contains("class Widget is Display"));
         assertTrue(appHover, appHover.contains("Eq<Widget>"));
         assertTrue(appHover, appHover.contains("Tag<Widget>"));
+        assertTrue("Project witness should stay visible: " + appHover,
+                appHover.indexOf("Tag<Widget>") < appHover.indexOf("<details>"));
+        assertTrue("Standard contract should collapse: " + appHover,
+                appHover.indexOf("Eq<Widget>") > appHover.indexOf("<details>"));
         assertTrue(clientHover, clientHover.contains("Eq<Widget>"));
         assertFalse(clientHover, clientHover.contains("Tag<Widget>"));
     }
@@ -2493,22 +2506,24 @@ public class LspWorkspaceTest {
                 listHover.contains("external interface java.util.List"));
         final var memberHover = hoverAt(snapshot, project.entry(), source,
                 "file.getPath", "file.".length());
-        assertTrue("Unexpected Java member hover: " + memberHover,
-                memberHover.contains("external fn java.io.File.getPath() -> java.lang.String"));
         assertTrue("Missing facade binding in hover: " + memberHover,
-                memberHover.contains("external fn getPath() -> String?"));
+                memberHover.contains("```zeron-hover\nexternal fn getPath() -> String?"));
+        assertFalse("The call-site shape repeated the facade: " + memberHover,
+                memberHover.contains("\nfn getPath("));
+        assertFalse("The Java binary signature repeated the facade: " + memberHover,
+                memberHover.contains("external fn java.io.File.getPath"));
         final var fieldHover = hoverAt(snapshot, project.entry(), source,
                 "System.out", "System.".length());
         assertTrue("Unexpected Java field hover: " + fieldHover,
-                fieldHover.contains("java static field java.lang.System.out: java.io.PrintStream"));
-        assertTrue("Missing facade property in hover: " + fieldHover,
                 fieldHover.contains("external static property out"));
+        assertFalse("The Java field signature repeated the facade: " + fieldHover,
+                fieldHover.contains("java static field java.lang.System.out"));
         final var methodHover = hoverAt(snapshot, project.entry(), source,
                 "System.nanoTime", "System.".length());
-        assertTrue("Unexpected Java static method hover: " + methodHover,
-                methodHover.contains("external static fn java.lang.System.nanoTime() -> long"));
         assertTrue("Missing facade method in hover: " + methodHover,
-                methodHover.contains("external fn nanoTime() -> Long"));
+                methodHover.contains("```zeron-hover\nexternal fn nanoTime() -> Long"));
+        assertFalse("The Java binary signature repeated the facade: " + methodHover,
+                methodHover.contains("external static fn java.lang.System.nanoTime"));
         assertTrue("Missing definition link in hover: " + memberHover,
                 memberHover.contains("[Go to definition]("));
     }

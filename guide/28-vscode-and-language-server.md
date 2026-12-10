@@ -41,6 +41,11 @@ example `type parameter T: Comparable<T> admits nullable`; a value whose type me
 lists the same information after its type. A model value is described by its declared contract, for
 example `model UserSql: SqlModel<User>`, followed by its contract assignments and property mappings;
 the compiler-generated implementation class is hidden because its name is not usable in source.
+A type's evidence is listed under `**Evidence:**` as a `zeron-hover` fence. Standard contracts that
+nearly every type carries (`Decode`, `Encode`, `Codec`, `Shape`, `Display`, `Eq`, `Hashable`,
+`Comparable`, `Main`, and the arithmetic and index-operator contracts) collapse into a `+N more`
+details block, while the other witnesses visible from the current file stay in the open fence, so a
+hover still says that a type is a `List` or a `Monad` directly.
 Nominal types use simple names throughout hover. A type or signature that does not fit a comfortable
 line breaks at its first generic argument list or parameter list and lists one item per line. A
 hover over a reference ends with a `Go to definition` link to the declaration that definition

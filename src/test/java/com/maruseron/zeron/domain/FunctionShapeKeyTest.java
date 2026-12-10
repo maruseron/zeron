@@ -24,10 +24,38 @@ public final class FunctionShapeKeyTest {
         assertEquals(FunctionShapeKey.of(first), FunctionShapeKey.of(second));
         assertEquals(FunctionShapeNames.interfaceName(first), FunctionShapeNames.interfaceName(second));
         assertTrue(FunctionShapeNames.interfaceName(first)
-                .startsWith("zeron.runtime.Lambda$V2$1$String$To$Int$"));
+                .startsWith("zeron.runtime.Lambda$V3$1$String$To$Int$"));
         assertTrue(FunctionShapeNames.interfaceName(first).matches(
-                "zeron\\.runtime\\.Lambda\\$V2\\$1\\$String\\$To\\$Int\\$[0-9a-f]{64}"));
+                "zeron\\.runtime\\.Lambda\\$V3\\$1\\$String\\$To\\$Int\\$[0-9a-f]{16}"));
         assertTrue(FunctionShapeKey.of(first).canonicalEncoding().startsWith("zeron-function-shape-v3;"));
+    }
+
+    @Test
+    public void versionsTheRenderedNameSeparatelyFromTheCanonicalEncoding() {
+        final var function = function("a", TypeDescriptor.ofInt(), TypeDescriptor.ofString());
+
+        assertEquals("zeron-function-shape-v3", FunctionShapeKey.CANONICAL_ENCODING_VERSION);
+        assertEquals("V3", FunctionShapeNames.NAME_FORMAT_VERSION);
+        assertTrue(FunctionShapeNames.interfaceName(function)
+                .startsWith("zeron.runtime.Lambda$" + FunctionShapeNames.NAME_FORMAT_VERSION + "$"));
+        assertTrue(FunctionShapeKey.of(function).canonicalEncoding()
+                .startsWith(FunctionShapeKey.CANONICAL_ENCODING_VERSION + ";"));
+    }
+
+    @Test
+    public void keepsTheReadablePartOfTheShapeNameBounded() {
+        final var parameters = new TypeDescriptor[24];
+        for (var index = 0; index < parameters.length; index++) {
+            parameters[index] = TypeDescriptor.ofName("example.AVeryLongParameterTypeName" + index);
+        }
+        final var key = FunctionShapeKey.of(function("wide", TypeDescriptor.ofUnit(), parameters));
+        final var name = FunctionShapeNames.interfaceName(key);
+
+        assertTrue("Readable signatures are bounded: " + name, key.readableSignature().length() <= 64);
+        assertTrue("The name keeps its version prefix: " + name,
+                name.startsWith("zeron.runtime.Lambda$V3$"));
+        assertTrue("The name keeps a 16-hex content prefix: " + name,
+                name.matches("zeron\\.runtime\\.Lambda\\$V3\\$.*\\$[0-9a-f]{16}"));
     }
 
     @Test

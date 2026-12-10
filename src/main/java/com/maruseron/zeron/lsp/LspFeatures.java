@@ -760,7 +760,8 @@ final class LspFeatures {
                 && BuiltinTypes.COMPLETION_CANDIDATES.contains(token.lexeme())) {
             return builtinTypeHover(snapshot, path, params, text, token);
         }
-        final var javaDetails = javaHoverDetails(snapshot, path, tokens, token, symbols);
+        final var javaHover = javaHoverDetails(snapshot, path, tokens, token, symbols);
+        final var javaDetails = javaHover.details();
         if (symbol == null && type == null && callSiteType == null && javaDetails.isEmpty()
                 && symbols.bundledEffectDetail(token.lexeme()) == null
                 && symbols.effectAliasDetail(token.lexeme()) == null) return null;
@@ -796,6 +797,10 @@ final class LspFeatures {
                 // The declared external signature already carries the source parameter names;
                 // recomputing it from the call site loses them and adds a redundant variant.
                 details.add(symbol.detail());
+            } else if (javaHover.facadeDeclared()) {
+                // The facade declaration names the source parameters, so it replaces the call-site
+                // shape the same way a declared external signature does.
+                details.addAll(javaDetails);
             } else {
                 details.add(signature);
             }
@@ -808,7 +813,11 @@ final class LspFeatures {
                 details.add("witness method " + token.lexeme());
             }
         } else if (symbol != null) {
-            details.add(symbol.detail());
+            // A local's symbol carries the type of one of its references, so a reference reads the
+            // type refined at the position being hovered instead.
+            details.add(symbols.isLocal(symbol) && target != null && type != null
+                    ? "value " + token.lexeme() + ": " + formatHoverType(type, resolution)
+                    : symbol.detail());
             evidence.addAll(typeEvidenceContracts(snapshot, path, symbol));
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
@@ -827,10 +836,13 @@ final class LspFeatures {
                 && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
             details.add(modelDetail);
         }
-        if (type != null && callSiteType == null && modelDetail == null
-                && (symbol == null || symbol.kind() != CompletionItemKind.Variable)) {
+        if (type != null && callSiteType == null && modelDetail == null) {
             final var formatted = formatHoverType(type, resolution);
-            if (details.stream().noneMatch(detail -> detail.contains(formatted))) {
+            // A value's detail already states its type, but a type-parameter note adds constraints
+            // the value line does not carry.
+            final var typeIsStated = symbol != null
+                    && symbol.kind() == CompletionItemKind.Variable;
+            if (!typeIsStated && details.stream().noneMatch(detail -> detail.contains(formatted))) {
                 details.add(isDeclaration
                         ? "value " + token.lexeme() + ": " + formatted
                         : "type: " + (scopedReceiver ? "scoped " : "") + formatted);
@@ -1193,12 +1205,39 @@ final class LspFeatures {
         return "```zeron-hover\n" + text + "\n```";
     }
 
+    /// Contracts that nearly every type carries. They say little about a particular type, so they
+    /// collapse into a details block and leave the visible evidence to the distinctive witnesses.
+    private static final Set<String> LOW_PRIORITY_EVIDENCE_CONTRACTS = Set.of(
+            "Additive", "Codec", "Comparable", "Decode", "Display", "Divisible", "Encode", "Eq",
+            "Hashable", "Index", "Main", "Multiplicative", "MutableIndex", "Negatable", "Shape",
+            "Subtractive");
+
     private static String evidenceMarkdown(final List<String> evidence) {
         if (evidence.isEmpty()) return "";
-        return "\n\n**Evidence available here:**\n\n"
-                + evidence.stream().distinct()
-                        .map(contract -> "- " + contract)
-                        .collect(java.util.stream.Collectors.joining("\n"));
+        final var visible = new ArrayList<String>();
+        final var lowPriority = new ArrayList<String>();
+        for (final var contract : new LinkedHashSet<>(evidence)) {
+            (lowPriorityEvidenceContract(contract) ? lowPriority : visible).add(contract);
+        }
+        final var markdown = new StringBuilder("\n\n**Evidence:**");
+        if (!visible.isEmpty()) {
+            markdown.append("\n\n").append(hoverCodeFence(String.join("\n", visible)));
+        }
+        if (!lowPriority.isEmpty()) {
+            markdown.append("\n\n<details>\n<summary>+").append(lowPriority.size())
+                    .append(" more</summary>\n\n")
+                    .append(hoverCodeFence(String.join("\n", lowPriority)))
+                    .append("\n</details>");
+        }
+        return markdown.toString();
+    }
+
+    private static boolean lowPriorityEvidenceContract(final String contract) {
+        final var arguments = contract.indexOf('<');
+        final var name = arguments < 0 ? contract : contract.substring(0, arguments);
+        final var separator = name.lastIndexOf('.');
+        return LOW_PRIORITY_EVIDENCE_CONTRACTS.contains(
+                separator < 0 ? name : name.substring(separator + 1));
     }
 
     private static String documentation(final ProjectAnalysisWorkspace.Snapshot snapshot,
@@ -1720,7 +1759,11 @@ final class LspFeatures {
         return item;
     }
 
-    private static List<String> javaHoverDetails(
+    /// The facade flag marks details that come from a Zeron external facade, which already names the
+    /// parameters and uses source type names.
+    private record JavaHover(List<String> details, boolean facadeDeclared) {}
+
+    private static JavaHover javaHoverDetails(
             final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
             final List<Token> tokens, final Token token, final SymbolIndex symbols) {
         final var details = new ArrayList<String>();
@@ -1741,19 +1784,24 @@ final class LspFeatures {
             }
             final var facade = externalClassDeclaration(snapshot, ownerName);
             if (facade != null) {
-                details.addAll(0, externalMemberDetails(facade, token.lexeme()));
+                final var facadeDetails = externalMemberDetails(facade, token.lexeme());
+                if (!facadeDetails.isEmpty()) {
+                    // The facade is the Zeron-facing declaration, so the binary signature only
+                    // repeats it with host type names.
+                    return new JavaHover(facadeDetails, true);
+                }
             }
-            return details;
+            return new JavaHover(details, false);
         }
         final var javaClass = javaClassForTypeToken(snapshot, path, symbols, tokens, token);
-        if (javaClass == null) return details;
+        if (javaClass == null) return new JavaHover(details, false);
         details.add(javaClassDetail(javaClass));
         final var facade = externalClassDeclaration(snapshot, javaClass.binaryName());
         if (facade != null) {
             details.add(0, "external class " + simpleTypeName(facade.name().lexeme())
                     + " = " + facade.javaBinaryName());
         }
-        return details;
+        return new JavaHover(details, false);
     }
 
     private static List<String> externalMemberDetails(final Stmt.ExternalClass facade,
@@ -2109,6 +2157,7 @@ final class LspFeatures {
         private final Map<String, Symbol> annotationsByQualifiedName = new LinkedHashMap<>();
         private final Map<Token, Symbol> byToken = new IdentityHashMap<>();
         private final Map<Token, Token> witnessRequirementTokens = new IdentityHashMap<>();
+        private final Map<Token, Symbol> witnessSourceTokens = new IdentityHashMap<>();
         private final Map<Path, CompilationUnit> unitsByPath = new LinkedHashMap<>();
         private final Map<Path, String> packagesByPath = new LinkedHashMap<>();
         private final Map<String, String> modelDetailsByGeneratedClassName = new LinkedHashMap<>();
@@ -2120,6 +2169,11 @@ final class LspFeatures {
         private final List<TypeParameterScope> typeParameterScopes = new ArrayList<>();
         private final Map<Token, Symbol> localSymbols = new IdentityHashMap<>();
         private final ProjectAnalysisWorkspace.Snapshot snapshot;
+
+        boolean isLocal(final Symbol symbol) {
+            return symbol != null && symbol.token() != null
+                    && localSymbols.get(symbol.token()) == symbol;
+        }
 
         private record TypeParameterScope(Path path, String name, TypeParameterDescriptor parameter,
                                           int start, int end) {}
@@ -2882,9 +2936,13 @@ final class LspFeatures {
                         witness.delegating() ? null : sourceMethod.name(), null, false);
                 add(symbol);
                 byToken.put(method.implementation().name(), symbol);
-                byToken.put(sourceMethod.name(), symbol);
                 if (witness.delegating()) {
+                    // A synthesized delegating method reuses the contract requirement's own token,
+                    // so its source mapping waits until every unit is indexed.
+                    witnessSourceTokens.put(sourceMethod.name(), symbol);
                     witnessRequirementTokens.put(method.implementation().name(), method.requirementName());
+                } else {
+                    byToken.put(sourceMethod.name(), symbol);
                 }
                 witnessMethods.put(method.implementation().name(), detail);
             }
@@ -2895,6 +2953,14 @@ final class LspFeatures {
                 final var symbol = byToken.get(requirement);
                 if (symbol != null && !symbol.qualifiedName().startsWith("witness:")) {
                     byToken.put(implementation, symbol);
+                }
+            });
+            witnessSourceTokens.forEach((source, symbol) -> {
+                // A method written directly in a delegating witness owns its token; a synthesized
+                // one only reuses a token that already belongs to the contract requirement.
+                final var existing = byToken.get(source);
+                if (existing == null || existing.qualifiedName().startsWith("witness:")) {
+                    byToken.put(source, symbol);
                 }
             });
         }

@@ -46,8 +46,10 @@ a later run. This is a `dist/` cleanup; leave `target/` alone.
 ## Inspecting generated output
 
 ```powershell
-# JVM shape: interface names, descriptors, method signatures
-javap -classpath dist zeron.runtime.Lambda$V2$1$Int$To$Int
+# JVM shape: interface names, descriptors, method signatures.
+# A shape name ends in a 16-hex content prefix, for example
+# zeron.runtime.Lambda$V3$1$Int$To$Int$0123456789abcdef
+javap -classpath dist zeron.runtime.Lambda$V3$1$Int$To$Int$0123456789abcdef
 
 # Public API of a compiled directory or library JAR
 zeron dump dist

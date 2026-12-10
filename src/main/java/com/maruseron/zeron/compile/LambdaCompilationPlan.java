@@ -45,6 +45,8 @@ final class LambdaCompilationPlan {
     private final Set<FunctionShapeKey> objectBridgeDemand = new HashSet<>();
     private final Set<FunctionShapeKey> bridgedShapes = new HashSet<>();
     private final Map<String, Boolean> providerShapeFlags;
+    private final Map<String, String> providerShapeNames;
+    private final Map<String, String> providerEncodingsByShapeName;
     private final Map<String, FunctionShapeKey> functionShapeNames = new HashMap<>();
     private final List<Expr.Lambda> lambdaImplementations = new ArrayList<>();
     private final Map<Expr.Lambda, String> lambdaOwners = new IdentityHashMap<>();
@@ -71,7 +73,8 @@ final class LambdaCompilationPlan {
                           final SymbolTable symbols,
                           final CompilationMetadata metadata,
                           final String mainClassName) {
-        this(declarations, signatureDeclarations, symbols, metadata, mainClassName, Map.of());
+        this(declarations, signatureDeclarations, symbols, metadata, mainClassName,
+                Map.of(), Map.of());
     }
 
     LambdaCompilationPlan(final List<Stmt> declarations,
@@ -80,10 +83,26 @@ final class LambdaCompilationPlan {
                           final CompilationMetadata metadata,
                           final String mainClassName,
                           final Map<String, Boolean> providerShapeFlags) {
+        this(declarations, signatureDeclarations, symbols, metadata, mainClassName,
+                providerShapeFlags, Map.of());
+    }
+
+    LambdaCompilationPlan(final List<Stmt> declarations,
+                          final List<Stmt> signatureDeclarations,
+                          final SymbolTable symbols,
+                          final CompilationMetadata metadata,
+                          final String mainClassName,
+                          final Map<String, Boolean> providerShapeFlags,
+                          final Map<String, String> providerShapeNames) {
         this.symbols = symbols;
         this.metadata = metadata;
         this.mainClassName = mainClassName;
         this.providerShapeFlags = Map.copyOf(providerShapeFlags);
+        this.providerShapeNames = Map.copyOf(providerShapeNames);
+        final var encodingsByShapeName = new HashMap<String, String>();
+        providerShapeNames.forEach((encoding, name) ->
+                encodingsByShapeName.putIfAbsent(name, encoding));
+        this.providerEncodingsByShapeName = Map.copyOf(encodingsByShapeName);
         for (final var declaration : signatureDeclarations) {
             if (declaration instanceof Stmt.ClassDecl classDeclaration) {
                 classes.put(classDeclaration.name().lexeme(), classDeclaration);
@@ -1425,14 +1444,10 @@ final class LambdaCompilationPlan {
         return true;
     }
 
-    /// ZEP-0199 stage 3: register a typed shape exactly once and reject a digest collision.
+    /// ZEP-0199 stage 3: register a typed shape exactly once.
     private void addTypedShape(final FunctionDescriptor erasedFunction) {
         final var key = FunctionShapeKey.of(erasedFunction);
-        final var interfaceName = FunctionShapeNames.interfaceName(key);
-        final var previousKey = functionShapeNames.putIfAbsent(interfaceName, key);
-        if (previousKey != null && !previousKey.equals(key)) {
-            throw new IllegalStateException("Function shape digest collision for " + interfaceName);
-        }
+        registerShapeName(key);
         functionShapes.putIfAbsent(key, erasedFunction);
     }
 
@@ -1442,12 +1457,30 @@ final class LambdaCompilationPlan {
         final var objectShape = isCanonicalObjectShape(erasedFunction)
                 ? erasedFunction : objectShapeOf(erasedFunction);
         final var key = FunctionShapeKey.of(objectShape);
+        registerShapeName(key);
+        objectShapes.putIfAbsent(key, objectShape);
+    }
+
+    /// ZEP-0199 stage 4: bind one rendered name to its shape key and reject a collision with
+    /// another shape in this build or with a name recorded by a provider index. The shortened
+    /// name keeps a 16-hex content prefix, so a collision is checked rather than assumed away.
+    private void registerShapeName(final FunctionShapeKey key) {
         final var interfaceName = FunctionShapeNames.interfaceName(key);
+        final var providerEncoding = providerEncodingsByShapeName.get(interfaceName);
+        if (providerEncoding != null && !providerEncoding.equals(key.canonicalEncoding())) {
+            throw new IllegalStateException("Function shape name collision with a provider index: "
+                    + interfaceName + " is recorded for " + providerEncoding
+                    + " and names " + key.canonicalEncoding());
+        }
+        final var providerName = providerShapeNames.get(key.canonicalEncoding());
+        if (providerName != null && !providerName.equals(interfaceName)) {
+            throw new IllegalStateException("Provider index names " + key.canonicalEncoding()
+                    + " as " + providerName + " but this compiler renders " + interfaceName);
+        }
         final var previousKey = functionShapeNames.putIfAbsent(interfaceName, key);
         if (previousKey != null && !previousKey.equals(key)) {
             throw new IllegalStateException("Function shape digest collision for " + interfaceName);
         }
-        objectShapes.putIfAbsent(key, objectShape);
     }
 
     /// Whether this compilation may attach the `Object` super-interface and bridge to a typed

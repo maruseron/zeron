@@ -72,6 +72,16 @@ final class TypeCompatibility implements TypeProjector {
                                     final TypeDescriptor resolvedType,
                                     final Token where) {
         if (expectedType instanceof InferDescriptor) return resolvedType;
+        // ZEP-0225: the qualifier gate. Container variance and qualifier variance are separate, so
+        // the qualifier is checked before the element comparison. `canAssign` stays qualifier-blind.
+        if (!qualifiersAgree(expectedType, resolvedType)) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
+                    "Expected " + TypeFormatter.format(expectedType) + ", found "
+                            + TypeFormatter.format(resolvedType) + ". A qualified container is "
+                            + "assignable only to a container with the same qualifier."));
+            return expectedType;
+        }
         if (canAssign(expectedType, resolvedType)) return expectedType;
         if (resolvedType instanceof TypeParameterDescriptor nullableParameter
                 && nullableParameter.admitsNullableArguments()) {
@@ -85,6 +95,25 @@ final class TypeCompatibility implements TypeProjector {
                 "Expected " + TypeFormatter.format(expectedType)
                         + ", found " + TypeFormatter.format(resolvedType) + "."));
         return expectedType;
+    }
+
+    /// ZEP-0225: the qualifier half of the gate. Two applications of the same base must agree on
+    /// `scoped` and `once`; an unqualified application agrees with another unqualified one. The
+    /// element half is left to `canAssign`, which reads the declared variance.
+    private static boolean qualifiersAgree(final TypeDescriptor expectedType,
+                                           final TypeDescriptor resolvedType) {
+        // A receiver adaptation adds or drops the mutable reference; that is not a qualifier
+        // mismatch and is left to the ordinary assignability path.
+        if ((expectedType instanceof ReferenceDescriptor)
+                != (resolvedType instanceof ReferenceDescriptor)) return true;
+        final var expected = ContainerQualifiers.applied(expectedType);
+        final var resolved = ContainerQualifiers.applied(resolvedType);
+        if (expected == null || resolved == null) return true;
+        if (!expected.baseType().equals(resolved.baseType())) return true;
+        if (!expected.isScoped() && !expected.isOnce()
+                && !resolved.isScoped() && !resolved.isOnce()) return true;
+        return expected.isScoped() == resolved.isScoped()
+                && expected.isOnce() == resolved.isOnce();
     }
 
     boolean canAssign(final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {

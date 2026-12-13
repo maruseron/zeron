@@ -247,6 +247,7 @@ final class TypeResolver {
         if (function.receiverType() != null) validateType(context, function.receiverType(), where);
         for (final var parameter : function.parameters()) validateType(context, parameter, where);
         validateType(context, function.returnType(), where);
+        validateResultType(context, function.returnType(), where);
         final var seenEffects = new HashSet<TypeDescriptor>();
         var rowVariableSeen = false;
         for (final var effect : function.raisedEffects()) {
@@ -433,6 +434,16 @@ final class TypeResolver {
             case GenericDescriptor generic -> {
                 final var name = resolveTypeName(context, generic.baseType().name(), where);
                 generic.baseType().resolveName(name);
+                // ZEP-0225: a write-only projection carries no origin authority, so it cannot name
+                // the origin a scoped read or write would require.
+                if (generic.isScoped() && generic.typeParameters().stream()
+                        .anyMatch(argument -> argument instanceof TypeProjectionDescriptor projection
+                                && projection.kind() == TypeProjectionDescriptor.Kind.IN)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                            "A scoped container cannot take an 'in' projection; a write-only view "
+                                    + "carries no origin authority."));
+                }
                 if ((context.sums.containsKey(name) || context.products.containsKey(name))
                         && generic.typeParameters().stream()
                                 .anyMatch(TypeProjectionDescriptor.class::isInstance)) {
@@ -617,6 +628,26 @@ final class TypeResolver {
                             .allMatch(TypeResolver::isWellFormedEffectArgument);
             default -> true;
         };
+    }
+
+    /// ZEP-0225: `in` is forbidden in result position. A caller cannot receive a write-only view.
+    private static void validateResultType(final ResolutionContext context,
+                                           final TypeDescriptor type,
+                                           final Token where) {
+        final var base = type instanceof ReferenceDescriptor reference
+                ? reference.baseType() : type;
+        if (!(base instanceof GenericDescriptor generic)) return;
+        for (final var argument : generic.typeParameters()) {
+            if (argument instanceof TypeProjectionDescriptor projection
+                    && projection.kind() == TypeProjectionDescriptor.Kind.IN) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                        "An 'in' projection is not allowed in result position; a caller cannot "
+                                + "receive a write-only view."));
+                continue;
+            }
+            validateResultType(context, argument, where);
+        }
     }
 
     static TypeDescriptor validateTypeArgument(final ResolutionContext context,

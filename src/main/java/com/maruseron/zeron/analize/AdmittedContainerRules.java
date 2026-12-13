@@ -36,6 +36,18 @@ final class AdmittedContainerRules {
             reject(declaration.name(), container,
                     "data-class components and initializer blocks");
         }
+        // ZEP-0225: an affine element is transferred at most once, so a mutable container would let
+        // an observation read it without consuming it. The rejection is permanent in this design.
+        if (element.admitsOnceArguments() && hasMutatingMember(declaration)) {
+            reject(declaration.name(), container,
+                    "a mutable affine container; an affine element cannot be read and written in place");
+            return;
+        }
+        // ZEP-0225: a mutable scoped container is a separate admitted shape with its own rules.
+        if (element.admitsScopedArguments() && isMutableScoped(declaration, element)) {
+            validateMutable(declaration, container, element);
+            return;
+        }
         if (element.admitsOnceArguments() && !holdsSeveralAffineElements(declaration, element)) {
             validateSingleSlot(declaration, container, element);
         } else {
@@ -115,6 +127,116 @@ final class AdmittedContainerRules {
         }
         for (final var function : declaration.staticFunctions()) {
             checkSingleSlotMethod(container, element, function.name(), function.typeDescriptor());
+        }
+    }
+
+    /// ZEP-0225: whether the declaration is a mutable scoped container. The identifying shape is
+    /// the single element write `mut fn put(value: T): Unit`; a declaration without that member is
+    /// still checked as a read-only container, so its `mut` members stay rejected.
+    private static boolean isMutableScoped(final Stmt.ClassDecl declaration,
+                                           final TypeParameterDescriptor element) {
+        for (final var method : declaration.methods()) {
+            if (!method.isMutating()) continue;
+            final var descriptor = method.typeDescriptor();
+            if (descriptor.arity() == 1 && descriptor.parameters().getFirst().equals(element)
+                    && descriptor.returnType().equals(TypeDescriptor.ofUnit())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasMutatingMember(final Stmt.ClassDecl declaration) {
+        return declaration.methods().stream().anyMatch(Stmt.Method::isMutating)
+                || declaration.properties().stream().anyMatch(Stmt.Property::isMutating);
+    }
+
+    /// ZEP-0225: the mutable shape. It exposes exactly one element write, reads the element only
+    /// through `borrow` members, and has no path that reintroduces an element or removes one.
+    private static void validateMutable(final Stmt.ClassDecl declaration,
+                                        final String container,
+                                        final TypeParameterDescriptor element) {
+        final var qualifiedParameters = declaration.typeParameters().stream()
+                .filter(parameter -> parameter.admitsScopedArguments()
+                        || parameter.admitsOnceArguments()).count();
+        if (qualifiedParameters != 1) {
+            reject(declaration.name(), container, "more than one element type parameter");
+        }
+        for (final var property : declaration.properties()) {
+            if (property.isMutating()) {
+                reject(property.name(), container,
+                        "a mutable field or property; writes go through the element write member");
+            }
+        }
+        if (declaration.constructor().isPublic()
+                && !takesElementDirectly(declaration.canonicalConstructorTypes(), element)) {
+            reject(declaration.constructor().name(), container,
+                    "an empty constructor; a mutable container requires at least one '"
+                            + element.name() + "' element");
+        }
+        for (final var constructor : declaration.namedConstructors()) {
+            if (!constructor.isPublic()) continue;
+            if (constructor.typeDescriptor().parameters().stream()
+                    .anyMatch(parameter -> parameter instanceof FunctionDescriptor)) {
+                reject(constructor.name(), container, "a callback-taking member");
+            }
+            if (!takesElementDirectly(constructor.typeDescriptor().parameters(), element)) {
+                reject(constructor.name(), container,
+                        "an empty factory; a mutable container requires at least one '"
+                                + element.name() + "' element");
+            }
+        }
+        var writes = 0;
+        for (final var method : declaration.methods()) {
+            final var descriptor = method.typeDescriptor();
+            if (method.isMutating()) {
+                writes++;
+                if (descriptor.arity() != 1 || !descriptor.parameters().getFirst().equals(element)
+                        || !descriptor.returnType().equals(TypeDescriptor.ofUnit())) {
+                    reject(method.name(), container,
+                            "a mutating member that is not the element write "
+                                    + "'put(value: " + element.name() + "): Unit'");
+                }
+                continue;
+            }
+            checkMutableMember(container, element, method.name(), descriptor);
+        }
+        if (writes > 1) {
+            reject(declaration.name(), container, "a second element write member");
+        }
+        for (final var function : declaration.staticFunctions()) {
+            checkMutableMember(container, element, function.name(), function.typeDescriptor());
+        }
+    }
+
+    private static void checkMutableMember(final String container,
+                                           final TypeParameterDescriptor element,
+                                           final Token name,
+                                           final FunctionDescriptor descriptor) {
+        final var parameters = Set.of(element);
+        if (rejectUnsupportedInputs(container, element, name, descriptor, parameters)) return;
+        final var result = descriptor.returnType();
+        if (result instanceof FunctionDescriptor) {
+            reject(name, container, "a function-returning member");
+            return;
+        }
+        if (isCollection(result)) {
+            reject(name, container, "a collection-returning member");
+            return;
+        }
+        if (result instanceof ReferenceDescriptor reference
+                && TypeSubstitution.containsAnyTypeParameter(reference.baseType(), parameters)) {
+            reject(name, container, "a mutable reference to the element");
+            return;
+        }
+        if (!TypeSubstitution.containsAnyTypeParameter(result, parameters)) return;
+        if (!result.equals(element)) {
+            reject(name, container, "a member that returns a derived element type");
+            return;
+        }
+        // A read of the element must not let the caller write it back through a non-borrow receiver.
+        if (!descriptor.borrowReceiver()) {
+            reject(name, container, "an element-returning member that is not 'borrow'");
         }
     }
 

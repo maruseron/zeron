@@ -168,7 +168,11 @@ design was accepted on 2026-12-11: the mutable shape is separate from the read-o
 the receiver's origin, declaration-site `out` plus a qualifier gate supplies covariance without
 touching `canAssign`, and use-site projections already ship so only their scoped composition is new.
 Empty construction, `clear`, and removal defer to part 14, keeping part 13 independent of it, and
-mutable affine containers stay rejected. It is sequenced after parts 12 and 17. It lands in four
+mutable affine containers stay rejected. Stages 1-2 landed on 2026-12-13: the mutable shape and its
+origin-checked write resolve, and declaration-site `out` with the qualifier gate is accepted. Stage 3
+landed on 2026-12-13: a write through the sealed view runs, and `in` projections are rejected in
+result position and on scoped containers. Stage 4 landed on 2026-12-13: the API-index schema moved
+to version 28, and the index round-trips the mutable shape and the extended variance meaning. It is sequenced after parts 12 and 17. It lands in four
 ordered stages: mutable shape and write view, declaration-site `out` and the qualifier gate, projection
 composition, and the API-index revision.
 

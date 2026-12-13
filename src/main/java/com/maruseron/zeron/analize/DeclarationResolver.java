@@ -1104,6 +1104,20 @@ final class DeclarationResolver {
         }
     }
 
+    /// ZEP-0225: the parameter of the admitted element write, or null for any other method. The
+    /// write body may store that parameter into the container's storage.
+    private static Token writeParameterOf(final Stmt.ClassDecl owner, final Stmt.Method method) {
+        if (!method.isMutating()) return null;
+        final var element = owner.typeParameters().stream()
+                .filter(parameter -> parameter.admitsScopedArguments())
+                .findFirst().orElse(null);
+        if (element == null) return null;
+        final var descriptor = method.typeDescriptor();
+        if (descriptor.arity() != 1 || !descriptor.parameters().getFirst().equals(element)
+                || !descriptor.returnType().equals(TypeDescriptor.ofUnit())) return null;
+        return method.parameters().getFirst();
+    }
+
     private static void resolveMethod(final ResolutionContext context, final Stmt.ClassDecl owner, final Stmt.Method method) {
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var exported = owner.isPublic() && method.isPublic();
@@ -1165,6 +1179,8 @@ final class DeclarationResolver {
                 context.affinityFlow.bindParameter(parameter, parameter.lexeme());
             }
         }
+        final var writeParameter = writeParameterOf(owner, method);
+        if (writeParameter != null) context.scopedFlow.beginWriteBody(writeParameter);
         try {
             resolveStmts(context, method.body());
             final var resolvedReturn = ensureReturns(
@@ -1182,6 +1198,7 @@ final class DeclarationResolver {
                 }
             }
         } finally {
+            if (writeParameter != null) context.scopedFlow.endWriteBody();
             context.frame.receiverScopes.pop();
             context.frame.expectedReturnTypes.pop();
             endScope(context);

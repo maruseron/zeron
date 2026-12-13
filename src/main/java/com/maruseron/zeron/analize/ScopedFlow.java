@@ -5,10 +5,12 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
@@ -28,6 +30,9 @@ final class ScopedFlow {
     /// Origins of expressions whose value is scoped even though the expression itself is not a
     /// binding, such as a scoped member-call result or a conditional that joins one origin.
     private final IdentityHashMap<Expr, Origin> results = new IdentityHashMap<>();
+    /// ZEP-0225: the parameter of the admitted element write while its body is checked. The body is
+    /// the one place where a scoped element may be stored into the container's own storage.
+    private Token writeBodyParameter;
     /// One frame per lambda under resolution. The frame carries the origins that are visible from
     /// enclosing callables so a capture can be recognised and reported when the lambda ends.
     private final Deque<CaptureFrame> captures = new ArrayDeque<>();
@@ -323,7 +328,18 @@ final class ScopedFlow {
         }
     }
 
+    void beginWriteBody(final Token parameter) {
+        writeBodyParameter = parameter;
+    }
+
+    void endWriteBody() {
+        writeBodyParameter = null;
+    }
+
     void rejectStore(final Expr value, final Token where, final String destination) {
+        // ZEP-0225: the admitted write moves its parameter into the container's own storage.
+        if (writeBodyParameter != null && value instanceof Expr.Variable variable
+                && declarationOf(variable) == writeBodyParameter) return;
         final var origin = originOf(value);
         if (origin != null) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
@@ -380,10 +396,18 @@ final class ScopedFlow {
             }
         }
         if (descriptor != null) {
-            // ZEP-0224: `contains` on a scoped container takes the receiver-tied element view, so an
-            // unscoped or foreign-origin argument is rejected instead of being read as an ordinary
-            // parameter.
-            final var scopedContains = call.name.lexeme().equals("contains")
+            // ZEP-0225: the admitted element write is the one place where the receiver's origin is
+        // exempt from the ordinary sealing rule, and only when the argument shares that origin.
+            final var write = container != null && container.isScoped() && isAdmittedWrite(call, container);
+            if (write) {
+                if (!isMutableView(call.receiver.getType())) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                            call.name, "A mutating container write requires a sealed '&' view of the "
+                                    + "container."));
+                }
+                checkWrite(call, receiverOrigin);
+            }
+            final var scopedContains = !write && call.name.lexeme().equals("contains")
                     && container != null && container.isScoped() && receiverOrigin != null;
             if (scopedContains) {
                 for (final var argument : call.arguments) {
@@ -398,7 +422,9 @@ final class ScopedFlow {
                     }
                 }
             }
-            if (admitsScopedElement(call)) {
+            if (write) {
+                // The write argument was checked against the receiver's origin above.
+            } else if (admitsScopedElement(call)) {
                 // Introduction: the admitted element parameter accepts a scoped value and the
                 // constructed container carries the argument's origin. A multi-element construction
                 // may pass several scoped elements; they must all share one origin rather than being
@@ -452,6 +478,53 @@ final class ScopedFlow {
             results.put(call, origin != null
                     ? origin
                     : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
+        }
+    }
+
+    /// ZEP-0225: whether this member call is the admitted element write of a mutable scoped
+    /// container. The declared parameter is plain `T`; on a scoped receiver it reads as the
+    /// receiver-tied element view.
+    private boolean isAdmittedWrite(final Expr.MemberCall call, final GenericDescriptor container) {
+        final var declaration = ContainerQualifiers.containerDeclaration(context, container);
+        if (declaration == null) return false;
+        final var method = call.resolvedSourceMethod();
+        if (method == null || !method.isMutating()) return false;
+        final var element = declaration.typeParameters().stream()
+                .filter(TypeParameterDescriptor::admitsScopedArguments)
+                .findFirst().orElse(null);
+        if (element == null) return false;
+        final var descriptor = method.typeDescriptor();
+        return descriptor.arity() == 1 && descriptor.parameters().getFirst().equals(element);
+    }
+
+    /// ZEP-0225: a write accepts only a value with the receiver's origin. An unscoped value, a
+    /// foreign origin, and an affine value are rejected.
+    private void checkWrite(final Expr.MemberCall call, final Origin receiverOrigin) {
+        if (receiverOrigin == null) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    call.name, "A container write requires a sealed receiver with a known origin."));
+            return;
+        }
+        for (final var argument : call.arguments) {
+            final var argumentContainer = ContainerQualifiers.qualified(argument.getType());
+            if (argumentContainer != null && argumentContainer.isOnce()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                        call.name, "A mutable scoped container cannot accept an affine value; an "
+                                + "affine value is transferred at most once."));
+                continue;
+            }
+            final var argumentOrigin = originOf(argument);
+            if (argumentOrigin == null) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                        call.name, "A mutable scoped container accepts only a same-origin value; "
+                                + "found an unscoped value for a container of "
+                                + receiverOrigin.description() + "."));
+            } else if (argumentOrigin.token() != receiverOrigin.token()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                        call.name, "A mutable scoped container accepts only a same-origin value; "
+                                + "found " + argumentOrigin.description() + " for a container of "
+                                + receiverOrigin.description() + "."));
+            }
         }
     }
 

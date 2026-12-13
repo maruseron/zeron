@@ -11,7 +11,9 @@ public final class ZeronVersions {
     /// ZEP-0202 container-admissibility encoding: `admits scoped` / `admits once` on type parameters
     /// plus the qualified-container flags on generic applications. Schema 24 added the ZEP-0222
     /// affinity flags. Alpha has no legacy readers: compiled libraries are rebuilt together.
-    public static final int API_INDEX_SCHEMA_VERSION = 27;
+    // Version 28: `out` on an `admits scoped` parameter gives the variance flag its container
+    // covariance meaning (ZEP-0225). Older readers would misread it, so the schema is bumped.
+    public static final int API_INDEX_SCHEMA_VERSION = 28;
     public static final int STANDARD_LIBRARY_API_VERSION = 27;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

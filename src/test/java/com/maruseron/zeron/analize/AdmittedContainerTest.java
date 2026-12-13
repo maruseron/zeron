@@ -76,6 +76,44 @@ public final class AdmittedContainerTest {
             }
             """;
 
+    /// ZEP-0225: the mutable scoped fixture. It exposes one element write, reads the element only
+    /// through `borrow` members, and is constructed from at least one element.
+    private static final String SCOPED_BUFFER = """
+            class File {
+                public constructor new;
+            }
+            class ScopedBuffer<T admits scoped> {
+                head: T;
+                tail: Array<T>;
+
+                private constructor new;
+                public constructor of(first: T, rest: T...) = ScopedBuffer.new(first, rest);
+
+                public mut put(value: T): Unit { }
+                public borrow fn get(index: Int): T = this.head;
+                public borrow fn size(): Int = this.tail.length + 1;
+            }
+            """;
+
+    private static String mutableBuffer(final String members) {
+        return """
+                class File {
+                    public constructor new;
+                }
+                class ScopedBuffer<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = ScopedBuffer.new(first, rest);
+                    public mut put(value: T): Unit { }
+                """ + members + """
+
+                    public borrow fn get(index: Int): T = this.head;
+                }
+                """;
+    }
+
     @Test
     public void parsesAdmissibilityMarkersIntoTypeParameters() {
         final var declarations = parse(BOX);
@@ -303,6 +341,173 @@ public final class AdmittedContainerTest {
     public void admitsTheAffineMultiElementFixture() {
         assertNoContainerShapeError(AFFINE_LIST);
         assertNoResolutionErrors(AFFINE_LIST);
+    }
+
+    /// ZEP-0225: the mutable scoped container is a separate admitted shape. A write accepts only a
+    /// value with the receiver's origin, and a receiver-tied `get` result qualifies.
+    @Test
+    public void admitsTheMutableScopedContainer() {
+        assertNoContainerShapeError(SCOPED_BUFFER);
+        assertNoResolutionErrors(SCOPED_BUFFER + """
+                fn write(file: scoped File): Unit {
+                    let buffer: &ScopedBuffer<scoped File> = ScopedBuffer.of(file);
+                    buffer.put(file);
+                }
+                fn rotate(buffer: &ScopedBuffer<scoped File>): Unit {
+                    buffer.put(buffer.get(0));
+                }
+                """);
+    }
+
+    /// ZEP-0225 stage 2: a read-only admitted container may opt into element covariance with `out`.
+    /// The qualifier stays invariant: a scoped container never becomes an unqualified one.
+    @Test
+    public void acceptsElementCovarianceAndGatesTheQualifier() {
+        final var source = """
+                contract Named { }
+                class File is Named {
+                    public constructor new;
+                }
+                class Box<out T admits scoped> {
+                    public property value: T;
+                    private constructor new;
+                    public constructor of(value: T) = Box.new(value);
+                    public borrow fn get(): T = this.value;
+                }
+                """;
+        assertNoResolutionErrors(source + """
+                fn widen(file: scoped File): Unit {
+                    let box: Box<scoped Named> = Box.of(file);
+                }
+                """);
+        assertResolutionErrorContaining(source + """
+                fn take(plain: Box<scoped File>): Unit = ();
+                fn keep(file: File): Unit {
+                    let box: Box<File> = Box.of(file);
+                    take(box);
+                }
+                """, "same qualifier");
+    }
+
+    /// A write member puts the element in a contravariant position, so `out` is rejected.
+    @Test
+    public void rejectsCovarianceOnAMutableContainer() {
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class ScopedBuffer<out T admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public mut put(value: T): Unit { }
+                }
+                """, "Covariant");
+    }
+
+    /// ZEP-0225 stage 3: projections compose with origins. `in` is rejected in result position and
+    /// on a scoped container, because a write-only view carries no origin authority.
+    /// ZEP-0225: two containers built from the same scoped value share one origin, so the covariant
+    /// widening is accepted. The opposite direction is rejected.
+    @Test
+    public void acceptsSameOriginCovariance() {
+        final var source = """
+                contract Animal { }
+                class Dog is Animal {
+                    public constructor new;
+                }
+                class Box<out T admits scoped> {
+                    public property value: T;
+                    private constructor new;
+                    public constructor of(value: T) = Box.new(value);
+                    public borrow fn get(): T = this.value;
+                }
+                """;
+        assertNoResolutionErrors(source + """
+                fn take(box: Box<scoped Animal>): Unit = ();
+                fn widen(dog: scoped Dog): Unit {
+                    let precise: Box<scoped Dog> = Box.of(dog);
+                    take(precise);
+                }
+                """);
+        assertResolutionErrorContaining(source + """
+                fn take(box: Box<scoped Dog>): Unit = ();
+                fn narrow(animal: scoped Animal): Unit {
+                    let wide: Box<scoped Animal> = Box.of(animal);
+                    take(wide);
+                }
+                """, "Expected");
+    }
+
+    @Test
+    public void rejectsInProjectionsInResultsAndOnScopedContainers() {
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class Plain<T> {
+                    value: T;
+                    public constructor new;
+                }
+                fn bad(): Plain<in File> = null;
+                """, "result position");
+        assertResolutionErrorContaining(SCOPED_BUFFER + """
+                fn take(buffer: ScopedBuffer<scoped in File>): Unit = ();
+                """, "scoped container");
+    }
+
+    @Test
+    public void rejectsAForeignOrUnscopedWrite() {
+        assertResolutionErrorContaining(SCOPED_BUFFER + """
+                fn foreign(buffer: &ScopedBuffer<scoped File>, other: scoped File): Unit {
+                    buffer.put(other);
+                }
+                """, "same-origin");
+        assertResolutionErrorContaining(SCOPED_BUFFER + """
+                fn unscoped(buffer: &ScopedBuffer<scoped File>, plain: File): Unit {
+                    buffer.put(plain);
+                }
+                """, "unscoped value");
+    }
+
+    @Test
+    public void requiresASealedViewForTheWrite() {
+        assertResolutionErrorContaining(SCOPED_BUFFER + """
+                fn readOnly(buffer: ScopedBuffer<scoped File>, file: scoped File): Unit {
+                    buffer.put(file);
+                }
+                """, "mutable reference");
+    }
+
+    @Test
+    public void rejectsUnsoundMutableContainerShapes() {
+        assertResolutionErrorContaining(mutableBuffer("    public mut clear(): Unit { }"),
+                "not the element write");
+        assertResolutionErrorContaining(mutableBuffer("    public mut remove(index: Int): T = this.head;"),
+                "not the element write");
+        assertResolutionErrorContaining(mutableBuffer("    public borrow fn replace(value: T): Unit { }"),
+                "takes the element");
+        assertResolutionErrorContaining(mutableBuffer("    public borrow fn all(): Array<T> = [this.head];"),
+                "collection-returning member");
+        assertResolutionErrorContaining(mutableBuffer("    public peek(): T = this.head;"), "not 'borrow'");
+        assertResolutionErrorContaining(mutableBuffer("    public mut property current: T;"),
+                "mutable field or property");
+        assertResolutionErrorContaining("""
+                class AffineBuffer<T admits once> {
+                    head: T;
+                    public constructor new;
+                    public mut put(value: T): Unit { }
+                }
+                """, "mutable affine container");
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class TwoBuffer<T admits scoped, U admits scoped> {
+                    head: T;
+                    public constructor new;
+                    public mut put(value: T): Unit { }
+                }
+                """, "more than one element type parameter");
     }
 
     @Test
@@ -801,6 +1006,48 @@ public final class AdmittedContainerTest {
         }
     }
 
+    /// ZEP-0225: a write through the sealed `&` view runs. `put` stores the element and counts the
+    /// write, so the test observes both the call and its effect.
+    @Test
+    public void lowersAWriteThroughTheSealedView() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var container = "ScopedWrite" + suffix;
+        final var program = "ScopedWriteMain" + suffix;
+        final var source = """
+                class %s<T admits scoped> {
+                    head: T;
+                    writes: Int = 0;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = %s.new(first);
+                    public borrow fn count(): Int = this.writes;
+                    public mut put(value: T): Unit {
+                        this.writes = this.writes + 1;
+                        this.head = value;
+                    }
+                }
+                fn write(text: scoped String): Int {
+                    let buffer: &%s<scoped String> = %s.of(text);
+                    buffer.put(text);
+                    buffer.put(text);
+                    return buffer.count();
+                }
+                """.formatted(container, container, container, container);
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+                    List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                assertEquals(2, generated.getMethod("write", String.class).invoke(null, "ada"));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", program + ".class"));
+            Files.deleteIfExists(Path.of("dist", container + ".class"));
+        }
+    }
+
     @Test
     public void selectsTheAffineTransformationShapeFromTheExpectedQualifier() {
         final var parsed = parse("""
@@ -948,7 +1195,7 @@ public final class AdmittedContainerTest {
                     value: T;
                     public constructor new;
                     get(): T = this.value;
-                    mut replace(next: T): Unit { this.value = next; }
+                    mut clear(): Unit { }
                 }
                 """, "mutating member");
         assertResolutionErrorContaining("""
@@ -1212,6 +1459,55 @@ public final class AdmittedContainerTest {
                     .findFirst().orElseThrow();
             final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
             assertTrue(parameter.isOnce());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    /// ZEP-0225 stage 4: the index carries the mutable shape and the extended variance meaning.
+    @Test
+    public void libraryIndexRoundTripsTheMutableShapeAndVariance() throws IOException {
+        final var unit = parseWithDiagnostics("""
+                package mutableindex;
+                public class File {
+                    public constructor new;
+                }
+                public class ScopedBuffer<T admits scoped> {
+                    head: T;
+                    public constructor of(first: T, rest: T...) = ScopedBuffer.new(first);
+                    public mut put(value: T): Unit { }
+                    public borrow fn get(index: Int): T = this.head;
+                }
+                public class Box<out T admits scoped> {
+                    public property value: T;
+                    public constructor new;
+                }
+                """).compilationUnit();
+        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
+                _ -> "mutableindex", function -> function.typeDescriptor(), value -> value.type(),
+                _ -> "mutableindex", "mutableindex", true);
+        final var path = Path.of("target", "mutableindex-" + UUID.randomUUID() + ".bin");
+        try {
+            index.writeTo(path);
+            final var loaded = ZeronLibraryIndex.readFrom(path);
+            final var buffer = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("mutableindex.ScopedBuffer"))
+                    .findFirst().orElseThrow();
+            assertTrue(buffer.typeParameters().getFirst().admitsScopedArguments());
+            final var put = buffer.methods().stream()
+                    .filter(method -> method.name().equals("put"))
+                    .findFirst().orElseThrow();
+            assertTrue(put.mutating());
+            final var box = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("mutableindex.Box"))
+                    .findFirst().orElseThrow();
+            assertTrue(box.typeParameters().getFirst().admitsScopedArguments());
+            assertEquals(com.maruseron.zeron.domain.TypeParameterDescriptor.Variance.COVARIANT,
+                    box.typeParameters().getFirst().variance());
         } finally {
             Files.deleteIfExists(path);
         }

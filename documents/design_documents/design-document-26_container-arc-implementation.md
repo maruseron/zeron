@@ -113,10 +113,11 @@ with no or multiple source parameters. The catalog entry and
   MethodHandle)` helper that compares stored `T` and `Array<T>` components in declaration order. The
   call site adapts the element `Eq<T>` handle to the erased `(Object, Object) -> boolean` shape, so
   reference elements use a checkcast and primitive elements would box. Only scoped-admitting
-  containers with element-bearing storage qualify; affine equality stays deferred to ZEP-0235.
-- Known gap surfaced by the runtime test: a generic factory call with a bare type-variable parameter
-  passes a primitive argument without boxing (`EqList.of(1, 2)`), so the primitive-element path
-  cannot be compiled today. The runtime equality test uses reference elements.
+  containers with element-bearing storage qualify; structural equality and hashing on a multi-element
+  affine container report ZR2049.
+- The primitive-element gap is fixed: a named constructor with a variadic parameter now converts its
+  fixed arguments against the factory's erased shape, so `AffineList.of(20)` boxes the element and
+  compiles. The runtime equality test still uses reference elements.
 - Part 17 (ZEP-0235): stages 1-4 landed. Function-type compatibility compares the `once` parameter
   mode invariantly in both directions, including through reference wrappers and receiver function
   types; receiver function-type parameter lists parse the binding markers, and newtype shape
@@ -130,4 +131,15 @@ with no or multiple source parameters. The catalog entry and
   container report ZR2049. A consuming `map` and `forEach` call compiles and runs. The library index
   round-trips the element and callback modes, and the functions and collections guides describe the
   parameter mode and the result split.
-- Parts 13, 14, 18, 19, 15, and 20: designs accepted; implementation not started.
+- Part 13 (ZEP-0225): stages 1-4 landed. A `T admits scoped` class with one
+  `mut put(value: T): Unit` is admitted as a mutable container; the write requires a sealed `&` view
+  and a same-origin argument, rejects unscoped and affine arguments, and the shape rejects `clear`,
+  `remove`, a second write, a mutable property, and a mutable affine container. Declaration-site
+  `out T` is accepted on read-only admitted shapes, and the new qualifier gate in
+  `TypeCompatibility.ensureAssignable` rejects an assignment that changes `scoped` or `once` on the
+  same container. Stage 3 rejects an `in` projection in result position and on a scoped container,
+  and the admitted write body may store its own parameter; a compiled write through the sealed `&`
+  view runs and its effect is observable. Stage 4 moves the API-index schema to version 28; the
+  index round-trips the mutable shape, its write member, the `admits scoped` marker, and a covariant
+  `out` parameter. A same-origin covariance test covers both directions.
+- Parts 14, 18, 19, 15, and 20: designs accepted; implementation not started.

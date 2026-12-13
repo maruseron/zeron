@@ -394,6 +394,42 @@ you hold does.
 - Do not mutate a collection while iterating it, except through the cursor the iteration created.
   `SortedMap` documents this as a programming error; the same discipline applies everywhere.
 
+## Mutable containers of scoped values
+
+A container can accept writes when its element parameter admits scoped values and it declares one
+element write, `mut put(value: T): Unit`:
+
+```zeron
+class ScopedBuffer<T admits scoped> {
+    head: T;
+    tail: Array<T>;
+
+    private constructor new;
+    public constructor of(first: T, rest: T...) = ScopedBuffer.new(first, rest);
+
+    public mut put(value: T): Unit { }
+    public borrow fn get(index: Int): T = this.head;
+    public borrow fn size(): Int = this.tail.length + 1;
+}
+```
+
+The shape is strict. Apart from that one write, a member may read the element only through a
+`borrow` member. The shape rejects `clear`, `remove`, a second write, a mutable property, and a
+member that takes and returns the element.
+
+A write needs a sealed `&` view, and the value must come from the same scope as the container:
+
+```zeron
+fn write(file: scoped File): Unit {
+    let buffer: &ScopedBuffer<scoped File> = ScopedBuffer.of(file);
+    buffer.put(file);          // accepted: the same origin
+}
+```
+
+An unscoped value, or a value from another scope, is rejected. A mutable container of affine
+elements (`admits once`) stays rejected, because an affine element cannot be read and written in
+place.
+
 ## Consuming containers of affine elements
 
 A container can admit values that may be used once, written `class AffineList<T admits once>`. The

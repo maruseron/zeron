@@ -38,6 +38,21 @@
 - ZEP-0235 stage 4 index and guides. The library index round-trips the `admits once` element and the
   `once` callback parameter mode. The functions and collections guides describe the parameter mode,
   the independent/derived result split, and the structural-observation rule.
+- ZEP-0225 stage 1 mutable containers. A `T admits scoped` class with one `mut put(value: T): Unit`
+  is admitted as a mutable container. The write accepts only a value with the receiver's origin and
+  only through a sealed `&` view; foreign, unscoped, and affine writes are rejected. `clear`,
+  `remove`, a second write, a mutable property, and a mutable affine container are rejected.
+- ZEP-0225 stage 2 variance. A read-only admitted container accepts declaration-site `out T`, and the
+  new qualifier gate rejects an assignment that changes `scoped` or `once` on the same container.
+- ZEP-0225 stage 3 projections and write lowering. A write through the sealed `&` view runs: `put`
+  stores the element and its effect is observable. The admitted write body may store its own
+  parameter. An `in` projection is rejected in result position and on a scoped container, because a
+  write-only view carries no origin authority.
+- ZEP-0225 stage 4 index revision. The API-index schema moves to version 28. The index round-trips
+  the mutable shape, its write member, the `admits scoped` marker, and a covariant `out` parameter.
+  A same-origin covariance test covers the accepted widening and the rejected reverse direction.
+  The collections and generics guides describe mutable containers, origin-checked writes, element
+  covariance, and the qualifier and projection rules.
 
 ## [0.11.0] - 2026, 10 DEC
 

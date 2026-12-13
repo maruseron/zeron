@@ -250,7 +250,7 @@ public final class GenericVarianceTest {
                 }
                 fn redundant(source: Producer<out Dog>): Producer<out Animal> = source;
                 fn widen(source: Cell<Dog>): Cell<out Animal> = source;
-                fn consumer(source: Cell<Animal>): Cell<in Dog> = source;
+                fn consume(target: Cell<in Dog>): Unit = ();
                 fn read(source: Cell<out Animal>): Animal = source.get();
                 fn write(source: Cell<in Dog>, value: Dog): Unit = source.set(value);
                 fn readContravariant(source: Cell<in Dog>): Any? = source.get();
@@ -371,7 +371,7 @@ public final class GenericVarianceTest {
                 }
                 public contract Cell<T> {}
                 public contract ProjectedViews {
-                    transform(value: Cell<out Animal>): Cell<in Animal>;
+                    transform(value: Cell<out Animal>): Cell<out Animal>;
                 }
                 public class Empty<out T> {
                     public constructor new;
@@ -416,7 +416,7 @@ public final class GenericVarianceTest {
                             projectedParameter.typeParameters().getFirst()).kind());
             final var projectedReturn = (com.maruseron.zeron.domain.GenericDescriptor)
                     projectedViews.methods().getFirst().signature().returnType();
-            assertEquals(com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.IN,
+            assertEquals(com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.OUT,
                     ((com.maruseron.zeron.domain.TypeProjectionDescriptor)
                             projectedReturn.typeParameters().getFirst()).kind());
 

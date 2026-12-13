@@ -248,6 +248,27 @@ Use-site projections such as `Box<out Animal>` do not create covariance for sums
 the declaration instead. Standard `Option<T>`, `Result<T, E>`, and `Pair<A, B>` are covariant, so
 `Option<Dog>` widens to `Option<Animal>` when `Dog` conforms to `Animal`.
 
+An admitted container follows the same rule. Mark the element `out` only when the container is
+read-only:
+
+```zeron
+public class FrozenList<out T admits scoped> {
+    head: T;
+    tail: Array<T>;
+    private constructor new;
+    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+    public borrow fn first(): T = this.head;
+}
+```
+
+`FrozenList<Dog>` then widens to `FrozenList<Animal>`. The element is covariant, but the qualifier
+is not: a `scoped` container never becomes an unqualified one, and two different origins are never
+interchangeable. The compiler checks the qualifier before it compares the element types.
+
+A write member puts the element in a contravariant position, so a mutable container cannot declare
+`out`. Use-site `in` projections are also restricted: they are allowed in parameters, but not in a
+result position and not on a `scoped` container. A write-only view carries no scope of its own.
+
 ## Type erasure
 
 Zeron checks generic types while building a program, but the JVM does not keep every generic type

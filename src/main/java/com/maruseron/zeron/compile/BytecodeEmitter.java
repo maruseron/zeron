@@ -2709,15 +2709,13 @@ final class BytecodeEmitter {
                 final var erasedFactory = (FunctionDescriptor) TypeSubstitution.erase(
                     namedConstructor.typeDescriptor());
                 if (call.variadicElementType() != null) {
-                    final var resolvedFactory = call.resolvedDescriptor() == null
-                            ? namedConstructor.typeDescriptor()
-                            : call.resolvedDescriptor();
-                    final var resolvedElement = resolvedFactory.parameters().getLast()
-                            instanceof ArrayDescriptor array
-                            ? array.elementType() : call.variadicElementType();
-                    emitVariadicArguments(context, composer, call.arguments,
-                            (FunctionDescriptor) TypeSubstitution.erase(resolvedFactory),
-                            call.variadicFixedArity(), resolvedElement,
+                    // The emitted factory is the declaration's erased shape, so convert the fixed
+                    // arguments against that shape too. The resolved call-site shape is substituted
+                    // (`T` -> `Int`), and converting to it would leave a primitive on the stack where
+                    // the erased parameter is `Object`.
+                    emitVariadicArguments(context, composer, call.arguments, erasedFactory,
+                            call.variadicFixedArity(),
+                            TypeSubstitution.erase(call.variadicElementType()),
                             call.spreadArgumentIndex(), List.of(), 0);
                 } else {
                     for (int i = 0; i < call.arguments.size(); i++) {

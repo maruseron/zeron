@@ -1725,6 +1725,15 @@ final class ExpressionFlowResolver {
             return;
         }
 
+        // ZEP-0235: structural equality reads every element, which an affine element cannot allow.
+        if (comparableType instanceof GenericDescriptor affineContainer
+                && isMultiElementAffineContainer(context, affineContainer)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.AFFINE_CONTAINER_OBSERVATION,
+                    binary.operator, "Structural equality is not available for an affine container; "
+                            + "reading every element would not consume it."));
+            return;
+        }
+
         final var equalityContract = context.contracts.get("zeron.lang.Eq");
         if (equalityContract == null || equalityContract.typeParameters().size() != 1) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
@@ -1779,14 +1788,20 @@ final class ExpressionFlowResolver {
         binary.setSynthesizedEqualityEvidence(equalityEvidence);
     }
 
+    private static boolean isMultiElementAffineContainer(final ResolutionContext context,
+                                                         final GenericDescriptor container) {
+        final var declaration = context.classes.get(container.baseType().name());
+        return declaration != null && AdmittedContainerRules.isMultiElementAffine(declaration);
+    }
+
     /// Whether the generic application names a class whose element parameter opted in with
-    /// `admits scoped` or `admits once`, which is the admitted-container equality case.
+    /// `admits scoped`, which is the admitted-container equality case.
     private static boolean isAdmittedContainerClass(final ResolutionContext context,
                                                     final GenericDescriptor container) {
         if (container.typeParameters().isEmpty()) return false;
         final var declaration = context.classes.get(container.baseType().name());
         if (declaration == null) return false;
-        // Affine equality is deferred to ZEP-0235, so only a scoped-admitting element qualifies.
+        // An affine element is rejected earlier, so only a scoped-admitting element qualifies.
         final var element = declaration.typeParameters().stream()
                 .filter(parameter -> parameter.admitsScopedArguments())
                 .findFirst().orElse(null);

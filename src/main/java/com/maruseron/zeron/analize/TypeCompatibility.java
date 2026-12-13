@@ -88,7 +88,15 @@ final class TypeCompatibility implements TypeProjector {
     }
 
     boolean canAssign(final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {
-        if (expectedType.equals(resolvedType)) return true;
+        if (expectedType.equals(resolvedType)) {
+            // ZEP-0235: FunctionDescriptor equality omits the affine parameter mode, so an equal
+            // shape still needs the invariant flag comparison. A function value may be wrapped in
+            // a reference descriptor, so unwrap before looking for the function shape.
+            final var expectedFunction = functionShape(expectedType);
+            final var resolvedFunction = functionShape(resolvedType);
+            return expectedFunction == null || resolvedFunction == null
+                    || functionParameterModesAgree(expectedFunction, resolvedFunction);
+        }
         if (resolvedType instanceof NeverDescriptor) return true;
         // A newtype is a subtype of its carrier in read positions. The opposite direction stays
         // nominal: a carrier value is never silently accepted as the newtype.
@@ -309,8 +317,28 @@ final class TypeCompatibility implements TypeProjector {
 
     private boolean functionParametersAccept(final FunctionDescriptor expectedFunction,
                                              final FunctionDescriptor resolvedFunction) {
+        if (!functionParameterModesAgree(expectedFunction, resolvedFunction)) return false;
         for (int i = 0; i < expectedFunction.arity(); i++) {
             if (!canAssign(resolvedFunction.parameters().get(i), expectedFunction.parameters().get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static FunctionDescriptor functionShape(final TypeDescriptor type) {
+        var shape = type;
+        while (shape instanceof ReferenceDescriptor reference) shape = reference.baseType();
+        return shape instanceof FunctionDescriptor function ? function : null;
+    }
+
+    /// ZEP-0235: the affine parameter mode is invariant. A reusable `(T) -> U` body may retain or
+    /// copy the value, and an affine `(once T) -> U` would consume a binding that the call site
+    /// still holds.
+    private static boolean functionParameterModesAgree(final FunctionDescriptor expectedFunction,
+                                                       final FunctionDescriptor resolvedFunction) {
+        for (int i = 0; i < expectedFunction.arity(); i++) {
+            if (expectedFunction.isOnceParameter(i) != resolvedFunction.isOnceParameter(i)) {
                 return false;
             }
         }

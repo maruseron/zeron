@@ -274,6 +274,117 @@ public final class AdmittedContainerTest {
                 """, "empty constructor");
     }
 
+    /// ZEP-0235: the affine multi-element fixture stores a chain of cells, not an `Array<T>`.
+    private static final String AFFINE_LIST = """
+            class File {
+                public constructor new;
+            }
+            class Cell<T> {
+                value: T;
+                next: Cell<T>?;
+                public constructor new;
+            }
+            class AffineList<T admits once> {
+                head: T;
+                tail: Cell<T>?;
+
+                private constructor new;
+                public constructor of(first: T, rest: T...) = AffineList.new(first, null);
+
+                public at(index: Int): T = this.head;
+                public first(): T = this.head;
+                public last(): T = this.head;
+                public borrow fn size(): Int = 1;
+                public borrow fn isEmpty(): Boolean = false;
+            }
+            """;
+
+    @Test
+    public void admitsTheAffineMultiElementFixture() {
+        assertNoContainerShapeError(AFFINE_LIST);
+        assertNoResolutionErrors(AFFINE_LIST);
+    }
+
+    @Test
+    public void normalizesAnInnerAffineArgumentToTheOuterForm() {
+        final var declarations = parse("""
+                class File {
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    public constructor of(first: T) = null;
+                }
+                fn take(list: AffineList<once File>): Unit = ();
+                """);
+        final var take = declarations.stream()
+                .filter(Stmt.FunctionDeclaration.class::isInstance)
+                .map(Stmt.FunctionDeclaration.class::cast)
+                .filter(function -> function.name().lexeme().equals("take"))
+                .findFirst().orElseThrow();
+        final var applied = (GenericDescriptor) take.typeDescriptor().parameters().getFirst();
+        assertTrue(applied.isOnce());
+        assertEquals("AffineList<once File>", TypeFormatter.format(applied));
+    }
+
+    /// The receiver-conditional view: a `once AffineList<T>` receiver consumes through an element
+    /// accessor and stays borrowable through `size`/`isEmpty`. A plain receiver keeps ordinary reads.
+    @Test
+    public void viewsAffineElementsThroughTheConsumingReceiver() {
+        assertNoResolutionErrors(AFFINE_LIST + """
+                fn consumeFirst(list: once AffineList<File>): once File = list.first();
+                fn inspect(list: once AffineList<File>): Boolean = list.isEmpty();
+                fn readFirst(list: AffineList<File>): File = list.first();
+                """);
+    }
+
+    /// Construction promotion: one affine argument makes the result affine, while an all-plain
+    /// construction stays plain. The consuming view then applies to the promoted value.
+    @Test
+    public void promotesMixedConstructionToAnAffineResult() {
+        assertNoResolutionErrors(AFFINE_LIST + """
+                fn make(first: once File, second: File): once AffineList<File> {
+                    return AffineList.of(first, second);
+                }
+                """);
+        assertResolutionErrorContaining(AFFINE_LIST + """
+                fn use(first: once File, second: File): Unit {
+                    let list = AffineList.of(first, second);
+                    list.first();
+                    list.first();
+                }
+                """, "already consumed");
+    }
+
+    @Test
+    public void allowsTheVariadicOnceConstructionException() {
+        assertNoContainerShapeError("""
+                class File {
+                    public constructor new;
+                }
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: once T, rest: once T...) =
+                        AffineList.new(first, null);
+                    public first(): T = this.head;
+                    public borrow fn size(): Int = 1;
+                }
+                """);
+        assertParseError("""
+                class File {
+                    public constructor new;
+                }
+                fn collect(first: once File, rest: once File...): Unit = ();
+                """);
+    }
+
     @Test
     public void rejectsMultiElementAffinity() {
         assertResolutionErrorContaining("""
@@ -483,6 +594,294 @@ public final class AdmittedContainerTest {
                 }
                 fn use(list: FrozenList<Int>): FrozenList<Int> = list.map({ value -> value + 1 });
                 """);
+    }
+
+    /// ZEP-0235: each affine transformation consumes the receiver and hands the element to a `once`
+    /// callback. The independent result stays plain; the derived `map` result stays affine.
+    @Test
+    public void admitsAndCallsTheAffineTransformations() {
+        final var source = """
+                class File {
+                    public constructor new;
+                }
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = AffineList.new(first, null);
+                    public first(): T = this.head;
+                    public borrow fn size(): Int = 1;
+                    public once fn map<U>(transform: (once T) -> U): AffineList<U> =
+                        AffineList.of(transform(this.first()));
+                    public once fn flatMap<U>(transform: (once T) -> AffineList<U>): AffineList<U> =
+                        transform(this.first());
+                    public once fn fold<A>(initial: A, combine: (A, once T) -> A): A =
+                        combine(initial, this.first());
+                    public once fn forEach(action: (once T) -> Unit): Unit =
+                        action(this.first());
+                }
+                """;
+        assertNoContainerShapeError(source);
+        assertNoResolutionErrors(source + """
+                fn mapOne(list: once AffineList<File>): AffineList<Int> = list.map((file) -> 1);
+                fn expandOne(list: once AffineList<File>): AffineList<Int> =
+                    list.flatMap((file) -> AffineList.of(1));
+                fn count(list: once AffineList<File>): Int = list.fold(0, (sum, file) -> sum);
+                fn visit(list: once AffineList<File>): Unit = list.forEach((file) -> ());
+                """);
+    }
+
+    @Test
+    public void callsTheDerivedAffineMapShape() {
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = AffineList.new(first, null);
+                    public first(): T = this.head;
+                    public once fn map<U admits once>(transform: (once T) -> once U): AffineList<once U> =
+                        AffineList.of(transform(this.first()));
+                }
+                fn keep(list: once AffineList<File>): AffineList<once File> =
+                    list.map((file) -> file);
+                """);
+    }
+
+    /// ZEP-0235 stage 3 lowering: the consuming `map` and `forEach` calls emit and run. The element
+    /// moves into the callback, and the callback result becomes the mapped element.
+    @Test
+    public void lowersConsumingMapAndForEachCalls() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var container = "AffineRun" + suffix;
+        final var program = "AffineRunMain" + suffix;
+        final var source = """
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                }
+                class %s<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = %s.new(first, null);
+                    public first(): T = this.head;
+                    public once fn map<U>(transform: (once T) -> U): %s<U> =
+                        %s.of(transform(this.first()));
+                    public once fn forEach(action: (once T) -> Unit): Unit =
+                        action(this.first());
+                }
+                fn emit(value: once Int): Unit { }
+                fn mapped(): Int {
+                    let list: once %s<Int> = %s.of(20);
+                    let doubled = list.map((value) -> value * 2);
+                    return doubled.first();
+                }
+                fn visited(): Unit {
+                    let list: once %s<Int> = %s.of(1);
+                    list.forEach((value) -> emit(value));
+                }
+                """.formatted(container, container, container, container,
+                container, container, container, container);
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+                    List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                assertEquals(40, generated.getMethod("mapped").invoke(null));
+                generated.getMethod("visited").invoke(null);
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", program + ".class"));
+            Files.deleteIfExists(Path.of("dist", container + ".class"));
+            Files.deleteIfExists(Path.of("dist", "Cell.class"));
+        }
+    }
+
+    /// ZEP-0235: `map` and `forEach` walk a real three-cell chain. Each element moves out of its
+    /// cell once, and the mapped result keeps the same number of cells.
+    @Test
+    public void lowersAMultiCellMapAndForEachWalk() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var container = "AffineWalk" + suffix;
+        final var program = "AffineWalkMain" + suffix;
+        final var source = """
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                    public once fn take(): T = this.value;
+                    public borrow fn rest(): Cell<T>? = this.next;
+                }
+                class %s<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = %s.new(first, null);
+                    public constructor ofThree(first: T, second: T, third: T) =
+                        %s.new(first, Cell.new(second, Cell.new(third, null)));
+                    public first(): T = this.head;
+                    public borrow fn size(): Int = 1 + countCells(this.tail);
+                    public once fn map<U>(transform: (once T) -> U): %s<U> {
+                        let rest = mapCell(this.tail, transform);
+                        return %s.new(transform(this.first()), rest);
+                    }
+                    public once fn forEach(action: (once T) -> Unit): Unit {
+                        let rest = this.tail;
+                        action(this.first());
+                        eachCell(rest, action);
+                    }
+                }
+                fn countCells<T>(cell: Cell<T>?): Int =
+                    if (cell == null) then 0 else 1 + countCells(cell.rest());
+                fn mapCell<T, U>(cell: Cell<T>?, transform: (once T) -> U): Cell<U>? {
+                    if (cell == null) return null;
+                    let next = mapCell(cell.rest(), transform);
+                    let value = cell.take();
+                    return Cell.new(transform(value), next);
+                }
+                fn eachCell<T>(cell: Cell<T>?, action: (once T) -> Unit): Unit {
+                    if (cell == null) return;
+                    let next = cell.rest();
+                    let value = cell.take();
+                    action(value);
+                    eachCell(next, action);
+                }
+                fn mappedHead(): String {
+                    let list: once %s<String> = %s.ofThree("ada", "grace", "edsger");
+                    let mapped = list.map((text) -> text + "!");
+                    return mapped.first();
+                }
+                fn mappedSize(): Int {
+                    let list: once %s<String> = %s.ofThree("ada", "grace", "edsger");
+                    let mapped = list.map((text) -> text + "!");
+                    return mapped.size();
+                }
+                fn visitedCount(): Int {
+                    let counts: &Array<Int> = [0];
+                    let list: once %s<String> = %s.ofThree("ada", "grace", "edsger");
+                    list.forEach((text) -> { counts[0] = counts[0] + 1; });
+                    return counts[0];
+                }
+                """.formatted(container, container, container, container, container,
+                container, container, container, container, container, container);
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+                    List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                assertEquals("ada!", generated.getMethod("mappedHead").invoke(null));
+                assertEquals(3, generated.getMethod("mappedSize").invoke(null));
+                assertEquals(3, generated.getMethod("visitedCount").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", program + ".class"));
+            Files.deleteIfExists(Path.of("dist", container + ".class"));
+            Files.deleteIfExists(Path.of("dist", "Cell.class"));
+        }
+    }
+
+    @Test
+    public void selectsTheAffineTransformationShapeFromTheExpectedQualifier() {
+        final var parsed = parse("""
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    public constructor of(first: T, rest: T...) = null;
+                    public once fn map<U>(transform: (once T) -> U): AffineList<U> = null;
+                    public once fn map<U admits once>(transform: (once T) -> once U): AffineList<once U> = null;
+                }
+                """);
+        final var list = (Stmt.ClassDecl) parsed.stream()
+                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+        final var onceExpected = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("AffineList"),
+                List.of(TypeDescriptor.ofInt()), false, true);
+        final var derived = MemberInteropResolver.selectByExpectedQualifier(list.methods(), onceExpected);
+        assertNotNull(derived);
+        assertTrue(((GenericDescriptor) derived.typeDescriptor().returnType()).isOnce());
+        final var plainExpected = TypeDescriptor.genericOf(TypeDescriptor.ofName("AffineList"),
+                List.of(TypeDescriptor.ofInt()));
+        assertNull(MemberInteropResolver.selectByExpectedQualifier(list.methods(), plainExpected));
+    }
+
+    @Test
+    public void rejectsUnsoundAffineTransformationShapes() {
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    public constructor of(first: T, rest: T...) = null;
+                    public once fn map<U>(transform: (T) -> U): AffineList<U> = null;
+                }
+                """, "callback-taking member");
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    public constructor of(first: T, rest: T...) = null;
+                    public map<U>(transform: (once T) -> U): AffineList<U> = null;
+                }
+                """, "callback-taking member");
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    public constructor of(first: T, rest: T...) = null;
+                    public once fn contains(value: T): Boolean = false;
+                }
+                """, "equality observation");
+    }
+
+    /// ZEP-0235: structural equality and hashing read every element, which an affine element
+    /// cannot allow. Both get one dedicated diagnostic, ZR2049.
+    @Test
+    public void rejectsStructuralEqualityAndHashingOnAnAffineContainer() {
+        assertResolutionErrorContaining(AFFINE_LIST + """
+                fn same(first: AffineList<once File>, second: AffineList<once File>): Boolean =
+                    first == second;
+                """, "affine container");
+        assertResolutionErrorContaining("""
+                class Cell<T> {
+                    value: T;
+                    next: Cell<T>?;
+                    public constructor new;
+                }
+                class AffineList<T admits once> deriving Eq, Hashable {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = AffineList.new(first, null);
+                }
+                """, "multi-element affine container");
     }
 
     @Test
@@ -765,6 +1164,54 @@ public final class AdmittedContainerTest {
                     .findFirst().orElseThrow();
             final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
             assertTrue(parameter.isScoped());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    public void libraryIndexRoundTripsAnAffineContainerAndItsCallbackModes() throws IOException {
+        final var unit = parseWithDiagnostics("""
+                package affinmulti;
+                public class Cell<T> {
+                    public constructor new;
+                }
+                public class AffineList<T admits once> {
+                    head: T;
+                    tail: Cell<T>?;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = AffineList.new(first, null);
+                    public first(): T = this.head;
+                    public once fn map<U>(transform: (once T) -> U): AffineList<U> = null;
+                }
+                public fn take(list: AffineList<once Cell<Int>>): Unit = ();
+                """).compilationUnit();
+        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
+                _ -> "affinmulti", function -> function.typeDescriptor(), value -> value.type(),
+                _ -> "affinmulti", "affinmulti", true);
+        final var path = Path.of("target", "affinmulti-index-" + UUID.randomUUID() + ".bin");
+        try {
+            index.writeTo(path);
+            final var loaded = ZeronLibraryIndex.readFrom(path);
+            final var list = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("affinmulti.AffineList"))
+                    .findFirst().orElseThrow();
+            assertTrue(list.typeParameters().getFirst().admitsOnceArguments());
+            final var map = list.methods().stream()
+                    .filter(method -> method.name().equals("map"))
+                    .findFirst().orElseThrow();
+            assertTrue(map.signature().onceReceiver());
+            final var callback = (FunctionDescriptor) map.signature().parameters().getFirst();
+            assertTrue(callback.isOnceParameter(0));
+            final var take = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
+                    .map(ZeronLibraryIndex.FunctionExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().endsWith("take"))
+                    .findFirst().orElseThrow();
+            final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
+            assertTrue(parameter.isOnce());
         } finally {
             Files.deleteIfExists(path);
         }

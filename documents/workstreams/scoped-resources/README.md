@@ -149,7 +149,11 @@ Part 17 ([ZEP-0235](../../zeps/ZEP-0235.md)) supplies that affine half with a se
 fixture: `once` parameters in function types, `AffineList<once T> => once AffineList<T>`, and
 `map`/`flatMap`/`fold`/`forEach` with at-most-once element transfer. Its design was accepted on
 2026-12-11 and its number is allocation order; it is sequenced immediately after part 12 and before
-part 13 so the transformation surface settles once.
+part 13 so the transformation surface settles once. Stages 1-4 landed on 2026-12-13: function-type
+compatibility compares the `once` parameter mode invariantly, the `AffineList<T admits once>` fixture
+is admitted with its consuming element views and construction rule, its consuming
+`map`/`flatMap`/`fold`/`forEach` shapes resolve and lower, structural equality and hashing report
+ZR2049, and the API index and guides carry the new modes.
 
 Part 18 ([ZEP-0236](../../zeps/ZEP-0236.md)) completes the selection surface: `borrow` function
 parameters, the fixture's empty form, `filter` with a derived empty result, affine transfer/drop, and

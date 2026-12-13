@@ -17,6 +17,23 @@ final class ContainerQualifiers {
         return TypeDescriptor.qualifiedContainer(type);
     }
 
+    /// The applied container regardless of an element qualifier. An affine binding may carry its
+    /// mode on the parameter flag instead of the type argument, and the receiver view still needs the
+    /// declaration and its element.
+    static GenericDescriptor applied(final TypeDescriptor type) {
+        var base = type;
+        while (true) {
+            if (base instanceof com.maruseron.zeron.domain.NullableDescriptor nullable) {
+                base = nullable.baseType();
+            } else if (base instanceof com.maruseron.zeron.domain.ReferenceDescriptor reference) {
+                base = reference.baseType();
+            } else {
+                break;
+            }
+        }
+        return base instanceof GenericDescriptor generic ? generic : null;
+    }
+
     static boolean isScoped(final TypeDescriptor type) {
         final var container = qualified(type);
         if (container != null) return container.isScoped();
@@ -52,6 +69,13 @@ final class ContainerQualifiers {
         }
         if (call.resolvedContractMethod() != null) {
             return call.resolvedContractMethod().typeDescriptor().returnType().equals(element);
+        }
+        // A plain class-method call may carry only the resolved descriptor. Compare against the
+        // declaration by name so the declared element return type is still recognized.
+        for (final var method : declaration.methods()) {
+            if (method.name().lexeme().equals(call.name.lexeme())) {
+                return method.typeDescriptor().returnType().equals(element);
+            }
         }
         return false;
     }

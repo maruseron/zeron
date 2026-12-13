@@ -394,6 +394,25 @@ you hold does.
 - Do not mutate a collection while iterating it, except through the cursor the iteration created.
   `SortedMap` documents this as a programming error; the same discipline applies everywhere.
 
+## Consuming containers of affine elements
+
+A container can admit values that may be used once, written `class AffineList<T admits once>`. The
+container holds its elements in a chain, and a call that reads an element consumes the container.
+Each element then moves out exactly once:
+
+```zeron
+let list: once AffineList<String> = AffineList.of("ada", "grace");
+let copies = list.map((text) -> text + "!");
+```
+
+`map` returns a new container. With a plain transform, the result is a plain `AffineList<U>`. With
+a `once` transform, written `(once T) -> once U`, the result stays affine. `forEach` and `fold`
+consume the container and observe each element once.
+
+Structural equality and structural hashing are not available on a multi-element affine container.
+Both would read every element, and a read is not a consuming transformation. The compiler reports
+that use with its own error code instead of asking for an equality witness.
+
 ## Collections of anonymous existential elements
 
 A collection element type can be a stored anonymous existential. Each element then keeps its own

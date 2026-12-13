@@ -36,11 +36,37 @@ final class AdmittedContainerRules {
             reject(declaration.name(), container,
                     "data-class components and initializer blocks");
         }
-        if (element.admitsOnceArguments()) {
+        if (element.admitsOnceArguments() && !holdsSeveralAffineElements(declaration, element)) {
             validateSingleSlot(declaration, container, element);
         } else {
             validateMultiElement(declaration, container, element);
         }
+    }
+
+    /// ZEP-0235: an affine container is multi-element when a public variadic factory takes the
+    /// element and expands the call into scalar arguments. Its storage is a chain of cells, so the
+    /// `Array<T>` test that identifies the scoped fixture does not apply here.
+    /// ZEP-0235: whether the declaration is a multi-element container of affine elements. Such a
+    /// container cannot use structural equality or hashing, because reading every element is not a
+    /// consuming transformation.
+    static boolean isMultiElementAffine(final Stmt.ClassDecl declaration) {
+        final var element = admittedParameter(declaration.typeParameters());
+        return element != null && element.admitsOnceArguments()
+                && holdsSeveralAffineElements(declaration, element);
+    }
+
+    private static boolean holdsSeveralAffineElements(final Stmt.ClassDecl declaration,
+                                                      final TypeParameterDescriptor element) {
+        for (final var constructor : declaration.namedConstructors()) {
+            if (!constructor.isPublic() || !constructor.variadic()) continue;
+            final var parameters = constructor.typeDescriptor().parameters();
+            if (!parameters.isEmpty()
+                    && parameters.getLast() instanceof ArrayDescriptor array
+                    && array.elementType().equals(element)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void validateSingleSlot(final Stmt.ClassDecl declaration,
@@ -98,7 +124,8 @@ final class AdmittedContainerRules {
         // Transformations target a container that actually holds several elements. A scoped-only
         // single-slot fixture such as `Box` still runs this branch, so the array-slot test keeps its
         // callback members rejected until the single-slot transformation question is settled.
-        final var several = holdsSeveralElements(declaration, element);
+        final var several = holdsSeveralElements(declaration, element)
+                || element.admitsOnceArguments() && holdsSeveralAffineElements(declaration, element);
         for (final var property : declaration.properties()) {
             if (property.isMutating()) {
                 reject(property.name(), container, "a mutating member");
@@ -127,6 +154,11 @@ final class AdmittedContainerRules {
         for (final var method : declaration.methods()) {
             if (method.isMutating()) {
                 reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (element.admitsOnceArguments() && method.name().lexeme().equals("contains")) {
+                reject(method.name(), container,
+                        "an equality observation; an affine element cannot be read for equality");
                 continue;
             }
             if (several && admitsTransformationMember(declaration, element, method.name(),
@@ -245,6 +277,9 @@ final class AdmittedContainerRules {
                                                       final TypeParameterDescriptor element,
                                                       final Token name,
                                                       final FunctionDescriptor descriptor) {
+        // ZEP-0235: every affine transformation consumes the receiver and hands each element to a
+        // callback that owns it, so a plain reusable callback is not sound.
+        if (element.admitsOnceArguments() && !descriptor.onceReceiver()) return false;
         if (name.lexeme().equals("contains")) {
             return descriptor.arity() == 1
                     && descriptor.parameters().getFirst().equals(element)
@@ -261,8 +296,12 @@ final class AdmittedContainerRules {
         }
         if (callbacks.size() != 1) return false;
         final var callback = callbacks.getFirst();
-        for (final var parameter : callback.parameters()) {
-            if (parameter.equals(element)) continue;
+        for (var index = 0; index < callback.parameters().size(); index++) {
+            final var parameter = callback.parameters().get(index);
+            if (parameter.equals(element)) {
+                if (element.admitsOnceArguments() && !callback.isOnceParameter(index)) return false;
+                continue;
+            }
             if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
         }
         // A callback that returns the raw element would republish it through an unqualified result.

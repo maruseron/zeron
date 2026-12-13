@@ -117,4 +117,17 @@ with no or multiple source parameters. The catalog entry and
 - Known gap surfaced by the runtime test: a generic factory call with a bare type-variable parameter
   passes a primitive argument without boxing (`EqList.of(1, 2)`), so the primitive-element path
   cannot be compiled today. The runtime equality test uses reference elements.
-- Parts 17, 13, 14, 18, 19, 15, and 20: designs accepted; implementation not started.
+- Part 17 (ZEP-0235): stages 1-4 landed. Function-type compatibility compares the `once` parameter
+  mode invariantly in both directions, including through reference wrappers and receiver function
+  types; receiver function-type parameter lists parse the binding markers, and newtype shape
+  rebuilding keeps the affinity flags. Stage 2 admits `AffineList<T admits once>` with a public
+  variadic factory as a multi-element fixture, consumes element accessors through an affine
+  receiver, promotes mixed construction to an affine result, and allows the construction-only
+  `once T...` form on a named constructor. Stage 3 admits the independent and derived
+  `map`/`flatMap`, `fold`, and `forEach` shapes: the transformation consumes the receiver, its
+  element callback parameter is `once`, and a plain callback, a plain receiver, or `contains` stays
+  rejected. Structural equality, derived `Eq`, and derived `Hashable` on a multi-element affine
+  container report ZR2049. A consuming `map` and `forEach` call compiles and runs. The library index
+  round-trips the element and callback modes, and the functions and collections guides describe the
+  parameter mode and the result split.
+- Parts 13, 14, 18, 19, 15, and 20: designs accepted; implementation not started.

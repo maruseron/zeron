@@ -581,6 +581,12 @@ final class TypeClassEvidence {
         };
     }
 
+    private static boolean namesEqualityOrHashing(final Token token) {
+        final var name = token.lexeme();
+        final var simple = name.substring(name.lastIndexOf('.') + 1);
+        return simple.equals("Eq") || simple.equals("Hashable");
+    }
+
     private static void registerConstructorWitness(final ResolutionContext context,
                                                    final Stmt.Witness witness,
                                                    final String packageName,
@@ -705,6 +711,18 @@ final class TypeClassEvidence {
         componentTypes.forEach(type -> TypeResolver.validateType(context, type, name));
         final var requested = new HashSet<String>();
         for (final var derived : derives) {
+            // ZEP-0235: a derived Eq or Hashable reads every element. A multi-element affine
+            // container cannot allow that read without consuming the element. Check the written name
+            // first, so the dedicated diagnostic does not depend on the contract being in scope.
+            if (namesEqualityOrHashing(derived)
+                    && declaration instanceof Stmt.ClassDecl classDeclaration
+                    && AdmittedContainerRules.isMultiElementAffine(classDeclaration)) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.AFFINE_CONTAINER_OBSERVATION, derived,
+                        "A multi-element affine container cannot derive '" + derived.lexeme()
+                                + "'; reading every element would not consume it."));
+                continue;
+            }
             final var contractName = derivedContractName(context, derived);
             if (!DERIVABLE_CONTRACTS.contains(contractName)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DERIVED_WITNESS,

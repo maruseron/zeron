@@ -3,6 +3,8 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Test;
@@ -256,6 +258,135 @@ public final class OnceValueTest {
                 """);
         assertParseError(STREAM + """
                 public external once fn drain(): Unit;
+                """);
+    }
+
+    /// ZEP-0235: the affine parameter mode is invariant in both directions. A reusable parameter is
+    /// not merely non-consuming, and an affine parameter consumes a binding the caller still holds.
+    @Test
+    public void enforcesInvariantAffineFunctionAssignability() {
+        final var compatibility = new TypeCompatibility(java.util.Map.of(), java.util.Map.of());
+        // `withAffinitySignature` mutates in place, so build the affine shape before the plain one.
+        final var affine = ((FunctionDescriptor)
+                TypeDescriptor.functionOf("", TypeDescriptor.ofUnit(), TypeDescriptor.ofName("Stream")))
+                .withAffinitySignature(List.of(true), false, false, false);
+        final var plain = (FunctionDescriptor)
+                TypeDescriptor.functionOf("", TypeDescriptor.ofUnit(), TypeDescriptor.ofName("Stream"));
+        assertTrue(compatibility.canAssign(affine, affine));
+        assertFalse(compatibility.canAssign(affine, plain));
+        assertFalse(compatibility.canAssign(plain, affine));
+    }
+
+    @Test
+    public void parsesAnAffineFunctionTypeParameter() {
+        final var declarations = parse(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = ();
+                """);
+        final var consume = (Stmt.FunctionDeclaration) declarations.stream()
+                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
+        final var callback = (FunctionDescriptor) consume.typeDescriptor().parameters().getFirst();
+        assertTrue(callback.isOnceParameter(0));
+    }
+
+    @Test
+    public void keepsTheAffineModeInTheExpectedFunctionType() {
+        assertResolutionErrorContaining(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = ();
+                fn run(): Unit = consume(Stream.new());
+                """, "once");
+    }
+
+    @Test
+    public void parsesStoredAffineFunctionAnnotations() {
+        final var result = parseWithDiagnostics(STREAM + """
+                fn run(): Unit {
+                    let reusable: (Stream) -> Unit = (stream) -> ();
+                    let consuming: (once Stream) -> Unit = reusable;
+                }
+                """);
+        assertTrue(result.diagnostics().toString(), result.diagnostics().isEmpty());
+    }
+
+    @Test
+    public void rejectsAssigningAStoredLambdaWhereAnAffineOneIsExpected() {
+        assertResolutionError(STREAM + """
+                fn run(): Unit {
+                    let reusable: (Stream) -> Unit = (stream) -> ();
+                    let consuming: (once Stream) -> Unit = reusable;
+                }
+                """);
+    }
+
+    @Test
+    public void rejectsAStoredPlainFunctionWhereAnAffineOneIsExpected() {
+        assertResolutionError(STREAM + """
+                fn plain(stream: Stream): Unit = ();
+                fn consume(f: (once Stream) -> Unit): Unit = ();
+                fn run(): Unit {
+                    let reusable: (Stream) -> Unit = plain;
+                    consume(reusable);
+                }
+                """);
+    }
+
+    @Test
+    public void rejectsAPlainFunctionParameterWhereAnAffineOneIsExpected() {
+        assertResolutionError(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = ();
+                fn run(reusable: (Stream) -> Unit): Unit = consume(reusable);
+                """);
+    }
+
+    @Test
+    public void comparesFunctionParameterModesInvariantly() {
+        assertNoResolutionErrors(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = f(Stream.new());
+                fn run(): Unit {
+                    let consuming: (once Stream) -> Unit = (stream) -> ();
+                    consume(consuming);
+                }
+                """);
+        assertResolutionError(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = f(Stream.new());
+                fn run(): Unit {
+                    let reusable: (Stream) -> Unit = (stream) -> ();
+                    consume(reusable);
+                }
+                """);
+        assertResolutionError(STREAM + """
+                fn use(f: (Stream) -> Unit): Unit = f(Stream.new());
+                fn run(): Unit {
+                    let consuming: (once Stream) -> Unit = (stream) -> ();
+                    use(consuming);
+                }
+                """);
+        assertResolutionError(STREAM + """
+                fn run(): Unit {
+                    let reusable: (Stream) -> Unit = (stream) -> ();
+                    let consuming: (once Stream) -> Unit = reusable;
+                }
+                """);
+        assertResolutionError(STREAM + """
+                fn consume(f: (once Stream) -> Unit): Unit = ();
+                fn run(reusable: (Stream) -> Unit): Unit = consume(reusable);
+                """);
+    }
+
+    @Test
+    public void comparesReceiverFunctionParameterModesInvariantly() {
+        assertNoResolutionErrors(STREAM + """
+                fn install(f: Stream.(once Stream) -> Unit): Unit = ();
+                fn run(): Unit {
+                    let consuming: Stream.(once Stream) -> Unit = (other) -> ();
+                    install(consuming);
+                }
+                """);
+        assertResolutionError(STREAM + """
+                fn install(f: Stream.(once Stream) -> Unit): Unit = ();
+                fn run(): Unit {
+                    let reusable: Stream.(Stream) -> Unit = (other) -> ();
+                    install(reusable);
+                }
                 """);
     }
 

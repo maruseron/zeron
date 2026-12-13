@@ -1544,7 +1544,7 @@ public final class Parser {
                         }
                         if (variadic && once) {
                             error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                    "A variadic parameter cannot be consumed once; its array is reusable.");
+                                    "A variadic 'once' parameter is only allowed on an admitted-container construction entry point.");
                         }
                         if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
                         if (once) validateAffineType(parameterType, parameterNames.getLast());
@@ -2802,7 +2802,10 @@ public final class Parser {
         consume(LEFT_PAREN, "Expect '(' after named constructor name.");
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
+        final var onceParameters = new ArrayList<Boolean>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
+        final var affineConstruction = classTypeParameters.stream()
+                .anyMatch(parameter -> parameter.admitsOnceArguments());
         var variadic = false;
         if (!check(RIGHT_PAREN)) {
             do {
@@ -2815,8 +2818,25 @@ public final class Parser {
                 parameterAnnotations.add(annotationApplications());
                 parameterNames.add(consume(IDENTIFIER, "Expect parameter name."));
                 consume(COLON, "Expect ':' after parameter name.");
+                final var markers = matchBindingMarkers();
+                final var once = markers.once();
+                if (markers.scoped()) {
+                    error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "A named constructor parameter cannot be scoped.");
+                }
                 final var parameterType = collectType();
                 variadic = match(ELLIPSIS);
+                if (once) {
+                    // ZEP-0235: the construction-only variadic exception. The call expands into
+                    // scalar arguments, so no reusable affine array is materialized.
+                    if (!affineConstruction) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A 'once' parameter is only allowed on an admitted-container construction entry point.");
+                    } else {
+                        validateAffineType(parameterType, parameterNames.getLast());
+                    }
+                }
+                onceParameters.add(once);
                 parameterTypes.add(variadic ? TypeDescriptor.arrayOf(parameterType) : parameterType);
             } while (match(COMMA));
         }
@@ -2826,7 +2846,8 @@ public final class Parser {
         final TypeDescriptor returnType = new ReferenceDescriptor(ownerType);
         final var raisedEffects = parseRaisedEffects();
         final var descriptor = TypeDescriptor.functionWithEffectsOf(constructorName.lexeme(), returnType,
-                parameterTypes, List.of(), raisedEffects);
+                parameterTypes, List.of(), raisedEffects)
+                .withAffinitySignature(onceParameters, false, false, false);
         for (var index = 0; index < parameterAnnotations.size(); index++) {
             recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER,
                     className.lexeme() + "." + constructorName.lexeme(), descriptor.descriptor(),
@@ -3383,9 +3404,16 @@ public final class Parser {
             allowStoredAnonymousTypeParameters = false;
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
+                final var scopedParameters = new ArrayList<Boolean>();
+                final var onceParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
+                        final var markers = matchBindingMarkers();
+                        scopedParameters.add(markers.scoped());
+                        onceParameters.add(markers.once());
                         parameters.add(collectType());
+                        if (markers.scoped()) validateScopedType(parameters.getLast(), previous(), false);
+                        if (markers.once()) validateAffineType(parameters.getLast(), previous());
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after receiver function parameter types.");
@@ -3393,9 +3421,9 @@ public final class Parser {
                 final var returnType = collectType();
                 final var receiverFunction = TypeDescriptor.receiverFunctionOf("", type, returnType,
                         parameters, List.of(), parseRaisedEffects());
-                return scopedReceiverType
-                        ? receiverFunction.withScopedSignature(List.of(), true, false)
-                        : receiverFunction;
+                return receiverFunction
+                        .withScopedSignature(scopedParameters, scopedReceiverType, false)
+                        .withAffinitySignature(onceParameters, false, false, false);
             } finally {
                 allowStoredAnonymousTypeParameters = previousStored;
             }

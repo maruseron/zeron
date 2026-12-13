@@ -93,7 +93,10 @@ public final class NewtypeRepresentations {
                     function.handledEffects().stream()
                             .map(effect -> resolve(effect, expanding)).toList(),
                     function.isHandler()).withHiddenSlots(
-                            function.hiddenEvidenceCount(), function.hiddenDescriptorCount());
+                            function.hiddenEvidenceCount(), function.hiddenDescriptorCount())
+                    // ZEP-0235: rebuilding the shape must keep the invariant affine parameter mode.
+                    .withAffinitySignature(function.onceParameterFlags(), function.onceReceiver(),
+                            function.onceResult(), function.borrowReceiver());
             default -> type;
         };
     }

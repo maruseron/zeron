@@ -30,6 +30,9 @@ final class AffinityFlow {
     /// inference may resolve a call more than once; re-checking the identical node is not a second
     /// use of the binding.
     private final IdentityHashMap<Expr, Token> consumedArguments = new IdentityHashMap<>();
+    /// Member calls already analyzed. Expected-type resolution can enter the member-call resolver
+    /// twice for one node; re-checking the identical node must not consume the receiver again.
+    private final IdentityHashMap<Expr.MemberCall, Boolean> checkedMemberCalls = new IdentityHashMap<>();
     private final Deque<CaptureFrame> captures = new ArrayDeque<>();
     private IdentityHashMap<Token, String> visibleOuter = new IdentityHashMap<>();
 
@@ -311,6 +314,7 @@ final class AffinityFlow {
     }
 
     void checkMemberCall(final Expr.MemberCall call) {
+        if (checkedMemberCalls.put(call, Boolean.TRUE) != null) return;
         final var receiver = declarationOf(call.receiver);
         if (receiver != null && context.frame.flowState.isConsumed(receiver)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
@@ -322,15 +326,28 @@ final class AffinityFlow {
         // An extension method carries its receiver as the first invocation parameter.
         final var extension = call.resolvedExtensionMethod() != null;
         final var container = ContainerQualifiers.qualified(call.receiver.getType());
+        final var applied = container != null
+                ? container : ContainerQualifiers.applied(call.receiver.getType());
         // A member that returns the element on an affine container is the consuming view: it
-        // transfers the element, and the element stays at-most-once.
-        final var elementResult = container != null
-                && ContainerQualifiers.returnsElement(context, container, call);
+        // transfers the element, and the element stays at-most-once. The affinity may come from the
+        // type argument or from an affine binding of a plain application.
+        final var elementResult = applied != null
+                && ContainerQualifiers.returnsElement(context, applied, call);
+        final var affineReceiverView = elementResult
+                && (container != null && container.isOnce() || isAffine(call.receiver));
+        // A resolved call-site descriptor can be a rebuilt copy; the source method keeps the
+        // declaration's receiver mode.
+        final var sourceDescriptor = call.resolvedSourceMethod() != null
+                ? call.resolvedSourceMethod().typeDescriptor() : null;
         final var consumesReceiver = descriptor != null && (extension
                 ? descriptor.isOnceParameter(0)
                 : descriptor.onceReceiver())
-                || container != null && container.isOnce() && elementResult;
-        final var borrowsReceiver = descriptor != null && descriptor.borrowReceiver();
+                || sourceDescriptor != null && (extension
+                    ? sourceDescriptor.isOnceParameter(0)
+                    : sourceDescriptor.onceReceiver())
+                || affineReceiverView;
+        final var borrowsReceiver = descriptor != null && descriptor.borrowReceiver()
+                || sourceDescriptor != null && sourceDescriptor.borrowReceiver();
         final var sealed = isSealed(call.receiver);
         if (sealed && !consumesReceiver && !borrowsReceiver) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
@@ -344,7 +361,7 @@ final class AffinityFlow {
             }
             if (descriptor.onceResult()) affineResults.put(call, Boolean.TRUE);
         }
-        if (container != null && container.isOnce() && elementResult) {
+        if (affineReceiverView) {
             affineResults.put(call, Boolean.TRUE);
         }
         if (consumesReceiver) consume(call.receiver, call.name, "a 'once' member");

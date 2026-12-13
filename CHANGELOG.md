@@ -12,6 +12,32 @@
   and `==`/`!=` between scoped containers and a `contains` argument have a static same-origin
   precondition. `==`/`!=` on an admitted container lowers to a generated element-wise helper that
   compares stored `T` and `Array<T>` components through the element `Eq<T>` evidence.
+- ZEP-0235 stage 1 affine function parameters. Function-type compatibility compares the `once`
+  parameter mode invariantly in both directions, including through reference wrappers and receiver
+  function types. Receiver function-type parameter lists now parse `scoped` and `once` markers, and
+  newtype shape rebuilding preserves the affinity flags.
+- ZEP-0235 stage 2 affine multi-element fixture. An `admits once` container with a public variadic
+  factory is checked as a multi-element fixture instead of a single slot. Element accessors consume
+  an affine receiver, construction from a mixed plain/affine argument set promotes to an affine
+  result, and a named constructor may declare the construction-only `once T...` form. The inner
+  `AffineList<once T>` source form is the writable spelling of the canonical `once AffineList<T>`.
+- ZEP-0235 stage 3 consuming transformations. `AffineList` admits independent and derived
+  `map`/`flatMap`, `fold`, and `forEach` when each consumes the receiver and passes the element to a
+  `once` callback. A plain callback, a plain receiver, and `contains` on an affine container stay
+  rejected.
+- ZEP-0235 structural-observation rejection. Structural equality, derived `Eq`, and derived
+  `Hashable` on a multi-element affine container now report their own diagnostic, ZR2049. Both
+  observations would read every element without consuming it.
+- ZEP-0235 stage 3 lowering. A consuming `map` or `forEach` call on `AffineList` compiles and runs.
+  The element moves into the callback, and the callback result becomes the mapped element. `map`
+  and `forEach` also walk a real multi-cell chain, so a three-element list maps to three cells and
+  visits each element once.
+- Fixed argument conversion for a named constructor with a variadic parameter. A primitive element
+  passed to a generic factory such as `AffineList.of(20)` is now boxed against the factory's erased
+  parameter, instead of leaving an `int` where the parameter is `Object`.
+- ZEP-0235 stage 4 index and guides. The library index round-trips the `admits once` element and the
+  `once` callback parameter mode. The functions and collections guides describe the parameter mode,
+  the independent/derived result split, and the structural-observation rule.
 
 ## [0.11.0] - 2026, 10 DEC
 

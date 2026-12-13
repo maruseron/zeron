@@ -538,3 +538,24 @@ followed by their explicit parameters.
 
 These generated names and interfaces are implementation details. In Zeron source, a function type
 is described by its inputs and result, not by the name of a generated runtime interface.
+
+## Functions that consume their argument
+
+A `once` marker in a function type means that the function consumes the value. The caller gives up
+the value, and the function must not use it again.
+
+```zeron
+fn visitAll(items: once AffineList<File>, visit: (once File) -> Unit): Unit =
+    items.forEach(visit);
+```
+
+The marker is part of the function type. A plain function value cannot go where a `once` parameter
+is expected, and a `once` function value cannot go where a plain one is expected. A lambda written
+at the call site takes the mode from the expected type, so `(file) -> ...` is enough.
+
+A `once` parameter also changes the return rule. When the function returns the same value it
+consumed, write the result as `once` too:
+
+```zeron
+fn forward(value: once File): once File = value;
+```

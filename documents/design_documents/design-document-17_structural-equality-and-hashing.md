@@ -213,6 +213,31 @@ transitive applied requirements, inherited defaults, witness forwarding, cycles,
 inheritance—are documented
 in [design-document-05_classes-and-contracts.md](design-document-05_classes-and-contracts.md).
 
+## Scoped and affine containers
+
+Equality on an admitted container is derived from a single `Eq<T>` evidence for the element type; no
+separate `Eq<Container<T>>` derivation is introduced. Scoped containers carry an additional static
+precondition:
+
+- `scoped<o> C<T> == scoped<p> C<T>` is rejected for `o != p`, even when `o` and `p` are otherwise
+  compatible.
+- `scoped<o> C<T> == C<T>` is rejected.
+- `contains(value)` accepts only an argument with the receiver's origin.
+
+The precondition is checked statically. There is no runtime origin identity check and no silent
+widening to `false`; a mixed comparison is a type error, not a value. This keeps equality a
+compile-time relation over a statically known origin rather than an origin-dependent boolean.
+
+No hashing guard is added for scoped containers. A scoped container cannot escape its scope, so
+hashing it inside the scope cannot expose an origin-dependent value after the scope ends. The scope
+rule is sufficient. Affine containers are not yet comparable in this model: consuming an element to
+compare it would discharge affinity, and a reusable comparison would observe an at-most-once value
+twice. Affine equality therefore waits for a consuming-comparison rule.
+
+See [design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md) for
+the container model and [design-document-22](design-document-22_scoped-and-affine-resources.md) for
+the underlying origin and affinity rules.
+
 ## Compatibility and migration
 
 Changing `==` for references and unconstrained generic parameters is a source-compatibility change:

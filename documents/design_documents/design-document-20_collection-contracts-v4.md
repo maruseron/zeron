@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Discussion draft (revision 4: language constraints confirmed; effect rows ([ZEP-0086](../zeps/ZEP-0086.md)) considered) |
+| Status | Discussion draft (revision 4: language constraints confirmed; effect rows ([ZEP-0086](../zeps/ZEP-0086.md)) considered). The replayable-`Stream` recommendation is superseded by [ZEP-0197](../zeps/ZEP-0197.md); the "views are not needed" conclusion is superseded by [ZEP-0238](../zeps/ZEP-0238.md). See [design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md). |
 | Author | Marcelo Rodríguez |
 | Created | 2026-11-02 |
 | Scope | `List`, `Map`, `Set`, `Stream`, and the capability contracts between them |
@@ -260,9 +260,11 @@ Sorted sets, which expose ordered operations, would be a separate class over a s
 A `Map` contract would still be needed for sorted maps, since their structure differs. Its core is
 what the hash map exposes: `size`, `isEmpty`, `containsKey`, `get`, `iterator`, `keyIterator`, plus
 `mut` operations (`put`, `remove`, `clear`, `compute`) in a separate capability, for the same
-reason as for lists. Views are not
-needed: the current API iterates through `Iterator` and does not expose live key or value views, and
-that choice should be kept.
+reason as for lists. The earlier conclusion that live views are unnecessary is superseded: once
+collections can contain scoped or affine elements, a read-only view is the way to pass a mutable
+collection to a scoped consumer without exposing writes. See
+[ZEP-0238](../zeps/ZEP-0238.md) and
+[design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md).
 
 ### 5. Construction, literals, and inference
 
@@ -319,6 +321,13 @@ implement is one whose mandatory surface is traversal only, with the rest as cap
 
 ## Streams and lazy sequences
 
+> **Superseded direction.** The replayable-`Stream` recommendation below describes the shipped
+> `Stream` at the time of this revision. It is no longer the direction. [ZEP-0197](../zeps/ZEP-0197.md)
+> redesigns `Stream` as a one-shot lazy pipeline, because the replayable model cannot honestly own a
+> one-shot source and re-runs callbacks on re-traversal. The current design is recorded in
+> [design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md); the
+> rest of this section remains as the historical discussion record.
+
 ### What the sources already do
 
 `Stream` is a final wrapper over an `Iterable`, and `Iterable` is already the contract that lazy
@@ -328,15 +337,18 @@ no `map` or `filter`; transformations exist only on `Stream`, and lists reach it
 `Iterable.stream()`. Strict and lazy transformations therefore do not currently share names.
 
 This corrects the first revision of this document, which assumed that a stream was single-pass and
-therefore could not be an `Iterable`. As written, it is a re-traversable lazy view, and being an
-`Iterable` is appropriate.
+therefore could not be an `Iterable`. Under the later one-shot direction, that first intuition was
+closer to the target than the re-traversable revision: `Stream` will be single-pass and stop being an
+`Iterable`, while the source collection stays replayable.
 
 ### Should `Stream` be a contract
 
-**No.** What varies between lazy sequences is the *source*, and that variation is already expressed
-by `Iterable`. The operators are a fixed set over any source, so a second implementation of the same
-operators would duplicate code without adding behavior. `Stream` as a final class also gives
-`Monad<Stream<_>>` and `Foldable<Stream<_>>` a concrete type constructor to attach to.
+**No, but not for the reason given below.** `Stream` stays a final class; the one-shot redesign keeps
+it concrete. What changes is that it stops conforming to `Iterable` and `Foldable`, and its
+structure-preserving operations come from `Functor`, `Monad`, `Applicative`, and `Filterable` rather
+than from a lazy-sequence contract. The original argument that `Iterable` already expresses the
+variation between sources still applies to the *source*; it no longer justifies `Stream` itself being
+an `Iterable`.
 
 ### Relationship to `List`
 
@@ -396,8 +408,8 @@ operators would duplicate code without adding behavior. `Stream` as a final clas
 | Key semantics | `Map` contract unbounded; each implementation states its bound (`HashMap`, `IdentityHashMap`, sorted maps) |
 | `Set` | Stay a wrapper over any map implementation; no separate set contract |
 | Equality and hash | Follow-up; cross-implementation for `List`, per implementation for `Set` and `Map` |
-| `Stream` | Stay a final class; `Iterable` is the lazy-sequence contract |
-| Terminal operations | Hoist to `Iterable` defaults; keep lazy operators on `Stream` |
+| `Stream` | Superseded: stay a final class, but become a one-shot pipeline and drop `Iterable`/`Foldable` conformance ([ZEP-0197](../zeps/ZEP-0197.md)) |
+| Terminal operations | One-shot terminal extensions consume and close the cursor; structure-preserving operators come from the static witnesses |
 | Capability instances | Declared per concrete class; contract-typed values use ordinary default methods |
 | Effects | Strict operations and terminal operations row-polymorphic; lazy transformations take pure callbacks |
 

@@ -43,6 +43,10 @@ Corrections recorded in this revision:
   `Iterator<T>` and never an `Iterable<T>` (§7.3).
 - Multi-shot resumption is out of scope; it remains `Deferred` in
   [ZEP-0121](../zeps/ZEP-0121.md).
+- The earlier statement that Zeron has no affine types is refined: binding-level `once` and `borrow`
+  exist under [ZEP-0222](../zeps/ZEP-0222.md) and [ZEP-0236](../zeps/ZEP-0236.md). They provide
+  at-most-once use, not object-level linearity, so the one-shot continuation still needs its dynamic
+  backstop (§7.1). See [design-document-22](design-document-22_scoped-and-affine-resources.md).
 
 ## 1. Goal and scope
 
@@ -315,10 +319,17 @@ Collectors have state and a return clause, so they transform the type, whereas h
 2. **Intrinsic function.** In practice equivalent to a keyword with call syntax, unless Zeron has a general implicit-context mechanism.
 3. **Method on a `Cont<R, T>` value.** The most general: the continuation is storable and capturable.
 
-Since Zeron **has no linear or affine types**, one-shot cannot be guaranteed statically. The design
-direction explored here is option 3 with a **dynamic** guarantee, comparable to Kotlin (calling
-`Continuation.resume` twice throws `IllegalStateException`). [ZEP-0119](../zeps/ZEP-0119.md) owns that
-decision and is still a Draft.
+Zeron has no linear or exactly-once types, so one-shot cannot be guaranteed statically. It does have
+binding-level affinity: [ZEP-0222](../zeps/ZEP-0222.md) and [ZEP-0235](../zeps/ZEP-0235.md) add `once`
+as an at-most-once mode on bindings, with a moved-declaration set and consuming/borrowing operations.
+That is enough to reject an obvious second `resume` through the same local, but it is not object
+uniqueness: aliases, fields, and abandonment still need a dynamic check. The design direction explored
+here is therefore option 3 with a **dynamic** guarantee as the backstop, comparable to Kotlin
+(calling `Continuation.resume` twice throws `IllegalStateException`). The static and dynamic layers
+compose the way the one-shot `Stream` redesign uses them: `once` catches local reuse, the runtime
+lifecycle catches aliases and abandonment. See
+[design-document-22](design-document-22_scoped-and-affine-resources.md). [ZEP-0119](../zeps/ZEP-0119.md)
+owns that decision and is still a Draft.
 
 ### 7.2 Proposed syntax
 

@@ -52,6 +52,15 @@ follow-up gap for part 8.
   analysis backend.
 - Runtime validation remains the fallback where a proof is unavailable.
 - Predicate serialization and compiled-library metadata are part of the design, not an afterthought.
+- This workstream does not commit to an SMT backend or a heap-reasoning engine.
+
+## Related exploration
+
+[design-document-24](../../design_documents/design-document-24_theorem-solving-and-smt-support.md)
+explores what a full theorem-proving surface would require: a purity boundary, specification syntax,
+inductive types and termination checking, verification-condition generation, and whether to adopt Z3
+rather than build or buy a heap-reasoning engine. It is a discussion draft, not an accepted plan, and
+does not change the scope or status of any part in this workstream.
 
 ## Current focus
 

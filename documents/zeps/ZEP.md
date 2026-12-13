@@ -219,7 +219,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Implemented | Shipped | 0.11.0 |
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Implemented | Shipped | 0.11.0 |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Draft | Unscheduled | — |
+| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Accepted | Unscheduled | — |
 | [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Implemented | Shipped | 0.11.0 |
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Implemented | Shipped | 0.11.0 |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
@@ -246,16 +246,21 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Implemented | Shipped | 0.11.0 |
 | [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Implemented | Shipped | 0.11.0 |
 | [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Draft | Unscheduled | - |
-| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Draft | Unscheduled | - |
-| [ZEP-0226](./ZEP-0226.md) | Origin and Affinity Relationships | Draft | Unscheduled | - |
-| [ZEP-0227](./ZEP-0227.md) | Standard-Library Container Adoption | Draft | Unscheduled | - |
+| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Accepted | Unscheduled | - |
+| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Accepted | Unscheduled | - |
+| [ZEP-0226](./ZEP-0226.md) | Origin Joins and Empty-Container Origins | Accepted | Unscheduled | - |
+| [ZEP-0227](./ZEP-0227.md) | Standard-Library Admissibility Surface | Accepted | Unscheduled | - |
 | [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Shipped | 0.11.0 |
-| [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Draft | Unscheduled | - |
-| [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Draft | Unscheduled | - |
+| [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Accepted | Unscheduled | - |
+| [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Accepted | Unscheduled | - |
 | [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Draft | Unscheduled | - |
 | [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Draft | Unscheduled | - |
 | [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
+| [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
+| [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Accepted | Unscheduled | - |
+| [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Accepted | Unscheduled | - |
+| [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Accepted | Unscheduled | - |
+| [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Accepted | Unscheduled | - |
 
 ## Release history
 

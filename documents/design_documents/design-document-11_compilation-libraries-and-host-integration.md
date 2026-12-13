@@ -196,6 +196,21 @@ the consumer keeps the nominal type and runtime construction while losing the ty
 A direct cross-library `new` call is rejected in that case rather than accepted without a check.
 The `validated` marker remains for compatibility.
 
+The index also carries the scoped and affine surface described in
+[design-document-22](design-document-22_scoped-and-affine-resources.md) and
+[design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md). It
+records the `scoped` and `once` flag on each parameter and result position, the `scoped`, `once`, and
+`borrow` method modifiers, and whether a scoped result is receiver-tied. Function-type signatures
+record each parameter's mode as one value of an `ordinary`/`borrow`/`once` enumeration, which
+replaces parallel flag lists so the mutually exclusive mode cannot desynchronize. Admitted generic
+declarations record `admits scoped` and `admits once` per type parameter, relative origin markers
+(`receiver`, `parameter`, `block`), the normalized outer form of an admitted container, and, for
+multi-parameter applications, a per-position qualifier list. The declared variance flag gains a new
+meaning when combined with `admits scoped`, so an older reader must reject the combination rather
+than misread it. No absolute origin identity, moved state, or runtime qualifier descriptor is
+serialized. These fields share one `API_INDEX_SCHEMA_VERSION` bump per release cycle and advance
+`STANDARD_LIBRARY_API_VERSION` only when a bundled signature adopts a modifier or marker.
+
 `ZeronLibraryIndexDump` accepts an index file, a class directory, or a Zeron library JAR. It renders
 each documentation export beneath the declaration it documents, including class, contract, sum, and
 product members, so a `///` comment is readable next to its signature rather than as a detached
@@ -372,4 +387,6 @@ themselves. Imports provide compile-time name resolution; they do not load or pa
 
 Future work should preserve that separation among source package identity, compilation units,
 library artifacts, and Java symbols. JPMS modules remain distinct from source packages; intrinsic
-bindings are covered in doc 12.
+bindings are covered in doc 12. The architecture that would let a second code-generation platform
+consume the same source API is explored in
+[design-document-25](design-document-25_multi-platform-codegen-and-compiler-architecture.md).

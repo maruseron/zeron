@@ -18,7 +18,7 @@ lifecycle questions.
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0188](../../zeps/ZEP-0188.md) | Explore a unified effect-aware iteration and stream protocol | — | Draft | — |
 | 2 | [ZEP-0189](../../zeps/ZEP-0189.md) | Explore effectful and asynchronous push producers on the shared protocol | 1 | Draft | — |
-| 3 | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot stream pipelines, terminal-close semantics, and extension operators | — | Draft | — |
+| 3 | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot stream pipelines, terminal-close semantics, and extension operators | — | Accepted | — |
 
 ## Sequencing
 
@@ -26,8 +26,11 @@ Part 1 establishes the protocol boundary and the requirement that pure sources r
 case of ordinary functions. Part 2 depends on that exploration because producer effects, delivery,
 and lifecycle must compose with the shared protocol rather than create a separate API family. Part 3
 narrows the current `Stream` to one-shot, terminal-closing consumption ahead of the unified protocol,
-so it can land independently of parts 1 and 2 while staying compatible with their direction. All
-three parts are Draft; none assigns implementation scope or a release.
+so it can land independently of parts 1 and 2 while staying compatible with their direction. Part 3's
+design was accepted on 2026-12-12: terminal-only consumption is the first slice, `IterableOnce` with
+`for` is a follow-up, `close` stays effect-free while `dispose`/`cancel` report cleanup failure, and
+every pipeline-building or terminal operator is `once` with only inspection marked `borrow`. Parts 1
+and 2 remain Draft; no part assigns implementation scope or a release.
 
 ## Out of scope
 

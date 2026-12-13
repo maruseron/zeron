@@ -2,23 +2,35 @@
 
 ## Contents
 
+- [Names, Packages, and Imports](#names-packages-and-imports)
 - [Types](#types)
 - [Variables](#variables)
 - [Functions](#functions)
-- [Generic functions](#generic-functions-first-slice)
+- [Generic functions](#generic-functions)
 - [Type-class witnesses](design-document-15_type-class-witnesses-and-generic-bounds.md)
 - [Simplest program](#sidetrack-simplest-zeron-program)
 - [Higher order functions and Lambdas](#higher-order-functions-and-lambdas)
 - [Control flow](#control-flow)
+- [Error handling](#error-handling)
 - [Ranges and Iterables](#ranges-and-iterables)
 - [Classes](#classes)
+- [Contracts and witnesses](#contracts-and-witnesses)
+- [Products, data classes, sums, and newtypes](#products-data-classes-sums-and-newtypes)
+- [Models](#models)
+- [Extensions](#extensions)
+- [Pattern matching](#pattern-matching)
+- [Equality, ordering, and operators](#equality-ordering-and-operators)
+- [Annotations](#annotations)
 - [Typed raised effects](#typed-raised-effects)
+- [Scoped and affine values](design-document-22_scoped-and-affine-resources.md)
+- [Container admissibility and one-shot collections](design-document-23_container-admissibility-and-one-shot-collections.md)
+- [Automated theorem proving and SMT support](design-document-24_theorem-solving-and-smt-support.md) (exploration)
+- [Multi-platform code generation and the compiler architecture](design-document-25_multi-platform-codegen-and-compiler-architecture.md) (exploration)
 - [Resource management](#resource-management)
-- [Names, Packages, and Imports](#names-packages-and-imports)
 
 ## Languages to review for alternatives (from should influence most to least)
 
-Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, F#, Zig, Haxe, Julia, CoffeeScript (see until!)
+Java, Haskell (PureScript or Lean preferable), Rust, Scala, Swift, Kotlin, Ruby, Groovy, TypeScript, OCaml, C#, F#, Zig, Haxe, Julia, CoffeeScript (see until!)
 
 ### Current implementation and roadmap
 
@@ -31,14 +43,17 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     same integer radices; decimal leading zeroes remain decimal. Existing signed 32-bit `Int` and
     signed 64-bit `Long` ranges, arithmetic, bitwise and shift operators, plus checked
     `Long.toInt(): Option<Int>` and widening `Int.toLong()` conversions remain unchanged.
-- Class-owned custom numeric literal suffixes are explicitly imported and resolve to typed
-    constructor factories. The bundled arbitrary-precision `Integer` uses an integer suffix that
-    preserves the exact literal value.
-- The `zeron.numeric` hierarchy provides `Numeric`, `Integral`, `Fractional`, and `Floating`
-    evidence for arithmetic and numeric conversions. Unsuffixed literals convert from exact integer
-    or rational carriers when an expected type is available; otherwise their defaults remain `Int`
-    and `Float`. These numeric capabilities do not imply algebraic laws such as associativity or
-    identity.
+- Custom numeric literal suffixes are explicitly imported providers declared as class members. A
+    suffix declaration maps its supported literal categories (`integer` and/or `decimal`) to public
+    named constructor factories, optionally receiving the exact token spelling as a `string`; the
+    sign in a negative literal is a separate unary operator. The bundled arbitrary-precision
+    `Integer` uses an integer suffix that preserves the exact literal value.
+- Arithmetic operators resolve through single-purpose capability contracts: `Additive`,
+    `Subtractive`, `Negatable`, `Multiplicative`, and `Divisible`. The `zeron.numeric` hierarchy
+    builds on them with `Numeric`, `Integral`, `Fractional`, and `Floating` evidence for numeric
+    conversions and operations. Unsuffixed literals convert from exact integer or rational carriers
+    when an expected type is available; otherwise their defaults remain `Int` and `Float`. Numeric
+    capabilities do not imply algebraic laws such as associativity or identity.
 - `zeron.time.Duration` provides signed nanoseconds with checked arithmetic; `Instant` uses a
     monotonic clock for elapsed-time measurement, and `Clock` is the injectable source of those
     instants (`Clock.system()` or `Clock.fixed(instant)`). Wall-clock time remains out of scope.
@@ -54,9 +69,10 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
 - Higher-order function calls and lambda values, including zero- and multi-parameter lambdas.
 - Nominal classes and contracts with private fields, declaration-ordered field initialization,
     canonical construction, methods, static conformance checking, and contract dispatch.
-- Nominal non-generic effect payload classes, declared `performs` sets, `perform` expressions, and
-    typed expression handlers. Calls propagate effects until handled or declared; `Result` remains
-    an ordinary value type. See [typed raised effects](design-document-13_typed-raised-effects.md).
+- Nominal effect payload classes (including generic and response-typed effects), declared
+    `performs` rows and aliases, `perform` expressions, named and anonymous handlers, and typed
+    expression handlers. Calls propagate effects until handled or declared; `Result` remains an
+    ordinary value type. See [typed raised effects](design-document-13_typed-raised-effects.md).
 - Synchronous lexical `using` scopes over `zeron.resource.Disposable`, with reverse-order cleanup,
     primary-failure preservation, and observable suppressed outcomes.
 - Explicitly imported extension methods for Zeron classes, contracts, and nominal sums. Extensions resolve
@@ -89,17 +105,18 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     values, including `Option.Some(null)`.
 - Higher-kinded `Functor<F<_>>`, `Applicative<F<_>>`, `Monad<F<_>>`, and `Foldable<F<_>>` contracts
     in `zeron.control`. `Stream` implements lazy `Monad` and `Foldable` operations; `Option` and
-    `Result` provide `Monad` and `Foldable` witnesses. `List` and intrinsic `Array` expose eager
+    `Result` provide `Monad` and `Foldable` witnesses. `ArrayList` and intrinsic `Array` expose eager
     `foldLeft` terminal operations through `Foldable` without eager mapping or filtering pipelines.
 - `zeron.lang.Result<T, E>` as the nominal sum `Ok(value: T) | Err(error: E)`, constructed with
     `Result.Ok(value)` / `Result.Err(error)` or the `Result.ok` / `Result.err` factories. Its `fold`,
     `map`, `mapError`, and `andThen` operations compose explicit error values. No propagation
     operator or source-level exception handling is introduced.
-- Exhaustive `match` expressions over non-null sealed-contract values. Cases name permitted classes,
-    may bind the whole value with `as`, use declared class-defined extractor patterns with nested or
-    ignored outputs, and combine patterns with OR alternatives. Pattern guards and refutation
-    continue to later arms and do not count toward exhaustiveness; a final unguarded `_` may cover
-    remaining variants. The legacy one-public-property form remains compatible; see
+- Exhaustive `match` expressions over non-null sealed contracts, sum types, and opted-in concrete
+    class roots. Cases name permitted classes or sum cases, may bind the whole value with `as`, use
+    declared class-defined extractor or public-property patterns with nested or ignored outputs, and
+    combine patterns with OR alternatives. Pattern guards and refutation continue to later arms and do
+    not count toward exhaustiveness; a final unguarded `_` may cover remaining variants. The legacy
+    one-public-property form remains compatible; see
     [design-document-16](design-document-16_patterns-and-pattern-matching.md).
 - Compiled Zeron libraries can be packaged as JARs and loaded from either JARs or class directories;
     consumers validate both API-index schema and standard-library API compatibility.
@@ -133,43 +150,80 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     evaluates the outer source and sink once before traversal. `Stream<T>` methods such as `map`,
     `filter`, `flatMap`, `take`, and `drop` remain ordinary library operations and can be composed
     with the resulting stream. Fusion is not a semantic guarantee.
+- Data classes, product types, sum types, and guarded newtypes are implemented. Data classes and
+    products provide nominal groupings with read-only components; sums provide a closed set of cases
+    used by exhaustive matching; newtypes give a carrier a distinct nominal identity and may enforce
+    a validator. Product and sum parameters support declaration-site covariance where safe; newtype
+    parameters remain invariant.
+- Sealed contracts close their direct implementation set with `permits`, enabling exhaustive matches
+    over the permitted classes. Nominal `Self` expands in class bodies and late-binds in contract
+    results. Default contract methods, applied contract composition with `requires`, contract
+    derivation, and non-nominal witnesses are implemented.
+- Declaration and member annotations with typed arguments and target validation are implemented,
+    including `MAPPING` annotations on model clauses.
+- `model` declarations map a nominal type's properties to external names without changing the type;
+    a model is a named singleton value carrying its mapping and constant contract-property values.
+- Rank-2 polymorphic function types and generic lambdas, receiver function types, property and
+    callable references, and generic named-function eta-expansion are implemented. Function types
+    carry raised effects, and handler types are first-class values.
+- Generic projections include checked covariant declarations, `out`/`in` use-site projections,
+    `F<*>`, anonymous existentials, and `reified` parameters and descriptors. Branch-scoped opening
+    patterns such as `value is Box<let T>` refine the true branch.
+- Nullable flow typing, safe navigation, `!!`, `matches`, checked and safe casts, and branch-scoped
+    opening patterns are implemented; refinement remains limited to supported stable paths.
+- User-defined indexing resolves through `Index<K, V>` and `MutableIndex<K, V>`, including indexed
+    assignment through a mutable receiver. Intrinsic arrays keep their dedicated path.
+- `scoped` values and receiver methods, affine `once` bindings and consuming methods, and `borrow`
+    methods are implemented. `admits scoped`, `admits once`, `admits immutable`, `admits nullable`,
+    and `admits mutable` constrain generic arguments.
+- Effect declarations support exact identity, generic payloads, response types with tail-resumptive
+  handlers, named and anonymous handler values, finite effect-row aliases, and polymorphic effect
+  rows. There is no user-declared effect subtyping.
+- Collection abstractions are contracts (`List`, `Map`, `Set`, `Iterable`, `Iterator`, `Stream`) with
+  standard implementations such as `ArrayList`, `HashMap`, `IdentityHashMap`, `SortedMap`,
+  `HashSet`, `SortedSet`, `ArrayDeque`, `ConsList`, `LinkedList`, and `PriorityQueue`.
+- The standard library also provides JSON and typed serialization, HTTP, text and binary I/O,
+  regular expressions, logging, testing support, clocks and durations, and structured concurrency
+  over virtual threads.
 
 #### Prototypes and partial support
 
-- Safe immutable let-bound lambdas with identity or constant-result bodies generalize unresolved
-    parameters into rank-1 schemes; each call or expected function type instantiates them separately.
-    The current implementation infers numeric and comparison operator bounds for eligible direct
-    immutable-`let` lambdas and keeps other operator-constrained lambdas on the contextual
-    monomorphic inference path. [ZEP-0133](../zeps/ZEP-0133.md) shipped that inference in `0.8.0`.
-    Mutable
-    bindings and nested schemes are not generalized.
+- Safe immutable let-bound lambdas with unannotated parameters generalize into bounded rank-1 or
+    rank-2 schemes. Operator inference derives per-operator capability bounds (`Additive`,
+    `Subtractive`, `Negatable`, `Multiplicative`, `Divisible`, `Comparable`, or `Display` for
+    `String + T`), and an invoked parameter infers its function shape from the call. Numeric or
+    aggregate evidence is retained when an operand is a literal. Mutable bindings, nested schemes,
+    and effect-kinded binders are not generalized.
 - Lambdas are reusable first-class values and lower to generated function-shape interfaces. Named
     functions can be used as values when an expected function type is available; generic named
-    functions require explicit or contextual specialization. Lambdas capture immutable bindings by
-    value, but cannot implicitly capture and mutate reassignable local bindings.
+    functions specialize explicitly, contextually, or by eta-expansion into a fully polymorphic
+    expected type. Lambdas capture immutable bindings by value, but cannot implicitly capture and
+    mutate reassignable local bindings.
 - Nullable descriptors and basic `T`/`T?` assignments exist. Flow refinement for direct local and
-    parameter null/type tests in statement branches and `if` expressions is implemented, including
-    short-circuit Boolean conditions. Checked and safe casts are implemented for supported targets.
-    Loop exits join condition-false and `break` paths; loop-written bindings are conservatively
-    invalidated at assignments, and loop-header facts converge across backedges; `for` retains its
-    zero-iteration path. See
+    parameter null/type tests in statement branches, `if` expressions, and short-circuit Boolean
+    conditions is implemented, including safe navigation, `!!`, and `matches`. Checked and safe casts
+    are implemented for supported targets. Loop exits join condition-false and `break` paths;
+    loop-written bindings are conservatively invalidated at assignments, and loop-header facts
+    converge across backedges; `for` retains its zero-iteration path. See
     [design-document-08](design-document-08_flow-typing-type-tests-and-casts.md).
-    Arrays support nullable element types, while broader nullable collection behavior remains limited.
-- Generic functions and methods support multiple contract bounds per type parameter. Generic
-    function references can be specialized explicitly with `name::<Type>` or inferred from an
-    expected function type; these are monomorphic values, not polymorphic lambdas. Checked
-    declaration-site covariance and use-site projections are implemented, while full
-    contravariance and first-class generic function values without specialization remain
-    unsupported. Applied contract bounds are supported on generic functions, methods, classes, and
-    contracts; class and contract evidence is carried through instances for member and
-    default-method dispatch. Higher-kinded evidence and non-nominal witness dispatch are
+    Refinement does not generally apply to properties, array slots, or globals, and broader nullable
+    collection behavior remains limited.
+- Generic functions and methods support multiple contract bounds per type parameter. Checked
+    declaration-site covariance, `out`/`in` use-site projections, `F<*>`, anonymous existentials,
+    branch-scoped opening patterns, and `reified` descriptors are implemented. Rank-2 function types
+    and generic lambdas are supported, so a function value can be applied at several types; mutable
+    polymorphic bindings, generic SAM implementations, rank-3 values, explicit `forall`, and partial
+    specialization remain unsupported. Applied contract bounds are supported on generic functions,
+    methods, classes, and contracts; class and contract evidence is carried through instances for
+    member and default-method dispatch. Higher-kinded evidence and non-nominal witness dispatch are
     implemented. Generic witness overlap analysis remains incomplete. See
-    [design-document-15](design-document-15_type-class-witnesses-and-generic-bounds.md).
-      Generic callback adaptation works across top-level functions, specialized function references,
-      and nominal members; broader shape coverage and adapter reuse remain.
-- Class-defined extractor patterns, nested patterns, OR-patterns, literal patterns, and product
-    destructuring are implemented. Direct matching on a concrete class root without a literal test
-    remains pending; see
+    [design-document-15](design-document-15_type-class-witnesses-and-generic-bounds.md) and
+    [design-document-19](design-document-19_generic-type-system.md).
+    Generic callback adaptation works across top-level functions, specialized function references,
+    and nominal members; broader shape coverage and adapter reuse remain.
+- Class-defined extractor patterns, nested patterns, OR-patterns, literal patterns, product and
+    data-class destructuring, public-property patterns, and direct concrete-class roots are
+    implemented. Nullable scrutinees are not yet supported; see
     [design-document-16](design-document-16_patterns-and-pattern-matching.md).
 
 #### Implemented features with limits and remaining proposals
@@ -196,7 +250,11 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     lowering and discriminated unions beyond native sums and sealed contracts remain deferred; see
     [design-document-14](design-document-14_sum-product-types-and-newtypes.md).
 - **Implemented — collection contracts, mutable and persistent collection implementations, and
-    for-expressions.** Additional immutable collection types remain planned.
+    for-expressions.** `List`, `Map`, and `Set` are contracts with capability contracts for
+    sequencing, random access, mutation, reversal, sorting, and building. `ArrayList`, `LinkedList`,
+    `ArrayDeque`, `ConsList`, `HashMap`, `IdentityHashMap`, `SortedMap`, `HashSet`, and `SortedSet`
+    are standard implementations; `PriorityQueue` provides ordered retrieval. Additional immutable
+    collection types remain planned.
 - **Implemented — safe navigation (`?.`), null coalescing (`??`), null-fallback assignment (`??=`),
     and explicit reference identity (`===`).** Value equality uses `Eq<T>` evidence, and custom
     relational comparisons use `Comparable<T>` and `Ordering`. See the
@@ -209,38 +267,47 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     parameter and apply only to fixed parameters; positional arguments fill fixed parameters first,
     then become variadic elements. Compiled-library metadata preserves the variadic marker.
     Spreading an array or `Iterable` into the final variadic parameter with `...` is implemented for
-    direct function, method, and named-constructor calls; see [guide 06](../guide/06-functions.md).
+    direct function, method, and named-constructor calls; see [guide 06](../../guide/06-functions.md).
     Canonical `new` constructors derive their parameters from fields and do not take variadics, and
     curated external-class methods remain deferred. Named constructors are static factories and
     accept the same variadic parameters and spread calls as functions. The bundled
-    `zeron.collections.List<T>.of(elements: T...)` factory provides a standard example.
+    `zeron.collections.ArrayList<T>.of(elements: T...)` factory provides a standard example.
 - **Implemented — trailing-lambda syntax:** one block lambda may follow a call, as in `repeat(3) {
     index -> println(index) }`, with parentheses optional when the lambda is the only argument
-    (`run { initialize() }`). Parameters use unparenthesized comma-separated names; a body without
-    `->` denotes a zero-parameter lambda, and an arrowless block may use the implicit `it` parameter
-    when the expected function type has one parameter. Ordinary parenthesized lambdas remain
-    available. Multiple trailing lambdas per call remain out of scope.
+    (`run { initialize() }`). Parameters use unparenthesized comma-separated names. An arrowless
+    trailing block is interpreted by the expected function type, using the implicit `it` parameter
+    for a unary callback and the zero-parameter form for a `() -> T` callback. Ordinary
+    parenthesized lambdas remain available. Multiple trailing lambdas per call remain out of scope.
 - **Implemented — anonymous objects** can explicitly implement named contracts for one-off adapters
     and test doubles. Anonymous record values remain excluded because they would introduce
     structural typing.
 - **Planned — pattern assignment and derived creation.**
-- **Implemented with limits — typed raised effects:** callable `performs` clauses and function-type
-    annotations, `perform` expressions, and `handle (...) with { case Effect [as value] -> ...; }`.
-    Property patterns, catch-all cases, effect generics, effects in top-level initializers, and
-    automatic Java-exception conversion remain unsupported. Entry-point `main` may declare effects
-    like any other callable. See
+- **Implemented with limits — typed raised effects:** callable `performs` clauses and effect rows,
+    function and handler types, `perform` expressions, generic effects with exact applied identity,
+    response-typed effects with tail-resumptive `k.resume(value)` handlers, named and anonymous
+    handler values, finite `effect alias` rows, `Effect` as the explicit catch-all, and
+    `handle (...) with { case Effect [as value] -> ...; }`. Property patterns, catch-all cases beyond
+    `Effect`, effects in top-level initializers, binder-dependent rows, and automatic Java-exception
+    conversion remain unsupported. Entry-point `main` may declare effects like any other callable;
+    the `Main<A>` interpreter may narrow its effect row. See
     [design-document-13](design-document-13_typed-raised-effects.md) for semantics and next steps.
 - **Implemented — `do` notation** for sequencing short-circuiting `Option`/`Result` values and other
-    monadic contexts. A block may mix ordinary statements with `<-` binds; a bind short-circuits on
-    the context's failure case, and all binds in the initial design use the same context and error
-    type. The final expression must explicitly construct the context value; plain results are not
-    implicitly lifted. This sequences value-level failures and does not handle declared `performs`
-    effects. See [guide 19](../guide/19-option-and-result.md) and [ZEP-0111](../zeps/ZEP-0111.md).
-- **Implemented — generic admissibility markers:** parameters admit non-null, read-only arguments by
-    default; `nullable` and `mut` opt in independently, while `effect` is exclusive and enables
-    exact generic effect propagation with runtime checks at generic perform sites. These markers do
-    not enable handler cases on unresolved type parameters. Numeric operators use explicit
-    `Numeric<T>` and `Fractional<T>` contract bounds as described in
+    monadic contexts. A block mixes ordinary `let` clauses, `let name <- expression` binds, `yield
+    expression` for the success value, and guard-only `if (condition);` clauses; a final expression
+    may instead already produce the monadic value. A bind short-circuits on the constructor's failure
+    case, and every bind in a block must use the same constructor and, for `Result`, the same error
+    type. Write `do<Option<_>>` or `do<Result<_, E>>` to state the constructor explicitly; a block
+    with no binds must declare one. Guards lower to `Filterable`, run only after the preceding steps
+    succeed, and require a preceding bind. This sequences value-level failures and does not handle
+    declared `performs` effects. See [guide 19](../../guide/19-option-and-result.md) and
+    [ZEP-0111](../zeps/ZEP-0111.md).
+- **Implemented — generic admissibility markers:** parameters admit non-null, read-only,
+    non-affine arguments by default; `nullable`, `mutable`, `immutable`, `scoped`, `once`, and
+    `effect` opt in independently, with `effect` exclusive and enabling exact generic effect
+    propagation with runtime checks at generic perform sites. `scoped` and `once` admit qualified
+    arguments only in containers that opt in, and `immutable` requires derived deep immutability.
+    These markers do not enable handler cases on unresolved type parameters. Numeric operators use
+    explicit capability and `Numeric<T>`/`Fractional<T>` contract bounds as described in
     [ZEP-0071](../zeps/ZEP-0071.md); a closed-set `numeric` marker is not part of the design.
     `Stable<T>` for hash-key admissibility was rejected in
     [ZEP-0014](../zeps/ZEP-0014.md); reconsider it only if a sound, useful guarantee can be enforced.
@@ -254,19 +321,20 @@ Java, Haskell, Scala, Swift, Kotlin, Ruby, Rust, Groovy, TypeScript, OCaml, C#, 
     using `_` or a unary function; stages evaluate left to right and share one left-associative
     precedence level between `??` and `or`. A stage may also name an extension or instance member
     without its receiver (`String::trim`, `Option.map(f)`). See
-    [guide 05](../guide/05-expressions-and-control-flow.md).
+    [guide 05](../../guide/05-expressions-and-control-flow.md).
 
 ---
 
 ### Names, Packages, and Imports
 
-Package headers, qualified nominal identities, selective imports, aliases, and public/package
-visibility are implemented. Named namespaces are reopenable compile-time groups of functions and
-immutable values within a package; qualified member access and individual member imports are
-supported. Namespace values use ordinary top-level initialization rules and have no special
-constant syntax or folding guarantee. Packages define declaration identity, while namespaces group
-declarations without runtime identity. Namespace sealing is deferred. Imports are compile-time name
-bindings, not runtime loading. Project discovery, library artifacts, and Java interop are covered in
+Package headers, qualified nominal identities, selective and wildcard imports, aliases, and
+public/package visibility are implemented. Imports may also select `witness` declarations and
+`suffix` providers by name. Named namespaces are reopenable compile-time groups of functions,
+immutable values, and named handlers within a package; qualified member access and individual member
+imports are supported. Namespace values use ordinary top-level initialization rules and have no
+special constant syntax or folding guarantee. Packages define declaration identity, while namespaces
+group declarations without runtime identity. Namespace sealing is deferred. Imports are compile-time
+name bindings, not runtime loading. Project discovery, library artifacts, and Java interop are covered in
 [design-document-11](design-document-11_compilation-libraries-and-host-integration.md); intrinsic
 bindings are covered in [design-document-12](design-document-12_intrinsics-and-external-bindings.md).
 Source-level name resolution is specified in
@@ -283,7 +351,7 @@ be written as ordinary declared types.
 
 | Type | Meaning | Current status |
 | --- | --- | --- |
-| `Never` | Bottom type: an expression that does not produce a value or return normally. | Supported; `perform` expressions have type `Never` and participate in branch joining, handling, and reachability analysis. |
+| `Never` | Bottom type: an expression that does not produce a value or return normally. | Supported; abortive `perform` expressions have type `Never` and participate in branch joining, handling, and reachability analysis. A response-typed `perform` has its effect's response type instead. |
 | `Any` | Top type for all non-null values. | Implicit widening is implemented; it lowers to JVM `Object`. `Any?` also accepts nullable values and `null`. `is`-based narrowing and checked/safe casts are implemented for supported targets. |
 | `Unit` | The single unit value, used when a computation has no useful result. | Supported as a type; the `()` literal is distinct from `Never`. A source result that is exactly non-nullable `Unit` lowers to JVM `void`, and materialized positions use a shared non-null `zeron.lang.Unit` singleton ([ZEP-0198](../zeps/ZEP-0198.md)). |
 | `Int` | Integer values. | Supported. |
@@ -291,7 +359,7 @@ be written as ordinary declared types.
 | `Char` | One Unicode scalar value, represented as an integer at runtime. | Supported; single-quoted literals and explicit scalar-aware String operations are available. |
 | `Float` | Floating-point values. | Supported. |
 | `Boolean` | Truth values. | Supported. |
-| `String` | Immutable text values backed by `java.lang.String`. | Supported; existing length, search, and substring operations use UTF-16 code-unit indices. Explicit `codePoint*` operations use Unicode scalar indices and replace lone surrogates with U+FFFD; strict variants return `Result<_, UnicodeError>`. |
+| `String` | Immutable text values backed by `java.lang.String`. | Supported; existing length, search, and substring operations use UTF-16 code-unit indices. Explicit `codePoint*` operations use Unicode scalar indices and replace lone surrogates with U+FFFD; strict variants return `Result<_, UnicodeError>`. `String` provides `Eq`, `Hashable`, and `Comparable`; ordering is by UTF-16 code unit and is not locale-sensitive. |
 
 #### Internal and nominal types
 
@@ -299,8 +367,11 @@ be written as ordinary declared types.
 - `Null` is the internal type of the `null` literal, not a type users can declare. It is assignable
   to a nullable type, but a binding initialized only with `null` needs an explicit nullable
   annotation, such as `let value: Int? = null;`.
-- Class and contract declarations resolve to package-qualified nominal types across the current
-  compilation set. Module-qualified identity remains future work.
+- Class, contract, data-class, product, sum, and newtype declarations resolve to package-qualified
+  nominal types across the current compilation set. Module-qualified identity remains future work.
+- `Self` names the enclosing applied class type inside a class and is late-bound in a contract
+  result. `Effect` is the top effect value and the explicit handler catch-all; it is distinct from
+  `Any`.
 
 #### Function types
 
@@ -311,12 +382,16 @@ Function types are structural signatures consisting of an ordered parameter list
 () -> Unit
 ```
 
-The function's source name is not part of its structural shape. Lambdas can be stored in bindings
-and passed to or returned from functions; parameter inference is currently contextual and remains a
-prototype. Lambdas may capture immutable bindings by value, including references to shared heap
-objects, but may not implicitly capture reassignable local bindings. The compiler lowers function
-shapes to generated JVM interfaces, but those generated names are not the language-level type
-identity.
+The function's source name is not part of its structural shape. Function types may also carry
+raised effects (`(Int) -> String performs NotFound`), a receiver (`Builder.() -> Unit`), or a leading
+binder list that makes them rank-2 (`<T> (T) -> T`). Lambdas can be stored in bindings and passed to
+or returned from functions; parameter types come from an expected function type or from the lambda
+body, and generic lambdas infer their binders from annotated parameters. Lambdas may capture
+immutable bindings by value, including references to shared heap objects, but may not implicitly
+capture reassignable local bindings. The compiler lowers function shapes to generated JVM
+interfaces, but those generated names are not the language-level type identity. See
+[design-document-03](design-document-03_lambda-lowering.md) and
+[guide 14](../../guide/14-lambdas-and-function-values.md).
 
 #### Nullable types
 
@@ -325,9 +400,12 @@ applying `?` to an already-nullable type or to the internal `Null` type is not a
 
 The current assignment rules allow `T` to widen to `T?`, and allow `null` to initialize `T?`. A
 nullable local or parameter can be used as non-null after a proven null check; an `Any` value can be
-refined by a supported `is` test in statement branches and `if` expressions. Refinement does not
-apply to properties, array slots, or globals, and facts after an `if` expression reflect the join of
-both branches. Nullable operands still require proof before ordinary use; see
+refined by a supported `is` test in statement branches and `if` expressions. `value!!` asserts
+non-nullness and produces the non-null type, failing at runtime when the value is null. A `matches`
+test checks a value against a pattern, and an opening pattern such as `value is Box<let T>` introduces
+branch-scoped binders. Refinement does not apply to properties, array slots, or globals, and facts
+after an `if` expression reflect the join of both branches. Nullable operands still require proof
+before ordinary use; see
 the [flow-typing, type-test, and cast design](design-document-08_flow-typing-type-tests-and-casts.md).
 Nullable primitive types have boxed JVM representations, while their source-level identity remains
 distinct from the non-nullable type.
@@ -345,21 +423,28 @@ are not supported.
 
 #### Type modifiers and compound or structural types
 
-The following is a mix of current syntax, partial representations, and future design sketches; it is
-not a statement that every form is fully implemented.
+The following summarizes the current type syntax. Some forms have limits noted in the linked design
+documents rather than being unrestricted features.
 
 ```text
 Nullable type:       Type?
 Function type:       (Type, ...) -> Type
+Receiver function:   Type.(Type, ...) -> Type
+Rank-2 function:     <T> (T) -> T
+Effectful function:  (Type) -> Type performs Effect
 Generic type:        Type<Argument, ...>
 Array type:          Array<Type>
 Mutable reference:   &Type
+Indexed access:      receiver[key], receiver[key] = value
 Discriminated union: type Type = A | B
+Product type:        type Type = (a: A, b: B)
+Newtype:             newtype Type = Carrier [where predicate]
 ```
 
-Nullable and function types have working language-level representations. Generic functions and
-invariant generic classes/contracts support type parameters, substitution, and erased JVM lowering.
-Generic top-level function callbacks have bridge adaptation. Callback values crossing generic nominal
+Nullable, function, receiver-function, rank-2, effectful, generic, array, reference, product, sum,
+and newtype types have working language-level representations. Generic functions and invariant
+generic classes/contracts support type parameters, substitution, and erased JVM lowering. Generic
+top-level function callbacks have bridge adaptation. Callback values crossing generic nominal
 member boundaries are also adapted through generated helpers and erased contract bridges; broader
 shape coverage remains follow-up work. `Array<T>` is an implemented built-in invariant type
 constructor with its own descriptor, not a user-defined generic class; literals, indexing, and
@@ -367,9 +452,12 @@ constructor with its own descriptor, not a user-defined generic class; literals,
 `zeron.internal.generateArray` initializes every slot through an index callback. The `Type[]`
 spelling remains a syntax proposal; native sums, products, and newtypes are implemented with the
 limits described in [design-document-14](design-document-14_sum-product-types-and-newtypes.md).
+Use-site projection, star views, anonymous existentials, and `reified` descriptors are implemented
+with the limits in [design-document-19](design-document-19_generic-type-system.md).
 Mutable-reference capability (`&Type`) is preserved in resolved
 types and enforced for array-slot writes, function-view projection, class member mutation, and
-mutable-to-read-only projections.
+mutable-to-read-only projections. User-defined indexing resolves through `Index<K, V>` and
+`MutableIndex<K, V>`; intrinsic arrays keep their dedicated path.
 
 ---
 
@@ -437,25 +525,29 @@ In Zeron, functions invocations follow the C syntax convention:
 multiply(a, b);
 ```
 
-#### Function type inference
+#### Function return type inference
 
-Zeron can infer the return types for functions, given the returned
-expression can be inferred as well:
+An expression body without a return annotation infers the result type from that expression:
 
 ```zeron
-// can be inferred to (String) -> String
-fn greeting(name: String) {
-    return "Hello, " + name;
-}
+// inferred as (String) -> String
+fn greeting(name: String) = "Hello, " + name;
 ```
+
+A block body without a return annotation has type `Unit`; write the return type when a block body
+returns a value on its completing paths.
 
 #### Function declaration grammar
 
 ```text
-FunctionDeclaration ::= "fn" Identifier "(" [ParameterList] ")" [ReturnAnnotation] FunctionBody
+FunctionDeclaration ::= [Visibility] "fn" Identifier [TypeParameters] "(" [ParameterList] ")"
+                        [ReturnAnnotation] [PerformsClause] FunctionBody
 ParameterList       ::= Parameter ("," Parameter)*
-Parameter           ::= Identifier ":" Type
+Parameter           ::= Identifier ":" Type [Variadic] [Default]
+Variadic            ::= "..."
+Default             ::= "=" Expression
 ReturnAnnotation    ::= ":" Type
+PerformsClause      ::= "performs" Type ("," Type)*
 FunctionBody        ::= "=" Expression ";" | Block
 Block               ::= "{" Statement* "}"
 ```
@@ -464,9 +556,13 @@ Every parameter has an explicit type annotation. The return annotation is option
 body without one infers its return type, while a block body without one has type `Unit`. When a
 return annotation is present, the resolver checks an expression body against that type. The `=`
 form is the single-expression body syntax; `->` is used in function types and lambdas, not as an
-alternative named-function body delimiter.
+alternative named-function body delimiter. Only one trailing parameter may be variadic, and trailing
+parameters may declare defaults. An `external fn` declaration provides a typed signature without a
+body. Class methods use a related form without `fn`; they may be visibility-marked and may be
+`mut`, `scoped`, or `once`. Top-level and static functions can carry annotations, and contracts can
+declare default methods.
 
-#### Generic functions (first slice)
+#### Generic functions
 
 See the [generic type system status and roadmap](design-document-19_generic-type-system.md) for
 current generic features, limitations, acceptance criteria, and roadmap.
@@ -489,21 +585,27 @@ remaining type variables. Generic functions require annotated returns so their s
 before body resolution.
 
 Unbounded type parameters are opaque in function bodies. A contract-bounded parameter can call that
-contract's non-mutating methods; arithmetic operators on user-defined types require explicit
-`Numeric<T>` evidence, while `/` requires `Fractional<T>`. Built-in primitive arithmetic retains
-intrinsic dispatch, and numeric evidence does not imply algebraic laws. Other type-specific
-operations still need their own contracts or constraints. Contextually typed lambdas remain
-monomorphic; safe immutable let-bound lambdas have a limited rank-1 generalization slice. Generic
-named functions can be referenced as monomorphic
-function values by explicit specialization or expected function type. At runtime, type parameters
-erase to `Object`; direct callback parameters/results and specialized function references crossing
-between erased and concrete function shapes use generated bridge helpers. Nested callbacks, nullable
-callback values, and mutable function views are adapted recursively; broader primitive/reference
-combinations and bridge-reuse coverage remain. Generic classes and contracts are invariant by
-default, with checked declaration-site covariance and use-site projections implemented. Callback
-adaptation across erased member boundaries is implemented. Contract bounds are supported on generic
-functions, methods, classes, and contracts. Class and contract evidence is carried through instances
-for member and default-method dispatch; broader inference remains deferred. See the
+contract's non-mutating methods; arithmetic operators on user-defined types require the matching
+capability evidence (`Additive<T>`, `Subtractive<T>`, `Negatable<T>`, `Multiplicative<T>`,
+`Divisible<T>`, or an aggregate such as `Numeric<T>` or `Fractional<T>`). Built-in primitive
+arithmetic retains intrinsic dispatch, and numeric evidence does not imply algebraic laws. Other
+type-specific operations still need their own contracts or constraints.
+
+Type parameters are invariant by default, covariant with checked `out`, and may constrain their
+admissible arguments through markers such as `nullable`, `mutable`, `immutable`, `scoped`, `once`,
+and `effect`. Use-site `out` and `in` projections, `F<*>`, anonymous existentials, and `reified`
+parameters are implemented.
+Generic named functions can be used as function values by explicit specialization, a fully
+constraining expected function type, or eta-expansion into a rank-2 type. Generic lambdas and rank-2
+function values are implemented; mutable polymorphic bindings, rank-3 values, explicit `forall`, and
+partial specialization remain unsupported.
+
+At runtime, type parameters erase to `Object`; direct callback parameters/results and specialized
+function references crossing between erased and concrete function shapes use generated bridge
+helpers. Nested callbacks, nullable callback values, and mutable function views are adapted
+recursively; broader primitive/reference combinations and bridge-reuse coverage remain. Contract
+bounds are supported on generic functions, methods, classes, and contracts. Class and contract
+evidence is carried through instances for member and default-method dispatch. See the
 [generic type system roadmap](design-document-19_generic-type-system.md).
 
 ---
@@ -543,20 +645,32 @@ let stringIdentity: (String) -> String = identity;
 #### Lambda syntax
 
 ```text
-LambdaExpression             ::= SingleParameterLambda | ParenthesizedLambda
+LambdaExpression             ::= SingleParameterLambda | ParenthesizedLambda | GenericLambda
 SingleParameterLambda        ::= Identifier "->" LambdaBody
 ParenthesizedLambda          ::= "(" [LambdaParameterList] ")" "->" LambdaBody
-LambdaParameterList          ::= Identifier ("," Identifier)*
+GenericLambda                ::= "<" TypeParameter ("," TypeParameter)* ">"
+                                 "(" [LambdaParameterList] ")" "->" LambdaBody
+LambdaParameterList          ::= LambdaParameter ("," LambdaParameter)*
+LambdaParameter              ::= Identifier [":" Type]
 LambdaBody                   ::= Expression | Block
 Block                        ::= "{" Statement* "}"
 ```
 
-Lambda parameters are identifiers without annotations; their types are inferred from the body or
-an expected function type. The bare form is available only for a single parameter. Parentheses are
-required for zero or multiple parameters. An expression body consists of one expression; a block
-body contains statements and uses `return` when it returns a value. Lambdas can be stored and
-returned as values and capture immutable bindings by value; capturing a reassignable local binding
-is rejected. Shared mutation can be performed through a captured mutable reference to a heap object.
+Lambda parameter types are inferred from the body or an expected function type, and annotations may
+constrain them. The bare form is available only for a single parameter; parentheses are required for
+zero or multiple parameters and for generic lambdas. An expression body consists of one expression;
+a block body contains statements and uses `return` when it returns a value. Lambdas can be stored
+and returned as values and capture immutable bindings by value; capturing a reassignable local
+binding is rejected. Shared mutation can be performed through a captured mutable reference to a heap
+object.
+
+A trailing lambda may follow a call: `repeat(3) { index -> println(index) }`. Parentheses are
+optional when the lambda is the only argument. An arrowless trailing block is interpreted by the
+expected function type: it is zero-parameter for a `() -> T` callback and may use the implicit `it`
+for a unary callback, while callbacks with multiple parameters must name them. Receiver functions
+such as `Builder.() -> Unit` add a typed receiver context, and property references
+(`Type::property`) and callable references (`(Type::method)(...)`) are ordinary values. See
+[guide 14](../../guide/14-lambdas-and-function-values.md).
 
 ### Control Flow
 
@@ -585,13 +699,27 @@ let x =      if (n <  0) then "negative"
         else if (n >  0) then "positive";
 ```
 
+A brace block in expression position is a value block. It ends with exactly one `yield` clause, and
+the yielded expression becomes the block's value; the same braces in statement position remain an
+ordinary statement block of type `Unit`.
+
+```zeron
+let total = {
+    let subtotal = first + second;
+    yield subtotal * 2;
+};
+```
+
 `while` is a pre-test loop: it checks the condition before each iteration, so the body may run zero
 times. The condition must have type `Boolean`.
 
 ```zeron
 let mut next = iterator.next();
-while (next.isSome()) {
-    next.fold(value -> consume(value), () -> ());
+while (next matches Step.Yield(_)) {
+    match (next) {
+        case Step.Yield(value) -> consume(value);
+        case Step.Done() -> ();
+    }
     next = iterator.next();
 }
 ```
@@ -602,7 +730,7 @@ stops once that condition becomes true; like `while`, it may run zero times.
 ```zeron
 import zeron.io.println;
 
-let i = 0;
+let mut i = 0;
 until (i == 5) {
     println(i);
     i += 1;
@@ -626,10 +754,11 @@ loop {
 ### Error handling
 
 `zeron.lang.Result<T, E>` represents recoverable failures as ordinary values. Its sum cases `Ok` and
-`Err` can be consumed with exhaustive matching or `fold`, and composed explicitly with `map`,
-`mapError`, and `andThen`. It is a `Monad` over its success type and a `Foldable` that combines an
-`Ok` payload while leaving the accumulator unchanged for `Err`. Propagation syntax remains deferred
-while its interaction with nullability and other sequencing notation is explored. `using` provides
+`Err` can be constructed directly or through `Result.ok`/`Result.err`, consumed with exhaustive
+matching or `fold`, and composed explicitly with `map`, `mapError`, and `andThen`. It is a `Monad`
+over its success type and a `Foldable` that combines an `Ok` payload while leaving the accumulator
+unchanged for `Err`. `do` notation sequences short-circuiting `Option` and `Result` values and other
+monadic contexts using `<-` binds; there is no `?`-style propagation operator. `using` provides
 synchronous lexical resource cleanup; it does not catch arbitrary Java exceptions or make `Result`
 interoperate with raised effects.
 
@@ -644,10 +773,10 @@ meaning, not general errors. Values such as `Response.error(...)` remain ordinar
 `for` supports `Array<T>` values, `zeron.ranges.IntRange` values, and values conforming to the bundled
 `Iterable<T>` contract. The loop evaluates its iterable expression once, binds an immutable element
 name, and supports `break` and `continue`. Arrays use dedicated index-based lowering. Integer range
-literals construct ordinary `IntRange` values whose `next()` returns `Option<Int>` through contract
-dispatch. `None` signals exhaustion; `Some` carries an element. Ranges are inclusive, choose an
-ascending or descending unit step from their
-endpoints, and do not increment after yielding the final endpoint, avoiding integer overflow.
+literals construct ordinary `IntRange` values whose `next()` returns `zeron.collections.Step<Int>`
+through contract dispatch. `Step.Done()` signals exhaustion; `Step.Yield(value)` carries an element.
+Ranges are inclusive, choose an ascending or descending unit step from their endpoints, and do not
+increment after yielding the final endpoint, avoiding integer overflow.
 
 #### Range syntax
 
@@ -674,8 +803,12 @@ type. Range values can be stored and iterated later like any other iterable.
 #### Making an iterable
 
 `Iterator<T>` and `Iterable<T>` are ordinary generic contracts in package `zeron.collections`.
-Collection abstractions also include a lazy `Stream<T>`, a `Sink<T>` contract, and an array-backed
-mutable `List<T>`. The
+`Iterator<T>` exposes `mut next(): Step<T>`, and `Iterable<T>` supplies `forEach` and `stream()`
+defaults. The collection layer is organized as contracts plus standard implementations: `List<T>`
+requires `Iterable` and `Sized`; `Map<K, V>` requires iteration over `Pair<K, V>` and exposes
+`containsKey`, `get`, and `keyIterator`; `Set<T>` requires iteration and exposes `contains`.
+Further capability contracts cover random access, sequencing, mutation, reversal, sorting,
+building, and indexing. The
 `for` protocol recognizes only the fully-qualified `zeron.collections.Iterable<T>` contract; a
 same-named contract in another package
 does not make a type iterable. A custom iterable imports and implements these public contracts
@@ -693,25 +826,40 @@ array-backed iterator; direct array `for` loops keep their specialized index-bas
 For-expressions over arrays likewise retain direct array iteration in the collected form, while an
 uncollected expression builds a lazy stream.
 
-`List<T>.empty()` creates a growable list, and `List<T>.fromArray(values)` copies an array. Its
-read operations (`size`, `isEmpty`, `at`, and iteration) work through `List<T>`; structural
-mutations (`add`, `insert`, `replaceAt`, `removeAt`, and `clear`) require `&List<T>`. Assigning a
-mutable list reference to a `List<T>` variable gives a read-only view of the same list.
-The backing array stores elements directly; unused capacity is tracked by the list size, so nullable
-elements remain valid without allocating a wrapper object per element.
+The standard library's `generator<T> { ... }` builds a repeatable `GeneratorSource<T>` from a body
+that emits values with `perform Yield<T>(value)`. The compiler lowers the body to a one-shot
+`Generator<T>` cursor that suspends after each yield and resumes on the next pull. The body may leave
+only `Yield<T>` and cleanup failures; other effects must be handled inside it. See
+[guide 46](../../guide/46-generators-and-iteration.md).
 
-`Map<K, V>` and `Set<T>` are mutable hash-based collections in `zeron.collections`. Their key types
-must satisfy `Hashable<K>`/`Hashable<T>`; `Hashable<T>` entails `Eq<T>`. The map API provides
-`empty`, `of`, `size`, `isEmpty`, `containsKey`, `lookup`, `put`, `remove`, `clear`, and iteration
-over `Pair<K, V>` values. `lookup` and `remove` return `Option<V>`; `put` returns the previous value
-as an `Option<V>`, so a stored nullable value is distinct from an absent key. The set API provides
-`empty`, `of`, `size`, `isEmpty`, `contains`, `add`, `remove`, `clear`, and iteration over its
-elements; `add` and `remove` report whether the collection changed.
+`ArrayList<T>` is the standard growable list and also implements `Index<Int, T>` and
+`MutableIndex<Int, T>`. `ArrayList<T>.empty()` creates an empty list,
+`ArrayList<T>.of(elements...)` creates one from its arguments, and `fromArray(values)` copies an
+array. Read operations (`size`, `isEmpty`, `at`, and iteration) are available through the list,
+sized, random-access, and iterator contracts; structural mutations (`add`, `insert`, `replaceAt`,
+`removeAt`, and `clear`) require a mutable receiver. Assigning a mutable list reference to a
+`List<T>` variable gives a read-only view of the same list. `LinkedList`, `ArrayDeque`, and
+`ConsList` provide other list and deque implementations, including persistent construction with
+`ConsList`.
 
-Both collections support nullable keys/elements through nullable `Hashable` evidence. Iteration order
-is unspecified. Lookup and updates are expected constant time on average, with linear worst-case
-behavior under heavy collisions. Keys must retain equality- and hash-relevant state while stored;
-mutating such state can make a key unreachable.
+`HashMap<K, V>`, `IdentityHashMap<K, V>`, and `SortedMap<K, V>` implement `Map`. `HashMap` requires
+`Hashable` keys, `IdentityHashMap` compares keys by reference identity, and `SortedMap` requires
+`Comparable` keys; `Hashable<T>` entails `Eq<T>`. The hash-based maps provide `empty` and `of`
+constructors, while every map provides `empty`; all maps expose `size`, `isEmpty`, `containsKey`,
+`get`, iteration over `Pair<K, V>`, and mutation through `put`, `remove`, and `clear` on a mutable
+receiver. The hash-based maps also provide `putIfAbsent`. `get` and `remove` return `Option<V>`, and
+`put` returns the previous value as an `Option<V>`, so a stored nullable value is distinct from an
+absent key. `HashSet<T>` and
+`SortedSet<T>` implement `Set`; `HashSet` requires `Hashable` elements and `SortedSet` requires
+`Comparable` elements. They provide `contains`, `add`, `remove`, and `clear`, with `add` and `remove`
+reporting whether the collection changed. `PriorityQueue<T>` orders `Comparable` elements and
+supports `add`, `poll`, `peek`, and `remove`.
+
+`HashMap` supports nullable keys and elements through nullable `Hashable` evidence. Iteration order
+is unspecified except where an ordered implementation documents it. Lookup and updates are expected
+constant time on average for hash-based collections, with linear worst-case behavior under heavy
+collisions. Keys must retain equality- and hash-relevant state while stored; mutating such state can
+make a key unreachable.
 
 ```zeron
 package geometry;
@@ -762,9 +910,12 @@ require named factories; generic construction uses higher-kinded evidence or an 
 Methods and properties provide the instance API. Contracts can require method signatures and
 read-only or writable properties; the source design permits multiple declaration-site conformances,
 checked statically, and calls through contract-typed references use interface dispatch, including
-when a class conforms to multiple contracts. Default contract methods and applied contract
-composition with `requires` are implemented. Separate
-`implement` declarations and class inheritance remain deferred.
+when a class conforms to multiple contracts. Default contract methods, static contract methods, and
+applied contract composition with `requires` are implemented. Classes may declare `static fn`
+companion functions and `pattern` declarations for custom extraction. `Self` names the enclosing
+applied class type, and annotation applications may precede declarations and members. Separate
+`implement` declarations and class inheritance remain deferred. Data classes, product types, sum
+types, and newtypes are distinct declaration forms described below.
 
 ```zeron
 class PersonList is Iterable<Person> { ... }
@@ -796,37 +947,220 @@ fn growPerson(person: &Person): Unit {
 }
 ```
 
+#### Scoped and affine values
+
+`scoped` and `once` are declaration attributes rather than types. A `scoped` parameter, receiver, or
+result keeps a value tied to its origin: it cannot be stored, captured by an escaping lambda, returned
+as an ordinary value, or passed through a raised-effect payload, and only `scoped` members are
+callable through it. Classes and contracts may declare `scoped fn` and `scoped mut fn`, including
+`scoped Self` results. A `once` binding is affine: it may be consumed at most once on any execution
+path, may initialize only an immutable `let`, and is sealed to `once` and `borrow` members. `borrow`
+methods observe without consuming. These attributes compose as `scoped once`. The full model, including
+origins, sealing, conformance, and API-index metadata, is in
+[design-document-22](design-document-22_scoped-and-affine-resources.md); container admissibility,
+normalization, joins, and one-shot collections are in
+[design-document-23](design-document-23_container-admissibility-and-one-shot-collections.md). See also
+[guide 08](../../guide/08-references-and-mutation.md) and [guide 13](../../guide/13-generics.md).
+
+### Contracts and witnesses
+
+Contracts describe required instance behavior and may declare method signatures, read-only or
+writable properties, default methods, static methods, and type parameters. A class conforms at its
+declaration with `is`, and multiple conformances are checked statically; calls through a
+contract-typed reference use interface dispatch. A contract may require other contracts with
+`requires`, compose applied bounds, and redeclare an inherited method with a narrower return type
+when the parameters and effects remain exact. A `sealed contract` closes its direct implementation
+set with a non-empty `permits` list, enabling exhaustive matching.
+
+Generic bounds may name contracts or higher-kinded constructors (`F<_>`). Evidence can come from
+nominal conformance, a `witness` declaration, a `delegating` witness, contract derivation, or a
+built-in instance. Witnesses may be non-nominal and may implement higher-kinded defaults. Deriving a
+contract generates a structural witness for products, data classes, sums, and newtypes under the
+rules in [guide 38](../../guide/38-contract-derivation.md). Contract and witness dispatch uses hidden
+evidence at erased generic boundaries. See
+[design-document-15](design-document-15_type-class-witnesses-and-generic-bounds.md) and
+[design-document-19](design-document-19_generic-type-system.md).
+
+### Products, data classes, sums, and newtypes
+
+Zeron's algebraic data types are declared with `type`, `data class`, and `newtype`:
+
+```zeron
+public type Position = (x: Int, y: Int);
+public data class Point(x: Int, y: Int) deriving Hashable { }
+public type Shape = Circle(radius: Float) | Square(side: Float) | Point;
+public newtype UserId = String where value != "";
+```
+
+- A product type groups fixed, named, read-only components into a nominal value.
+- A data class keeps canonical components while allowing methods, auxiliary fields, and initializer
+  blocks. Its components define structural equality and positional destructuring; `Hashable`
+  derivation is optional.
+- A sum type declares a closed set of cases, each with optional payloads and optionally its own
+  type parameters. Sum and product parameters may be checked covariant with `out`; newtype
+  parameters are invariant.
+- A newtype gives a carrier a distinct nominal identity. A guarded newtype exposes checked `new` and
+  `tryNew`; the validator may be elided when the compiler proves it.
+
+Products, sums, and newtypes accept annotations with the corresponding targets. There is no
+transparent type alias: `type MyInt = Int;` is a one-case sum, not an alias for `Int`. See
+[design-document-14](design-document-14_sum-product-types-and-newtypes.md) and
+[guide 17](../../guide/17-sum-types-and-products.md).
+
+### Models
+
+A `model` maps a nominal type's properties to names in an external representation without changing
+the type or constructing it. It is declared against a contract that requires `zeron.lang.Model<T>`:
+
+```zeron
+public contract SqlModel<T admits nullable + mutable> requires Model<T> {
+    property tableName: String;
+}
+
+public model UserSql is SqlModel<User> {
+    tableName = "users";
+    name -> "user_name";
+    age  -> "user_age";
+}
+```
+
+A model is a named singleton value, not a type. `property -> "external"` maps a readable property;
+`property = value` assigns a constant contract property. A model may map only some properties, and
+one type may have several models. A consumer reads a mapped property with `field.get(value)`;
+`Field.writer` is present when the property has an accessible setter. Models expose mapping metadata
+through `Model<T>`; they do not enable reflection over unmapped members. See
+[design-document-14](design-document-14_sum-product-types-and-newtypes.md) and
+[guide 34](../../guide/34-model-declarations.md).
+
+### Extensions
+
+An `extension` adds methods or read-only properties to an existing Zeron class, contract, or nominal
+sum. Extensions are explicitly imported, resolve statically, and lower to receiver-first static
+functions. They cannot access private members. Ordinary callable names are unique rather than
+overloaded; extensions may share a name for different receiver types and resolve only by receiver
+applicability, with overlapping applicability reported as ambiguous. Instance and contract-default
+methods take precedence over same-named extensions. A mutating extension requires `&T`; an extension
+property declares a getter and cannot declare an initializer, setter, or `mut`. Extensions may be
+generic; a non-generic extension may declare `scoped` methods, while scoped methods on generic
+extensions are deferred. See [guide 12](../../guide/12-extensions.md).
+
+### Pattern matching
+
+`match` expressions are exhaustive over non-null sealed contracts, sum types, and opted-in concrete
+class roots. Arms support class cases, literal patterns, product and data-class destructuring, public
+property patterns, declared `pattern` extractors with optional `when` conditions, nested patterns,
+OR alternatives, whole-value aliases with `as`, and guards with `if`. A refuted pattern or a failed
+guard continues to later arms; only an unguarded irrefutable pattern contributes to exhaustiveness,
+and a final unguarded `_` may cover remaining cases. `is` performs a type test, `is not` negates it,
+`matches` tests a value against a pattern, and `as`/`as?` perform checked or nullable casts. Opening
+patterns such as `value is Box<let T>` introduce branch-scoped binders. Nullable scrutinees are not
+yet supported. See [design-document-16](design-document-16_patterns-and-pattern-matching.md) and
+[guide 18](../../guide/18-pattern-matching.md).
+
+### Equality, ordering, and operators
+
+Value equality uses `Eq<T>` evidence; `!=` negates the same comparison, and `===` is explicit
+reference identity. Nullable values use lifted equality. Ordering uses `Comparable<T>`, whose
+`compareTo` returns `Ordering.Less`, `Ordering.Equal`, or `Ordering.Greater`. Structural equality is
+provided for supported products, data classes, and sums; `Hashable<T>` entails `Eq<T>`, returns a
+64-bit `Long`, and can be derived explicitly.
+
+Arithmetic operators are gated by single-purpose capabilities: `Additive<T>` for `+`,
+`Subtractive<T>` for `-`, `Negatable<T>` for unary `-`, `Multiplicative<T>` for `*`,
+`Divisible<T>` for `/`, and `Comparable<T>` for relational operators. `Numeric<T>` requires the
+arithmetic capabilities and adds `abs`, `signum`, and `fromInteger`; `Fractional<T>` adds
+`Divisible<T>` and `reciprocal`. `Index<K, V>` and `MutableIndex<K, V>` gate indexing. The compiler
+does not infer numeric bounds or mixed-type promotion, and the capabilities do not imply algebraic
+laws. See [design-document-17](design-document-17_structural-equality-and-hashing.md),
+[guide 21](../../guide/21-equality-and-ordering.md), and [guide 31](../../guide/31-operator-overloading.md).
+
+### Annotations
+
+Annotations are declared with typed parameters and allowed targets, then applied with `@` before a
+declaration or member:
+
+```zeron
+public annotation Entity on CLASS;
+public annotation Generated(strategy: String = "default") on FIELD, PROPERTY, DATA_COMPONENT;
+
+@Entity
+public class User {
+    @Generated(strategy = "identity")
+    public property id: Int;
+}
+```
+
+Supported targets include `CLASS`, `CONTRACT`, `FUNCTION`, `METHOD`, `CONSTRUCTOR`, `FIELD`,
+`PROPERTY`, `DATA_COMPONENT`, `PARAMETER`, `PRODUCT`, `PRODUCT_COMPONENT`, `SUM`, `SUM_CASE`,
+`NEWTYPE`, and `MAPPING`. Applications may be stacked, arguments may be positional or named, and
+annotations are compile-time metadata: the compiler validates them but does not execute code in
+response. Public annotation definitions and applications on exported API are recorded in the API
+index. See [guide 11](../../guide/11-packages-namespaces-and-imports.md#declaration-annotations).
+
 ### Typed raised effects
 
-An effect declaration names a nominal payload class. Functions, methods, extension methods, named
-constructors, and function types can declare the effects they may perform:
+An effect declaration names a nominal payload class. It may declare type parameters, conform to
+contracts, declare a `responds` response type, and derive contracts. A `performs` clause lists the
+effects a callable may let escape, and a function type can carry the same effects:
 
 ```zeron
 public effect NotFound {
     public property path: String;
 }
 
+public effect Ask<T> responds T {}
+
+public effect alias FileErrors = { NotFound, PermissionDenied };
+
 fn read(path: String): String performs NotFound = perform NotFound.new(path);
+
+fn question(): String performs Ask<String> =
+    "Hello, " + perform Ask<String>() + "!";
+
+fn answered(): String = handle (question()) with {
+    case Ask<String>, k -> k.resume("Ada");
+};
 
 fn readOrEmpty(path: String): String = handle (read(path)) with {
     case NotFound as failure -> "";
 };
 ```
 
+Effects match by exact identity, including exact type arguments for generic effects. There is no
+user-declared effect subtyping: `under` is not part of the language, and `Effect` is the only effect
+supertype. `performs Effect` permits any effect to escape, and an unguarded, irrefutable
+`case Effect` handles every raised effect. A finite `effect alias` abbreviates a set of exact effects
+in `performs` clauses, function types, and handler sets; it has no runtime identity.
+
+An abortive effect's `perform` has type `Never`. A response-typed effect's `perform` has the
+response type, and a handler case may bind a resume token and call `k.resume(value)` in tail
+position; only tail-resumptive handlers are implemented. A non-`Unit` `main` has two effect
+boundaries: producing its value, and interpreting it through `Main<A>.run`, whose contract declares
+`performs Effect` and may be narrowed by a pure witness. `Result<T, E>` remains an ordinary value and
+is not implicitly translated to or from raised effects.
+
 Every raised effect in a callable body must either appear in its `performs` clause or be handled by
-an enclosing expression handler. A handler catches only its listed payload types; unmatched raised
-effects are rethrown. Handler arms are expressions, and their raised effects remain visible to the
-enclosing callable. The handler's result type includes the protected expression's normal result and
-the arm results. `perform` has type `Never`. `Result<T, E>` remains an ordinary value and is not
-implicitly translated to or from raised effects. See
-[design-document-13](design-document-13_typed-raised-effects.md) for compatibility, runtime, and
-roadmap details.
+an enclosing expression handler. A handler catches only its listed effects; unmatched raised effects
+continue to the next handler or caller. Handler arms are expressions, and their raised effects remain
+visible to the enclosing callable. The handler's result type includes the protected expression's
+normal result and the arm results. Named and anonymous handlers are first-class immutable values, and
+handler types are written `Result ~> {Handled}` with an optional `performs` set. Generic callbacks can
+quantify over an effect row with `E admits effect...`; rows are compile-time only. See
+[design-document-13](design-document-13_typed-raised-effects.md) and
+[guide 22](../../guide/22-raised-effects.md) for compatibility, runtime, and roadmap details.
 
 ### Resource management
 
 Statement-style `using` scopes acquire one or more `&T` values conforming to
 `zeron.resource.Disposable`, dispose them in reverse order, and preserve a primary failure while
-attempting every cleanup. `DisposeFailure` is a typed raised effect, and handlers may bind
-suppressed cleanup outcomes with `with suppressed as name`. The construct is synchronous and does
-not implicitly return a block's final expression. See the
-[resource-management guide](../../guide/26-resource-management.md).
+attempting every cleanup. `Disposable.dispose` is `scoped mut`, so a sealed handle can release itself.
+`DisposeFailure` is a typed raised effect carrying `cause`, `bodyFailure`, and `suppressed`, and
+handlers may bind suppressed cleanup outcomes with `with suppressed as name`. The construct is
+synchronous and does not implicitly return a block's final expression.
+
+Standard-library block entry points such as `TextReader.open(path) { ... }`,
+`TextWriter.create(path) { ... }`, `File.read(path) { ... }`, and `HttpClient.use(config) { ... }`
+combine resource acquisition with a sealed receiver block: only `scoped` members are callable through
+the receiver, property reads are rejected, and the handle cannot escape. See the
+[resource-management guide](../../guide/26-resource-management.md) and
+[guide 27](../../guide/27-file-system-and-text-io.md).

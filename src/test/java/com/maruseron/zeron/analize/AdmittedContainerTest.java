@@ -276,15 +276,37 @@ public final class AdmittedContainerTest {
                 """, "slot that is not one immutable");
     }
 
+    /// ZEP-0224 stage 1: the independent transformation and equality members are admitted on a
+    /// read-only multi-element container. The callback sees the element and returns an ordinary
+    /// value; `fold` and `forEach` are observations, and `contains` is the equality evidence.
     @Test
-    public void rejectsTransformingOrCursorMembersOnAMultiElementContainer() {
-        assertResolutionErrorContaining("""
+    public void admitsTheIndependentTransformationSurface() {
+        assertNoContainerShapeError("""
+                class File {
+                    public constructor new;
+                }
                 class FrozenList<T admits scoped> {
                     head: T;
-                    public constructor new;
+                    tail: Array<T>;
+
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn isEmpty(): Boolean = false;
+                    public borrow fn at(index: Int): T = this.head;
+
+                    public contains(value: T): Boolean = false;
                     public map<R>(transform: (T) -> R): FrozenList<R> = null;
+                    public flatMap<R>(transform: (T) -> FrozenList<R>): FrozenList<R> = null;
+                    public fold<A>(initial: A, combine: (A, T) -> A): A = initial;
+                    public forEach(action: (T) -> Unit): Unit = ();
                 }
-                """, "callback-taking member");
+                """);
+    }
+
+    @Test
+    public void rejectsTransformingOrCursorMembersOnAMultiElementContainer() {
         assertResolutionErrorContaining("""
                 class FrozenList<T admits scoped> {
                     head: T;
@@ -586,6 +608,15 @@ public final class AdmittedContainerTest {
     private static void assertNoResolutionErrors(final String source) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         assertTrue(result.errors().toString(), result.errors().isEmpty());
+    }
+
+    /// Asserts that resolution reported no admitted-container shape rejection, which lets a test
+    /// declare transformation members whose bodies cannot be typed in isolation.
+    private static void assertNoContainerShapeError(final String source) {
+        final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
+        final var messages = result.errors().toString();
+        assertFalse("Unexpected admitted-container shape error: " + messages,
+                messages.contains("may not declare"));
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {

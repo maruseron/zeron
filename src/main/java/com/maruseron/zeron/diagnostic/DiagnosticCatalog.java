@@ -159,6 +159,8 @@ public final class DiagnosticCatalog {
             entry("ZR2046", "Qualified type argument is not admitted");
     public static final Entry UNSUPPORTED_ADMITTED_CONTAINER_MEMBER =
             entry("ZR2047", "Unsupported admitted-container member");
+    public static final Entry INVALID_SCOPED_RELATIONSHIP =
+            entry("ZR2048", "Invalid scoped relationship");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -340,6 +342,7 @@ public final class DiagnosticCatalog {
             INVALID_ONCE_VALUE_USE,
             INADMISSIBLE_QUALIFIED_ARGUMENT,
             UNSUPPORTED_ADMITTED_CONTAINER_MEMBER,
+            INVALID_SCOPED_RELATIONSHIP,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

@@ -95,6 +95,10 @@ final class AdmittedContainerRules {
     private static void validateMultiElement(final Stmt.ClassDecl declaration,
                                              final String container,
                                              final TypeParameterDescriptor element) {
+        // Transformations target a container that actually holds several elements. A scoped-only
+        // single-slot fixture such as `Box` still runs this branch, so the array-slot test keeps its
+        // callback members rejected until the single-slot transformation question is settled.
+        final var several = holdsSeveralElements(declaration, element);
         for (final var property : declaration.properties()) {
             if (property.isMutating()) {
                 reject(property.name(), container, "a mutating member");
@@ -123,10 +127,19 @@ final class AdmittedContainerRules {
         for (final var method : declaration.methods()) {
             if (method.isMutating()) {
                 reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (several && admitsTransformationMember(declaration, element, method.name(),
+                    method.typeDescriptor())) {
+                continue;
             }
             checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
         }
         for (final var function : declaration.staticFunctions()) {
+            if (several && admitsTransformationMember(declaration, element, function.name(),
+                    function.typeDescriptor())) {
+                continue;
+            }
             checkMultiElementMethod(container, element, function.name(), function.typeDescriptor());
         }
     }
@@ -200,6 +213,83 @@ final class AdmittedContainerRules {
         if (!scalar.equals(element)) {
             reject(name, container, "a member that returns a derived element type");
         }
+    }
+
+    /// Whether the container stores several elements, which is what makes the transformation
+    /// surface meaningful. The read-only multi-element fixture stores its tail in `Array<T>`.
+    private static boolean holdsSeveralElements(final Stmt.ClassDecl declaration,
+                                                final TypeParameterDescriptor element) {
+        for (final var field : declaration.fields()) {
+            if (field.type() instanceof ArrayDescriptor array
+                    && array.elementType().equals(element)) {
+                return true;
+            }
+        }
+        for (final var property : declaration.properties()) {
+            if (property.type() instanceof ArrayDescriptor array
+                    && array.elementType().equals(element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// ZEP-0224 stage 1: the transformation and equality members a read-only multi-element container
+    /// may expose now that callback positions and callback result qualifiers are checked. This slice
+    /// admits the independent shape, where the callback observes the element and returns an ordinary
+    /// value; the derived relative shape (`scoped T`/`scoped U`) waits on the parser's relative
+    /// `scoped` parameter and the expected-type selection stage. A callback may see the element
+    /// directly but never a derived element type, so the boundary still forbids publishing, packing,
+    /// or escaping the element.
+    private static boolean admitsTransformationMember(final Stmt.ClassDecl declaration,
+                                                      final TypeParameterDescriptor element,
+                                                      final Token name,
+                                                      final FunctionDescriptor descriptor) {
+        if (name.lexeme().equals("contains")) {
+            return descriptor.arity() == 1
+                    && descriptor.parameters().getFirst().equals(element)
+                    && descriptor.returnType().equals(TypeDescriptor.ofBoolean());
+        }
+        final var elementSet = Set.of(element);
+        final var callbacks = new java.util.ArrayList<FunctionDescriptor>();
+        for (final var parameter : descriptor.parameters()) {
+            if (parameter instanceof FunctionDescriptor function) {
+                callbacks.add(function);
+                continue;
+            }
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
+        }
+        if (callbacks.size() != 1) return false;
+        final var callback = callbacks.getFirst();
+        for (final var parameter : callback.parameters()) {
+            if (parameter.equals(element)) continue;
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
+        }
+        // A callback that returns the raw element would republish it through an unqualified result.
+        if (TypeSubstitution.containsAnyTypeParameter(callback.returnType(), elementSet)) return false;
+        return isOwnContainerResult(declaration, element, descriptor.returnType())
+                || isNonElementScalarResult(element, descriptor.returnType());
+    }
+
+    /// Whether the result is the container's own type parameterized only by member type parameters,
+    /// which is the `map`/`flatMap` result shape.
+    private static boolean isOwnContainerResult(final Stmt.ClassDecl declaration,
+                                                final TypeParameterDescriptor element,
+                                                final TypeDescriptor result) {
+        final var target = result instanceof ReferenceDescriptor reference
+                ? reference.baseType() : result;
+        if (!(target instanceof GenericDescriptor generic)) return false;
+        if (!generic.baseType().name().equals(declaration.name().lexeme())) return false;
+        return generic.typeParameters().stream()
+                .noneMatch(argument -> TypeSubstitution.containsAnyTypeParameter(argument, Set.of(element)));
+    }
+
+    /// Whether the result is an ordinary scalar such as `fold`'s accumulator or `Unit`.
+    private static boolean isNonElementScalarResult(final TypeParameterDescriptor element,
+                                                    final TypeDescriptor result) {
+        if (result instanceof FunctionDescriptor) return false;
+        if (isCollection(result)) return false;
+        return !TypeSubstitution.containsAnyTypeParameter(result, Set.of(element));
     }
 
     private static boolean rejectUnsupportedInputs(final String container,

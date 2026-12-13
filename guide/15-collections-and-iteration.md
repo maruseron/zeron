@@ -1,491 +1,518 @@
-# Collections and iteration
-
-Arrays are useful when a program needs to keep several values of the same type. You can visit
-each item in an array with a `for` loop:
-
-```zeron
-let scores = [8, 10, 9];
-let mut total = 0;
-
-for (let score in scores) {
-    total += score;
-}
-```
-
-The loop runs once for each array element, with `score` holding the current item. You do not have
-to manage an index or write the stopping condition yourself.
-
-Arrays can also be passed anywhere an `Iterable<T>` is expected:
-
-```zeron
-import zeron.collections.Iterable;
-
-fn sum(values: Iterable<Int>): Int {
-    let mut total = 0;
-    for (let value in values) {
-        total += value;
-    }
-    return total;
-}
-
-let result = sum([8, 10, 9]);
-```
-
-The compiler creates a lightweight adapter for each conversion. It keeps the original array rather
-than copying its elements, so later writes through a mutable alias remain visible. A `for` loop
-directly over an array still uses intrinsic array iteration and does not create an adapter.
-
-## Letting other types work with `for`
-
-Arrays are not the only values that can be visited one item at a time. A list, a range of numbers,
-or another type can also work in a `for` loop if it follows Zeron's **iteration protocol**: a
-small set of operations that describes how to get items one by one.
-
-The standard protocol is defined by two contracts in the `zeron.collections` package:
-
-```zeron
-public type Step<T admits nullable> =
-      Yield(value: T)
-    | Done;
-
-public contract Iterable<T admits mutable> {
-    iterator(): &Iterator<T>;
-}
-
-public contract Iterator<T admits nullable + mutable> {
-    mut next(): Step<T>;
-    default mut close(): Unit = ();
-}
-```
-
-An `Iterable<T>` can make an iterator. The iterator's `next()` method returns a `Step<T>`:
-`Step.Yield(item)` when there is another item, or `Step<T>.Done()` when it has reached the end.
-This iterator-specific result keeps exhaustion separate from `Option<T>`, which represents the
-presence or absence of a value and is explained in [Option and Result](19-option-and-result.md).
-
-These bundled containers do not admit `scoped` or `once` elements yet: multi-element access and
-standard-library adoption are later slices. A read-only single-slot container can opt in with
-`admits scoped` / `admits once`; see [generics](13-generics.md) for the supported shape and the
-`Box<scoped T>` source form.
-The loop takes care of asking for items until there are no more.
-
-An iterator is mutable because it remembers its position and moves forward each time `next()` is
-called. If you define a type that conforms to `Iterable<T>` and returns an appropriate iterator,
-your type can be used in `for` loops too.
-
-`close` releases a cursor's resources. Its default does nothing, so ordinary iterators need no
-implementation. `for` calls it on the cursor it owns after exhaustion, `break`, `return`, and an
-exceptional exit, and the `Stream` adapters forward it to their upstream iterator. A resource-backed
-iterator should make `close` idempotent.
-
-## Pull generators
-
-A generator implements the same protocol from the other direction: you write a body that emits
-values with `perform Yield<T>(value)` instead of an iterator class with a stored position.
-`generator<T>` returns a replayable `GeneratorSource<T>` whose cursors are `Generator<T>` values.
-
-```zeron
-import zeron.collections.generator;
-import zeron.lang.Yield;
-
-let numbers = generator<Int> {
-    perform Yield<Int>(0);
-    perform Yield<Int>(1);
-    perform Yield<Int>(2);
-};
-
-for (let number in numbers) println(number);
-```
-
-The body starts on the first pull and stays suspended between yields. Each `iterator()` call starts
-a fresh body, so the source can be traversed repeatedly; the cursor it returns is one-shot and is
-not itself an `Iterable`. [Generators and the iteration protocol](46-generators-and-iteration.md)
-covers the generator side of the protocol, effects in the body, and cleanup.
-
-## Ranges of integers
-
-Zeron's integer range syntax is a convenient way to visit a series of integers:
-
-```zeron
-let mut total = 0;
-for (let number in 1..5) {
-    total += number;
-}
-```
-
-The `..` range includes both endpoints, so this loop visits `1`, `2`, `3`, `4`, and `5`. A range
-can count down as well:
-
-```zeron
-for (let number in 3..1) {
-    // visits 3, then 2, then 1
-}
-```
-
-Both endpoints are ordinary `Int` expressions, evaluated once when the range is created, so a
-range can be sized from the data it walks:
-
-```zeron
-let values: Array<Int> = [4, 7, 9];
-for (let index in 0..values.length - 1) {
-    println(values[index].toString());
-}
-```
-
-`..` binds more loosely than arithmetic and groups to the right, so `0..values.length - 1` is
-`0..(values.length - 1)`. Parenthesize a range before applying an operator to it.
-
-Ranges are iterable, so they use the same `for` loop behavior without needing to create an array
-of all the numbers first. The `IntRange` type is provided in `zeron.ranges`.
-
-## Lists and streams
-
-The `zeron.collections` package also provides `ArrayList<T>`, `HashSet<T>`, `HashMap<K, V>`, and
-`Stream<T>`. All of them can be visited with a `for` loop, but they are useful for different jobs.
-
-`List<T>`, `Set<T>`, and `Map<K, V>` are contracts, so a function can accept any implementation.
-The standard library ships one implementation of each: `ArrayList<T>` keeps its elements in order
-and can be indexed, `HashSet<T>` holds distinct values, and `HashMap<K, V>` associates keys with
-values. Build a collection through its class:
-
-```zeron
-import zeron.collections.ArrayList;
-
-let mut names: &ArrayList<String> = ArrayList<String>.empty();
-names.add("Ada");
-names.add("Grace");
-let firstName = names.at(0);
-```
-
-The list keeps its items so you can add, remove, or look them up later. Use it when you need to
-build up a collection or keep one around for repeated access.
-
-A read-only parameter names the contract, so every implementation can be passed:
-
-```zeron
-import zeron.collections.List;
-
-fn total(values: List<Int>): Int {
-    let mut sum = 0;
-    for (let value in values) sum = sum + value;
-    return sum;
-}
-```
-
-Every `Iterable` also offers the terminal operations `forEach`, `fold`, `any`, `all`, `count`, and
-`isEmpty`. The callback-taking ones are effect-row-polymorphic: their callback runs during the
-call, so its effects become part of the caller's row, and `any`/`all` stop at the first decisive
-element.
-
-Mutation is expressed by capability contracts rather than by one mutable collection contract. A
-function that adds elements takes `Sink<T>`, one that edits by position takes
-`PositionalEditor<T>`, one that writes by key takes `KeyedSink<K, V>`, and one that drops a value
-takes `Removable<T>`. `Sized`, `RandomAccess`, `Reversible`, `Sortable`, and `Clearable` describe
-the remaining optional capabilities.
-
-### Indexed access
-
-`ArrayList<T>` and the bundled map classes implement the indexing capabilities, so `[]` and `[]=`
-work on a concrete receiver:
-
-```zeron
-let mut names = ArrayList.of("Ada", "Grace");
-let second = names[1];
-names[1] = "Hopper";
-
-let mut ages = HashMap.of(Pair.new("Ada", 36));
-ages["Alan"] = 41;
-let age = ages["Ada"];
-```
-
-`[]` is the checked form of `at`/`get`: a missing index or key raises the standard
-`IndexOutOfBoundsException` instead of returning `Option`. Use `at` or `get` when the absence is
-expected. `[]=` mutates the collection, so it needs a mutable receiver, and it evaluates the
-receiver, key, and value once. `ArrayList` bounds-checks against its element count, not its spare
-capacity. The contracts `List<T>`, `Map<K, V>`, and `RandomAccess<T>` do not require indexing, so a
-function that indexes through `[]` takes a concrete collection type or its own bound.
-
-The standard library also ships baseline alternative implementations, which show that the contracts
-do not prescribe storage:
-
-| Type | Representation | Notable capabilities |
-| --- | --- | --- |
-| `LinkedList<T>` | mutable doubly linked list | `List`, `Sequenced`, `Deque`, `Sink`, `Clearable` |
-| `ArrayDeque<T>` | mutable circular array | `List`, `Sequenced`, `Deque`, `RandomAccess`, `Sink`, `Clearable` |
-| `ConsList<T>` | persistent singly linked list | `List`, `Sequenced`; `prepend` returns a new list |
-| `IdentityHashMap<K, V>` | hash table keyed by reference identity | `Map`, `KeyedSink`, `Sized`, `Clearable` |
-| `PriorityQueue<T>` | mutable binary min-heap | `Sized`; `peek`, `add`, `poll`, `remove`, `clear` |
-| `SortedSet<T>` | ordered keys of an array-backed map | `Set`, `Sized`, `Sequenced`, `Sink`, `Removable`, `Clearable` |
-| `SortedMap<K, V>` | paired ordered key and value arrays | `Map`, `Sized`, `Sequenced`, `Clearable` |
-
-`Deque<T>` is a capability contract requiring `List<T> + Sequenced<T>`, with `addFirst`, `addLast`,
-`removeFirst`, and `removeLast`. `LinkedList` and `ArrayDeque` implement it; `ConsList` does not,
-because a persistent list cannot mutate its ends. A function that only needs those operations can
-take `&Deque<Int>`.
-
-Sorting is split the same way. `Sortable<C<_>>` supplies a sorted copy through `sorted` and
-`sortedBy(compare)`, while `InPlaceSortable<C<_>>` supplies `sort` and `sortBy(compare)` for
-collections that can reorder themselves. The standard library provides `Sortable` for `ArrayList`,
-`LinkedList`, and the persistent `ConsList`, and both capabilities for the mutable `ArrayList` and
-`LinkedList`. `sorted` and `sort` require the element type to implement `Comparable`, while
-`sortedBy` and `sortBy` accept any comparator. The standard implementations use an unstable sort,
-so equal elements may change relative order.
-
-```zeron
-import zeron.collections.ArrayList;
-
-let ordered = names.sorted();
-let mut values = ArrayList.of(3, 1, 2);
-values.sortBy((a, b) -> b.compareTo(a)); // 3, 2, 1
-```
-
-`IdentityHashMap` compares keys with `===`, so its keys need neither `Eq` nor
-`Hashable`, and two structurally equal objects are distinct keys.
-
-```zeron
-import zeron.collections.ArrayDeque;
-
-let mut deque = ArrayDeque<Int>.empty();
-deque.addFirst(1);
-deque.addLast(3);
-let first = deque.removeFirst();
-```
-
-## Ordered collections
-
-Three implementations keep their elements ordered by `Comparable` instead of by insertion or hash.
-`SortedSet<T>` and `SortedMap<K, V>` maintain ascending order and support `O(log n)` lookup;
-`PriorityQueue<T>` is a min-heap where `peek` is constant time and `add`/`poll` are `O(log n)`.
-
-```zeron
-import zeron.collections.PriorityQueue;
-import zeron.collections.SortedMap;
-import zeron.collections.SortedSet;
-
-let queue = PriorityQueue<Int>.empty();
-queue.add(3);
-queue.add(1);
-queue.add(2);
-let smallest = queue.poll().getOrElse(-1); // 1
-
-let ports = SortedMap<String, Int>.empty();
-ports.put("http", 80);
-ports.put("https", 443);
-let firstKey = ports.firstKey().getOrElse(""); // http
-
-let ids = SortedSet<Int>.empty();
-ids.add(3);
-ids.add(1);
-ids.add(3); // ignored: already present
-let first = ids.first().getOrElse(-1); // 1
-```
-
-`SortedSet` and `SortedMap` use the element's `compareTo`, not `Eq`, so two values that compare
-equal are the same element or key. `PriorityQueue` is not sorted during iteration: it yields the
-backing heap array order, and only `poll` returns ascending values. Use it when the program needs
-repeated access to the smallest (or, with a reversed comparator, largest) element rather than a
-full ordering.
-
-`SortedMap` iterates an in-order snapshot of the keys it holds when iteration begins; mutating the
-map while iterating it is a programming error. `SortedSet` iterates ascending elements.
-
-A `Stream<T>` is useful when you want to describe steps for producing or transforming values. Its
-operations include `map`, `filter`, `flatMap`, `take`, `drop`, `takeWhile`, and `dropWhile`:
-
-```zeron
-import zeron.collections.Stream;
-
-let doubled = Stream<Int>.fromArray([1, 2, 3])
-    .map(value -> value * 2)
-    .filter(value -> value > 2);
-let results = doubled.toList();
-```
-
-The stream describes the work to do; `map` and `filter` do not immediately build a new list.
-Values are requested when an operation consumes the stream, such as `toList()`, `count()`, or a
-`for` loop. `sortedBy(compare)` is a stateful intermediate operation: the first traversal buffers
-every element, sorts the buffer, and then yields the elements in order, so it costs `O(n)` extra
-space per traversal.
-
-```zeron
-let byLength = Stream<String>.fromArray(["ccc", "a", "bb"])
-    .sortedBy((a, b) -> a.length().compareTo(b.length()))
-    .toList();
-``` Use a stream to express a sequence of transformations, and use a list when you need to
-store the resulting values and change or revisit them.
-
-`collect` reduces a stream through the operations that build a collector: an initial accumulator, a
-step that combines the accumulator with an element, and a conversion of the final accumulator.
-
-```zeron
-let total = numbers.collect(0, (sum, value) -> sum + value, (sum) -> sum * 2);
-```
-
-`collectWith` takes a collector that is already built: a value that adds items with `add` and
-returns its result from `finish`. The collector owns how items accumulate, so the call site passes
-no functions at all:
-
-```zeron
-let csv = names.collectWith(StringJoiner.withSeparator(", "));
-```
-
-A collector is an ordinary value: `add` returns the updated collector instead of changing the old
-one, so the same collector can start as many accumulations as you like.
-
-The `Collector` namespace also holds the collectors for the concrete collections and for numeric
-summaries, so a stream is gathered without naming the target class at the call site:
-
-```zeron
-import zeron.collections.Collector;
-
-let list = values.collectWith(Collector.toArrayList<Int>());
-let queue = values.collectWith(Collector.toLinkedList<Int>());
-let chain = values.collectWith(Collector.toConsList<Int>());
-let set = values.collectWith(Collector.toHashSet<Int>());
-let map = entries.collectWith(Collector.toHashMap<String, Int>());
-let sum = values.collectWith(Collector.summing<Int>());
-```
-
-`toArray`-style collectors fill a mutable collection and hand back a mutable reference to it, so
-the result can be read and extended in place. `toHashMap` needs `Hashable` keys, `toHashSet` needs
-`Hashable` elements, and `summing` works for any `Numeric<T>`, starting from its zero.
-
-These are the canonical `Collector.of` implementation wherever the accumulation allows it, and
-`Collector.of` also builds a collector from an initial accumulator and two functions when no
-dedicated implementation exists:
-
-```zeron
-let bracket = Collector.of<String, Int, String>("",
-    (text, value) -> text + value.toString(), (text) -> "[" + text + "]");
-let text = numbers.collectWith(bracket);
-```
-
-## Complexity and ordering guarantees
-
-Contracts describe capabilities, not performance. The guarantees below belong to the implementations
-the standard library ships. The hash-based rows state expected cost rather than a documented bound,
-because it depends on how `Hashable` distributes keys.
-
-| Type | Access and update | Iteration order |
-| --- | --- | --- |
-| `ArrayList<T>` | index read and write `O(1)`; append amortized `O(1)`; insert or remove in the middle `O(n)` (shifts the tail) | insertion order |
-| `LinkedList<T>` | add or remove at either end `O(1)`; indexed access `O(n)`, walking from the nearer end; no middle editing by index | insertion order |
-| `ArrayDeque<T>` | add or remove at either end amortized `O(1)`; index read `O(1)`; no middle removal | insertion order |
-| `ConsList<T>` | `prepend` `O(1)`; `size` `O(1)`; `last` `O(n)`; persistent, never mutates | head to tail |
-| `HashSet<T>`, `HashMap<K, V>` | hash-based; expected constant time, with cost depending on `Hashable` distribution | not specified |
-| `IdentityHashMap<K, V>` | hash-based on identity; expected constant time | not specified |
-| `SortedSet<T>`, `SortedMap<K, V>` | lookup `O(log n)`; insertion and removal `O(n)` because the ordered arrays shift | ascending by `Comparable` |
-| `PriorityQueue<T>` | `peek` `O(1)`; `add` and `poll` `O(log n)`; remove by value `O(n)` | backing heap order, not sorted; `poll` is ascending |
-| `Stream<T>` | one pass per traversal; most stages `O(1)` per element; `sorted`/`sortedBy` `O(n log n)` time and `O(n)` space | source order, except stateful stages |
-| `IntRange` | `O(1)` per element | ascending or descending, inclusive bounds |
-
-Ordering rules to keep in mind:
-
-- A contract such as `List<T>` or `Set<T>` promises no iteration order. Only the implementation
-you hold does.
-- `ArrayList`, `LinkedList`, `ArrayDeque`, and `ConsList` preserve insertion order. `HashSet`,
-  `HashMap`, and `IdentityHashMap` iterate in an unspecified order that can differ between runs.
-- `SortedSet`, `SortedMap`, and `PriorityQueue` order by `Comparable`. `SortedSet` and `SortedMap`
-  treat values that compare equal as the same element or key.
-- `sorted` and `sort` are unstable: equal elements may change relative order. Use `sortedBy` with a
-  comparator that breaks ties when the order of equal elements matters.
-- `Stream` preserves the encounter order of its source. `sortedBy` buffers and reorders, so it is
-  the one stage that costs `O(n)` space per traversal.
-- Do not mutate a collection while iterating it, except through the cursor the iteration created.
-  `SortedMap` documents this as a programming error; the same discipline applies everywhere.
-
-## Mutable containers of scoped values
-
-A container can accept writes when its element parameter admits scoped values and it declares one
-element write, `mut put(value: T): Unit`:
-
-```zeron
-class ScopedBuffer<T admits scoped> {
-    head: T;
-    tail: Array<T>;
-
-    private constructor new;
-    public constructor of(first: T, rest: T...) = ScopedBuffer.new(first, rest);
-
-    public mut put(value: T): Unit { }
-    public borrow fn get(index: Int): T = this.head;
-    public borrow fn size(): Int = this.tail.length + 1;
-}
-```
-
-The shape is strict. Apart from that one write, a member may read the element only through a
-`borrow` member. The shape rejects `clear`, `remove`, a second write, a mutable property, and a
-member that takes and returns the element.
-
-A write needs a sealed `&` view, and the value must come from the same scope as the container:
-
-```zeron
-fn write(file: scoped File): Unit {
-    let buffer: &ScopedBuffer<scoped File> = ScopedBuffer.of(file);
-    buffer.put(file);          // accepted: the same origin
-}
-```
-
-An unscoped value, or a value from another scope, is rejected. A mutable container of affine
-elements (`admits once`) stays rejected, because an affine element cannot be read and written in
-place.
-
-## Consuming containers of affine elements
-
-A container can admit values that may be used once, written `class AffineList<T admits once>`. The
-container holds its elements in a chain, and a call that reads an element consumes the container.
-Each element then moves out exactly once:
-
-```zeron
-let list: once AffineList<String> = AffineList.of("ada", "grace");
-let copies = list.map((text) -> text + "!");
-```
-
-`map` returns a new container. With a plain transform, the result is a plain `AffineList<U>`. With
-a `once` transform, written `(once T) -> once U`, the result stays affine. `forEach` and `fold`
-consume the container and observe each element once.
-
-Structural equality and structural hashing are not available on a multi-element affine container.
-Both would read every element, and a read is not a consuming transformation. The compiler reports
-that use with its own error code instead of asking for an equality witness.
-
-## Collections of anonymous existential elements
-
-A collection element type can be a stored anonymous existential. Each element then keeps its own
-hidden contract evidence or `reified` descriptor:
-
-```zeron
-import zeron.collections.ArrayList;
-
-public contract Render {
-    render(): String;
-}
-
-public class Text is Render {
-    public constructor new;
-    public render(): String = "text";
-}
-
-public class Box<T> {
-    public property value: T;
-    public constructor new;
-}
-
-let mut boxes: &ArrayList<Box<: Render>> =
-        ArrayList.of(Box.new(Text.new()));
-boxes.add(Box.new(Text.new()));
-for (let box in boxes) {
-    let rendered = box.value.render();
-}
-```
-
-`ArrayList` stores one holder per element; construction, `add`, `at`, iteration, nested
-collections, and separately compiled collection fields pack and unpack those holders. A
-marker-only element existential keeps the erased payload. Callback operations such as `map` and
-`filter` are not part of this first slice because their callback parameter would itself carry a
-stored existential.
-
-Both are designed to be used with iteration, but they do not have the same purpose: a list is
-storage, while a stream describes a way to produce values. The next chapter introduces
-[for-expressions](16-for-expressions.md), which combine iteration with transformations and
-collection.
+# Collections and iteration
+
+Arrays are useful when a program needs to keep several values of the same type. You can visit
+each item in an array with a `for` loop:
+
+```zeron
+let scores = [8, 10, 9];
+let mut total = 0;
+
+for (let score in scores) {
+    total += score;
+}
+```
+
+The loop runs once for each array element, with `score` holding the current item. You do not have
+to manage an index or write the stopping condition yourself.
+
+Arrays can also be passed anywhere an `Iterable<T>` is expected:
+
+```zeron
+import zeron.collections.Iterable;
+
+fn sum(values: Iterable<Int>): Int {
+    let mut total = 0;
+    for (let value in values) {
+        total += value;
+    }
+    return total;
+}
+
+let result = sum([8, 10, 9]);
+```
+
+The compiler creates a lightweight adapter for each conversion. It keeps the original array rather
+than copying its elements, so later writes through a mutable alias remain visible. A `for` loop
+directly over an array still uses intrinsic array iteration and does not create an adapter.
+
+## Letting other types work with `for`
+
+Arrays are not the only values that can be visited one item at a time. A list, a range of numbers,
+or another type can also work in a `for` loop if it follows Zeron's **iteration protocol**: a
+small set of operations that describes how to get items one by one.
+
+The standard protocol is defined by two contracts in the `zeron.collections` package:
+
+```zeron
+public type Step<T admits nullable> =
+      Yield(value: T)
+    | Done;
+
+public contract Iterable<T admits mutable> {
+    iterator(): &Iterator<T>;
+}
+
+public contract Iterator<T admits nullable + mutable> {
+    mut next(): Step<T>;
+    default mut close(): Unit = ();
+}
+```
+
+An `Iterable<T>` can make an iterator. The iterator's `next()` method returns a `Step<T>`:
+`Step.Yield(item)` when there is another item, or `Step<T>.Done()` when it has reached the end.
+This iterator-specific result keeps exhaustion separate from `Option<T>`, which represents the
+presence or absence of a value and is explained in [Option and Result](19-option-and-result.md).
+
+These bundled containers do not admit `scoped` or `once` elements yet: multi-element access and
+standard-library adoption are later slices. A read-only single-slot container can opt in with
+`admits scoped` / `admits once`; see [generics](13-generics.md) for the supported shape and the
+`Box<scoped T>` source form.
+The loop takes care of asking for items until there are no more.
+
+An iterator is mutable because it remembers its position and moves forward each time `next()` is
+called. If you define a type that conforms to `Iterable<T>` and returns an appropriate iterator,
+your type can be used in `for` loops too.
+
+`close` releases a cursor's resources. Its default does nothing, so ordinary iterators need no
+implementation. `for` calls it on the cursor it owns after exhaustion, `break`, `return`, and an
+exceptional exit, and the `Stream` adapters forward it to their upstream iterator. A resource-backed
+iterator should make `close` idempotent.
+
+## Pull generators
+
+A generator implements the same protocol from the other direction: you write a body that emits
+values with `perform Yield<T>(value)` instead of an iterator class with a stored position.
+`generator<T>` returns a replayable `GeneratorSource<T>` whose cursors are `Generator<T>` values.
+
+```zeron
+import zeron.collections.generator;
+import zeron.lang.Yield;
+
+let numbers = generator<Int> {
+    perform Yield<Int>(0);
+    perform Yield<Int>(1);
+    perform Yield<Int>(2);
+};
+
+for (let number in numbers) println(number);
+```
+
+The body starts on the first pull and stays suspended between yields. Each `iterator()` call starts
+a fresh body, so the source can be traversed repeatedly; the cursor it returns is one-shot and is
+not itself an `Iterable`. [Generators and the iteration protocol](46-generators-and-iteration.md)
+covers the generator side of the protocol, effects in the body, and cleanup.
+
+## Ranges of integers
+
+Zeron's integer range syntax is a convenient way to visit a series of integers:
+
+```zeron
+let mut total = 0;
+for (let number in 1..5) {
+    total += number;
+}
+```
+
+The `..` range includes both endpoints, so this loop visits `1`, `2`, `3`, `4`, and `5`. A range
+can count down as well:
+
+```zeron
+for (let number in 3..1) {
+    // visits 3, then 2, then 1
+}
+```
+
+Both endpoints are ordinary `Int` expressions, evaluated once when the range is created, so a
+range can be sized from the data it walks:
+
+```zeron
+let values: Array<Int> = [4, 7, 9];
+for (let index in 0..values.length - 1) {
+    println(values[index].toString());
+}
+```
+
+`..` binds more loosely than arithmetic and groups to the right, so `0..values.length - 1` is
+`0..(values.length - 1)`. Parenthesize a range before applying an operator to it.
+
+Ranges are iterable, so they use the same `for` loop behavior without needing to create an array
+of all the numbers first. The `IntRange` type is provided in `zeron.ranges`.
+
+## Lists and streams
+
+The `zeron.collections` package also provides `ArrayList<T>`, `HashSet<T>`, `HashMap<K, V>`, and
+`Stream<T>`. All of them can be visited with a `for` loop, but they are useful for different jobs.
+
+`List<T>`, `Set<T>`, and `Map<K, V>` are contracts, so a function can accept any implementation.
+The standard library ships one implementation of each: `ArrayList<T>` keeps its elements in order
+and can be indexed, `HashSet<T>` holds distinct values, and `HashMap<K, V>` associates keys with
+values. Build a collection through its class:
+
+```zeron
+import zeron.collections.ArrayList;
+
+let mut names: &ArrayList<String> = ArrayList<String>.empty();
+names.add("Ada");
+names.add("Grace");
+let firstName = names.at(0);
+```
+
+The list keeps its items so you can add, remove, or look them up later. Use it when you need to
+build up a collection or keep one around for repeated access.
+
+A read-only parameter names the contract, so every implementation can be passed:
+
+```zeron
+import zeron.collections.List;
+
+fn total(values: List<Int>): Int {
+    let mut sum = 0;
+    for (let value in values) sum = sum + value;
+    return sum;
+}
+```
+
+Every `Iterable` also offers the terminal operations `forEach`, `fold`, `any`, `all`, `count`, and
+`isEmpty`. The callback-taking ones are effect-row-polymorphic: their callback runs during the
+call, so its effects become part of the caller's row, and `any`/`all` stop at the first decisive
+element.
+
+Mutation is expressed by capability contracts rather than by one mutable collection contract. A
+function that adds elements takes `Sink<T>`, one that edits by position takes
+`PositionalEditor<T>`, one that writes by key takes `KeyedSink<K, V>`, and one that drops a value
+takes `Removable<T>`. `Sized`, `RandomAccess`, `Reversible`, `Sortable`, and `Clearable` describe
+the remaining optional capabilities.
+
+### Indexed access
+
+`ArrayList<T>` and the bundled map classes implement the indexing capabilities, so `[]` and `[]=`
+work on a concrete receiver:
+
+```zeron
+let mut names = ArrayList.of("Ada", "Grace");
+let second = names[1];
+names[1] = "Hopper";
+
+let mut ages = HashMap.of(Pair.new("Ada", 36));
+ages["Alan"] = 41;
+let age = ages["Ada"];
+```
+
+`[]` is the checked form of `at`/`get`: a missing index or key raises the standard
+`IndexOutOfBoundsException` instead of returning `Option`. Use `at` or `get` when the absence is
+expected. `[]=` mutates the collection, so it needs a mutable receiver, and it evaluates the
+receiver, key, and value once. `ArrayList` bounds-checks against its element count, not its spare
+capacity. The contracts `List<T>`, `Map<K, V>`, and `RandomAccess<T>` do not require indexing, so a
+function that indexes through `[]` takes a concrete collection type or its own bound.
+
+The standard library also ships baseline alternative implementations, which show that the contracts
+do not prescribe storage:
+
+| Type | Representation | Notable capabilities |
+| --- | --- | --- |
+| `LinkedList<T>` | mutable doubly linked list | `List`, `Sequenced`, `Deque`, `Sink`, `Clearable` |
+| `ArrayDeque<T>` | mutable circular array | `List`, `Sequenced`, `Deque`, `RandomAccess`, `Sink`, `Clearable` |
+| `ConsList<T>` | persistent singly linked list | `List`, `Sequenced`; `prepend` returns a new list |
+| `IdentityHashMap<K, V>` | hash table keyed by reference identity | `Map`, `KeyedSink`, `Sized`, `Clearable` |
+| `PriorityQueue<T>` | mutable binary min-heap | `Sized`; `peek`, `add`, `poll`, `remove`, `clear` |
+| `SortedSet<T>` | ordered keys of an array-backed map | `Set`, `Sized`, `Sequenced`, `Sink`, `Removable`, `Clearable` |
+| `SortedMap<K, V>` | paired ordered key and value arrays | `Map`, `Sized`, `Sequenced`, `Clearable` |
+
+`Deque<T>` is a capability contract requiring `List<T> + Sequenced<T>`, with `addFirst`, `addLast`,
+`removeFirst`, and `removeLast`. `LinkedList` and `ArrayDeque` implement it; `ConsList` does not,
+because a persistent list cannot mutate its ends. A function that only needs those operations can
+take `&Deque<Int>`.
+
+Sorting is split the same way. `Sortable<C<_>>` supplies a sorted copy through `sorted` and
+`sortedBy(compare)`, while `InPlaceSortable<C<_>>` supplies `sort` and `sortBy(compare)` for
+collections that can reorder themselves. The standard library provides `Sortable` for `ArrayList`,
+`LinkedList`, and the persistent `ConsList`, and both capabilities for the mutable `ArrayList` and
+`LinkedList`. `sorted` and `sort` require the element type to implement `Comparable`, while
+`sortedBy` and `sortBy` accept any comparator. The standard implementations use an unstable sort,
+so equal elements may change relative order.
+
+```zeron
+import zeron.collections.ArrayList;
+
+let ordered = names.sorted();
+let mut values = ArrayList.of(3, 1, 2);
+values.sortBy((a, b) -> b.compareTo(a)); // 3, 2, 1
+```
+
+`IdentityHashMap` compares keys with `===`, so its keys need neither `Eq` nor
+`Hashable`, and two structurally equal objects are distinct keys.
+
+```zeron
+import zeron.collections.ArrayDeque;
+
+let mut deque = ArrayDeque<Int>.empty();
+deque.addFirst(1);
+deque.addLast(3);
+let first = deque.removeFirst();
+```
+
+## Ordered collections
+
+Three implementations keep their elements ordered by `Comparable` instead of by insertion or hash.
+`SortedSet<T>` and `SortedMap<K, V>` maintain ascending order and support `O(log n)` lookup;
+`PriorityQueue<T>` is a min-heap where `peek` is constant time and `add`/`poll` are `O(log n)`.
+
+```zeron
+import zeron.collections.PriorityQueue;
+import zeron.collections.SortedMap;
+import zeron.collections.SortedSet;
+
+let queue = PriorityQueue<Int>.empty();
+queue.add(3);
+queue.add(1);
+queue.add(2);
+let smallest = queue.poll().getOrElse(-1); // 1
+
+let ports = SortedMap<String, Int>.empty();
+ports.put("http", 80);
+ports.put("https", 443);
+let firstKey = ports.firstKey().getOrElse(""); // http
+
+let ids = SortedSet<Int>.empty();
+ids.add(3);
+ids.add(1);
+ids.add(3); // ignored: already present
+let first = ids.first().getOrElse(-1); // 1
+```
+
+`SortedSet` and `SortedMap` use the element's `compareTo`, not `Eq`, so two values that compare
+equal are the same element or key. `PriorityQueue` is not sorted during iteration: it yields the
+backing heap array order, and only `poll` returns ascending values. Use it when the program needs
+repeated access to the smallest (or, with a reversed comparator, largest) element rather than a
+full ordering.
+
+`SortedMap` iterates an in-order snapshot of the keys it holds when iteration begins; mutating the
+map while iterating it is a programming error. `SortedSet` iterates ascending elements.
+
+A `Stream<T>` is useful when you want to describe steps for producing or transforming values. Its
+operations include `map`, `filter`, `flatMap`, `take`, `drop`, `takeWhile`, and `dropWhile`:
+
+```zeron
+import zeron.collections.Stream;
+
+let doubled = Stream<Int>.fromArray([1, 2, 3])
+    .map(value -> value * 2)
+    .filter(value -> value > 2);
+let results = doubled.toList();
+```
+
+The stream describes the work to do; `map` and `filter` do not immediately build a new list.
+Values are requested when an operation consumes the stream, such as `toList()`, `count()`, or a
+`for` loop. `sortedBy(compare)` is a stateful intermediate operation: the first traversal buffers
+every element, sorts the buffer, and then yields the elements in order, so it costs `O(n)` extra
+space per traversal.
+
+```zeron
+let byLength = Stream<String>.fromArray(["ccc", "a", "bb"])
+    .sortedBy((a, b) -> a.length().compareTo(b.length()))
+    .toList();
+``` Use a stream to express a sequence of transformations, and use a list when you need to
+store the resulting values and change or revisit them.
+
+`collect` reduces a stream through the operations that build a collector: an initial accumulator, a
+step that combines the accumulator with an element, and a conversion of the final accumulator.
+
+```zeron
+let total = numbers.collect(0, (sum, value) -> sum + value, (sum) -> sum * 2);
+```
+
+`collectWith` takes a collector that is already built: a value that adds items with `add` and
+returns its result from `finish`. The collector owns how items accumulate, so the call site passes
+no functions at all:
+
+```zeron
+let csv = names.collectWith(StringJoiner.withSeparator(", "));
+```
+
+A collector is an ordinary value: `add` returns the updated collector instead of changing the old
+one, so the same collector can start as many accumulations as you like.
+
+The `Collector` namespace also holds the collectors for the concrete collections and for numeric
+summaries, so a stream is gathered without naming the target class at the call site:
+
+```zeron
+import zeron.collections.Collector;
+
+let list = values.collectWith(Collector.toArrayList<Int>());
+let queue = values.collectWith(Collector.toLinkedList<Int>());
+let chain = values.collectWith(Collector.toConsList<Int>());
+let set = values.collectWith(Collector.toHashSet<Int>());
+let map = entries.collectWith(Collector.toHashMap<String, Int>());
+let sum = values.collectWith(Collector.summing<Int>());
+```
+
+`toArray`-style collectors fill a mutable collection and hand back a mutable reference to it, so
+the result can be read and extended in place. `toHashMap` needs `Hashable` keys, `toHashSet` needs
+`Hashable` elements, and `summing` works for any `Numeric<T>`, starting from its zero.
+
+These are the canonical `Collector.of` implementation wherever the accumulation allows it, and
+`Collector.of` also builds a collector from an initial accumulator and two functions when no
+dedicated implementation exists:
+
+```zeron
+let bracket = Collector.of<String, Int, String>("",
+    (text, value) -> text + value.toString(), (text) -> "[" + text + "]");
+let text = numbers.collectWith(bracket);
+```
+
+## Complexity and ordering guarantees
+
+Contracts describe capabilities, not performance. The guarantees below belong to the implementations
+the standard library ships. The hash-based rows state expected cost rather than a documented bound,
+because it depends on how `Hashable` distributes keys.
+
+| Type | Access and update | Iteration order |
+| --- | --- | --- |
+| `ArrayList<T>` | index read and write `O(1)`; append amortized `O(1)`; insert or remove in the middle `O(n)` (shifts the tail) | insertion order |
+| `LinkedList<T>` | add or remove at either end `O(1)`; indexed access `O(n)`, walking from the nearer end; no middle editing by index | insertion order |
+| `ArrayDeque<T>` | add or remove at either end amortized `O(1)`; index read `O(1)`; no middle removal | insertion order |
+| `ConsList<T>` | `prepend` `O(1)`; `size` `O(1)`; `last` `O(n)`; persistent, never mutates | head to tail |
+| `HashSet<T>`, `HashMap<K, V>` | hash-based; expected constant time, with cost depending on `Hashable` distribution | not specified |
+| `IdentityHashMap<K, V>` | hash-based on identity; expected constant time | not specified |
+| `SortedSet<T>`, `SortedMap<K, V>` | lookup `O(log n)`; insertion and removal `O(n)` because the ordered arrays shift | ascending by `Comparable` |
+| `PriorityQueue<T>` | `peek` `O(1)`; `add` and `poll` `O(log n)`; remove by value `O(n)` | backing heap order, not sorted; `poll` is ascending |
+| `Stream<T>` | one pass per traversal; most stages `O(1)` per element; `sorted`/`sortedBy` `O(n log n)` time and `O(n)` space | source order, except stateful stages |
+| `IntRange` | `O(1)` per element | ascending or descending, inclusive bounds |
+
+Ordering rules to keep in mind:
+
+- A contract such as `List<T>` or `Set<T>` promises no iteration order. Only the implementation
+you hold does.
+- `ArrayList`, `LinkedList`, `ArrayDeque`, and `ConsList` preserve insertion order. `HashSet`,
+  `HashMap`, and `IdentityHashMap` iterate in an unspecified order that can differ between runs.
+- `SortedSet`, `SortedMap`, and `PriorityQueue` order by `Comparable`. `SortedSet` and `SortedMap`
+  treat values that compare equal as the same element or key.
+- `sorted` and `sort` are unstable: equal elements may change relative order. Use `sortedBy` with a
+  comparator that breaks ties when the order of equal elements matters.
+- `Stream` preserves the encounter order of its source. `sortedBy` buffers and reorders, so it is
+  the one stage that costs `O(n)` space per traversal.
+- Do not mutate a collection while iterating it, except through the cursor the iteration created.
+  `SortedMap` documents this as a programming error; the same discipline applies everywhere.
+
+## Mutable containers of scoped values
+
+A container can accept writes when its element parameter admits scoped values and it declares one
+element write, `mut put(value: T): Unit`:
+
+```zeron
+class ScopedBuffer<T admits scoped> {
+    head: T;
+    tail: Array<T>;
+
+    private constructor new;
+    public constructor of(first: T, rest: T...) = ScopedBuffer.new(first, rest);
+
+    public mut put(value: T): Unit { }
+    public borrow fn get(index: Int): T = this.head;
+    public borrow fn size(): Int = this.tail.length + 1;
+}
+```
+
+The shape is strict. Apart from the write, a member may read the element only through a
+`borrow` member. A mutable container also admits `mut fn clear(): Unit`, which empties it in place,
+and one removal `mut fn remove(): T?`, which returns the empty form. Both keep the receiver's
+origin and need the sealed `&` view. The shape still rejects a second write, a mutable property, and
+a member that takes and returns the element.
+
+A write needs a sealed `&` view, and the value must come from the same scope as the container:
+
+```zeron
+fn write(file: scoped File): Unit {
+    let buffer: &ScopedBuffer<scoped File> = ScopedBuffer.of(file);
+    buffer.put(file);          // accepted: the same origin
+}
+```
+
+An unscoped value, or a value from another scope, is rejected. A mutable container of affine
+elements (`admits once`) stays rejected, because an affine element cannot be read and written in
+place.
+
+## Joining containers from different scopes
+
+An `if` or `match` can join containers from different scopes. The result keeps one scope that no
+branch can widen, and it stays a local value:
+
+```zeron
+fn pick(flag: Boolean, first: scoped File, second: scoped File): Unit {
+    let chosen = if (flag) then FrozenList.of(first) else FrozenList.of(second);
+    let size = chosen.size();   // allowed; the joined value cannot leave
+}
+```
+
+A join that mixes a scoped container with an unscoped one takes the scoped side:
+
+```zeron
+fn promote(flag: Boolean, scopedPart: FrozenList<scoped File>,
+           plain: FrozenList<File>): Boolean {
+    let chosen = if (flag) then scopedPart else plain;
+    return chosen.isEmpty();
+}
+```
+
+Construction is not a join. `FrozenList.of(first, second)` with two different scopes stays
+rejected, because construction has no merge point to justify a joined scope.
+
+## Consuming containers of affine elements
+
+A container can admit values that may be used once, written `class AffineList<T admits once>`. The
+container holds its elements in a chain, and a call that reads an element consumes the container.
+Each element then moves out exactly once:
+
+```zeron
+let list: once AffineList<String> = AffineList.of("ada", "grace");
+let copies = list.map((text) -> text + "!");
+```
+
+`map` returns a new container. With a plain transform, the result is a plain `AffineList<U>`. With
+a `once` transform, written `(once T) -> once U`, the result stays affine. `forEach` and `fold`
+consume the container and observe each element once.
+
+Structural equality and structural hashing are not available on a multi-element affine container.
+Both would read every element, and a read is not a consuming transformation. The compiler reports
+that use with its own error code instead of asking for an equality witness.
+
+## Collections of anonymous existential elements
+
+A collection element type can be a stored anonymous existential. Each element then keeps its own
+hidden contract evidence or `reified` descriptor:
+
+```zeron
+import zeron.collections.ArrayList;
+
+public contract Render {
+    render(): String;
+}
+
+public class Text is Render {
+    public constructor new;
+    public render(): String = "text";
+}
+
+public class Box<T> {
+    public property value: T;
+    public constructor new;
+}
+
+let mut boxes: &ArrayList<Box<: Render>> =
+        ArrayList.of(Box.new(Text.new()));
+boxes.add(Box.new(Text.new()));
+for (let box in boxes) {
+    let rendered = box.value.render();
+}
+```
+
+`ArrayList` stores one holder per element; construction, `add`, `at`, iteration, nested
+collections, and separately compiled collection fields pack and unpack those holders. A
+marker-only element existential keeps the erased payload. Callback operations such as `map` and
+`filter` are not part of this first slice because their callback parameter would itself carry a
+stored existential.
+
+Both are designed to be used with iteration, but they do not have the same purpose: a list is
+storage, while a stream describes a way to produce values. The next chapter introduces
+[for-expressions](16-for-expressions.md), which combine iteration with transformations and
+collection.

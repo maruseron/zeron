@@ -142,4 +142,17 @@ with no or multiple source parameters. The catalog entry and
   view runs and its effect is observable. Stage 4 moves the API-index schema to version 28; the
   index round-trips the mutable shape, its write member, the `admits scoped` marker, and a covariant
   `out` parameter. A same-origin covariance test covers both directions.
-- Parts 14, 18, 19, 15, and 20: designs accepted; implementation not started.
+- Part 14 (ZEP-0226): stages 1-4 landed. A cross-origin join records one fresh origin token, a
+  mixed scoped/unscoped join promotes to the scoped origin, and an affine branch keeps `once`.
+  Mixed-origin container construction stays strict and reports ZR2048. A zero-argument `empty`
+  constructor is admitted, an empty value adopts the expected scope at its use site, and a local
+  bound to the unqualified type cannot enter a scoped use. A mutable container admits an empty
+  factory, `mut fn clear(): Unit`, and removal that returns the element's empty form under the
+  receiver's origin. Stage 5 routes a non-adoptable empty write value to ZR2048. Stage 6 is the
+  documentation and validation pass. All six stages are landed. The validation list is covered:
+  cross-origin joins (including the escape half), mixed promotion, affine `once`, empty adoption,
+  origin-free locals, empty-with-non-empty joins, mutable emptying and removal (static and runtime),
+  and the `scoped Any` parse rejection. The API index needs no change: the schema stays at 28 and the
+  index round-trip test passes. Base-directed joins use the existing common-parent relation and add
+  no origin code of their own.
+- Parts 18, 19, 15, and 20: designs accepted; implementation not started.

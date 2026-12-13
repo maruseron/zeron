@@ -131,36 +131,23 @@ final class ScopedFlow {
         return outer;
     }
 
-    /// Records the origin of a conditional or match result. Every branch must either be unscoped
-    /// or produce a value from the same scoped origin; anything else would let one scoped value
-    /// masquerade as another once the branches converge.
+    /// ZEP-0226: records the origin of a conditional or match result. A shared origin is kept. When
+    /// the branches come from different origins, the result receives a fresh opaque token; no rule
+    /// compares tokens for equality, and the token never matches a contributing origin, so an escape
+    /// still needs a scope that encloses every contributor. A mixed scoped and unscoped pair promotes
+    /// to the scoped origin, because restricting the unscoped branch is always sound.
     void joinBranchOrigins(final Expr result, final Token where, final Origin... branchOrigins) {
-        Origin agreed = null;
-        boolean sawUnscoped = false;
+        Origin shared = null;
         for (final var origin : branchOrigins) {
-            if (origin == null) {
-                sawUnscoped = true;
-                continue;
-            }
-            if (agreed == null) {
-                agreed = origin;
-            } else if (agreed.token() != origin.token()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
-                        where, "Branches join scoped values from " + agreed.description() + " and "
-                                + origin.description()
-                                + "; a scoped branch result must keep a single origin."));
-                return;
+            if (origin == null) continue;
+            if (shared == null) {
+                shared = origin;
+            } else if (shared.token() != origin.token()) {
+                shared = new Origin(where, "joined value of " + shared.description()
+                        + " and " + origin.description());
             }
         }
-        if (agreed == null) return;
-        if (sawUnscoped) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
-                    where, "A branch produces a scoped value from " + agreed.description()
-                            + " while another branch is unscoped; every branch of a scoped "
-                            + "result must share one origin."));
-            return;
-        }
-        results.put(result, agreed);
+        if (shared != null) results.put(result, shared);
     }
 
     /// Rejects a raised effect whose payload carries a scoped value. A raised effect is stored in
@@ -407,6 +394,14 @@ final class ScopedFlow {
                 }
                 checkWrite(call, receiverOrigin);
             }
+            // ZEP-0226: `clear` and removal mutate in place, so they need the same sealed view.
+            if (containerView && !write && call.resolvedSourceMethod() != null
+                    && call.resolvedSourceMethod().isMutating()
+                    && !isMutableView(call.receiver.getType())) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        call.name, "A mutating container member requires a sealed '&' view of the "
+                                + "container."));
+            }
             final var scopedContains = !write && call.name.lexeme().equals("contains")
                     && container != null && container.isScoped() && receiverOrigin != null;
             if (scopedContains) {
@@ -437,7 +432,7 @@ final class ScopedFlow {
                             shared = argumentOrigin;
                         } else if (shared.token() != argumentOrigin.token()) {
                             Zeron.resolutionError(new ResolutionError(
-                                    DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
+                                    DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, call.name,
                                     "Elements combined in one admitted container must share a single "
                                             + "origin; found " + shared.description() + " and "
                                             + argumentOrigin.description() + "."));
@@ -457,9 +452,10 @@ final class ScopedFlow {
                         ? receiverOrigin
                         : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
             } else if (container != null && container.isScoped()
-                    && ContainerQualifiers.returnsElement(context, container, call)) {
-                // Elimination: a `get` on a scoped container yields the element at the receiver's
-                // origin, so it cannot outlive the container.
+                    && (ContainerQualifiers.returnsElement(context, container, call)
+                    || removesElement(call, descriptor))) {
+                // Elimination: a `get` on a scoped container and a removal both yield the element
+                // at the receiver's origin, so it cannot outlive the container.
                 results.put(call, receiverOrigin != null
                         ? receiverOrigin
                         : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
@@ -497,6 +493,22 @@ final class ScopedFlow {
         return descriptor.arity() == 1 && descriptor.parameters().getFirst().equals(element);
     }
 
+    /// ZEP-0226: whether this call removes an element from its mutable container. Removal returns
+    /// the empty form of the element and keeps the receiver's origin.
+    /// ZEP-0226: an empty construction carries no origin, so it can only adopt one at a use site.
+    private static boolean isEmptyValue(final Expr expression) {
+        if (!(expression instanceof Expr.MemberCall call) || !call.arguments.isEmpty()) return false;
+        final var name = call.name.lexeme();
+        return name.equals("empty") || name.equals("none") || name.equals("None");
+    }
+
+    private static boolean removesElement(final Expr.MemberCall call,
+                                         final FunctionDescriptor descriptor) {
+        final var method = call.resolvedSourceMethod();
+        return method != null && method.isMutating() && descriptor.arity() == 0
+                && descriptor.returnType().isNullable();
+    }
+
     /// ZEP-0225: a write accepts only a value with the receiver's origin. An unscoped value, a
     /// foreign origin, and an affine value are rejected.
     private void checkWrite(final Expr.MemberCall call, final Origin receiverOrigin) {
@@ -515,8 +527,16 @@ final class ScopedFlow {
             }
             final var argumentOrigin = originOf(argument);
             if (argumentOrigin == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
-                        call.name, "A mutable scoped container accepts only a same-origin value; "
+                // ZEP-0226 stage 5: an empty value that cannot adopt the write's origin is a
+                // relationship rejection, not an ordinary scoped-use rejection.
+                final var empty = isEmptyValue(argument);
+                Zeron.resolutionError(new ResolutionError(empty
+                        ? DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP
+                        : DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                        call.name, empty
+                        ? "An empty value cannot adopt the required origin here; a write needs a "
+                                + "value from " + receiverOrigin.description() + "."
+                        : "A mutable scoped container accepts only a same-origin value; "
                                 + "found an unscoped value for a container of "
                                 + receiverOrigin.description() + "."));
             } else if (argumentOrigin.token() != receiverOrigin.token()) {

@@ -53,6 +53,20 @@
   A same-origin covariance test covers the accepted widening and the rejected reverse direction.
   The collections and generics guides describe mutable containers, origin-checked writes, element
   covariance, and the qualifier and projection rules.
+- ZEP-0226 stages 1-2 joins and promotion. An `if` or `match` that joins values from different
+  origins now produces one local value; the joined value cannot escape either contributing scope.
+  A join that mixes a scoped and an unscoped branch promotes to the scoped origin, and an affine
+  branch keeps `once`. Mixed-origin container construction stays rejected and now reports ZR2048.
+- ZEP-0226 stage 3 empty factories. A public zero-argument `empty` constructor is admitted on an
+  admitted container. An empty value adopts the expected scope at its immediate use site, and a
+  local bound to the unqualified type cannot later enter a scoped context.
+- ZEP-0226 stage 4 mutable emptying. A mutable scoped container admits a zero-argument `empty`
+  factory, `mut fn clear(): Unit`, and a removal that returns the element's empty form. `clear` and
+  removal keep the receiver's origin and need a sealed `&` view; a removed element cannot escape.
+- ZEP-0226 stage 5. An empty value that cannot adopt a write's origin reports ZR2048 instead of
+  ZR2041. A runtime test clears a mutable buffer and removes one element, and both calls return 0.
+- ZEP-0226 complete. The generics and collections guides describe joins, promotion, empty values, and
+  mutable emptying. The API index is unchanged (schema 28).
 
 ## [0.11.0] - 2026, 10 DEC
 

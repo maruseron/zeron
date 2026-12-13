@@ -157,8 +157,10 @@ public final class ScopedValueTest {
     }
 
     @Test
-    public void rejectsBranchJoinsThatMixOrigins() {
-        assertResolutionErrorContaining("""
+    /// ZEP-0226: a cross-origin join is a local with a fresh token, and a mixed scoped/unscoped
+    /// join promotes to the scoped origin. Both stay usable through a scoped member.
+    public void joinsBranchOrigins() {
+        assertNoResolutionErrors("""
                 class File {
                     public constructor new;
                     public scoped fn checksum(): Long = 0L;
@@ -167,8 +169,8 @@ public final class ScopedValueTest {
                     let chosen = if (first) then left else right;
                     return chosen.checksum();
                 }
-                """, "single origin");
-        assertResolutionErrorContaining("""
+                """);
+        assertNoResolutionErrors("""
                 class File {
                     public constructor new;
                     public scoped fn checksum(): Long = 0L;
@@ -180,8 +182,8 @@ public final class ScopedValueTest {
                     };
                     return chosen.checksum();
                 }
-                """, "single origin");
-        assertResolutionErrorContaining("""
+                """);
+        assertNoResolutionErrors("""
                 class File {
                     public constructor new;
                     public scoped fn checksum(): Long = 0L;
@@ -190,7 +192,7 @@ public final class ScopedValueTest {
                     let chosen = if (first) then file else other;
                     return chosen.checksum();
                 }
-                """, "another branch is unscoped");
+                """);
     }
 
     @Test

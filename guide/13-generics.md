@@ -269,6 +269,11 @@ A write member puts the element in a contravariant position, so a mutable contai
 `out`. Use-site `in` projections are also restricted: they are allowed in parameters, but not in a
 result position and not on a `scoped` container. A write-only view carries no scope of its own.
 
+A join follows the same separation. When an `if` or `match` joins a `scoped` application with an
+unqualified one, the result is scoped, so the qualifier is never dropped. When the branches come
+from different origins, the result keeps one joined origin and cannot escape either contributing
+scope. The element type still joins to the common parent, as an ordinary generic application does.
+
 ## Type erasure
 
 Zeron checks generic types while building a program, but the JVM does not keep every generic type

@@ -54,6 +54,7 @@ public final class AdmittedContainerTest {
                 private constructor new;
 
                 public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                public constructor empty() = FrozenList.empty();
 
                 public borrow fn size(): Int = this.tail.length + 1;
                 public borrow fn isEmpty(): Boolean = false;
@@ -192,13 +193,14 @@ public final class AdmittedContainerTest {
                 """, "escapes through the return type");
     }
 
+    /// ZEP-0226: a join of containers from different origins is a local with a fresh token.
     @Test
-    public void rejectsJoiningContainersFromDifferentOrigins() {
-        assertResolutionErrorContaining(BOX + """
+    public void joinsContainersFromDifferentOrigins() {
+        assertNoResolutionErrors(BOX + """
                 fn pick(flag: Boolean, first: scoped File, second: scoped File): Unit {
                     let chosen = if (flag) then Box.new(first) else Box.new(second);
                 }
-                """, "single origin");
+                """);
     }
 
     @Test
@@ -281,11 +283,12 @@ public final class AdmittedContainerTest {
                     let list = FrozenList.of(first, second);
                 }
                 """, "single origin");
-        assertResolutionErrorContaining(FROZEN_LIST + """
+        // ZEP-0226: the join of two separately constructed containers is accepted.
+        assertNoResolutionErrors(FROZEN_LIST + """
                 fn pick(flag: Boolean, first: scoped File, second: scoped File): Unit {
                     let list = if (flag) then FrozenList.of(first) else FrozenList.of(second);
                 }
-                """, "single origin");
+                """);
     }
 
     @Test
@@ -438,6 +441,132 @@ public final class AdmittedContainerTest {
                 """, "Expected");
     }
 
+    /// ZEP-0226: a join of two origins produces a fresh token and stays usable as a local. A join
+    /// that mixes a scoped and an unscoped branch promotes to the scoped origin.
+    @Test
+    public void joinsCrossOriginAndMixedBranches() {
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn pick(flag: Boolean, first: FrozenList<scoped File>,
+                        second: FrozenList<scoped File>): Int {
+                    let selected = if (flag) then first else second;
+                    return selected.size();
+                }
+                fn promote(flag: Boolean, scopedPart: FrozenList<scoped File>,
+                           plain: FrozenList<File>): Boolean {
+                    let selected = if (flag) then scopedPart else plain;
+                    return selected.isEmpty();
+                }
+                """);
+    }
+
+    /// ZEP-0226: an affine branch promotes the join, so the result stays affine.
+    @Test
+    public void joinsAnAffineBranchWithAPlainOne() {
+        assertNoResolutionErrors(AFFINE_LIST + """
+                fn pick(flag: Boolean, affine: once AffineList<File>,
+                        plain: AffineList<File>): Int {
+                    let chosen = if (flag) then affine else plain;
+                    return chosen.size();
+                }
+                """);
+    }
+
+    /// ZEP-0226 stage 3: an `empty` factory is admitted, its value carries no origin, and a scoped
+    /// parameter adopts it at the use site.
+    @Test
+    public void adoptsAnEmptyFactoryAtTheUseSite() {
+        final var source = """
+                class File {
+                    public constructor new;
+                }
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public constructor empty() = FrozenList.empty();
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn isEmpty(): Boolean = false;
+                }
+                """;
+        assertNoContainerShapeError(source);
+        assertNoResolutionErrors(source + """
+                fn take(list: FrozenList<scoped File>): Unit = ();
+                fn use(): Unit = take(FrozenList.empty());
+                """);
+        // A local bound to the unqualified type stays origin-free and cannot enter a scoped use.
+        assertResolutionErrorContaining(source + """
+                fn take(list: FrozenList<scoped File>): Unit = ();
+                fn use(): Unit {
+                    let empty: FrozenList<File> = FrozenList.empty();
+                    take(empty);
+                }
+                """, "same qualifier");
+    }
+
+    /// ZEP-0226 stage 4: `clear` and removal keep the receiver's origin, need the sealed view, and
+    /// the removed element cannot escape. An empty mutable factory is admitted.
+    @Test
+    public void emptiesAndRemovesFromAMutableContainer() {
+        final var source = mutableBuffer("""
+                    public constructor empty() = ScopedBuffer.empty();
+                    public mut clear(): Unit { }
+                    public mut remove(): T? = null;
+                """);
+        assertNoContainerShapeError(source);
+        assertNoResolutionErrors(source + """
+                fn clearIt(buffer: &ScopedBuffer<scoped File>): Unit = buffer.clear();
+                """);
+        assertResolutionErrorContaining(source + """
+                fn clearIt(buffer: ScopedBuffer<scoped File>): Unit = buffer.clear();
+                """, "mutable reference");
+        assertResolutionErrorContaining(source + """
+                fn takeOne(buffer: &ScopedBuffer<scoped File>): File? = buffer.remove();
+                """, "escapes through the return type");
+    }
+
+    /// ZEP-0226 stage 5: an empty value that cannot adopt a required origin reports ZR2048, and a
+    /// joined origin escapes only through the ordinary escape check.
+    @Test
+    public void routesNonAdoptableEmptyValuesAndJoinedEscapes() {
+        assertResolutionErrorContaining(SCOPED_BUFFER + """
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public constructor empty() = FrozenList.empty();
+                }
+                fn refill(buffer: &ScopedBuffer<scoped FrozenList<File>>): Unit {
+                    buffer.put(FrozenList.empty());
+                }
+                """, "cannot adopt the required origin");
+        assertResolutionErrorContaining(BOX + """
+                fn leak(flag: Boolean, first: scoped File, second: scoped File): File {
+                    let chosen = if (flag) then Box.new(first) else Box.new(second);
+                    return chosen.get();
+                }
+                """, "escapes through the return type");
+    }
+
+    /// ZEP-0226 validation: an empty branch joined with a non-empty one takes the non-empty
+    /// origin, and `scoped Any` has no source form.
+    @Test
+    public void joinsAnEmptyBranchIntoTheNonEmptyOrigin() {
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn keep(file: scoped File): Unit = ();
+                fn use(flag: Boolean, file: scoped File): Unit {
+                    let empty: FrozenList<scoped File> = FrozenList.empty();
+                    let full = FrozenList.of(file);
+                    let list = if (flag) then empty else full;
+                    keep(list.at(0));
+                }
+                """);
+        assertParseError("""
+                fn take(value: scoped Any): Unit = ();
+                """);
+    }
+
     @Test
     public void rejectsInProjectionsInResultsAndOnScopedContainers() {
         assertResolutionErrorContaining("""
@@ -480,7 +609,7 @@ public final class AdmittedContainerTest {
 
     @Test
     public void rejectsUnsoundMutableContainerShapes() {
-        assertResolutionErrorContaining(mutableBuffer("    public mut clear(): Unit { }"),
+        assertResolutionErrorContaining(mutableBuffer("    public mut replaceAll(value: T): T = this.head;"),
                 "not the element write");
         assertResolutionErrorContaining(mutableBuffer("    public mut remove(index: Int): T = this.head;"),
                 "not the element write");
@@ -1041,6 +1170,58 @@ public final class AdmittedContainerTest {
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(2, generated.getMethod("write", String.class).invoke(null, "ada"));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", program + ".class"));
+            Files.deleteIfExists(Path.of("dist", container + ".class"));
+        }
+    }
+
+    /// ZEP-0226 stage 4: `clear` and removal run in place. `clearThenCount` returns 0 and
+    /// `removeThenCount` returns the count after one removal.
+    @Test
+    public void clearsAndRemovesInPlace() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var container = "ClearBuffer" + suffix;
+        final var program = "ClearBufferMain" + suffix;
+        final var source = """
+                class %s<T admits scoped> {
+                    head: T;
+                    size: Int = 1;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = %s.new(first);
+                    public borrow fn count(): Int = this.size;
+                    public mut put(value: T): Unit { }
+                    public mut clear(): Unit { this.size = 0; }
+                    public mut remove(): T? {
+                        if (this.size == 0) {
+                            return null;
+                        }
+                        this.size = this.size - 1;
+                        return this.head;
+                    }
+                }
+                fn clearThenCount(text: scoped String): Int {
+                    let buffer: &%s<scoped String> = %s.of(text);
+                    buffer.clear();
+                    return buffer.count();
+                }
+                fn removeThenCount(text: scoped String): Int {
+                    let buffer: &%s<scoped String> = %s.of(text);
+                    let value = buffer.remove();
+                    return buffer.count();
+                }
+                """.formatted(container, container, container, container, container, container);
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+                    List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                assertEquals(0, generated.getMethod("clearThenCount", String.class).invoke(null, "ada"));
+                assertEquals(0, generated.getMethod("removeThenCount", String.class).invoke(null, "ada"));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", program + ".class"));

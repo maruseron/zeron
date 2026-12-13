@@ -146,6 +146,13 @@ final class AdmittedContainerRules {
         return false;
     }
 
+    /// ZEP-0226: a zero-argument factory named `empty` is origin-polymorphic. It carries no element
+    /// and no origin until a use site supplies one.
+    private static boolean isEmptyFactory(final Stmt.NamedConstructor constructor) {
+        return constructor.name().lexeme().equals("empty")
+                && constructor.typeDescriptor().parameters().isEmpty();
+    }
+
     private static boolean hasMutatingMember(final Stmt.ClassDecl declaration) {
         return declaration.methods().stream().anyMatch(Stmt.Method::isMutating)
                 || declaration.properties().stream().anyMatch(Stmt.Property::isMutating);
@@ -180,6 +187,7 @@ final class AdmittedContainerRules {
                     .anyMatch(parameter -> parameter instanceof FunctionDescriptor)) {
                 reject(constructor.name(), container, "a callback-taking member");
             }
+            if (isEmptyFactory(constructor)) continue;
             if (!takesElementDirectly(constructor.typeDescriptor().parameters(), element)) {
                 reject(constructor.name(), container,
                         "an empty factory; a mutable container requires at least one '"
@@ -190,6 +198,9 @@ final class AdmittedContainerRules {
         for (final var method : declaration.methods()) {
             final var descriptor = method.typeDescriptor();
             if (method.isMutating()) {
+                // ZEP-0226: emptying in place and removal keep the receiver's origin, so they add
+                // no new origin and are not element writes.
+                if (isClearingMember(descriptor) || removesElement(descriptor, element)) continue;
                 writes++;
                 if (descriptor.arity() != 1 || !descriptor.parameters().getFirst().equals(element)
                         || !descriptor.returnType().equals(TypeDescriptor.ofUnit())) {
@@ -207,6 +218,19 @@ final class AdmittedContainerRules {
         for (final var function : declaration.staticFunctions()) {
             checkMutableMember(container, element, function.name(), function.typeDescriptor());
         }
+    }
+
+    /// ZEP-0226: `mut fn clear(): Unit` empties the container in place.
+    private static boolean isClearingMember(final FunctionDescriptor descriptor) {
+        return descriptor.arity() == 0 && descriptor.returnType().equals(TypeDescriptor.ofUnit());
+    }
+
+    /// ZEP-0226: removal returns the empty form of the element, never a bare element, so the
+    /// result carries the receiver's origin instead of inventing one.
+    private static boolean removesElement(final FunctionDescriptor descriptor,
+                                          final TypeParameterDescriptor element) {
+        return descriptor.arity() == 0 && descriptor.returnType().isNullable()
+                && TypeSubstitution.containsAnyTypeParameter(descriptor.returnType(), Set.of(element));
     }
 
     private static void checkMutableMember(final String container,
@@ -267,6 +291,9 @@ final class AdmittedContainerRules {
                     .anyMatch(parameter -> parameter instanceof FunctionDescriptor)) {
                 reject(constructor.name(), container, "a callback-taking member");
             }
+            // ZEP-0226: an empty factory named `empty` carries no element and no origin. Its value
+            // adopts an origin at the use site, so the non-empty construction rule does not apply.
+            if (isEmptyFactory(constructor)) continue;
             if (!takesElementDirectly(constructor.typeDescriptor().parameters(), element)) {
                 reject(constructor.name(), container,
                         "an empty factory; an admitted multi-element container requires at least one '"

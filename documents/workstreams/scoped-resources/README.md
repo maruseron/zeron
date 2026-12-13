@@ -178,7 +178,12 @@ composition, and the API-index revision.
 
 Part 14 ([ZEP-0226](../../zeps/ZEP-0226.md)) adds joins, promotion, and empty-container origins without
 a top type, and lifts part 13's deferred empty construction, `clear`, and removal. Its design was
-accepted on 2026-12-11.
+accepted on 2026-12-11. Stages 1-3 landed on 2026-12-13: cross-origin joins produce one fresh token,
+mixed scoped/unscoped joins promote, affinity joins keep `once`, mixed-origin construction reports
+ZR2048, and an `empty` factory is admitted with use-site adoption of the expected scope. Stage 4
+landed too: a mutable container admits an empty factory, `clear`, and removal under the receiver's
+origin, and a non-adoptable empty write value reports ZR2048. Stage 6 closed the slice with the
+documentation pass and the validation list: the API index is unchanged and keeps schema 28.
 
 Part 19 ([ZEP-0237](../../zeps/ZEP-0237.md)) was split from part 14 at acceptance. It carries the
 parameter equation, free-function return, multi-parameter, and combinator surface, and its design was

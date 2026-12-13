@@ -644,6 +644,8 @@ public sealed interface Expr {
         private MemberCall comparisonCall;
         private MemberCall operatorCall;
         private EvidenceArgument synthesizedEqualityEvidence;
+        private String containerEqualityOwner;
+        private EvidenceArgument containerEqualityEvidence;
         private boolean builtInStringification;
         private boolean nullableStringification;
 
@@ -667,6 +669,15 @@ public sealed interface Expr {
         public EvidenceArgument synthesizedEqualityEvidence() { return synthesizedEqualityEvidence; }
         public void setSynthesizedEqualityEvidence(final EvidenceArgument evidence) {
             synthesizedEqualityEvidence = evidence;
+        }
+        /// ZEP-0224 container equality: the owner class carries a generated element-wise helper and
+        /// the element `Eq<T>` evidence is the only prerequisite.
+        public boolean hasContainerEquality() { return containerEqualityOwner != null; }
+        public String containerEqualityOwner() { return containerEqualityOwner; }
+        public EvidenceArgument containerEqualityEvidence() { return containerEqualityEvidence; }
+        public void setContainerEquality(final String owner, final EvidenceArgument evidence) {
+            containerEqualityOwner = owner;
+            containerEqualityEvidence = evidence;
         }
         public boolean builtInStringification() { return builtInStringification; }
         public void setBuiltInStringification(final boolean value) { builtInStringification = value; }

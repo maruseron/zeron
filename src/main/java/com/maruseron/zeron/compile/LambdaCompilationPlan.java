@@ -859,6 +859,13 @@ final class LambdaCompilationPlan {
                             binary.synthesizedEqualityEvidence().prerequisiteEvidence(),
                             localNames, captured, seen);
                 }
+                if (binary.hasContainerEquality()) {
+                    collectEvidenceCapture(binary.containerEqualityEvidence().forwardToken(),
+                            localNames, captured, seen);
+                    collectEvidenceCaptures(
+                            binary.containerEqualityEvidence().prerequisiteEvidence(),
+                            localNames, captured, seen);
+                }
                 collectCapturedVariables(binary.left, localNames, captured, seen);
                 collectCapturedVariables(binary.right, localNames, captured, seen);
             }

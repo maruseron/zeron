@@ -723,11 +723,14 @@ final class NominalTypeEmitter {
                         SerializationEmitter.emitIfRequested(context, builder, product);
                     } else {
                         final var sourceDeclaration = sourceTypeDeclaration(context, className);
-                        if (sourceDeclaration != null
+                        final var derivesEq = sourceDeclaration != null
                                 && (sourceDeclaration instanceof Stmt.ClassDecl classDeclaration
                                         && classDeclaration.dataClass()
-                                    || derives(derivedContracts(sourceDeclaration), "Eq"))) {
+                                    || derives(derivedContracts(sourceDeclaration), "Eq"));
+                        if (derivesEq) {
                             emitClassEqualityMethod(builder, declaration);
+                        } else {
+                            emitContainerEqualityMethod(builder, declaration);
                         }
                         if (sourceDeclaration != null
                                 && derives(derivedContracts(sourceDeclaration), "Hashable")) {
@@ -1083,6 +1086,91 @@ final class NominalTypeEmitter {
     }
 
     private record StoredComponent(String name, TypeDescriptor type, boolean property) {}
+
+    /// ZEP-0224: an admitted scoped container gets an element-wise equality helper next to the
+    /// ordinary members. Only stored `T` and `Array<T>` components carry the container's elements;
+    /// the helper compares those in declaration order through the element `Eq<T>` evidence.
+    private static void emitContainerEqualityMethod(final ClassBuilder builder,
+                                                    final Stmt.ClassDecl declaration) {
+        final var element = declaration.typeParameters().stream()
+                .filter(parameter -> parameter.admitsScopedArguments())
+                .findFirst().orElse(null);
+        if (element == null) return;
+        final var owner = ClassDesc.of(declaration.name().lexeme());
+        final var elementComponents = storedComponents(declaration).stream()
+                .filter(component -> component.type().equals(element)
+                        || component.type() instanceof ArrayDescriptor array
+                                && array.elementType().equals(element))
+                .toList();
+        if (elementComponents.isEmpty()) return;
+        final var methodHandle = ClassDesc.of("java.lang.invoke.MethodHandle");
+        final var methodType = MethodTypeDesc.of(ConstantDescs.CD_boolean, owner, owner, methodHandle);
+        builder.withMethodBody(IntrinsicDescriptors.DERIVED_EQ, methodType,
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                code -> {
+                    final var unequal = code.newLabel();
+                    final var leftArray = 3;
+                    final var rightArray = 4;
+                    final var index = 5;
+                    for (final var component : elementComponents) {
+                        if (component.type().equals(element)) {
+                            final var componentClass = TypeDescriptor.toJavaClassDesc(
+                                    TypeSubstitution.erase(element));
+                            code.aload(2);
+                            code.aload(0);
+                            emitLoadStoredComponent(code, owner, component, componentClass);
+                            code.aload(1);
+                            emitLoadStoredComponent(code, owner, component, componentClass);
+                            code.invokevirtual(methodHandle, "invoke",
+                                    MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                                            componentClass, componentClass));
+                            code.ifeq(unequal);
+                        } else {
+                            final var arrayClass = TypeDescriptor.toJavaClassDesc(
+                                    TypeSubstitution.erase(component.type()));
+                            code.aload(0);
+                            emitLoadStoredComponent(code, owner, component, arrayClass);
+                            code.astore(leftArray);
+                            code.aload(1);
+                            emitLoadStoredComponent(code, owner, component, arrayClass);
+                            code.astore(rightArray);
+                            code.aload(leftArray);
+                            code.arraylength();
+                            code.aload(rightArray);
+                            code.arraylength();
+                            code.if_icmpne(unequal);
+                            code.iconst_0();
+                            code.istore(index);
+                            final var loop = code.newLabel();
+                            final var done = code.newLabel();
+                            code.labelBinding(loop);
+                            code.iload(index);
+                            code.aload(leftArray);
+                            code.arraylength();
+                            code.if_icmpge(done);
+                            code.aload(2);
+                            code.aload(leftArray);
+                            code.iload(index);
+                            code.aaload();
+                            code.aload(rightArray);
+                            code.iload(index);
+                            code.aaload();
+                            code.invokevirtual(methodHandle, "invoke",
+                                    MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                                            ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+                            code.ifeq(unequal);
+                            code.iinc(index, 1);
+                            code.goto_(loop);
+                            code.labelBinding(done);
+                        }
+                    }
+                    code.iconst_1();
+                    code.ireturn();
+                    code.labelBinding(unequal);
+                    code.iconst_0();
+                    code.ireturn();
+                });
+    }
 
     private static void emitClassEqualityMethod(final ClassBuilder builder,
                                                final Stmt.ClassDecl declaration) {

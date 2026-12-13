@@ -582,6 +582,28 @@ final class MemberInteropResolver {
         return resolveMemberCall(context, call, null, expectedType);
     }
 
+    /// ZEP-0224: the expected result type selects between two same-named transformation overloads
+    /// whose only meaningful difference is the container qualifier. `canAssign` deliberately ignores
+    /// the qualifier, so this is a separate tie-break: when the expected type is a qualified container
+    /// and exactly one candidate returns a container with the same base and matching qualifiers, that
+    /// candidate is chosen. Otherwise the caller falls back to the existing first-match behavior.
+    static Stmt.Method selectByExpectedQualifier(final List<Stmt.Method> methods,
+                                                 final TypeDescriptor expectedType) {
+        if (expectedType == null) return null;
+        final var expected = TypeDescriptor.qualifiedContainer(expectedType);
+        if (expected == null) return null;
+        final var base = expected.baseType().name();
+        Stmt.Method match = null;
+        for (final var method : methods) {
+            final var result = TypeDescriptor.qualifiedContainer(method.typeDescriptor().returnType());
+            if (result == null || !result.baseType().name().equals(base)) continue;
+            if (result.isScoped() != expected.isScoped() || result.isOnce() != expected.isOnce()) continue;
+            if (match != null) return null;
+            match = method;
+        }
+        return match;
+    }
+
     private static GenericDescriptor continuationType(final TypeDescriptor type) {
         var candidate = type;
         if (candidate instanceof ReferenceDescriptor reference) candidate = reference.baseType();
@@ -1039,7 +1061,11 @@ final class MemberInteropResolver {
                 : appliedContract.declaration().methods().stream()
                         .filter(method -> method.name().lexeme().equals(call.name.lexeme()))
                         .toList();
-        final var classMethod = classMethods.isEmpty() ? null : classMethods.getFirst();
+        final var preferredClassMethod = classMethods.size() > 1
+                ? selectByExpectedQualifier(classMethods, expectedType) : null;
+        final var classMethod = preferredClassMethod != null
+                ? preferredClassMethod
+                : (classMethods.isEmpty() ? null : classMethods.getFirst());
         final var contractMethod = classMethod != null || contractMethods.isEmpty()
                 ? null : contractMethods.getFirst();
         final var contractMethodOwner = appliedContract == null ? null : appliedContract.declaration();

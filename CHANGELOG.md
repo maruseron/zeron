@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Compiler and language work
+
+- ZEP-0224 scoped container transformations and equality. A read-only multi-element container that
+  stores an `Array<T>` now admits `map`, `flatMap`, `fold`, `forEach`, and `contains(value: T)`.
+  `scoped T` and a `scoped` function-type result parse over a relative `admits scoped` type
+  parameter, so the derived callback shape is writable. The expected result type selects the derived
+  (scoped) or independent overload. Container equality derives from one element `Eq<T>` evidence,
+  and `==`/`!=` between scoped containers and a `contains` argument have a static same-origin
+  precondition. `==`/`!=` on an admitted container lowers to a generated element-wise helper that
+  compares stored `T` and `Array<T>` components through the element `Eq<T>` evidence.
+
 ## [0.11.0] - 2026, 10 DEC
 
 ### Compatibility and migration

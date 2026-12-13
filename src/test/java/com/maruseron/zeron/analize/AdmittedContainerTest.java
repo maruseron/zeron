@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
@@ -18,6 +19,8 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /// ZEP-0202 and ZEP-0223: `admits scoped` / `admits once`, container normalization, introduction
@@ -83,6 +86,21 @@ public final class AdmittedContainerTest {
         final var parameter = box.typeParameters().getFirst();
         assertTrue(parameter.admitsScopedArguments());
         assertTrue(parameter.admitsOnceArguments());
+    }
+
+    /// ZEP-0224: a callback over a relative `admits scoped` type parameter may carry the derived
+    /// `scoped` marker on its parameter and on its result.
+    @Test
+    public void parsesDerivedCallbackQualifiers() {
+        final var parsed = parse("""
+                fn use<T admits scoped>(callback: (scoped T) -> scoped T): Unit = ();
+                """);
+        final var function = (Stmt.FunctionDeclaration) parsed.stream()
+                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
+        final var callback = (FunctionDescriptor) function.typeDescriptor().parameters().getFirst();
+        assertTrue(callback.isScopedParameter(0));
+        assertTrue(callback.scopedResult());
+        assertEquals("(scoped T) -> scoped T", TypeFormatter.format(callback));
     }
 
     @Test
@@ -302,6 +320,168 @@ public final class AdmittedContainerTest {
                     public fold<A>(initial: A, combine: (A, T) -> A): A = initial;
                     public forEach(action: (T) -> Unit): Unit = ();
                 }
+                """);
+    }
+
+    /// ZEP-0224: the derived shape pairs a `scoped` callback parameter and result with a scoped
+    /// container result. `FrozenList<scoped R>` normalizes to the canonical `scoped FrozenList<R>`.
+    @Test
+    public void admitsTheDerivedTransformationShape() {
+        final var parsed = parse("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+
+                    public map<R admits scoped>(transform: (scoped T) -> scoped R): FrozenList<scoped R> = null;
+                    public flatMap<R admits scoped>(transform: (scoped T) -> FrozenList<scoped R>): FrozenList<scoped R> = null;
+                }
+                """);
+        final var list = (Stmt.ClassDecl) parsed.stream()
+                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+        final var map = list.methods().stream()
+                .filter(method -> method.name().lexeme().equals("map")).findFirst().orElseThrow();
+        final var mapCallback = (FunctionDescriptor) map.typeDescriptor().parameters().getFirst();
+        assertTrue(mapCallback.isScopedParameter(0));
+        assertTrue(mapCallback.scopedResult());
+        final var mapResult = (GenericDescriptor) map.typeDescriptor().returnType();
+        assertTrue(mapResult.isScoped());
+        final var flatMap = list.methods().stream()
+                .filter(method -> method.name().lexeme().equals("flatMap")).findFirst().orElseThrow();
+        final var flatMapResult = (GenericDescriptor) flatMap.typeDescriptor().returnType();
+        assertTrue(flatMapResult.isScoped());
+        assertEquals(TypeFormatter.format(map.typeDescriptor().parameters().getFirst()),
+                "(scoped T) -> scoped R");
+    }
+
+    /// ZEP-0224: the expected result type picks the derived or independent overload. A scoped
+    /// expected container selects the scoped-returning member; an unscoped expected container leaves
+    /// the choice to the existing first-match path.
+    @Test
+    public void selectsTheTransformationShapeFromTheExpectedQualifier() {
+        final var parsed = parse("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+
+                    public map<R>(transform: (T) -> R): FrozenList<R> = null;
+                    public map<R admits scoped>(transform: (scoped T) -> scoped R): FrozenList<scoped R> = null;
+                }
+                """);
+        final var list = (Stmt.ClassDecl) parsed.stream()
+                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+        final var scopedExpected = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("FrozenList"),
+                List.of(TypeDescriptor.ofInt()), true, false);
+        final var derived = MemberInteropResolver.selectByExpectedQualifier(list.methods(), scopedExpected);
+        assertNotNull(derived);
+        final var derivedResult = (GenericDescriptor) derived.typeDescriptor().returnType();
+        assertTrue(derivedResult.isScoped());
+        final var plainExpected = TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"),
+                List.of(TypeDescriptor.ofInt()));
+        assertNull(MemberInteropResolver.selectByExpectedQualifier(list.methods(), plainExpected));
+    }
+
+    /// ZEP-0224: a scoped container compares only with the same origin, and `contains` accepts only
+    /// a same-origin argument.
+    @Test
+    public void rejectsComparingScopedContainersFromDifferentOrigins() {
+        assertResolutionErrorContaining(FROZEN_LIST + """
+                fn compare(first: FrozenList<scoped File>, second: FrozenList<scoped File>): Boolean =
+                    first == second;
+                """, "same origin");
+    }
+
+    @Test
+    public void rejectsContainsWithAForeignOriginArgument() {
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn first(): T = this.head;
+                    public contains(value: T): Boolean = false;
+                }
+                fn use(list: FrozenList<scoped File>, file: scoped File): Boolean = list.contains(file);
+                """, "same-origin 'contains' argument");
+    }
+
+    @Test
+    public void acceptsContainsWithAReceiverDerivedArgument() {
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn first(): T = this.head;
+                    public contains(value: T): Boolean = false;
+                }
+                fn use(list: FrozenList<scoped File>): Boolean = list.contains(list.first());
+                """);
+    }
+
+    /// ZEP-0224: container equality derives from one `Eq<T>` evidence for the element type, so a
+    /// container of `Int` compares without a separate `Eq<FrozenList<Int>>` witness. `fold` and
+    /// `forEach` are `borrow` observations and are callable on a scoped receiver.
+    @Test
+    public void comparesContainersWithElementEq() {
+        final var source = "import zeron.lang.Eq;\n" + FROZEN_LIST + """
+                fn same(first: FrozenList<Int>): Boolean = first == first;
+                """;
+        new com.maruseron.zeron.compile.CompilationService(parse(source),
+                "AdmittedEq" + UUID.randomUUID().toString().replace("-", "")).resolve();
+    }
+
+    @Test
+    public void callsFoldAndForEachOnAScopedContainer() {
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public borrow fn size(): Int = this.tail.length + 1;
+                    public borrow fn fold<A>(initial: A, combine: (A, T) -> A): A = initial;
+                    public borrow fn forEach(action: (T) -> Unit): Unit = ();
+                }
+                fn use(list: FrozenList<scoped File>): Int {
+                    list.forEach({ f -> () });
+                    return list.fold(0, { count, f -> count });
+                }
+                """);
+    }
+
+    /// ZEP-0224 end to end: the independent `map` overload resolves on the fixture and the lambda
+    /// is checked against its element callback type.
+    @Test
+    public void callsMapWithTheIndependentShape() {
+        assertNoResolutionErrors("""
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public map<R>(transform: (T) -> R): FrozenList<R> =
+                        FrozenList.of(transform(this.head));
+                }
+                fn use(list: FrozenList<Int>): FrozenList<Int> = list.map({ value -> value + 1 });
                 """);
     }
 
@@ -603,6 +783,48 @@ public final class AdmittedContainerTest {
                 List.of(TypeDescriptor.ofString()), true, false);
         assertEquals(TypeDescriptor.toJavaClassDesc(plainList),
                 TypeDescriptor.toJavaClassDesc(qualifiedList));
+    }
+
+    /// ZEP-0224: `==` on an admitted container lowers to element-wise `Eq<T>` calls. The generated
+    /// helper compares the stored `head: T` and `tail: Array<T>` components.
+    @Test
+    public void lowersContainerEqualityToElementComparison() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var container = "EqList" + suffix;
+        final var program = "ContainerEqMain" + suffix;
+        final var source = """
+                import zeron.lang.Eq;
+                class %s<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = %s.new(first, rest);
+                    public borrow fn size(): Int = this.tail.length + 1;
+                }
+                fn same(): Boolean = %s.of("a", "b") == %s.of("a", "b");
+                fn differs(): Boolean = %s.of("a", "b") == %s.of("a", "c");
+                fn notSame(): Boolean = %s.of("a", "b") != %s.of("a", "c");
+                fn headDiffers(): Boolean = %s.of("x", "b") == %s.of("a", "b");
+                """.formatted(container, container, container, container,
+                container, container, container, container,
+                container, container);
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+                    List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                assertEquals(Boolean.TRUE, generated.getMethod("same").invoke(null));
+                assertEquals(Boolean.FALSE, generated.getMethod("differs").invoke(null));
+                assertEquals(Boolean.TRUE, generated.getMethod("notSame").invoke(null));
+                assertEquals(Boolean.FALSE, generated.getMethod("headDiffers").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", program + ".class"));
+            Files.deleteIfExists(Path.of("dist", container + ".class"));
+        }
     }
 
     private static void assertNoResolutionErrors(final String source) {

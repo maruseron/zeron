@@ -2472,7 +2472,11 @@ public final class Parser {
             error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     "A scoped array is not supported in this version; indexing would expose the "
                             + "scoped value. Use a scoped concrete class or contract type.");
-        } else if (base instanceof TypeParameterDescriptor) {
+        } else if (base instanceof TypeParameterDescriptor parameter) {
+            // ZEP-0224: a type parameter that opted in with `admits scoped` is relative-qualified
+            // throughout its signature, so the derived callback forms `scoped T` and `scoped U` are
+            // writable. A parameter without the marker keeps the version-1 rejection.
+            if (parameter.admitsScopedArguments()) return;
             error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     "A scoped type parameter requires the deferred generic admissibility design in "
                             + "ZEP-0202. Use a scoped concrete class or contract type.");
@@ -3240,12 +3244,16 @@ public final class Parser {
                 }
                 consume(RIGHT_PAREN, "Expect ')' after lambda parameter types.");
                 if (match(ARROW)) {
-                    final var onceResult = matchSoftKeyword("once");
+                    final var resultMarkers = matchBindingMarkers();
+                    final var scopedResult = resultMarkers.scoped();
+                    final var onceResult = resultMarkers.once();
                     final var returnType = collectType();
                     final var raisedEffects = parseRaisedEffects();
+                    if (scopedResult) validateScopedType(returnType, previous(), false);
                     if (onceResult) validateAffineType(returnType, previous());
                     type = TypeDescriptor.functionWithEffectsOf("", returnType, parameters,
-                            List.of(), raisedEffects).withScopedSignature(scopedParameters, false, false)
+                            List.of(), raisedEffects)
+                            .withScopedSignature(scopedParameters, false, scopedResult)
                             .withAffinitySignature(onceParameters, false, onceResult, false);
                 } else if (parameters.size() == 1 && !(check(DOT) && checkNext(LEFT_PAREN))) {
                     if (scopedParameters.getFirst() || onceParameters.getFirst()) {

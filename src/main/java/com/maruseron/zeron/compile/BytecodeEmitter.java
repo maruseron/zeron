@@ -753,6 +753,13 @@ final class BytecodeEmitter {
                 if (binary.operatorCall() != null) {
                     emitMemberCall(context, composer, binary.operatorCall());
                     context.lastEmittedType = binary.getType();
+                } else if (binary.hasContainerEquality()) {
+                    emitContainerEqualityCall(context, composer, binary);
+                    if (binary.operator.type() == TokenType.BANG_EQUAL) {
+                        composer.iconst_1();
+                        composer.ixor();
+                    }
+                    context.lastEmittedType = TypeDescriptor.ofBoolean();
                 } else if (binary.synthesizedEqualityEvidence() != null) {
                     emitEqualityEvidenceCall(context, composer, binary);
                     if (binary.operator.type() == TokenType.BANG_EQUAL) {
@@ -2255,6 +2262,26 @@ final class BytecodeEmitter {
         composer.invokevirtual(ClassDesc.of("java.lang.invoke.MethodHandle"), "invoke",
                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(signature.returnType()), parameterTypes));
         context.lastEmittedType = signature.returnType();
+    }
+
+    /// ZEP-0224: emits an element-wise container comparison. The owner class provides a generated
+    /// `$zeron$eq(owner, owner, MethodHandle)` helper; the element evidence is adapted to the erased
+    /// `(Object, Object) -> boolean` shape so boxing and reference elements share one path.
+    private static void emitContainerEqualityCall(final CompilationContext context,
+                                                  final CodeBuilder composer,
+                                                  final Expr.Binary binary) {
+        final var owner = ClassDesc.of(binary.containerEqualityOwner());
+        final var methodHandle = ClassDesc.of("java.lang.invoke.MethodHandle");
+        emitExpr(context, composer, binary.left);
+        emitExpr(context, composer, binary.right);
+        emitEvidenceArguments(context, composer, List.of(binary.containerEqualityEvidence()));
+        composer.ldc(MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+        composer.invokevirtual(methodHandle, "asType",
+                MethodTypeDesc.of(methodHandle, ClassDesc.of("java.lang.invoke.MethodType")));
+        composer.invokestatic(owner, IntrinsicDescriptors.DERIVED_EQ,
+                MethodTypeDesc.of(ConstantDescs.CD_boolean, owner, owner, methodHandle));
+        context.lastEmittedType = TypeDescriptor.ofBoolean();
     }
 
     /// Emits a left-associative built-in concatenation chain through a single

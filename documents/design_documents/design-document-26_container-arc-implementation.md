@@ -104,7 +104,17 @@ with no or multiple source parameters. The catalog entry and
 
 ## Status
 
-- Part 12, stage 1: the independent transformation and equality member boundary is admitted, and
-  the `ZR2048` diagnostic is catalogued. Derived-shape expected-type selection, `fold`/`forEach`
-  call-site `borrow` plumbing, and same-origin equality remain.
+- Part 12 (ZEP-0224): implementation landed at the analysis and runtime level. The independent and
+  derived transformation shapes are admitted, `scoped T`/`scoped U` over relative parameters parse,
+  expected-type selection chooses the shape, `fold`/`forEach`/`map` calls resolve on the fixture, and
+  container equality derives from one `Eq<T>` element evidence with a static same-origin precondition
+  for `==`/`!=` and `contains`. The `ZR2048` diagnostic is catalogued.
+- Runtime equality: each admitted scoped container gets a generated `$zeron$eq(owner, owner,
+  MethodHandle)` helper that compares stored `T` and `Array<T>` components in declaration order. The
+  call site adapts the element `Eq<T>` handle to the erased `(Object, Object) -> boolean` shape, so
+  reference elements use a checkcast and primitive elements would box. Only scoped-admitting
+  containers with element-bearing storage qualify; affine equality stays deferred to ZEP-0235.
+- Known gap surfaced by the runtime test: a generic factory call with a bare type-variable parameter
+  passes a primitive argument without boxing (`EqList.of(1, 2)`), so the primitive-element path
+  cannot be compiled today. The runtime equality test uses reference elements.
 - Parts 17, 13, 14, 18, 19, 15, and 20: designs accepted; implementation not started.

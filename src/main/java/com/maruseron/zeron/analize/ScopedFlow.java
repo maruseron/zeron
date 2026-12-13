@@ -270,6 +270,26 @@ final class ScopedFlow {
                         + "may leave a scoped method."));
     }
 
+    /// ZEP-0224: two scoped containers compare only with the same qualifier and the same origin.
+    /// The qualifier is already part of the descriptor, so `ensureExact` rejects a mixed pair. This
+    /// adds the origin half: when both operands are scoped containers with distinct known origins,
+    /// the comparison is rejected statically.
+    void checkSameOriginContainerComparison(final Expr left, final Expr right, final Token where) {
+        final var leftContainer = ContainerQualifiers.qualified(left.getType());
+        final var rightContainer = ContainerQualifiers.qualified(right.getType());
+        if (leftContainer == null || rightContainer == null) return;
+        if (!leftContainer.isScoped() || !rightContainer.isScoped()) return;
+        final var leftOrigin = originOf(left);
+        final var rightOrigin = originOf(right);
+        if (leftOrigin == null || rightOrigin == null) return;
+        if (leftOrigin.token() != rightOrigin.token()) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
+                    "Scoped containers from " + leftOrigin.description() + " and "
+                            + rightOrigin.description()
+                            + " cannot be compared; comparison requires the same origin."));
+        }
+    }
+
     void checkArgument(final Expr argument, final boolean scopedParameter, final Token where) {
         if (argument == null || scopedParameter) return;
         final var origin = originOf(argument);
@@ -360,6 +380,24 @@ final class ScopedFlow {
             }
         }
         if (descriptor != null) {
+            // ZEP-0224: `contains` on a scoped container takes the receiver-tied element view, so an
+            // unscoped or foreign-origin argument is rejected instead of being read as an ordinary
+            // parameter.
+            final var scopedContains = call.name.lexeme().equals("contains")
+                    && container != null && container.isScoped() && receiverOrigin != null;
+            if (scopedContains) {
+                for (final var argument : call.arguments) {
+                    final var argumentOrigin = originOf(argument);
+                    if (argumentOrigin == null || argumentOrigin.token() != receiverOrigin.token()) {
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
+                                "A scoped container accepts only a same-origin 'contains' argument; "
+                                        + "found " + (argumentOrigin == null ? "an unscoped value"
+                                                : argumentOrigin.description())
+                                        + " for a container of " + receiverOrigin.description() + "."));
+                    }
+                }
+            }
             if (admitsScopedElement(call)) {
                 // Introduction: the admitted element parameter accepts a scoped value and the
                 // constructed container carries the argument's origin. A multi-element construction
@@ -379,6 +417,10 @@ final class ScopedFlow {
                                             + argumentOrigin.description() + "."));
                         }
                     }
+                    checkArgument(argument, true, call.name);
+                }
+            } else if (scopedContains) {
+                for (final var argument : call.arguments) {
                     checkArgument(argument, true, call.name);
                 }
             } else {

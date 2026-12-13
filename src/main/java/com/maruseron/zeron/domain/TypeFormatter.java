@@ -58,6 +58,7 @@ public final class TypeFormatter {
                                     + typeParameterConstraints(parameter))
                             .collect(Collectors.joining(", ", "<", ">")))
                     + formatParameters(function)
+                    + (function.scopedResult() ? "scoped " : "")
                     + (function.onceResult() ? "once " : "")
                     + format(function.returnType())
                     + (function.raisedEffects().isEmpty() ? ""

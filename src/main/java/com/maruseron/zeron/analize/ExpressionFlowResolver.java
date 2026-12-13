@@ -1110,6 +1110,8 @@ final class ExpressionFlowResolver {
                     ensureExact(context, binary.operator, refinedLeftType, refinedRightType);
                 }
                 if (equalityOperator) {
+                    context.scopedFlow.checkSameOriginContainerComparison(binary.left, binary.right,
+                            binary.operator);
                     resolveEquality(context, binary, refinedLeftType);
                     binary.setType(TypeDescriptor.ofBoolean());
                     yield TypeDescriptor.ofBoolean();
@@ -1728,6 +1730,29 @@ final class ExpressionFlowResolver {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     binary.operator, "The standard Eq<T> contract is not available."));
         }
+        // ZEP-0224: equality on an admitted container derives from one `Eq<T>` evidence for the
+        // element type. No separate `Eq<Container<T>>` evidence is required or introduced.
+        if (comparableType instanceof GenericDescriptor container
+                && isAdmittedContainerClass(context, container)) {
+            final var element = container.typeParameters().getFirst();
+            final var elementEquality = TypeDescriptor.genericOf(
+                    TypeDescriptor.ofName(equalityContract.name().lexeme()), element);
+            if (!TypeClassEvidence.hasEvidence(context, elementEquality, element, binary.operator)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        binary.operator, "No Eq witness is in scope for container element '"
+                                + TypeFormatter.format(element) + "'."));
+            }
+            final var elementEvidence = TypeClassEvidence.selectEqualityMethod(
+                    context, element, binary.operator);
+            if (!(elementEvidence.signature().returnType() instanceof BooleanDescriptor)) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                        binary.operator, "Eq.eq must return Boolean."));
+            }
+            binary.setContainerEquality(container.baseType().name(), elementEvidence);
+            return;
+        }
+
         final var equalityTarget = operandBaseType instanceof NullableDescriptor
                 ? operandBaseType : comparableType;
         final var equalityType = TypeDescriptor.genericOf(
@@ -1752,6 +1777,32 @@ final class ExpressionFlowResolver {
                     binary.operator, "Eq.eq must return Boolean."));
         }
         binary.setSynthesizedEqualityEvidence(equalityEvidence);
+    }
+
+    /// Whether the generic application names a class whose element parameter opted in with
+    /// `admits scoped` or `admits once`, which is the admitted-container equality case.
+    private static boolean isAdmittedContainerClass(final ResolutionContext context,
+                                                    final GenericDescriptor container) {
+        if (container.typeParameters().isEmpty()) return false;
+        final var declaration = context.classes.get(container.baseType().name());
+        if (declaration == null) return false;
+        // Affine equality is deferred to ZEP-0235, so only a scoped-admitting element qualifies.
+        final var element = declaration.typeParameters().stream()
+                .filter(parameter -> parameter.admitsScopedArguments())
+                .findFirst().orElse(null);
+        if (element == null) return false;
+        // The generated helper compares stored `T` and `Array<T>` components, so at least one must
+        // exist for the lowering to represent the container's elements.
+        return declaration.fields().stream().anyMatch(field -> holdsElement(field.type(), element))
+                || declaration.properties().stream()
+                        .anyMatch(property -> holdsElement(property.type(), element));
+    }
+
+    private static boolean holdsElement(final TypeDescriptor type,
+                                        final TypeParameterDescriptor element) {
+        if (type.equals(element)) return true;
+        return type instanceof com.maruseron.zeron.domain.ArrayDescriptor array
+                && array.elementType().equals(element);
     }
 
     private static boolean isRelationalOperator(final TokenType operator) {

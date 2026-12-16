@@ -776,7 +776,9 @@ final class LambdaResolver {
                         || ContainerQualifiers.isScoped(expectedType.parameters().get(i))) {
                     context.scopedFlow.bindParameter(parameter, parameter.lexeme());
                 }
-                if (expectedType.isOnceParameter(i)
+                if (expectedType.isBorrowParameter(i)) {
+                    context.affinityFlow.bindBorrowedParameter(parameter);
+                } else if (expectedType.isOnceParameter(i)
                         || ContainerQualifiers.isOnce(expectedType.parameters().get(i))) {
                     context.affinityFlow.bindParameter(parameter, parameter.lexeme());
                 }
@@ -827,7 +829,9 @@ final class LambdaResolver {
                             expectedType.scopedReceiver(), expectedType.scopedResult())
                     .withAffinitySignature(expectedType.onceParameterFlags(),
                             expectedType.onceReceiver(), expectedType.onceResult(),
-                            expectedType.borrowReceiver());
+                            expectedType.borrowReceiver())
+                    .withParameterModes(expectedType.parameterModes(),
+                            expectedType.borrowOnceParameterFlags());
             if (lambda.codeModelType() != null) {
                 validateCodeModelLambda(context, lambda, lambdaParameters);
             }
@@ -1273,7 +1277,9 @@ final class LambdaResolver {
             if (descriptor.isScopedParameter(i) || ContainerQualifiers.isScoped(parameterType)) {
                 context.scopedFlow.bindParameter(parameterNames.get(i), parameterNames.get(i).lexeme());
             }
-            if (descriptor.isOnceParameter(i) || ContainerQualifiers.isOnce(parameterType)) {
+            if (descriptor.isBorrowParameter(i)) {
+                context.affinityFlow.bindBorrowedParameter(parameterNames.get(i));
+            } else if (descriptor.isOnceParameter(i) || ContainerQualifiers.isOnce(parameterType)) {
                 context.affinityFlow.bindParameter(parameterNames.get(i), parameterNames.get(i).lexeme());
             }
         }

@@ -2770,7 +2770,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var scoped : function.scopedParameterFlags()) output.writeBoolean(scoped);
         output.writeBoolean(function.scopedReceiver());
         output.writeBoolean(function.scopedResult());
-        for (final var once : function.onceParameterFlags()) output.writeBoolean(once);
+        // ZEP-0236: one byte per parameter encodes the mode in the low bits and the `borrow once`
+        // element-view marker in bit 4. The scoped flags stay separate because scoping is orthogonal.
+        for (int i = 0; i < function.parameters().size(); i++) {
+            final var encoded = function.parameterMode(i).ordinal()
+                    | (function.isBorrowOnceParameter(i) ? 0x10 : 0);
+            output.writeByte(encoded);
+        }
         output.writeBoolean(function.onceReceiver());
         output.writeBoolean(function.onceResult());
         output.writeBoolean(function.borrowReceiver());
@@ -2790,8 +2796,32 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (int i = 0; i < parameters.size(); i++) scopedParameters.add(input.readBoolean());
         final var scopedReceiver = input.readBoolean();
         final var scopedResult = input.readBoolean();
-        final var onceParameters = new ArrayList<Boolean>();
-        for (int i = 0; i < parameters.size(); i++) onceParameters.add(input.readBoolean());
+        return readFunctionTail(input, name, receiverType, returnType, parameters, typeParameters,
+                effects, scopedParameters, scopedReceiver, scopedResult);
+    }
+
+    /// Reads the mode bytes and receiver flags with a per-parameter mode enumeration.
+    private static FunctionDescriptor readFunctionTail(final DataInputStream input,
+                                                       final String name,
+                                                       final TypeDescriptor receiverType,
+                                                       final TypeDescriptor returnType,
+                                                       final List<TypeDescriptor> parameters,
+                                                       final List<TypeParameterDescriptor> typeParameters,
+                                                       final List<TypeDescriptor> effects,
+                                                       final List<Boolean> scopedParameters,
+                                                       final boolean scopedReceiver,
+                                                       final boolean scopedResult) throws IOException {
+        final var modes = new ArrayList<ParameterMode>();
+        final var borrowOnce = new ArrayList<Boolean>();
+        for (int i = 0; i < parameters.size(); i++) {
+            final var encoded = input.readUnsignedByte();
+            final var ordinal = encoded & 0x0F;
+            modes.add(ordinal < ParameterMode.values().length
+                    ? ParameterMode.values()[ordinal] : ParameterMode.ORDINARY);
+            borrowOnce.add((encoded & 0x10) != 0);
+        }
+        final var onceParameters = modes.stream()
+                .map(mode -> mode == ParameterMode.ONCE).toList();
         final var onceReceiver = input.readBoolean();
         final var onceResult = input.readBoolean();
         final var borrowReceiver = input.readBoolean();
@@ -2800,7 +2830,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 : TypeDescriptor.receiverFunctionOf(name, receiverType, returnType,
                         parameters, typeParameters, effects);
         return function.withScopedSignature(scopedParameters, scopedReceiver, scopedResult)
-                .withAffinitySignature(onceParameters, onceReceiver, onceResult, borrowReceiver);
+                .withAffinitySignature(onceParameters, onceReceiver, onceResult, borrowReceiver)
+                .withParameterModes(modes, borrowOnce);
     }
 
     private static void writeTypeParameters(final DataOutputStream output,

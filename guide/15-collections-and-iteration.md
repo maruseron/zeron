@@ -492,6 +492,23 @@ let copies = list.map((text) -> text + "!");
 a `once` transform, written `(once T) -> once U`, the result stays affine. `forEach` and `fold`
 consume the container and observe each element once.
 
+`filter` keeps a derived container of the receiver's elements and preserves its qualifier and
+origin. On plain and scoped read-only containers the predicate is the ordinary pure `(T) -> Boolean`.
+On an affine container the predicate must borrow the at-most-once element view:
+
+```zeron
+// on AffineList<T admits once>
+once fn filter(predicate: (borrow once T) -> Boolean): AffineList<T>
+
+let kept = list.filter((text) -> text != "drop");
+```
+
+The filter result may be empty; an empty result still belongs to the receiver's scope rather than
+becoming a fresh origin. On an affine receiver every element is consumed exactly once, either moved
+into the result when the predicate is true or abandoned when it is false. An ordinary reusable
+predicate on an affine container is rejected with a diagnostic naming `borrow`. Mutable containers
+do not admit filtering.
+
 Structural equality and structural hashing are not available on a multi-element affine container.
 Both would read every element, and a read is not a consuming transformation. The compiler reports
 that use with its own error code instead of asking for an equality witness.
@@ -528,9 +545,9 @@ for (let box in boxes) {
 
 `ArrayList` stores one holder per element; construction, `add`, `at`, iteration, nested
 collections, and separately compiled collection fields pack and unpack those holders. A
-marker-only element existential keeps the erased payload. Callback operations such as `map` and
-`filter` are not part of this first slice because their callback parameter would itself carry a
-stored existential.
+marker-only element existential keeps the erased payload. On collections of stored anonymous
+existential elements, callback operations such as `map` and `filter` are not part of this first
+slice because their callback parameter would itself carry a stored existential.
 
 Both are designed to be used with iteration, but they do not have the same purpose: a list is
 storage, while a stream describes a way to produce values. The next chapter introduces

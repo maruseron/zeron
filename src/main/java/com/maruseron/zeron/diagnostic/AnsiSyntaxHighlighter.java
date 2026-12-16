@@ -84,7 +84,7 @@ public final class AnsiSyntaxHighlighter {
                     || isGenericAdmissibilityMarker(tokens, index);
             case "once" -> followsAffinityMarker(tokens, index, true)
                     || isGenericAdmissibilityMarker(tokens, index);
-            case "borrow" -> followsAffinityMarker(tokens, index, false);
+            case "borrow" -> followsAffinityMarker(tokens, index, true);
             default -> false;
         };
     }
@@ -107,16 +107,17 @@ public final class AnsiSyntaxHighlighter {
         return !lexeme.isEmpty() && Character.isUpperCase(lexeme.charAt(0));
     }
 
-    /// `once` is a soft keyword: a method modifier (`once fn`, `once mut fn`, `scoped once fn`), or a
-    /// parameter, receiver, or result marker before a type name (`once Stream`). `borrow` is a method
-    /// modifier only. A binding or call that happens to be named `once` or `borrow` is not.
+    /// `once` and `borrow` are soft keywords: method modifiers (`once fn`, `borrow fn`, `scoped once
+    /// fn`), or parameter, receiver, or result markers before a type name (`once Stream`, `borrow
+    /// Box`). A binding or call that happens to be named `once` or `borrow` is not.
     private static boolean followsAffinityMarker(final List<Token> tokens, final int index,
                                                  final boolean bindingMarker) {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
             case FN, MUT -> true;
-            case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme());
+            case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme())
+                    || bindingMarker && tokens.get(next).lexeme().equals("scoped");
             default -> false;
         };
     }

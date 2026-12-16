@@ -83,6 +83,12 @@ final class TypeCompatibility implements TypeProjector {
             return expectedType;
         }
         if (canAssign(expectedType, resolvedType)) return expectedType;
+        if (functionParameterModeMismatch(expectedType, resolvedType)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                    where, "A function with a 'borrow' parameter is not compatible with an ordinary "
+                            + "or 'once' parameter; parameter modes are invariant."));
+            return expectedType;
+        }
         if (resolvedType instanceof TypeParameterDescriptor nullableParameter
                 && nullableParameter.admitsNullableArguments()) {
             Zeron.resolutionError(new ResolutionError(
@@ -356,19 +362,42 @@ final class TypeCompatibility implements TypeProjector {
         return true;
     }
 
+    private static boolean functionParameterModeMismatch(final TypeDescriptor expectedType,
+                                                         final TypeDescriptor resolvedType) {
+        final var expectedFunction = functionShape(expectedType);
+        final var resolvedFunction = functionShape(resolvedType);
+        if (expectedFunction == null || resolvedFunction == null) return false;
+        if (expectedFunction.arity() != resolvedFunction.arity()) return false;
+        for (int i = 0; i < expectedFunction.arity(); i++) {
+            if (expectedFunction.parameterMode(i) != resolvedFunction.parameterMode(i)) return true;
+        }
+        return false;
+    }
+
     private static FunctionDescriptor functionShape(final TypeDescriptor type) {
         var shape = type;
         while (shape instanceof ReferenceDescriptor reference) shape = reference.baseType();
         return shape instanceof FunctionDescriptor function ? function : null;
     }
 
-    /// ZEP-0235: the affine parameter mode is invariant. A reusable `(T) -> U` body may retain or
-    /// copy the value, and an affine `(once T) -> U` would consume a binding that the call site
-    /// still holds.
+    /// ZEP-0235 and ZEP-0236: parameter modes compare invariantly, with one safe edge. A body
+    /// that only borrows its parameter is a valid reusable body, so `(borrow T) -> U` is usable
+    /// where `(T) -> U` is expected. The reverse stays rejected because an ordinary body may
+    /// retain the value.
     private static boolean functionParameterModesAgree(final FunctionDescriptor expectedFunction,
                                                        final FunctionDescriptor resolvedFunction) {
+        if (expectedFunction.arity() != resolvedFunction.arity()) return false;
         for (int i = 0; i < expectedFunction.arity(); i++) {
-            if (expectedFunction.isOnceParameter(i) != resolvedFunction.isOnceParameter(i)) {
+            final var expectedMode = expectedFunction.parameterMode(i);
+            final var resolvedMode = resolvedFunction.parameterMode(i);
+            if (expectedMode != resolvedMode
+                    && !(expectedMode == ParameterMode.ORDINARY
+                        && resolvedMode == ParameterMode.BORROW)) {
+                return false;
+            }
+            if (expectedMode == ParameterMode.BORROW
+                    && expectedFunction.isBorrowOnceParameter(i)
+                        != resolvedFunction.isBorrowOnceParameter(i)) {
                 return false;
             }
         }

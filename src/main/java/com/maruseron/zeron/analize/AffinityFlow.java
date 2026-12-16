@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.ParameterMode;
 import com.maruseron.zeron.domain.SymbolTable;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
@@ -35,15 +36,28 @@ final class AffinityFlow {
     private final IdentityHashMap<Expr.MemberCall, Boolean> checkedMemberCalls = new IdentityHashMap<>();
     private final Deque<CaptureFrame> captures = new ArrayDeque<>();
     private IdentityHashMap<Token, String> visibleOuter = new IdentityHashMap<>();
+    private IdentityHashMap<Token, String> visibleBorrowed = new IdentityHashMap<>();
+    private IdentityHashMap<Token, String> visibleCallScoped = new IdentityHashMap<>();
+    /// ZEP-0236: lambdas that capture a borrowed value or a call-scoped closure. Such a closure
+    /// may be invoked during the call, but cannot outlive it.
+    private final IdentityHashMap<Token, Boolean> callScopedLambdas = new IdentityHashMap<>();
 
     private static final class CaptureFrame {
         final Token where;
         final IdentityHashMap<Token, String> enclosing;
+        final IdentityHashMap<Token, String> enclosingBorrowed;
+        final IdentityHashMap<Token, String> enclosingCallScoped;
         final LinkedHashSet<Token> used = new LinkedHashSet<>();
+        final LinkedHashSet<Token> usedBorrowed = new LinkedHashSet<>();
+        final LinkedHashSet<Token> usedCallScoped = new LinkedHashSet<>();
 
-        CaptureFrame(final Token where, final IdentityHashMap<Token, String> enclosing) {
+        CaptureFrame(final Token where, final IdentityHashMap<Token, String> enclosing,
+                     final IdentityHashMap<Token, String> enclosingBorrowed,
+                     final IdentityHashMap<Token, String> enclosingCallScoped) {
             this.where = where;
             this.enclosing = enclosing;
+            this.enclosingBorrowed = enclosingBorrowed;
+            this.enclosingCallScoped = enclosingCallScoped;
         }
     }
 
@@ -64,12 +78,29 @@ final class AffinityFlow {
         context.frame.flowState.markAffine(receiver, 0);
     }
 
+    /// ZEP-0236: a `borrow` parameter is lent for the call. It may be observed and used through
+    /// ordinary or `borrow` members, but cannot escape, be consumed, or be stored.
+    void bindBorrowedParameter(final Token parameter) {
+        if (parameter == null) return;
+        context.frame.flowState.markBorrowed(parameter);
+    }
+
     void enterLambda(final Token where) {
         final var enclosing = visibleOuter;
-        final var frame = new CaptureFrame(where, enclosing);
+        final var enclosingBorrowed = visibleBorrowed;
+        final var enclosingCallScoped = visibleCallScoped;
+        final var frame = new CaptureFrame(where, enclosing, enclosingBorrowed, enclosingCallScoped);
         visibleOuter = new IdentityHashMap<>(enclosing);
+        visibleBorrowed = new IdentityHashMap<>(enclosingBorrowed);
+        visibleCallScoped = new IdentityHashMap<>(enclosingCallScoped);
         for (final var entry : context.frame.flowState.affineDeclarations().entrySet()) {
             visibleOuter.put(entry.getKey(), "'once' binding");
+        }
+        for (final var entry : context.frame.flowState.borrowedDeclarations().entrySet()) {
+            visibleBorrowed.put(entry.getKey(), "'borrow' binding");
+        }
+        for (final var entry : context.frame.flowState.callScopedDeclarations().entrySet()) {
+            visibleCallScoped.put(entry.getKey(), "call-scoped closure");
         }
         captures.push(frame);
     }
@@ -83,20 +114,51 @@ final class AffinityFlow {
                         frame.where, "A 'once' value cannot be captured by a lambda; the closure could "
                                 + "consume it more than once."));
             }
+            if (!frame.usedBorrowed.isEmpty() || !frame.usedCallScoped.isEmpty()) {
+                callScopedLambdas.put(frame.where, Boolean.TRUE);
+            }
         } finally {
             visibleOuter = frame.enclosing;
+            visibleBorrowed = frame.enclosingBorrowed;
+            visibleCallScoped = frame.enclosingCallScoped;
         }
     }
 
     /// Records a variable reference so a lambda that captures an affine binding is reported when the
-    /// lambda ends.
+    /// lambda ends, while a capture of a borrowed value marks the lambda call-scoped.
     void reference(final Expr.Variable variable) {
         if (captures.isEmpty()) return;
         final var declaration = declarationOf(variable);
         if (declaration == null) return;
         if (visibleOuter.containsKey(declaration)) {
             captures.peek().used.add(declaration);
+        } else if (visibleBorrowed.containsKey(declaration)) {
+            captures.peek().usedBorrowed.add(declaration);
+        } else if (visibleCallScoped.containsKey(declaration)) {
+            captures.peek().usedCallScoped.add(declaration);
         }
+    }
+
+    boolean isBorrowed(final Expr expression) {
+        final var declaration = declarationOf(expression);
+        return declaration != null && context.frame.flowState.isBorrowed(declaration);
+    }
+
+    boolean isCallScoped(final Expr expression) {
+        if (expression == null) return false;
+        if (expression instanceof Expr.Lambda lambda
+                && callScopedLambdas.containsKey(lambda.arrow)) {
+            return true;
+        }
+        final var declaration = declarationOf(expression);
+        if (declaration != null && context.frame.flowState.isCallScoped(declaration)) return true;
+        return switch (expression) {
+            case Expr.Grouping grouping -> isCallScoped(grouping.expression);
+            case Expr.Cast cast -> isCallScoped(cast.value);
+            case Expr.Unsafe unsafe -> isCallScoped(unsafe.expression);
+            case Expr.ValueBlock block -> isCallScoped(block.value);
+            default -> false;
+        };
     }
 
     /// Whether the expression yields an affine value: an affine binding, a `once` call result, or a
@@ -246,6 +308,26 @@ final class AffinityFlow {
     void initializeLocal(final Token local, final Expr initializer,
                          final BindingMutability mutability, final boolean global) {
         context.frame.flowState.clearConsumed(local);
+        if (initializer != null && isCallScoped(initializer)) {
+            if (global) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        local, "A lambda that captures a borrowed value is call-scoped and cannot "
+                                + "outlive the call."));
+                return;
+            }
+            context.frame.flowState.markCallScoped(local);
+            return;
+        }
+        if (initializer != null && isBorrowed(initializer)) {
+            if (global) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        local, "A 'borrow' parameter cannot be stored, returned, or used as an "
+                                + "effect payload."));
+                return;
+            }
+            context.frame.flowState.markBorrowed(local);
+            return;
+        }
         if (initializer == null || !isAffine(initializer)) return;
         if (global) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
@@ -276,16 +358,40 @@ final class AffinityFlow {
     }
 
     void checkArgument(final Expr argument, final boolean onceParameter, final Token where) {
+        checkArgument(argument, onceParameter ? ParameterMode.ONCE : ParameterMode.ORDINARY, where);
+    }
+
+    void checkArgument(final Expr argument, final ParameterMode mode, final Token where) {
         if (argument == null) return;
         final var declaration = declarationOf(argument);
         if (declaration != null && context.frame.flowState.isConsumed(declaration)
                 && consumedArguments.get(argument) != declaration) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
-                    "A 'once' value was already consumed; '" + declaration.lexeme()
-                            + "' cannot be used again."));
+                    mode == ParameterMode.BORROW
+                            ? "The 'once' value '" + declaration.lexeme()
+                                    + "' was already consumed and cannot be borrowed."
+                            : "A 'once' value was already consumed; '" + declaration.lexeme()
+                                    + "' cannot be used again."));
             return;
         }
-        if (onceParameter) {
+        if (mode == ParameterMode.BORROW) {
+            // Lending observes the binding without consuming or storing it. Passing it on to
+            // another borrow parameter is legal; the sealing checks inside the callee still apply.
+            return;
+        }
+        if (isBorrowed(argument)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    mode == ParameterMode.ONCE
+                            ? "A 'borrow' parameter cannot be passed to a 'once' parameter."
+                            : "A 'borrow' parameter cannot be passed to an ordinary parameter."));
+            return;
+        }
+        if (isCallScoped(argument)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
+            return;
+        }
+        if (mode == ParameterMode.ONCE) {
             consume(argument, where, "a 'once' parameter");
             return;
         }
@@ -308,8 +414,13 @@ final class AffinityFlow {
         if (descriptor == null) return;
         for (int index = 0; index < arguments.size() && index + offset < descriptor.arity(); index++) {
             final var parameterIndex = index + offset;
-            checkArgument(arguments.get(index), descriptor.isOnceParameter(parameterIndex)
-                    || ContainerQualifiers.isOnce(descriptor.parameters().get(parameterIndex)), where);
+            final var declared = descriptor.parameterMode(parameterIndex);
+            final var mode = declared == ParameterMode.BORROW
+                    ? ParameterMode.BORROW
+                    : descriptor.isOnceParameter(parameterIndex)
+                            || ContainerQualifiers.isOnce(descriptor.parameters().get(parameterIndex))
+                            ? ParameterMode.ONCE : ParameterMode.ORDINARY;
+            checkArgument(arguments.get(index), mode, where);
         }
     }
 
@@ -347,6 +458,11 @@ final class AffinityFlow {
                 || affineReceiverView;
         final var borrowsReceiver = descriptor != null && descriptor.borrowReceiver()
                 || sourceDescriptor != null && sourceDescriptor.borrowReceiver();
+        if (isBorrowed(call.receiver) && consumesReceiver) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    call.name, "A 'borrow' parameter cannot be consumed; '" + call.name.lexeme()
+                            + "' consumes its receiver."));
+        }
         final var sealed = isSealed(call.receiver);
         if (sealed && !consumesReceiver && !borrowsReceiver) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
@@ -376,6 +492,18 @@ final class AffinityFlow {
                 .noneMatch(parameter -> parameter.admitsOnceArguments())) return false;
         var introduced = false;
         for (final var argument : call.arguments) {
+            if (isBorrowed(argument)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        call.name, "A 'borrow' parameter cannot be stored, returned, or used as an "
+                                + "effect payload."));
+                continue;
+            }
+            if (isCallScoped(argument)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        call.name, "A lambda that captures a borrowed value is call-scoped and cannot "
+                                + "outlive the call."));
+                continue;
+            }
             if (!isAffine(argument)) continue;
             consume(argument, call.name, "an admitted 'once' container");
             introduced = true;
@@ -393,7 +521,18 @@ final class AffinityFlow {
     }
 
     void checkReturn(final Expr value, final Token where) {
-        if (value == null || !isUsedUp(value)) return;
+        if (value == null) return;
+        if (isBorrowed(value)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A 'borrow' parameter cannot be returned through an ordinary or 'once' result."));
+            return;
+        }
+        if (isCallScoped(value)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
+            return;
+        }
+        if (!isUsedUp(value)) return;
         if (!context.frame.onceReturnAllowed) {
             // An affine container is the transfer form: its result type carries the element
             // affinity, so an ordinary result type is still safe.
@@ -409,6 +548,16 @@ final class AffinityFlow {
     }
 
     void rejectStore(final Expr value, final Token where, final String destination) {
+        if (isBorrowed(value)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A 'borrow' parameter cannot be stored, returned, or used as an effect payload."));
+            return;
+        }
+        if (isCallScoped(value)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
+            return;
+        }
         if (isUsedUp(value)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                     "A 'once' value cannot be stored in " + destination + "."));
@@ -451,7 +600,15 @@ final class AffinityFlow {
 
     private void rejectPayloadArguments(final List<Expr> arguments, final Token where) {
         for (final var argument : arguments) {
-            if (isAffine(argument)) {
+            if (isBorrowed(argument)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        where, "A 'borrow' parameter cannot be stored, returned, or used as an "
+                                + "effect payload."));
+            } else if (isCallScoped(argument)) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                        "A lambda that captures a borrowed value is call-scoped and cannot outlive "
+                                + "the call."));
+            } else if (isAffine(argument)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                         "A 'once' value cannot be raised as an effect payload; the handler would own it "
                                 + "as well."));

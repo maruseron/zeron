@@ -77,6 +77,39 @@ calculation into several places, write it once and call it wherever needed. Choo
 describe the job, and keep each function focused enough that its inputs and result are easy to
 understand.
 
+## Borrowed parameters
+
+A parameter can be marked `borrow` when the function only needs to observe its argument during the
+call. Lending does not consume the caller's binding, so the caller can use it again or consume it
+later:
+
+```zeron
+class Box {
+    value: Int;
+    public constructor new;
+    public borrow fn read(): Int = this.value;
+    public once fn take(): Int = this.value;
+}
+
+fn observe(box: borrow Box): Int = box.read();
+
+let box = Box.new(4);
+let first = observe(box);
+let second = box.take();
+```
+
+A temporary may be borrowed as well, and borrowing an already consumed binding is rejected. Inside
+the callee a borrowed value may be read, passed to another `borrow` parameter, compared, or used
+through ordinary and `borrow` members; a `borrow &T` parameter may mutate through its reference.
+It cannot be stored, returned, raised as an effect payload, consumed, or passed to an ordinary or
+`once` parameter.
+
+`borrow` is a parameter mode, not a value qualifier: it is written before the parameter type, also
+for function types such as `(borrow Box) -> Boolean`. Write `borrow once T` when the borrowed view is
+an at-most-once element. Parameter modes are part of the caller-visible contract, so contract
+members, overrides, and lambdas agree on them. Function types accept `(borrow T) -> U` where
+`(T) -> U` is expected, because a borrowing body is also reusable; the reverse is rejected.
+
 ## Default arguments
 
 Some inputs have a useful usual value. Give a parameter a default so callers can leave it out

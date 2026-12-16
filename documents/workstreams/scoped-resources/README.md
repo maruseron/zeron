@@ -56,7 +56,7 @@ numbers follow ZEP allocation order, not execution order.
 | 15 | E | [ZEP-0227](../../zeps/ZEP-0227.md) | Standard-library admissibility surface: scoped generic methods, cursor/observation/carrier shapes, `Option`/`Step`/`Iterator`/`Generator`, and empty cases | 11–14, 18 | Accepted | — |
 | 16 | E | [ZEP-0234](../../zeps/ZEP-0234.md) | Container index surface: `shapes stable`, `Slot<E>` values, and immutable snapshot views | 13, 15, 20 | Draft | — |
 | 17 | C | [ZEP-0235](../../zeps/ZEP-0235.md) | Affine function parameters and consuming transformations: function-type `once` parameters, the `AffineList` fixture, multi-element affinity, and at-most-once element transfer | 11, 12 | Ready | — |
-| 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Accepted | — |
+| 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Ready | — |
 | 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Ready | — |
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Accepted | — |
 
@@ -68,7 +68,7 @@ The workstream is grouped into five implementation milestones (A–E) plus the e
 | --- | --- | --- | --- | --- |
 | A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 remains Draft |
 | B | Base admissibility | 8, 10, 11 | Single-slot and multi-element read-only admissibility, plus `once` binding affinity | Shipped in `0.11.0` |
-| C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Parts 12 and 17 `Ready`; part 18 remains `Accepted` |
+| C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Parts 12, 17, and 18 `Ready` |
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | All parts `Ready` |
 | E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Accepted; part 16 remains Draft and is not nominated |
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Accepted; intentionally last |
@@ -159,7 +159,12 @@ Part 18 ([ZEP-0236](../../zeps/ZEP-0236.md)) completes the selection surface: `b
 parameters, the fixture's empty form, `filter` with a derived empty result, affine transfer/drop, and
 the predicate contract that part 7's one-shot stream `filter` reuses. Its design was accepted on
 2026-12-11, with the predicate pure and `borrow` confined to the affine fixture. It depends on part 14
-for empty-container origins and part 17 for the affine fixture, and it must land before part 7.
+for empty-container origins and part 17 for the affine fixture, and it must land before part 7. Its
+implementation landed on 2026-12-16: `borrow` parses as a parameter mode, lending and call-scoped
+capture reuse the sealing flow, parameter-mode compatibility and contract conformance compare the
+mode with the safe `(borrow T) -> U` edge, admitted containers resolve and lower plain, scoped, and
+affine `filter` shapes with derived empty results, and API-index schema 29 records one mode byte per
+parameter.
 
 ### D. Mutation and joins
 

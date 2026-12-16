@@ -258,7 +258,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
 | [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Unscheduled | - |
-| [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Accepted | Unscheduled | - |
+| [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Unscheduled | - |
 | [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Unscheduled | - |
 | [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Accepted | Unscheduled | - |
 | [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |

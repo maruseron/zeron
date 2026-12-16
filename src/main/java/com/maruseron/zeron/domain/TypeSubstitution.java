@@ -124,7 +124,8 @@ public final class TypeSubstitution {
         return copy.withScopedSignature(source.scopedParameterFlags(),
                 source.scopedReceiver(), source.scopedResult())
                 .withAffinitySignature(source.onceParameterFlags(), source.onceReceiver(),
-                        source.onceResult(), source.borrowReceiver());
+                        source.onceResult(), source.borrowReceiver())
+                .withParameterModes(source.parameterModes(), source.borrowOnceParameterFlags());
     }
 
     /** Maps a declaration's type parameters to the arguments of an applied use of that declaration. */

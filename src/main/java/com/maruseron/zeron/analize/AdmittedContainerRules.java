@@ -6,6 +6,7 @@ import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.ParameterMode;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
@@ -332,6 +333,12 @@ final class AdmittedContainerRules {
                             method.typeDescriptor()))) {
                 continue;
             }
+            if (several && method.name().lexeme().equals("filter")
+                    && element.admitsOnceArguments()
+                    && takesElementCallback(method.typeDescriptor(), element)) {
+                rejectAffineFilter(method.name());
+                continue;
+            }
             checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
         }
         for (final var function : declaration.staticFunctions()) {
@@ -339,6 +346,12 @@ final class AdmittedContainerRules {
                     function.typeDescriptor())
                     || admitsCombinationMember(declaration, element, function.name(),
                             function.typeDescriptor()))) {
+                continue;
+            }
+            if (several && function.name().lexeme().equals("filter")
+                    && element.admitsOnceArguments()
+                    && takesElementCallback(function.typeDescriptor(), element)) {
+                rejectAffineFilter(function.name());
                 continue;
             }
             checkMultiElementMethod(container, element, function.name(), function.typeDescriptor());
@@ -579,16 +592,33 @@ final class AdmittedContainerRules {
         }
         if (callbacks.size() != 1) return false;
         final var callback = callbacks.getFirst();
+        final var isFilter = name.lexeme().equals("filter");
+        if (isFilter && (!callback.returnType().equals(TypeDescriptor.ofBoolean())
+                || callback.arity() != 1)) {
+            return false;
+        }
         for (var index = 0; index < callback.parameters().size(); index++) {
             final var parameter = callback.parameters().get(index);
             if (parameter.equals(element)) {
-                if (element.admitsOnceArguments() && !callback.isOnceParameter(index)) return false;
+                if (element.admitsOnceArguments()) {
+                    if (isFilter) {
+                        // ZEP-0236: the affine predicate borrows the at-most-once element view.
+                        if (callback.parameterMode(index) != ParameterMode.BORROW
+                                || !callback.isBorrowOnceParameter(index)) return false;
+                    } else if (!callback.isOnceParameter(index)) {
+                        return false;
+                    }
+                }
                 continue;
             }
             if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
         }
         // A callback that returns the raw element would republish it through an unqualified result.
         if (TypeSubstitution.containsAnyTypeParameter(callback.returnType(), elementSet)) return false;
+        if (isFilter) {
+            // ZEP-0236: `filter` returns a derived container of the receiver's own elements.
+            return isOwnContainerOf(declaration, descriptor.returnType(), elementSet);
+        }
         return isOwnContainerResult(declaration, element, descriptor.returnType())
                 || isNonElementScalarResult(element, descriptor.returnType());
     }
@@ -663,6 +693,24 @@ final class AdmittedContainerRules {
         if (result instanceof FunctionDescriptor) return false;
         if (isCollection(result)) return false;
         return !TypeSubstitution.containsAnyTypeParameter(result, Set.of(element));
+    }
+
+    private static boolean takesElementCallback(final FunctionDescriptor descriptor,
+                                                final TypeParameterDescriptor element) {
+        for (final var parameter : descriptor.parameters()) {
+            if (!(parameter instanceof FunctionDescriptor callback)) continue;
+            for (int index = 0; index < callback.arity(); index++) {
+                if (callback.parameters().get(index).equals(element)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void rejectAffineFilter(final Token where) {
+        Zeron.resolutionError(new ResolutionError(
+                DiagnosticCatalog.UNSUPPORTED_ADMITTED_CONTAINER_MEMBER, where,
+                "'filter' on an affine container requires a 'borrow' predicate because a reusable "
+                        + "predicate may retain an element that is kept or dropped."));
     }
 
     private static boolean rejectUnsupportedInputs(final String container,

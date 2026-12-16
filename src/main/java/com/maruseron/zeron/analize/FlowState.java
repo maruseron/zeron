@@ -61,6 +61,12 @@ final class FlowState {
     private final IdentityHashMap<Token, Integer> affineDeclarations = new IdentityHashMap<>();
     /// Declarations whose single permitted consumption already happened on this path.
     private final IdentityHashMap<Token, Boolean> consumedDeclarations = new IdentityHashMap<>();
+    /// ZEP-0236: bindings that hold a borrowed value. They stay usable through member reads
+    /// during the call but cannot be stored, returned, raised, or consumed.
+    private final IdentityHashMap<Token, Boolean> borrowedDeclarations = new IdentityHashMap<>();
+    /// ZEP-0236: bindings that hold a call-scoped closure. They may be invoked during the call
+    /// but cannot outlive it.
+    private final IdentityHashMap<Token, Boolean> callScopedDeclarations = new IdentityHashMap<>();
     private boolean reachable = true;
 
     FlowState copy() {
@@ -71,6 +77,8 @@ final class FlowState {
         copy.scopedOrigins.putAll(scopedOrigins);
         copy.affineDeclarations.putAll(affineDeclarations);
         copy.consumedDeclarations.putAll(consumedDeclarations);
+        copy.borrowedDeclarations.putAll(borrowedDeclarations);
+        copy.callScopedDeclarations.putAll(callScopedDeclarations);
         copy.reachable = reachable;
         return copy;
     }
@@ -88,6 +96,10 @@ final class FlowState {
         affineDeclarations.putAll(source.affineDeclarations);
         consumedDeclarations.clear();
         consumedDeclarations.putAll(source.consumedDeclarations);
+        borrowedDeclarations.clear();
+        borrowedDeclarations.putAll(source.borrowedDeclarations);
+        callScopedDeclarations.clear();
+        callScopedDeclarations.putAll(source.callScopedDeclarations);
         reachable = source.reachable;
     }
 
@@ -140,6 +152,30 @@ final class FlowState {
 
     IdentityHashMap<Token, Boolean> consumedDeclarations() {
         return consumedDeclarations;
+    }
+
+    void markBorrowed(final Token declaration) {
+        if (declaration != null) borrowedDeclarations.put(declaration, Boolean.TRUE);
+    }
+
+    boolean isBorrowed(final Token declaration) {
+        return declaration != null && borrowedDeclarations.containsKey(declaration);
+    }
+
+    IdentityHashMap<Token, Boolean> borrowedDeclarations() {
+        return borrowedDeclarations;
+    }
+
+    void markCallScoped(final Token declaration) {
+        if (declaration != null) callScopedDeclarations.put(declaration, Boolean.TRUE);
+    }
+
+    boolean isCallScoped(final Token declaration) {
+        return declaration != null && callScopedDeclarations.containsKey(declaration);
+    }
+
+    IdentityHashMap<Token, Boolean> callScopedDeclarations() {
+        return callScopedDeclarations;
     }
 
     static FlowState unreachable() {

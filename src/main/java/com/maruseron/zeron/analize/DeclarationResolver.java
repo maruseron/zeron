@@ -1179,7 +1179,9 @@ final class DeclarationResolver {
                     || ContainerQualifiers.isScoped(parameterType)) {
                 context.scopedFlow.bindParameter(parameter, parameter.lexeme());
             }
-            if (method.typeDescriptor().isOnceParameter(i)
+            if (method.typeDescriptor().isBorrowParameter(i)) {
+                context.affinityFlow.bindBorrowedParameter(parameter);
+            } else if (method.typeDescriptor().isOnceParameter(i)
                     || ContainerQualifiers.isOnce(parameterType)) {
                 context.affinityFlow.bindParameter(parameter, parameter.lexeme());
             }
@@ -1361,9 +1363,16 @@ final class DeclarationResolver {
                         : TypeDescriptor.genericOf(
                                 TypeDescriptor.ofName(contractUse.name().lexeme()),
                                 contractUse.typeArguments());
+                final var borrowMismatch = declaration.methods().stream()
+                        .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
+                        .anyMatch(method -> requiredBorrowModeMismatch(requiredType,
+                                method.typeDescriptor()));
                 final var candidateDetails = candidates.isEmpty()
                         ? "No method named '" + required.name().lexeme() + "' is declared."
-                        : "Found " + String.join("; ", candidates) + ".";
+                        : "Found " + String.join("; ", candidates) + "."
+                                + (borrowMismatch
+                                    ? " A member that satisfies a 'borrow' parameter must also"
+                                            + " declare 'borrow' on that parameter." : "");
                 final var methodError = new ResolutionError(
                         DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                         origin,
@@ -1472,7 +1481,12 @@ final class DeclarationResolver {
         final var genericParameters = genericEnd < 0 ? "" : formattedType.substring(0, genericEnd + 1);
         final var parameters = new ArrayList<String>();
         for (var index = 0; index < required.parameters().size(); index++) {
-            parameters.add((requiredType.isScopedParameter(index) ? "scoped " : "")
+            final var mode = index < requiredType.arity()
+                    ? requiredType.parameterMode(index) : com.maruseron.zeron.domain.ParameterMode.ORDINARY;
+            final var prefix = mode == com.maruseron.zeron.domain.ParameterMode.BORROW
+                    ? "borrow " + (requiredType.isBorrowOnceParameter(index) ? "once " : "")
+                    : mode == com.maruseron.zeron.domain.ParameterMode.ONCE ? "once " : "";
+            parameters.add(prefix + (requiredType.isScopedParameter(index) ? "scoped " : "")
                     + required.parameters().get(index).lexeme() + ": "
                     + TypeFormatter.format(requiredType.parameters().get(index)));
         }
@@ -1630,6 +1644,18 @@ final class DeclarationResolver {
         return substitutions;
     }
 
+    private static boolean requiredBorrowModeMismatch(final FunctionDescriptor required,
+                                                       final FunctionDescriptor implementation) {
+        if (required.arity() != implementation.arity()) return false;
+        for (int i = 0; i < required.arity(); i++) {
+            if (required.parameterMode(i) == com.maruseron.zeron.domain.ParameterMode.BORROW
+                    && implementation.parameterMode(i) != com.maruseron.zeron.domain.ParameterMode.BORROW) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean compatibleMethodSignatures(final ResolutionContext context,
                                                final FunctionDescriptor required,
                                                final boolean requiredVariadic,
@@ -1647,7 +1673,12 @@ final class DeclarationResolver {
             // A requirement's restriction cannot be removed by an implementation, but an
             // implementation may restrict itself further than the requirement asks.
             if (required.isScopedParameter(i) && !implementation.isScopedParameter(i)) return false;
-            if (required.isOnceParameter(i) && !implementation.isOnceParameter(i)) return false;
+            // ZEP-0236: parameter modes are caller-visible, so a contract or override must agree
+            // on every mode. A `borrow` requirement needs a `borrow` implementation.
+            if (required.parameterMode(i) != implementation.parameterMode(i)) return false;
+            if (required.isBorrowOnceParameter(i) != implementation.isBorrowOnceParameter(i)) {
+                return false;
+            }
         }
         final var methodSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         for (int i = 0; i < required.typeParameters().size(); i++) {

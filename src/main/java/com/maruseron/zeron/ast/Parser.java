@@ -26,6 +26,7 @@ import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.ParameterMode;
 import com.maruseron.zeron.domain.StringDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.TypeProjectionDescriptor;
@@ -1160,10 +1161,18 @@ public final class Parser {
                     final var onceParameters = new ArrayList<Boolean>(parsed.typeDescriptor().onceParameterFlags().size() + 1);
                     onceParameters.add(isOnce);
                     onceParameters.addAll(parsed.typeDescriptor().onceParameterFlags());
+                    final var extensionModes = new ArrayList<ParameterMode>();
+                    extensionModes.add(isBorrow ? ParameterMode.BORROW
+                            : isOnce ? ParameterMode.ONCE : ParameterMode.ORDINARY);
+                    extensionModes.addAll(parsed.typeDescriptor().parameterModes());
+                    final var extensionBorrowOnce = new ArrayList<Boolean>();
+                    extensionBorrowOnce.add(false);
+                    extensionBorrowOnce.addAll(parsed.typeDescriptor().borrowOnceParameterFlags());
                     functionType.withScopedSignature(List.copyOf(scopedParameters), false,
                             parsed.scopedResult())
                             .withAffinitySignature(List.copyOf(onceParameters), false,
-                                    parsed.typeDescriptor().onceResult(), isBorrow);
+                                    parsed.typeDescriptor().onceResult(), isBorrow)
+                            .withParameterModes(extensionModes, extensionBorrowOnce);
                     final var parameterTokens = new ArrayList<Token>();
                     parameterTokens.add(new Token(THIS, "this", null, methodName.span()));
                     parameterTokens.addAll(parsed.parameters());
@@ -1511,7 +1520,8 @@ public final class Parser {
             final var parameterNames = new ArrayList<Token>();
             final var parameterTypes = new ArrayList<TypeDescriptor>();
             final var scopedParameters = new ArrayList<Boolean>();
-            final var onceParameters = new ArrayList<Boolean>();
+            final var parameterModes = new ArrayList<ParameterMode>();
+            final var borrowOnceParameters = new ArrayList<Boolean>();
             final var defaultValues = new ArrayList<Expr>();
             final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
             final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -1542,14 +1552,19 @@ public final class Parser {
                             error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "A variadic parameter cannot be scoped.");
                         }
-                        if (variadic && once) {
+                        if (variadic && markers.borrow()) {
+                            error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "A variadic parameter cannot be borrowed.");
+                        }
+                        if (variadic && once && !markers.borrow()) {
                             error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "A variadic 'once' parameter is only allowed on an admitted-container construction entry point.");
                         }
                         if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
-                        if (once) validateAffineType(parameterType, parameterNames.getLast());
+                        if (once && !markers.borrow()) validateAffineType(parameterType, parameterNames.getLast());
                         scopedParameters.add(scoped);
-                        onceParameters.add(once);
+                        parameterModes.add(parameterMode(markers));
+                        borrowOnceParameters.add(borrowOnce(markers));
                         final var effectiveParameterType = variadic
                                 ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                         validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -1607,7 +1622,9 @@ public final class Parser {
             final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType, parameterTypes,
                     allTypeParameters, raisedEffects)
                     .withScopedSignature(scopedParameters, false, false)
-                    .withAffinitySignature(onceParameters, false, onceResult, false);
+                    .withAffinitySignature(parameterModes.stream()
+                            .map(mode -> mode == ParameterMode.ONCE).toList(), false, onceResult, false)
+                    .withParameterModes(parameterModes, borrowOnceParameters);
             final var targetName = annotationTargetName(name.lexeme());
             for (var index = 0; index < parameterAnnotations.size(); index++) {
                 recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER, targetName, descriptor.descriptor(),
@@ -2492,8 +2509,21 @@ public final class Parser {
     }
 
     /// The affinity and confinement markers of a binding position. The canonical order is
-    /// `scoped once`.
-    private record BindingMarkers(boolean scoped, boolean once) {}
+    /// `scoped once`; ZEP-0236 adds the leading `borrow` parameter mode.
+    private record BindingMarkers(boolean scoped, boolean once, boolean borrow) {
+        static BindingMarkers none() {
+            return new BindingMarkers(false, false, false);
+        }
+    }
+
+    private static ParameterMode parameterMode(final BindingMarkers markers) {
+        if (markers.borrow()) return ParameterMode.BORROW;
+        return markers.once() ? ParameterMode.ONCE : ParameterMode.ORDINARY;
+    }
+
+    private static boolean borrowOnce(final BindingMarkers markers) {
+        return markers.borrow() && markers.once();
+    }
 
     /// The modifiers before an instance method: `scoped`, `once`, `borrow`, or the composed
     /// `scoped once`.
@@ -2503,29 +2533,32 @@ public final class Parser {
         }
     }
 
-    /// Consumes the optional `scoped` and `once` markers before a parameter or result type.
-    /// `borrow` is a method modifier only in this version, so a bare marker here is reported as
-    /// unsupported rather than read as a type name.
+    /// Consumes the optional binding markers before a parameter or result type. ZEP-0236 adds
+    /// `borrow` as a leading parameter mode; `borrow once T` borrows an at-most-once element view.
     private BindingMarkers matchBindingMarkers() {
-        if (matchSoftKeyword("borrow")) {
-            error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                    "A 'borrow' binding is not supported in this version; declare a 'borrow' method "
-                            + "or extension instead.");
-            return new BindingMarkers(false, false);
-        }
+        final var borrow = matchSoftKeyword("borrow");
         var once = false;
         if (matchSoftKeyword("scoped")) {
             once = matchSoftKeyword("once");
-            return new BindingMarkers(true, once);
+            return new BindingMarkers(true, once, borrow);
         }
         if (matchSoftKeyword("once")) {
             once = true;
             if (matchSoftKeyword("scoped")) {
                 error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                        "The canonical order is 'scoped once'.");
+                        "The canonical order is 'scoped once' or 'borrow scoped once'.");
             }
         }
-        return new BindingMarkers(false, once);
+        return new BindingMarkers(false, once, borrow);
+    }
+
+    private BindingMarkers matchResultBindingMarkers() {
+        final var markers = matchBindingMarkers();
+        if (markers.borrow()) {
+            error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "'borrow' is a parameter mode; it cannot mark a result type.");
+        }
+        return markers;
     }
 
     /// Consumes the optional method modifiers. `scoped` and `once` compose in that order; `borrow`
@@ -2589,8 +2622,16 @@ public final class Parser {
         final var marker = peek().lexeme();
         final var scoped = marker.equals("scoped");
         final var once = marker.equals("once");
-        if (!scoped && !once) return;
+        final var borrow = marker.equals("borrow");
+        if (!scoped && !once && !borrow) return;
         advance();
+        if (borrow) {
+            error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                    scopedTypePosition == ScopedTypePosition.HOST_SIGNATURE
+                            ? "A 'borrow' parameter cannot appear in an external (host) signature."
+                            : "'borrow' is a parameter mode; it is only valid before a parameter type.");
+            return;
+        }
         if (once) {
             error(previous(), DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     switch (scopedTypePosition) {
@@ -2673,10 +2714,15 @@ public final class Parser {
                     isPublic, isMutating, signature.body(), signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
                             - signature.defaultValues().size(), signature.variadic());
+            // Read the parsed flags before the affinity setter resets the mode representation.
+            final var onceFlags = signature.typeDescriptor().onceParameterFlags();
+            final var onceResult = signature.typeDescriptor().onceResult();
+            final var parameterModes = signature.typeDescriptor().parameterModes();
+            final var borrowOnceFlags = signature.typeDescriptor().borrowOnceParameterFlags();
             method.typeDescriptor().withScopedSignature(signature.scopedParameters(),
                     isScoped, signature.scopedResult())
-                    .withAffinitySignature(signature.typeDescriptor().onceParameterFlags(),
-                            isOnce, signature.typeDescriptor().onceResult(), isBorrow);
+                    .withAffinitySignature(onceFlags, isOnce, onceResult, isBorrow)
+                    .withParameterModes(parameterModes, borrowOnceFlags);
             return method;
         } finally {
             activeTypeParameters = enclosingTypeParameters;
@@ -2802,7 +2848,8 @@ public final class Parser {
         consume(LEFT_PAREN, "Expect '(' after named constructor name.");
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
-        final var onceParameters = new ArrayList<Boolean>();
+        final var parameterModes = new ArrayList<ParameterMode>();
+        final var borrowOnceParameters = new ArrayList<Boolean>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
         final var affineConstruction = classTypeParameters.stream()
                 .anyMatch(parameter -> parameter.admitsOnceArguments());
@@ -2826,7 +2873,11 @@ public final class Parser {
                 }
                 final var parameterType = collectType();
                 variadic = match(ELLIPSIS);
-                if (once) {
+                if (variadic && markers.borrow()) {
+                    error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "A variadic parameter cannot be borrowed.");
+                }
+                if (once && !markers.borrow()) {
                     // ZEP-0235: the construction-only variadic exception. The call expands into
                     // scalar arguments, so no reusable affine array is materialized.
                     if (!affineConstruction) {
@@ -2836,7 +2887,8 @@ public final class Parser {
                         validateAffineType(parameterType, parameterNames.getLast());
                     }
                 }
-                onceParameters.add(once);
+                parameterModes.add(parameterMode(markers));
+                borrowOnceParameters.add(borrowOnce(markers));
                 parameterTypes.add(variadic ? TypeDescriptor.arrayOf(parameterType) : parameterType);
             } while (match(COMMA));
         }
@@ -2847,7 +2899,9 @@ public final class Parser {
         final var raisedEffects = parseRaisedEffects();
         final var descriptor = TypeDescriptor.functionWithEffectsOf(constructorName.lexeme(), returnType,
                 parameterTypes, List.of(), raisedEffects)
-                .withAffinitySignature(onceParameters, false, false, false);
+                .withAffinitySignature(parameterModes.stream()
+                        .map(mode -> mode == ParameterMode.ONCE).toList(), false, false, false)
+                .withParameterModes(parameterModes, borrowOnceParameters);
         for (var index = 0; index < parameterAnnotations.size(); index++) {
             recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER,
                     className.lexeme() + "." + constructorName.lexeme(), descriptor.descriptor(),
@@ -3072,7 +3126,8 @@ public final class Parser {
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
         final var scopedParameters = new ArrayList<Boolean>();
-        final var onceParameters = new ArrayList<Boolean>();
+        final var parameterModes = new ArrayList<ParameterMode>();
+        final var borrowOnceParameters = new ArrayList<Boolean>();
         final var defaultValues = new ArrayList<Expr>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
         final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
@@ -3117,18 +3172,27 @@ public final class Parser {
                         error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "A receiver parameter cannot be scoped.");
                     }
+                    if (receiverParameter && markers.borrow()) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A receiver parameter cannot be borrowed; mark the method 'borrow' instead.");
+                    }
                     if (variadic && scoped) {
                         error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "A variadic parameter cannot be scoped.");
                     }
-                    if (variadic && once) {
+                    if (variadic && markers.borrow()) {
+                        error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                "A variadic parameter cannot be borrowed.");
+                    }
+                    if (variadic && once && !markers.borrow()) {
                         error(parameterNames.getLast(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "A variadic parameter cannot be consumed once; its array is reusable.");
                     }
                     if (scoped) validateScopedType(parameterType, parameterNames.getLast(), false);
-                    if (once) validateAffineType(parameterType, parameterNames.getLast());
+                    if (once && !markers.borrow()) validateAffineType(parameterType, parameterNames.getLast());
                     scopedParameters.add(scoped);
-                    onceParameters.add(once);
+                    parameterModes.add(parameterMode(markers));
+                    borrowOnceParameters.add(borrowOnce(markers));
                     final var effectiveParameterType = variadic
                             ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                     validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
@@ -3164,7 +3228,7 @@ public final class Parser {
         final var allTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters);
         allTypeParameters.addAll(anonymousTypeParameters);
         final var hasReturnType = match(COLON);
-        final var resultMarkers = hasReturnType ? matchBindingMarkers() : new BindingMarkers(false, false);
+        final var resultMarkers = hasReturnType ? matchResultBindingMarkers() : BindingMarkers.none();
         final var scopedResult = resultMarkers.scoped();
         final var onceResult = resultMarkers.once();
         final var returnType = hasReturnType ? collectType() : TypeDescriptor.ofUnit();
@@ -3181,7 +3245,9 @@ public final class Parser {
         final var descriptor = TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
                 parameterTypes, allTypeParameters, raisedEffects)
                 .withScopedSignature(scopedParameters, scopedMethod, scopedResult)
-                .withAffinitySignature(onceParameters, onceMethod, onceResult, borrowMethod);
+                .withAffinitySignature(parameterModes.stream()
+                        .map(mode -> mode == ParameterMode.ONCE).toList(), onceMethod, onceResult, borrowMethod)
+                .withParameterModes(parameterModes, borrowOnceParameters);
         if (isContract) {
             consume(SEMICOLON, "Expect ';' after contract method signature.");
             return new ParsedMethod(List.copyOf(parameterNames), descriptor, List.of(),
@@ -3199,7 +3265,10 @@ public final class Parser {
                     TypeDescriptor.functionWithEffectsOf(name.lexeme(), returnType,
                             parameterTypes, allTypeParameters, raisedEffects)
                             .withScopedSignature(scopedParameters, scopedMethod, scopedResult)
-                            .withAffinitySignature(onceParameters, onceMethod, onceResult, borrowMethod),
+                            .withAffinitySignature(parameterModes.stream()
+                                    .map(mode -> mode == ParameterMode.ONCE).toList(),
+                                    onceMethod, onceResult, borrowMethod)
+                            .withParameterModes(parameterModes, borrowOnceParameters),
                     body, List.copyOf(defaultValues), variadic, receiverParameter,
                     List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
         }
@@ -3250,22 +3319,24 @@ public final class Parser {
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
                 final var scopedParameters = new ArrayList<Boolean>();
-                final var onceParameters = new ArrayList<Boolean>();
+                final var parameterModes = new ArrayList<ParameterMode>();
+                final var borrowOnceParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
                         final var markers = matchBindingMarkers();
                         final var scoped = markers.scoped();
                         final var once = markers.once();
                         scopedParameters.add(scoped);
-                        onceParameters.add(once);
+                        parameterModes.add(parameterMode(markers));
+                        borrowOnceParameters.add(borrowOnce(markers));
                         parameters.add(collectType());
                         if (scoped) validateScopedType(parameters.getLast(), previous(), false);
-                        if (once) validateAffineType(parameters.getLast(), previous());
+                        if (once && !markers.borrow()) validateAffineType(parameters.getLast(), previous());
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after lambda parameter types.");
                 if (match(ARROW)) {
-                    final var resultMarkers = matchBindingMarkers();
+                    final var resultMarkers = matchResultBindingMarkers();
                     final var scopedResult = resultMarkers.scoped();
                     final var onceResult = resultMarkers.once();
                     final var returnType = collectType();
@@ -3275,21 +3346,24 @@ public final class Parser {
                     type = TypeDescriptor.functionWithEffectsOf("", returnType, parameters,
                             List.of(), raisedEffects)
                             .withScopedSignature(scopedParameters, false, scopedResult)
-                            .withAffinitySignature(onceParameters, false, onceResult, false);
+                            .withAffinitySignature(parameterModes.stream()
+                                    .map(mode -> mode == ParameterMode.ONCE).toList(),
+                                    false, onceResult, false)
+                            .withParameterModes(parameterModes, borrowOnceParameters);
                 } else if (parameters.size() == 1 && !(check(DOT) && checkNext(LEFT_PAREN))) {
-                    if (scopedParameters.getFirst() || onceParameters.getFirst()) {
+                    if (scopedParameters.getFirst() || parameterModes.getFirst() != ParameterMode.ORDINARY) {
                         error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                "A scoped or 'once' parameter is only valid in a function type.");
+                                "A scoped, 'once', or 'borrow' parameter is only valid in a function type.");
                     }
                     type = parameters.getFirst();
                 } else if (parameters.size() == 1) {
                     // `(scoped &File).() -> T`: the parenthesized type is the receiver of a
                     // receiver function type, so the scoped marker applies to the receiver.
                     scopedReceiverType = scopedParameters.getFirst();
-                    if (onceParameters.getFirst()) {
+                    if (parameterModes.getFirst() != ParameterMode.ORDINARY) {
                         error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                "A 'once' receiver type is not supported in this version; declare a "
-                                        + "'once' method instead.");
+                                "A 'once' or 'borrow' receiver type is not supported in this version; "
+                                        + "declare a method instead.");
                     }
                     type = parameters.getFirst();
                 } else {
@@ -3413,15 +3487,17 @@ public final class Parser {
             try {
                 final var parameters = new ArrayList<TypeDescriptor>();
                 final var scopedParameters = new ArrayList<Boolean>();
-                final var onceParameters = new ArrayList<Boolean>();
+                final var parameterModes = new ArrayList<ParameterMode>();
+                final var borrowOnceParameters = new ArrayList<Boolean>();
                 if (!check(RIGHT_PAREN)) {
                     do {
                         final var markers = matchBindingMarkers();
                         scopedParameters.add(markers.scoped());
-                        onceParameters.add(markers.once());
+                        parameterModes.add(parameterMode(markers));
+                        borrowOnceParameters.add(borrowOnce(markers));
                         parameters.add(collectType());
                         if (markers.scoped()) validateScopedType(parameters.getLast(), previous(), false);
-                        if (markers.once()) validateAffineType(parameters.getLast(), previous());
+                        if (markers.once() && !markers.borrow()) validateAffineType(parameters.getLast(), previous());
                     } while (match(COMMA));
                 }
                 consume(RIGHT_PAREN, "Expect ')' after receiver function parameter types.");
@@ -3431,7 +3507,10 @@ public final class Parser {
                         parameters, List.of(), parseRaisedEffects());
                 return receiverFunction
                         .withScopedSignature(scopedParameters, scopedReceiverType, false)
-                        .withAffinitySignature(onceParameters, false, false, false);
+                        .withAffinitySignature(parameterModes.stream()
+                                .map(mode -> mode == ParameterMode.ONCE).toList(),
+                                false, false, false)
+                        .withParameterModes(parameterModes, borrowOnceParameters);
             } finally {
                 allowStoredAnonymousTypeParameters = previousStored;
             }

@@ -52,7 +52,9 @@ operations are the `scoped` members of the handle, such as `readAll`, `write`, a
 [file system and text I/O](27-file-system-and-text-io.md) for the file and text forms.
 
 A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
-one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. See
+one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. The
+one-shot stream `filter` contract borrows each pulled element for its pure predicate, so a rejected
+element can be dropped and a kept element yielded safely. See
 [references and mutation](08-references-and-mutation.md) for the affinity rules, and ZEP-0197 for
 the stream adoption that follows. A read-only single-slot container can also preserve a `scoped` or
 `once` element through `admits scoped` / `admits once`; the bundled stream entry points do not adopt

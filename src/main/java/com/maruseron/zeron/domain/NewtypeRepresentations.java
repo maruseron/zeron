@@ -96,7 +96,8 @@ public final class NewtypeRepresentations {
                             function.hiddenEvidenceCount(), function.hiddenDescriptorCount())
                     // ZEP-0235: rebuilding the shape must keep the invariant affine parameter mode.
                     .withAffinitySignature(function.onceParameterFlags(), function.onceReceiver(),
-                            function.onceResult(), function.borrowReceiver());
+                            function.onceResult(), function.borrowReceiver())
+                    .withParameterModes(function.parameterModes(), function.borrowOnceParameterFlags());
             default -> type;
         };
     }

@@ -206,10 +206,16 @@ admissibilityMarker = 'nullable' | 'mutable' | 'immutable' | 'scoped' | 'once'
 qualifiedTypeArgument = [ "scoped" ], [ "once" ], projectedTypeArgument ;
 parameters = [ parameter, { ",", parameter } ] ;
 
+(* [NEW] ZEP-0236: a parameter may carry a leading binding mode. `borrow` lends the argument for
+   the call, `once` consumes it, and `borrow once T` borrows an at-most-once element view. The
+   canonical order is `borrow scoped once`. `borrow` is not a value qualifier and cannot mark a
+   result, receiver, local, field, type argument, or external (host) signature. *)
+bindingMarkers = [ "borrow" ], [ "scoped" ], [ "once" ] ;
+
 (* [CHANGED] Annotations: parameters are annotation targets (e.g. @Entity in ZEP-0031).
    Annotations may be stacked. *)
 
-parameter = { annotationApplication }, IDENTIFIER, ":", type, [ "..." ], [ "=", expression ] ;
+parameter = { annotationApplication }, IDENTIFIER, ":", bindingMarkers, type, [ "..." ], [ "=", expression ] ;
 plainParameters = [ plainParameter, { ",", plainParameter } ] ;
 plainParameter = { annotationApplication }, IDENTIFIER, ":", type ;
 classDecl = "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
@@ -422,7 +428,9 @@ type = effectSet | [ "&" ], compoundType | polymorphicFunctionType ;
    same type-parameter grammar as declarations. A polymorphic function type used as a type argument
    is parenthesized, as in `List<(<T> (T) -> T)>`. *)
 polymorphicFunctionType = "<", typeParameter, { ",", typeParameter }, ">",
-                          "(", [ type, { ",", type } ], ")", "->", type, [ performsClause ] ;
+                          "(", functionTypeParameters, ")", "->", type, [ performsClause ] ;
+functionTypeParameters = [ functionTypeParameter, { ",", functionTypeParameter } ] ;
+functionTypeParameter = bindingMarkers, type ;
 compoundType = receiverFunctionType
              | typeAtom,
                [ "~>", effectSet, [ "performs", effectSet ] ],
@@ -431,13 +439,14 @@ compoundType = receiverFunctionType
 
 (* [CHANGED] ZEP-0082: a generic receiver such as Validator<T>.(T) -> Validation<T> needs type arguments. *)
 
-receiverFunctionType = typeAtom, ".", "(", [ type, { ",", type } ], ")", "->", type,
+receiverFunctionType = typeAtom, ".", "(", functionTypeParameters, ")", "->", type,
                         [ performsClause ] ;
 effectSet = "{", [ type, { ",", type } ], "}" ;
 typeAtom = qualifiedName, [ "<", typeArgumentsBody, ">" ]
          | "(", ")", "->", type, [ performsClause ]
-         | "(", type, ")", [ "->", type, [ performsClause ] ]
-         | "(", type, ",", type, { ",", type }, ")", "->", type, [ performsClause ] ;
+         | "(", functionTypeParameter, ")", [ "->", type, [ performsClause ] ]
+         | "(", functionTypeParameter, ",", functionTypeParameter,
+           { ",", functionTypeParameter }, ")", "->", type, [ performsClause ] ;
 typeArgumentsBody = qualifiedTypeArgument, { ",", qualifiedTypeArgument } ;
 (* [CHANGED] ZEP-0202: only the inner source form `Box<scoped T>` / `Box<once T>` is writable.
    The qualifier normalizes to the container, so it is accepted only in a declared type position;

@@ -68,11 +68,11 @@ The boundary never infers provenance from a body. A shape outside the current sl
 
 ### Function-type parameter mode
 
-`FunctionDescriptor` already carries `scoped` parameter flags and `once` parameter flags. Part 17
-compares the `once` flags invariantly in `TypeCompatibility.functionParametersAccept`. Part 18 adds
-`borrow` as a third mutually exclusive mode and replaces the parallel boolean lists with one
-per-parameter mode enumeration, with an API-index schema bump. Until part 18, `borrow` is a method
-modifier only.
+`FunctionDescriptor` carries `scoped` parameter flags and a per-parameter `ParameterMode` list.
+Part 17 compared the `once` flags invariantly in `TypeCompatibility.functionParametersAccept`.
+Part 18 adds `borrow` as a third mutually exclusive mode, replaces the parallel `once` boolean list
+with the mode enumeration plus a `borrow once` marker, and bumps the API-index schema to 29.
+`borrow` is now both a method modifier and a parameter mode.
 
 ### Origins and the parser
 

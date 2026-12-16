@@ -155,3 +155,29 @@ consumed by that return. Inside a `once` or `borrow` method, `this` starts uncon
 forward the receiver once. Consuming and borrowing methods are recorded in the API index, are honored
 by contracts, defaults, and extensions, and are rejected on host signatures, array types, primitives,
 and function values. `Stream` adoption of these terminals is tracked by ZEP-0197.
+
+## Lending values to `borrow` parameters
+
+A `borrow` parameter lends an argument for one call instead of moving it. The caller keeps the
+binding, its consumption state is unchanged, and a temporary argument is legal:
+
+```zeron
+fn inspect(box: borrow Box): Int = box.read();
+
+let box = Box.new(4);
+let first = inspect(box);   // box is still usable
+let second = box.take();   // the one permitted consumption still works
+```
+
+Borrowing an already consumed binding is rejected, because there is no value to lend. Lending a
+`once` binding does not consume it. Inside the callee the borrowed value is sealed: it may be read,
+passed to another `borrow` parameter, compared, and used through ordinary or `borrow` members, and a
+`borrow &T` may mutate through its reference. It cannot be stored in a field, container, or global,
+returned through an ordinary or `once` result, raised as an effect payload, consumed, or passed to a
+`once` parameter.
+
+A lambda that captures a borrowed value is call-scoped: it may be invoked or lent during the call,
+but not stored, returned, raised, or passed to an ordinary or `once` parameter. The restriction
+propagates when another lambda captures that closure. Parameter modes compare invariantly, except
+that `(borrow T) -> U` is usable where `(T) -> U` is expected; the reverse is rejected. Contracts
+and overrides must declare the same mode as the requirement.

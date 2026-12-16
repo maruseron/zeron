@@ -525,7 +525,13 @@ final class LspFeatures {
             final var parameter = descriptor.parameters().get(index);
             final var parameterName = index < parameterNames.size()
                     ? parameterNames.get(index) + ": " : "";
-            parameters.add(parameterName + TypeFormatter.format(parameter));
+            final var mode = descriptor.parameterMode(index);
+            final var modePrefix = mode == com.maruseron.zeron.domain.ParameterMode.BORROW
+                    ? "borrow " + (descriptor.isBorrowOnceParameter(index) ? "once " : "")
+                    : mode == com.maruseron.zeron.domain.ParameterMode.ONCE ? "once " : "";
+            parameters.add(parameterName + modePrefix
+                    + (descriptor.isScopedParameter(index) ? "scoped " : "")
+                    + TypeFormatter.format(parameter));
         }
         return name + parameters.stream()
                 .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
@@ -3634,8 +3640,13 @@ final class LspFeatures {
             final var parameters = new ArrayList<String>();
             for (var index = 0; index < descriptor.parameters().size(); index++) {
                 final var parameterName = index < names.size() ? names.get(index) : null;
+                final var mode = descriptor.parameterMode(index);
+                final var modePrefix = mode == com.maruseron.zeron.domain.ParameterMode.BORROW
+                        ? "borrow " + (descriptor.isBorrowOnceParameter(index) ? "once " : "")
+                        : mode == com.maruseron.zeron.domain.ParameterMode.ONCE ? "once " : "";
                 parameters.add((parameterName == null || parameterName.isBlank()
                         ? "" : parameterName + ": ")
+                        + modePrefix
                         + (descriptor.isScopedParameter(index) ? "scoped " : "")
                         + TypeFormatter.format(descriptor.parameters().get(index)));
             }

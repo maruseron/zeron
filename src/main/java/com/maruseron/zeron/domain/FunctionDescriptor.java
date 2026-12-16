@@ -18,7 +18,11 @@ public final class FunctionDescriptor implements TypeDescriptor {
     private List<Boolean> scopedParameters = List.of();
     private boolean scopedReceiver;
     private boolean scopedResult;
-    private List<Boolean> onceParameters = List.of();
+    /// ZEP-0236: one mode per parameter, replacing the parallel `once` boolean list.
+    private List<ParameterMode> parameterModes = List.of();
+    /// A `borrow once T` parameter borrows an at-most-once element view. The `once` qualifier
+    /// travels with the borrow mode; it does not turn the mode into `ONCE`.
+    private List<Boolean> borrowOnceParameters = List.of();
     private boolean onceReceiver;
     private boolean onceResult;
     private boolean borrowReceiver;
@@ -176,20 +180,62 @@ public final class FunctionDescriptor implements TypeDescriptor {
         if (parameterFlags.size() != parameters.size()) {
             throw new IllegalArgumentException("Once parameter flags must match the parameter count.");
         }
-        onceParameters = List.copyOf(parameterFlags);
+        final var modes = parameterFlags.stream()
+                .map(flag -> flag ? ParameterMode.ONCE : ParameterMode.ORDINARY)
+                .toList();
+        parameterModes = modes;
+        borrowOnceParameters = java.util.Collections.nCopies(parameters.size(), false);
         this.onceReceiver = onceReceiver;
         this.onceResult = onceResult;
         this.borrowReceiver = borrowReceiver;
         return this;
     }
 
-    public List<Boolean> onceParameterFlags() {
-        if (!onceParameters.isEmpty()) return onceParameters;
+    /// ZEP-0236: the per-parameter mode list. `borrowOnceFlags` marks a `borrow once T` parameter,
+    /// whose mode is `BORROW` and whose `once` qualifier describes the borrowed element view.
+    public FunctionDescriptor withParameterModes(final List<ParameterMode> modes,
+                                                  final List<Boolean> borrowOnceFlags) {
+        if (modes.size() != parameters.size()) {
+            throw new IllegalArgumentException("Parameter modes must match the parameter count.");
+        }
+        if (borrowOnceFlags.size() != parameters.size()) {
+            throw new IllegalArgumentException("Borrow-once flags must match the parameter count.");
+        }
+        parameterModes = List.copyOf(modes);
+        borrowOnceParameters = List.copyOf(borrowOnceFlags);
+        return this;
+    }
+
+    public List<ParameterMode> parameterModes() {
+        if (!parameterModes.isEmpty()) return parameterModes;
+        return java.util.Collections.nCopies(parameters.size(), ParameterMode.ORDINARY);
+    }
+
+    public ParameterMode parameterMode(final int index) {
+        if (index < 0 || index >= parameterModes.size()) return ParameterMode.ORDINARY;
+        return parameterModes.get(index);
+    }
+
+    public List<Boolean> borrowOnceParameterFlags() {
+        if (!borrowOnceParameters.isEmpty()) return borrowOnceParameters;
         return java.util.Collections.nCopies(parameters.size(), false);
     }
 
+    public List<Boolean> onceParameterFlags() {
+        return parameterModes().stream().map(mode -> mode == ParameterMode.ONCE).toList();
+    }
+
     public boolean isOnceParameter(final int index) {
-        return index >= 0 && index < onceParameters.size() && onceParameters.get(index);
+        return parameterMode(index) == ParameterMode.ONCE;
+    }
+
+    public boolean isBorrowParameter(final int index) {
+        return parameterMode(index) == ParameterMode.BORROW;
+    }
+
+    public boolean isBorrowOnceParameter(final int index) {
+        return isBorrowParameter(index) && index < borrowOnceParameters.size()
+                && borrowOnceParameters.get(index);
     }
 
     /// Whether the call consumes its receiver binding.
@@ -246,7 +292,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
     FunctionDescriptor asHandler() {
         return new FunctionDescriptor(name, null, returnType, parameters, typeParameters, raisedEffects,
                 handledEffects, true).withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult)
-                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver);
+                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver)
+                .withParameterModes(parameterModes(), borrowOnceParameterFlags());
     }
 
     public boolean isGeneric() {
@@ -265,7 +312,8 @@ public final class FunctionDescriptor implements TypeDescriptor {
         return new FunctionDescriptor(name, receiverType, returnType, parameters, typeParameters, raisedEffects,
                 handledEffects, handlerShape).withHiddenSlots(hiddenEvidenceCount, hiddenDescriptorCount)
                 .withScopedSignature(scopedParameterFlags(), scopedReceiver, scopedResult)
-                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver);
+                .withAffinitySignature(onceParameterFlags(), onceReceiver, onceResult, borrowReceiver)
+                .withParameterModes(parameterModes(), borrowOnceParameterFlags());
     }
 
     @Override

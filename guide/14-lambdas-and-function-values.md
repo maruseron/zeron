@@ -77,6 +77,16 @@ Lambda parameters may be annotated explicitly when that makes their types cleare
 let increment: Int -> Int = (value: Int) -> value + 1;
 ```
 
+A lambda takes the parameter mode of the expected function type, including `borrow` and `borrow
+once`. For example, `list.filter((item) -> item.isEmpty())` on an affine container gives the lambda
+parameter the `borrow once` element view. No explicit `borrow` annotation is added to lambda
+parameters in this slice.
+
+A lambda that captures a borrowed parameter is **call-scoped**. It may be invoked and passed to
+another `borrow` parameter during the call, but it cannot be stored, returned, raised, or passed to
+an ordinary or `once` parameter. A lambda that captures a call-scoped closure is call-scoped too.
+Ignoring a borrowed parameter is valid, because doing nothing neither consumes nor retains it.
+
 Function-type arrows associate to the right, so `Int -> Int -> Int` means a function from `Int` to
 another function from `Int` to `Int`. A function with two inputs is still written `(Int, Int) -> Int`.
 

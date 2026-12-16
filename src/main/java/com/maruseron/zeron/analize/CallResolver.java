@@ -83,7 +83,7 @@ final class CallResolver {
             context.scopedFlow.checkArgument(invoke.arguments.get(index),
                     function.isScopedParameter(index), invoke.paren);
             context.affinityFlow.checkArgument(invoke.arguments.get(index),
-                    function.isOnceParameter(index), invoke.paren);
+                    function.parameterMode(index), invoke.paren);
             Resolver.ensureAssignable(context, expected,
                     MemberInteropResolver.resolveArgument(context, invoke.arguments.get(index), expected),
                     invoke.paren);
@@ -270,6 +270,8 @@ final class CallResolver {
                 final var resolved = MemberInteropResolver.resolveArgument(context, argument, expected);
                 Resolver.ensureAssignable(context, expected, resolved, call.callee);
             }
+            // Re-check after argument resolution so a freshly resolved call-scoped lambda is seen.
+            context.affinityFlow.checkArguments(call.callee, call.arguments, descriptor);
         }
 
         call.setGenericFunctionType(descriptor);

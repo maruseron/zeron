@@ -4,6 +4,17 @@
 
 ### Compiler and language work
 
+- ZEP-0236 `borrow` function parameters and container filtering. A function or method parameter may
+  now be declared `borrow T` (or `borrow once T` for an at-most-once element view). Lending does not
+  consume the caller's binding, and the borrowed value cannot be stored, returned, raised, consumed,
+  or passed to an ordinary or `once` parameter. A lambda that captures a borrowed value becomes
+  call-scoped and may only be invoked or lent during the call. Parameter modes compare invariantly
+  with the safe `(borrow T) -> U` to `(T) -> U` edge, and contracts, overrides, lambdas, and receiver
+  function types agree on the mode. Admitted multi-element containers accept `filter` with the
+  derived result: an ordinary pure predicate for plain/scoped elements and a
+  `(borrow once T) -> Boolean` predicate on affine containers, with empty derived results. The API
+  index moves to schema version 29 and encodes one parameter-mode byte per parameter; external host
+  signatures reject `borrow`.
 - Fixed formatter spacing for declaration and parameter annotations. `@` now binds directly to the
   annotation name, so canonical form preserves `@Test`, `@Ignore(reason = ...)`, and stacked
   annotations instead of emitting `@ Test`.

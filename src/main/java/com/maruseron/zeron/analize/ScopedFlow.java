@@ -2,6 +2,7 @@ package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.FunctionDescriptor;
@@ -15,6 +16,7 @@ import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -30,6 +32,10 @@ final class ScopedFlow {
     /// Origins of expressions whose value is scoped even though the expression itself is not a
     /// binding, such as a scoped member-call result or a conditional that joins one origin.
     private final IdentityHashMap<Expr, Origin> results = new IdentityHashMap<>();
+    /// ZEP-0237: one origin per type-argument position of a multi-parameter container value, so a
+    /// `get` on a map answers at the value position's origin and not the key's. An expression absent
+    /// here is a single-parameter container whose origin is the ordinary `results` entry.
+    private final IdentityHashMap<Expr, List<Origin>> positionOrigins = new IdentityHashMap<>();
     /// ZEP-0225: the parameter of the admitted element write while its body is checked. The body is
     /// the one place where a scoped element may be stored into the container's own storage.
     private Token writeBodyParameter;
@@ -95,6 +101,9 @@ final class ScopedFlow {
                     ? null
                     : originOf(property.receiver);
             case Expr.MemberCall call -> results.get(call);
+            // ZEP-0237: a plain call with a relative result carries the candidate argument's origin.
+            // Compute it on demand when the call was resolved through a pass that did not record it.
+            case Expr.Call call -> results.get(call) != null ? results.get(call) : relativeCallOrigin(call);
             case Expr.If iff -> results.get(iff);
             case Expr.Match match -> results.get(match);
             case Expr.Cast cast -> originOf(cast.value);
@@ -107,6 +116,19 @@ final class ScopedFlow {
 
     /// Resolves the declaration a variable use refers to. Lexemes alone are not enough: two
     /// bindings that share a name must not share an origin.
+    /// ZEP-0237: the origin a plain call inherits from its relative result's candidate argument.
+    private Origin relativeCallOrigin(final Expr.Call call) {
+        final var descriptor = call.resolvedFunctionDeclaration() != null
+                ? call.resolvedFunctionDeclaration().typeDescriptor()
+                : call.resolvedCalleeType() instanceof FunctionDescriptor function ? function : null;
+        if (descriptor == null) return null;
+        final var parameter = relativeResultParameter(descriptor);
+        if (parameter == null) return null;
+        final var index = relativeSourceIndex(descriptor, parameter);
+        if (index < 0 || index >= call.arguments.size()) return null;
+        return originOf(call.arguments.get(index));
+    }
+
     private Token declarationOf(final Expr.Variable variable) {
         final var target = context.referenceTargets.get(variable.name);
         if (target != null) return target;
@@ -256,10 +278,77 @@ final class ScopedFlow {
             return;
         }
         if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
+        // ZEP-0237: a free function's relative result follows the unique source parameter, so the
+        // candidate parameter's origin is the one scope the result may carry.
+        if (context.frame.scopedReturnAllowed && followsRelativeParameter(value)) return;
+        // ZEP-0237 stage 5: a combinator body builds the combined container from the receiver and
+        // its single container argument. The call site already assigns the joined or equal origin,
+        // so the constructed value is the result shape rather than an escaped element.
+        if (context.frame.combinationBodyAllowed && isOwnerContainerConstruction(value)) return;
         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                 "A scoped value from " + origin.description()
                         + " escapes through the return type. Only a receiver-tied 'scoped' result "
                         + "may leave a scoped method."));
+    }
+
+    /// ZEP-0237 stage 5: whether a combinator body returns a fresh instance of its own container.
+    /// The construction is the body's way to combine the receiver with the one container argument;
+    /// the call-site origin remains the combination origin, so the body does not escape an element.
+    private boolean isOwnerContainerConstruction(final Expr value) {
+        final var owner = context.frame.currentMethodOwner;
+        if (owner == null) return false;
+        return value instanceof Expr.MemberCall call
+                && owner.name().lexeme().equals(call.resolvedClassName());
+    }
+
+    private boolean followsRelativeParameter(final Expr value) {
+        final var parameter = context.frame.relativeReturnParameter;
+        if (parameter == null) return false;
+        final var expected = context.frame.flowState.scopedOrigin(parameter);
+        if (expected == null) return false;
+        final var actual = originOf(value);
+        return actual != null && actual.token() == expected.token();
+    }
+
+    /// ZEP-0237: the relative type parameter a result type mentions, if any. Such a parameter is
+    /// marked `admits scoped` or `admits once`, so the relation is already part of the signature.
+    static com.maruseron.zeron.domain.TypeParameterDescriptor relativeResultParameter(
+            final FunctionDescriptor descriptor) {
+        final var result = descriptor.returnType();
+        for (final var parameter : descriptor.typeParameters()) {
+            if (!parameter.admitsScopedArguments() && !parameter.admitsOnceArguments()) continue;
+            if (com.maruseron.zeron.domain.TypeSubstitution.containsAnyTypeParameter(
+                    result, java.util.Set.of(parameter))) {
+                return parameter;
+            }
+        }
+        return null;
+    }
+
+    /// ZEP-0237: the index of the unique source parameter that mentions the relative parameter.
+    /// Returns -1 when no parameter mentions it and -2 when more than one does.
+    static int relativeSourceIndex(final FunctionDescriptor descriptor,
+                                   final com.maruseron.zeron.domain.TypeParameterDescriptor parameter) {
+        final var set = java.util.Set.of(parameter);
+        var found = -1;
+        for (int index = 0; index < descriptor.arity(); index++) {
+            if (!com.maruseron.zeron.domain.TypeSubstitution.containsAnyTypeParameter(
+                    descriptor.parameters().get(index), set)) continue;
+            if (found >= 0) return -2;
+            found = index;
+        }
+        return found;
+    }
+
+    /// ZEP-0237: a plain call whose function declares a relative result carries the unique candidate
+    /// argument's origin, so the caller keeps exactly the scope the argument had.
+    void recordRelativeResult(final Expr.Call call, final FunctionDescriptor descriptor) {
+        final var parameter = relativeResultParameter(descriptor);
+        if (parameter == null) return;
+        final var index = relativeSourceIndex(descriptor, parameter);
+        if (index < 0 || index >= call.arguments.size()) return;
+        final var argumentOrigin = originOf(call.arguments.get(index));
+        if (argumentOrigin != null) results.put(call, argumentOrigin);
     }
 
     /// ZEP-0224: two scoped containers compare only with the same qualifier and the same origin.
@@ -356,6 +445,12 @@ final class ScopedFlow {
         final var receiverOrigin = originOf(call.receiver);
         final var descriptor = resolvedDescriptor(call);
         final var container = ContainerQualifiers.qualified(call.receiver.getType());
+        // ZEP-0237: the declared position this member returns, so a multi-parameter container
+        // answers each element read at its own position.
+        final var elementPosition = container != null
+                ? ContainerQualifiers.elementPosition(context, container, call) : -1;
+        // ZEP-0237 stage 5: `concat` joins the two input origins and `zip` requires them to match.
+        final var combination = scopedCombination(call, receiverOrigin);
         // A qualified container was admitted by its declaration's member shape: its element-returning
         // member is the only escaping surface, and the view rewrites it to a scoped result. Ordinary
         // observations such as `isEmpty` therefore stay callable without a 'scoped' modifier.
@@ -420,30 +515,17 @@ final class ScopedFlow {
             if (write) {
                 // The write argument was checked against the receiver's origin above.
             } else if (admitsScopedElement(call)) {
-                // Introduction: the admitted element parameter accepts a scoped value and the
-                // constructed container carries the argument's origin. A multi-element construction
-                // may pass several scoped elements; they must all share one origin rather than being
-                // joined into a container with a single derived origin.
-                Origin shared = null;
-                for (final var argument : call.arguments) {
-                    final var argumentOrigin = originOf(argument);
-                    if (argumentOrigin != null) {
-                        if (shared == null) {
-                            shared = argumentOrigin;
-                        } else if (shared.token() != argumentOrigin.token()) {
-                            Zeron.resolutionError(new ResolutionError(
-                                    DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, call.name,
-                                    "Elements combined in one admitted container must share a single "
-                                            + "origin; found " + shared.description() + " and "
-                                            + argumentOrigin.description() + "."));
-                        }
-                    }
-                    checkArgument(argument, true, call.name);
-                }
+                // ZEP-0237: introduction checks each argument against its own declared position, so
+                // `Map.new(key, value)` takes the key and the value from independent origins.
+                checkScopedConstruction(call);
             } else if (scopedContains) {
                 for (final var argument : call.arguments) {
                     checkArgument(argument, true, call.name);
                 }
+            } else if (container != null && elementPosition >= 0) {
+                // ZEP-0237: an element read keeps its argument rules, except that a lookup's key is
+                // an admitted position and is compared rather than stored.
+                checkLookupArguments(call, container, descriptor);
             } else {
                 checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
             }
@@ -451,30 +533,174 @@ final class ScopedFlow {
                 results.put(call, receiverOrigin != null
                         ? receiverOrigin
                         : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
-            } else if (container != null && container.isScoped()
-                    && (ContainerQualifiers.returnsElement(context, container, call)
-                    || removesElement(call, descriptor))) {
-                // Elimination: a `get` on a scoped container and a removal both yield the element
-                // at the receiver's origin, so it cannot outlive the container.
-                results.put(call, receiverOrigin != null
-                        ? receiverOrigin
+            } else if (scopedElementRead(container, elementPosition)
+                    || scopedRemoval(container, call, descriptor)) {
+                // Elimination: an element read keeps its own position's origin, and a removal keeps
+                // the receiver's, so neither can outlive the container.
+                final var origin = scopedElementRead(container, elementPosition)
+                        ? elementOrigin(call.receiver, elementPosition, receiverOrigin)
+                        : receiverOrigin;
+                results.put(call, origin != null
+                        ? origin
                         : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
+            } else if (combination != null) {
+                results.put(call, combination);
             }
         }
         final var resultContainer = ContainerQualifiers.qualified(call.getType());
-        if (resultContainer != null && resultContainer.isScoped()) {
-            // Introduction: constructing a scoped container carries the element's origin.
-            Origin origin = receiverOrigin;
-            if (origin == null) {
-                for (final var argument : call.arguments) {
-                    origin = originOf(argument);
-                    if (origin != null) break;
+        if (combination == null && resultContainer != null
+                && ContainerQualifiers.hasScopedPosition(resultContainer)) {
+            // Introduction: constructing a scoped container carries each position's origin. When
+            // independent positions disagree, the container keeps an opaque origin that matches no
+            // contributing scope, so it still cannot escape one of them.
+            final var origins = constructionOrigins(call, resultContainer);
+            Origin shared = receiverOrigin;
+            var independent = false;
+            for (final var origin : origins) {
+                if (origin == null) continue;
+                if (shared == null) {
+                    shared = origin;
+                } else if (shared.token() != origin.token()) {
+                    independent = true;
                 }
             }
-            results.put(call, origin != null
-                    ? origin
-                    : new Origin(call.name, "container of '" + call.name.lexeme() + "'"));
+            results.put(call, independent || shared == null
+                    ? new Origin(call.name, "container of '" + call.name.lexeme() + "'")
+                    : shared);
+            if (origins.size() > 1) positionOrigins.put(call, origins);
         }
+    }
+
+    /// ZEP-0237 stage 5: `concat` joins the two input origins with the ZEP-0226 rule, so the result
+    /// keeps a fresh token that matches neither contributor when they differ. `zip` pairs elements
+    /// positionally, so both inputs must share one origin and a mismatch reports ZR2048. An input
+    /// without an origin is the empty case: the other input's origin is the answer.
+    private Origin scopedCombination(final Expr.MemberCall call, final Origin receiverOrigin) {
+        if (call.arguments.size() != 1) return null;
+        final var name = call.name.lexeme();
+        final var joins = name.equals("concat");
+        if (!joins && !name.equals("zip")) return null;
+        final var argument = call.arguments.getFirst();
+        if (ContainerQualifiers.applied(argument.getType()) == null) return null;
+        final var argumentOrigin = originOf(argument);
+        if (argumentOrigin == null) return receiverOrigin;
+        if (receiverOrigin == null) return argumentOrigin;
+        if (receiverOrigin.token() == argumentOrigin.token()) return receiverOrigin;
+        if (!joins) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, call.name,
+                    "'zip' pairs elements positionally, so both inputs must share a single origin; "
+                            + "found " + receiverOrigin.description() + " and "
+                            + argumentOrigin.description() + "."));
+            return receiverOrigin;
+        }
+        return new Origin(call.name, "joined value of " + receiverOrigin.description()
+                + " and " + argumentOrigin.description());
+    }
+
+    /// ZEP-0237: a lookup takes an admitted position as its key. The key is compared, not stored, so
+    /// a scoped key from any origin is accepted. Every other argument keeps the ordinary rule.
+    private void checkLookupArguments(final Expr.MemberCall call, final GenericDescriptor container,
+                                     final FunctionDescriptor descriptor) {
+        final var declaration = ContainerQualifiers.containerDeclaration(context, container);
+        final var declared = ContainerQualifiers.declaredMemberParameters(declaration, call);
+        for (var index = 0; index < call.arguments.size(); index++) {
+            final var admitted = index < declared.size()
+                    && declared.get(index) instanceof TypeParameterDescriptor;
+            final var scopedParameter = descriptor != null && index < descriptor.arity()
+                    && (descriptor.isScopedParameter(index)
+                            || ContainerQualifiers.isScoped(descriptor.parameters().get(index)));
+            checkArgument(call.arguments.get(index), admitted || scopedParameter, call.name);
+        }
+    }
+
+    /// ZEP-0237: whether this member call reads the element at a scoped position of its receiver.
+    private static boolean scopedElementRead(final GenericDescriptor container,
+                                             final int elementPosition) {
+        return container != null && container.isScopedAt(elementPosition);
+    }
+
+    /// ZEP-0237: removal keeps a single element position, so it still answers at position 0.
+    private static boolean scopedRemoval(final GenericDescriptor container,
+                                        final Expr.MemberCall call,
+                                        final FunctionDescriptor descriptor) {
+        return container != null && container.isScopedAt(0) && removesElement(call, descriptor);
+    }
+
+    /// ZEP-0237: the origin recorded for one position of a container value, with the receiver's own
+    /// origin as the single-parameter fallback.
+    private Origin elementOrigin(final Expr container, final int position,
+                                 final Origin receiverOrigin) {
+        final var origins = positionOrigins.get(container);
+        if (origins != null && position >= 0 && position < origins.size()
+                && origins.get(position) != null) {
+            return origins.get(position);
+        }
+        return receiverOrigin;
+    }
+
+    /// ZEP-0237: an admitted construction checks each argument against its own declared position.
+    /// Arguments bound to one position must share one origin; independent positions may differ.
+    private void checkScopedConstruction(final Expr.MemberCall call) {
+        final var declaration = context.classes.get(call.resolvedClassName());
+        final var parameters = ContainerQualifiers.constructionParameters(declaration, call);
+        final var fixedArity = call.variadicFixedArity();
+        final var origins = new ArrayList<Origin>();
+        for (var index = 0; index < call.arguments.size(); index++) {
+            final var argument = call.arguments.get(index);
+            final var argumentOrigin = originOf(argument);
+            final var position = constructionPosition(declaration, parameters, fixedArity, index);
+            if (argumentOrigin != null && position >= 0) {
+                while (origins.size() <= position) origins.add(null);
+                final var shared = origins.get(position);
+                if (shared == null) {
+                    origins.set(position, argumentOrigin);
+                } else if (shared.token() != argumentOrigin.token()) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, call.name,
+                            "Elements combined in one admitted container must share a single "
+                                    + "origin; found " + shared.description() + " and "
+                                    + argumentOrigin.description() + "."));
+                }
+            }
+            checkArgument(argument, true, call.name);
+        }
+    }
+
+    /// ZEP-0237: the origin of each declared position of a constructed container. An argument binds
+    /// to its own declared parameter position, so `Map.new(key, value)` records two origins.
+    private List<Origin> constructionOrigins(final Expr.MemberCall call,
+                                            final GenericDescriptor container) {
+        final var count = container.typeParameters().size();
+        final var origins = new ArrayList<Origin>(count);
+        for (var index = 0; index < count; index++) origins.add(null);
+        final var declaration = context.classes.get(call.resolvedClassName());
+        final var parameters = ContainerQualifiers.constructionParameters(declaration, call);
+        final var fixedArity = call.variadicFixedArity();
+        for (var index = 0; index < call.arguments.size(); index++) {
+            final var position = constructionPosition(declaration, parameters, fixedArity, index);
+            if (position < 0 || position >= count || origins.get(position) != null) continue;
+            origins.set(position, originOf(call.arguments.get(index)));
+        }
+        return origins;
+    }
+
+    /// ZEP-0237: the declared position an argument binds to. A variadic tail binds to the position
+    /// its element type mentions, so the expanded arguments of `rest: T...` stay on the element's
+    /// position instead of trailing unbound.
+    private static int constructionPosition(final Stmt.ClassDecl declaration,
+                                           final List<TypeDescriptor> parameters,
+                                           final int fixedArity,
+                                           final int index) {
+        if (declaration == null || parameters.isEmpty()) return -1;
+        if (fixedArity >= 0 && index >= fixedArity) {
+            final var tail = parameters.getLast();
+            return ContainerQualifiers.parameterPosition(declaration,
+                    tail instanceof com.maruseron.zeron.domain.ArrayDescriptor array
+                            ? array.elementType() : tail);
+        }
+        if (index >= parameters.size()) return -1;
+        return ContainerQualifiers.parameterPosition(declaration, parameters.get(index));
     }
 
     /// ZEP-0225: whether this member call is the admitted element write of a mutable scoped

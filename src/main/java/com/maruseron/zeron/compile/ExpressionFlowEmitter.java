@@ -111,21 +111,26 @@ final class ExpressionFlowEmitter {
                     argument.resolvedType(), BindingMutability.IMMUTABLE);
             context.symbols.define(name);
             final var type = argument.resolvedType();
-            if (type instanceof IntDescriptor || type instanceof BooleanDescriptor) {
-                composer.iconst_0();
-            } else if (type instanceof LongDescriptor) {
-                composer.lconst_0();
-            } else if (type instanceof FloatDescriptor) {
-                composer.ldc(0.0d);
-            } else {
-                composer.aconst_null();
-            }
+            emitZeroValue(composer, type);
             composer.storeLocal(TypeKind.fromDescriptor(
                     TypeDescriptor.toJavaClassDesc(type).descriptorString()),
                     context.symbols.getSymbol(name).lvt() + context.localSlotOffset);
             names.add(name);
         }
         return names;
+    }
+
+    /// Pushes the default value of a freshly declared payload slot. Every primitive needs its
+    /// own zero constant; only reference-typed slots may be initialised with `null`.
+    private static void emitZeroValue(final CodeBuilder composer, final TypeDescriptor type) {
+        final var javaType = TypeDescriptor.toJavaClassDesc(type);
+        switch (javaType.descriptorString()) {
+            case "Z", "B", "C", "S", "I" -> composer.iconst_0();
+            case "J" -> composer.lconst_0();
+            case "F" -> composer.ldc(0.0f);
+            case "D" -> composer.ldc(0.0d);
+            default -> composer.aconst_null();
+        }
     }
 
     /// Every payload binding that a `matches` test in the condition can store. The emitter

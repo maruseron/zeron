@@ -29,13 +29,29 @@ final class AdmittedContainerRules {
             "Stream", "Collection", "Sequence", "Result");
 
     static void validateClass(final ResolutionContext context, final Stmt.ClassDecl declaration) {
-        final var element = admittedParameter(declaration.typeParameters());
-        if (element == null) return;
+        final var elements = admittedParameters(declaration.typeParameters());
+        if (elements.isEmpty()) return;
         final var container = declaration.name().lexeme();
         if (declaration.dataClass() || !declaration.initializerBlocks().isEmpty()) {
             reject(declaration.name(), container,
                     "data-class components and initializer blocks");
         }
+        // ZEP-0237: a declared multi-parameter container keeps one independent origin per position.
+        // The mutable write shape and the affine shapes stay single-parameter in this slice.
+        if (elements.size() > 1) {
+            if (elements.stream().anyMatch(TypeParameterDescriptor::admitsOnceArguments)) {
+                reject(declaration.name(), container, "a multi-parameter affine container");
+                return;
+            }
+            if (isMutableScoped(declaration, elements.getFirst())) {
+                reject(declaration.name(), container,
+                        "more than one element type parameter");
+                return;
+            }
+            validateMultiParameter(declaration, container, elements);
+            return;
+        }
+        final var element = elements.getFirst();
         // ZEP-0225: an affine element is transferred at most once, so a mutable container would let
         // an observation read it without consuming it. The rejection is permanent in this design.
         if (element.admitsOnceArguments() && hasMutatingMember(declaration)) {
@@ -310,19 +326,130 @@ final class AdmittedContainerRules {
                         "an equality observation; an affine element cannot be read for equality");
                 continue;
             }
-            if (several && admitsTransformationMember(declaration, element, method.name(),
-                    method.typeDescriptor())) {
+            if (several && (admitsTransformationMember(declaration, element, method.name(),
+                    method.typeDescriptor())
+                    || admitsCombinationMember(declaration, element, method.name(),
+                            method.typeDescriptor()))) {
                 continue;
             }
             checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
         }
         for (final var function : declaration.staticFunctions()) {
-            if (several && admitsTransformationMember(declaration, element, function.name(),
-                    function.typeDescriptor())) {
+            if (several && (admitsTransformationMember(declaration, element, function.name(),
+                    function.typeDescriptor())
+                    || admitsCombinationMember(declaration, element, function.name(),
+                            function.typeDescriptor()))) {
                 continue;
             }
             checkMultiElementMethod(container, element, function.name(), function.typeDescriptor());
         }
+    }
+
+    /// ZEP-0237: the read-only multi-parameter shape. Every admitted position is element-bearing, so
+    /// a member may take one admitted position and return another, which is the `Map.get(key)`
+    /// lookup. A callback, a collection result, or a derived element type stays rejected, because it
+    /// would publish or transform several positions at once.
+    private static void validateMultiParameter(final Stmt.ClassDecl declaration,
+                                               final String container,
+                                               final java.util.List<TypeParameterDescriptor> elements) {
+        for (final var property : declaration.properties()) {
+            if (property.isMutating()) {
+                reject(property.name(), container, "a mutating member");
+            }
+        }
+        // Every public construction entry point must fill every position. A container without an
+        // element in one position has no origin to give that position's reads.
+        if (declaration.constructor().isPublic()
+                && !takesElementsDirectly(declaration.canonicalConstructorTypes(), elements)) {
+            reject(declaration.constructor().name(), container,
+                    "an empty constructor; an admitted multi-parameter container requires "
+                            + describeElements(elements));
+        }
+        for (final var constructor : declaration.namedConstructors()) {
+            if (!constructor.isPublic()) continue;
+            if (constructor.typeDescriptor().parameters().stream()
+                    .anyMatch(parameter -> parameter instanceof FunctionDescriptor)) {
+                reject(constructor.name(), container, "a callback-taking member");
+            }
+            // ZEP-0226: an empty factory named `empty` adopts an origin at its use site.
+            if (isEmptyFactory(constructor)) continue;
+            if (!takesElementsDirectly(constructor.typeDescriptor().parameters(), elements)) {
+                reject(constructor.name(), container,
+                        "an empty factory; an admitted multi-parameter container requires "
+                                + describeElements(elements));
+            }
+        }
+        for (final var method : declaration.methods()) {
+            if (method.isMutating()) {
+                reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            checkMultiParameterMember(container, elements, method.name(), method.typeDescriptor());
+        }
+        for (final var function : declaration.staticFunctions()) {
+            checkMultiParameterMember(container, elements, function.name(), function.typeDescriptor());
+        }
+    }
+
+    /// ZEP-0237: one lookup per position. A member either returns one admitted position and takes a
+    /// different one, or returns an ordinary value and takes no admitted position at all.
+    private static void checkMultiParameterMember(final String container,
+                                                  final java.util.List<TypeParameterDescriptor> elements,
+                                                  final Token name,
+                                                  final FunctionDescriptor descriptor) {
+        final var set = java.util.Set.copyOf(elements);
+        for (final var parameter : descriptor.parameters()) {
+            if (parameter instanceof FunctionDescriptor) {
+                reject(name, container, "a callback-taking member");
+                return;
+            }
+            if (elements.contains(parameter)) continue;
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, set)) {
+                reject(name, container, "a member that takes a derived element type");
+                return;
+            }
+        }
+        final var result = descriptor.returnType();
+        final var resultPosition = elements.indexOf(result);
+        if (resultPosition >= 0) {
+            final var taken = admittedArgumentPositions(descriptor, elements);
+            if (taken.size() > 1 || taken.contains(resultPosition)) {
+                reject(name, container, "a member that takes more than one element position "
+                        + "or returns the position it takes");
+            }
+            return;
+        }
+        if (isCollection(result) || TypeSubstitution.containsAnyTypeParameter(result, set)) {
+            reject(name, container, isCollection(result)
+                    ? "a collection-returning member"
+                    : "a member that returns a derived element type");
+            return;
+        }
+        if (!admittedArgumentPositions(descriptor, elements).isEmpty()) {
+            reject(name, container, "a member that takes an element without returning one");
+        }
+    }
+
+    private static boolean takesElementsDirectly(final java.util.List<TypeDescriptor> parameters,
+                                                 final java.util.List<TypeParameterDescriptor> elements) {
+        return elements.stream().allMatch(parameters::contains);
+    }
+
+    private static java.util.List<Integer> admittedArgumentPositions(
+            final FunctionDescriptor descriptor,
+            final java.util.List<TypeParameterDescriptor> elements) {
+        final var positions = new java.util.ArrayList<Integer>();
+        for (var index = 0; index < descriptor.arity(); index++) {
+            final var position = elements.indexOf(descriptor.parameters().get(index));
+            if (position >= 0) positions.add(position);
+        }
+        return positions;
+    }
+
+    private static String describeElements(final java.util.List<TypeParameterDescriptor> elements) {
+        return "at least one '" + elements.stream()
+                .map(TypeParameterDescriptor::name)
+                .collect(java.util.stream.Collectors.joining("' and '")) + "' element";
     }
 
     static void validateContract(final ResolutionContext context, final Stmt.ContractDecl contract) {
@@ -345,15 +472,22 @@ final class AdmittedContainerRules {
         }
     }
 
+    /// ZEP-0237: every declared parameter that opted in. A multi-parameter container treats each
+    /// admitted parameter as one element position instead of naming a single element type.
+    private static java.util.List<TypeParameterDescriptor> admittedParameters(
+            final java.util.List<TypeParameterDescriptor> parameters) {
+        final var admitted = new java.util.ArrayList<TypeParameterDescriptor>();
+        for (final var parameter : parameters) {
+            if (!mentionsQualifiedParameter(parameter)) continue;
+            admitted.add(parameter);
+        }
+        return admitted;
+    }
+
     private static TypeParameterDescriptor admittedParameter(
             final java.util.List<TypeParameterDescriptor> parameters) {
-        for (final var parameter : parameters) {
-            if (parameter.admitsScopedArguments() || parameter.admitsOnceArguments()) return parameter;
-            // A container may also carry a qualified argument as a non-element parameter in a later
-            // slice; this version only admits the element parameter.
-            if (mentionsQualifiedParameter(parameter)) return parameter;
-        }
-        return null;
+        final var admitted = admittedParameters(parameters);
+        return admitted.isEmpty() ? null : admitted.getFirst();
     }
 
     private static boolean mentionsQualifiedParameter(final TypeParameterDescriptor parameter) {
@@ -457,6 +591,57 @@ final class AdmittedContainerRules {
         if (TypeSubstitution.containsAnyTypeParameter(callback.returnType(), elementSet)) return false;
         return isOwnContainerResult(declaration, element, descriptor.returnType())
                 || isNonElementScalarResult(element, descriptor.returnType());
+    }
+
+    /// ZEP-0237 stage 5: whether a method is one of the two multi-source combinators. A combinator
+    /// body may build a fresh instance of the container from the receiver and its one container
+    /// argument; the call site owns the joined or equal origin.
+    static boolean isCombinationMember(final Stmt.ClassDecl declaration,
+                                       final Token name,
+                                       final FunctionDescriptor descriptor) {
+        final var element = admittedParameter(declaration.typeParameters());
+        return element != null && admitsCombinationMember(declaration, element, name, descriptor);
+    }
+
+    /// ZEP-0237 stage 5: the two multi-source combinators. `concat` joins the two input origins and
+    /// `zip` requires them to be equal, so each takes one container of the same element and returns
+    /// the container itself. The affine shapes stay out of this slice, because combining affine
+    /// inputs needs a transfer rule they do not have.
+    private static boolean admitsCombinationMember(final Stmt.ClassDecl declaration,
+                                                   final TypeParameterDescriptor element,
+                                                   final Token name,
+                                                   final FunctionDescriptor descriptor) {
+        final var combinator = name.lexeme();
+        if (!combinator.equals("concat") && !combinator.equals("zip")) return false;
+        if (element.admitsOnceArguments()) return false;
+        if (descriptor.arity() != 1) return false;
+        final var sameElement = Set.of(element);
+        final var argument = descriptor.parameters().getFirst();
+        if (!isOwnContainerOf(declaration, argument, sameElement)) return false;
+        return isOwnContainerOf(declaration, descriptor.returnType(), sameElement);
+    }
+
+    /// Whether the type is the declaration's own application whose argument mentions only the given
+    /// parameters, so a `concat` emits the same container shape it takes in.
+    private static boolean isOwnContainerOf(final Stmt.ClassDecl declaration,
+                                            final TypeDescriptor type,
+                                            final Set<TypeParameterDescriptor> admitted) {
+        var target = type;
+        while (true) {
+            if (target instanceof com.maruseron.zeron.domain.NullableDescriptor nullable) {
+                target = nullable.baseType();
+            } else if (target instanceof ReferenceDescriptor reference) {
+                target = reference.baseType();
+            } else {
+                break;
+            }
+        }
+        if (!(target instanceof GenericDescriptor generic)) return false;
+        if (!generic.baseType().name().equals(declaration.name().lexeme())) return false;
+        if (generic.typeParameters().size() != 1) return false;
+        final var argument = generic.typeParameters().getFirst();
+        return admitted.stream().anyMatch(parameter ->
+                TypeSubstitution.containsAnyTypeParameter(argument, Set.of(parameter)));
     }
 
     /// Whether the result is the container's own type parameterized only by member type parameters,

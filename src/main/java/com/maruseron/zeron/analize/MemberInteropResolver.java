@@ -597,7 +597,9 @@ final class MemberInteropResolver {
         for (final var method : methods) {
             final var result = TypeDescriptor.qualifiedContainer(method.typeDescriptor().returnType());
             if (result == null || !result.baseType().name().equals(base)) continue;
-            if (result.isScoped() != expected.isScoped() || result.isOnce() != expected.isOnce()) continue;
+            // ZEP-0237: a multi-parameter result keeps one qualifier per position, so the tie-break
+            // compares every position rather than the outer flags alone.
+            if (!ContainerQualifiers.qualifiersMatch(result, expected)) continue;
             if (match != null) return null;
             match = method;
         }
@@ -2112,6 +2114,7 @@ final class MemberInteropResolver {
         }
 
         final var constructedType = qualifyConstructedContainer(context, declaration, call,
+                signature, fixedArity, variadic,
                 typeParameters.isEmpty()
                         ? TypeDescriptor.of(declaration.name().lexeme())
                         : TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
@@ -2148,31 +2151,50 @@ final class MemberInteropResolver {
     /// Introduction (ZEP-0202): the qualifier of the constructed element moves to the container.
     /// A scoped or affine argument makes the constructed type the canonical qualified form, which is
     /// what a caller can then pass to a qualified parameter and what the receiver views read.
+    /// ZEP-0237: each argument marks its own declared position, so a `Map.new(scopedKey, scopedValue)`
+    /// construction keeps two independent position qualifiers. A single-parameter application keeps
+    /// the canonical outer flag.
     private static TypeDescriptor qualifyConstructedContainer(final ResolutionContext context,
                                                               final Stmt.ClassDecl declaration,
                                                               final Expr.MemberCall call,
+                                                              final FunctionDescriptor signature,
+                                                              final int fixedArity,
+                                                              final boolean variadic,
                                                               final TypeDescriptor constructed) {
         if (!(constructed instanceof GenericDescriptor generic)) return constructed;
         if (generic.isQualified() || declaration.typeParameters().isEmpty()) return constructed;
         final var parameters = declaration.typeParameters();
-        final var scopedAdmitted = parameters.stream()
-                .anyMatch(TypeParameterDescriptor::admitsScopedArguments);
-        final var onceAdmitted = parameters.stream()
-                .anyMatch(TypeParameterDescriptor::admitsOnceArguments);
-        var scoped = false;
-        var once = false;
-        for (final var argument : call.arguments) {
-            if (scopedAdmitted && !scoped && context.scopedFlow.originOf(argument) != null) {
-                scoped = true;
+        final var scopedPositions = new java.util.ArrayList<Boolean>(parameters.size());
+        final var oncePositions = new java.util.ArrayList<Boolean>(parameters.size());
+        for (var position = 0; position < parameters.size(); position++) {
+            scopedPositions.add(false);
+            oncePositions.add(false);
+        }
+        for (var index = 0; index < call.arguments.size(); index++) {
+            final var argument = call.arguments.get(index);
+            final var formal = classFactoryParameterType(signature, index, fixedArity, variadic);
+            final var position = ContainerQualifiers.parameterPosition(declaration, formal);
+            if (position < 0) continue;
+            if (!scopedPositions.get(position)
+                    && parameters.get(position).admitsScopedArguments()
+                    && context.scopedFlow.originOf(argument) != null) {
+                scopedPositions.set(position, true);
             }
-            if (onceAdmitted && !once && context.affinityFlow.isAffine(argument)) {
-                once = true;
+            if (!oncePositions.get(position)
+                    && parameters.get(position).admitsOnceArguments()
+                    && context.affinityFlow.isAffine(argument)) {
+                oncePositions.set(position, true);
             }
         }
-        return scoped || once
-                ? TypeDescriptor.qualifiedGenericOf(generic.baseType(), generic.typeParameters(),
-                        scoped, once)
-                : constructed;
+        final var anyScoped = scopedPositions.contains(Boolean.TRUE);
+        final var anyOnce = oncePositions.contains(Boolean.TRUE);
+        if (!anyScoped && !anyOnce) return constructed;
+        if (generic.typeParameters().size() <= 1) {
+            return TypeDescriptor.qualifiedGenericOf(generic.baseType(), generic.typeParameters(),
+                    anyScoped, anyOnce);
+        }
+        return new GenericDescriptor(generic.baseType(), generic.typeParameters(), false, false,
+                scopedPositions, oncePositions);
     }
 
     private static FunctionDescriptor canonicalFactoryDescriptor(final Stmt.ClassDecl declaration) {

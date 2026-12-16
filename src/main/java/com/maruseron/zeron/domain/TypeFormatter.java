@@ -32,8 +32,8 @@ public final class TypeFormatter {
             case ArrayDescriptor array -> "Array<" + format(array.elementType()) + ">";
             case ByteArrayDescriptor _ -> "ByteArray";
             case GenericDescriptor generic -> generic.baseType().name()
-                    + generic.typeParameters().stream()
-                    .map(argument -> formatTypeArgument(generic, argument))
+                    + java.util.stream.IntStream.range(0, generic.typeParameters().size())
+                    .mapToObj(index -> formatTypeArgument(generic, index))
                     .collect(Collectors.joining(", ", "<", ">"));
             case TypeProjectionDescriptor projection ->
                     (projection.kind() == TypeProjectionDescriptor.Kind.OUT ? "out " : "in ")
@@ -97,13 +97,15 @@ public final class TypeFormatter {
     }
 
     /// ZEP-0202 source form: the qualifier is written on the element argument and the canonical
-    /// outer form is internal, so a qualified container prints as `Box<scoped T>`.
-    private static String formatTypeArgument(final GenericDescriptor container,
-                                             final TypeDescriptor type) {
-        final var inner = formatTypeArgument(type);
-        if (!container.isQualified() || container.typeParameters().getFirst() != type) return inner;
-        return (container.isScoped() ? "scoped " : "")
-                + (container.isOnce() ? "once " : "") + inner;
+    /// outer form is internal, so a qualified container prints as `Box<scoped T>`. ZEP-0237 makes the
+    /// qualifier per position, so `Map<scoped K, scoped V>` prints both qualified arguments.
+    private static String formatTypeArgument(final GenericDescriptor container, final int index) {
+        final var inner = formatTypeArgument(container.typeParameters().get(index));
+        if (!container.isQualified()) return inner;
+        final var scoped = container.isScopedAt(index);
+        final var once = container.isOnceAt(index);
+        if (!scoped && !once) return inner;
+        return (scoped ? "scoped " : "") + (once ? "once " : "") + inner;
     }
 
     private static String formatTypeArgument(final TypeDescriptor type) {

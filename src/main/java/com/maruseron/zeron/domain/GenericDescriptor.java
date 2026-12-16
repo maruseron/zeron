@@ -13,6 +13,11 @@ public final class GenericDescriptor implements TypeDescriptor {
     private final List<TypeDescriptor> typeParameters;
     private final boolean scoped;
     private final boolean once;
+    /// ZEP-0237: one qualifier per type argument for a declared multi-parameter container, such as
+    /// `Map<scoped K, scoped V>`. The lists are empty for the canonical single-parameter form, which
+    /// keeps carrying its qualifier in the outer flags.
+    private final List<Boolean> scopedPositions;
+    private final List<Boolean> oncePositions;
 
     public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters) {
         this(baseType, typeParameters, false, false);
@@ -20,10 +25,27 @@ public final class GenericDescriptor implements TypeDescriptor {
 
     public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters,
                              boolean scoped, boolean once) {
+        this(baseType, typeParameters, scoped, once, List.of(), List.of());
+    }
+
+    public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters,
+                             boolean scoped, boolean once,
+                             List<Boolean> scopedPositions, List<Boolean> oncePositions) {
         this.baseType = baseType;
         this.typeParameters = typeParameters;
         this.scoped = scoped;
         this.once = once;
+        // Canonicalize: a single-parameter application, and one with no qualified position, keeps
+        // its qualifier in the outer flags so both construction paths compare equal.
+        final var anyQualified = scopedPositions.stream().anyMatch(Boolean::booleanValue)
+                || oncePositions.stream().anyMatch(Boolean::booleanValue);
+        if (!anyQualified || typeParameters.size() <= 1) {
+            this.scopedPositions = List.of();
+            this.oncePositions = List.of();
+        } else {
+            this.scopedPositions = List.copyOf(scopedPositions);
+            this.oncePositions = List.copyOf(oncePositions);
+        }
     }
 
     @Override
@@ -42,12 +64,36 @@ public final class GenericDescriptor implements TypeDescriptor {
     }
 
     public boolean isQualified() {
-        return scoped || once;
+        return scoped || once || !scopedPositions.isEmpty() || !oncePositions.isEmpty();
+    }
+
+    /// ZEP-0237: whether the type argument at `index` is the scoped position of a multi-parameter
+    /// container. The canonical single-parameter form keeps answering from the outer flag.
+    public boolean isScopedAt(final int index) {
+        if (index < 0) return false;
+        if (index < scopedPositions.size()) return scopedPositions.get(index);
+        return index == 0 && scoped;
+    }
+
+    /// ZEP-0237: whether the type argument at `index` is the affine position.
+    public boolean isOnceAt(final int index) {
+        if (index < 0) return false;
+        if (index < oncePositions.size()) return oncePositions.get(index);
+        return index == 0 && once;
+    }
+
+    public List<Boolean> scopedPositions() {
+        return scopedPositions;
+    }
+
+    public List<Boolean> oncePositions() {
+        return oncePositions;
     }
 
     public GenericDescriptor withQualifiers(final boolean scoped, final boolean once) {
         if (this.scoped == scoped && this.once == once) return this;
-        return new GenericDescriptor(baseType, typeParameters, scoped, once);
+        return new GenericDescriptor(baseType, typeParameters, scoped, once,
+                scopedPositions, oncePositions);
     }
 
     @Override
@@ -77,17 +123,21 @@ public final class GenericDescriptor implements TypeDescriptor {
         return Objects.equals(this.baseType,       that.baseType) &&
                Objects.equals(this.typeParameters, that.typeParameters) &&
                this.scoped == that.scoped &&
-               this.once == that.once;
+               this.once == that.once &&
+               Objects.equals(this.scopedPositions, that.scopedPositions) &&
+               Objects.equals(this.oncePositions, that.oncePositions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(baseType, typeParameters, scoped, once);
+        return Objects.hash(baseType, typeParameters, scoped, once,
+                scopedPositions, oncePositions);
     }
 
     @Override
     public String toString() {
         return "TypeDescriptor.Generic[" + (scoped ? "scoped" : "") + (once ? "once" : "")
+                + (scopedPositions.isEmpty() ? "" : scopedPositions + "/" + oncePositions)
                 + baseType + "<" +
                 typeParameters().stream().map(TypeDescriptor::toString).collect(Collectors.joining(", "))
                 + ">]";

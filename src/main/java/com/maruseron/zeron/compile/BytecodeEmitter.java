@@ -2712,10 +2712,12 @@ final class BytecodeEmitter {
                     // The emitted factory is the declaration's erased shape, so convert the fixed
                     // arguments against that shape too. The resolved call-site shape is substituted
                     // (`T` -> `Int`), and converting to it would leave a primitive on the stack where
-                    // the erased parameter is `Object`.
+                    // the erased parameter is `Object`. The variadic elements keep the call-site
+                    // element type, because the factory always builds an `Object[]` and an element
+                    // whose stored existential needs a holder must be packed before it is stored.
                     emitVariadicArguments(context, composer, call.arguments, erasedFactory,
                             call.variadicFixedArity(),
-                            TypeSubstitution.erase(call.variadicElementType()),
+                            call.variadicElementType(),
                             call.spreadArgumentIndex(), List.of(), 0);
                 } else {
                     for (int i = 0; i < call.arguments.size(); i++) {

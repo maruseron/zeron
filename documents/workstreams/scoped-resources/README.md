@@ -50,14 +50,14 @@ numbers follow ZEP allocation order, not execution order.
 | 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6; rebase after 7 and 15 | Draft | — |
 | 10 | B | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Shipped | `0.11.0` |
 | 11 | B | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Shipped | `0.11.0` |
-| 12 | C | [ZEP-0224](../../zeps/ZEP-0224.md) | Scoped transformations and structural equality: callback result qualifiers, derived and independent results, `borrow` folds, and same-origin comparison | 11 | Accepted | — |
-| 13 | D | [ZEP-0225](../../zeps/ZEP-0225.md) | Mutable containers, write origin checks, declaration-site covariance, and use-site projections | 11, 12, 17 | Accepted | — |
-| 14 | D | [ZEP-0226](../../zeps/ZEP-0226.md) | Cross-origin and affine joins without a top type, scope promotion, base-directed joins, empty-container origins, and the deferred mutable empty, `clear`, and removal forms | 11–13 | Accepted | — |
+| 12 | C | [ZEP-0224](../../zeps/ZEP-0224.md) | Scoped transformations and structural equality: callback result qualifiers, derived and independent results, `borrow` folds, and same-origin comparison | 11 | Ready | — |
+| 13 | D | [ZEP-0225](../../zeps/ZEP-0225.md) | Mutable containers, write origin checks, declaration-site covariance, and use-site projections | 11, 12, 17 | Ready | — |
+| 14 | D | [ZEP-0226](../../zeps/ZEP-0226.md) | Cross-origin and affine joins without a top type, scope promotion, base-directed joins, empty-container origins, and the deferred mutable empty, `clear`, and removal forms | 11–13 | Ready | — |
 | 15 | E | [ZEP-0227](../../zeps/ZEP-0227.md) | Standard-library admissibility surface: scoped generic methods, cursor/observation/carrier shapes, `Option`/`Step`/`Iterator`/`Generator`, and empty cases | 11–14, 18 | Accepted | — |
 | 16 | E | [ZEP-0234](../../zeps/ZEP-0234.md) | Container index surface: `shapes stable`, `Slot<E>` values, and immutable snapshot views | 13, 15, 20 | Draft | — |
-| 17 | C | [ZEP-0235](../../zeps/ZEP-0235.md) | Affine function parameters and consuming transformations: function-type `once` parameters, the `AffineList` fixture, multi-element affinity, and at-most-once element transfer | 11, 12 | Accepted | — |
+| 17 | C | [ZEP-0235](../../zeps/ZEP-0235.md) | Affine function parameters and consuming transformations: function-type `once` parameters, the `AffineList` fixture, multi-element affinity, and at-most-once element transfer | 11, 12 | Ready | — |
 | 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Accepted | — |
-| 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Accepted | — |
+| 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Ready | — |
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Accepted | — |
 
 ## Milestones
@@ -68,8 +68,8 @@ The workstream is grouped into five implementation milestones (A–E) plus the e
 | --- | --- | --- | --- | --- |
 | A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 remains Draft |
 | B | Base admissibility | 8, 10, 11 | Single-slot and multi-element read-only admissibility, plus `once` binding affinity | Shipped in `0.11.0` |
-| C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Accepted; implementation pending |
-| D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | Accepted; implementation pending |
+| C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Parts 12 and 17 `Ready`; part 18 remains `Accepted` |
+| D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | All parts `Ready` |
 | E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Accepted; part 16 remains Draft and is not nominated |
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Accepted; intentionally last |
 
@@ -142,8 +142,8 @@ covered by `AdmittedContainerTest`, and no standard-library signature changed. P
 Part 12 ([ZEP-0224](../../zeps/ZEP-0224.md)) adds scoped transformations and structural equality: the
 callback sees the receiver's element view, its declared result qualifier selects a derived or
 independent result, and scoped containers compare only with the same qualifier and origin. Its design
-was accepted on 2026-12-10; `filter` defers to part 18, and affine multi-element transformations defer
-to part 17.
+was accepted on 2026-12-10 and its implementation landed on 2026-12-12. `filter` defers to part 18,
+and affine multi-element transformations defer to part 17.
 
 Part 17 ([ZEP-0235](../../zeps/ZEP-0235.md)) supplies that affine half with a separate `AffineList`
 fixture: `once` parameters in function types, `AffineList<once T> => once AffineList<T>`, and
@@ -172,9 +172,9 @@ mutable affine containers stay rejected. Stages 1-2 landed on 2026-12-13: the mu
 origin-checked write resolve, and declaration-site `out` with the qualifier gate is accepted. Stage 3
 landed on 2026-12-13: a write through the sealed view runs, and `in` projections are rejected in
 result position and on scoped containers. Stage 4 landed on 2026-12-13: the API-index schema moved
-to version 28, and the index round-trips the mutable shape and the extended variance meaning. It is sequenced after parts 12 and 17. It lands in four
-ordered stages: mutable shape and write view, declaration-site `out` and the qualifier gate, projection
-composition, and the API-index revision.
+to version 28, and the index round-trips the mutable shape and the extended variance meaning. It was
+sequenced after parts 12 and 17 and landed in four ordered stages: mutable shape and write view,
+declaration-site `out` and the qualifier gate, projection composition, and the API-index revision.
 
 Part 14 ([ZEP-0226](../../zeps/ZEP-0226.md)) adds joins, promotion, and empty-container origins without
 a top type, and lifts part 13's deferred empty construction, `clear`, and removal. Its design was
@@ -184,6 +184,24 @@ ZR2048, and an `empty` factory is admitted with use-site adoption of the expecte
 landed too: a mutable container admits an empty factory, `clear`, and removal under the receiver's
 origin, and a non-adoptable empty write value reports ZR2048. Stage 6 closed the slice with the
 documentation pass and the validation list: the API index is unchanged and keeps schema 28.
+
+Part 19 ([ZEP-0237](../../zeps/ZEP-0237.md)) adds origin equations, per-position qualifiers, and
+multi-source combinators. Stages 1-3 landed on 2026-12-13: a free function's relative result follows
+the unique source parameter, the body accepts that parameter's origin, a plain call records the
+result origin, and zero or two source parameters report ZR2048. Stage 4 started: per-position
+qualifiers are stored and `Map<scoped K, scoped V>` parses. Element detection and the construction
+checks are position-aware, so a two-parameter `PairList` fixture reads its value position and accepts
+independent key and value origins. The type-parameter rule is widened too: a declaration may admit
+several parameters, the resolver checks each qualifier against its own position, and the read-only
+`Map` fixture is admitted with a `get(key: K): V` lookup. Stage 5 landed on 2026-12-13: `concat`
+joins the two input origins, `zip` requires one shared origin and reports ZR2048 otherwise, and an
+empty input leaves the other input's origin. A combinator body now builds the combined container from
+the receiver and its one argument; the return check accepts that construction and the call site keeps
+the combination origin. Stage 6 landed on 2026-12-13: the API index writes one qualifier byte per type
+argument, so a multi-parameter application keeps each position's `scoped`/`once` origin across
+separate compilation, while the canonical single-parameter form keeps its qualifier in the outer
+flags. The plan is recorded in
+[design document 26](../../design_documents/design-document-26_container-arc-implementation.md).
 
 Part 19 ([ZEP-0237](../../zeps/ZEP-0237.md)) was split from part 14 at acceptance. It carries the
 parameter equation, free-function return, multi-parameter, and combinator surface, and its design was

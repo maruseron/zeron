@@ -96,6 +96,92 @@ public final class AdmittedContainerTest {
             }
             """;
 
+    /// ZEP-0237: a two-parameter fixture. The key position holds the several elements the
+    /// multi-element shape requires, and the value position is the other admitted parameter.
+    private static final String PAIR_LIST = """
+            class File {
+                public constructor new;
+            }
+            class PairList<K admits scoped, V admits scoped> {
+                keys: Array<K>;
+                value: V;
+
+                private constructor new;
+
+                public constructor of(key: K, value: V) = PairList.new([key], value);
+                public constructor ofKeys(first: K, second: K, value: V)
+                        = PairList.new([first, second], value);
+
+                public borrow fn get(index: Int): V = this.value;
+                public borrow fn size(): Int = this.keys.length;
+            }
+            """;
+
+    /// ZEP-0237 stage 5: a read-only list with the two multi-source combinators. Each body builds a
+    /// fresh container from the receiver's head and the argument's first element, so the body itself
+    /// combines the two inputs while the call site assigns the joined or equal origin.
+    private static final String COMBINING_LIST = listWithMembers(
+            "    public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T> {\n"
+                    + "        return FrozenList.new(this.head, [other.first()]);\n"
+                    + "    }\n"
+                    + "    public borrow fn zip(other: FrozenList<scoped T>): FrozenList<scoped T> {\n"
+                    + "        return FrozenList.new(this.head, [other.first()]);\n"
+                    + "    }");
+
+    private static String listWithMembers(final String members) {
+        return """
+                class File {
+                    public constructor new;
+                }
+                class FrozenList<T admits scoped> {
+                    head: T;
+                    tail: Array<T>;
+
+                    private constructor new;
+                    public constructor of(first: T, rest: T...) = FrozenList.new(first, rest);
+                    public constructor empty() = FrozenList.empty();
+                """ + members + """
+
+                    public borrow fn first(): T = this.head;
+                }
+                """;
+    }
+
+    /// ZEP-0237: the read-only two-parameter map fixture. The key position is the only lookup
+    /// argument and the value position is the only lookup result.
+    private static final String SCOPED_MAP = """
+            class File {
+                public constructor new;
+            }
+            class Map<K admits scoped, V admits scoped> {
+                storedKey: K;
+                value: V;
+
+                public constructor new;
+
+                public borrow fn get(key: K): V = this.value;
+                public borrow fn size(): Int = 1;
+                public borrow fn isEmpty(): Boolean = false;
+            }
+            """;
+
+    private static String mapWithMembers(final String members) {
+        return """
+                class File {
+                    public constructor new;
+                }
+                class Map<K admits scoped, V admits scoped> {
+                    storedKey: K;
+                    value: V;
+
+                    public constructor new;
+                """ + members + """
+
+                    public borrow fn get(key: K): V = this.value;
+                }
+                """;
+    }
+
     private static String mutableBuffer(final String members) {
         return """
                 class File {
@@ -565,6 +651,274 @@ public final class AdmittedContainerTest {
         assertParseError("""
                 fn take(value: scoped Any): Unit = ();
                 """);
+    }
+
+    /// ZEP-0237 stage 1: a free function's result follows the unique source parameter that mentions
+    /// the relative type parameter it names. Zero or two source parameters are rejected.
+    @Test
+    public void followsTheRelativeResultParameter() {
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                fn identity<T admits scoped>(value: T): T = value;
+                fn use(file: scoped File, plain: File): Unit {
+                    let scopedSame = identity(file);
+                    let plainSame = identity(plain);
+                }
+                """);
+        assertNoResolutionErrors(FROZEN_LIST + """
+                fn firstOf<T admits scoped>(values: FrozenList<scoped T>): T = values.first();
+                """);
+        assertResolutionErrorContaining("""
+                fn invent<T admits scoped>(): T = null;
+                """, "no parameter supplies it");
+        assertResolutionErrorContaining("""
+                fn pick<T admits scoped>(first: T, second: T): T = first;
+                """, "more than one parameter");
+    }
+
+    /// ZEP-0237 stage 3, affine half: an `admits once` relative result lets the value leave, and a
+    /// relative call result from another origin still fails the ordinary escape check.
+    @Test
+    public void followsTheRelativeAffineResultAndRejectsForeignOrigins() {
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                fn identityOnce<T admits once>(value: T): T = value;
+                fn use(file: once File): Unit {
+                    let same = identityOnce(file);
+                }
+                """);
+        // A relative scoped result stays a scoped value: the caller keeps the argument's origin.
+        assertNoResolutionErrors("""
+                class File {
+                    public constructor new;
+                }
+                fn identity<T admits scoped>(value: T): T = value;
+                fn use(file: scoped File): Unit {
+                    let same = identity(file);
+                    keep(same);
+                }
+                fn keep(value: scoped File): Unit = ();
+                """);
+        // The call result carries the argument's origin, so it cannot leave through an unscoped
+        // result type.
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                fn identity<T admits scoped>(value: T): T = value;
+                fn leak(file: scoped File): File {
+                    return identity(file);
+                }
+                """, "escapes through the return type");
+    }
+
+    /// ZEP-0237 stage 4: a declared multi-parameter application keeps one qualifier per position.
+    @Test
+    public void parsesPerPositionQualifiers() {
+        final var parsed = parse("""
+                class File {
+                    public constructor new;
+                }
+                class Map<K, V> {
+                    key: K;
+                    value: V;
+                    public constructor new;
+                }
+                fn take(map: Map<scoped File, scoped File>): Unit = ();
+                """);
+        final var function = (Stmt.FunctionDeclaration) parsed.stream()
+                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
+        final var type = (GenericDescriptor) function.typeDescriptor().parameters().getFirst();
+        assertEquals(2, type.typeParameters().size());
+        assertTrue(type.isScopedAt(0));
+        assertTrue(type.isScopedAt(1));
+        assertEquals("Map<scoped File, scoped File>", TypeFormatter.format(type));
+    }
+
+    /// ZEP-0237: `get` returns the value position, so the element view follows that position's
+    /// origin instead of the key's.
+    @Test
+    public void readsTheValuePositionOfATwoParameterContainer() {
+        assertNoResolutionErrors(PAIR_LIST + """
+                fn keep(file: scoped File): Unit = ();
+                fn use(pairs: PairList<scoped File, scoped File>): Unit {
+                    keep(pairs.get(0));
+                    let count = pairs.size();
+                }
+                """);
+        assertResolutionErrorContaining(PAIR_LIST + """
+                fn leak(pairs: PairList<scoped File, scoped File>): File = pairs.get(0);
+                """, "escapes through the return type");
+        // An unqualified value position is not an element view, so its read stays ordinary.
+        assertNoResolutionErrors(PAIR_LIST + """
+                fn plain(pairs: PairList<scoped File, File>): File = pairs.get(0);
+                """);
+    }
+
+    @Test
+    public void admitsTheReadOnlyMapFixture() {
+        assertNoContainerShapeError(SCOPED_MAP);
+        assertNoResolutionErrors(SCOPED_MAP + """
+                fn take(map: Map<scoped File, scoped File>): Unit = ();
+                fn partial(map: Map<scoped File, File>): Unit = ();
+                """);
+    }
+
+    /// ZEP-0237: the lookup returns the value position, so its origin is the value's and not the
+    /// key's.
+    @Test
+    public void tracksTheValueOriginOfAMapLookup() {
+        assertNoResolutionErrors(SCOPED_MAP + """
+                fn keep(file: scoped File): Unit = ();
+                fn use(key: scoped File, value: scoped File): Unit {
+                    let map = Map.new(key, value);
+                    keep(map.get(key));
+                    let count = map.size();
+                }
+                """);
+        assertResolutionErrorContaining(SCOPED_MAP + """
+                fn leak(map: Map<scoped File, scoped File>, key: scoped File): File {
+                    return map.get(key);
+                }
+                """, "escapes through the return type");
+        assertNoResolutionErrors(SCOPED_MAP + """
+                fn plain(map: Map<scoped File, File>, key: scoped File): File = map.get(key);
+                """);
+    }
+
+    @Test
+    public void rejectsAPublishingOrTransformingMapMember() {
+        assertResolutionErrorContaining(mapWithMembers(
+                "    public borrow fn values(): Array<V> = [this.value];"),
+                "collection-returning member");
+        assertResolutionErrorContaining(mapWithMembers(
+                "    public borrow fn putValue(value: V): Unit { }"),
+                "takes an element without returning one");
+        assertResolutionErrorContaining(mapWithMembers(
+                "    public borrow fn each(callback: (V) -> Int): Unit = ();"),
+                "callback-taking member");
+        assertResolutionErrorContaining(mapWithMembers(
+                "    public borrow fn both(k: K, v: V): V = this.value;"),
+                "more than one element position");
+        assertResolutionErrorContaining(mapWithMembers(
+                "    public borrow fn echo(key: K): K = this.storedKey;"),
+                "returns the position it takes");
+        assertResolutionErrorContaining("""
+                class File {
+                    public constructor new;
+                }
+                class HalfMap<K admits scoped, V admits scoped> {
+                    storedKey: K;
+                    public constructor new;
+                }
+                """, "requires at least one 'K' and 'V' element");
+    }
+
+    /// ZEP-0237: the resolver checks each qualified position against its own type parameter.
+    @Test
+    public void rejectsAQualifierOnAnUnqualifiedPosition() {
+        final var source = """
+                class File {
+                    public constructor new;
+                }
+                class Partial<K, V admits scoped> {
+                    storedKey: K;
+                    value: V;
+                    public constructor new;
+                }
+                """;
+        assertResolutionErrorContaining(source + """
+                fn take(partial: Partial<scoped File, File>): Unit = ();
+                """, "does not admit a scoped type argument");
+        assertNoResolutionErrors(source + """
+                fn take(partial: Partial<File, scoped File>): Unit = ();
+                """);
+    }
+
+    /// ZEP-0237 stage 5: `concat` joins the two input origins and `zip` requires them to match.
+    @Test
+    public void joinsOriginsWhenConcatenating() {
+        assertNoResolutionErrors(COMBINING_LIST);
+        assertNoResolutionErrors(COMBINING_LIST + """
+                fn use(first: FrozenList<scoped File>, second: FrozenList<scoped File>): Unit {
+                    let joined = first.concat(second);
+                }
+                """);
+        assertNoResolutionErrors(COMBINING_LIST + """
+                fn use(list: FrozenList<scoped File>): Unit {
+                    let zipped = list.zip(list);
+                }
+                """);
+    }
+
+    @Test
+    public void rejectsZipOfDifferentOrigins() {
+        assertResolutionErrorContaining(COMBINING_LIST + """
+                fn use(first: FrozenList<scoped File>, second: FrozenList<scoped File>): Unit {
+                    let zipped = first.zip(second);
+                }
+                """, "both inputs must share a single origin");
+    }
+
+    /// ZEP-0226 and ZEP-0237 stage 5: an empty input has no origin, so `concat` takes the other
+    /// input's origin and a later `zip` against that input is accepted.
+    @Test
+    public void usesTheNonEmptyOriginWhenConcatenating() {
+        assertNoResolutionErrors(COMBINING_LIST + """
+                fn use(second: FrozenList<scoped File>): Unit {
+                    let empty: FrozenList<File> = FrozenList.empty();
+                    let joined = empty.concat(second);
+                    let zipped = joined.zip(second);
+                }
+                """);
+        assertResolutionErrorContaining(COMBINING_LIST + """
+                fn use(second: FrozenList<scoped File>, third: FrozenList<scoped File>): Unit {
+                    let empty: FrozenList<File> = FrozenList.empty();
+                    let joined = empty.concat(second);
+                    let zipped = joined.zip(third);
+                }
+                """, "both inputs must share a single origin");
+    }
+
+    /// ZEP-0237 stage 5: the joined result keeps a fresh origin, so an element read from it cannot
+    /// leave the enclosing scope.
+    @Test
+    public void rejectsEscapingAJoinedContainer() {
+        assertResolutionErrorContaining(COMBINING_LIST + """
+                fn leak(first: FrozenList<scoped File>, second: FrozenList<scoped File>): File {
+                    let joined = first.concat(second);
+                    return joined.first();
+                }
+                """, "escapes through the return type");
+    }
+
+    /// Only the two combinator names are accepted: another member that takes the same container
+    /// stays rejected.
+    @Test
+    public void rejectsOtherMultiSourceMembers() {
+        assertResolutionErrorContaining(listWithMembers(
+                "    public borrow fn combine(other: FrozenList<scoped T>): FrozenList<scoped T> = null;"),
+                "takes the element");
+    }
+
+    /// ZEP-0237: construction checks each argument against its own position, so independent key and
+    /// value origins are accepted while two origins in one position stay rejected.
+    @Test
+    public void checksConstructionPositionsIndependently() {
+        assertNoResolutionErrors(PAIR_LIST + """
+                fn make(key: scoped File, value: scoped File): Unit {
+                    let pairs = PairList.of(key, value);
+                }
+                """);
+        assertResolutionErrorContaining(PAIR_LIST + """
+                fn make(first: scoped File, second: scoped File, value: scoped File): Unit {
+                    let pairs = PairList.ofKeys(first, second, value);
+                }
+                """, "single origin");
     }
 
     @Test
@@ -1597,6 +1951,62 @@ public final class AdmittedContainerTest {
         }
     }
 
+    /// ZEP-0237 stage 6: a multi-parameter application keeps one qualifier per declared position
+    /// across an API-index round trip, so a separate compilation sees the same `scoped`/`once`
+    /// positions as the provider.
+    @Test
+    public void libraryIndexRoundTripsPerPositionQualifiers() throws IOException {
+        final var unit = parseWithDiagnostics("""
+                package positions;
+                public class File {
+                    public constructor new;
+                }
+                public class Map<K admits scoped + once, V admits scoped + once> {
+                    storedKey: K;
+                    value: V;
+                    public constructor new;
+                    public borrow fn get(key: K): V = this.value;
+                }
+                public fn takeBoth(map: Map<scoped File, scoped File>): Unit = ();
+                public fn takeKeyOnly(map: Map<scoped File, File>): Unit = ();
+                public fn takeValueOnly(map: Map<File, scoped File>): Unit = ();
+                public fn takeOnce(map: Map<once File, File>): Unit = ();
+                """).compilationUnit();
+        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
+                _ -> "positions", function -> function.typeDescriptor(), value -> value.type(),
+                _ -> "positions", "positions", true);
+        final var path = Path.of("target", "positions-index-" + UUID.randomUUID() + ".bin");
+        try {
+            index.writeTo(path);
+            final var loaded = ZeronLibraryIndex.readFrom(path);
+            final var both = parameterNamed(loaded, "takeBoth");
+            assertEquals(2, both.scopedPositions().size());
+            assertTrue(both.isScopedAt(0));
+            assertTrue(both.isScopedAt(1));
+            final var keyOnly = parameterNamed(loaded, "takeKeyOnly");
+            assertTrue(keyOnly.isScopedAt(0));
+            assertFalse(keyOnly.isScopedAt(1));
+            final var valueOnly = parameterNamed(loaded, "takeValueOnly");
+            assertFalse(valueOnly.isScopedAt(0));
+            assertTrue(valueOnly.isScopedAt(1));
+            final var once = parameterNamed(loaded, "takeOnce");
+            assertTrue(once.isOnceAt(0));
+            assertFalse(once.isOnceAt(1));
+            assertFalse(once.isScopedAt(0));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    private static GenericDescriptor parameterNamed(final ZeronLibraryIndex index, final String name) {
+        final var function = index.declarations().stream()
+                .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
+                .map(ZeronLibraryIndex.FunctionExport.class::cast)
+                .filter(exported -> exported.qualifiedName().endsWith(name))
+                .findFirst().orElseThrow();
+        return (GenericDescriptor) function.signature().parameters().getFirst();
+    }
+
     @Test
     public void libraryIndexRoundTripsAnAffineContainerAndItsCallbackModes() throws IOException {
         final var unit = parseWithDiagnostics("""
@@ -1763,6 +2173,15 @@ public final class AdmittedContainerTest {
         final var messages = result.errors().toString();
         assertFalse("Unexpected admitted-container shape error: " + messages,
                 messages.contains("may not declare"));
+    }
+
+    /// Asserts that resolution reported no diagnostic containing the fragment, which lets a test
+    /// declare a combinator whose placeholder body reports an unrelated error.
+    private static void assertNoDiagnosticContaining(final String source, final String fragment) {
+        final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
+        final var messages = result.errors().toString();
+        assertFalse("Unexpected diagnostic containing '" + fragment + "': " + messages,
+                messages.contains(fragment));
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {

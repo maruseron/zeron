@@ -584,7 +584,6 @@ final class WarningAnalysis {
             analyzeBody(context, block.statements(), used);
         } else if (statement instanceof Stmt.If branch) {
             analyzeExpression(context, branch.condition());
-            analyzeDuplicateIf(context, branch);
             if (branch.elseBranch() != null
                     && terminates(branch.thenBranch())) {
                 Zeron.lint(branch.paren(), DiagnosticCatalog.REDUNDANT_ELSE_AFTER_RETURN,
@@ -784,16 +783,6 @@ final class WarningAnalysis {
                 Zeron.lint(token, DiagnosticCatalog.ORPHAN_EXPRESSION_STATEMENT,
                         "This expression value is discarded.");
             }
-        }
-    }
-
-    private static void analyzeDuplicateIf(final ResolutionContext context,
-                                           final Stmt.If branch) {
-        if (branch.condition() instanceof Expr.Binary binary
-                && binary.operator.lexeme().equals("==")
-                && binary.right instanceof Expr.Literal) {
-            Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_CONDITION,
-                    "This comparison against a literal may be redundant.");
         }
     }
 

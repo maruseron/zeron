@@ -325,16 +325,15 @@ final class AffinityFlow {
         final var descriptor = resolvedDescriptor(call);
         // An extension method carries its receiver as the first invocation parameter.
         final var extension = call.resolvedExtensionMethod() != null;
-        final var container = ContainerQualifiers.qualified(call.receiver.getType());
-        final var applied = container != null
-                ? container : ContainerQualifiers.applied(call.receiver.getType());
+        final var applied = ContainerQualifiers.applied(call.receiver.getType());
         // A member that returns the element on an affine container is the consuming view: it
-        // transfers the element, and the element stays at-most-once. The affinity may come from the
-        // type argument or from an affine binding of a plain application.
-        final var elementResult = applied != null
-                && ContainerQualifiers.returnsElement(context, applied, call);
-        final var affineReceiverView = elementResult
-                && (container != null && container.isOnce() || isAffine(call.receiver));
+        // transfers the element, and the element stays at-most-once. ZEP-0237 makes the lookup per
+        // declared position, so `get` on a map reads the affinity of the value position. The
+        // affinity may come from the position or from an affine binding of a plain application.
+        final var elementPosition = applied != null
+                ? ContainerQualifiers.elementPosition(context, applied, call) : -1;
+        final var affineReceiverView = applied != null && elementPosition >= 0
+                && (applied.isOnceAt(elementPosition) || isAffine(call.receiver));
         // A resolved call-site descriptor can be a rebuilt copy; the source method keeps the
         // declaration's receiver mode.
         final var sourceDescriptor = call.resolvedSourceMethod() != null

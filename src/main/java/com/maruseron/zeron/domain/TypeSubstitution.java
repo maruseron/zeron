@@ -61,10 +61,13 @@ public final class TypeSubstitution {
                     new ReferenceDescriptor(substitute(reference.baseType(), substitutions));
             case ArrayDescriptor array ->
                     TypeDescriptor.arrayOf(substitute(array.elementType(), substitutions));
-            case GenericDescriptor generic -> TypeDescriptor.qualifiedGenericOf(generic.baseType(),
+            // ZEP-0237: a multi-parameter application keeps its per-position qualifiers through a
+            // substitution, so a substituted `Map<scoped K, scoped V>` still answers each position.
+            case GenericDescriptor generic -> new GenericDescriptor(generic.baseType(),
                     generic.typeParameters().stream()
                             .map(argument -> substitute(argument, substitutions))
-                            .toList(), generic.isScoped(), generic.isOnce());
+                            .toList(), generic.isScoped(), generic.isOnce(),
+                    generic.scopedPositions(), generic.oncePositions());
             case TypeProjectionDescriptor projection -> new TypeProjectionDescriptor(
                     projection.kind(), substitute(projection.bound(), substitutions));
             case CapturedTypeDescriptor capture -> new CapturedTypeDescriptor(capture.id(),

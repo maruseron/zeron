@@ -289,11 +289,13 @@ final class LambdaResolver {
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         context.scopedFlow.enterLambda(lambda.arrow);
         context.affinityFlow.enterLambda(lambda.arrow);
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = false;
         context.frame.callableReceivers.add(null);
         context.frame.loopDepth = 0;
@@ -340,6 +342,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
@@ -696,6 +699,7 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         TypeResolver.validateType(context, expectedType, lambda.arrow);
         final var expectedBinders = expectedType.typeParameters();
@@ -717,6 +721,7 @@ final class LambdaResolver {
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = false;
         context.frame.scopedBlockReceiver = false;
         // A nested lambda inherits the enclosing block receiver token but declares no receiver of
@@ -842,6 +847,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.frame.scopedBlockReceiver = enclosingScopedBlockReceiver;
             context.frame.scopedBlockReceiverToken = enclosingScopedBlockReceiverToken;
@@ -1065,13 +1071,42 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
+        final var enclosingRelativeReturnParameter = context.frame.relativeReturnParameter;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var enclosingRepresentationContext = context.representationContext;
         final var exported = function.isPublic();
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.combinationBodyAllowed = false;
+        context.frame.relativeReturnParameter = null;
         context.frame.onceReturnAllowed = function.typeDescriptor().onceResult();
+        // ZEP-0237: a result that mentions a relative type parameter follows the unique source
+        // parameter that mentions it. Zero or two source parameters have no sound answer.
+        final var relativeResult = ScopedFlow.relativeResultParameter(function.typeDescriptor());
+        if (relativeResult != null) {
+            final var sourceIndex = ScopedFlow.relativeSourceIndex(
+                    function.typeDescriptor(), relativeResult);
+            if (sourceIndex < 0) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, function.name(),
+                        sourceIndex == -2
+                                ? "The result mentions relative type parameter '"
+                                        + relativeResult.name() + "' from more than one parameter; "
+                                        + "the relationship is ambiguous."
+                                : "The result mentions relative type parameter '"
+                                        + relativeResult.name() + "' but no parameter supplies it; "
+                                        + "a free function cannot create an origin."));
+            } else {
+                context.frame.scopedReturnAllowed = relativeResult.admitsScopedArguments();
+                // ZEP-0237: an `admits once` relative result returns affinity to the caller.
+                if (relativeResult.admitsOnceArguments()) {
+                    context.frame.onceReturnAllowed = true;
+                }
+                context.frame.relativeReturnParameter = function.parameters().get(sourceIndex);
+            }
+        }
         final var typeParameters = function.typeDescriptor().typeParameters();
         context.enterInferableReifiedScope(exported, typeParameters);
         context.representationContext = isNewtypeNamespace(context)
@@ -1122,6 +1157,8 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
+            context.frame.relativeReturnParameter = enclosingRelativeReturnParameter;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.exitInferableReifiedScope(exported, typeParameters);
             context.representationContext = enclosingRepresentationContext;
@@ -1143,11 +1180,13 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var exported = extension.isPublic();
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = extension.typeDescriptor().onceResult();
         final var enclosingRepresentationContext = context.representationContext;
         final var typeParameters = extension.typeDescriptor().typeParameters();
@@ -1192,6 +1231,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.exitInferableReifiedScope(exported, typeParameters);
             context.representationContext = enclosingRepresentationContext;

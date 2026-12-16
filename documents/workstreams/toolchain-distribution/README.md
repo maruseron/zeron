@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Proposed |
-| ZEPs | [ZEP-0204](../../zeps/ZEP-0204.md), [ZEP-0211](../../zeps/ZEP-0211.md), [ZEP-0212](../../zeps/ZEP-0212.md), [ZEP-0213](../../zeps/ZEP-0213.md), [ZEP-0215](../../zeps/ZEP-0215.md) |
+| ZEPs | [ZEP-0204](../../zeps/ZEP-0204.md), [ZEP-0211](../../zeps/ZEP-0211.md), [ZEP-0212](../../zeps/ZEP-0212.md), [ZEP-0213](../../zeps/ZEP-0213.md), [ZEP-0215](../../zeps/ZEP-0215.md), [ZEP-0242](../../zeps/ZEP-0242.md), [ZEP-0243](../../zeps/ZEP-0243.md), [ZEP-0244](../../zeps/ZEP-0244.md), [ZEP-0245](../../zeps/ZEP-0245.md) |
 | Readiness gates | R2, R8, R9, R10, R12, C1 in [Zeron 1.0 readiness](../../readiness/1.0.md) |
 
 ## Mission
@@ -26,6 +26,10 @@ compiler that works from a toolchain that a team can adopt.
 | 3 | [ZEP-0212](../../zeps/ZEP-0212.md) | Compiler and toolchain performance corpus, metrics, baselines, regression gates, and reporting | —; coordinates with part 2 and dependency-build-model part 3 | Draft | — |
 | 4 | [ZEP-0213](../../zeps/ZEP-0213.md) | Debug information, source maps, DAP server, stepping, locals, restricted evaluation, and editor launch | 1, 2 | Draft | — |
 | 5 | [ZEP-0215](../../zeps/ZEP-0215.md) | Security policy, threat model, vulnerability response, dependency integrity, and release provenance | 1; coordinates with dependency-build-model parts 2–4 | Draft | — |
+| 6 | [ZEP-0242](../../zeps/ZEP-0242.md) | Self-describing agent surface: generated `zeron help --json` manifest, help pointer, `zeron agent setup`, and project instruction and MCP configuration scaffolding | — | Draft | — |
+| 7 | [ZEP-0243](../../zeps/ZEP-0243.md) | Headless project query service over `ProjectAnalysisWorkspace` and the catalog, plus a versioned CLI JSON query facade and language-server adapter parity | Diagnostic-usability part 2; coordinates with part 2 | Draft | — |
+| 8 | [ZEP-0244](../../zeps/ZEP-0244.md) | Resident `zeron daemon` hosting the query service, local endpoint protocol, auto-spawn and idle lifecycle, workspace invalidation, and in-process fallback | 7; coordinates with parts 2, 3, and 5 | Draft | — |
+| 9 | [ZEP-0245](../../zeps/ZEP-0245.md) | Read-only MCP adapter exposing compact task-shaped query tools over the query service, with daemon or in-process selection and initialized instructions | 7; coordinates with parts 6 and 8 | Draft | — |
 
 ## Sequencing
 
@@ -48,6 +52,16 @@ Part 5 states the security contract and response process. It depends on the dist
 artifact work for provenance, checksums, SBOMs, and dependency verification. It does not introduce a
 sandbox; it states the trust boundary and makes release integrity part of the policy.
 
+Parts 6–9 form an agent and automation tooling arc. Part 6 gives the installed toolchain a
+discoverable, machine-readable front door and scaffolds project instructions and client
+configuration; it can land independently. Part 7 extracts a stateless query service from the
+language server and catalog and exposes it through a CLI JSON facade, and should land after
+diagnostic-usability part 2 supplies the unified diagnostic record. Part 8 adds the resident daemon
+on top of part 7 as an optimization and shared analysis authority; the in-process path remains
+required. Part 9 is a thin MCP adapter over part 7 that may use part 8 when available. Part 7 is the
+gate for parts 8 and 9; parts 6 and 7 can proceed in parallel, and part 9 does not need to wait for
+the daemon to ship.
+
 ## Boundaries
 
 - No source-language, runtime, or generated-program ABI changes.
@@ -60,5 +74,6 @@ sandbox; it states the trust boundary and makes release integrity part of the po
 
 ## Status
 
-Part 1 and parts 2–4 are Draft. No part is a release candidate, and none is selected into the
-active release plan. The distribution prototype exists but does not satisfy part 1's exit criteria.
+Parts 1–9 are Draft. No part is a release candidate, and none is selected into the active release
+plan. The distribution prototype exists but does not satisfy part 1's exit criteria. Parts 6–9 were
+drafted on 2026-12-15 as the agent and automation tooling arc.

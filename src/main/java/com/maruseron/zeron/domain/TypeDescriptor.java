@@ -139,6 +139,17 @@ public sealed interface TypeDescriptor
         return new GenericDescriptor(baseType, typeParams, scoped, once);
     }
 
+    /// Creates a multi-parameter application that keeps one qualifier per type argument (ZEP-0237).
+    /// The constructor still folds a single-parameter application into the canonical outer form.
+    static GenericDescriptor qualifiedGenericOf(final NominalDescriptor baseType,
+                                                final List<TypeDescriptor> typeParams,
+                                                final boolean scoped, final boolean once,
+                                                final List<Boolean> scopedPositions,
+                                                final List<Boolean> oncePositions) {
+        return new GenericDescriptor(baseType, typeParams, scoped, once,
+                scopedPositions, oncePositions);
+    }
+
     /// The canonical qualified container carried by this type, looking through `&` and `?`
     /// wrappers, or null when the type is not a qualified generic application.
     static GenericDescriptor qualifiedContainer(final TypeDescriptor type) {

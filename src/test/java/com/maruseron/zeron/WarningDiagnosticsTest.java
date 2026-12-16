@@ -59,6 +59,21 @@ public final class WarningDiagnosticsTest {
     }
 
     @Test
+    public void doesNotFlagOrdinaryLiteralComparisonsAsRedundant() {
+        final var warnings = resolve("""
+                fn isZero(value: Int): Boolean {
+                    if (value == 0) return true;
+                    return false;
+                }
+                fn classify(code: Int): Int {
+                    if (code == 13) return 1;
+                    return 0;
+                }
+                """);
+        assertFalse(warnings.toString(), warnings.contains("ZR3026"));
+    }
+
+    @Test
     public void warnsWhenGuardedTryNewCanOnlyReturnNone() throws Exception {
         final var output = java.nio.file.Files.createTempDirectory("zeron-trynew-warning-");
         final var unit = parse("trynew-warning.zn", """

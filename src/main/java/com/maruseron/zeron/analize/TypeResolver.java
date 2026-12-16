@@ -487,27 +487,27 @@ final class TypeResolver {
                             "Type '" + name + "' expects " + arity + " type arguments, found "
                                     + generic.typeParameters().size() + "."));
                 }
-                // ZEP-0202 and ZEP-0223: a qualified argument is only admissible when the
-                // declaration opted in. The read-only container slices have one element parameter,
-                // so admitting any parameter of the application is enough here; multi-parameter
-                // containers bind the qualifier to its exact position in a later slice.
-                if (generic.isScoped() && !genericParameters.isEmpty()
-                        && genericParameters.stream()
-                                .noneMatch(TypeParameterDescriptor::admitsScopedArguments)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
-                            "Type parameter '" + genericParameters.getFirst().name() + "' of '" + name
-                                    + "' does not admit a scoped type argument; add 'admits scoped' to "
-                                    + "the parameter or pass an unqualified argument."));
-                }
-                if (generic.isOnce() && !genericParameters.isEmpty()
-                        && genericParameters.stream()
-                                .noneMatch(TypeParameterDescriptor::admitsOnceArguments)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
-                            "Type parameter '" + genericParameters.getFirst().name() + "' of '" + name
-                                    + "' does not admit an affine type argument; add 'admits once' to "
-                                    + "the parameter or pass an unqualified argument."));
+                // ZEP-0202, ZEP-0223, and ZEP-0237: a qualified argument is only admissible when
+                // the declaration's parameter at that position opted in. Each position is checked on
+                // its own, so `Map<scoped K, V>` needs `admits scoped` on `K` only.
+                for (var position = 0; position < genericParameters.size(); position++) {
+                    final var parameter = genericParameters.get(position);
+                    if (generic.isScopedAt(position)
+                            && !parameter.admitsScopedArguments()) {
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
+                                "Type parameter '" + parameter.name() + "' of '" + name
+                                        + "' does not admit a scoped type argument; add 'admits scoped' to "
+                                        + "the parameter or pass an unqualified argument."));
+                    }
+                    if (generic.isOnceAt(position)
+                            && !parameter.admitsOnceArguments()) {
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT, where,
+                                "Type parameter '" + parameter.name() + "' of '" + name
+                                        + "' does not admit an affine type argument; add 'admits once' to "
+                                        + "the parameter or pass an unqualified argument."));
+                    }
                 }
                 for (int index = 0; index < genericParameters.size(); index++) {
                     final var argument = generic.typeParameters().get(index);

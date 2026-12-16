@@ -457,6 +457,26 @@ fn promote(flag: Boolean, scopedPart: FrozenList<scoped File>,
 Construction is not a join. `FrozenList.of(first, second)` with two different scopes stays
 rejected, because construction has no merge point to justify a joined scope.
 
+## Combining two scoped containers
+
+A read-only container may declare the two multi-source combinators `concat` and `zip`. Each takes one
+container of the same element and returns the container itself:
+
+```zeron
+// members of FrozenList<T admits scoped>
+public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T>
+public borrow fn zip(other: FrozenList<scoped T>): FrozenList<scoped T>
+```
+
+`concat` joins the two input origins with the join rule, so the result cannot leave either input's
+scope. `zip` pairs elements positionally, so both inputs must come from one scope; a mismatch reports
+`ZR2048`. An empty input has no origin, so the result takes the other input's origin. A combinator
+body builds the result as a fresh instance of the container from the receiver and its one argument;
+returning that construction is accepted, while the call site still assigns the joined or equal
+origin. Only these two names are admitted; another member that takes the container stays rejected.
+The affine shapes stay out of this rule, because combining affine inputs needs a transfer rule they
+do not have.
+
 ## Consuming containers of affine elements
 
 A container can admit values that may be used once, written `class AffineList<T admits once>`. The

@@ -41,6 +41,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// from before this schema are rebuilt because a shape may or may not carry the `Object`
     /// super-interface and carries the provider's rendered class name.
     private static final int SCHEMA_WITH_FUNCTION_SHAPES = 27;
+    /// Schema 28 also carries one qualifier byte per generic type argument, so a multi-parameter
+    /// application such as `Map<scoped K, scoped V>` keeps its per-position origins across separate
+    /// compilation instead of collapsing to the single outer flag (ZEP-0237 stage 6).
+    private static final int SCHEMA_WITH_POSITION_QUALIFIERS = 28;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -2944,8 +2948,22 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 output.writeUTF(generic.baseType().name());
                 output.writeBoolean(generic.isScoped());
                 output.writeBoolean(generic.isOnce());
-                output.writeInt(generic.typeParameters().size());
-                for (final var argument : generic.typeParameters()) writeType(output, argument, context);
+                final var arguments = generic.typeParameters();
+                output.writeInt(arguments.size());
+                // ZEP-0237 stage 6: one qualifier byte per argument. Bit 0 is `scoped`, bit 1 is
+                // `once`. The canonical single-parameter form keeps its qualifier in the outer
+                // booleans above and writes zeros here, so old and new programs compare equal.
+                for (int i = 0; i < arguments.size(); i++) {
+                    int qualifier = 0;
+                    if (i < generic.scopedPositions().size() && generic.scopedPositions().get(i)) {
+                        qualifier |= 1;
+                    }
+                    if (i < generic.oncePositions().size() && generic.oncePositions().get(i)) {
+                        qualifier |= 2;
+                    }
+                    output.writeByte(qualifier);
+                }
+                for (final var argument : arguments) writeType(output, argument, context);
             }
             case TypeProjectionDescriptor projection -> {
                 output.writeByte(21);
@@ -3035,9 +3053,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var base = TypeDescriptor.ofName(input.readUTF());
                 final var scoped = READ_VERSION.get() >= 25 && input.readBoolean();
                 final var once = READ_VERSION.get() >= 25 && input.readBoolean();
+                final var count = readCount(input);
+                final var scopedPositions = new ArrayList<Boolean>();
+                final var oncePositions = new ArrayList<Boolean>();
+                if (READ_VERSION.get() >= SCHEMA_WITH_POSITION_QUALIFIERS) {
+                    for (int i = 0; i < count; i++) {
+                        final var qualifier = input.readUnsignedByte();
+                        scopedPositions.add((qualifier & 1) != 0);
+                        oncePositions.add((qualifier & 2) != 0);
+                    }
+                }
                 final var arguments = new ArrayList<TypeDescriptor>();
-                for (int i = 0, count = readCount(input); i < count; i++) arguments.add(readType(input, context));
-                yield TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once);
+                for (int i = 0; i < count; i++) arguments.add(readType(input, context));
+                yield TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once,
+                        scopedPositions, oncePositions);
             }
             case 10 -> TypeDescriptor.arrayOf(readType(input, context));
             case 11 -> readType(input, context).toNullable();

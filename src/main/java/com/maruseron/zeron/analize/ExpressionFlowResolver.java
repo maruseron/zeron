@@ -1107,7 +1107,13 @@ final class ExpressionFlowResolver {
                 if (shiftOperator && refinedLeftType instanceof LongDescriptor) {
                     Resolver.ensureAssignable(context, TypeDescriptor.ofInt(), refinedRightType, binary.operator);
                 } else {
-                    ensureExact(context, binary.operator, refinedLeftType, refinedRightType);
+                    // Equality compares read values, so a reference-returning expression such as a
+                    // sum case constructor is compared through the value it refers to.
+                    final var exactLeftType = equalityOperator
+                            ? operatorTargetType(refinedLeftType) : refinedLeftType;
+                    final var exactRightType = equalityOperator
+                            ? operatorTargetType(refinedRightType) : refinedRightType;
+                    ensureExact(context, binary.operator, exactLeftType, exactRightType);
                 }
                 if (equalityOperator) {
                     context.scopedFlow.checkSameOriginContainerComparison(binary.left, binary.right,

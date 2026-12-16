@@ -221,6 +221,29 @@ property, named in an effect, or reified, because none of those positions can pr
 promise. Transformations, equality, mutation, variance, joins, and standard-library adoption belong
 to later slices.
 
+A declaration may opt several parameters in. Each admitted parameter is one element position, and a
+member may take one position and return another, which is what a map lookup needs:
+
+```zeron
+public class Map<K admits scoped, V admits scoped> {
+    key: K;
+    value: V;
+
+    public constructor new;
+
+    public borrow fn get(key: K): V = this.value;
+    public borrow fn size(): Int = 1;
+}
+```
+
+Write one qualifier for each position: `Map<scoped File, scoped File>`. The key position and the
+value position keep independent origins, so a map built from a key of one scope and a value of
+another scope is accepted. `get` returns the value position, so its result carries the value's
+origin. An unqualified position rejects a qualified argument, and every position must appear in the
+storage, so no position is ever empty. A callback, a collection result, a member that takes more
+than one element position, and a member that returns the position it takes stay rejected with
+`ZR2047`.
+
 Effect-kinded parameters use the exclusive `effect` marker after `admits` to accept effect types
 for generic propagation. For the marker rules and nested generic boundaries, see the
 [generic type-system design](../documents/design_documents/design-document-19_generic-type-system.md).
@@ -268,6 +291,18 @@ interchangeable. The compiler checks the qualifier before it compares the elemen
 A write member puts the element in a contravariant position, so a mutable container cannot declare
 `out`. Use-site `in` projections are also restricted: they are allowed in parameters, but not in a
 result position and not on a `scoped` container. A write-only view carries no scope of its own.
+
+A free function can return a relative result. Write the result with the type parameter itself, and
+mark that parameter `admits scoped`:
+
+```zeron
+fn identity<T admits scoped>(value: T): T = value;
+fn firstOf<T admits scoped>(values: FrozenList<scoped T>): T = values.first();
+```
+
+The result takes the origin of the one parameter that mentions `T`. A scoped argument gives a scoped
+result, and an unscoped argument gives an unscoped result. A result with no such parameter, or with
+two, is rejected: the compiler cannot tell whose origin the result should carry.
 
 A join follows the same separation. When an `if` or `match` joins a `scoped` application with an
 unqualified one, the result is scoped, so the qualifier is never dropped. When the branches come

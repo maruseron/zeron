@@ -1130,9 +1130,14 @@ final class DeclarationResolver {
         final var enclosingMethodName = context.frame.currentMethodName;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         context.frame.currentMethodOwner = owner;
         context.frame.currentMethodName = method.name().lexeme();
         context.frame.flowState = new FlowState();
+        // ZEP-0237 stage 5: a combinator body constructs the combined container from the receiver
+        // and its one container argument, so the return check must accept that construction.
+        context.frame.combinationBodyAllowed = AdmittedContainerRules.isCombinationMember(
+                owner, method.name(), method.typeDescriptor());
         final var thisToken = new Token(TokenType.THIS, "this", null, method.name().span());
         final TypeDescriptor ownerType = TypeResolver.classType(context, owner);
         final TypeDescriptor thisType = method.isMutating()
@@ -1207,6 +1212,7 @@ final class DeclarationResolver {
             context.frame.currentMethodName = enclosingMethodName;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.exitInferableReifiedScope(exported, typeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }

@@ -4,6 +4,14 @@
 
 ### Compiler and language work
 
+- Fixed `matches` payload bindings for primitive types. A `Char` or `Byte` payload in an `if` or
+  `while` condition is now initialized with its zero value instead of `null`, so the generated
+  method passes verification.
+- Fixed equality between a sum value and a written case constructor. `kind == Kind.Second()` now
+  compares the sum values through the constructor result instead of rejecting the reference-typed
+  operand as a type mismatch.
+- Removed the redundant-condition warning that fired for every `if` comparison against a literal.
+  The rule now reports only fact-backed constant conditions.
 - ZEP-0224 scoped container transformations and equality. A read-only multi-element container that
   stores an `Array<T>` now admits `map`, `flatMap`, `fold`, `forEach`, and `contains(value: T)`.
   `scoped T` and a `scoped` function-type result parse over a relative `admits scoped` type
@@ -35,6 +43,10 @@
 - Fixed argument conversion for a named constructor with a variadic parameter. A primitive element
   passed to a generic factory such as `AffineList.of(20)` is now boxed against the factory's erased
   parameter, instead of leaving an `int` where the parameter is `Object`.
+- Fixed variadic holder packing for a named constructor factory. An element whose stored existential
+  needs a holder, such as `ArrayList.of(Box.new(Text.new()))` assigned to
+  `ArrayList<Box<: Render>>`, is now packed before it reaches the factory's erased `Object[]`, so the
+  stored element reads back through its holder instead of failing a cast.
 - ZEP-0235 stage 4 index and guides. The library index round-trips the `admits once` element and the
   `once` callback parameter mode. The functions and collections guides describe the parameter mode,
   the independent/derived result split, and the structural-observation rule.
@@ -65,6 +77,48 @@
   removal keep the receiver's origin and need a sealed `&` view; a removed element cannot escape.
 - ZEP-0226 stage 5. An empty value that cannot adopt a write's origin reports ZR2048 instead of
   ZR2041. A runtime test clears a mutable buffer and removes one element, and both calls return 0.
+- ZEP-0237 stages 1-3. A free function's result now follows the unique source parameter that
+  mentions its relative `admits scoped` type parameter. `identity<T admits scoped>(value: T): T`
+  returns a scoped result for a scoped argument and an unscoped result for an unscoped one. A result
+  with no source parameter, or with two, reports ZR2048. A plain call records the result origin from
+  the candidate argument. The affine half also landed: an `admits once` relative result lets the
+  returned value leave through the result, so `fn identityOnce<T admits once>(value: T): T = value`
+  is accepted. A relative call result now reaches the escape check: `fn leak(file: scoped File): File
+  = identity(file)` reports the ordinary escape error.
+- ZEP-0237 stage 4, first part. A generic application keeps one qualifier per type argument, so
+  `Map<scoped File, scoped File>` parses with both positions scoped. The canonical
+  single-parameter form keeps its outer flag and compares equal to a substituted application.
+- ZEP-0237 stage 4 position-aware reads and construction. A member's declared return type now
+  selects its type-parameter position, so `get(index: Int): V` on a two-parameter container reads the
+  value position and keeps that position's origin. An element-returning member on an unqualified
+  position stays an ordinary read. Construction binds each argument to its own declared position: a
+  two-parameter constructor accepts a key and a value from independent origins, two origins in one
+  position still report ZR2048, and a construction whose positions disagree keeps an opaque origin.
+  The source form prints a qualifier per position, and a substitution keeps the position lists.
+- ZEP-0237 stage 4 multi-parameter containers. A declaration may admit several parameters, and each
+  one is a separate element position. A read-only multi-parameter container admits one lookup that
+  takes one position and returns another, such as `get(key: K): V`, together with accessors that
+  return a position without taking one. A callback, a collection result, a member that takes more
+  than one position, and a member that returns the position it takes report ZR2047. The resolver
+  checks each qualifier against the parameter at its own position, and the assignability gate
+  compares the per-position qualifiers, so a qualified argument on an unqualified position reports
+  ZR2046. The generics guide and the ZR2047 page describe the shape.
+- ZEP-0237 stage 5 multi-source combinators. A read-only multi-element container admits `concat`
+  and `zip`, each taking one container of the same element and returning the container. `concat`
+  joins the two input origins, so a pair from different origins records a fresh token that matches
+  neither. `zip` pairs elements positionally, so both inputs must share one origin and a mismatch
+  reports ZR2048. An input with no origin, such as an empty container, leaves the other input's
+  origin. A combinator body may return a fresh instance of its own container built from the receiver
+  and its one argument; the return check accepts that construction, and the call site keeps the
+  combination origin. Only the two names are admitted, and the affine shapes stay out. The
+  collections guide and the ZR2048 page describe the rules.
+- ZEP-0237 stage 6 API-index position lists. A generic application now writes one qualifier byte per
+  type argument, so a multi-parameter container such as `Map<scoped K, scoped V>` keeps each
+  position's `scoped`/`once` origin across separate compilation. The canonical single-parameter form
+  still encodes its qualifier in the outer flags and writes zeros in the position bytes, so existing
+  programs compare equal. The encoding shares schema 28, whose comment now records both the variance
+  meaning and the per-position qualifiers. `AdmittedContainerTest` round-trips both-qualified,
+  key-only, value-only, and `once` positions.
 - ZEP-0226 complete. The generics and collections guides describe joins, promotion, empty values, and
   mutable emptying. The API index is unchanged (schema 28).
 

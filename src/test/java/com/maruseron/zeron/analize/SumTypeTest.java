@@ -176,6 +176,75 @@ public final class SumTypeTest {
     }
 
     @Test
+    public void comparesSumValuesAgainstWrittenCaseConstructors() throws Exception {
+        final var programName = "SumConstructorEquality" + UUID.randomUUID().toString().replace("-", "");
+        final var source = """
+                type Kind = First | Second | Third;
+                fn first(): Kind = Kind.First();
+                fn second(): Kind = Kind.Second();
+                fn isSecond(kind: Kind): Boolean = kind == Kind.Second();
+                fn differentCases(): Boolean = Kind.First() == Kind.Second();
+                """;
+        final var compiler = new CompilationService(parse(source), programName);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var program = loader.loadClass(programName);
+                final var kind = loader.loadClass("Kind");
+                assertFalse((Boolean) program.getMethod("isSecond", kind)
+                        .invoke(null, program.getMethod("first").invoke(null)));
+                assertTrue((Boolean) program.getMethod("isSecond", kind)
+                        .invoke(null, program.getMethod("second").invoke(null)));
+                assertFalse((Boolean) program.getMethod("differentCases").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", programName + ".class"));
+            Files.deleteIfExists(Path.of("dist", "Kind.class"));
+            for (final var caseName : List.of("First", "Second", "Third")) {
+                Files.deleteIfExists(Path.of("dist", "Kind$$sum$" + caseName + ".class"));
+            }
+        }
+    }
+
+    @Test
+    public void initializesPrimitiveMatchesPayloadBindingsWithZero() throws Exception {
+        final var programName = "PrimitivePayloadMatch" + UUID.randomUUID().toString().replace("-", "");
+        final var tokenType = "PrimitiveToken" + UUID.randomUUID().toString().replace("-", "");
+        final var source = """
+                public type %s = Letter(value: Char) | Octet(value: Byte) | Empty;
+                fn letter(value: Char): %s = %s.Letter(value);
+                fn octet(value: Byte): %s = %s.Octet(value);
+                fn letterCode(token: %s): Int =
+                    if (token matches %s.Letter(c)) then c.toInt() else -1;
+                fn octetCode(token: %s): Int =
+                    if (token matches %s.Octet(b)) then b.toInt() else -1;
+                """.formatted(tokenType, tokenType, tokenType, tokenType, tokenType,
+                tokenType, tokenType, tokenType, tokenType);
+        final var compiler = new CompilationService(parse(source), programName);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var program = loader.loadClass(programName);
+                final var token = loader.loadClass(tokenType);
+                final var letter = program.getMethod("letter", int.class).invoke(null, 65);
+                final var octet = program.getMethod("octet", byte.class).invoke(null, (byte) 7);
+                assertEquals(65, program.getMethod("letterCode", token).invoke(null, letter));
+                assertEquals(7, program.getMethod("octetCode", token).invoke(null, octet));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", programName + ".class"));
+            Files.deleteIfExists(Path.of("dist", tokenType + ".class"));
+            for (final var caseName : List.of("Letter", "Octet", "Empty")) {
+                Files.deleteIfExists(Path.of("dist", tokenType + "$$sum$" + caseName + ".class"));
+            }
+        }
+    }
+
+    @Test
     public void retainsSumEqualityAcrossCompiledLibraryBoundaries() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var libraryPackage = "sumlib" + suffix;

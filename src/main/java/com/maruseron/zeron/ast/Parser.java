@@ -3373,19 +3373,27 @@ public final class Parser {
                     var scopedContainer = false;
                     var onceContainer = false;
                     var qualifiedCount = 0;
+                    final var scopedPositions = new java.util.ArrayList<Boolean>();
+                    final var oncePositions = new java.util.ArrayList<Boolean>();
                     for (final var qualifier : innerQualifiers) {
-                        if (!qualifier.scoped() && !qualifier.once()) continue;
-                        qualifiedCount++;
-                        scopedContainer |= qualifier.scoped();
-                        onceContainer |= qualifier.once();
+                        final var isScoped = qualifier.scoped();
+                        final var isOnce = qualifier.once();
+                        if (isScoped) qualifiedCount++;
+                        if (isOnce) qualifiedCount++;
+                        scopedContainer |= isScoped;
+                        onceContainer |= isOnce;
+                        scopedPositions.add(isScoped);
+                        oncePositions.add(isOnce);
                     }
-                    if (qualifiedCount > 1) {
+                    // ZEP-0237: a declared multi-parameter container carries one qualifier per
+                    // position. A single-argument application still carries exactly one.
+                    if (qualifiedCount > 1 && inner.size() < 2) {
                         error(firstTypeName, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                                 "Only one type argument can be qualified; an admitted container "
                                         + "carries one element qualifier.");
                     }
-                    type = TypeDescriptor.qualifiedGenericOf(nominal, inner,
-                            scopedContainer, onceContainer);
+                    type = new com.maruseron.zeron.domain.GenericDescriptor(nominal, inner,
+                            scopedContainer, onceContainer, scopedPositions, oncePositions);
                 } else {
                     error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                             "Only nominal types can have type arguments.");

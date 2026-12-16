@@ -214,8 +214,11 @@ final class CallResolver {
         }
         context.scopedFlow.checkArguments(call.callee, call.arguments, descriptor);
         context.affinityFlow.checkArguments(call.callee, call.arguments, descriptor);
+        context.scopedFlow.recordRelativeResult(call, descriptor);
         if (descriptor.isGeneric()) {
             final var resultType = resolveGenericCall(call, descriptor);
+            // ZEP-0237: record after generic resolution, when the argument types and origins exist.
+            context.scopedFlow.recordRelativeResult(call, descriptor);
             attachIntrinsicOperation(call);
             return resultType;
         }

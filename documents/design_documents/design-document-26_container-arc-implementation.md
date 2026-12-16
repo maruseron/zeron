@@ -155,4 +155,56 @@ with no or multiple source parameters. The catalog entry and
   and the `scoped Any` parse rejection. The API index needs no change: the schema stays at 28 and the
   index round-trip test passes. Base-directed joins use the existing common-parent relation and add
   no origin code of their own.
-- Parts 18, 19, 15, and 20: designs accepted; implementation not started.
+- Part 19 (ZEP-0237): stages 1-3 landed. A free function's return is admissible when its result
+mentions a relative type parameter with exactly one source parameter; zero or two mentioners report
+ZR2048. The body accepts the candidate parameter's origin, and a plain call records the result origin
+from the candidate argument. The affine half also landed: an `admits once` relative result returns an
+affine value through the result. A foreign-origin body rejection is not separately expressible: the
+unique source parameter is the only way to obtain the type, so a mismatch has no body to write. The
+scoped escape half is verified: `ScopedFlow.originOf` computes a relative call's origin on demand, so
+returning `identity(file)` from a function with an unscoped result reports the ordinary escape error.
+Stage 4 started: `GenericDescriptor` stores one qualifier per type argument (`Map<scoped K, scoped V>`),
+the parser accepts a second qualified argument on a multi-argument application, and the canonical
+single-parameter form still compares equal to a substituted application. Position-aware element
+detection and the construction checks landed too: `ContainerQualifiers.elementPosition` answers the
+declared position a member returns, so `get(index: Int): V` reads the value position; the scoped flow
+keeps one origin per position and checks each construction argument against its own declared position
+(a variadic tail binds to its element position), while two origins in one position still report
+ZR2048. A construction whose positions disagree keeps an opaque container origin. `TypeFormatter`
+prints a qualifier per position and `TypeSubstitution` keeps the position lists. The `Map` fixture
+stays blocked on the rule widening below.
+
+Stage 4 completed the multi-parameter surface. `AdmittedContainerRules` collects every admitted
+parameter, and a declaration with more than one admitted parameter is checked by
+`validateMultiParameter`: every position is element-bearing, a member may take one position and
+return another (the `Map.get(key)` lookup) but not more than one position or the position it returns,
+and a callback, a collection result, or a derived element type stays rejected. A multi-parameter
+affine container and a mutable multi-parameter container stay rejected, so the write rule remains
+one-write for a single position. `TypeResolver` checks a qualifier against the parameter at its own
+position, `TypeCompatibility` compares per-position qualifiers, and a scoped key argument to a lookup
+is accepted because the key is compared rather than stored. The read-only `Map` fixture is admitted,
+the value position carries the value's origin, and a qualified argument on an unqualified position
+reports ZR2046.
+
+Stage 5 landed: a read-only multi-element container admits the two multi-source combinators `concat`
+and `zip`. Each takes one container of the same element and returns the container. `concat` joins
+the two input origins with the ZEP-0226 rule, so a differing pair records a fresh token; `zip`
+pairs elements positionally, so both inputs must share one origin and a mismatch reports ZR2048. An
+input with no origin is the empty case, so the other input's origin is the answer. Only the two
+names are admitted; another member that takes the container stays rejected, and the affine shapes
+stay out because combining them needs a transfer rule. The call-site origin replaces the ordinary
+result origin for these calls, so `let joined = first.concat(second)` keeps the joined origin and an
+element read from it cannot escape. A combinator body may return a fresh instance of its own
+container built from the receiver and its one container argument; `ScopedFlow.checkReturn` accepts
+that construction, while the call site keeps the joined or equal origin. The fixture therefore shows
+working bodies rather than a placeholder.
+
+Stage 6 landed: the API index writes one qualifier byte per type argument, so a multi-parameter
+application such as `Map<scoped K, scoped V>` keeps each position's `scoped`/`once` origin across
+separate compilation. Bit 0 is `scoped` and bit 1 is `once`; the canonical single-parameter form
+still carries its qualifier in the outer flags and writes zeros in the position bytes, so both
+construction paths compare equal. The encoding shares schema 28 with the part 13 variance meaning,
+and `AdmittedContainerTest` round-trips both-qualified, key-only, value-only, and `once` positions.
+All six stages of part 19 are landed.
+
+Parts 18, 15, and 20: designs accepted; implementation not started.

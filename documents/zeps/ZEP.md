@@ -246,9 +246,9 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Implemented | Shipped | 0.11.0 |
 | [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Implemented | Shipped | 0.11.0 |
 | [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Accepted | Unscheduled | - |
-| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Accepted | Unscheduled | - |
-| [ZEP-0226](./ZEP-0226.md) | Origin Joins and Empty-Container Origins | Accepted | Unscheduled | - |
+| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Implemented | Unscheduled | - |
+| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Implemented | Unscheduled | - |
+| [ZEP-0226](./ZEP-0226.md) | Origin Joins and Empty-Container Origins | Implemented | Unscheduled | - |
 | [ZEP-0227](./ZEP-0227.md) | Standard-Library Admissibility Surface | Accepted | Unscheduled | - |
 | [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Shipped | 0.11.0 |
 | [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Accepted | Unscheduled | - |
@@ -257,10 +257,18 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Draft | Unscheduled | - |
 | [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
-| [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Accepted | Unscheduled | - |
+| [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Unscheduled | - |
 | [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Accepted | Unscheduled | - |
-| [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Accepted | Unscheduled | - |
+| [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Unscheduled | - |
 | [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Accepted | Unscheduled | - |
+| [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |
+| [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Draft | Unscheduled | - |
+| [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Draft | Unscheduled | - |
+| [ZEP-0242](./ZEP-0242.md) | Self-Describing Agent Surface and Project Scaffolding | Draft | Unscheduled | - |
+| [ZEP-0243](./ZEP-0243.md) | Headless Project Query Service and CLI Query Facade | Draft | Unscheduled | - |
+| [ZEP-0244](./ZEP-0244.md) | Resident Project Analysis Daemon | Draft | Unscheduled | - |
+| [ZEP-0245](./ZEP-0245.md) | MCP Adapter over the Project Query Service | Draft | Unscheduled | - |
+| [ZEP-0246](./ZEP-0246.md) | Zeron-Aware Bytecode Inspector | Draft | Unscheduled | - |
 
 ## Release history
 

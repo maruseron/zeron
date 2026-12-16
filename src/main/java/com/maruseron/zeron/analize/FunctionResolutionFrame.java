@@ -48,6 +48,11 @@ final class FunctionResolutionFrame {
     Stmt.ClassDecl currentMethodOwner;
     ScopedFlow.Origin scopedReceiverOrigin;
     boolean scopedReturnAllowed;
+    /// ZEP-0237: the unique source parameter that a free function's relative result follows.
+    Token relativeReturnParameter;
+    /// ZEP-0237 stage 5: true while checking a `concat`/`zip` body, which may construct the
+    /// combined container from the receiver and its one container argument.
+    boolean combinationBodyAllowed;
     /// True inside a callable whose declared result is `once`; a `once` value may leave through it.
     boolean onceReturnAllowed;
     /// True inside a lambda whose receiver is a scoped block receiver; only scoped members are

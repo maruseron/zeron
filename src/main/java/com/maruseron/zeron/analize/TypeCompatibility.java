@@ -110,10 +110,11 @@ final class TypeCompatibility implements TypeProjector {
         final var resolved = ContainerQualifiers.applied(resolvedType);
         if (expected == null || resolved == null) return true;
         if (!expected.baseType().equals(resolved.baseType())) return true;
-        if (!expected.isScoped() && !expected.isOnce()
-                && !resolved.isScoped() && !resolved.isOnce()) return true;
-        return expected.isScoped() == resolved.isScoped()
-                && expected.isOnce() == resolved.isOnce();
+        if (!expected.isQualified() && !resolved.isQualified()) return true;
+        // ZEP-0237: a multi-parameter application keeps one qualifier per position, so the outer
+        // flags are not enough. The shared comparison also covers the canonical single-parameter
+        // form, whose position 0 answers from its outer flag.
+        return ContainerQualifiers.qualifiersMatch(expected, resolved);
     }
 
     boolean canAssign(final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {

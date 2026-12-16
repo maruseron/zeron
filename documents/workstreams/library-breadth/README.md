@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Complete |
-| Released | `0.9.0` |
-| ZEPs | [ZEP-0066](../../zeps/ZEP-0066.md), [ZEP-0067](../../zeps/ZEP-0067.md), [ZEP-0152](../../zeps/ZEP-0152.md), [ZEP-0153](../../zeps/ZEP-0153.md), [ZEP-0154](../../zeps/ZEP-0154.md), [ZEP-0155](../../zeps/ZEP-0155.md), [ZEP-0156](../../zeps/ZEP-0156.md), [ZEP-0157](../../zeps/ZEP-0157.md) |
+| Status | Active |
+| ZEPs | [ZEP-0066](../../zeps/ZEP-0066.md), [ZEP-0067](../../zeps/ZEP-0067.md), [ZEP-0152](../../zeps/ZEP-0152.md), [ZEP-0153](../../zeps/ZEP-0153.md), [ZEP-0154](../../zeps/ZEP-0154.md), [ZEP-0155](../../zeps/ZEP-0155.md), [ZEP-0156](../../zeps/ZEP-0156.md), [ZEP-0157](../../zeps/ZEP-0157.md), [ZEP-0248](../../zeps/ZEP-0248.md), [ZEP-0249](../../zeps/ZEP-0249.md), [ZEP-0250](../../zeps/ZEP-0250.md) |
 
 ## Mission
 
-Add commonly needed standard-library capabilities without widening compiler or runtime semantics.
-Library parts are additive, independently useful, and validated against the existing build and API
-index.
+Guarantee a standard-library surface reasonable for an application language without widening compiler
+or runtime semantics. Library breadth is an ongoing concern: new capabilities are additive,
+independently useful, and validated against the existing build and API index. Shipped parts
+establish the current surface; additional capabilities and coverage gaps continue as new numbered
+parts of this workstream.
 
 ## Parts
 
@@ -24,7 +25,16 @@ index.
 | 6 | [ZEP-0155](../../zeps/ZEP-0155.md) | Binary buffers and encodings | — | Shipped | `0.9.0` |
 | 7 | [ZEP-0156](../../zeps/ZEP-0156.md) | Text formatting and regular expressions | — | Shipped | `0.9.0` |
 | 8 | [ZEP-0157](../../zeps/ZEP-0157.md) | Collection building APIs | — | Shipped | `0.9.0` |
+| 9 | [ZEP-0248](../../zeps/ZEP-0248.md) | Minimal wall-clock `Timestamp` and `WallClock` | — | Accepted | — |
+| 10 | [ZEP-0249](../../zeps/ZEP-0249.md) | Filesystem metadata, mutation, temporary paths, symlinks, binary I/O, and writer modes | 9 | Accepted | — |
+| 11 | [ZEP-0250](../../zeps/ZEP-0250.md) | Subprocess execution, process handles, environment snapshots, and argument access | — | Accepted | — |
 
-The parts were independent and shipped together to avoid repeated release overhead. Later library
-additions are not automatically part of this completed workstream; record a new concern or a new
-part when they become active.
+The parts were independent and shipped together in `0.9.0` to avoid repeated release overhead.
+Later standard-library additions belong here as new numbered parts; they do not require a separate
+workstream.
+
+## Current focus
+
+Parts 1–8 shipped in `0.9.0`. Parts 9–11 are accepted: minimal wall-clock time, filesystem breadth,
+and process breadth. Filesystem metadata depends on the wall-clock `Timestamp`; process work does
+not. No part is assigned to a release.

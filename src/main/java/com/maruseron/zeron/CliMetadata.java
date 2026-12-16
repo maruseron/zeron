@@ -170,7 +170,8 @@ final class CliMetadata {
             new Option("--filter", "", "pattern", Set.of("test"),
                     "Run only tests whose fully qualified name contains the pattern.",
                     "Applies to ordinary and compile-failure tests. Matching is a plain substring test, "
-                    + "so a package name selects every test in that package."),
+                    + "so a package or namespace selects every test in that group. Put a file's tests in "
+                    + "a file-local namespace to select that file by name."),
             new Option("--list", "", "", Set.of("test"),
                     "Print the discovered tests without running them.",
                     "Marks ignored tests and compile-failure tests, then prints the discovered total."),

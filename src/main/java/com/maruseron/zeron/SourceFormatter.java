@@ -978,6 +978,7 @@ final class SourceFormatter {
             if (before == TokenType.SUFFIXABLE_NUMBER && after == TokenType.IDENTIFIER) return false;
             if (before == TokenType.LEFT_BRACE && handlerEffectSetBraces.contains(previousIndex)) return false;
             if (after == TokenType.TILDE && isHandlerArrowTilde(currentIndex)) return true;
+            if (before == TokenType.AT) return false;
             if (before == null || before == TokenType.LEFT_PAREN || before == TokenType.LEFT_BRACKET
                     || before == TokenType.DOT || before == TokenType.HUH_DOT
                     || before == TokenType.COLON_COLON || before == TokenType.BANG

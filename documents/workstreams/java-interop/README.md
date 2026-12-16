@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Proposed |
-| ZEPs | [ZEP-0149](../../zeps/ZEP-0149.md) |
+| Status | Active |
+| ZEPs | [ZEP-0149](../../zeps/ZEP-0149.md), [ZEP-0247](../../zeps/ZEP-0247.md) |
 
 ## Mission
 
@@ -17,6 +17,7 @@ checks, diagnostics, and focused tests before it is implemented.
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0149](../../zeps/ZEP-0149.md) | Remaining interoperability inventory: inherited/interface members, SAM limits, external contracts, external enums, JPMS, binding extensibility, and conformance | — | Draft | — |
+| 2 | [ZEP-0247](../../zeps/ZEP-0247.md) | Local Java source compilation as a built-in project build stage | — | Accepted | — |
 
 ## Expected split
 
@@ -45,5 +46,5 @@ areas that ZEP-0149 inventories.
 
 ## Current focus
 
-Select the first concrete interop slice and split it from ZEP-0149 into its own numbered part. No
-part is assigned to a release.
+Local Java source compilation is accepted as part 2 and awaits implementation. The remaining
+interop inventory stays in part 1. No part is assigned to a release.

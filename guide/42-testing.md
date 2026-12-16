@@ -172,12 +172,42 @@ From the project root:
 zeron test
 ```
 
-The test command accepts three selection and reporting options:
+The test command accepts these selection and reporting options:
 
 - `--filter <pattern>` keeps the tests whose fully qualified name contains `pattern`, for both
   ordinary and compile-failure tests;
 - `--list` prints the discovered tests without compiling or running them;
-- `--fail-fast` stops after the first failing test, including the compile-failure phase.
+- `--fail-fast` stops after the first failing test, including the compile-failure phase;
+- `--report <path>` writes the JSON report described below.
+
+### Selecting one test file
+
+Tests are selected by fully qualified name, not by file path. The name contains the package, the
+optional namespace, and the function name. To make a test file individually runnable, give its
+tests a file-local namespace and filter by that namespace:
+
+```zeron
+package app;
+
+import zeron.test.Test;
+import zeron.test.TestFailure;
+import zeron.test.assertEquals;
+
+namespace MathTest {
+    @Test
+    public fn additionAddsOperands(): Unit performs TestFailure {
+        assertEquals(4, add(2, 2));
+    }
+}
+```
+
+```text
+zeron test unit --filter app.MathTest
+```
+
+Use a namespace that is unique to the file. Namespaces are not nested, so this convention works best
+when all tests in the file share one namespace. The filter narrows the tests that run; it does not
+narrow compilation, so all test sources under the test roots are still compiled.
 
 The command selects a test target as follows:
 

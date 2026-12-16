@@ -269,6 +269,10 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0244](./ZEP-0244.md) | Resident Project Analysis Daemon | Draft | Unscheduled | - |
 | [ZEP-0245](./ZEP-0245.md) | MCP Adapter over the Project Query Service | Draft | Unscheduled | - |
 | [ZEP-0246](./ZEP-0246.md) | Zeron-Aware Bytecode Inspector | Draft | Unscheduled | - |
+| [ZEP-0247](./ZEP-0247.md) | Local Java Source Compilation for Project Builds | Accepted | Unscheduled | - |
+| [ZEP-0248](./ZEP-0248.md) | Wall-Clock Timestamps and Clocks | Accepted | Unscheduled | - |
+| [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Accepted | Unscheduled | - |
+| [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Accepted | Unscheduled | - |
 
 ## Release history
 

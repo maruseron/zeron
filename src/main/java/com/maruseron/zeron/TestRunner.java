@@ -67,6 +67,8 @@ final class TestRunner {
                 .toList();
     }
 
+    private static final int GROUP_SIZE = 50;
+
     static String generate(final List<DiscoveredTest> tests, final String targetName,
                            final boolean failFast) {
         final var ordinaryTests = tests.stream().filter(test -> !test.isCompileFailure()).toList();
@@ -105,14 +107,33 @@ final class TestRunner {
             source.append("    yield 2;\n");
             source.append("};\n\n");
         }
-        source.append("public fn main(): Int {\n");
-        source.append("    let mut passed = 0;\n");
-        source.append("    let mut failed = 0;\n");
-        source.append("    let mut errors = 0;\n");
-        source.append("    let mut skipped = 0;\n");
-        if (failFast) {
-            source.append("    let mut stop = false;\n");
+        for (var index = 0; index < tests.size(); index++) {
+            final var test = tests.get(index);
+            if (test.isCompileFailure()) continue;
+            if (test.ignored()) {
+                appendSkipTestHelper(source, test, index);
+            } else {
+                appendRunTestHelper(source, test, index);
+            }
         }
+        final var groups = new ArrayList<List<Integer>>();
+        var group = new ArrayList<Integer>();
+        for (var index = 0; index < tests.size(); index++) {
+            if (tests.get(index).isCompileFailure()) continue;
+            group.add(index);
+            if (group.size() == GROUP_SIZE) {
+                groups.add(List.copyOf(group));
+                group.clear();
+            }
+        }
+        if (!group.isEmpty()) groups.add(List.copyOf(group));
+        for (var groupIndex = 0; groupIndex < groups.size(); groupIndex++) {
+            appendGroupHelper(source, tests, groups.get(groupIndex), groupIndex, failFast);
+        }
+        source.append("public fn main(): Int {\n");
+        source.append("    let counts: &Array<Int> = [0, 0, 0, 0");
+        if (failFast) source.append(", 0");
+        source.append("];\n");
         source.append("    println(\"running ").append(ordinaryTests.size())
                 .append(" tests in target '").append(escape(targetName)).append("'\");\n");
         if (compileFailureCount > 0) {
@@ -122,81 +143,103 @@ final class TestRunner {
         if (tests.isEmpty()) {
             source.append("    println(\"no tests discovered\");\n");
         }
-        var index = 0;
-        for (final var test : tests) {
-            final var number = index++;
-            final var result = "status" + number;
-            if (test.isCompileFailure()) continue;
-            if (test.ignored()) {
-                source.append("    TestRecordWriter.write(\"").append(escape(test.qualifiedName()))
-                        .append("\", \"skipped\", 0L, \"").append(escape(test.ignoreReason()))
-                        .append("\");\n");
-                source.append("    println(\"test ").append(escape(test.qualifiedName()))
-                        .append(" ... skipped");
-                if (!test.ignoreReason().isEmpty()) {
-                    source.append(": ").append(escape(test.ignoreReason()));
-                }
-                source.append("\");\n");
-                source.append("    skipped = skipped + 1;\n");
-                continue;
-            }
-            final var body = new StringBuilder();
-            body.append("handle (").append(test.qualifiedName()).append("()) with {\n");
-            final var elapsed = "(System.nanoTime() - start" + number + ") / 1000000L";
-            body.append("    case TestFailure.message(message) -> ").append(result)
-                    .append(" = reportTestFailure(\"").append(escape(test.qualifiedName()))
-                    .append("\", message, ").append(elapsed).append(");\n");
-            body.append("    case Effect -> ").append(result)
-                    .append(" = reportUnexpectedEffect(\"").append(escape(test.qualifiedName()))
-                    .append("\", ").append(elapsed).append(");\n");
-            body.append("};\n");
-            body.append("if (").append(result).append(" == 0) {\n");
-            body.append("    let elapsed").append(number).append(" = (System.nanoTime() - start")
-                    .append(number).append(") / 1000000L;\n");
-            body.append("    TestRecordWriter.write(\"").append(escape(test.qualifiedName()))
-                    .append("\", \"passed\", elapsed").append(number).append(", \"\");\n");
-            body.append("    println(\"test ").append(escape(test.qualifiedName()))
-                    .append(" ... ok (\" + elapsed").append(number)
-                    .append(".toString() + \" ms)\");\n");
-            body.append("    passed = passed + 1;\n");
-            body.append("} else {\n");
-            body.append("    if (").append(result).append(" == 2) {\n");
-            body.append("        errors = errors + 1;\n");
-            body.append("    } else {\n");
-            body.append("        failed = failed + 1;\n");
-            body.append("    }\n");
-            if (failFast) {
-                body.append("    stop = true;\n");
-            }
-            body.append("}\n");
-            source.append("    let start").append(number).append(" = System.nanoTime();\n");
-            source.append("    let mut ").append(result).append(" = 0;\n");
-            if (failFast) {
-                source.append("    if (not stop) {\n");
-                source.append(indent(body, "        "));
-                source.append("    }\n");
-            } else {
-                source.append(indent(body, "    "));
-            }
+        for (var groupIndex = 0; groupIndex < groups.size(); groupIndex++) {
+            source.append("    runZeronGroup").append(groupIndex).append("(counts);\n");
         }
         if (failFast) {
-            source.append("    if (stop) println(\"stopped after the first failure\");\n");
+            source.append("    if (counts[4] != 0) println(\"stopped after the first failure\");\n");
         }
-        source.append("    println(passed.toString() + \" passed, \" + failed.toString()")
-                .append(" + \" failed, \" + errors.toString() + \" errors, \"")
-                .append(" + skipped.toString() + \" skipped\");\n");
-        source.append("    return if (failed + errors > 0) then 1 else 0;\n");
+        source.append("    println(counts[0].toString() + \" passed, \" + counts[1].toString()")
+                .append(" + \" failed, \" + counts[2].toString() + \" errors, \"")
+                .append(" + counts[3].toString() + \" skipped\");\n");
+        source.append("    return if (counts[1] + counts[2] > 0) then 1 else 0;\n");
         source.append("}\n");
         return source.toString();
     }
 
-    private static String indent(final CharSequence text, final String prefix) {
-        final var indented = new StringBuilder();
-        for (final var line : text.toString().split("\n")) {
-            if (line.isEmpty()) continue;
-            indented.append(prefix).append(line).append('\n');
+    private static void appendRunTestHelper(final StringBuilder source,
+                                            final DiscoveredTest test,
+                                            final int index) {
+        final var name = escape(test.qualifiedName());
+        source.append("fn runZeronTest").append(index).append("(): Int {\n");
+        source.append("    let start = System.nanoTime();\n");
+        source.append("    let mut result = 0;\n");
+        source.append("    handle (").append(test.qualifiedName()).append("()) with {\n");
+        source.append("        case TestFailure.message(message) -> result = reportTestFailure(\"")
+                .append(name).append("\", message, (System.nanoTime() - start) / 1000000L);\n");
+        source.append("        case Effect -> result = reportUnexpectedEffect(\"")
+                .append(name).append("\", (System.nanoTime() - start) / 1000000L);\n");
+        source.append("    };\n");
+        source.append("    if (result == 0) {\n");
+        source.append("        let elapsed = (System.nanoTime() - start) / 1000000L;\n");
+        source.append("        TestRecordWriter.write(\"").append(name)
+                .append("\", \"passed\", elapsed, \"\");\n");
+        source.append("        println(\"test ").append(name)
+                .append(" ... ok (\" + elapsed.toString() + \" ms)\");\n");
+        source.append("    }\n");
+        source.append("    return result;\n");
+        source.append("}\n\n");
+    }
+
+    private static void appendSkipTestHelper(final StringBuilder source,
+                                             final DiscoveredTest test,
+                                             final int index) {
+        final var name = escape(test.qualifiedName());
+        source.append("fn skipZeronTest").append(index).append("(): Unit {\n");
+        source.append("    TestRecordWriter.write(\"").append(name)
+                .append("\", \"skipped\", 0L, \"").append(escape(test.ignoreReason()))
+                .append("\");\n");
+        source.append("    println(\"test ").append(name).append(" ... skipped");
+        if (!test.ignoreReason().isEmpty()) {
+            source.append(": ").append(escape(test.ignoreReason()));
         }
-        return indented.toString();
+        source.append("\");\n");
+        source.append("}\n\n");
+    }
+
+    private static void appendGroupHelper(final StringBuilder source,
+                                          final List<DiscoveredTest> tests,
+                                          final List<Integer> indices,
+                                          final int groupIndex,
+                                          final boolean failFast) {
+        source.append("fn runZeronGroup").append(groupIndex)
+                .append("(counts: &Array<Int>): Unit {\n");
+        for (final var testIndex : indices) {
+            final var test = tests.get(testIndex);
+            if (test.ignored()) {
+                source.append("    skipZeronTest").append(testIndex).append("();\n");
+                source.append("    counts[3] = counts[3] + 1;\n");
+                continue;
+            }
+            if (failFast) {
+                source.append("    if (counts[4] == 0) {\n");
+                appendRunnableInvocation(source, testIndex, "        ", true);
+                source.append("    }\n");
+            } else {
+                appendRunnableInvocation(source, testIndex, "    ", false);
+            }
+        }
+        source.append("}\n\n");
+    }
+
+    private static void appendRunnableInvocation(final StringBuilder source,
+                                                 final int testIndex,
+                                                 final String indent,
+                                                 final boolean failFast) {
+        source.append(indent).append("let status").append(testIndex)
+                .append(" = runZeronTest").append(testIndex).append("();\n");
+        source.append(indent).append("if (status").append(testIndex).append(" == 0) {\n");
+        source.append(indent).append("    counts[0] = counts[0] + 1;\n");
+        source.append(indent).append("} else {\n");
+        source.append(indent).append("    if (status").append(testIndex).append(" == 2) {\n");
+        source.append(indent).append("        counts[2] = counts[2] + 1;\n");
+        source.append(indent).append("    } else {\n");
+        source.append(indent).append("        counts[1] = counts[1] + 1;\n");
+        source.append(indent).append("    }\n");
+        if (failFast) {
+            source.append(indent).append("    counts[4] = 1;\n");
+        }
+        source.append(indent).append("}\n");
     }
 
     private static CompileFailure compileFailure(final Stmt.AnnotationApplication annotation) {

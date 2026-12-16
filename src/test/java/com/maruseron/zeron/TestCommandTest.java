@@ -385,12 +385,37 @@ public final class TestCommandTest {
                 new TestRunner.DiscoveredTest("app.bPasses", false, "", null));
 
         final var failFast = TestRunner.generate(tests, "unit", true);
-        assertTrue(failFast, failFast.contains("let mut stop = false;"));
-        assertTrue(failFast, failFast.contains("if (not stop) {"));
-        assertTrue(failFast, failFast.contains("stop = true;"));
+        assertTrue(failFast, failFast.contains("if (counts[4] == 0) {"));
+        assertTrue(failFast, failFast.contains("counts[4] = 1;"));
         assertTrue(failFast, failFast.contains("stopped after the first failure"));
 
         final var ordinary = TestRunner.generate(tests, "unit", false);
-        assertFalse(ordinary, ordinary.contains("stop"));
+        assertFalse(ordinary, ordinary.contains("counts[4]"));
+    }
+
+    @Test
+    public void runsSuitesLargeEnoughToExceedTheJvmMethodSizeLimit() throws Exception {
+        final var source = new StringBuilder("""
+                package app;
+
+                import zeron.test.Test;
+                import zeron.test.TestFailure;
+                import zeron.test.assertTrue;
+
+                """);
+        for (var index = 0; index < 250; index++) {
+            source.append("@Test\npublic fn passes").append(index)
+                    .append("(): Unit performs TestFailure {\n")
+                    .append("    assertTrue(true);\n}\n\n");
+        }
+        final var root = writeProject(manifest("""
+                kind = "test"
+                output = "dist/test"
+                """), source.toString());
+
+        final var result = run("test", "unit", "--manifest",
+                root.resolve("zeron.toml").toString());
+
+        assertEquals(result.output(), 0, result.status());
     }
 }

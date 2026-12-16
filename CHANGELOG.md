@@ -4,6 +4,12 @@
 
 ### Compiler and language work
 
+- Fixed formatter spacing for declaration and parameter annotations. `@` now binds directly to the
+  annotation name, so canonical form preserves `@Test`, `@Ignore(reason = ...)`, and stacked
+  annotations instead of emitting `@ Test`.
+- Split the generated test runner into per-test helpers and grouped runner functions. Suites with
+  many tests no longer place the entire run in `main()` and exceed the JVM 64KB method-size limit.
+  Output order, ignored-test reporting, failure records, and fail-fast behavior are preserved.
 - Fixed `matches` payload bindings for primitive types. A `Char` or `Byte` payload in an `if` or
   `while` condition is now initialized with its zero value instead of `null`, so the generated
   method passes verification.

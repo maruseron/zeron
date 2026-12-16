@@ -319,7 +319,7 @@ Applies to: `fmt`.
 
 Run only tests whose fully qualified name contains the pattern.
 
-Applies to ordinary and compile-failure tests. Matching is a plain substring test, so a package name selects every test in that package.
+Applies to ordinary and compile-failure tests. Matching is a plain substring test, so a package or namespace selects every test in that group. Put a file's tests in a file-local namespace to select that file by name.
 
 Applies to: `test`.
 

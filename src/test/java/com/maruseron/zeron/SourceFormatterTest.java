@@ -702,6 +702,51 @@ public final class SourceFormatterTest {
     }
 
     @Test
+    public void bindsAnnotationsToTheirNamesAndArguments() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = """
+                package annotations;
+                import zeron.test.CompileFailure;
+                import zeron.test.Ignore;
+                import zeron.test.Test;
+
+                @Test
+                public fn plain(): Unit {
+                }
+
+                @Test
+                @Ignore(reason="not ready")
+                public fn ignored(): Unit {
+                }
+
+                @CompileFailure(fixture="broken.zn",code="ZR0001")
+                public fn compileFailure(): Unit {
+                }
+
+                class Box {
+                    @Marker public constructor new;
+                    @Marker public run(@Marker value: String): Unit {}
+                    @Marker internalId: String;
+                }
+                """;
+
+        final var formatted = SourceFormatter.format(source, "Annotations.zn", style)
+                .formattedSource().orElseThrow();
+
+        assertTrue(formatted, formatted.contains("@Test public fn plain(): Unit"));
+        assertTrue(formatted, formatted.contains(
+                "@Test @Ignore(reason = \"not ready\") public fn ignored(): Unit"));
+        assertTrue(formatted, formatted.contains(
+                "@CompileFailure(fixture = \"broken.zn\", code = \"ZR0001\") public fn compileFailure(): Unit"));
+        assertTrue(formatted, formatted.contains("@Marker public constructor new;"));
+        assertTrue(formatted, formatted.contains("@Marker public run(@Marker value: String): Unit"));
+        assertTrue(formatted, formatted.contains("@Marker internalId: String;"));
+        assertFalse(formatted, formatted.contains("@ "));
+        assertEquals(formatted, SourceFormatter.format(formatted, "Annotations.zn", style)
+                .formattedSource().orElseThrow());
+    }
+
+    @Test
     public void keepsASpaceBeforeArrayLiteralsButNotBeforeIndexes() throws Exception {
         final var style = CanonicalStyle.load();
         final var source = """

@@ -972,7 +972,7 @@ public final class StandardLibraryTest {
                 value: Int;
                 ready: Boolean;
                 public constructor new;
-                public mut next(): Step<Int> {
+                public scoped mut next(): Step<Int> {
                     if (not this.ready) return Step<Int>.Done();
                     this.ready = false;
                     return Step.Yield(this.value);

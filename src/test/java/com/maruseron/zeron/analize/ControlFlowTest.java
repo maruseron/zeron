@@ -234,7 +234,7 @@ public final class ControlFlowTest {
                 class CounterIterator is zeron.collections.Iterator<Int> {
                     index: Int;
                     public constructor new;
-                    public mut next(): Step<Int> {
+                    public scoped mut next(): Step<Int> {
                         if (this.index >= 3) return Step<Int>.Done();
                         let value = this.index;
                         this.index = this.index + 1;
@@ -290,7 +290,7 @@ public final class ControlFlowTest {
                 class CounterIterator is zeron.collections.Iterator<Int> {
                     index: Int;
                     public constructor new;
-                    public mut next(): Step<Int> {
+                    public scoped mut next(): Step<Int> {
                         if (this.index >= 5) return Step<Int>.Done();
                         let value = this.index;
                         this.index = this.index + 1;
@@ -301,11 +301,11 @@ public final class ControlFlowTest {
                     public constructor new;
                     public iterator(): &zeron.collections.Iterator<Int> = CounterIterator.new(0);
                 }
-                class SingleIterator<T> is zeron.collections.Iterator<T> {
+                class SingleIterator<T admits scoped> is zeron.collections.Iterator<T> {
                     value: T;
                     ready: Boolean;
                     public constructor new;
-                    public mut next(): Step<T> {
+                    public scoped mut next(): Step<T> {
                         if (not this.ready) return Step<T>.Done();
                         this.ready = false;
                         return Step.Yield(this.value);

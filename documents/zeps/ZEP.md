@@ -273,6 +273,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0248](./ZEP-0248.md) | Wall-Clock Timestamps and Clocks | Accepted | Unscheduled | - |
 | [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Accepted | Unscheduled | - |
 | [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Accepted | Unscheduled | - |
+| [ZEP-0251](./ZEP-0251.md) | Uniform Effect Handling in Match Expressions | Draft | Unscheduled | - |
 
 ## Release history
 

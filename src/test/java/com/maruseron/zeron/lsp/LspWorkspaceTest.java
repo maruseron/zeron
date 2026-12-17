@@ -829,8 +829,8 @@ public class LspWorkspaceTest {
         final var target = Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
         assertTrue(target.toString(), target.endsWith(Path.of("stdlib", "zeron", "lang", "option.zn")));
         final var targetSource = Files.readString(target);
-        assertTrue(targetSource.contains("public type Option<out T admits nullable + mutable>"));
-        final var mapDeclaration = targetSource.indexOf("public fn map<B admits mutable>");
+        assertTrue(targetSource.contains("public type Option<out T admits nullable + mutable + scoped>"));
+        final var mapDeclaration = targetSource.indexOf("public scoped fn map<B admits mutable>");
         assertTrue(mapDeclaration >= 0);
         final var expectedPosition = DocumentCoordinates.positionAt(targetSource, mapDeclaration);
         assertEquals(expectedPosition.getLine(),
@@ -860,7 +860,7 @@ public class LspWorkspaceTest {
             service.didOpen(new org.eclipse.lsp4j.DidOpenTextDocumentParams(
                     new org.eclipse.lsp4j.TextDocumentItem(uri, "zeron", 1, targetSource)));
 
-            final var mapOffset = targetSource.indexOf("public fn map") + "public fn ".length();
+            final var mapOffset = targetSource.indexOf("public scoped fn map") + "public scoped fn ".length();
             final var hover = service.hover(new HoverParams(new TextDocumentIdentifier(uri),
                             DocumentCoordinates.positionAt(targetSource, mapOffset)))
                     .get(5, java.util.concurrent.TimeUnit.SECONDS);

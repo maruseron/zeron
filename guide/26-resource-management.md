@@ -56,9 +56,10 @@ one-shot stream consume their receiver, and `borrow` members inspect it without 
 one-shot stream `filter` contract borrows each pulled element for its pure predicate, so a rejected
 element can be dropped and a kept element yielded safely. See
 [references and mutation](08-references-and-mutation.md) for the affinity rules, and ZEP-0197 for
-the stream adoption that follows. A read-only single-slot container can also preserve a `scoped` or
-`once` element through `admits scoped` / `admits once`; the bundled stream entry points do not adopt
-that form yet, because standard-library container adoption is a later slice.
+the stream adoption that follows. `Option`, `Step`, `Iterator`, and `Generator` preserve `scoped`
+elements; a sealed cursor exposes scoped `next`, `close`, and `cancel`, with `Step.Done` and
+`Option.None` taking an origin at the use site. `Iterable`, the `for` protocol, and the concrete
+mutable collections adopt read-only views in a later slice.
 
 ## Multiple resources and cleanup order
 

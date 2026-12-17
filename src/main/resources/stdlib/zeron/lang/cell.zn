@@ -4,14 +4,14 @@ package zeron.lang;
 ///
 /// A `Cell` holds a single value that can be replaced through `set` while the cell itself is
 /// shared. Reads return the current value.
-public class Cell<T admits nullable + mutable> {
+public class Cell<T admits nullable + mutable + scoped> {
     value: T;
 
     /// Creates a cell holding `value`.
     public constructor new;
 
     /// Returns the value currently stored in the cell.
-    public get(): T = this.value;
+    public borrow get(): T = this.value;
 
     /// Replaces the stored value with `value`, discarding the previous one.
     public mut set(value: T): Unit {

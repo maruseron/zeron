@@ -513,6 +513,7 @@ final class AffinityFlow {
     }
 
     void checkProperty(final Expr.Property property) {
+        if (property.borrowReceiverProperty()) return;
         if (isSealed(property.receiver)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
                     property.name, "A 'once' value cannot read field or property '"

@@ -16,6 +16,11 @@ const dataClassInitializerPattern = grammar.repository.declarations.patterns
   .find(pattern => pattern.match.includes('(performs)'));
 const scopedPattern = grammar.repository['contextual-keywords'].patterns
   .find(pattern => (pattern.match || '').includes('(scoped)'));
+
+const oncePattern = grammar.repository['contextual-keywords'].patterns
+  .find(pattern => (pattern.match || '').includes('(once)'));
+const borrowPattern = grammar.repository['contextual-keywords'].patterns
+  .find(pattern => (pattern.match || '').includes('(borrow)'));
 const characterPattern = grammar.repository.characters;
 const stringPattern = grammar.repository.strings;
 
@@ -25,9 +30,32 @@ test('highlights scoped markers in modifier and type positions', () => {
 
   assert.ok(matcher.test('public scoped fn size(): Long'));
   assert.ok(matcher.test('public scoped mut fn advance(): Unit'));
+  assert.ok(matcher.test('public scoped once fn drain(): Unit'));
   assert.ok(matcher.test('fn take(body: (scoped &File).() -> Long)'));
   assert.ok(matcher.test('fn view(): scoped Self'));
   assert.ok(!matcher.test('let scoped = 1'));
+});
+
+test('highlights once and borrow markers in modifier and type positions', () => {
+  assert.ok(oncePattern);
+  assert.ok(borrowPattern);
+  const once = new RegExp(oncePattern.match);
+  const borrow = new RegExp(borrowPattern.match);
+
+  assert.ok(once.test('public once fn drain(): Unit'));
+  assert.ok(once.test('fn f(value: once Stream): Unit'));
+  assert.ok(once.test('fn f(value: borrow once Box): Unit'));
+  assert.ok(borrow.test('public borrow fn isEmpty(): Boolean'));
+  assert.ok(borrow.test('public borrow property size: Int'));
+  assert.ok(borrow.test('fn f(box: borrow Box): Unit'));
+  assert.ok(borrow.test('fn f(counter: borrow &Counter): Unit'));
+  assert.ok(borrow.test('fn f<T>(value: borrow scoped once T): Unit'));
+  assert.ok(borrow.test('fn f(predicate: (borrow once T) -> Boolean): Unit'));
+  assert.ok(borrow.test('fn f(body: (borrow &Box) -> Unit): Unit'));
+  assert.equal(once.test('let once = 1;'), false);
+  assert.equal(once.test('once(1);'), false);
+  assert.equal(borrow.test('let borrow = 1;'), false);
+  assert.equal(borrow.test('borrow(value);'), false);
 });
 
 test('highlights character literals before double-quoted strings', () => {

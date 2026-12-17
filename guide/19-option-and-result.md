@@ -39,7 +39,15 @@ Zeron can determine the contained type.
 The standard `Option` extensions include `getOrElse(other)`, `map`, `filter`, and `fold`. For
 example, `getOrElse` supplies a fallback when the option is `None`, while `map` transforms the
 contained value when it is `Some` and leaves absence unchanged. These extensions are available
-from `zeron.lang.Option`.
+from `zeron.lang.Option`. They accept a scoped option and follow its origin, so a scoped payload
+stays confined to the receiver's scope.
+
+`Option<out T admits nullable + mutable + scoped>` admits a scoped element; `Option.Some(value)`
+takes the value's origin and `Option.None()` is origin-polymorphic at its use site. Pattern
+matching binds a scoped payload as a scoped value. The unscoped control witnesses (`Functor`,
+`Applicative`, `Monad`, `Foldable`, `Filterable`, and `Alternative`) remain unavailable for scoped
+options; passing a scoped option to one is rejected with a diagnostic naming that limitation. Use
+the `Option` extensions or inherent members instead.
 
 `Option<out T>`, `Result<out T, out E>`, and `Pair<out A, out B>` are covariant. If `Dog` conforms
 to `Animal`, then `Option<Dog>` is usable where `Option<Animal>` is expected without mapping the

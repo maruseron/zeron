@@ -373,7 +373,7 @@
 
 - `A 'do' block over 'Stream' is a collection comprehension; use a for-expression with 'yield'. Use 'do' when sequencing an 'Option', a 'Result', or a type parameter bounded by 'Monad'.`
 
-- `Local '{name}' is declared 'let mut' but never reassigned; use 'let'.`
+- `Local '{name}' is declared 'let mut' but never reassigned; 'let mut' controls reassignment, not mutation permission, which comes from '&T'. Use 'let'.`
 - `Parameter '{name}' is never used.`
 - `Private type '{name}' is never referenced in the project.`
 - `Private member '{name}' is never referenced.`

@@ -289,12 +289,14 @@ final class LambdaResolver {
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         context.scopedFlow.enterLambda(lambda.arrow);
         context.affinityFlow.enterLambda(lambda.arrow);
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.extensionScopedResult = false;
         context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = false;
         context.frame.callableReceivers.add(null);
@@ -342,6 +344,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.extensionScopedResult = enclosingExtensionScopedResult;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             RaisedEffectFlow.endCallable(context, enclosingEffects);
@@ -699,6 +702,7 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         TypeResolver.validateType(context, expectedType, lambda.arrow);
@@ -721,6 +725,7 @@ final class LambdaResolver {
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.extensionScopedResult = false;
         context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = false;
         context.frame.scopedBlockReceiver = false;
@@ -851,6 +856,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.extensionScopedResult = enclosingExtensionScopedResult;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.frame.scopedBlockReceiver = enclosingScopedBlockReceiver;
@@ -1075,6 +1081,7 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         final var enclosingRelativeReturnParameter = context.frame.relativeReturnParameter;
@@ -1083,6 +1090,7 @@ final class LambdaResolver {
         final var exported = function.isPublic();
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.extensionScopedResult = false;
         context.frame.combinationBodyAllowed = false;
         context.frame.relativeReturnParameter = null;
         context.frame.onceReturnAllowed = function.typeDescriptor().onceResult();
@@ -1161,6 +1169,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.extensionScopedResult = enclosingExtensionScopedResult;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.relativeReturnParameter = enclosingRelativeReturnParameter;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
@@ -1184,12 +1193,14 @@ final class LambdaResolver {
         final var enclosingUnsafeDepth = context.frame.unsafeDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var exported = extension.isPublic();
         context.frame.scopedReceiverOrigin = null;
         context.frame.scopedReturnAllowed = false;
+        context.frame.extensionScopedResult = false;
         context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = extension.typeDescriptor().onceResult();
         final var enclosingRepresentationContext = context.representationContext;
@@ -1216,6 +1227,7 @@ final class LambdaResolver {
                 context.frame.scopedReceiverOrigin = context.scopedFlow.bindReceiver(
                         extension.parameters().getFirst(), extension.name().lexeme());
                 context.frame.scopedReturnAllowed = extension.typeDescriptor().scopedResult();
+                context.frame.extensionScopedResult = extension.typeDescriptor().scopedResult();
             }
             if (extension.typeDescriptor().isOnceParameter(0)
                     || extension.typeDescriptor().borrowReceiver()
@@ -1235,6 +1247,7 @@ final class LambdaResolver {
             context.frame.unsafeDepth = enclosingUnsafeDepth;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.extensionScopedResult = enclosingExtensionScopedResult;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.exitInferableReifiedScope(exported, typeParameters);

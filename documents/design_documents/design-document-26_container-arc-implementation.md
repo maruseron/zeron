@@ -207,4 +207,24 @@ construction paths compare equal. The encoding shares schema 28 with the part 13
 and `AdmittedContainerTest` round-trips both-qualified, key-only, value-only, and `once` positions.
 All six stages of part 19 are landed.
 
-Parts 18, 15, and 20: designs accepted; implementation not started.
+- Part 18 (ZEP-0236): implementation landed. A parameter may carry the leading `borrow` mode,
+  including `borrow once T`; modes are mutually exclusive as binding modes and invariant except
+  that `(borrow T) -> U` is usable where `(T) -> U` is expected. Calls lend without consuming the
+  caller binding, reject already-consumed values, and seal borrowed values against storage,
+  return, raise, ordinary or `once` passing, and non-call-scoped capture; call-scoped closures
+  propagate transitively. `once fn` and `borrow fn` methods use the same mode machinery, and
+  external signatures reject `borrow`. `filter` is admitted on plain, scoped, and affine
+  containers: ordinary pure predicates for plain and scoped receivers, `(borrow once T) -> Boolean`
+  on affine receivers, derived results that preserve qualifier and origin, and affine filtering
+  that moves kept elements and abandons dropped ones. The API index stores one parameter-mode byte
+  per parameter and moves to schema 29. The grammar, guides, and TextMate grammar describe the
+  parameter and method markers. All stages of part 18 are landed.
+- Part 15 (ZEP-0227): implementation landed. Generic classes, contracts, and extensions accept
+  `scoped` methods with receiver-tied results and conformance checks. Admitted shapes gain
+  observation/borrow properties, closed `Option`/`Step` carrier returns, cursor references,
+  transformation callbacks, and cursor-state mutators; properties reject element publication,
+  references, and setters. `Option`, `Step`, `Iterator`, and `Generator` adopt the scoped markers,
+  pattern binding carries the carrier origin, `Option` extensions work through scoped receivers,
+  and unscoped control witnesses reject scoped options with a named diagnostic. The API index moves
+  to schema 30 with the `borrow` property flag and the standard-library API version to 28.
+- Part 20 (ZEP-0238): design accepted; implementation not started.

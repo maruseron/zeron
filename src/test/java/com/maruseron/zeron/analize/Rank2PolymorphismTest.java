@@ -197,6 +197,38 @@ public final class Rank2PolymorphismTest {
     }
 
     @Test
+    public void passesLetBoundBoundedAndReifiedGenericLambdaAsValue() throws Exception {
+        final var className = "Rank2ReifiedBoundedValue"
+                + UUID.randomUUID().toString().replace("-", "");
+        final var statements = parse("""
+                contract Monoid<R> {
+                    combine(other: R): R;
+                }
+                witness IntMonoid: Monoid<Int> for Int {
+                    fn combine(other: Int): Int = this + other;
+                }
+                fn applyBoth(f: <reified R: Monoid<R>> (R, R) -> R, a: Int, b: Int): Int =
+                    f(a, b);
+                let both: <reified R: Monoid<R>> (R, R) -> R =
+                    <reified R: Monoid<R>> (a: R, b: R) -> a.combine(b);
+                fn result(): Int = applyBoth(both, 2, 3);
+                """);
+        final var compiler = new CompilationService(statements, className);
+        compiler.resolve();
+
+        try {
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(className);
+                assertEquals(5, generated.getMethod("result").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", className + ".class"));
+        }
+    }
+
+    @Test
     public void supportsPolymorphicCallbacksOverNestedGenericApplications() {
         final var statements = parse("""
                 public class Box<T> {

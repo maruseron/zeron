@@ -15,7 +15,7 @@ class ArrayStream<T admits mutable> is Iterable<T> {
             values: Array<T> = values;
             current: Int = 0;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 if (this.current >= this.values.length) return Step<T>.Done();
                 let value = this.values[this.current];
                 this.current = this.current + 1;
@@ -44,13 +44,13 @@ class ConcatStream<T admits mutable> is Iterable<T> {
                 return Step.Done();
             }
 
-            public mut next(): Step<T> =
+            public scoped mut next(): Step<T> =
                 match (this.current.next()) {
                     case Yield(value) -> Yield(value);
                     case Done() -> extractNext();
                 };
 
-            public mut close(): Unit {
+            public scoped mut close(): Unit {
                 l.close();
                 r.close();
             }
@@ -69,14 +69,14 @@ class MappedStream<T admits mutable, R admits mutable> is Iterable<R> {
             source: &Iterator<T> = upstream;
             transform: (T) -> R = mapper;
 
-            public mut next(): Step<R> {
+            public scoped mut next(): Step<R> {
                 return match (this.source.next()) {
                     case Step.Yield(value) -> Step.Yield(this.transform(value));
                     case Step.Done() -> Step<R>.Done();
                 };
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -94,7 +94,7 @@ class FlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
             transform: (T) -> Iterable<R> = flatMapper;
             inner: &Iterator<R> = initialInner;
 
-            public mut next(): Step<R> {
+            public scoped mut next(): Step<R> {
                 let mut item = this.inner.next();
                 loop {
                     if (item matches Step.Yield(_)) return item;
@@ -109,7 +109,7 @@ class FlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
                 return Step<R>.Done();
             }
 
-            public mut close(): Unit {
+            public scoped mut close(): Unit {
                 this.inner.close();
                 this.source.close();
             }
@@ -130,7 +130,7 @@ class MonadFlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
             transform: (T) -> Stream<R> = flatMapper;
             inner: &Iterator<R> = initialInner;
 
-            public mut next(): Step<R> {
+            public scoped mut next(): Step<R> {
                 let mut item = this.inner.next();
                 loop {
                     if (item matches Step.Yield(_)) return item;
@@ -145,7 +145,7 @@ class MonadFlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
                 return Step<R>.Done();
             }
 
-            public mut close(): Unit {
+            public scoped mut close(): Unit {
                 this.inner.close();
                 this.source.close();
             }
@@ -166,7 +166,7 @@ class AppliedStream<A admits mutable, B admits mutable> is Iterable<B> {
             values: Iterable<A> = valueSource;
             currentValues: &Iterator<B> = initialValues;
 
-            public mut next(): Step<B> {
+            public scoped mut next(): Step<B> {
                 let mut value = this.currentValues.next();
                 loop {
                     if (value matches Step.Yield(_)) return value;
@@ -182,7 +182,7 @@ class AppliedStream<A admits mutable, B admits mutable> is Iterable<B> {
                 return Step<B>.Done();
             }
 
-            public mut close(): Unit {
+            public scoped mut close(): Unit {
                 this.currentValues.close();
                 this.functions.close();
             }
@@ -201,7 +201,7 @@ class FilteredStream<T admits mutable> is Iterable<T> {
             source: &Iterator<T> = upstream;
             predicate: (T) -> Boolean = test;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 let mut item = this.source.next();
                 loop {
                     if (item matches Step.Yield(value)) {
@@ -214,7 +214,7 @@ class FilteredStream<T admits mutable> is Iterable<T> {
                 return Step<T>.Done();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -230,7 +230,7 @@ class MapFilteredStream<T admits mutable, R admits mutable> is Iterable<R> {
             source: &Iterator<T> = upstream;
             transform: (T) -> Option<R> = mapper;
 
-            public mut next(): Step<R> {
+            public scoped mut next(): Step<R> {
                 let mut item = this.source.next();
                 loop {
                     if (item matches Step.Yield(value)) {
@@ -244,7 +244,7 @@ class MapFilteredStream<T admits mutable, R admits mutable> is Iterable<R> {
                 return Step<R>.Done();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -260,13 +260,13 @@ class TakenStream<T admits mutable> is Iterable<T> {
             source: &Iterator<T> = upstream;
             remaining: Int = limit;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 if (this.remaining <= 0) return Step<T>.Done();
                 this.remaining = this.remaining - 1;
                 return this.source.next();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -283,7 +283,7 @@ class DroppedStream<T admits mutable> is Iterable<T> {
             count: Int = dropCount;
             initialized: Boolean = false;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 if (not this.initialized) {
                     let mut skipped = 0;
                     while (skipped < this.count) {
@@ -299,7 +299,7 @@ class DroppedStream<T admits mutable> is Iterable<T> {
                 return this.source.next();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -316,7 +316,7 @@ class DroppedWhileStream<T admits mutable> is Iterable<T> {
             predicate: (T) -> Boolean = test;
             dropping: Boolean = true;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 while (this.dropping) {
                     let item = this.source.next();
                     if (item matches Step.Yield(value)) {
@@ -331,7 +331,7 @@ class DroppedWhileStream<T admits mutable> is Iterable<T> {
                 return this.source.next();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -348,7 +348,7 @@ class TakenWhileStream<T admits mutable> is Iterable<T> {
             predicate: (T) -> Boolean = test;
             done: Boolean = false;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 if (this.done) return Step<T>.Done();
                 let item = this.source.next();
                 if (item matches Step.Yield(value)) {
@@ -365,7 +365,7 @@ class TakenWhileStream<T admits mutable> is Iterable<T> {
                 return Step<T>.Done();
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }
@@ -384,7 +384,7 @@ class SortedByStream<T admits mutable> is Iterable<T> {
             position: Int = 0;
             sorted: Boolean = false;
 
-            public mut next(): Step<T> {
+            public scoped mut next(): Step<T> {
                 if (not this.sorted) {
                     let mut buffer = ArrayList<T>.empty();
                     let mut item = this.source.next();
@@ -403,7 +403,7 @@ class SortedByStream<T admits mutable> is Iterable<T> {
                 return Step.Yield(value);
             }
 
-            public mut close(): Unit = this.source.close();
+            public scoped mut close(): Unit = this.source.close();
         };
     }
 }

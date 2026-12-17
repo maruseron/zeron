@@ -47,7 +47,10 @@ let firstTwo = Stream<Int>.from(numbers).take(2).toList(); // 2 elements
 Each `iterator()` call on the source starts a fresh body, so the same source can be traversed again.
 The cursor it returns is `Generator<T>`, which is a one-shot `Iterator<T>`: once it is done or
 cancelled, it stays done. A cursor is deliberately not an `Iterable<T>`, so it cannot be used
-directly in a `for` loop; ask the source for an iterator instead.
+directly in a `for` loop; ask the source for an iterator instead. `Iterator<T>`, `Generator<T>`,
+and `Step<T>` admit scoped elements: through a sealed cursor, `next`, `close`, and `cancel` are
+`scoped mut` members, the `Step` result belongs to the cursor's origin, and a `Step.Yield` payload
+binds at that origin. `Step.Done` and `Option.None` are the empty origin-polymorphic cases.
 
 ## Pulling by hand
 

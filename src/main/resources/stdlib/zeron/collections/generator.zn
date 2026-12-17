@@ -14,12 +14,12 @@ import zeron.resource.DisposeFailure;
 /// pulls; [cancel] stops it and runs its cleanup, while [close] does the same without reporting
 /// cleanup failure. A cursor is never an `Iterable`: a second traversal needs a fresh iterator from
 /// its [GeneratorSource].
-public contract Generator<T admits nullable + mutable> requires Iterator<T> {
+public contract Generator<T admits nullable + mutable + scoped> requires Iterator<T> {
     /// Stops the body and runs its cleanup, reporting cleanup failure as [DisposeFailure].
-    mut cancel(): Unit performs DisposeFailure;
+    scoped mut cancel(): Unit performs DisposeFailure;
 
     /// True after `Step.Done`, `close`, or `cancel`.
-    isDone(): Boolean;
+    scoped fn isDone(): Boolean;
 }
 
 /// The replayable factory for [Generator] cursors.
@@ -60,7 +60,7 @@ public fn generator<T admits mutable>(
 ): GeneratorSource<T> =
     GeneratorSource<T>.of(body);
 
-class GeneratorImpl<T admits nullable + mutable> is Generator<T> {
+class GeneratorImpl<T admits nullable + mutable + scoped> is Generator<T> {
     runtime: &GeneratorSupport;
     slot: &Cell<Option<T>>;
 
@@ -69,19 +69,19 @@ class GeneratorImpl<T admits nullable + mutable> is Generator<T> {
     public constructor of(body: Any) = GeneratorImpl<T>.new(GeneratorSupport.open(body),
         Cell<Option<T>>.new(Option<T>.None()));
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         let slot = this.slot;
         let receive: (T) -> Unit = (item) -> slot.set(Option.Some(item));
         if (not this.runtime.advance(receive)) return Step<T>.Done();
         return Step<T>.Yield(unwrapSome(this.slot.get()));
     }
 
-    public mut cancel(): Unit performs DisposeFailure {
+    public scoped mut cancel(): Unit performs DisposeFailure {
         let failure = this.runtime.cancel();
         if (failure != null) perform DisposeFailure.new(null, failure, []);
     }
 
-    public mut close(): Unit = this.runtime.close();
+    public scoped mut close(): Unit = this.runtime.close();
 
-    public isDone(): Boolean = this.runtime.isDone();
+    public scoped fn isDone(): Boolean = this.runtime.isDone();
 }

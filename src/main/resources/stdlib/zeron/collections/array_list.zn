@@ -12,7 +12,7 @@ fn allocateArray<T admits nullable + mutable>(size: Int): &Array<T> = allocateAr
 fn clearArraySlot<T admits nullable + mutable>(values: &Array<T>, index: Int): Unit =
     clearArraySlot<T>(values, index);
 
-class ArrayListIterator<T admits mutable> is Iterator<T> {
+class ArrayListIterator<T admits mutable + scoped> is Iterator<T> {
     values: ArrayList<T>;
     position: Int;
 
@@ -20,7 +20,7 @@ class ArrayListIterator<T admits mutable> is Iterator<T> {
 
     public constructor from(values: ArrayList<T>) = ArrayListIterator<T>.new(values, 0);
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         if (this.position >= this.values.size) return Step<T>.Done();
         let value = this.values.at(this.position);
         this.position = this.position + 1;

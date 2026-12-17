@@ -3,7 +3,7 @@ package zeron.collections;
 import zeron.control.Foldable;
 import zeron.internal.unwrapSome;
 
-class ArrayDequeIterator<T admits mutable> is Iterator<T> {
+class ArrayDequeIterator<T admits mutable + scoped> is Iterator<T> {
     values: ArrayDeque<T>;
     position: Int;
 
@@ -11,7 +11,7 @@ class ArrayDequeIterator<T admits mutable> is Iterator<T> {
 
     public constructor from(values: ArrayDeque<T>) = ArrayDequeIterator<T>.new(values, 0);
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         if (this.position >= this.values.size) return Step<T>.Done();
         let value = this.values.at(this.position);
         this.position = this.position + 1;

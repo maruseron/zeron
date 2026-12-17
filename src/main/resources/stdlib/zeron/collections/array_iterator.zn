@@ -4,7 +4,7 @@ package zeron.collections;
 ///
 /// The iterator reads the array as it advances rather than copying it, so a later write to an
 /// element is observed when the iterator reaches it.
-public class ArrayIterator<T admits nullable + mutable> is Iterator<T> {
+public class ArrayIterator<T admits nullable + mutable + scoped> is Iterator<T> {
     arr: Array<T>;
     current: Int;
 
@@ -14,7 +14,7 @@ public class ArrayIterator<T admits nullable + mutable> is Iterator<T> {
     public constructor from(arr: Array<T>) = ArrayIterator<T>.new(arr, 0);
 
     /// Returns the element at the current position and advances, or `Done` at the end.
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         if (this.current >= this.arr.length) return Step<T>.Done();
         let value = this.arr[this.current];
         this.current = this.current + 1;

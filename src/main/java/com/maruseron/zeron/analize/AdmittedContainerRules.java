@@ -32,6 +32,9 @@ final class AdmittedContainerRules {
     static void validateClass(final ResolutionContext context, final Stmt.ClassDecl declaration) {
         final var elements = admittedParameters(declaration.typeParameters());
         if (elements.isEmpty()) return;
+        // ZEP-0227: generated sum case classes are validated by the sum payload-variance rules.
+        // The empty cases (`None`, `Done`) carry the sum's type parameter without an element slot.
+        if (isGeneratedSumCase(context, declaration.name().lexeme())) return;
         final var container = declaration.name().lexeme();
         if (declaration.dataClass() || !declaration.initializerBlocks().isEmpty()) {
             reject(declaration.name(), container,
@@ -53,6 +56,12 @@ final class AdmittedContainerRules {
             return;
         }
         final var element = elements.getFirst();
+        // ZEP-0227: a concrete cursor implementation adopts the cursor shape instead of the
+        // read-only container shape. Its fields are cursor state and its constructors take a source.
+        if (implementsContract(declaration, "Iterator") || implementsContract(declaration, "Generator")) {
+            validateCursorClass(container, element, declaration);
+            return;
+        }
         // ZEP-0225: an affine element is transferred at most once, so a mutable container would let
         // an observation read it without consuming it. The rejection is permanent in this design.
         if (element.admitsOnceArguments() && hasMutatingMember(declaration)) {
@@ -136,9 +145,19 @@ final class AdmittedContainerRules {
                         "a factory that takes exactly the element type");
             }
         }
+        for (final var property : declaration.properties()) {
+            validateObservationProperty(container, element, property.name(), property.type(),
+                    property.isMutating(), property.isPublic());
+        }
         for (final var method : declaration.methods()) {
             if (method.isMutating()) {
                 reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (admitsCursorMember(declaration, element, method.name(), method.typeDescriptor())
+                    || admitsCarrierMember(element, method.name(), method.typeDescriptor())
+                    || admitsCallbackMember(declaration, element, method.name(), method.typeDescriptor())) {
+                continue;
             }
             checkSingleSlotMethod(container, element, method.name(), method.typeDescriptor());
         }
@@ -190,7 +209,10 @@ final class AdmittedContainerRules {
             if (property.isMutating()) {
                 reject(property.name(), container,
                         "a mutable field or property; writes go through the element write member");
+                continue;
             }
+            validateObservationProperty(container, element, property.name(), property.type(), false,
+                    property.isPublic());
         }
         if (declaration.constructor().isPublic()
                 && !takesElementDirectly(declaration.canonicalConstructorTypes(), element)) {
@@ -290,9 +312,8 @@ final class AdmittedContainerRules {
         final var several = holdsSeveralElements(declaration, element)
                 || element.admitsOnceArguments() && holdsSeveralAffineElements(declaration, element);
         for (final var property : declaration.properties()) {
-            if (property.isMutating()) {
-                reject(property.name(), container, "a mutating member");
-            }
+            validateObservationProperty(container, element, property.name(), property.type(),
+                    property.isMutating(), property.isPublic());
         }
         // Every public construction entry point must take at least one element directly. This is what
         // makes the fixture non-empty: a container without an element has no origin to give its reads.
@@ -319,18 +340,19 @@ final class AdmittedContainerRules {
         }
         for (final var method : declaration.methods()) {
             if (method.isMutating()) {
+                if (admitsCursorMutation(method.name(), method.typeDescriptor(), element)) continue;
                 reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (admitsCursorMember(declaration, element, method.name(), method.typeDescriptor())
+                    || admitsCarrierMember(element, method.name(), method.typeDescriptor())
+                    || admitsCallbackMember(declaration, element, method.name(), method.typeDescriptor())
+                    || admitsCombinationMember(declaration, element, method.name(), method.typeDescriptor())) {
                 continue;
             }
             if (element.admitsOnceArguments() && method.name().lexeme().equals("contains")) {
                 reject(method.name(), container,
                         "an equality observation; an affine element cannot be read for equality");
-                continue;
-            }
-            if (several && (admitsTransformationMember(declaration, element, method.name(),
-                    method.typeDescriptor())
-                    || admitsCombinationMember(declaration, element, method.name(),
-                            method.typeDescriptor()))) {
                 continue;
             }
             if (several && method.name().lexeme().equals("filter")
@@ -342,10 +364,10 @@ final class AdmittedContainerRules {
             checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
         }
         for (final var function : declaration.staticFunctions()) {
-            if (several && (admitsTransformationMember(declaration, element, function.name(),
-                    function.typeDescriptor())
-                    || admitsCombinationMember(declaration, element, function.name(),
-                            function.typeDescriptor()))) {
+            if (admitsCursorMember(declaration, element, function.name(), function.typeDescriptor())
+                    || admitsCarrierMember(element, function.name(), function.typeDescriptor())
+                    || admitsCallbackMember(declaration, element, function.name(), function.typeDescriptor())
+                    || admitsCombinationMember(declaration, element, function.name(), function.typeDescriptor())) {
                 continue;
             }
             if (several && function.name().lexeme().equals("filter")
@@ -368,6 +390,11 @@ final class AdmittedContainerRules {
         for (final var property : declaration.properties()) {
             if (property.isMutating()) {
                 reject(property.name(), container, "a mutating member");
+                continue;
+            }
+            if (property.isPublic()
+                    && TypeSubstitution.containsAnyTypeParameter(property.type(), Set.copyOf(elements))) {
+                reject(property.name(), container, "an element-publishing property");
             }
         }
         // Every public construction entry point must fill every position. A container without an
@@ -465,22 +492,235 @@ final class AdmittedContainerRules {
                 .collect(java.util.stream.Collectors.joining("' and '")) + "' element";
     }
 
+
+    private static boolean isGeneratedSumCase(final ResolutionContext context, final String className) {
+        return context.sums.values().stream().anyMatch(sum -> sum.cases().stream()
+                .anyMatch(sumCase -> sum.generatedCaseName(sumCase).equals(className)));
+    }
+
+    private static boolean implementsContract(final Stmt.ClassDecl declaration, final String simpleName) {
+        return declaration.contractUses().stream()
+                .anyMatch(use -> simpleName(use.name().lexeme()).equals(simpleName));
+    }
+
+    private static String simpleName(final String name) {
+        if (name == null) return "";
+        final var dot = name.lastIndexOf('.');
+        return dot < 0 ? name : name.substring(dot + 1);
+    }
+
+    /// ZEP-0227: a property observation may not publish the element, return a reference to it, or
+    /// expose a setter. A scalar `borrow` property on a sealed receiver is the observation form.
+    private static void validateObservationProperty(final String container,
+                                                    final TypeParameterDescriptor element,
+                                                    final Token name,
+                                                    final TypeDescriptor type,
+                                                    final boolean mutating,
+                                                    final boolean isPublic) {
+        if (!isPublic) return;
+        if (mutating) {
+            reject(name, container, "a mutating member");
+            return;
+        }
+        final var parameters = Set.of(element);
+        if (TypeSubstitution.containsAnyTypeParameter(type, parameters)) {
+            reject(name, container, "an element-publishing property");
+        }
+    }
+
+    private static boolean isCarrier(final String simpleName, final TypeDescriptor type,
+                                     final TypeParameterDescriptor element) {
+        var base = type;
+        while (true) {
+            if (base instanceof ReferenceDescriptor reference) {
+                base = reference.baseType();
+            } else if (base instanceof com.maruseron.zeron.domain.NullableDescriptor nullable) {
+                base = nullable.baseType();
+            } else {
+                break;
+            }
+        }
+        if (!(base instanceof GenericDescriptor generic)) return false;
+        if (!simpleName(generic.baseType().name()).equals(simpleName)) return false;
+        if (generic.typeParameters().size() != 1) return false;
+        return TypeSubstitution.containsAnyTypeParameter(generic.typeParameters().getFirst(), Set.of(element));
+    }
+
+    /// ZEP-0227: carrier returns are the closed set `Option<T>` and `Step<T>` at the element.
+    private static boolean admitsCarrierMember(final TypeParameterDescriptor element,
+                                               final Token name,
+                                               final FunctionDescriptor descriptor) {
+        if (rejectElementInputsSilently(descriptor, element)) return false;
+        return isCarrier("Option", descriptor.returnType(), element)
+                || isCarrier("Step", descriptor.returnType(), element);
+    }
+
+    /// ZEP-0227: a cursor-returning member returns a receiver-tied reference to `Iterator<T>` or
+    /// `Generator<T>`. An unqualified cursor or arbitrary collection stays rejected.
+    private static boolean admitsCursorReference(final TypeParameterDescriptor element,
+                                                 final Token name,
+                                                 final FunctionDescriptor descriptor) {
+        if (rejectElementInputsSilently(descriptor, element)) return false;
+        return isCursorReturnType(element, descriptor.returnType());
+    }
+
+    private static boolean isCursorReturnType(final TypeParameterDescriptor element,
+                                              final TypeDescriptor type) {
+        if (!(type instanceof ReferenceDescriptor reference)) return false;
+        final var base = reference.baseType();
+        if (!(base instanceof GenericDescriptor generic)) return false;
+        final var carrier = simpleName(generic.baseType().name());
+        if (!carrier.equals("Iterator") && !carrier.equals("Generator")) return false;
+        return generic.typeParameters().size() == 1
+                && TypeSubstitution.containsAnyTypeParameter(generic.typeParameters().getFirst(), Set.of(element));
+    }
+
+    private static boolean admitsCursorMember(final Stmt.ClassDecl declaration,
+                                              final TypeParameterDescriptor element,
+                                              final Token name,
+                                              final FunctionDescriptor descriptor) {
+        if (!isCursorReturnType(element, descriptor.returnType())) return false;
+        return descriptor.scopedReceiver() || descriptor.scopedResult();
+    }
+
+    /// ZEP-0227: callbacks use a ZEP-0224 transformation mode or a ZEP-0236 borrow mode and may not
+    /// retain the element. The callbacks cannot return the element or a function holding it.
+    private static boolean admitsCallbackMember(final Stmt.ClassDecl declaration,
+                                                final TypeParameterDescriptor element,
+                                                final Token name,
+                                                final FunctionDescriptor descriptor) {
+        if (!name.lexeme().equals("contains")
+                && descriptor.parameters().stream().noneMatch(FunctionDescriptor.class::isInstance)) return false;
+        return admitsTransformationMember(declaration, element, name, descriptor);
+    }
+
+    /// ZEP-0227: `next`, `close`, and `cancel` may mutate cursor state only. `next` returns a
+    /// carrier, `close` is effect-free, and `cancel` raises at most `DisposeFailure`.
+    private static boolean admitsCursorMutation(final Token name,
+                                                final FunctionDescriptor descriptor,
+                                                final TypeParameterDescriptor element) {
+        if (descriptor.arity() != 0) return false;
+        final var method = name.lexeme();
+        if (method.equals("next")) {
+            return isCarrier("Step", descriptor.returnType(), element)
+                    || isCarrier("Option", descriptor.returnType(), element);
+        }
+        if (!descriptor.returnType().equals(TypeDescriptor.ofUnit())) return false;
+        if (method.equals("close")) return descriptor.raisedEffects().isEmpty();
+        if (method.equals("cancel")) {
+            return descriptor.raisedEffects().stream()
+                    .allMatch(effect -> simpleName(effect.name()).equals("DisposeFailure"));
+        }
+        return false;
+    }
+
+    /// The element parameter of a carrier result is recovered from its single type argument for
+    /// cursor-state checks, where the method descriptor alone carries it.
+    private static TypeParameterDescriptor elementOf(final FunctionDescriptor descriptor) {
+        var type = descriptor.returnType();
+        while (type instanceof ReferenceDescriptor reference || type instanceof com.maruseron.zeron.domain.NullableDescriptor) {
+            type = type instanceof ReferenceDescriptor reference ? reference.baseType()
+                    : ((com.maruseron.zeron.domain.NullableDescriptor) type).baseType();
+        }
+        if (type instanceof GenericDescriptor generic && generic.typeParameters().size() == 1
+                && generic.typeParameters().getFirst() instanceof TypeParameterDescriptor parameter) {
+            return parameter;
+        }
+        return null;
+    }
+
+    private static boolean rejectElementInputsSilently(final FunctionDescriptor descriptor,
+                                                       final TypeParameterDescriptor element) {
+        if (element == null) return true;
+        for (final var parameter : descriptor.parameters()) {
+            if (parameter instanceof FunctionDescriptor) return true;
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, Set.of(element))) return true;
+        }
+        return false;
+    }
+
+    /// ZEP-0227: concrete cursor implementations hold cursor state and expose the cursor-state
+    /// mutators, observations, carrier/cursor returns, and construction from their source.
+    private static void validateCursorClass(final String container,
+                                            final TypeParameterDescriptor element,
+                                            final Stmt.ClassDecl declaration) {
+        for (final var property : declaration.properties()) {
+            validateObservationProperty(container, element, property.name(), property.type(),
+                    property.isMutating(), property.isPublic());
+        }
+        for (final var method : declaration.methods()) {
+            final var descriptor = method.typeDescriptor();
+            if (method.isMutating()) {
+                if (admitsCursorMutation(method.name(), descriptor, element)) {
+                    continue;
+                }
+                reject(method.name(), container, "a mutating member other than a cursor-state mutator");
+                continue;
+            }
+            if (admitsCursorMember(declaration, element, method.name(), descriptor)
+                    || admitsCarrierMember(element, method.name(), descriptor)
+                    || admitsCallbackMember(declaration, element, method.name(), descriptor)) {
+                continue;
+            }
+            checkMultiElementMethod(container, element, method.name(), descriptor);
+        }
+        for (final var function : declaration.staticFunctions()) {
+            if (admitsCursorMember(declaration, element, function.name(), function.typeDescriptor())
+                    || admitsCarrierMember(element, function.name(), function.typeDescriptor())
+                    || admitsCallbackMember(declaration, element, function.name(), function.typeDescriptor())) {
+                continue;
+            }
+            checkMultiElementMethod(container, element, function.name(), function.typeDescriptor());
+        }
+    }
+
+    private static boolean isCursorName(final Token name) {
+        final var text = name.lexeme();
+        return text.equals("next") || text.equals("close") || text.equals("cancel");
+    }
+
+    private static boolean admitsCarrierOrEmpty(final Token name, final FunctionDescriptor descriptor,
+                                                final TypeParameterDescriptor element) {
+        if (admitsCursorMutation(name, descriptor, element)) return true;
+        if (descriptor.arity() != 0) return false;
+        final var text = name.lexeme();
+        if (text.equals("next")) {
+            return isCarrier("Step", descriptor.returnType(), element)
+                    || isCarrier("Option", descriptor.returnType(), element);
+        }
+        if (!descriptor.returnType().equals(TypeDescriptor.ofUnit())) return false;
+        if (text.equals("close")) return descriptor.raisedEffects().isEmpty();
+        if (text.equals("cancel")) {
+            return descriptor.raisedEffects().stream()
+                    .allMatch(effect -> simpleName(effect.name()).equals("DisposeFailure"));
+        }
+        return false;
+    }
+
     static void validateContract(final ResolutionContext context, final Stmt.ContractDecl contract) {
         final var element = admittedParameter(contract.typeParameters());
         if (element == null) return;
         final var container = contract.name().lexeme();
-        if (!contract.properties().isEmpty()) {
-            reject(contract.properties().getFirst().name(), container, "a property member");
+        for (final var property : contract.properties()) {
+            validateObservationProperty(container, element, property.name(), property.type(),
+                    property.isMutating(), true);
         }
         final var affine = element.admitsOnceArguments();
         for (final var method : contract.methods()) {
             if (method.isMutating()) {
+                if (admitsCursorMutation(method.name(), method.typeDescriptor(), element)) continue;
                 reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            final var descriptor = method.typeDescriptor();
+            if (admitsCarrierMember(element, method.name(), descriptor)
+                    || admitsCursorReference(element, method.name(), descriptor)) {
+                continue;
             }
             if (affine) {
-                checkSingleSlotMethod(container, element, method.name(), method.typeDescriptor());
+                checkSingleSlotMethod(container, element, method.name(), descriptor);
             } else {
-                checkMultiElementMethod(container, element, method.name(), method.typeDescriptor());
+                checkMultiElementMethod(container, element, method.name(), descriptor);
             }
         }
     }
@@ -577,6 +817,7 @@ final class AdmittedContainerRules {
         // callback that owns it, so a plain reusable callback is not sound.
         if (element.admitsOnceArguments() && !descriptor.onceReceiver()) return false;
         if (name.lexeme().equals("contains")) {
+            if (element.admitsOnceArguments()) return false;
             return descriptor.arity() == 1
                     && descriptor.parameters().getFirst().equals(element)
                     && descriptor.returnType().equals(TypeDescriptor.ofBoolean());

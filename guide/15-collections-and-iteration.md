@@ -44,7 +44,7 @@ small set of operations that describes how to get items one by one.
 The standard protocol is defined by two contracts in the `zeron.collections` package:
 
 ```zeron
-public type Step<T admits nullable> =
+public type Step<T admits nullable + mutable + scoped> =
       Yield(value: T)
     | Done;
 
@@ -52,9 +52,9 @@ public contract Iterable<T admits mutable> {
     iterator(): &Iterator<T>;
 }
 
-public contract Iterator<T admits nullable + mutable> {
-    mut next(): Step<T>;
-    default mut close(): Unit = ();
+public contract Iterator<T admits nullable + mutable + scoped> {
+    scoped mut next(): Step<T>;
+    default scoped mut close(): Unit = ();
 }
 ```
 
@@ -63,10 +63,11 @@ An `Iterable<T>` can make an iterator. The iterator's `next()` method returns a 
 This iterator-specific result keeps exhaustion separate from `Option<T>`, which represents the
 presence or absence of a value and is explained in [Option and Result](19-option-and-result.md).
 
-These bundled containers do not admit `scoped` or `once` elements yet: multi-element access and
-standard-library adoption are later slices. A read-only single-slot container can opt in with
-`admits scoped` / `admits once`; see [generics](13-generics.md) for the supported shape and the
-`Box<scoped T>` source form.
+`Option`, `Step`, `Iterator`, and `Generator` admit `scoped` elements. Their scoped members are
+callable through a sealed cursor or carrier, and pattern matching binds the payload at that origin.
+A read-only container can opt in with `admits scoped` / `admits once`; see
+[generics](13-generics.md) for the supported shape and the `Box<scoped T>` source form. `Iterable`,
+the `for` protocol, and the concrete collections adopt read-only views in a later slice.
 The loop takes care of asking for items until there are no more.
 
 An iterator is mutable because it remembers its position and moves forward each time `next()` is

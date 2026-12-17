@@ -1,0 +1,119 @@
+# Zeron capability registry, schema 1.
+#
+# This file is the canonical, machine-readable map from an agent's intent to the Zeron facility
+# that serves it and the guide chapter that teaches it. It ships with the toolchain and is
+# rendered into generated project guidance, `zeron help --json`, and the MCP adapter.
+#
+# Format: entries are separated by blank lines. Inside an entry, each non-comment line is
+# `key: value`. The first colon separates the key from the value. Required keys are id, intent,
+# insteadOf, capability, summary, and guide. `guide` is a file name under the shipped `guide/`
+# resource directory. Keep each value on one line; do not use tabs.
+#
+# `intent` is written as something the agent is trying to do. `insteadOf` names the workaround an
+# agent from another language is likely to reach for. An entry earns its place when an observed
+# agent failure or a missing capability in a language prior makes it necessary.
+
+id: rank-2-generic-values
+intent: Pass a generic function as a value, or instantiate one separately at each call site
+insteadOf: Monomorphizing by hand, writing one wrapper per type, or using an interface or visitor to recover the type argument
+capability: Rank-2 let-bound generic function values
+summary: A function type or lambda may quantify its own binders (`<T> (...) -> ...`) and be stored or passed polymorphically; each call applies it at a fresh type, and `reified` binders receive runtime descriptors.
+guide: 14-lambdas-and-function-values.md
+
+id: higher-kinded-abstractions
+intent: Write one algorithm over many container or wrapper types instead of duplicating it per type
+insteadOf: Duplicating map- or fold-style code for each container, or encoding type constructors with visitor interfaces
+capability: Higher-kinded abstraction through `admits` parameters and witnesses
+summary: A type parameter may range over type constructors with an `admits` bound, so a function or contract can abstract over containers and derive element-level behavior.
+guide: 30-higher-kinded-abstractions.md
+
+id: contracts-and-witnesses
+intent: Constrain a type parameter by behavior and supply or derive the implementation
+insteadOf: Ad-hoc interfaces, runtime `instanceof` checks, or passing separate lambda parameters for every operation
+capability: Contracts, bounds, and named witnesses
+summary: Contracts describe required members; a bound names the contract evidence, and a named witness supplies it so generic code can call contract members without losing type relationships.
+guide: 20-generic-bounds-and-witnesses.md
+
+id: derived-contracts
+intent: Obtain equality, ordering, hashing, or encoding behavior without writing boilerplate
+insteadOf: Hand-written `equals`, `hashCode`, or comparator functions for each type
+capability: Derived contract implementations
+summary: Contracts such as structural equality, hashing, and encoding can be derived from the type's declared shape and its components' witnesses.
+guide: 38-contract-derivation.md
+
+id: raised-effects
+intent: Model fallible, asynchronous, or otherwise effectful operations in the type system
+insteadOf: Encoding failure as nullable returns or sentinel values, or describing effects only in documentation
+capability: Typed raised effects and effect rows
+summary: Functions and signatures declare the effects they may raise; callers see the effect set and handle it explicitly with `raise`, handlers, or `await`.
+guide: 22-raised-effects.md
+
+id: scoped-affine-borrows
+intent: Pass a value for temporary use, or consume a resource at most once
+insteadOf: Manual close and cleanup protocols, defensive copying, or lint-only conventions about not retaining an argument
+capability: `scoped`, `once`, and `borrow` parameters and members
+summary: `scoped` promises a callee will not let the argument escape, `once` makes consumption at most once, and `borrow` lends without consuming; the compiler rejects stores, captures, and second uses.
+guide: 26-resource-management.md
+
+id: for-expressions
+intent: Build or transform a collection from nested iteration with filters
+insteadOf: Accumulator loops with mutable locals, manual append calls, or nested iterator plumbing
+capability: For-expressions and collection comprehensions
+summary: A `for` expression can produce a value per iteration and yield a collection, and `do` over `Stream` is a collection comprehension rather than a monadic sequence.
+guide: 16-for-expressions.md
+
+id: sum-product-newtypes
+intent: Model a fixed set of alternatives, a tuple of related values, or a distinct scalar representation
+insteadOf: Class hierarchies with downcasts, tag constants, boolean flags, or type aliases that erase the distinction
+capability: Sum types, products, and newtypes
+summary: Sums carry one of several cases, products group fields, and newtypes give an existing representation a distinct nominal identity; `match` destructures the first two and the compiler checks exhaustiveness.
+guide: 17-sum-types-and-products.md
+
+id: exhaustive-pattern-matching
+intent: Decompose values and handle every case without defensive default branches
+insteadOf: Chained `instanceof` or `if` tests with a catch-all throw
+capability: Patterns and exhaustiveness checking
+summary: `match` and destructuring patterns cover sums, products, arrays, and literals; missing cases are compile-time errors, and guards and binding forms keep the cases readable.
+guide: 18-pattern-matching.md
+
+id: option-result
+intent: Represent an optional value or a recoverable failure in a return type
+insteadOf: Nullable returns with scattered null checks, or exceptions for ordinary control flow
+capability: `Option<T>` and `Result<T, E>`
+summary: `Option` and `Result` make absence and failure explicit values that compose with pattern matching and the standard library.
+guide: 19-option-and-result.md
+
+id: structural-equality
+intent: Compare two values or use them as map keys
+insteadOf: Hand-written recursive equality and hashing that can drift when fields change
+capability: Structural equality, hashing, and `Eq<T>`
+summary: Structural equality derives from a type's fields and its components' `Eq` witnesses; Zeron also provides hashing and ordering contracts.
+guide: 21-equality-and-ordering.md
+
+id: operator-overloading
+intent: Give a user type arithmetic, comparison, or indexing behavior
+insteadOf: Helper functions named `add` or `compare` that every caller must remember to use
+capability: Operator overloading through contracts
+summary: Operator syntax resolves to contract members, so a type can participate in arithmetic, comparison, or indexing while keeping a named contract implementation.
+guide: 31-operator-overloading.md
+
+id: custom-numeric-literals
+intent: Write readable numeric constants with units or domain suffixes
+insteadOf: Raw integers wrapped in constructor calls at every use site
+capability: Custom numeric literal suffixes
+summary: A declaration can opt in to numeric literal suffixes so a literal such as `10ms` or `3kg` resolves through the type's parser.
+guide: 32-custom-numeric-literal-suffixes.md
+
+id: generators-iteration
+intent: Produce a sequence lazily, or let a user type be iterated directly
+insteadOf: Eagerly building an array of intermediate values, or hand-writing an iterator class
+capability: Generators and the iteration protocol
+summary: Generators yield values lazily, and types implement the iteration protocol so `for` expressions work directly on them.
+guide: 46-generators-and-iteration.md
+
+id: structured-concurrency
+intent: Run concurrent tasks and join or cancel them in a structured scope
+insteadOf: Unstructured thread spawning with manual join and error propagation
+capability: Structured concurrency and task values
+summary: Concurrency is expressed with structured scopes and task values; awaiting a task joins it and propagates its effects and failures.
+guide: 43-structured-concurrency.md

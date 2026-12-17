@@ -1136,6 +1136,7 @@ final class BytecodeEmitter {
                     context.lastEmittedType = variable.getType();
                 } else {
                     if (variable.storedFunctionType() != null
+                            && isInferredConstrainedLambdaBinding(variable.resolvedValueDeclaration())
                             && LambdaCompilationPlan.hasInferredContractBounds(variable.storedFunctionType())) {
                         emitLambdaTemplateSpecialization(context, composer,
                                 variable.resolvedSymbolToken(), variable.storedFunctionType(),
@@ -1945,6 +1946,11 @@ final class BytecodeEmitter {
 
     private static boolean isInferredConstrainedLambdaBinding(final com.maruseron.zeron.analize.Bind binding) {
         return binding.declaration() instanceof Stmt.Var variable
+                && isInferredConstrainedLambdaBinding(variable);
+    }
+
+    private static boolean isInferredConstrainedLambdaBinding(final Stmt.Var variable) {
+        return variable != null
                 && variable.initializer() instanceof Expr.Lambda lambda
                 && lambda.typeParameters().isEmpty();
     }

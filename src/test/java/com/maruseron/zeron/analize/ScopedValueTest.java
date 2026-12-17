@@ -130,7 +130,7 @@ public final class ScopedValueTest {
         assertParseError("""
                 class File {
                     public constructor new;
-                    public scoped fn view(): scoped Option<Int> = null;
+                    public view(): scoped Option<Int> = null;
                 }
                 """);
     }
@@ -315,12 +315,12 @@ public final class ScopedValueTest {
                     scoped static fn create(): Long;
                 }
                 """);
-        assertParseError("""
+        assertNoResolutionErrors("""
                 contract Box<T> {
                     scoped fn view(): Long;
                 }
                 """);
-        assertParseError("""
+        assertNoResolutionErrors("""
                 extension <T> Array<T> {
                     public scoped fn probe(): Long = 0L;
                 }

@@ -1123,10 +1123,6 @@ public final class Parser {
                         ? "Expect 'fn' after the method modifiers."
                         : "Extension methods must be declared with 'fn'.");
                 final var methodName = consumeMemberName("Expect extension method name.");
-                if (isScoped && !extensionTypeParameters.isEmpty()) {
-                    error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                            "Scoped extension methods are not supported on generic extensions.");
-                }
                 final var methodTypeParameters = typeParameterDeclaration(methodName, true, true);
                 final var enclosingMethodParameters = activeTypeParameters;
                 activeTypeParameters = new LinkedHashMap<>(enclosingMethodParameters);
@@ -2211,12 +2207,12 @@ public final class Parser {
                         } else if (match(PROPERTY)) {
                             if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Properties cannot be scoped.");
-                            if (isOnce || isBorrow) error(previous(),
+                            if (isOnce || isBorrow && isMutating) error(previous(),
                                     DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                    "Properties cannot consume or borrow a receiver.");
+                                    "Properties cannot consume a receiver or be borrow and mut.");
                             final var propertyName = consume(IDENTIFIER, "Expect property name.");
                             consume(COLON, "Expect ':' after property name.");
-                            properties.add(classProperty(propertyName, isPublic, isMutating));
+                            properties.add(classProperty(propertyName, isPublic, isMutating, isBorrow));
                             memberTarget = Stmt.AnnotationTarget.PROPERTY;
                             memberSignature = propertyName.lexeme();
                             memberIsPublic = isTopLevelPublic && isPublic;
@@ -2224,7 +2220,7 @@ public final class Parser {
                             documentedMemberName = propertyName;
                         } else {
                             final var memberName = consumeMemberName("Expect method name or 'property'.");
-                            if (isScoped && (!typeParameters.isEmpty() || isEffect || isDataClass)) {
+                            if (isScoped && (isEffect || isDataClass)) {
                                 error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                         "Scoped methods are not supported on generic, effect, or data classes.");
                             }
@@ -2280,21 +2276,21 @@ public final class Parser {
                     } else if (match(PROPERTY)) {
                         if (isScoped) error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Properties cannot be scoped.");
-                        if (isOnce || isBorrow) error(previous(),
+                        if (isOnce || isBorrow && isMutating) error(previous(),
                                 DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                "Properties cannot consume or borrow a receiver.");
+                                "Properties cannot consume a receiver or be borrow and mut.");
                         final var propertyName = consume(IDENTIFIER, "Expect property name.");
                         consume(COLON, "Expect ':' after property name.");
-                        properties.add(classProperty(propertyName, false, isMutating));
+                        properties.add(classProperty(propertyName, false, isMutating, isBorrow));
                         memberTarget = Stmt.AnnotationTarget.PROPERTY;
                         memberSignature = propertyName.lexeme();
                         storedStateOrder.add(propertyName);
                         documentedMemberName = propertyName;
                     } else if (isClassMethodStart()) {
                         final var memberName = consumeMemberName("Expect method name.");
-                        if (isScoped && (!typeParameters.isEmpty() || isEffect || isDataClass)) {
+                        if (isScoped && (isEffect || isDataClass)) {
                             error(memberName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                    "Scoped methods are not supported on generic, effect, or data classes.");
+                                    "Scoped methods are not supported on effect or data classes.");
                         }
                         final var method = classMethod(false, isMutating, isScoped, isOnce, isBorrow,
                                 memberName, name, isTopLevelPublic);
@@ -2481,10 +2477,7 @@ public final class Parser {
         }
         if (allowSelf && base instanceof SelfDescriptor) return;
         if (base instanceof GenericDescriptor) {
-            error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
-                    "A scoped generic instantiation is not supported in this version; a container "
-                            + "would expose the scoped value through its members. Use a scoped "
-                            + "concrete class or contract type.");
+            // ZEP-0227: admitted generic carriers and cursors carry a receiver-tied scoped view.
         } else if (base instanceof ArrayDescriptor) {
             error(where, DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     "A scoped array is not supported in this version; indexing would expose the "
@@ -2776,6 +2769,13 @@ public final class Parser {
     private Stmt.Property classProperty(final Token name,
                                         final boolean isPublic,
                                         final boolean isMutating) {
+        return classProperty(name, isPublic, isMutating, false);
+    }
+
+    private Stmt.Property classProperty(final Token name,
+                                        final boolean isPublic,
+                                        final boolean isMutating,
+                                        final boolean isBorrow) {
         final var type = collectStoredType();
         final var initializer = match(EQUAL) ? expression() : null;
         List<Stmt> getterBody = null;
@@ -2824,7 +2824,8 @@ public final class Parser {
             error(name, DiagnosticCatalog.INVALID_PROPERTY_DECLARATION, "A custom property cannot have an initializer.");
         }
         return new Stmt.Property(name, type, initializer, isPublic, isMutating,
-                getterBody, setterParameter, setterBody);
+                getterBody, setterParameter, setterBody,
+                initializer == null && getterBody == null && setterBody == null, isBorrow);
     }
 
     private List<Stmt> accessorBody(final String accessorName) {
@@ -3017,13 +3018,13 @@ public final class Parser {
                         error(propertyName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                                 "Contract properties cannot be scoped; declare a scoped method instead.");
                     }
-                    if (isOnce || isBorrow) {
+                    if (isOnce) {
                         error(propertyName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
-                                "Contract properties cannot consume or borrow a receiver.");
+                                "Contract properties cannot consume a receiver.");
                     }
                     consume(COLON, "Expect ':' after property name.");
                     final var propertyType = collectStoredType();
-                    properties.add(new Stmt.ContractProperty(propertyName, propertyType, isMutating));
+                    properties.add(new Stmt.ContractProperty(propertyName, propertyType, isMutating, isBorrow));
                     recordAnnotationSite(Stmt.AnnotationTarget.PROPERTY,
                             name.lexeme() + "." + propertyName.lexeme(), propertyType.descriptor(), -1,
                             isTopLevelPublic, memberAnnotations);
@@ -3035,10 +3036,6 @@ public final class Parser {
                 if (isScoped && isStatic) {
                     error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                             "Static contract methods cannot be scoped.");
-                }
-                if (isScoped && !typeParameters.isEmpty()) {
-                    error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                            "Scoped contract methods are not supported on generic contracts.");
                 }
                 if (isHigherKinded && isDefault && isStatic) {
                     error(methodName, DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
@@ -5076,8 +5073,16 @@ public final class Parser {
                 throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                         "Anonymous objects cannot declare constructors.");
             }
+            final var markers = matchMethodMarkers();
+            final var isScoped = markers.scoped();
+            final var isOnce = markers.once();
+            final var isBorrow = markers.borrow();
             final var isMutating = match(MUT);
             if (match(PROPERTY)) {
+                if (markers.any()) {
+                    error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "Anonymous properties cannot use method markers.");
+                }
                 final var propertyName = consume(IDENTIFIER, "Expect property name.");
                 consume(COLON, "Expect ':' after property name.");
                 final var property = classProperty(propertyName, isPublic, isMutating);
@@ -5089,7 +5094,7 @@ public final class Parser {
                     initializers.put(propertyName.lexeme(), property.initializer());
                     properties.add(new Stmt.Property(property.name(), property.type(), null,
                             property.isPublic(), property.isMutating(), null, null, null,
-                            true));
+                            true, property.borrowReceiver()));
                 } else {
                     if (property.initializer() != null) {
                         throw error(propertyName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
@@ -5099,8 +5104,8 @@ public final class Parser {
                 }
                 storedStateOrder.add(propertyName);
             } else if (isClassMethodStart()) {
-                methods.add(classMethod(isPublic, isMutating,
-                        consumeMemberName("Expect method name.")));
+                methods.add(classMethod(isPublic, isMutating, isScoped, isOnce, isBorrow,
+                        consumeMemberName("Expect method name."), null, false));
             } else if (isMutating) {
                 throw error(previous(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                         "'mut' must precede a method or property.");

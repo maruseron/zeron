@@ -16,7 +16,8 @@ import static com.maruseron.zeron.analize.Resolver.*;
 
 final class MemberInteropResolver {
     record PropertyInfo(String name, Token nameToken, TypeDescriptor type,
-                        boolean isPublic, boolean isMutating, String ownerName) {}
+                        boolean isPublic, boolean isMutating, String ownerName,
+                        boolean borrowReceiver) {}
     private record SafeNavigationFlows(FlowState nonNull, FlowState nullPath) {}
     private record JavaCandidate(JavaClassPath.JavaMethod method, List<TypeDescriptor> parameterTypes,
                                  TypeDescriptor returnType, int cost, boolean varArgs) {}
@@ -316,6 +317,7 @@ final class MemberInteropResolver {
                 }
                 property.setResolvedOwnerName(selected.getKey().declaration().name().lexeme());
                 property.setResolvedAsProperty(true);
+                property.setBorrowReceiverProperty(selected.getValue().borrowReceiver());
                 context.recordReference(property.name, selected.getValue().name(), propertyType);
                 final var resultType = property.safeNavigation()
                         ? propertyType.toNullable()
@@ -366,6 +368,7 @@ final class MemberInteropResolver {
                     resolvedPropertyType(context, ownerName, propertyDeclaration, memberReceiverType), property.name);
             property.setResolvedOwnerName(propertyDeclaration.ownerName());
             property.setResolvedAsProperty(true);
+            property.setBorrowReceiverProperty(propertyDeclaration.borrowReceiver());
             property.setStableMember(isStableZeronProperty(context, propertyDeclaration));
             context.recordReference(property.name, propertyDeclaration.nameToken(), propertyType);
             final var resultType = property.safeNavigation()
@@ -970,9 +973,31 @@ final class MemberInteropResolver {
             final var sumArity = sumDeclaration.typeParameters().size();
             final var arguments = caseArguments.size() >= sumArity
                     ? caseArguments.subList(0, sumArity) : caseArguments;
-            final TypeDescriptor sumType = arguments.isEmpty()
-                    ? TypeDescriptor.ofName(sumDeclaration.name().lexeme())
-                    : TypeDescriptor.genericOf(TypeDescriptor.ofName(sumDeclaration.name().lexeme()), arguments);
+            final var caseApplied = caseType instanceof GenericDescriptor generic ? generic : null;
+            final var emptyCase = sumCase.payloads().isEmpty()
+                    || call.arguments.isEmpty() && sumCase.payloads().isEmpty();
+            final var expectedApplied = expectedType instanceof ReferenceDescriptor reference
+                    ? reference.baseType() instanceof GenericDescriptor generic ? generic : null
+                    : expectedType instanceof GenericDescriptor generic ? generic : null;
+            final var expectedCarrier = expectedApplied != null
+                    && expectedApplied.baseType().name().equals(sumDeclaration.name().lexeme())
+                    && expectedApplied.typeParameters().size() == arguments.size()
+                    ? expectedApplied : null;
+            final TypeDescriptor sumType;
+            if (arguments.isEmpty()) {
+                sumType = TypeDescriptor.ofName(sumDeclaration.name().lexeme());
+            } else if (expectedCarrier != null && expectedCarrier.isQualified()) {
+                sumType = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName(sumDeclaration.name().lexeme()),
+                        arguments, expectedCarrier.isScoped(), expectedCarrier.isOnce(),
+                        expectedCarrier.scopedPositions(), expectedCarrier.oncePositions());
+            } else if (caseApplied != null && caseApplied.isQualified()) {
+                sumType = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName(sumDeclaration.name().lexeme()),
+                        arguments, caseApplied.isScoped(), caseApplied.isOnce(),
+                        caseApplied.scopedPositions(), caseApplied.oncePositions());
+            } else {
+                sumType = TypeDescriptor.genericOf(TypeDescriptor.ofName(sumDeclaration.name().lexeme()),
+                        arguments);
+            }
             final var sumResult = new ReferenceDescriptor(sumType);
             final var constructorType = context.callSiteFunctionTypes.get(call.name);
             if (constructorType != null) {
@@ -1564,6 +1589,15 @@ final class MemberInteropResolver {
         return signature.returnType();
     }
 
+    /// ZEP-0227: an extension declared with a scoped receiver type parameter uses the derived
+    /// callback shape only when the call receiver is actually scoped. On an unscoped receiver the
+    /// callback element and result are ordinary.
+    private static TypeDescriptor unscopedCallback(final TypeDescriptor type) {
+        if (!(type instanceof FunctionDescriptor function)) return type;
+        final var flags = function.scopedParameterFlags().stream().map(flag -> false).toList();
+        return function.withScopedSignature(flags, false, false);
+    }
+
     private record ExtensionReceiverMatch(Stmt.ExtensionMethod method, TypeDescriptor projection) {}
 
     private static TypeDescriptor resolveImportedExtension(final ResolutionContext context,
@@ -1666,6 +1700,10 @@ final class MemberInteropResolver {
             TypeResolver.validateType(context, explicitType, call.name);
             substitutions.put(explicitMethodTypeParameters.get(i), explicitType);
         }
+        final var receiverValueScoped = context.scopedFlow.originOf(call.receiver) != null
+                || ContainerQualifiers.isScoped(receiverType);
+        final var receiverHasScopedParameter = method.receiverTypeParameters().stream()
+                .anyMatch(parameter -> parameter.admitsScopedArguments());
         final var resolvedArguments = new TypeDescriptor[call.arguments.size()];
         for (int i = 0; i < call.arguments.size(); i++) {
             if (actualArguments.get(i) == null) continue;
@@ -1687,11 +1725,13 @@ final class MemberInteropResolver {
         for (int i = 0; i < call.arguments.size(); i++) {
             if (i == call.spreadArgumentIndex() || actualArguments.get(i) != null) continue;
             final var formal = extensionArgumentType(signature.parameters(), i, fixedArity, method.variadic());
-            final var expected = TypeSubstitution.substitute(formal, substitutions);
-            if (!(expected instanceof FunctionDescriptor)) {
+            final var rawExpected = TypeSubstitution.substitute(formal, substitutions);
+            if (!(rawExpected instanceof FunctionDescriptor)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
                         call.name, "Cannot infer the type of this function argument."));
             }
+            final var expected = !receiverValueScoped && receiverHasScopedParameter
+                    ? unscopedCallback(rawExpected) : rawExpected;
             resolvedArguments[i] = resolveArgument(context, call.arguments.get(i), expected);
             if (TypeSubstitution.containsTypeParameter(formal)) {
                 if (call.arguments.get(i) instanceof Expr.PropertyReference) {
@@ -3870,7 +3910,8 @@ final class MemberInteropResolver {
                     .filter(property -> property.name().lexeme().equals(name.lexeme()))
                     .findFirst()
                     .map(property -> new PropertyInfo(property.name().lexeme(), property.name(),
-                            property.type(), property.isPublic(), property.isMutating(), ownerName))
+                            property.type(), property.isPublic(), property.isMutating(), ownerName,
+                            property.borrowReceiver()))
                     .orElse(null);
         }
         final var contract = context.contracts.get(ownerName);
@@ -3882,7 +3923,8 @@ final class MemberInteropResolver {
                 if (property.name().lexeme().equals(name.lexeme())) {
                     return new PropertyInfo(property.name().lexeme(), property.name(),
                             TypeSubstitution.substitute(property.type(), applied.substitutions()),
-                            true, property.isMutating(), applied.declaration().name().lexeme());
+                            true, property.isMutating(), applied.declaration().name().lexeme(),
+                            property.borrowReceiver());
                 }
             }
         }

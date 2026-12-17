@@ -31,19 +31,19 @@ public final class ScopedGenericBoundaryTest {
     }
 
     @Test
-    public void rejectsScopedGenericInstantiations() {
-        assertParseDiagnosticContaining("""
+    public void acceptsScopedParametersOfGenericTypes() {
+        assertNoResolutionErrors("""
                 class Box<T> {
                     public constructor new;
                 }
-                fn take(box: scoped Box<&File>): Unit = ();
-                """, "scoped generic instantiation");
-        assertParseDiagnosticContaining("""
+                fn take(box: scoped Box<Int>): Unit = ();
+                """);
+        assertNoResolutionErrors("""
                 class Box<T> {
                     public constructor new;
                 }
-                fn take(box: scoped &Box<&File>): Unit = ();
-                """, "scoped generic instantiation");
+                fn take(box: scoped &Box<Int>): Unit = ();
+                """);
     }
 
     @Test
@@ -118,19 +118,19 @@ public final class ScopedGenericBoundaryTest {
     }
 
     @Test
-    public void keepsExistingGenericReceiverMethodRejections() {
-        assertParseError("""
+    public void acceptsGenericReceiverScopedMethods() {
+        assertNoResolutionErrors("""
                 class Box<T> {
                     public constructor new;
                     public scoped fn size(): Long = 0L;
                 }
                 """);
-        assertParseError("""
+        assertNoResolutionErrors("""
                 contract Box<T> {
                     scoped fn size(): Long;
                 }
                 """);
-        assertParseError("""
+        assertNoResolutionErrors("""
                 extension <T> Array<T> {
                     public scoped fn size(): Long = 0L;
                 }

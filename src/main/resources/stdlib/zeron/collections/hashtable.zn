@@ -35,7 +35,7 @@ class HashTableIterator<K, V admits mutable> is Iterator<Pair<K, V>> {
     public constructor from(buckets: &Array<HashTableEntry<K, V>?>) =
         HashTableIterator<K, V>.new(buckets, 0, null);
 
-    public mut next(): Step<Pair<K, V>> {
+    public scoped mut next(): Step<Pair<K, V>> {
         while (this.current is null) {
             if (this.bucketIndex >= this.buckets.length) return Step<Pair<K, V>>.Done();
             let entry = this.buckets[this.bucketIndex];
@@ -53,7 +53,7 @@ class HashTableIterator<K, V admits mutable> is Iterator<Pair<K, V>> {
     }
 }
 
-class HashTableKeyIterator<K, V admits mutable> is Iterator<K> {
+class HashTableKeyIterator<K admits scoped, V admits mutable> is Iterator<K> {
     buckets: &Array<HashTableEntry<K, V>?>;
     bucketIndex: Int;
     current: HashTableEntry<K, V>?;
@@ -63,7 +63,7 @@ class HashTableKeyIterator<K, V admits mutable> is Iterator<K> {
     public constructor from(buckets: &Array<HashTableEntry<K, V>?>) =
         HashTableKeyIterator<K, V>.new(buckets, 0, null);
 
-    public mut next(): Step<K> {
+    public scoped mut next(): Step<K> {
         while (this.current is null) {
             if (this.bucketIndex >= this.buckets.length) return Step<K>.Done();
             let entry = this.buckets[this.bucketIndex];

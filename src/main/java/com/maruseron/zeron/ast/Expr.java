@@ -332,6 +332,7 @@ public sealed interface Expr {
         private String resolvedOwnerName;
         private boolean resolvedAsProperty;
         private boolean stableMember;
+        private boolean borrowReceiverProperty;
         private int sumPayloadIndex = -1;
         private JavaFieldTarget javaFieldTarget;
         private Token namespaceValueSymbol;
@@ -360,6 +361,8 @@ public sealed interface Expr {
         public void setResolvedAsProperty(final boolean value) { resolvedAsProperty = value; }
         public boolean stableMember() { return stableMember; }
         public void setStableMember(final boolean value) { stableMember = value; }
+        public boolean borrowReceiverProperty() { return borrowReceiverProperty; }
+        public void setBorrowReceiverProperty(final boolean value) { borrowReceiverProperty = value; }
         public int sumPayloadIndex() { return sumPayloadIndex; }
         public void setSumPayloadIndex(final int index) { sumPayloadIndex = index; }
         public JavaFieldTarget javaFieldTarget() { return javaFieldTarget; }

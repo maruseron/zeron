@@ -34,14 +34,14 @@ class LinkedListNode<T admits mutable> {
     }
 }
 
-class LinkedListIterator<T admits mutable> is Iterator<T> {
+class LinkedListIterator<T admits mutable + scoped> is Iterator<T> {
     current: &LinkedListNode<T>?;
 
     private constructor new;
 
     public constructor from(node: &LinkedListNode<T>?) = LinkedListIterator<T>.new(node);
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         let node = this.current;
         if (node is null) return Step<T>.Done();
         this.current = node.next();

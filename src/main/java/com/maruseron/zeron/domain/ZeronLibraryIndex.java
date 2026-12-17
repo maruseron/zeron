@@ -229,7 +229,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 true, property.mutating(), null, null, null,
                                 classExport.dataClass()
                                         && classExport.canonicalConstructorParameterNames()
-                                        .contains(property.name())))
+                                        .contains(property.name()), property.borrow()))
                         .toList();
                     final var patterns = classExport.patterns().stream()
                             .map(pattern -> new Stmt.Pattern(token(pattern.name()),
@@ -268,7 +268,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var properties = contract.properties().stream()
                         .map(property -> new Stmt.ContractProperty(
                                 token(property.name()),
-                                property.type(), property.mutating()))
+                                property.type(), property.mutating(), property.borrow()))
                         .toList();
                     final var permittedClasses = contract.permittedClasses().stream()
                         .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
@@ -1275,7 +1275,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record PropertyExport(String name, TypeDescriptor type, boolean mutating) {
+    public record PropertyExport(String name, TypeDescriptor type, boolean mutating,
+                                 boolean borrow) {
+        public PropertyExport(String name, TypeDescriptor type, boolean mutating) {
+            this(name, type, mutating, false);
+        }
+
         public PropertyExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(type);
@@ -1416,7 +1421,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 classDeclaration.properties().stream()
                                         .filter(Stmt.Property::isPublic)
                                         .map(property -> new PropertyExport(property.name().lexeme(),
-                                                property.type(), property.isMutating()))
+                                                property.type(), property.isMutating(),
+                                                property.borrowReceiver()))
                                         .toList(),
                                 classDeclaration.patterns().stream()
                                         .filter(Stmt.Pattern::isPublic)
@@ -1580,7 +1586,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                             .toList(),
                                     contract.properties().stream()
                                             .map(property -> new PropertyExport(property.name().lexeme(),
-                                                    property.type(), property.isMutating()))
+                                                    property.type(), property.isMutating(),
+                                                    property.borrowReceiver()))
                                             .toList(),
                                     contract.isSealed(),
                                     contract.higherKinded(),
@@ -1746,7 +1753,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 declaration.properties().stream()
                         .filter(Stmt.Property::isPublic)
                         .map(property -> new PropertyExport(property.name().lexeme(), property.type(),
-                                property.isMutating()))
+                                property.isMutating(), property.borrowReceiver()))
                         .toList(),
                 List.of(), List.of(), false, List.of(), null, List.of(), null);
     }
@@ -2740,6 +2747,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var property : properties) {
             output.writeUTF(property.name());
             output.writeBoolean(property.mutating());
+            output.writeBoolean(property.borrow());
             writeType(output, property.type(), context);
         }
     }
@@ -2750,7 +2758,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (int i = 0, count = readCount(input); i < count; i++) {
             final var name = input.readUTF();
             final var mutating = input.readBoolean();
-            properties.add(new PropertyExport(name, readType(input, context), mutating));
+            final var borrow = input.readBoolean();
+            properties.add(new PropertyExport(name, readType(input, context), mutating, borrow));
         }
         return List.copyOf(properties);
     }

@@ -13,7 +13,7 @@
 ## Candidates
 
 The slate below is the initial candidate set; further parts may be nominated as their designs advance.
-Six scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
+Seven scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
 because only its compiled-mode measurement and generated matrix remain.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -25,7 +25,7 @@ because only its compiled-mode measurement and generated matrix remain.
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 14 | [ZEP-0226](../zeps/ZEP-0226.md) | Candidate | Part 11 (shipped) and parts 12–13 (Ready) | Implementation landed 2026-12-13; `Ready` and eligible for selection. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 19 | [ZEP-0237](../zeps/ZEP-0237.md) | Candidate | Part 11 (shipped) and parts 12–14 (Ready) | Implementation landed 2026-12-13; `Ready` and eligible for selection. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 20 | [ZEP-0238](../zeps/ZEP-0238.md) | Candidate | Part 11 (shipped), parts 12–14 (Ready), parts 15 and 18, and part 19 (Ready) | Design accepted 2026-12-12; implement refinement contracts, per-collection views, the base-and-refinement `for` protocol, view lifetime rules, and `Set`/`Map`/`Pair` adoption, with the release-wide API version review. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 15 | [ZEP-0227](../zeps/ZEP-0227.md) | Candidate | Part 11 (shipped), parts 12–14, and part 18 (Ready) | Design accepted 2026-12-12; implement generic scoped methods, borrowed properties, the shape categories, `Option`/`Step`, and `Iterator`/`Generator` cursors, with the release-wide API version review. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 15 | [ZEP-0227](../zeps/ZEP-0227.md) | Candidate | Part 11 (shipped), parts 12–14, and part 18 (Ready) | Implementation landed 2026-12-16; `Ready` and eligible for selection. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 7 | [ZEP-0197](../zeps/ZEP-0197.md) | Candidate | Parts 8, 10, and 11 (shipped); parts 12, 17, 13, 14, and 19 (Ready); parts 15, 18, and 20 pending | Design accepted 2026-12-12; implement the runtime one-shot lifecycle now, while the static surface and selection wait for the completed container arc. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Complete the remaining compiled-mode measurement and the generated matrix, then mark the part `Ready` for selection. | — |
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 7 | [ZEP-0229](../zeps/ZEP-0229.md) | Candidate | - | Design accepted 2026-12-12; implement independently-fixed expected-type bracket literals for nominal products, data classes, and marker-opt-in sequences, with array literals and overload selection unchanged. | - |
@@ -38,9 +38,9 @@ because only its compiled-mode measurement and generated matrix remain.
 
 ## Selected scope
 
-No parts are selected yet. Scoped-resources parts 12, 13, 14, 17, 18, and 19 are `Ready` and
-eligible for selection. The remaining scoped-resources candidates still need implementation: parts
-15 and 20 adopt the standard-library types, and part 7 is the end consumer. The container, one-shot, and aggregate-syntax designs are accepted, so the remaining design
+No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, and 19 are `Ready` and
+eligible for selection. The remaining scoped-resources candidate still needs implementation: part
+20 adopts the standard-library types, and part 7 is the end consumer. The container, one-shot, and aggregate-syntax designs are accepted, so the remaining design
 gates are the witness-evidence and static-verification parts, not scope freeze. The remaining designs
 still need their implementations and focused tests before they can become `Ready`.
 

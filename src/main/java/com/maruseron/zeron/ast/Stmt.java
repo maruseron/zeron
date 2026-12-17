@@ -898,18 +898,31 @@ public sealed interface Stmt {
         }
     }
 
-    record ContractProperty(Token name, TypeDescriptor type, boolean isMutating) {}
+    record ContractProperty(Token name, TypeDescriptor type, boolean isMutating,
+                            boolean borrowReceiver) {
+        public ContractProperty(Token name, TypeDescriptor type, boolean isMutating) {
+            this(name, type, isMutating, false);
+        }
+    }
 
     record Property(Token name, TypeDescriptor type, Expr initializer,
                     boolean isPublic, boolean isMutating,
                     List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody,
-                    boolean canonicalConstructorParameter) {
+                    boolean canonicalConstructorParameter, boolean borrowReceiver) {
         public Property(Token name, TypeDescriptor type, Expr initializer,
                         boolean isPublic, boolean isMutating,
                         List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody) {
             this(name, type, initializer, isPublic, isMutating,
                     getterBody, setterParameter, setterBody,
-                    initializer == null && getterBody == null && setterBody == null);
+                    initializer == null && getterBody == null && setterBody == null, false);
+        }
+
+        public Property(Token name, TypeDescriptor type, Expr initializer,
+                        boolean isPublic, boolean isMutating,
+                        List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody,
+                        boolean canonicalConstructorParameter) {
+            this(name, type, initializer, isPublic, isMutating,
+                    getterBody, setterParameter, setterBody, canonicalConstructorParameter, false);
         }
 
         public boolean isCustom() {

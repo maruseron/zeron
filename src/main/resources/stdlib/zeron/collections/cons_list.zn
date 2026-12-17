@@ -17,14 +17,14 @@ class ConsNode<T admits mutable> {
     public tail(): ConsNode<T>? = this.storedTail;
 }
 
-class ConsListIterator<T admits mutable> is Iterator<T> {
+class ConsListIterator<T admits mutable + scoped> is Iterator<T> {
     current: ConsNode<T>?;
 
     private constructor new;
 
     public constructor from(node: ConsNode<T>?) = ConsListIterator<T>.new(node);
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         let node = this.current;
         if (node is null) return Step<T>.Done();
         this.current = node.tail();

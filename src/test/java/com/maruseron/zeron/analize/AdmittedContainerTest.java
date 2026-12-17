@@ -458,7 +458,7 @@ public final class AdmittedContainerTest {
                     public constructor new;
                 }
                 class Box<out T admits scoped> {
-                    public property value: T;
+                    property value: T;
                     private constructor new;
                     public constructor of(value: T) = Box.new(value);
                     public borrow fn get(): T = this.value;
@@ -505,7 +505,7 @@ public final class AdmittedContainerTest {
                     public constructor new;
                 }
                 class Box<out T admits scoped> {
-                    public property value: T;
+                    property value: T;
                     private constructor new;
                     public constructor of(value: T) = Box.new(value);
                     public borrow fn get(): T = this.value;
@@ -1746,7 +1746,7 @@ public final class AdmittedContainerTest {
                     value: T;
                     public constructor new;
                     get(): T = this.value;
-                    each(action: (T) -> Unit): Unit = action(this.value);
+                    each(action: (T) -> T): T = action(this.value);
                 }
                 """, "callback-taking member");
         assertResolutionErrorContaining("""
@@ -1777,7 +1777,7 @@ public final class AdmittedContainerTest {
         assertParseError("""
                 public external fn take(box: Box<scoped Int>): Unit;
                 """);
-        assertParseError("""
+        assertNoResolutionErrors("""
                 class Box<T admits scoped> {
                     value: T;
                     public constructor new;

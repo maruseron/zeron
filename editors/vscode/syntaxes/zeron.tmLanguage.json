@@ -273,10 +273,26 @@
     "contextual-keywords": {
       "patterns": [
         {
-          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|Self|[A-Z][A-Za-z0-9_]*))",
+          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {
               "name": "storage.modifier.scoped.zeron"
+            }
+          }
+        },
+        {
+          "match": "\\b(once)\\b(?=\\s+(?:fn|mut|&|Self|[A-Z][A-Za-z0-9_]*))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.once.zeron"
+            }
+          }
+        },
+        {
+          "match": "\\b(borrow)\\b(?=\\s+(?:fn|mut|scoped|once|property|&|Self|[A-Z][A-Za-z0-9_]*))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.borrow.zeron"
             }
           }
         },

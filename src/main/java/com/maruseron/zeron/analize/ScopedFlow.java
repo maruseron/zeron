@@ -97,7 +97,7 @@ final class ScopedFlow {
             // disposal body must make. Reads through any other sealed value stay sealed, so an
             // alias still cannot publish the receiver's state, and a `scoped` result is the way a
             // library author marks a receiver-tied view.
-            case Expr.Property property -> isReceiver(property.receiver)
+            case Expr.Property property -> property.borrowReceiverProperty() || isReceiver(property.receiver)
                     ? null
                     : originOf(property.receiver);
             case Expr.MemberCall call -> results.get(call);
@@ -278,6 +278,10 @@ final class ScopedFlow {
             return;
         }
         if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
+        // ZEP-0227: an extension result may return its scoped parameter (for example getOrElse);
+        // the call site joins the receiver and argument origins.
+        if (context.frame.scopedReturnAllowed && context.frame.extensionScopedResult
+                && origin.description().startsWith("parameter ")) return;
         // ZEP-0237: a free function's relative result follows the unique source parameter, so the
         // candidate parameter's origin is the one scope the result may carry.
         if (context.frame.scopedReturnAllowed && followsRelativeParameter(value)) return;
@@ -399,9 +403,56 @@ final class ScopedFlow {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
                         "A scoped receiver block must be written inline at the call site."));
             }
-            checkArgument(arguments.get(index), descriptor.isScopedParameter(parameterIndex)
-                    || ContainerQualifiers.isScoped(descriptor.parameters().get(parameterIndex)), where);
+            final var parameter = descriptor.parameters().get(parameterIndex);
+            final var scopedParameter = descriptor.isScopedParameter(parameterIndex)
+                    || ContainerQualifiers.isScoped(parameter)
+                    || admitsScopedContainerParameter(parameter);
+            if (!scopedParameter && originOf(arguments.get(index)) != null
+                    && isControlCarrier(parameter) && isControlOperation(descriptor)) {
+                final var origin = originOf(arguments.get(index));
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, where,
+                        "A scoped Option cannot be passed to an unscoped control witness; "
+                                + "the control witnesses stay unscoped for scoped options. Found a value from "
+                                + origin.description() + "."));
+                continue;
+            }
+            checkArgument(arguments.get(index), scopedParameter, where);
         }
+    }
+
+    /// ZEP-0227: an applied container whose declaration opts a type parameter into `scoped`
+    /// accepts a scoped application even when the resolved argument is a type parameter.
+    private boolean admitsScopedContainerParameter(final TypeDescriptor parameter) {
+        final var applied = ContainerQualifiers.applied(parameter);
+        if (applied == null) return false;
+        final var name = applied.baseType().name();
+        final var sum = context.sums.get(name);
+        if (sum != null) return sum.typeParameters().stream()
+                .anyMatch(parameterType -> parameterType.admitsScopedArguments());
+        final var declaration = context.classes.get(name);
+        if (declaration != null) return declaration.typeParameters().stream()
+                .anyMatch(parameterType -> parameterType.admitsScopedArguments());
+        final var contract = context.contracts.get(name);
+        if (contract != null) return contract.typeParameters().stream()
+                .anyMatch(parameterType -> parameterType.admitsScopedArguments());
+        return false;
+    }
+
+    private static boolean isControlOperation(final FunctionDescriptor descriptor) {
+        final var name = descriptor.name();
+        return name.equals("map") || name.equals("flatMap") || name.equals("mapFilter")
+                || name.equals("foldLeft") || name.equals("orElse") || name.equals("ap")
+                || name.equals("pure") || name.equals("empty");
+    }
+
+    /// Whether this type is an Option/Step carrier used by an unscoped control witness parameter.
+    private static boolean isControlCarrier(final TypeDescriptor type) {
+        final var applied = ContainerQualifiers.applied(type);
+        if (applied == null) return false;
+        final var name = applied.baseType().name();
+        final var dot = name.lastIndexOf('.');
+        final var simple = dot < 0 ? name : name.substring(dot + 1);
+        return simple.equals("Option");
     }
 
     void beginWriteBody(final Token parameter) {
@@ -441,6 +492,52 @@ final class ScopedFlow {
         }
     }
 
+    /// ZEP-0227: a member returning an admitted carrier (`Option<T>` or `Step<T>`) derives the
+    /// result qualifier from its receiver. An unscoped receiver leaves the result unqualified.
+    private void qualifyCarrierResult(final Expr.MemberCall call) {
+        var type = call.getType();
+        if (type == null) return;
+        if (type instanceof com.maruseron.zeron.domain.NullableDescriptor nullable) return;
+        if (type instanceof ReferenceDescriptor reference) {
+            if (reference.baseType() instanceof GenericDescriptor generic
+                    && isCarrierApplication(generic) && !generic.isQualified()
+                    && carrierElementFollowsReceiver(call, generic)) {
+                final var qualified = TypeDescriptor.qualifiedGenericOf(generic.baseType(),
+                        generic.typeParameters(), true, generic.isOnce(),
+                        generic.scopedPositions(), generic.oncePositions());
+                call.setType(new ReferenceDescriptor(qualified));
+            }
+            return;
+        }
+        if (type instanceof GenericDescriptor generic
+                && isCarrierApplication(generic) && !generic.isQualified()
+                && carrierElementFollowsReceiver(call, generic)) {
+            call.setType(TypeDescriptor.qualifiedGenericOf(generic.baseType(),
+                    generic.typeParameters(), true, generic.isOnce(),
+                    generic.scopedPositions(), generic.oncePositions()));
+        }
+    }
+
+    /// ZEP-0227: a carrier read through a scoped receiver is qualified only when its element is
+    /// the receiver's element. An independent transformation such as `map` to a new type keeps
+    /// its ordinary carrier type.
+    private boolean carrierElementFollowsReceiver(final Expr.MemberCall call,
+                                                  final GenericDescriptor result) {
+        if (result.typeParameters().size() != 1) return false;
+        final var receiver = ContainerQualifiers.applied(call.receiver.getType());
+        if (receiver == null || receiver.typeParameters().isEmpty()) return true;
+        final var receiverElement = receiver.typeParameters().getFirst();
+        final var resultElement = result.typeParameters().getFirst();
+        return resultElement.equals(receiverElement);
+    }
+
+    private static boolean isCarrierApplication(final GenericDescriptor generic) {
+        final var name = generic.baseType().name();
+        final var dot = name.lastIndexOf('.');
+        final var simple = dot < 0 ? name : name.substring(dot + 1);
+        return simple.equals("Option") || simple.equals("Step");
+    }
+
     void checkMemberCall(final Expr.MemberCall call) {
         final var receiverOrigin = originOf(call.receiver);
         final var descriptor = resolvedDescriptor(call);
@@ -461,6 +558,11 @@ final class ScopedFlow {
         final var receiverScoped = descriptor != null && (extension
                 ? descriptor.isScopedParameter(0)
                 : descriptor.scopedReceiver());
+        final var receiverValueScoped = receiverOrigin != null
+                || ContainerQualifiers.isScoped(call.receiver.getType())
+                || (context.frame.scopedBlockReceiver && isReceiver(call.receiver));
+        if (receiverValueScoped) qualifyCarrierResult(call);
+        final var resultContainer = ContainerQualifiers.qualified(call.getType());
         if (context.frame.scopedBlockReceiver && isReceiver(call.receiver) && !receiverScoped) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
                     "Only 'scoped' members are callable on a scoped block receiver."));
@@ -529,9 +631,24 @@ final class ScopedFlow {
             } else {
                 checkArguments(call.name, call.arguments, descriptor, extension ? 1 : 0);
             }
-            if (descriptor.scopedResult()) {
-                results.put(call, receiverOrigin != null
-                        ? receiverOrigin
+            if (descriptor.scopedResult()
+                    && (!extension || receiverOrigin != null
+                        || ContainerQualifiers.isScoped(call.receiver.getType()))) {
+                Origin scopedOrigin = receiverOrigin;
+                if (extension) {
+                    for (final var argument : call.arguments) {
+                        final var argumentOrigin = originOf(argument);
+                        if (argumentOrigin == null) continue;
+                        if (scopedOrigin == null) {
+                            scopedOrigin = argumentOrigin;
+                        } else if (scopedOrigin.token() != argumentOrigin.token()) {
+                            scopedOrigin = new Origin(call.name, "joined value of "
+                                    + scopedOrigin.description() + " and " + argumentOrigin.description());
+                        }
+                    }
+                }
+                results.put(call, scopedOrigin != null
+                        ? scopedOrigin
                         : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
             } else if (scopedElementRead(container, elementPosition)
                     || scopedRemoval(container, call, descriptor)) {
@@ -547,7 +664,6 @@ final class ScopedFlow {
                 results.put(call, combination);
             }
         }
-        final var resultContainer = ContainerQualifiers.qualified(call.getType());
         if (combination == null && resultContainer != null
                 && ContainerQualifiers.hasScopedPosition(resultContainer)) {
             // Introduction: constructing a scoped container carries each position's origin. When
@@ -784,6 +900,7 @@ final class ScopedFlow {
     }
 
     void checkProperty(final Expr.Property property) {
+        if (property.borrowReceiverProperty()) return;
         if (context.frame.scopedBlockReceiver && isReceiver(property.receiver)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     property.name, "A scoped block receiver cannot read field or property '"

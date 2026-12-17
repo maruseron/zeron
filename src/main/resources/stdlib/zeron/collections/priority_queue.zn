@@ -5,7 +5,7 @@ import zeron.lang.Comparable;
 import zeron.lang.Option;
 import zeron.lang.Ordering;
 
-class PriorityQueueIterator<T: Comparable<T>> is Iterator<T> {
+class PriorityQueueIterator<T: Comparable<T> admits scoped> is Iterator<T> {
     values: &ArrayList<T>;
     position: Int;
 
@@ -13,7 +13,7 @@ class PriorityQueueIterator<T: Comparable<T>> is Iterator<T> {
 
     public constructor from(values: &ArrayList<T>) = PriorityQueueIterator<T>.new(values, 0);
 
-    public mut next(): Step<T> {
+    public scoped mut next(): Step<T> {
         if (this.position >= this.values.size) return Step<T>.Done();
         let value = unwrapSome(this.values.at(this.position));
         this.position = this.position + 1;

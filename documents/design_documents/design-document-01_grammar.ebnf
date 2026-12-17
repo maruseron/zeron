@@ -276,7 +276,9 @@ suffixFactory = ( 'integer' | 'decimal' ), ":", [ 'string' ], IDENTIFIER, ";" ;
 (* [CHANGED] ZEP-0069: direct field initializers (already described in the semantic notes; the production lacked them). *)
 
 fieldDecl = IDENTIFIER, ":", type, [ "=", expression ], ";" ;
-propertyDecl = [ visibility ], [ "mut" ], "property", IDENTIFIER, ":", type, [ "=", expression ],
+(* [CHANGED] ZEP-0227: a class or contract property may carry the `borrow` receiver mode.
+   `borrow` properties are non-mutating observations; `borrow property` cannot combine with `mut`. *)
+propertyDecl = [ visibility ], [ "mut" ], [ "borrow" ], "property", IDENTIFIER, ":", type, [ "=", expression ],
                  ( ";" | "{", propertyAccessor, { propertyAccessor }, "}" ) ;
 propertyAccessor = 'get', ( "=", expression, ";" | block )
                  | 'set', "(", IDENTIFIER, ")", ( "=", expression, ";" | block ) ;
@@ -288,7 +290,10 @@ namedConstructorParameters = [ namedConstructorParameter, { ",", namedConstructo
 (* [CHANGED] Annotations: parameters are annotation targets. *)
 
 namedConstructorParameter = { annotationApplication }, IDENTIFIER, ":", type, [ "..." ] ;
-methodDecl = [ visibility ], [ "mut" ], memberName, [ typeParameters ], "(", methodParameters, ")",
+(* [CHANGED] ZEP-0185/ZEP-0227: class methods may carry scoped, once, or borrow receiver modes,
+   before the optional `mut` and method name. A generic class may declare a scoped method. *)
+methodMarker = "scoped", [ "once" ] | "once" | "borrow" ;
+methodDecl = [ visibility ], [ methodMarker ], [ "mut" ], memberName, [ typeParameters ], "(", methodParameters, ")",
                ":", type, [ performsClause ], ( "=", expression, ";" | block ) ;
 patternDecl = visibility, "pattern", IDENTIFIER, "(", [ patternOutput, { ",", patternOutput } ],
                 ")", [ 'when', expression ], block ;
@@ -306,8 +311,8 @@ witnessMethod = [ "static" ], "fn", memberName, [ typeParameters ], "(", methodP
 (* [CHANGED] Annotations: optional, stackable applications on every contract member. *)
 
 contractMember = { annotationApplication }, ( contractProperty | contractMethod ) ;
-contractProperty = [ "mut" ], "property", IDENTIFIER, ":", type, ";" ;
-contractMethod = [ "default" ], [ "mut" ], [ "static" ], memberName, [ typeParameters ],
+contractProperty = [ "mut" ], [ "borrow" ], "property", IDENTIFIER, ":", type, ";" ;
+contractMethod = [ "default" ], [ methodMarker ], [ "mut" ], [ "static" ], memberName, [ typeParameters ],
                    "(", methodParameters, ")", ":", type, [ performsClause ],
                    ( ";" | "=", expression, ";" | block ) ;
 (* A static contract method cannot be mutating, and only `default` methods declare a body. *)
@@ -559,7 +564,7 @@ lambdaParameter = IDENTIFIER, [ ":", type ] ;
 lambdaBody = expression | block ;
 anonymousObjectExpr = "object", ":", contractUse, { "+", contractUse }, "{",
                         { anonymousObjectMember }, "}" ;
-anonymousObjectMember = [ "public" | "private" ], [ "mut" ], "property", IDENTIFIER, ":", type,
+anonymousObjectMember = [ "public" | "private" ], [ "mut" ], [ "borrow" ], "property", IDENTIFIER, ":", type,
                           [ "=", expression ],
                           ( ";" | "{", propertyAccessor, { propertyAccessor }, "}" )
                       | methodDecl

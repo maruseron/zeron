@@ -166,8 +166,23 @@ final class WarningAnalysis {
                 || context.reassignedBindingNames.contains(name.lexeme())) {
             return;
         }
-        Zeron.lint(name, DiagnosticCatalog.NEVER_REASSIGNED_MUT,
-                "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; use 'let'.");
+        final var mutableReference = isMutableReference(variable.type());
+        Zeron.lint(name, DiagnosticCatalog.NEVER_REASSIGNED_MUT, mutableReference
+                ? "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; its "
+                        + "type '" + TypeFormatter.format(variable.type()) + "' already permits "
+                        + "mutation, and 'let mut' only allows the name to be reassigned. Use "
+                        + "'let'."
+                : "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; "
+                        + "'let mut' controls reassignment, not mutation permission, which comes "
+                        + "from '&T'. Use 'let'.");
+    }
+
+    /// True when `type` is a mutable reference, optionally nullable. A `let mut` binding of such a
+    /// type can still be useful, so callers use this only to tailor the explanation, not to decide
+    /// whether the lint fires.
+    private static boolean isMutableReference(final TypeDescriptor type) {
+        final var unwrapped = type instanceof NullableDescriptor nullable ? nullable.baseType() : type;
+        return unwrapped instanceof ReferenceDescriptor;
     }
 
     private static void reportUnusedFunction(final Set<Token> used, final Stmt.Function function) {

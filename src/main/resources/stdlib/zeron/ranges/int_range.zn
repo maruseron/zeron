@@ -18,7 +18,7 @@ public class IntIterator is Iterator<Int> {
     public constructor descending(current: Int, end: Int) =
         IntIterator.new(current, end, -1, false);
 
-    public mut next(): Step<Int> {
+    public scoped mut next(): Step<Int> {
         if (this.done) return Step<Int>.Done();
         if (this.step > 0 and this.current > this.end) return Step<Int>.Done();
         if (this.step < 0 and this.current < this.end) return Step<Int>.Done();

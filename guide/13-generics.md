@@ -182,6 +182,11 @@ class Box<T admits scoped + once> {
 }
 ```
 
+A generic class, contract, or extension may declare `scoped` methods: the receiver supplies the
+origin, and a `scoped` result must be derived from the receiver. An admitted container observation
+may be written `borrow property` when it returns a scalar result; a property that publishes the
+element, returns a reference to it, or has a setter stays rejected.
+
 Write the qualifier on the element argument: `Box<scoped T>` or `Box<once T>`. The compiler
 normalizes it to a qualifier on the container, so the container is non-escaping or affine as a
 whole. A declaration that does not opt in rejects a qualified argument with `ZR2046`.

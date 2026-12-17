@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Partially implemented. Single-slot and multi-element read-only admissibility, normalization, receiver-conditional views, `borrow` parameters, and container `filter` are implemented; mutable containers, joins, equations, standard-library adoption, views, and one-shot streams have accepted designs and remain in progress |
+| Status | Partially implemented. Single-slot and multi-element read-only admissibility, normalization, receiver-conditional views, `borrow` parameters, container `filter`, and standard-library adoption for `Option`/`Step`/`Iterator`/`Generator` are implemented; mutable containers, joins, equations, views, and one-shot streams remain in progress |
 | Updated | 2026-12-16 |
 | Applies to | [ZEP-0162](../zeps/ZEP-0162.md), [ZEP-0202](../zeps/ZEP-0202.md), [ZEP-0223](../zeps/ZEP-0223.md), [ZEP-0224](../zeps/ZEP-0224.md), [ZEP-0225](../zeps/ZEP-0225.md), [ZEP-0226](../zeps/ZEP-0226.md), [ZEP-0227](../zeps/ZEP-0227.md), [ZEP-0234](../zeps/ZEP-0234.md), [ZEP-0235](../zeps/ZEP-0235.md), [ZEP-0236](../zeps/ZEP-0236.md), [ZEP-0237](../zeps/ZEP-0237.md), [ZEP-0238](../zeps/ZEP-0238.md), [ZEP-0197](../zeps/ZEP-0197.md) |
 
@@ -420,7 +420,7 @@ stream surface changes.
 | Mutable containers and covariance | Accepted | [ZEP-0225](../zeps/ZEP-0225.md) |
 | Joins and empty origins | Accepted | [ZEP-0226](../zeps/ZEP-0226.md) |
 | Equations and multi-parameter containers | Accepted | [ZEP-0237](../zeps/ZEP-0237.md) |
-| Standard-library adoption and cursors | Accepted | [ZEP-0227](../zeps/ZEP-0227.md) |
+| Standard-library adoption and cursors | Implemented | [ZEP-0227](../zeps/ZEP-0227.md); `Option`/`Step`/`Iterator`/`Generator`, API schema 30, stdlib API 28 |
 | Multi-element affinity and `borrow` | Accepted | [ZEP-0235](../zeps/ZEP-0235.md), [ZEP-0236](../zeps/ZEP-0236.md) |
 | Shape stability, `Slot`, `Snapshot` | Draft | [ZEP-0234](../zeps/ZEP-0234.md) |
 | Read-only views | Accepted | [ZEP-0238](../zeps/ZEP-0238.md) |

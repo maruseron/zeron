@@ -657,7 +657,10 @@ final class DeclarationResolver {
                                     + contractUse.typeArguments().size() + "."));
                 }
                 validateContractUse(context, contractUse);
-                validateAdmissibilityConformance(contract, contractUse);
+                if (!declaration.name().lexeme().startsWith("$zeron$anonymous$")
+                        && !declaration.typeParameters().isEmpty()) {
+                    validateAdmissibilityConformance(contract, contractUse);
+                }
                 if (contract.isSealed() && contract.permittedClasses().stream()
                         .noneMatch(permitted -> permitted.name().lexeme().equals(declaration.name().lexeme()))) {
                     Zeron.resolutionError(new ResolutionError(

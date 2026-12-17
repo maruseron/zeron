@@ -48,6 +48,7 @@ final class FunctionResolutionFrame {
     Stmt.ClassDecl currentMethodOwner;
     ScopedFlow.Origin scopedReceiverOrigin;
     boolean scopedReturnAllowed;
+    boolean extensionScopedResult;
     /// ZEP-0237: the unique source parameter that a free function's relative result follows.
     Token relativeReturnParameter;
     /// ZEP-0237 stage 5: true while checking a `concat`/`zip` body, which may construct the

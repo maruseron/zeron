@@ -2693,6 +2693,7 @@ final class ExpressionFlowResolver {
         boolean wildcardSeen = false;
         boolean rootCovered = false;
         final var incomingFlow = context.frame.flowState.copy();
+        final var scrutineeOrigin = context.scopedFlow.originOf(match.scrutinee);
         final var armFlows = new ArrayList<FlowState>();
         final var armOrigins = new ArrayList<ScopedFlow.Origin>();
         final var armExpressions = new ArrayList<Expr>();
@@ -2747,6 +2748,9 @@ final class ExpressionFlowResolver {
                                     BindingMutability.IMMUTABLE, false),
                             binding.name(), binding.type(), BindingMutability.IMMUTABLE);
                     define(context, binding.name());
+                    if (scrutineeOrigin != null) {
+                        context.frame.flowState.putScopedOrigin(binding.name(), scrutineeOrigin);
+                    }
                 }
                 if (arm.guard() != null) {
                     final var guardType = resolve(context, arm.guard());

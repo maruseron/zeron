@@ -15,7 +15,7 @@ class StringCodePoints is Iterable<Char> {
             value: String = text;
             offset: Int = 0;
 
-            public mut next(): Step<Char> {
+            public scoped mut next(): Step<Char> {
                 if (this.offset >= stringLength(this.value)) return Step<Char>.Done();
                 let value = stringCodePointAtOffset(this.value, this.offset);
                 this.offset =

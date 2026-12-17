@@ -75,7 +75,9 @@ nullable returns from public APIs (`ZR3018`), deprecated anonymous witness decla
 (`ZR3010`), and direct `Task.value()` joins (`ZR3019`); the nullable-return warning suggests
 `Option<T>` or `Result<T, _>`, the anonymous-witness warning's help names the named form that
 replaces the declaration, and the direct-join warning reports only tasks whose effect row is
-concretely empty, where `await(task)` would perform `Await` first.
+concretely empty, where `await(task)` would perform `Await` first. The never-reassigned `let mut`
+warning (`ZR3022`) states that `let mut` controls reassignment, not mutation permission, which comes
+from the reference type.
 
 Warnings are advisory by default. Pass `--deny-warnings` to `zeron build`, `zeron run`, or a direct
 compilation to report the warnings and then fail the invocation if any were produced:

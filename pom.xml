@@ -63,6 +63,10 @@
             <resource>
                 <directory>${project.build.directory}/generated-resources</directory>
             </resource>
+            <resource>
+                <directory>guide</directory>
+                <targetPath>guide</targetPath>
+            </resource>
         </resources>
         <plugins>
             <plugin>

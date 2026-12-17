@@ -4,6 +4,24 @@
 
 ### Compiler and language work
 
+- The `ZR3022` warning now explains that `let mut` controls reassignment rather than mutation
+  permission, and that mutation permission comes from `&T`. When the local's type is already a
+  mutable reference such as `&Array<Int>`, the warning names that type and notes that `let mut`
+  only allows reassigning the name. The `ZR3022` explanation adds the common `let mut x: &T`
+  misconception, its fix, and the Rust prior that motivates it.
+- Fixed code generation for a `let`-bound rank-2 generic lambda with contract-bounded or
+  `reified` binders passed as a function value. The binding is now emitted as its polymorphic
+  function value instead of being treated as a rank-1 constrained-lambda template, so its
+  per-application evidence and descriptor slots keep the declared shape.
+- ZEP-0227 standard-library admissibility surface. Scoped methods are accepted on generic classes,
+  contracts, and extensions, with receiver-tied `scoped` results and conformance checks. Admitted
+  containers gain observation/borrow properties, closed `Option`/`Step` carrier returns,
+  receiver-tied cursor returns, transformation callbacks, and cursor-state mutators (`next`,
+  effect-free `close`, and `DisposeFailure`-only `cancel`). `Option`, `Step`, `Iterator`, and
+  `Generator` adopt the scoped markers; `Option` extensions are callable on scoped options, pattern
+  binding binds scoped payloads, and the unscoped control witnesses reject scoped options with a
+  targeted diagnostic. The API index moves to schema version 30 with the `borrow` property flag
+  and the standard-library API version advances to 28.
 - ZEP-0236 `borrow` function parameters and container filtering. A function or method parameter may
   now be declared `borrow T` (or `borrow once T` for an at-most-once element view). Lending does not
   consume the caller's binding, and the borrowed value cannot be stored, returned, raised, consumed,
@@ -138,6 +156,15 @@
   key-only, value-only, and `once` positions.
 - ZEP-0226 complete. The generics and collections guides describe joins, promotion, empty values, and
   mutable emptying. The API index is unchanged (schema 28).
+
+### Tooling
+
+- Added bundled agent guidance and a capability registry. `agent/guidance.md` records the
+  corrections that matter most for AI agents, starting with `let mut` versus mutation permission,
+  and `agent/capabilities.txt` maps an intent to the Zeron facility and guide chapter that serves it,
+  including rank-2 generic values, higher-kinded abstractions, raised effects, and scoped or affine
+  values. The `guide/` chapters now ship as toolchain resources so every registry entry resolves in
+  an installed build; `AgentGuidanceTest` checks the registry, its guides, and the shipped guidance.
 
 ## [0.11.0] - 2026, 10 DEC
 

@@ -53,7 +53,7 @@ numbers follow ZEP allocation order, not execution order.
 | 12 | C | [ZEP-0224](../../zeps/ZEP-0224.md) | Scoped transformations and structural equality: callback result qualifiers, derived and independent results, `borrow` folds, and same-origin comparison | 11 | Ready | — |
 | 13 | D | [ZEP-0225](../../zeps/ZEP-0225.md) | Mutable containers, write origin checks, declaration-site covariance, and use-site projections | 11, 12, 17 | Ready | — |
 | 14 | D | [ZEP-0226](../../zeps/ZEP-0226.md) | Cross-origin and affine joins without a top type, scope promotion, base-directed joins, empty-container origins, and the deferred mutable empty, `clear`, and removal forms | 11–13 | Ready | — |
-| 15 | E | [ZEP-0227](../../zeps/ZEP-0227.md) | Standard-library admissibility surface: scoped generic methods, cursor/observation/carrier shapes, `Option`/`Step`/`Iterator`/`Generator`, and empty cases | 11–14, 18 | Accepted | — |
+| 15 | E | [ZEP-0227](../../zeps/ZEP-0227.md) | Standard-library admissibility surface: scoped generic methods, cursor/observation/carrier shapes, `Option`/`Step`/`Iterator`/`Generator`, and empty cases | 11–14, 18 | Ready | — |
 | 16 | E | [ZEP-0234](../../zeps/ZEP-0234.md) | Container index surface: `shapes stable`, `Slot<E>` values, and immutable snapshot views | 13, 15, 20 | Draft | — |
 | 17 | C | [ZEP-0235](../../zeps/ZEP-0235.md) | Affine function parameters and consuming transformations: function-type `once` parameters, the `AffineList` fixture, multi-element affinity, and at-most-once element transfer | 11, 12 | Ready | — |
 | 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Ready | — |
@@ -219,7 +219,7 @@ Part 15 ([ZEP-0227](../../zeps/ZEP-0227.md)) defines the admissibility surface a
 `Step`, `Iterator`, and `Generator` after parts 11–14 and 18. Its design was accepted on 2026-12-12:
 observations may be non-mutating `borrow` properties, carrier returns stay a closed
 `Option`/`Step` set, `Option` keeps payload covariance, `close` is effect-free and `cancel` is
-effectful, and the control witnesses stay unscoped and unavailable for scoped options. Part 20
+effectful, and the control witnesses stay unscoped and unavailable for scoped options. Its implementation landed on 2026-12-16: parser and flow accept generic scoped methods with receiver-tied results, admitted shapes cover observations, carrier/cursor returns, callbacks, and cursor-state mutators, `Option`/`Step`/`Iterator`/`Generator` adopt the scoped markers and cursor contracts, and the API index moves to schema 30 with standard-library API version 28. Part 20
 ([ZEP-0238](../../zeps/ZEP-0238.md)) adopts `Iterable`/`Sized`/`List`, the `for` protocol, and the
 concrete collections through read-only views after parts 15 and 19. Its design was accepted on
 2026-12-12: scoped refinement contracts and per-collection view classes win, views do not borrow the

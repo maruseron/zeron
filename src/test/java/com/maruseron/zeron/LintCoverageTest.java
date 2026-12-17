@@ -228,6 +228,8 @@ public final class LintCoverageTest {
                 fn main(): Unit = ();
                 """, rulePolicy("ZR3022", LintLevel.WARN));
         assertTrue(neverReassigned.warnings().toString(), hasCode(neverReassigned, "ZR3022"));
+        assertTrue(neverReassigned.warnings().toString(),
+                neverReassigned.warnings().toString().contains("controls reassignment"));
 
         final var reassignedInsideLambda = resolve("""
                 package warnings;
@@ -243,6 +245,21 @@ public final class LintCoverageTest {
                 """, rulePolicy("ZR3022", LintLevel.WARN));
         assertFalse(reassignedInsideLambda.warnings().toString(),
                 hasCode(reassignedInsideLambda, "ZR3022"));
+    }
+
+    @Test
+    public void neverReassignedMutExplainsReferenceTypesThatAlreadyPermitMutation() {
+        final var reference = resolve("""
+                package warnings;
+                fn fill(values: &Array<Int>): Unit {
+                    let mut target: &Array<Int> = values;
+                    target[0] = 0;
+                }
+                fn main(): Unit = ();
+                """, rulePolicy("ZR3022", LintLevel.WARN));
+        assertTrue(reference.warnings().toString(), hasCode(reference, "ZR3022"));
+        assertTrue(reference.warnings().toString(),
+                reference.warnings().toString().contains("already permits mutation"));
     }
 
     @Test

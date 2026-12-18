@@ -20,11 +20,23 @@ public contract RandomAccess<T admits mutable> {
     at(index: Int): Option<T>;
 }
 
+/// A scoped view whose elements are addressed by position in constant time.
+public contract ScopedRandomAccess<T admits mutable + scoped> {
+    /// Returns the element at `index`, or `None` when the index is out of range.
+    at(index: Int): Option<T>;
+}
+
 /// A collection with a known, constant-time element count.
 ///
 /// Finiteness is anchored in the signature: `size` can only be answered by a collection that ends.
 /// A value that can only be counted by traversal is an `Iterable`, not a `Sized` collection.
 public contract Sized<T admits mutable> requires Iterable<T> {
+    /// The number of elements the collection holds.
+    property size: Int;
+}
+
+/// A scoped view with a known, constant-time element count.
+public contract ScopedSized<T admits mutable + scoped> requires ScopedIterable<T> {
     /// The number of elements the collection holds.
     property size: Int;
 }
@@ -36,6 +48,14 @@ public contract Sequenced<T admits mutable> {
     /// Returns the last element, or `None` when the collection is empty.
     ///
     /// Implementations are not required to find the last element in constant time.
+    last(): Option<T>;
+}
+
+/// A scoped view with a defined first and last element.
+public contract ScopedSequenced<T admits mutable + scoped> {
+    /// Returns the first element, or `None` when the collection is empty.
+    first(): Option<T>;
+    /// Returns the last element, or `None` when the collection is empty.
     last(): Option<T>;
 }
 

@@ -227,4 +227,9 @@ All six stages of part 19 are landed.
   pattern binding carries the carrier origin, `Option` extensions work through scoped receivers,
   and unscoped control witnesses reject scoped options with a named diagnostic. The API index moves
   to schema 30 with the `borrow` property flag and the standard-library API version to 28.
-- Part 20 (ZEP-0238): design accepted; implementation not started.
+- Part 20 (ZEP-0238): implementation in progress. Stages 1-3 landed: the scoped refinement
+  contracts and view shape rules, the base-plus-refinement `for` protocol with scoped payload
+  origins, and per-collection views plus receiver-tied factories for `ArrayList`, `ArrayDeque`,
+  `LinkedList`, and `ConsList`. Stage 4 started: `ScopedIterable` supplies the scoped `forEach`,
+  `fold`, `any`, `all`, and `count` defaults, and generic method resolution preserves the scoped
+  signature. View `map`/`filter`, `Set`/`Map`/`Pair` adoption, and the API-index round trip remain.

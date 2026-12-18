@@ -135,10 +135,17 @@ final class StatementResolver {
             }
             case Stmt.For(Token iterationBind, Token _, Expr iterable, Stmt body) -> {
                 context.symbols.beginScope();
-                context.scopedFlow.rejectIteration(iterable, iterationBind);
-                context.affinityFlow.rejectIteration(iterable, iterationBind);
                 final var iterableType = resolve(iterable);
                 final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind);
+                final var protocol = context.iterationProtocols.get(iterationBind);
+                // ZEP-0238: a scoped refinement gets a receiver-tied cursor and binds each payload at
+                // the iterable's origin. A base `Iterable` keeps the ordinary sealing rejection.
+                final var scopedRefinement = protocol != null
+                        && Resolver.SCOPED_ITERABLE.equals(protocol.iterableName());
+                if (!scopedRefinement) context.scopedFlow.rejectIteration(iterable, iterationBind);
+                context.affinityFlow.rejectIteration(iterable, iterationBind);
+                final var scopedIterationOrigin = scopedRefinement
+                        ? context.scopedFlow.originOf(iterable) : null;
                 context.iterationElementTypes.put(iterationBind, elementType);
                 context.recordDeclarationType(iterationBind, elementType);
                 context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, iterationBind,
@@ -146,6 +153,9 @@ final class StatementResolver {
                 context.symbols.define(iterationBind);
                 final var incoming = context.frame.flowState.copy();
                 var headerState = incoming.copy();
+                if (scopedIterationOrigin != null) {
+                    headerState.putScopedOrigin(iterationBind, scopedIterationOrigin);
+                }
                 LoopFlow stableLoopFlow;
                 while (true) {
                     final var loopFlow = new LoopFlow();
@@ -165,6 +175,9 @@ final class StatementResolver {
                     for (final var backEdge : backEdges) {
                         nextHeader = FlowState.join(nextHeader, backEdge);
                     }
+                    if (scopedIterationOrigin != null) {
+                        nextHeader.putScopedOrigin(iterationBind, scopedIterationOrigin);
+                    }
                     if (nextHeader.sameAs(headerState)) {
                         stableLoopFlow = loopFlow;
                         break;
@@ -173,10 +186,12 @@ final class StatementResolver {
                 }
                 final var exits = incoming.copy();
                 exits.remove(iterationBind);
+                exits.removeScopedOrigin(iterationBind);
                 var exitState = exits;
                 for (final var breakState : stableLoopFlow.breakStates) {
                     final var reachableBreak = breakState.copy();
                     reachableBreak.remove(iterationBind);
+                    reachableBreak.removeScopedOrigin(iterationBind);
                     exitState = FlowState.join(exitState, reachableBreak);
                 }
                 context.frame.flowState = exitState;

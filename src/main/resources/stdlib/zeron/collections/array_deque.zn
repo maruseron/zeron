@@ -207,4 +207,33 @@ public class ArrayDeque<T admits mutable>
 
     /// Returns an iterator over the elements, from first to last.
     public iterator(): &Iterator<T> = ArrayDequeIterator<T>.from(this);
+
+    /// Returns a read-only view of this deque tied to the receiver's scope.
+    public scoped fn view(): scoped ArrayDequeView<T> = ArrayDequeView<T>.from(this);
+}
+
+/// A read-only view of an `ArrayDeque`.
+public class ArrayDequeView<T admits mutable + scoped>
+    is ScopedList<T>,
+       ScopedRandomAccess<T>,
+       ScopedSequenced<T> {
+    source: ArrayDeque<T>;
+
+    private constructor new;
+
+    public constructor from(source: ArrayDeque<T>) = ArrayDequeView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public at(index: Int): Option<T> = this.source.at(index);
+
+    public first(): Option<T> = this.source.first();
+
+    public last(): Option<T> = this.source.last();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }

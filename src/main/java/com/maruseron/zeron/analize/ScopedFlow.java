@@ -271,6 +271,10 @@ final class ScopedFlow {
             // be able to call host methods on it), but it is owned by the receiver, so publishing
             // it as a receiver-tied result is exactly the view the author asked for.
             if (context.frame.scopedReturnAllowed && isReceiverMemberRead(value)) return;
+            // ZEP-0238: a view factory or an iterator member may return a fresh value built from
+            // the receiver, such as `ArrayListView.from(this)` or `this.source.iterator()`.
+            if (context.frame.scopedReturnAllowed && isReceiverDerivedCall(value)) return;
+            if (context.frame.scopedReturnAllowed && isReceiverDerivedConstruction(value)) return;
             if (context.frame.scopedReturnAllowed) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                         where, "A 'scoped' result is receiver-tied and must be derived from 'this'."));
@@ -312,6 +316,25 @@ final class ScopedFlow {
         if (expected == null) return false;
         final var actual = originOf(value);
         return actual != null && actual.token() == expected.token();
+    }
+
+    /// ZEP-0238: a member reached through `this` or a receiver-owned field yields a receiver-tied
+    /// value, for example the fresh iterator `this.source.iterator()`.
+    private static boolean isReceiverDerivedCall(final Expr value) {
+        return value instanceof Expr.MemberCall call
+                && call.resolvedClassName() == null
+                && (isReceiver(call.receiver) || isReceiverMemberRead(call.receiver));
+    }
+
+    /// ZEP-0238: a fresh view constructed only from the receiver or its own members, such as
+    /// `ArrayListView.from(this)`, is receiver-tied.
+    private static boolean isReceiverDerivedConstruction(final Expr value) {
+        if (!(value instanceof Expr.MemberCall call) || call.resolvedClassName() == null) return false;
+        if (call.arguments.isEmpty()) return false;
+        for (final var argument : call.arguments) {
+            if (!isReceiver(argument) && !isReceiverMemberRead(argument)) return false;
+        }
+        return true;
     }
 
     /// ZEP-0237: the relative type parameter a result type mentions, if any. Such a parameter is

@@ -258,6 +258,32 @@ public class LinkedList<T admits mutable>
 
     /// Returns an iterator over the elements, from first to last.
     public iterator(): &Iterator<T> = LinkedListIterator<T>.from(this.head);
+
+    /// Returns a read-only view of this list tied to the receiver's scope.
+    public scoped fn view(): scoped LinkedListView<T> = LinkedListView<T>.from(this);
+}
+
+/// A read-only view of a `LinkedList`.
+public class LinkedListView<T admits mutable + scoped>
+    is ScopedList<T>,
+       ScopedSequenced<T> {
+    source: LinkedList<T>;
+
+    private constructor new;
+
+    public constructor from(source: LinkedList<T>) = LinkedListView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public first(): Option<T> = this.source.first();
+
+    public last(): Option<T> = this.source.last();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }
 
 /// A linked list is mutable, so it can produce a sorted copy and reorder itself in place.

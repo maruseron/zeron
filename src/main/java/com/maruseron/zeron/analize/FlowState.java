@@ -111,6 +111,11 @@ final class FlowState {
         scopedOrigins.put(declaration, origin);
     }
 
+    /// ZEP-0238: drops a loop iteration binding's origin when the loop exits.
+    void removeScopedOrigin(final Token declaration) {
+        scopedOrigins.remove(declaration);
+    }
+
     IdentityHashMap<Token, ScopedFlow.Origin> scopedOrigins() {
         return scopedOrigins;
     }

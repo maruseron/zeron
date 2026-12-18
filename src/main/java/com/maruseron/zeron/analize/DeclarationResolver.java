@@ -669,6 +669,7 @@ final class DeclarationResolver {
                 }
             })) invalidContractUses.add(contractUse);
         }
+        Resolver.attemptMember(context, () -> validateScopedRefinementSelection(declaration));
         Resolver.attemptMember(context,
                 () -> validateHigherKindedConformances(context, declaration, contractNames));
         Resolver.attemptMember(context, () -> VariancePositionValidator.validate(context, declaration));
@@ -739,6 +740,27 @@ final class DeclarationResolver {
             context.frame.initializerVisibleFields = previousInitializerFields;
             context.frame.dataInitializerOwner = previousDataInitializerOwner;
             context.frame.dataInitializerWritableFields = previousWritableFields;
+        }
+    }
+
+    /// ZEP-0238: a type does not implement both a base collection contract and its scoped
+    /// refinement in this slice. A view implements the refinement only, so `for` and member
+    /// selection follow one static contract without an ambiguous subtype edge.
+    private static void validateScopedRefinementSelection(final Stmt.ClassDecl declaration) {
+        final var baseNames = new HashSet<String>();
+        for (final var use : declaration.contractUses()) {
+            baseNames.add(simpleName(use.name().lexeme()));
+        }
+        for (final var use : declaration.contractUses()) {
+            final var refinement = simpleName(use.name().lexeme());
+            if (!AdmittedContainerRules.isScopedRefinementName(refinement)) continue;
+            final var base = refinement.substring("Scoped".length());
+            if (!baseNames.contains(base)) continue;
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
+                    "Type '" + declaration.name().lexeme() + "' cannot implement both base contract '"
+                            + base + "' and its scoped refinement '" + refinement
+                            + "'; a scoped view implements the refinement only."));
         }
     }
 

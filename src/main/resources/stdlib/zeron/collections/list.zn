@@ -7,3 +7,10 @@ package zeron.collections;
 /// `List` promises both, and `Sized` anchors finiteness in the signature. Indexing is not part of
 /// the contract, since a linked or fold-based list cannot offer constant-time access.
 public contract List<T admits mutable> requires Iterable<T> + Sized<T> { }
+
+/// A finite, ordered sequence read through a view whose elements stay inside the view's scope.
+///
+/// This is the scoped refinement of `List`. A view implements `ScopedIterable` and `ScopedSized`
+/// and does not implement the unscoped base contrast in this slice.
+public contract ScopedList<T admits mutable + scoped>
+    requires ScopedIterable<T> + ScopedSized<T> { }

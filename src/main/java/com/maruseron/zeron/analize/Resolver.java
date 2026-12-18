@@ -15,6 +15,10 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class Resolver {
+    /// ZEP-0238: the scoped refinement contract whose `for` lowering uses a receiver-tied cursor
+    /// and binds the payload at the iterable's origin.
+    static final String SCOPED_ITERABLE = "zeron.collections.ScopedIterable";
+
     public record IterationProtocol(String iterableName, String iteratorName) {}
     public record SinkProtocol(String sinkName, String addName) {}
 
@@ -815,9 +819,10 @@ public final class Resolver {
         if (arrayType instanceof ArrayDescriptor array) return array.elementType();
         final var baseName = className(context, arrayType);
         final var iterableName = "zeron.collections.Iterable";
-        if (baseName.equals(iterableName) && arrayType instanceof GenericDescriptor generic
+        if ((baseName.equals(iterableName) || baseName.equals(SCOPED_ITERABLE))
+                && arrayType instanceof GenericDescriptor generic
                 && generic.typeParameters().size() == 1) {
-            recordIterationProtocol(context, where, iterableName);
+            recordIterationProtocol(context, where, baseName);
             return generic.typeParameters().getFirst();
         }
         final var declaration = context.classes.get(baseName);
@@ -858,8 +863,9 @@ public final class Resolver {
             final ResolutionContext context, final String contractName,
             final List<TypeDescriptor> arguments, final Token where, final Set<String> visited) {
         final var iterableName = "zeron.collections.Iterable";
-        if (iterableName.equals(contractName) && arguments.size() == 1) {
-            recordIterationProtocol(context, where, iterableName);
+        if ((iterableName.equals(contractName) || SCOPED_ITERABLE.equals(contractName))
+                && arguments.size() == 1) {
+            recordIterationProtocol(context, where, contractName);
             return arguments.getFirst();
         }
         final var contract = context.contracts.get(contractName);

@@ -35,6 +35,13 @@ final class AdmittedContainerRules {
         // ZEP-0227: generated sum case classes are validated by the sum payload-variance rules.
         // The empty cases (`None`, `Done`) carry the sum's type parameter without an element slot.
         if (isGeneratedSumCase(context, declaration.name().lexeme())) return;
+        // ZEP-0238: a view class is the scoped implementer of a refinement contract. Its read
+        // surface is fixed by that contract; the view itself stores a receiver-tied reference and
+        // never publishes or mutates an element. Handle it before the container shape rules.
+        if (isScopedView(declaration)) {
+            validateScopedView(declaration);
+            return;
+        }
         final var container = declaration.name().lexeme();
         if (declaration.dataClass() || !declaration.initializerBlocks().isEmpty()) {
             reject(declaration.name(), container,
@@ -71,13 +78,13 @@ final class AdmittedContainerRules {
         }
         // ZEP-0225: a mutable scoped container is a separate admitted shape with its own rules.
         if (element.admitsScopedArguments() && isMutableScoped(declaration, element)) {
-            validateMutable(declaration, container, element);
+            validateMutable(context, declaration, container, element);
             return;
         }
         if (element.admitsOnceArguments() && !holdsSeveralAffineElements(declaration, element)) {
             validateSingleSlot(declaration, container, element);
         } else {
-            validateMultiElement(declaration, container, element);
+            validateMultiElement(context, declaration, container, element);
         }
     }
 
@@ -196,7 +203,8 @@ final class AdmittedContainerRules {
 
     /// ZEP-0225: the mutable shape. It exposes exactly one element write, reads the element only
     /// through `borrow` members, and has no path that reintroduces an element or removes one.
-    private static void validateMutable(final Stmt.ClassDecl declaration,
+    private static void validateMutable(final ResolutionContext context,
+                                        final Stmt.ClassDecl declaration,
                                         final String container,
                                         final TypeParameterDescriptor element) {
         final var qualifiedParameters = declaration.typeParameters().stream()
@@ -249,6 +257,7 @@ final class AdmittedContainerRules {
                 }
                 continue;
             }
+            if (admitsViewFactory(context, method.name(), descriptor)) continue;
             checkMutableMember(container, element, method.name(), descriptor);
         }
         if (writes > 1) {
@@ -257,6 +266,20 @@ final class AdmittedContainerRules {
         for (final var function : declaration.staticFunctions()) {
             checkMutableMember(container, element, function.name(), function.typeDescriptor());
         }
+    }
+
+    /// ZEP-0238: the receiver-tied view factory is an ordinary zero-argument scoped method
+    /// returning a view class that implements a scoped refinement contract.
+    private static boolean admitsViewFactory(final ResolutionContext context,
+                                             final Token name,
+                                             final FunctionDescriptor descriptor) {
+        if (!name.lexeme().equals("view") || descriptor.arity() != 0
+                || !descriptor.scopedReceiver() || !descriptor.scopedResult()) return false;
+        var result = descriptor.returnType();
+        while (result instanceof ReferenceDescriptor reference) result = reference.baseType();
+        if (!(result instanceof GenericDescriptor generic)) return false;
+        final var declaration = context.classes.get(generic.baseType().name());
+        return declaration != null && isScopedView(declaration);
     }
 
     /// ZEP-0226: `mut fn clear(): Unit` empties the container in place.
@@ -303,7 +326,8 @@ final class AdmittedContainerRules {
         }
     }
 
-    private static void validateMultiElement(final Stmt.ClassDecl declaration,
+    private static void validateMultiElement(final ResolutionContext context,
+                                             final Stmt.ClassDecl declaration,
                                              final String container,
                                              final TypeParameterDescriptor element) {
         // Transformations target a container that actually holds several elements. A scoped-only
@@ -344,7 +368,8 @@ final class AdmittedContainerRules {
                 reject(method.name(), container, "a mutating member");
                 continue;
             }
-            if (admitsCursorMember(declaration, element, method.name(), method.typeDescriptor())
+            if (admitsViewFactory(context, method.name(), method.typeDescriptor())
+                    || admitsCursorMember(declaration, element, method.name(), method.typeDescriptor())
                     || admitsCarrierMember(element, method.name(), method.typeDescriptor())
                     || admitsCallbackMember(declaration, element, method.name(), method.typeDescriptor())
                     || admitsCombinationMember(declaration, element, method.name(), method.typeDescriptor())) {
@@ -496,6 +521,60 @@ final class AdmittedContainerRules {
     private static boolean isGeneratedSumCase(final ResolutionContext context, final String className) {
         return context.sums.values().stream().anyMatch(sum -> sum.cases().stream()
                 .anyMatch(sumCase -> sum.generatedCaseName(sumCase).equals(className)));
+    }
+
+    /// ZEP-0238: a read-only refinement contract is named `Scoped*` and is implemented by a
+    /// per-collection view class. Contracts whose base name is not a collection contract are still
+    /// treated as refinements; the marker is the contract family itself.
+    static boolean isScopedRefinementName(final String simpleName) {
+        return simpleName != null && simpleName.startsWith("Scoped") && simpleName.length() > "Scoped".length();
+    }
+
+    static boolean isScopedView(final Stmt.ClassDecl declaration) {
+        return declaration.contractUses().stream()
+                .anyMatch(use -> isScopedRefinementName(simpleName(use.name().lexeme())));
+    }
+
+    /// ZEP-0238: a view may store only receiver references and expose scoped reads. It declares no
+    /// mutating member and publishes no element-valued field or property.
+    private static void validateScopedView(final Stmt.ClassDecl declaration) {
+        final var container = declaration.name().lexeme();
+        final var elements = declaration.typeParameters().stream()
+                .filter(AdmittedContainerRules::mentionsQualifiedParameter)
+                .toList();
+        if (elements.isEmpty()) return;
+        final var elementSet = Set.copyOf(elements);
+        for (final var property : declaration.properties()) {
+            if (property.isMutating()) {
+                reject(property.name(), container, "a mutating member");
+                continue;
+            }
+            if (property.isPublic()
+                    && !admitsScopedObservation(property.type(), elementSet)) {
+                reject(property.name(), container,
+                        TypeSubstitution.containsAnyTypeParameter(property.type(), elementSet)
+                                ? "an element-publishing property"
+                                : "a collection- or function-valued property");
+            }
+        }
+        for (final var method : declaration.methods()) {
+            if (method.isMutating()) {
+                reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (admitsScopedRefinementMethod(elements, method.name(), method.typeDescriptor())) continue;
+            reject(method.name(), container,
+                    TypeSubstitution.containsAnyTypeParameter(method.typeDescriptor().returnType(),
+                            elementSet)
+                            ? "a member that publishes the element"
+                            : "a member outside the scoped read surface");
+        }
+        for (final var function : declaration.staticFunctions()) {
+            if (admitsScopedRefinementMethod(elements, function.name(), function.typeDescriptor())) {
+                continue;
+            }
+            reject(function.name(), container, "a static member outside the scoped read surface");
+        }
     }
 
     private static boolean implementsContract(final Stmt.ClassDecl declaration, final String simpleName) {
@@ -698,6 +777,10 @@ final class AdmittedContainerRules {
     }
 
     static void validateContract(final ResolutionContext context, final Stmt.ContractDecl contract) {
+        if (isScopedRefinementName(simpleName(contract.name().lexeme()))) {
+            validateScopedRefinementContract(contract);
+            return;
+        }
         final var element = admittedParameter(contract.typeParameters());
         if (element == null) return;
         final var container = contract.name().lexeme();
@@ -723,6 +806,127 @@ final class AdmittedContainerRules {
                 checkMultiElementMethod(container, element, method.name(), descriptor);
             }
         }
+    }
+
+    /// ZEP-0238: the refinement contracts mirror the read surface of the base contracts. They may
+    /// declare properties that do not mention an element, scoped carrier/cursor reads, scoped
+    /// callbacks that cannot retain or return the element, membership tests, and scalar
+    /// observations. Nothing may mutate or publish a bare element.
+    private static void validateScopedRefinementContract(final Stmt.ContractDecl contract) {
+        final var container = contract.name().lexeme();
+        final var elements = admittedParameters(contract.typeParameters());
+        if (elements.isEmpty()) return;
+        final var elementSet = Set.copyOf(elements);
+        for (final var property : contract.properties()) {
+            if (property.isMutating()) {
+                reject(property.name(), container, "a mutating member");
+                continue;
+            }
+            if (!admitsScopedObservation(property.type(), elementSet)) {
+                reject(property.name(), container,
+                        TypeSubstitution.containsAnyTypeParameter(property.type(), elementSet)
+                                ? "an element-publishing property"
+                                : "a collection- or function-valued property");
+            }
+        }
+        for (final var method : contract.methods()) {
+            final var descriptor = method.typeDescriptor();
+            if (method.isMutating()) {
+                reject(method.name(), container, "a mutating member");
+                continue;
+            }
+            if (admitsScopedRefinementMethod(elements, method.name(), descriptor)) continue;
+            reject(method.name(), container,
+                    "a member outside the scoped read surface; a scoped refinement may declare "
+                            + "observations, carriers, cursor references, and non-retaining scoped callbacks");
+        }
+    }
+
+    /// ZEP-0238: a scoped refinement member is a scalar observation, a `Option`/`Step` carrier, a
+    /// receiver-tied cursor reference, a membership test, or a transformation with one non-retaining
+    /// scoped callback. A parameter that mentions an admitted element is rejected except in
+    /// `contains` and inside the callback.
+    private static boolean admitsScopedRefinementMethod(final java.util.List<TypeParameterDescriptor> elements,
+                                                         final Token name,
+                                                         final FunctionDescriptor descriptor) {
+        final var elementSet = Set.copyOf(elements);
+        if (name.lexeme().equals("contains")) {
+            return descriptor.arity() == 1
+                    && elements.contains(descriptor.parameters().getFirst())
+                    && descriptor.returnType().equals(TypeDescriptor.ofBoolean());
+        }
+        final var callbacks = new java.util.ArrayList<FunctionDescriptor>();
+        for (final var parameter : descriptor.parameters()) {
+            if (parameter instanceof FunctionDescriptor callback) {
+                callbacks.add(callback);
+                continue;
+            }
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
+        }
+        if (callbacks.size() > 1) return false;
+        if (!callbacks.isEmpty()) {
+            return admitsScopedCallback(descriptor, callbacks.getFirst(), elements);
+        }
+        return admitsScopedReadResult(descriptor, elementSet);
+    }
+
+    private static boolean admitsScopedReadResult(final FunctionDescriptor descriptor,
+                                                  final Set<TypeParameterDescriptor> elements) {
+        final var result = descriptor.returnType();
+        // Cursor reference: scoped &Iterator<T> or scoped &Generator<T> at one admitted position.
+        if (result instanceof ReferenceDescriptor reference) {
+            final var base = reference.baseType();
+            if (base instanceof GenericDescriptor generic) {
+                final var carrier = simpleName(generic.baseType().name());
+                if ((carrier.equals("Iterator") || carrier.equals("Generator"))
+                        && generic.typeParameters().size() == 1
+                        && TypeSubstitution.containsAnyTypeParameter(generic.typeParameters().getFirst(),
+                                elements)
+                        && (descriptor.scopedReceiver() || descriptor.scopedResult())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        // Carriers: Option<T> or Step<T> at one admitted position.
+        if (result instanceof GenericDescriptor resultGeneric) {
+            final var carrier = simpleName(resultGeneric.baseType().name());
+            if (carrier.equals("Option") || carrier.equals("Step")) {
+                return resultGeneric.typeParameters().size() == 1
+                        && TypeSubstitution.containsAnyTypeParameter(
+                                resultGeneric.typeParameters().getFirst(), elements);
+            }
+            return !isCollection(resultGeneric)
+                    && !TypeSubstitution.containsAnyTypeParameter(result, elements);
+        }
+        if (result instanceof FunctionDescriptor) return false;
+        if (isCollection(result)) return false;
+        return !TypeSubstitution.containsAnyTypeParameter(result, elements);
+    }
+
+    private static boolean admitsScopedObservation(final TypeDescriptor type,
+                                                   final Set<TypeParameterDescriptor> elements) {
+        if (type instanceof FunctionDescriptor) return false;
+        if (isCollection(type)) return false;
+        return !TypeSubstitution.containsAnyTypeParameter(type, elements);
+    }
+
+    private static boolean admitsScopedCallback(final FunctionDescriptor descriptor,
+                                                final FunctionDescriptor callback,
+                                                final java.util.List<TypeParameterDescriptor> elements) {
+        final var elementSet = Set.copyOf(elements);
+        for (var index = 0; index < callback.arity(); index++) {
+            final var parameter = callback.parameters().get(index);
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) {
+                // ZEP-0224/0236: the callback observes a scoped element and may not retain it.
+                if (!callback.isScopedParameter(index)) return false;
+                if (!elements.contains(parameter)) return false;
+            }
+        }
+        if (TypeSubstitution.containsAnyTypeParameter(callback.returnType(), elementSet)) return false;
+        if (callback.returnType() instanceof FunctionDescriptor) return false;
+        if (isCollection(callback.returnType())) return false;
+        return admitsScopedReadResult(descriptor, elementSet);
     }
 
     /// ZEP-0237: every declared parameter that opted in. A multi-parameter container treats each

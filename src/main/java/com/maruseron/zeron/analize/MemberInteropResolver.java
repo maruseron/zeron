@@ -2590,7 +2590,13 @@ final class MemberInteropResolver {
                 .toList());
         final var resolvedDescriptor = TypeDescriptor.functionWithEffectsOf(
                 genericType.name(), instantiatedReturn,
-                instantiatedParameters, List.of(), instantiatedEffects);
+                instantiatedParameters, List.of(), instantiatedEffects)
+                .withScopedSignature(genericType.scopedParameterFlags(),
+                        genericType.scopedReceiver(), genericType.scopedResult())
+                .withAffinitySignature(genericType.onceParameterFlags(),
+                        genericType.onceReceiver(), genericType.onceResult(), genericType.borrowReceiver())
+                .withParameterModes(genericType.parameterModes(),
+                        genericType.borrowOnceParameterFlags());
         call.setResolvedDescriptor(resolvedDescriptor);
         context.recordCallSiteFunctionType(call.name, resolvedDescriptor);
         if (variadic) {

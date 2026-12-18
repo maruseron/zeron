@@ -126,6 +126,32 @@ public class ConsList<T admits mutable>
 
     /// Returns an iterator over the elements, from first to last.
     public iterator(): &Iterator<T> = ConsListIterator<T>.from(this.node);
+
+    /// Returns a read-only view of this list tied to the receiver's scope.
+    public scoped fn view(): scoped ConsListView<T> = ConsListView<T>.from(this);
+}
+
+/// A read-only view of a `ConsList`.
+public class ConsListView<T admits mutable + scoped>
+    is ScopedList<T>,
+       ScopedSequenced<T> {
+    source: ConsList<T>;
+
+    private constructor new;
+
+    public constructor from(source: ConsList<T>) = ConsListView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public first(): Option<T> = this.source.first();
+
+    public last(): Option<T> = this.source.last();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }
 
 /// A `ConsList` is persistent, so only the copying `Sortable` capability applies.

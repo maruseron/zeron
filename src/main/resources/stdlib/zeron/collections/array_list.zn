@@ -238,6 +238,38 @@ public class ArrayList<T admits mutable>
 
     /// Returns an iterator over the elements, in index order.
     public iterator(): &Iterator<T> = ArrayListIterator<T>.from(this);
+
+    /// Returns a read-only view of this list tied to the receiver's scope.
+    public scoped fn view(): scoped ArrayListView<T> = ArrayListView<T>.from(this);
+}
+
+/// A read-only view of an `ArrayList`.
+///
+/// Reads and iteration go through the source list; no member accepts, removes, or replaces an
+/// element. The view is live, not a snapshot, and cannot outlive the receiver's scope.
+public class ArrayListView<T admits mutable + scoped>
+    is ScopedList<T>,
+       ScopedRandomAccess<T>,
+       ScopedSequenced<T> {
+    source: ArrayList<T>;
+
+    private constructor new;
+
+    public constructor from(source: ArrayList<T>) = ArrayListView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public at(index: Int): Option<T> = this.source.at(index);
+
+    public first(): Option<T> = this.source.first();
+
+    public last(): Option<T> = this.source.last();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }
 
 /// An `ArrayList` can produce a sorted copy and sort itself in place.

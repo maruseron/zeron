@@ -487,6 +487,157 @@ public final class Zep0238AcceptanceTest {
     }
 
     @Test
+    public void viewCursorsFailFastOnStructuralMutation() throws Exception {
+        final var suffix = java.util.UUID.randomUUID().toString().replace("-", "");
+        final var program = "Zep0238Mutation" + suffix;
+        final var source = """
+                import zeron.collections.ArrayDeque;
+                import zeron.collections.ArrayList;
+                import zeron.collections.HashMap;
+                import zeron.collections.HashSet;
+                import zeron.collections.LinkedList;
+                import zeron.collections.SortedMap;
+                import zeron.collections.SortedSet;
+
+                fn mutateArrayList(): Int {
+                    let values = ArrayList<Int>.of(1, 2, 3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn mutateArrayDeque(): Int {
+                    let values = ArrayDeque<Int>.of(1, 2, 3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn mutateLinkedList(): Int {
+                    let values = LinkedList<Int>.of(1, 2, 3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn mutateHashSet(): Int {
+                    let values = HashSet<Int>.of(1, 2, 3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn mutateSortedSet(): Int {
+                    let values = SortedSet<Int>.empty();
+                    values.add(1);
+                    values.add(2);
+                    values.add(3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn mutateHashMap(): Int {
+                    let values = HashMap<Int, String>.empty();
+                    values.put(1, "a");
+                    values.put(2, "b");
+                    values.put(3, "c");
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let entry in view) {
+                        total += entry.fst;
+                        values.put(4, "d");
+                    }
+                    return total;
+                }
+
+                fn mutateSortedMap(): Int {
+                    let values = SortedMap<Int, String>.empty();
+                    values.put(1, "a");
+                    values.put(2, "b");
+                    values.put(3, "c");
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let entry in view) {
+                        total += entry.fst;
+                        values.put(4, "d");
+                    }
+                    return total;
+                }
+
+                fn mutateBaseIterator(): Int {
+                    let values = ArrayList<Int>.of(1, 2, 3);
+                    let mut total = 0;
+                    for (let value in values) {
+                        total += value;
+                        values.add(4);
+                    }
+                    return total;
+                }
+
+                fn replaceWithoutMutation(): Int {
+                    let values = ArrayList<Int>.of(1, 2, 3);
+                    let view = values.view();
+                    let mut total = 0;
+                    for (let value in view) {
+                        total += value;
+                        if (value == 1) values.set(1, 9);
+                    }
+                    return total;
+                }
+                """;
+        try {
+            final var compiler = com.maruseron.zeron.compile.CompilationService
+                    .forCompilationUnits(StandardLibrary.withBundledUnits(
+                            java.util.List.of(parseUnit(source))), program, "");
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new java.net.URLClassLoader(
+                    new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                final var generated = loader.loadClass(program);
+                for (final var method : java.util.List.of(
+                        "mutateArrayList", "mutateArrayDeque", "mutateLinkedList",
+                        "mutateHashSet", "mutateSortedSet", "mutateHashMap",
+                        "mutateSortedMap", "mutateBaseIterator")) {
+                    final var failure = org.junit.Assert.assertThrows(
+                            java.lang.reflect.InvocationTargetException.class,
+                            () -> generated.getMethod(method).invoke(null));
+                    assertTrue(method + ": " + failure.getCause(),
+                            failure.getCause() instanceof IllegalStateException);
+                    org.junit.Assert.assertEquals(method,
+                            "A collection was modified during iteration.",
+                            failure.getCause().getMessage());
+                }
+                org.junit.Assert.assertEquals(13,
+                        generated.getMethod("replaceWithoutMutation").invoke(null));
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("dist", program + ".class"));
+        }
+    }
+
+    @Test
     public void stdlibProvidesTheScopedRefinementFamily() {
         assertNoResolutionErrors("""
                 import zeron.collections.ScopedIterable;

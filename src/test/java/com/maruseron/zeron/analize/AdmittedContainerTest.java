@@ -2104,6 +2104,77 @@ public final class AdmittedContainerTest {
         }
     }
 
+    /// ZEP-0238 stage 6: refinement contracts, view types, scoped `iterator`, and receiver-tied
+    /// view factories survive an API-index round trip for separate compilation.
+    @Test
+    public void libraryIndexRoundTripsViewRefinements() throws IOException {
+        final var unit = parseWithDiagnostics("""
+                package viewindex;
+                public class File {
+                    public constructor new;
+                }
+                public contract ScopedBag<T admits mutable + scoped> {
+                    scoped fn iterator(): scoped &zeron.collections.Iterator<T>;
+                }
+                public class BagView<T admits mutable + scoped> is ScopedBag<T> {
+                    public constructor new;
+                    public scoped fn iterator(): scoped &zeron.collections.Iterator<T> = null;
+                }
+                public class Bag<T> {
+                    public constructor new;
+                    public scoped fn view(): scoped BagView<T> = null;
+                }
+                public fn consume(view: ScopedBag<scoped File>): Unit = ();
+                """).compilationUnit();
+        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
+                _ -> "viewindex", function -> function.typeDescriptor(), value -> value.type(),
+                _ -> "viewindex", "viewindex", true);
+        final var path = Path.of("target", "viewindex-" + UUID.randomUUID() + ".bin");
+        try {
+            index.writeTo(path);
+            final var loaded = ZeronLibraryIndex.readFrom(path);
+            final var scopedBag = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ContractExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("viewindex.ScopedBag"))
+                    .findFirst().orElseThrow();
+            assertTrue(scopedBag.typeParameters().getFirst().admitsScopedArguments());
+            final var contractIterator = scopedBag.methods().stream()
+                    .filter(method -> method.name().equals("iterator"))
+                    .findFirst().orElseThrow();
+            assertTrue(contractIterator.signature().scopedReceiver());
+            assertTrue(contractIterator.signature().scopedResult());
+            final var view = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("viewindex.BagView"))
+                    .findFirst().orElseThrow();
+            assertTrue(view.methods().stream().anyMatch(method -> method.name().equals("iterator")
+                    && method.signature().scopedReceiver()
+                    && method.signature().scopedResult()));
+            final var bag = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().equals("viewindex.Bag"))
+                    .findFirst().orElseThrow();
+            final var factory = bag.methods().stream()
+                    .filter(method -> method.name().equals("view"))
+                    .findFirst().orElseThrow();
+            assertTrue(factory.signature().scopedReceiver());
+            assertTrue(factory.signature().scopedResult());
+            final var viewResult = (GenericDescriptor) factory.signature().returnType();
+            assertEquals("BagView", viewResult.name());
+            final var consume = loaded.declarations().stream()
+                    .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
+                    .map(ZeronLibraryIndex.FunctionExport.class::cast)
+                    .filter(exported -> exported.qualifiedName().endsWith("consume"))
+                    .findFirst().orElseThrow();
+            assertTrue(((GenericDescriptor) consume.signature().parameters().getFirst()).isScoped());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
     @Test
     public void qualifiersDoNotChangeTheRuntimeDescriptor() {
         final var plain = TypeDescriptor.genericOf(TypeDescriptor.ofName("Box"),

@@ -12,12 +12,19 @@ import zeron.lang.Pair;
 class SortedMapIterator<K: Comparable<K>, V admits mutable> is Iterator<Pair<K, V>> {
     map: SortedMap<K, V>;
     position: Int;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(map: SortedMap<K, V>) = SortedMapIterator<K, V>.new(map, 0);
+    public constructor from(map: SortedMap<K, V>, modifications: &Array<Int>) =
+        SortedMapIterator<K, V>.new(map, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<Pair<K, V>> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<Pair<K, V>>.Done();
+        }
         if (this.position >= this.map.size) return Step<Pair<K, V>>.Done();
         let entry = unwrapSome(this.map.entryAt(this.position));
         this.position = this.position + 1;
@@ -28,12 +35,19 @@ class SortedMapIterator<K: Comparable<K>, V admits mutable> is Iterator<Pair<K, 
 class SortedKeyIterator<K: Comparable<K> admits scoped, V admits mutable> is Iterator<K> {
     map: SortedMap<K, V>;
     position: Int;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(map: SortedMap<K, V>) = SortedKeyIterator<K, V>.new(map, 0);
+    public constructor from(map: SortedMap<K, V>, modifications: &Array<Int>) =
+        SortedKeyIterator<K, V>.new(map, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<K> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<K>.Done();
+        }
         if (this.position >= this.map.size) return Step<K>.Done();
         let key = unwrapSome(this.map.keyAt(this.position));
         this.position = this.position + 1;
@@ -55,12 +69,17 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
        Clearable {
     keys: &ArrayList<K>;
     values: &ArrayList<V>;
+    modifications: &Array<Int>;
 
     private constructor new;
 
+    private mut markModified(): Unit {
+        this.modifications[0] = this.modifications[0] + 1;
+    }
+
     /// Creates an empty map.
     public constructor empty() =
-        SortedMap<K, V>.new(ArrayList<K>.empty(), ArrayList<V>.empty());
+        SortedMap<K, V>.new(ArrayList<K>.empty(), ArrayList<V>.empty(), [0]);
 
     /// The number of entries in the map.
     public property size: Int {
@@ -135,6 +154,7 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
         let insertion = -index - 1;
         this.keys.insert(insertion, key);
         this.values.insert(insertion, value);
+        this.markModified();
         return Option<V>.None();
     }
 
@@ -143,13 +163,17 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
         let index = this.indexOf(key);
         if (index < 0) return Option<V>.None();
         this.keys.removeAt(index);
-        return this.values.removeAt(index);
+        let removed = this.values.removeAt(index);
+        this.markModified();
+        return removed;
     }
 
     /// Removes every entry.
     public mut clear(): Unit {
+        if (this.keys.size == 0) return;
         this.keys.clear();
         this.values.clear();
+        this.markModified();
     }
 
     /// Returns the smallest key.
@@ -165,10 +189,12 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
     public last(): Option<Pair<K, V>> = this.entryAt(this.keys.size - 1);
 
     /// Returns an iterator over the entries in ascending key order.
-    public iterator(): &Iterator<Pair<K, V>> = SortedMapIterator<K, V>.from(this);
+    public iterator(): &Iterator<Pair<K, V>> =
+        SortedMapIterator<K, V>.from(this, this.modifications);
 
     /// Returns an iterator over the keys in ascending order.
-    public keyIterator(): &Iterator<K> = SortedKeyIterator<K, V>.from(this);
+    public keyIterator(): &Iterator<K> =
+        SortedKeyIterator<K, V>.from(this, this.modifications);
 
     /// Returns a read-only view of this map tied to the receiver's scope.
     public scoped fn view(): scoped SortedMapView<K, V> = SortedMapView<K, V>.from(this);

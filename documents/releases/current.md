@@ -6,14 +6,14 @@
 | Target version | unassigned |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-15 |
+| Last reviewed | 2026-12-18 |
 
 | Theme | Container completeness, evidence coherence, and quality closeout: finish the container-admissibility arc and one-shot streams, complete the bytecode-quality measurement baseline, ship contained aggregate syntax and canonical witness capture, and carry the proof program from flow facts to call-site preconditions. |
 
 ## Candidates
 
 The slate below is the initial candidate set; further parts may be nominated as their designs advance.
-Seven scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
+Nine scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
 because only its compiled-mode measurement and generated matrix remain.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -24,9 +24,9 @@ because only its compiled-mode measurement and generated matrix remain.
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 13 | [ZEP-0225](../zeps/ZEP-0225.md) | Candidate | Part 11 (shipped); parts 12 and 17 (Ready) | Implementation landed 2026-12-13; `Ready` and eligible for selection. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 14 | [ZEP-0226](../zeps/ZEP-0226.md) | Candidate | Part 11 (shipped) and parts 12–13 (Ready) | Implementation landed 2026-12-13; `Ready` and eligible for selection. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 19 | [ZEP-0237](../zeps/ZEP-0237.md) | Candidate | Part 11 (shipped) and parts 12–14 (Ready) | Implementation landed 2026-12-13; `Ready` and eligible for selection. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 20 | [ZEP-0238](../zeps/ZEP-0238.md) | Candidate | Part 11 (shipped), parts 12–14 (Ready), parts 15 and 18, and part 19 (Ready) | Design accepted 2026-12-12; implement refinement contracts, per-collection views, the base-and-refinement `for` protocol, view lifetime rules, and `Set`/`Map`/`Pair` adoption, with the release-wide API version review. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 20 | [ZEP-0238](../zeps/ZEP-0238.md) | Candidate | Part 11 (shipped), parts 12–15, 18, and 19 (Ready) | Implementation landed 2026-12-18; `Ready` and eligible for selection. API version consolidated to 29 with part 7. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 15 | [ZEP-0227](../zeps/ZEP-0227.md) | Candidate | Part 11 (shipped), parts 12–14, and part 18 (Ready) | Implementation landed 2026-12-16; `Ready` and eligible for selection. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 7 | [ZEP-0197](../zeps/ZEP-0197.md) | Candidate | Parts 8, 10, and 11 (shipped); parts 12, 17, 13, 14, and 19 (Ready); parts 15, 18, and 20 pending | Design accepted 2026-12-12; implement the runtime one-shot lifecycle now, while the static surface and selection wait for the completed container arc. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 7 | [ZEP-0197](../zeps/ZEP-0197.md) | Candidate | Parts 8, 10, and 11 (shipped); parts 12–15 and 17–20 (Ready) | Implementation landed 2026-12-18; `Ready` and eligible for selection. API version consolidated to 29 with part 20. | — |
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Complete the remaining compiled-mode measurement and the generated matrix, then mark the part `Ready` for selection. | — |
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 7 | [ZEP-0229](../zeps/ZEP-0229.md) | Candidate | - | Design accepted 2026-12-12; implement independently-fixed expected-type bracket literals for nominal products, data classes, and marker-opt-in sequences, with array literals and overload selection unchanged. | - |
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 8 | [ZEP-0230](../zeps/ZEP-0230.md) | Candidate | Language-ergonomics part 7 | Design accepted 2026-12-12; implement product and data-class bracket patterns, the `Array<T>` match root, exact-length arrays, and trailing-rest destructuring. | — |
@@ -38,11 +38,12 @@ because only its compiled-mode measurement and generated matrix remain.
 
 ## Selected scope
 
-No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, and 19 are `Ready` and
-eligible for selection. The remaining scoped-resources candidate still needs implementation: part
-20 adopts the standard-library types, and part 7 is the end consumer. The container, one-shot, and aggregate-syntax designs are accepted, so the remaining design
-gates are the witness-evidence and static-verification parts, not scope freeze. The remaining designs
-still need their implementations and focused tests before they can become `Ready`.
+No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, 19, 20, and 7 are
+`Ready` and eligible for selection. Parts 20 and 7 landed on 2026-12-18 and share the combined
+standard-library API version 29. The container, one-shot, and aggregate-syntax designs are accepted,
+so the remaining design gates are the witness-evidence and static-verification parts, not scope
+freeze. The remaining designs still need their implementations and focused tests before they can
+become `Ready`.
 
 ## Dependencies and risks
 
@@ -51,16 +52,17 @@ still need their implementations and focused tests before they can become `Ready
   transformations and comparison, part 17 added the affine callback mode, part 13 the mutable write
   boundary, part 14 the joins and empty origins, part 18 the `borrow` predicate and `filter` on the
   empty-origin rule and the affine fixture, and part 19 the equation, multi-parameter, and
-  combinator surface. Part 19 was split from part 14; it waits for part 14 and part 20 depends on
+  combinator surface.   Part 19 was split from part 14; it waits for part 14 and part 20 depends on
   it. Part 15 defines the standard-library admissibility
   surface and adopts the sum and cursor types; part 20 adopts the collection hierarchy through
-  read-only views. Their designs were accepted on 2026-12-12 and share one API-version review.
+  read-only views. Parts 15 and 20 are `Ready`, and the standard-library API version 29 consolidates
+  their surface with part 7.
 - Scoped-resources part 7 is intentionally last. Its static surface needs the multi-element reads from
   part 11 (shipped), scoped transformations from part 12 (Ready), the affine callback mode from part
   17 (Ready), the `borrow` `filter` predicate from part 18 (Ready), and standard-library adoption
-  from parts 15 and 20. Its runtime one-shot lifecycle was accepted on 2026-12-12 and can land independently,
-  but part 7 should not select before the remaining container arc lands.
-- ZEP-0095, ZEP-0197, ZEP-0227, ZEP-0229, ZEP-0230, and ZEP-0238 are the accepted
+  from parts 15 and 20. Its implementation landed on 2026-12-18 and the part is `Ready`; the
+  container arc is complete, so part 7 is eligible for selection.
+- ZEP-0095, ZEP-0229, and ZEP-0230 are the accepted
   candidates whose parts are not yet `Ready`. ZEP-0224, ZEP-0225, ZEP-0226, ZEP-0235, ZEP-0236,
   and ZEP-0237 are implemented and their parts are `Ready`. ZEP-0095's remaining work is measurement and the
   generated matrix, not compiler behavior; completing it closes the baseline that parts 2–5, 7, 10,
@@ -91,7 +93,7 @@ still need their implementations and focused tests before they can become `Ready
 | Item | Status | Notes |
 | ---- | ------ | ----- |
 | Release notes | Not started | — |
-| Version and API-index version review | Not started | Recheck when parts 15, 20, and 7 and the static-verification predicate export land; consolidate the container and stream signature changes into one standard-library API version bump. |
+| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; recheck when the static-verification predicate export lands. |
 | Migration and user documentation | Not started | — |
 | Packaging and smoke tests | Not started | — |
 

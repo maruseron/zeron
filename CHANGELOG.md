@@ -10,8 +10,20 @@
   implements `Iterable` or `Foldable`, inherent pipeline and terminal members are removed,
   witnesses dispatch through internal helpers, and the moved operators live in the explicitly
   imported `zeron.collections.Stream.*` extension module (`flatMapIterable` replaces the old
-  `Iterable`-returning `flatMap`). Standard-library sources and tests are migrated; the static
-  `once`/`scoped` surface, API-index version bump, and guide updates remain for later stages.
+  `Iterable`-returning `flatMap`). Standard-library sources and tests are migrated.
+- ZEP-0238 read-only views and fail-fast cursors. `ArrayList`, `ArrayDeque`, `LinkedList`,
+  `ConsList`, `HashSet`, `SortedSet`, `HashMap`, and `SortedMap` expose live read-only views through
+  `view()` factories that implement the scoped refinement contracts, with scoped `Pair` components
+  for maps. API-index round trips preserve the refinement contracts, view results, scoped
+  `iterator`, and per-position qualifiers. Structural mutation of a viewed mutable collection now
+  invalidates active cursors: the next `next()` call panics with `A collection was modified during
+  iteration.`; value replacement at an existing slot or key does not invalidate a cursor.
+- ZEP-0197 stages 5-7: the one-shot stream surface. Stream extension operators and terminals are
+  `once` methods, `isClosed` is a `borrow` inspection, `close` is `scoped mut`, and the
+  `zeron.collections.Stream.*` `filter` extension borrows each pulled element. The lifecycle state
+  machine is shared internally with `Generator` while keeping the distinct stream panic messages.
+  Guides document views, live/fail-fast iteration, and the one-shot stream migration. The
+  standard-library API version advances once to 29 for the combined ZEP-0238 and ZEP-0197 surface.
 - The `ZR3022` warning now explains that `let mut` controls reassignment rather than mutation
   permission, and that mutation permission comes from `&T`. When the local's type is already a
   mutable reference such as `&Array<Int>`, the warning names that type and notes that `let mut`

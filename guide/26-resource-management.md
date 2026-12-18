@@ -54,12 +54,14 @@ operations are the `scoped` members of the handle, such as `readAll`, `write`, a
 A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
 one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. The
 one-shot stream `filter` contract borrows each pulled element for its pure predicate, so a rejected
-element can be dropped and a kept element yielded safely. See
-[references and mutation](08-references-and-mutation.md) for the affinity rules, and ZEP-0197 for
-the stream adoption that follows. `Option`, `Step`, `Iterator`, and `Generator` preserve `scoped`
+  element can be dropped and a kept element yielded safely. See
+  [references and mutation](08-references-and-mutation.md) for the affinity rules, and
+  [collections and iteration](15-collections-and-iteration.md) for the one-shot stream surface. `Option`, `Step`, `Iterator`, and `Generator` preserve `scoped`
 elements; a sealed cursor exposes scoped `next`, `close`, and `cancel`, with `Step.Done` and
 `Option.None` taking an origin at the use site. `Iterable`, the `for` protocol, and the concrete
-mutable collections adopt read-only views in a later slice.
+mutable collections use read-only `view()` factories: a view implements the scoped refinement
+contracts, uses a receiver-tied cursor in `for`, and cannot outlive its source. Structural
+mutation invalidates active view cursors.
 
 ## Multiple resources and cleanup order
 

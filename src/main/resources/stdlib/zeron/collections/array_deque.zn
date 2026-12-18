@@ -6,12 +6,19 @@ import zeron.internal.unwrapSome;
 class ArrayDequeIterator<T admits mutable + scoped> is Iterator<T> {
     values: ArrayDeque<T>;
     position: Int;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(values: ArrayDeque<T>) = ArrayDequeIterator<T>.new(values, 0);
+    public constructor from(values: ArrayDeque<T>, modifications: &Array<Int>) =
+        ArrayDequeIterator<T>.new(values, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<T> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<T>.Done();
+        }
         if (this.position >= this.values.size) return Step<T>.Done();
         let value = this.values.at(this.position);
         this.position = this.position + 1;
@@ -36,11 +43,16 @@ public class ArrayDeque<T admits mutable>
     values: &Array<T>;
     head: Int;
     elementCount: Int;
+    modifications: &Array<Int>;
 
     private constructor new;
 
+    private mut markModified(): Unit {
+        this.modifications[0] = this.modifications[0] + 1;
+    }
+
     /// Creates an empty deque.
-    public constructor empty() = ArrayDeque<T>.new(allocateArray<T>(4), 0, 0);
+    public constructor empty() = ArrayDeque<T>.new(allocateArray<T>(4), 0, 0, [0]);
 
     /// Creates a deque holding each argument, in order.
     public constructor of(elements: T...) = ArrayDeque<T>.fromArray(elements);
@@ -55,7 +67,7 @@ public class ArrayDeque<T admits mutable>
             values[index] = source[index];
             index = index + 1;
         }
-        return ArrayDeque<T>.new(values, 0, source.length);
+        return ArrayDeque<T>.new(values, 0, source.length, [0]);
     }
 
     private indexAt(offset: Int): Int = (this.head + offset) % this.values.length;
@@ -112,6 +124,7 @@ public class ArrayDeque<T admits mutable>
         this.values[position] = value;
         this.head = position;
         this.elementCount = elementCount + 1;
+        this.markModified();
     }
 
     /// Adds `value` at the final end of the deque.
@@ -119,6 +132,7 @@ public class ArrayDeque<T admits mutable>
         this.ensureCapacity(elementCount + 1);
         this.values[this.indexAt(elementCount)] = value;
         this.elementCount = elementCount + 1;
+        this.markModified();
     }
 
     /// Removes and returns the first element, or `None` when the deque is empty.
@@ -130,6 +144,7 @@ public class ArrayDeque<T admits mutable>
         if (next >= this.values.length) next = 0;
         this.head = next;
         this.elementCount = elementCount - 1;
+        this.markModified();
         return Option.Some(value);
     }
 
@@ -140,11 +155,13 @@ public class ArrayDeque<T admits mutable>
         let value = this.values[index];
         clearArraySlot<T>(this.values, index);
         this.elementCount = elementCount - 1;
+        this.markModified();
         return Option.Some(value);
     }
 
     /// Removes every element.
     public mut clear(): Unit {
+        if (elementCount == 0) return;
         let mut index = 0;
         while (index < elementCount) {
             clearArraySlot<T>(this.values, this.indexAt(index));
@@ -152,6 +169,7 @@ public class ArrayDeque<T admits mutable>
         }
         this.head = 0;
         this.elementCount = 0;
+        this.markModified();
     }
 
     /// Combines the elements from left to right into a single value.
@@ -175,13 +193,9 @@ public class ArrayDeque<T admits mutable>
 
     implementation InPlaceReversible<ArrayDeque<_>> {
         fn reverse<A>(this: &ArrayDeque<A>): &ArrayDeque<A> {
-            let mut left = 0;
-            let mut right = this.elementCount - 1;
-            while (left < right) {
-                this.swapOffsets(left, right);
-                left = left + 1;
-                right = right - 1;
-            }
+            let reversed = this.reversed();
+            this.clear();
+            for (let value in reversed) this.addLast(value);
             return this;
         }
     }
@@ -206,7 +220,7 @@ public class ArrayDeque<T admits mutable>
     }
 
     /// Returns an iterator over the elements, from first to last.
-    public iterator(): &Iterator<T> = ArrayDequeIterator<T>.from(this);
+    public iterator(): &Iterator<T> = ArrayDequeIterator<T>.from(this, this.modifications);
 
     /// Returns a read-only view of this deque tied to the receiver's scope.
     public scoped fn view(): scoped ArrayDequeView<T> = ArrayDequeView<T>.from(this);

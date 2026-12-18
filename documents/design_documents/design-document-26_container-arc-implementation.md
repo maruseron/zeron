@@ -227,7 +227,7 @@ All six stages of part 19 are landed.
   pattern binding carries the carrier origin, `Option` extensions work through scoped receivers,
   and unscoped control witnesses reject scoped options with a named diagnostic. The API index moves
   to schema 30 with the `borrow` property flag and the standard-library API version to 28.
-- Part 20 (ZEP-0238): implementation in progress. Stages 1-3 landed: the scoped refinement
+- Part 20 (ZEP-0238): implementation landed on 2026-12-18. Stages 1-3: the scoped refinement
   contracts and view shape rules, the base-plus-refinement `for` protocol with scoped payload
   origins, and per-collection views plus receiver-tied factories for `ArrayList`, `ArrayDeque`,
   `LinkedList`, and `ConsList`. Stages 4-5 landed: `ScopedIterable` supplies the scoped `forEach`,
@@ -236,5 +236,18 @@ All six stages of part 19 are landed.
   `SortedSet`, `HashMap`, and `SortedMap` expose read-only views behind `ScopedSet` and
   `ScopedMap` with scoped `Pair` components. Concrete view receivers allow scalar observations,
   lookup and projection reads, and carrier origins while write members stay rejected. Stage 6
-  remains: API-index/separate-compilation round trips, structural mutation cursor invalidation,
-  documentation, and the release-wide API-version consolidation.
+  landed: `AdmittedContainerTest` round-trips the refinement contracts, view results, scoped
+  `iterator`, and per-position qualifiers, and `Zep0238AcceptanceTest` covers structural mutation
+  cursor invalidation across the viewed collections. Views and iterators are live and fail fast
+  on structural changes with `A collection was modified during iteration.`; value replacement at
+  an existing slot or key does not invalidate a cursor. Guides document the view surface and the
+  fail-fast rule. The standard-library API version advances once to 29 together with part 7.
+- Part 7 (ZEP-0197): implementation landed on 2026-12-18. Stages 1-4 supplied the one-shot
+  runtime lifecycle, conformance removal, witness dispatch, and the `zeron.collections.Stream.*`
+  extension module. Stage 5 audited and migrated `for`-over-stream call sites and guides. Stage 6
+  consolidated the standard-library API version to 29 and documented the one-shot migration.
+  Stage 7 marks stream extension operators and terminals `once`, makes `isClosed` a `borrow`
+  inspection, makes `close` `scoped mut`, and gives `Stream.filter` the `borrow` predicate contract.
+  The lifecycle state machine is shared internally with `Generator` through `OneShotLifecycle`
+  while preserving the three exact stream panic messages. `once` constructors remain rejected by
+  ZEP-0222, so stream constructors keep their plain result signatures.

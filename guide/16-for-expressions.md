@@ -44,10 +44,12 @@ generators or result expression.
 ## Lazy streams and stream operations
 
 `yield expression` is the final clause of a lazy for-expression. It selects the value produced for
-each path and returns a `Stream<T>`; it does not consume that stream. The ordinary `Stream<T>`
-methods remain available for transformations and limits:
+ each path and returns a one-shot `Stream<T>`; it does not consume that stream. Import the stream
+ extension module for the stream-specific operators:
 
 ```zeron
+import zeron.collections.Stream.*;
+
 let middle = (for number in [1, 2, 3, 4, 5, 6]
     yield number)
     .drop(2)
@@ -58,8 +60,8 @@ Here `middle` is a stream of `3`, `4`, and `5`. Operations such as `map`, `filte
 `dropWhile`, and `takeWhile` are library methods, not for-expression clauses. They can be composed
 with a yielded stream like any other stream.
 
-Each traversal requests iterators from its sources as needed. A for-expression does not promise that
-those sources are replayable or will return the same values on each traversal.
+The pipeline requests iterators from its sources as needed during its one terminal consumption.
+To run it again, rebuild it from the sources.
 
 ## Collecting into a sink
 

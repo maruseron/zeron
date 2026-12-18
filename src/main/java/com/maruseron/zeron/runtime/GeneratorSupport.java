@@ -27,9 +27,9 @@ public final class GeneratorSupport {
 
     private final Object body;
     private final ContinuationProvider.Session session;
+    private final OneShotLifecycle lifecycle = OneShotLifecycle.open();
     private Object value;
     private boolean started;
-    private boolean done;
 
     public static GeneratorSupport open(final Object body) {
         return new GeneratorSupport(body);
@@ -52,43 +52,46 @@ public final class GeneratorSupport {
     ///
     /// Returns false once the body completes normally.
     public boolean advance(final Object receive) {
-        if (done) return false;
+        if (lifecycle.isDone()) return false;
+        lifecycle.beginPull("generator");
         started = true;
         try {
             session.resume(unit());
         } catch (final Throwable failure) {
-            done = true;
+            lifecycle.markDone();
             return sneakyThrow(failure);
         }
         if (session.isDone()) {
-            done = true;
+            lifecycle.markDone();
             return false;
         }
         value = yieldValue(session.suspendedPayload());
+        lifecycle.pause();
         try {
             invoke(receive, new Object[]{value});
         } catch (final Throwable failure) {
-            done = true;
+            lifecycle.markDone();
             return sneakyThrow(failure);
         }
         return true;
     }
 
     public boolean isDone() {
-        return done;
+        return lifecycle.isDone();
     }
 
     /// Stops a started body, returning its cleanup failure, or null.
     ///
     /// Cancelling before the first pull marks the cursor done without invoking the lambda.
     public Object cancel() {
-        if (done) return null;
-        done = true;
-        if (!started) return null;
-        try {
-            if (!session.isDone()) session.cancel();
-        } catch (final Throwable failure) {
-            return failure;
+        if (lifecycle.close()) {
+            if (!started) return null;
+            try {
+                if (!session.isDone()) session.cancel();
+            } catch (final Throwable failure) {
+                return failure;
+            }
+            return null;
         }
         return null;
     }

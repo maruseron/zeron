@@ -66,8 +66,13 @@ presence or absence of a value and is explained in [Option and Result](19-option
 `Option`, `Step`, `Iterator`, and `Generator` admit `scoped` elements. Their scoped members are
 callable through a sealed cursor or carrier, and pattern matching binds the payload at that origin.
 A read-only container can opt in with `admits scoped` / `admits once`; see
-[generics](13-generics.md) for the supported shape and the `Box<scoped T>` source form. `Iterable`,
-the `for` protocol, and the concrete collections adopt read-only views in a later slice.
+[generics](13-generics.md) for the supported shape and the `Box<scoped T>` source form. A mutable
+collection keeps its unscoped `Iterable` contract and exposes a read-only view through its `view()`
+factory, for example `ArrayListView<T>` or `HashMapView<K, V>`. Views implement the scoped
+refinement contracts (`ScopedIterable`, `ScopedSized`, `ScopedList`, `ScopedSet`, `ScopedMap`, and
+the scoped sequence capabilities). A `for` loop over a view uses a receiver-tied cursor and binds
+each payload at the view's origin. Views are live: reads see later writes through the mutable
+collection.
 The loop takes care of asking for items until there are no more.
 
 An iterator is mutable because it remembers its position and moves forward each time `next()` is
@@ -142,7 +147,8 @@ of all the numbers first. The `IntRange` type is provided in `zeron.ranges`.
 ## Lists and streams
 
 The `zeron.collections` package also provides `ArrayList<T>`, `HashSet<T>`, `HashMap<K, V>`, and
-`Stream<T>`. All of them can be visited with a `for` loop, but they are useful for different jobs.
+`Stream<T>`. The collections can be visited with a `for` loop; a `Stream<T>` is a one-shot pipeline
+consumed by terminal operations instead. They are useful for different jobs.
 
 `List<T>`, `Set<T>`, and `Map<K, V>` are contracts, so a function can accept any implementation.
 The standard library ships one implementation of each: `ArrayList<T>` keeps its elements in order
@@ -287,33 +293,48 @@ backing heap array order, and only `poll` returns ascending values. Use it when 
 repeated access to the smallest (or, with a reversed comparator, largest) element rather than a
 full ordering.
 
-`SortedMap` iterates an in-order snapshot of the keys it holds when iteration begins; mutating the
-map while iterating it is a programming error. `SortedSet` iterates ascending elements.
+`SortedMap` iterates its keys in ascending order. Views and iterators are live, not snapshots. A
+structural change to a viewed mutable collection invalidates active cursors: the next `next()` call
+raises a fixed panic, and the base collection iterators follow the same rule. Replacing a value at
+an existing slot or key is not a structural change. `SortedSet` iterates ascending elements.
 
-A `Stream<T>` is useful when you want to describe steps for producing or transforming values. Its
-operations include `map`, `filter`, `flatMap`, `take`, `drop`, `takeWhile`, and `dropWhile`:
+A `Stream<T>` is useful when you want to describe steps for producing or transforming values. It
+is a one-shot lazy pipeline: it is not an `Iterable`, so `for` loops do not accept it. Import the
+stream extension module for the stream-specific operators and terminal operations:
 
 ```zeron
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 
-let doubled = Stream<Int>.fromArray([1, 2, 3])
+let results = Stream<Int>.fromArray([1, 2, 3])
     .map(value -> value * 2)
-    .filter(value -> value > 2);
-let results = doubled.toList();
+    .filter(value -> value > 2)
+    .toList();
 ```
 
 The stream describes the work to do; `map` and `filter` do not immediately build a new list.
-Values are requested when an operation consumes the stream, such as `toList()`, `count()`, or a
-`for` loop. `sortedBy(compare)` is a stateful intermediate operation: the first traversal buffers
-every element, sorts the buffer, and then yields the elements in order, so it costs `O(n)` extra
-space per traversal.
+Values are requested when a terminal operation consumes the stream, such as `toList()`, `count()`,
+or `fold()`. Every terminal operation closes the cursor on every exit path. `map`, `filter`,
+`flatMap`, and `mapFilter` come from the `Functor`, `Monad`, and `Filterable` witnesses; `filter`
+is the stream extension with a `borrow` predicate; `take`, `drop`, `takeWhile`, `dropWhile`,
+`sortedBy`, `flatMapIterable`, and the terminal operations are extensions. Stream operators consume their stream binding: a second terminal operation, a second
+pipeline, or use after `close()` is a programming error. The compiler rejects an obvious second use
+of a local, and the runtime raises a panic for aliases, fields, and nested use. Use a list when you
+need to store the resulting values and revisit them.
+
+`Stream.from(source)` and `source.stream()` start from a replayable `Iterable`; the pipeline is
+one-shot, so build a new stream from the source for another pass. `close()` is idempotent and
+effect-free; `dispose()` and `cancel()` report cursor cleanup failure through `DisposeFailure`.
+`sortedBy(compare)` is a stateful intermediate operation: the first pull buffers every element,
+sorts the buffer, and then yields the elements in order, so it costs `O(n)` extra space.
 
 ```zeron
 let byLength = Stream<String>.fromArray(["ccc", "a", "bb"])
     .sortedBy((a, b) -> a.length().compareTo(b.length()))
     .toList();
-``` Use a stream to express a sequence of transformations, and use a list when you need to
-store the resulting values and change or revisit them.
+```
+A stream uses a `borrow` predicate for `filter`, so the predicate observes each pulled element
+without consuming it.
 
 `collect` reduces a stream through the operations that build a collector: an initial accumulator, a
 step that combines the accumulator with an element, and a conversion of the final accumulator.
@@ -377,7 +398,7 @@ because it depends on how `Hashable` distributes keys.
 | `IdentityHashMap<K, V>` | hash-based on identity; expected constant time | not specified |
 | `SortedSet<T>`, `SortedMap<K, V>` | lookup `O(log n)`; insertion and removal `O(n)` because the ordered arrays shift | ascending by `Comparable` |
 | `PriorityQueue<T>` | `peek` `O(1)`; `add` and `poll` `O(log n)`; remove by value `O(n)` | backing heap order, not sorted; `poll` is ascending |
-| `Stream<T>` | one pass per traversal; most stages `O(1)` per element; `sorted`/`sortedBy` `O(n log n)` time and `O(n)` space | source order, except stateful stages |
+| `Stream<T>` | one terminal consumption; most stages `O(1)` per element; `sortedBy` `O(n log n)` time and `O(n)` space | source order, except stateful stages |
 | `IntRange` | `O(1)` per element | ascending or descending, inclusive bounds |
 
 Ordering rules to keep in mind:
@@ -390,10 +411,12 @@ you hold does.
   treat values that compare equal as the same element or key.
 - `sorted` and `sort` are unstable: equal elements may change relative order. Use `sortedBy` with a
   comparator that breaks ties when the order of equal elements matters.
-- `Stream` preserves the encounter order of its source. `sortedBy` buffers and reorders, so it is
-  the one stage that costs `O(n)` space per traversal.
-- Do not mutate a collection while iterating it, except through the cursor the iteration created.
-  `SortedMap` documents this as a programming error; the same discipline applies everywhere.
+- `Stream` preserves the encounter order of its source during its single consumption. `sortedBy`
+  buffers and reorders, so it is the one stage that costs `O(n)` space.
+- Do not make structural changes to a mutable collection while iterating it or a view of it. The
+  bundled list, deque, linked-list, hash, and sorted collection iterators fail fast on the next
+  `next()` call with the fixed panic `A collection was modified during iteration.` Replacing a value
+  at an existing slot or key is not a structural change.
 
 ## Mutable containers of scoped values
 
@@ -414,10 +437,10 @@ class ScopedBuffer<T admits scoped> {
 }
 ```
 
-The shape is strict. Apart from the write, a member may read the element only through a
-`borrow` member. A mutable container also admits `mut fn clear(): Unit`, which empties it in place,
-and one removal `mut fn remove(): T?`, which returns the empty form. Both keep the receiver's
-origin and need the sealed `&` view. The shape still rejects a second write, a mutable property, and
+The shape is strict. Apart from the write, a member may read the element only through a
+`borrow` member. A mutable container also admits `mut fn clear(): Unit`, which empties it in place,
+and one removal `mut fn remove(): T?`, which returns the empty form. Both keep the receiver's
+origin and need the sealed `&` view. The shape still rejects a second write, a mutable property, and
 a member that takes and returns the element.
 
 A write needs a sealed `&` view, and the value must come from the same scope as the container:
@@ -458,26 +481,26 @@ fn promote(flag: Boolean, scopedPart: FrozenList<scoped File>,
 Construction is not a join. `FrozenList.of(first, second)` with two different scopes stays
 rejected, because construction has no merge point to justify a joined scope.
 
-## Combining two scoped containers
-
-A read-only container may declare the two multi-source combinators `concat` and `zip`. Each takes one
-container of the same element and returns the container itself:
-
-```zeron
-// members of FrozenList<T admits scoped>
-public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T>
-public borrow fn zip(other: FrozenList<scoped T>): FrozenList<scoped T>
-```
-
-`concat` joins the two input origins with the join rule, so the result cannot leave either input's
-scope. `zip` pairs elements positionally, so both inputs must come from one scope; a mismatch reports
-`ZR2048`. An empty input has no origin, so the result takes the other input's origin. A combinator
-body builds the result as a fresh instance of the container from the receiver and its one argument;
-returning that construction is accepted, while the call site still assigns the joined or equal
-origin. Only these two names are admitted; another member that takes the container stays rejected.
-The affine shapes stay out of this rule, because combining affine inputs needs a transfer rule they
-do not have.
-
+## Combining two scoped containers
+
+A read-only container may declare the two multi-source combinators `concat` and `zip`. Each takes one
+container of the same element and returns the container itself:
+
+```zeron
+// members of FrozenList<T admits scoped>
+public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T>
+public borrow fn zip(other: FrozenList<scoped T>): FrozenList<scoped T>
+```
+
+`concat` joins the two input origins with the join rule, so the result cannot leave either input's
+scope. `zip` pairs elements positionally, so both inputs must come from one scope; a mismatch reports
+`ZR2048`. An empty input has no origin, so the result takes the other input's origin. A combinator
+body builds the result as a fresh instance of the container from the receiver and its one argument;
+returning that construction is accepted, while the call site still assigns the joined or equal
+origin. Only these two names are admitted; another member that takes the container stays rejected.
+The affine shapes stay out of this rule, because combining affine inputs needs a transfer rule they
+do not have.
+
 ## Consuming containers of affine elements
 
 A container can admit values that may be used once, written `class AffineList<T admits once>`. The

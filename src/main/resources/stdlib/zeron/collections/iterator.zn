@@ -30,3 +30,6 @@ public contract Iterator<T admits nullable + mutable + scoped> {
     /// Ordinary iterators have nothing to cancel, so the default closes.
     default scoped mut cancel(): Unit performs DisposeFailure = this.close();
 }
+
+/// Raises the fail-fast failure for a mutable collection changed during iteration.
+external fn raiseCollectionModified(): Boolean;

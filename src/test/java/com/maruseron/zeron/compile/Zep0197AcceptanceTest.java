@@ -31,7 +31,8 @@ public final class Zep0197AcceptanceTest {
 
             public fn reuse(): Int {
                 let stream = Stream<Int>.of(1);
-                stream.count();
+                let alias = stream;
+                alias.count();
                 return stream.count();
             }
 
@@ -43,8 +44,9 @@ public final class Zep0197AcceptanceTest {
 
             public fn nested(): Int {
                 let stream = Stream<Int>.of(1, 2);
+                let alias = stream;
                 stream.forEach(value -> {
-                    stream.count();
+                    alias.count();
                 });
                 return 0;
             }
@@ -288,6 +290,77 @@ public final class Zep0197AcceptanceTest {
             assertPanicMessage(main, "reuse", "A stream is already consumed.");
             assertPanicMessage(main, "afterClose", "A stream is closed.");
             assertPanicMessage(main, "nested", "A stream is currently consuming.");
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    /// ZEP-0197 stage 7: extension operators consume the binding; a second terminal or pipeline call
+    /// is rejected by the moved bit before the runtime backstop is reached. `isClosed` borrows.
+    @Test
+    public void onceSurfaceRejectsSecondUseAndBorrowInspectionDoesNotConsume() throws Exception {
+        final var packageName = uniquePackage("zep0197Once");
+        final var source = """
+                package %s;
+                import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
+
+                public fn allowed(): Int {
+                    let stream = Stream<Int>.of(1, 2, 3);
+                    let inspected = stream.isClosed();
+                    let filtered = stream.filter(value -> value > 1)
+                        .map(value -> value * 2)
+                        .toList();
+                    let flag = if (inspected) then 1 else 0;
+                    return flag * 100 + filtered.size;
+                }
+
+                public fn reused(): Int {
+                    let stream = Stream<Int>.of(1);
+                    stream.count();
+                    return stream.count();
+                }
+
+                public fn pipelineReuse(): Stream<Int> {
+                    let stream = Stream<Int>.of(1);
+                    let first = stream.take(1);
+                    let second = stream.take(1);
+                    return first;
+                }
+
+                public fn borrowThenTerminal(stream: once Stream<Int>): Int =
+                    if (stream.isClosed()) then -1 else stream.count();
+                """.formatted(packageName);
+        assertTrue(resolveErrors(packageName, source).stream()
+                .anyMatch(message -> message.contains("already consumed")));
+        final var dependencySource = """
+                package %s;
+                import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
+
+                public fn allowed(): Int {
+                    let stream = Stream<Int>.of(1, 2, 3);
+                    let inspected = stream.isClosed();
+                    let filtered = stream.filter(value -> value > 1)
+                        .map(value -> value * 2)
+                        .toList();
+                    let flag = if (inspected) then 1 else 0;
+                    return flag * 100 + filtered.size;
+                }
+
+                fn consumeOnce(stream: once Stream<Int>): Int =
+                    if (stream.isClosed()) then -1 else stream.count();
+
+                public fn borrowed(): Int {
+                    let stream = Stream<Int>.of(1, 2, 3);
+                    return consumeOnce(stream);
+                }
+                """.formatted(packageName);
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0197-");
+        try {
+            final var main = compileAndLoad(packageName, dependencySource, output);
+            assertEquals(2, invoke(main, "allowed"));
+            assertEquals(3, invoke(main, "borrowed"));
         } finally {
             deleteTree(output);
         }

@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Partially adopted — the disposal path and the file, text-handle, and HTTP block entry points are implemented; collection and stream surfaces remain |
-| Updated | 2026-12-12 |
+| Status | Adopted — the disposal path, file/text/HTTP block entry points, collection views, cursor contracts, and the one-shot stream surface are implemented |
+| Updated | 2026-12-18 |
 | Applies to | [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md); follow-up adoption in [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0227](../../zeps/ZEP-0227.md), and [ZEP-0238](../../zeps/ZEP-0238.md) |
 
 ## Purpose

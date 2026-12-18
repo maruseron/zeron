@@ -219,7 +219,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Implemented | Shipped | 0.11.0 |
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Implemented | Shipped | 0.11.0 |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Accepted | Unscheduled | — |
+| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Implemented | Unscheduled | — |
 | [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Implemented | Shipped | 0.11.0 |
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Implemented | Shipped | 0.11.0 |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
@@ -260,7 +260,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Unscheduled | - |
 | [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Unscheduled | - |
 | [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Unscheduled | - |
-| [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Accepted | Unscheduled | - |
+| [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Implemented | Unscheduled | — |
 | [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |
 | [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Draft | Unscheduled | - |
 | [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Draft | Unscheduled | - |
@@ -274,6 +274,8 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Accepted | Unscheduled | - |
 | [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Accepted | Unscheduled | - |
 | [ZEP-0251](./ZEP-0251.md) | Uniform Effect Handling in Match Expressions | Draft | Unscheduled | - |
+| [ZEP-0252](./ZEP-0252.md) | Qualified Constructors | Draft | Unscheduled | - |
+| [ZEP-0253](./ZEP-0253.md) | Receiver-Context Contract Variants | Draft | Unscheduled | - |
 
 ## Release history
 

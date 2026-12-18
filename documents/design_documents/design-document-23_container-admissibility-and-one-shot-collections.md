@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Partially implemented. Single-slot and multi-element read-only admissibility, normalization, receiver-conditional views, `borrow` parameters, container `filter`, and standard-library adoption for `Option`/`Step`/`Iterator`/`Generator` are implemented; mutable containers, joins, equations, views, and one-shot streams remain in progress |
+| Status | Implemented. Single-slot and multi-element read-only admissibility, normalization, receiver-conditional views, `borrow` parameters, container `filter`, mutable containers, joins, equations, views, and one-shot streams are implemented across the standard library |
 | Updated | 2026-12-16 |
 | Applies to | [ZEP-0162](../zeps/ZEP-0162.md), [ZEP-0202](../zeps/ZEP-0202.md), [ZEP-0223](../zeps/ZEP-0223.md), [ZEP-0224](../zeps/ZEP-0224.md), [ZEP-0225](../zeps/ZEP-0225.md), [ZEP-0226](../zeps/ZEP-0226.md), [ZEP-0227](../zeps/ZEP-0227.md), [ZEP-0234](../zeps/ZEP-0234.md), [ZEP-0235](../zeps/ZEP-0235.md), [ZEP-0236](../zeps/ZEP-0236.md), [ZEP-0237](../zeps/ZEP-0237.md), [ZEP-0238](../zeps/ZEP-0238.md), [ZEP-0197](../zeps/ZEP-0197.md) |
 
@@ -325,7 +325,7 @@ combinators until a transfer rule exists.
 
 ## One-shot streams and cursors
 
-`Stream<T>` is being redesigned as a one-shot lazy pipeline rather than a replayable `Iterable` view.
+`Stream<T>` is a one-shot lazy pipeline rather than a replayable `Iterable` view.
 A stream owns a single cursor; terminal operations claim and consume it, and a second consumption is
 a programming error (panic), not a raised effect. Reuse as an effect would contaminate the row of
 every consumer, while the condition is a caller defect. The runtime lifecycle remains the backstop
@@ -346,9 +346,9 @@ the lowering cannot express that. Cleanup failure is reported through an effectf
 path, not by making `close` effectful.
 
 `once` is the consuming mode on a stream binding, not a qualifier that selects a one-shot variant:
-every stream is one-shot at runtime. After the container arc lands, `once` terminal and operator
-methods make a second consumption a moved-bit error, `borrow` methods inspect without consuming, and
-`scoped` supplies confinement for close and cursor-returning entry points.
+every stream is one-shot at runtime. `once` terminal and operator methods make a second consumption
+a moved-bit error, `borrow` methods inspect without consuming, and `scoped` supplies confinement
+for close and cursor-returning entry points.
 
 Cursors participate in the same model. `Iterator<T admits scoped>` and `Generator<T admits scoped>`
 declare `scoped mut fn next(): Step<T>`, `scoped mut fn close(): Unit`, and a generator

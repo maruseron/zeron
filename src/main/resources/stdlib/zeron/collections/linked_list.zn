@@ -36,12 +36,19 @@ class LinkedListNode<T admits mutable> {
 
 class LinkedListIterator<T admits mutable + scoped> is Iterator<T> {
     current: &LinkedListNode<T>?;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(node: &LinkedListNode<T>?) = LinkedListIterator<T>.new(node);
+    public constructor from(node: &LinkedListNode<T>?, modifications: &Array<Int>) =
+        LinkedListIterator<T>.new(node, modifications, modifications[0]);
 
     public scoped mut next(): Step<T> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<T>.Done();
+        }
         let node = this.current;
         if (node is null) return Step<T>.Done();
         this.current = node.next();
@@ -66,11 +73,16 @@ public class LinkedList<T admits mutable>
     head: &LinkedListNode<T>?;
     tail: &LinkedListNode<T>?;
     elementCount: Int;
+    modifications: &Array<Int>;
 
     private constructor new;
 
+    private mut markModified(): Unit {
+        this.modifications[0] = this.modifications[0] + 1;
+    }
+
     /// Creates an empty list.
-    public constructor empty() = LinkedList<T>.new(null, null, 0);
+    public constructor empty() = LinkedList<T>.new(null, null, 0, [0]);
 
     /// Creates a list holding each argument, in order.
     public constructor of(elements: T...) = LinkedList<T>.fromArray(elements);
@@ -159,6 +171,7 @@ public class LinkedList<T admits mutable>
         }
         this.head = node;
         this.elementCount = elementCount + 1;
+        this.markModified();
     }
 
     /// Adds `value` at the final end of the list.
@@ -172,6 +185,7 @@ public class LinkedList<T admits mutable>
         }
         this.tail = node;
         this.elementCount = elementCount + 1;
+        this.markModified();
     }
 
     /// Removes and returns the first element, or `None` when the list is empty.
@@ -186,6 +200,7 @@ public class LinkedList<T admits mutable>
             next.linkPrevious(null);
         }
         this.elementCount = elementCount - 1;
+        this.markModified();
         return Option.Some(node.value());
     }
 
@@ -201,14 +216,17 @@ public class LinkedList<T admits mutable>
             previous.linkNext(null);
         }
         this.elementCount = elementCount - 1;
+        this.markModified();
         return Option.Some(node.value());
     }
 
     /// Removes every element.
     public mut clear(): Unit {
+        if (elementCount == 0) return;
         this.head = null;
         this.tail = null;
         this.elementCount = 0;
+        this.markModified();
     }
 
     /// Combines the elements from left to right into a single value.
@@ -225,18 +243,9 @@ public class LinkedList<T admits mutable>
 
     implementation InPlaceReversible<LinkedList<_>> {
         fn reverse<A>(this: &LinkedList<A>): &LinkedList<A> {
-            let mut left = this.head;
-            let mut right = this.tail;
-            while (left is not null and right is not null) {
-                let leftNode = left;
-                let rightNode = right;
-                if (leftNode === rightNode) break;
-                let tmp = leftNode.value();
-                leftNode.replaceValue(rightNode.value());
-                rightNode.replaceValue(tmp);
-                left = leftNode.next();
-                right = rightNode.previous();
-            }
+            let reversed = this.reversed();
+            this.clear();
+            for (let value in reversed) this.addLast(value);
             return this;
         }
     }
@@ -257,7 +266,7 @@ public class LinkedList<T admits mutable>
     }
 
     /// Returns an iterator over the elements, from first to last.
-    public iterator(): &Iterator<T> = LinkedListIterator<T>.from(this.head);
+    public iterator(): &Iterator<T> = LinkedListIterator<T>.from(this.head, this.modifications);
 
     /// Returns a read-only view of this list tied to the receiver's scope.
     public scoped fn view(): scoped LinkedListView<T> = LinkedListView<T>.from(this);

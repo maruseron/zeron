@@ -510,7 +510,7 @@ public class Stream<T admits mutable>
         Stream<T>.from(ConcatStream<T>.new(fst, snd));
 
     /// Closes this stream without consuming it. Idempotent and effect-free.
-    public mut close(): Unit {
+    public scoped mut fn close(): Unit {
         if (this.runtime.close()) this.cursor.close();
     }
 
@@ -525,13 +525,13 @@ public class Stream<T admits mutable>
     }
 
     /// Whether `close` has closed this stream.
-    public isClosed(): Boolean = this.runtime.isClosed();
+    public borrow fn isClosed(): Boolean = this.runtime.isClosed();
 
     /// Claims this stream's single cursor for a terminal operation.
     ///
     /// This is internal plumbing for the stream extensions; application code uses a terminal
     /// operation instead.
-    public openCursor(): &StreamCursorHandle<T> {
+    public scoped fn openCursor(): &StreamCursorHandle<T> {
         this.runtime.claimTerminal();
         let streamCursor = StreamCursor<T>.of(this.cursor, this.runtime);
         return streamCursor;
@@ -540,7 +540,7 @@ public class Stream<T admits mutable>
     /// Consumes this stream while building one derived pipeline and returns its source.
     ///
     /// This is internal plumbing for the stream extensions.
-    public claimDerivedSource(): Iterable<T> {
+    public once fn claimDerivedSource(): Iterable<T> {
         this.runtime.claimDerived();
         return this.source;
     }

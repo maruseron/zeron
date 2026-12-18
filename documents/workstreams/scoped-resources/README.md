@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md), [ZEP-0252](../../zeps/ZEP-0252.md), [ZEP-0253](../../zeps/ZEP-0253.md) |
 
 ## Mission
 
@@ -45,7 +45,7 @@ numbers follow ZEP allocation order, not execution order.
 | 4 | A | [ZEP-0185](../../zeps/ZEP-0185.md) | Scoped contract requirements and defaults, overrides, and extension methods | 1, 2, 3 | Shipped | `0.10.0` |
 | 5 | A | [ZEP-0158](../../zeps/ZEP-0158.md) | Expression-valued resource blocks with scoped receivers | 1, 2, 3 | Shipped | `0.11.0` |
 | 6 | A | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Shipped | `0.11.0` |
-| 7 | F | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15, 17, 18, 20 (plus 13, 14, 19 transitively) | Accepted | — |
+| 7 | F | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15, 17, 18, 20 (plus 13, 14, 19 transitively) | Ready | — |
 | 8 | B | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Shipped | `0.11.0` |
 | 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6; rebase after 7 and 15 | Draft | — |
 | 10 | B | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Shipped | `0.11.0` |
@@ -58,11 +58,13 @@ numbers follow ZEP allocation order, not execution order.
 | 17 | C | [ZEP-0235](../../zeps/ZEP-0235.md) | Affine function parameters and consuming transformations: function-type `once` parameters, the `AffineList` fixture, multi-element affinity, and at-most-once element transfer | 11, 12 | Ready | — |
 | 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Ready | — |
 | 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Ready | — |
-| 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Accepted | — |
+| 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Ready | — |
+| 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: general construction-result qualifier slot, `once` construction results, `scoped` relative-origin constructors, and future result-mode extension point | 1–3, 10, 19 | Draft | — |
+| 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Draft | — |
 
 ## Milestones
 
-The workstream is grouped into five implementation milestones (A–E) plus the end consumer (F).
+The workstream is grouped into five implementation milestones (A–E), the end consumer (F), and two follow-up milestones (G–H).
 
 | Milestone | Name | Parts | Outcome | Current state |
 | --- | --- | --- | --- | --- |
@@ -70,8 +72,10 @@ The workstream is grouped into five implementation milestones (A–E) plus the e
 | B | Base admissibility | 8, 10, 11 | Single-slot and multi-element read-only admissibility, plus `once` binding affinity | Shipped in `0.11.0` |
 | C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Parts 12, 17, and 18 `Ready` |
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | All parts `Ready` |
-| E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Accepted; part 16 remains Draft and is not nominated |
-| F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Accepted; intentionally last |
+| E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Parts 15 and 20 `Ready`; part 16 remains Draft and is not nominated |
+| F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | `Ready`; intentionally last |
+| G | Constructor qualifiers | 21 | General construction-result qualifiers and future result modes | Draft; follow-up not nominated |
+| H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Draft; follow-up not nominated |
 
 Milestones are concern groups, not strictly serial phases. The dependency graph gives the execution
 order: part 12 → part 17 → part 13 → part 14 → parts 18 and 19 → part 15 → part 20 → part 7. Part 16
@@ -225,7 +229,9 @@ concrete collections through read-only views after parts 15 and 19. Its design w
 2026-12-12: scoped refinement contracts and per-collection view classes win, views do not borrow the
 receiver and are live rather than snapshots, `for` accepts both base and refinement contracts,
 `ConsList` direct construction is a follow-up, and `Map`/`SortedMap` adopt `Pair<scoped K, scoped V>`
-with per-position qualifiers.
+with per-position qualifiers. Its implementation landed on 2026-12-18: all six stages are in place,
+including the API-index round trips, live fail-fast view cursors, documentation, and the combined
+standard-library API version 29.
 
 Part 16 ([ZEP-0234](../../zeps/ZEP-0234.md)) adds the index surface on top of that hierarchy: the
 `shapes stable` type property, `Slot<E>` values that carry a checked position and its size, and
@@ -251,11 +257,37 @@ every pipeline-building or terminal operator is `once` with only inspection mark
 Part 7's direct prerequisites are parts 8, 10, 11, 12, 15, 17, 18, and 20. Because part 15 requires
 parts 14 and 18, part 18 requires parts 14 and 17, part 14 requires part 13, and part 20 requires
 parts 15 and 19, the end consumer also requires parts 13, 14, and 19 transitively. It does not require
-part 16. The runtime slice may proceed now, but the part cannot become `Ready` or be selected until
-milestone E is ready.
+part 16. Its implementation landed on 2026-12-18, so the part is `Ready` and eligible for selection:
+stream extension operators and terminals are `once`, `isClosed` is a `borrow` inspection, `close` is
+`scoped mut`, `filter` borrows each pulled element, and the lifecycle state machine is shared
+internally with `Generator` through `OneShotLifecycle`. The standard-library API version 29
+consolidates this surface with parts 15 and 20. Constructors keep their plain signatures because
+ZEP-0222 rejects `once` on constructors; [ZEP-0252](../../zeps/ZEP-0252.md) drafts the follow-up constructor qualifier mechanism.
 
 The runtime lifecycle remains the backstop for aliases, fields, abandonment, and non-local uses; `once`
 is binding-level affinity, not object-level uniqueness.
+
+### G. Constructor qualifiers
+
+Part 21 ([ZEP-0252](../../zeps/ZEP-0252.md)) drafts a general construction-result qualifier slot
+before `constructor`. The first slice supports `once` construction results, so a one-shot value is
+fresh and affine from the call site instead of starting as a copyable local. The same slot supports
+relative `scoped` constructors using [ZEP-0237](../../zeps/ZEP-0237.md)'s unique-input origin
+equation and the canonical `scoped once` composition. `nullable` and `readonly` are documented as
+future candidates, not part of the first slice. The draft is not on the part-7 path and is not
+nominated in the active release plan; standard-library adoption, including `Stream` and view
+constructors, is follow-up work.
+
+### H. Receiver-context contract variants
+
+Part 22 ([ZEP-0253](../../zeps/ZEP-0253.md)) drafts receiver-context variants for contract operations.
+A contract may declare one operation with different receiver qualifications (`ordinary`, `borrow`,
+`once`, `scoped`, or `scoped once`) and one default per variant. Calls select the variant from the
+receiver context, so `Filterable<F<_>>` can offer ordinary `Option` filtering and affine `Stream`
+filtering in one constraint without a `FilterableOnce` split. The draft uses existing receiver
+qualification and conformance rules rather than a new mode, and keeps the expression-level Stream
+`filter` extension as a temporary bridge. It is a follow-up draft, not on the part-7 path and not
+nominated in the active release plan.
 
 ### Part numbering and sequencing artifact
 

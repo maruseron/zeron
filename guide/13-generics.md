@@ -223,8 +223,8 @@ mixing elements from different origins in one construction is rejected. A generi
 the same way, so `fn take<T admits once>(value: T)` accepts an affine argument, and its body checks
 `T` under the relative qualifier assumption. A qualified container cannot be stored in a field or
 property, named in an effect, or reified, because none of those positions can preserve the flow
-promise. Transformations, equality, mutation, variance, joins, and standard-library adoption belong
-to later slices.
+promise. Transformations, equality, mutation, variance, joins, and standard-library adoption are
+implemented in the collection guides and in [collections and iteration](15-collections-and-iteration.md).
 
 A declaration may opt several parameters in. Each admitted parameter is one element position, and a
 member may take one position and return another, which is what a map lookup needs:

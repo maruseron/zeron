@@ -15,12 +15,19 @@ fn clearArraySlot<T admits nullable + mutable>(values: &Array<T>, index: Int): U
 class ArrayListIterator<T admits mutable + scoped> is Iterator<T> {
     values: ArrayList<T>;
     position: Int;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(values: ArrayList<T>) = ArrayListIterator<T>.new(values, 0);
+    public constructor from(values: ArrayList<T>, modifications: &Array<Int>) =
+        ArrayListIterator<T>.new(values, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<T> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<T>.Done();
+        }
         if (this.position >= this.values.size) return Step<T>.Done();
         let value = this.values.at(this.position);
         this.position = this.position + 1;
@@ -48,6 +55,7 @@ public class ArrayList<T admits mutable>
        CollectionBuilder<ArrayList<_>> {
     values: &Array<T>;
     elementCount: Int;
+    modifications: &Array<Int>;
 
     private constructor new;
 
@@ -55,7 +63,7 @@ public class ArrayList<T admits mutable>
     public constructor of(elements: T...) = ArrayList<T>.fromArray(elements);
 
     /// Creates an empty list.
-    public constructor empty() = ArrayList<T>.new(allocateArray<T>(4), 0);
+    public constructor empty() = ArrayList<T>.new(allocateArray<T>(4), 0, [0]);
 
     /// Creates a list holding a copy of every element of `source`.
     public constructor fromArray(source: Array<T>) {
@@ -83,6 +91,10 @@ public class ArrayList<T admits mutable>
     }
 
     private checkIndex(index: Int): Boolean = index >= 0 and index < elementCount;
+
+    private mut markModified(): Unit {
+        this.modifications[0] = this.modifications[0] + 1;
+    }
 
     /// The number of elements in the list.
     public property size: Int {
@@ -140,6 +152,7 @@ public class ArrayList<T admits mutable>
         this.ensureCapacity(elementCount + 1);
         this.values[elementCount] = value;
         this.elementCount = elementCount + 1;
+        this.markModified();
         return true;
     }
 
@@ -156,6 +169,7 @@ public class ArrayList<T admits mutable>
         }
         this.values[index] = value;
         this.elementCount = elementCount + 1;
+        this.markModified();
         return true;
     }
 
@@ -172,6 +186,7 @@ public class ArrayList<T admits mutable>
             }
             this.elementCount = elementCount - 1;
             clearArraySlot<T>(values, elementCount);
+            this.markModified();
             return removed;
         }
         return Option.None();
@@ -179,12 +194,14 @@ public class ArrayList<T admits mutable>
 
     /// Removes every element.
     public mut clear(): Unit {
+        if (elementCount == 0) return;
         let mut index = 0;
         while (index < elementCount) {
             clearArraySlot<T>(values, index);
             index = index + 1;
         }
         this.elementCount = 0;
+        this.markModified();
     }
 
     /// Combines the elements from left to right into a single value.
@@ -206,13 +223,9 @@ public class ArrayList<T admits mutable>
 
     implementation InPlaceReversible<ArrayList<_>> {
         fn reverse<A>(this: &ArrayList<A>): &ArrayList<A> {
-            let mut left = 0;
-            let mut right = this.elementCount - 1;
-            while (left < right) {
-                this.swapAt(left, right);
-                left += 1;
-                right -= 1;
-            }
+            let reversed = this.reversed();
+            this.clear();
+            for (let value in reversed) this.add(value);
             return this;
         }
     }
@@ -237,7 +250,7 @@ public class ArrayList<T admits mutable>
     }
 
     /// Returns an iterator over the elements, in index order.
-    public iterator(): &Iterator<T> = ArrayListIterator<T>.from(this);
+    public iterator(): &Iterator<T> = ArrayListIterator<T>.from(this, this.modifications);
 
     /// Returns a read-only view of this list tied to the receiver's scope.
     public scoped fn view(): scoped ArrayListView<T> = ArrayListView<T>.from(this);
@@ -298,5 +311,9 @@ default witness InPlaceSortable<ArrayList<_>> for ArrayList<_> {
     fn sortBy<A admits mutable>(
         this: &ArrayList<A>,
         compare: (A, A) -> Ordering
-    ): Unit = sortArrayList(this, compare);
+    ): Unit {
+        let sorted = sortedArrayList(this, compare);
+        this.clear();
+        for (let value in sorted) this.add(value);
+    }
 }

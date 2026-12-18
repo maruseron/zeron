@@ -29,13 +29,21 @@ class HashTableIterator<K, V admits mutable> is Iterator<Pair<K, V>> {
     buckets: &Array<HashTableEntry<K, V>?>;
     bucketIndex: Int;
     current: HashTableEntry<K, V>?;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(buckets: &Array<HashTableEntry<K, V>?>) =
-        HashTableIterator<K, V>.new(buckets, 0, null);
+    public constructor from(
+        buckets: &Array<HashTableEntry<K, V>?>,
+        modifications: &Array<Int>
+    ) = HashTableIterator<K, V>.new(buckets, 0, null, modifications, modifications[0]);
 
     public scoped mut next(): Step<Pair<K, V>> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<Pair<K, V>>.Done();
+        }
         while (this.current is null) {
             if (this.bucketIndex >= this.buckets.length) return Step<Pair<K, V>>.Done();
             let entry = this.buckets[this.bucketIndex];
@@ -57,13 +65,21 @@ class HashTableKeyIterator<K admits scoped, V admits mutable> is Iterator<K> {
     buckets: &Array<HashTableEntry<K, V>?>;
     bucketIndex: Int;
     current: HashTableEntry<K, V>?;
+    modifications: &Array<Int>;
+    expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(buckets: &Array<HashTableEntry<K, V>?>) =
-        HashTableKeyIterator<K, V>.new(buckets, 0, null);
+    public constructor from(
+        buckets: &Array<HashTableEntry<K, V>?>,
+        modifications: &Array<Int>
+    ) = HashTableKeyIterator<K, V>.new(buckets, 0, null, modifications, modifications[0]);
 
     public scoped mut next(): Step<K> {
+        if (this.modifications[0] != this.expectedModifications) {
+            if (raiseCollectionModified()) { }
+            return Step<K>.Done();
+        }
         while (this.current is null) {
             if (this.bucketIndex >= this.buckets.length) return Step<K>.Done();
             let entry = this.buckets[this.bucketIndex];
@@ -91,8 +107,13 @@ class HashTable<K, V admits mutable> {
     elementCount: Int;
     hashFunction: (K) -> Long;
     equalityFunction: (K, K) -> Boolean;
+    modifications: &Array<Int>;
 
     private constructor new;
+
+    private mut markModified(): Unit {
+        this.modifications[0] = this.modifications[0] + 1;
+    }
 
     public constructor fromOperations(
         hashFunction: (K) -> Long,
@@ -102,7 +123,8 @@ class HashTable<K, V admits mutable> {
             generateArray<HashTableEntry<K, V>?>(8, (_) -> null),
             0,
             hashFunction,
-            equalityFunction
+            equalityFunction,
+            [0]
         );
 
     private bucketIndex(hash: Long, capacity: Int): Int {
@@ -240,6 +262,7 @@ class HashTable<K, V admits mutable> {
         this.buckets[index] =
             HashTableEntry<K, V>.of(key, value, hash, this.buckets[index]);
         this.elementCount = this.elementCount + 1;
+        this.markModified();
         return Option<V>.None();
     }
 
@@ -289,20 +312,25 @@ class HashTable<K, V admits mutable> {
         let removed = this.removeEntry(index, key, hash);
         if (removed.isSome()) {
             this.elementCount = this.elementCount - 1;
+            this.markModified();
         }
         return removed;
     }
 
     public mut clear(): Unit {
+        if (this.elementCount == 0) return;
         let mut index = 0;
         while (index < this.buckets.length) {
             this.buckets[index] = null;
             index = index + 1;
         }
         this.elementCount = 0;
+        this.markModified();
     }
 
-    public iterator(): &Iterator<Pair<K, V>> = HashTableIterator<K, V>.from(this.buckets);
+    public iterator(): &Iterator<Pair<K, V>> =
+        HashTableIterator<K, V>.from(this.buckets, this.modifications);
 
-    public keyIterator(): &Iterator<K> = HashTableKeyIterator<K, V>.from(this.buckets);
+    public keyIterator(): &Iterator<K> =
+        HashTableKeyIterator<K, V>.from(this.buckets, this.modifications);
 }

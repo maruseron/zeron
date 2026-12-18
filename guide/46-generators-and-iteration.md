@@ -30,6 +30,7 @@ including `for` loops and `Stream.from`.
 import zeron.collections.generator;
 import zeron.collections.Step;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.lang.Yield;
 
 let numbers = generator<Int> {
@@ -155,6 +156,7 @@ stay lazy. The stream asks the generator for one value at a time, and `take`, `t
 `all` stop pulling when they have their answer. When the stream finishes or is abandoned, it closes
 the generator cursor it created, so body cleanup still runs.
 
+A stream is one-shot: each terminal operation consumes it, and another pass needs a new stream from the source.
 The difference is what each layer owns:
 
 - A generator body describes one pull sequence and owns its local resources.

@@ -152,6 +152,32 @@ public class ConsListView<T admits mutable + scoped>
     }
 
     public isEmpty(): Boolean = this.source.isEmpty();
+
+    /// Returns a new view with `transform` applied to each element.
+    public scoped fn map<U admits mutable>(transform: (scoped T) -> U): scoped ConsListView<U> {
+        let mut items = ArrayList<U>.empty();
+        for (let item in this) items.add(transform(item));
+        let mut result: ConsList<U> = ConsList<U>.empty();
+        let mut index = items.size - 1;
+        while (index >= 0) {
+            result = result.prepend(unwrapSome(items.at(index)));
+            index -= 1;
+        }
+        return ConsListView<U>.from(result);
+    }
+
+    /// Returns a new view of the elements accepted by `predicate`.
+    public scoped fn filter(predicate: (scoped T) -> Boolean): scoped ConsListView<T> {
+        let mut items = ArrayList<T>.empty();
+        for (let item in this) if (predicate(item)) items.add(item);
+        let mut result: ConsList<T> = ConsList<T>.empty();
+        let mut index = items.size - 1;
+        while (index >= 0) {
+            result = result.prepend(unwrapSome(items.at(index)));
+            index -= 1;
+        }
+        return ConsListView<T>.from(result);
+    }
 }
 
 /// A `ConsList` is persistent, so only the copying `Sortable` capability applies.

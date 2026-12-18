@@ -169,4 +169,41 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
 
     /// Returns an iterator over the keys in ascending order.
     public keyIterator(): &Iterator<K> = SortedKeyIterator<K, V>.from(this);
+
+    /// Returns a read-only view of this map tied to the receiver's scope.
+    public scoped fn view(): scoped SortedMapView<K, V> = SortedMapView<K, V>.from(this);
+}
+
+/// A read-only view of a `SortedMap`.
+public class SortedMapView<K: Comparable<K> admits scoped, V admits mutable + scoped>
+    is ScopedMap<K, V>,
+       ScopedSized<Pair<K, V>>,
+       ScopedSequenced<Pair<K, V>> {
+    source: SortedMap<K, V>;
+
+    private constructor new;
+
+    public constructor from(source: SortedMap<K, V>) = SortedMapView<K, V>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<Pair<K, V>> = this.source.iterator();
+
+    public scoped fn keyIterator(): scoped &Iterator<K> = this.source.keyIterator();
+
+    public containsKey(key: K): Boolean = this.source.containsKey(key);
+
+    public get(key: K): Option<V> = this.source.get(key);
+
+    public first(): Option<Pair<K, V>> = this.source.first();
+
+    public last(): Option<Pair<K, V>> = this.source.last();
+
+    public firstKey(): Option<K> = this.source.firstKey();
+
+    public lastKey(): Option<K> = this.source.lastKey();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }

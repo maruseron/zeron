@@ -118,4 +118,32 @@ public class HashMap<K: Hashable<K>, V admits mutable>
 
     /// Returns an iterator over the keys, in unspecified order.
     public keyIterator(): &Iterator<K> = table.keyIterator();
+
+    /// Returns a read-only view of this map tied to the receiver's scope.
+    public scoped fn view(): scoped HashMapView<K, V> = HashMapView<K, V>.from(this);
+}
+
+/// A read-only view of a `HashMap`.
+public class HashMapView<K: Hashable<K> admits scoped, V admits mutable + scoped>
+    is ScopedMap<K, V>,
+       ScopedSized<Pair<K, V>> {
+    source: HashMap<K, V>;
+
+    private constructor new;
+
+    public constructor from(source: HashMap<K, V>) = HashMapView<K, V>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<Pair<K, V>> = this.source.iterator();
+
+    public scoped fn keyIterator(): scoped &Iterator<K> = this.source.keyIterator();
+
+    public containsKey(key: K): Boolean = this.source.containsKey(key);
+
+    public get(key: K): Option<V> = this.source.get(key);
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }

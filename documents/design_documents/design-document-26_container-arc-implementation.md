@@ -230,6 +230,11 @@ All six stages of part 19 are landed.
 - Part 20 (ZEP-0238): implementation in progress. Stages 1-3 landed: the scoped refinement
   contracts and view shape rules, the base-plus-refinement `for` protocol with scoped payload
   origins, and per-collection views plus receiver-tied factories for `ArrayList`, `ArrayDeque`,
-  `LinkedList`, and `ConsList`. Stage 4 started: `ScopedIterable` supplies the scoped `forEach`,
-  `fold`, `any`, `all`, and `count` defaults, and generic method resolution preserves the scoped
-  signature. View `map`/`filter`, `Set`/`Map`/`Pair` adoption, and the API-index round trip remain.
+  `LinkedList`, and `ConsList`. Stages 4-5 landed: `ScopedIterable` supplies the scoped `forEach`,
+  `fold`, `any`, `all`, and `count` defaults, generic method resolution preserves the scoped
+  signature, each sequence view provides receiver-tied `map` and `filter`, and `HashSet`,
+  `SortedSet`, `HashMap`, and `SortedMap` expose read-only views behind `ScopedSet` and
+  `ScopedMap` with scoped `Pair` components. Concrete view receivers allow scalar observations,
+  lookup and projection reads, and carrier origins while write members stay rejected. Stage 6
+  remains: API-index/separate-compilation round trips, structural mutation cursor invalidation,
+  documentation, and the release-wide API-version consolidation.

@@ -54,4 +54,33 @@ public class SortedSet<T: Comparable<T>>
 
     /// Returns an iterator over the elements in ascending order.
     public iterator(): &Iterator<T> = this.entries.keyIterator();
+
+    /// Returns a read-only view of this set tied to the receiver's scope.
+    public scoped fn view(): scoped SortedSetView<T> = SortedSetView<T>.from(this);
+}
+
+/// A read-only view of a `SortedSet`.
+public class SortedSetView<T: Comparable<T> admits scoped>
+    is ScopedSet<T>,
+       ScopedSized<T>,
+       ScopedSequenced<T> {
+    source: SortedSet<T>;
+
+    private constructor new;
+
+    public constructor from(source: SortedSet<T>) = SortedSetView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public contains(value: T): Boolean = this.source.contains(value);
+
+    public first(): Option<T> = this.source.first();
+
+    public last(): Option<T> = this.source.last();
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }

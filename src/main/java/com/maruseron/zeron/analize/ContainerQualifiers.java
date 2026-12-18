@@ -97,8 +97,32 @@ final class ContainerQualifiers {
     private static int parameterPosition(final Stmt.ClassDecl declaration,
                                          final FunctionDescriptor descriptor) {
         final var parameters = declaration.typeParameters();
+        var result = descriptor.returnType();
+        while (true) {
+            if (result instanceof com.maruseron.zeron.domain.ReferenceDescriptor reference) {
+                result = reference.baseType();
+            } else if (result instanceof com.maruseron.zeron.domain.NullableDescriptor nullable) {
+                result = nullable.baseType();
+            } else {
+                break;
+            }
+        }
         for (var position = 0; position < parameters.size(); position++) {
-            if (parameters.get(position).equals(descriptor.returnType())) return position;
+            if (parameters.get(position).equals(result)) return position;
+        }
+        // A carrier result such as `Option<V>` stands for the position of its single element.
+        if (result instanceof GenericDescriptor generic
+                && generic.typeParameters().size() == 1) {
+            final var carrier = generic.baseType().name();
+            final var dot = carrier.lastIndexOf('.');
+            final var simple = dot < 0 ? carrier : carrier.substring(dot + 1);
+            if (simple.equals("Option") || simple.equals("Step")) {
+                for (var position = 0; position < parameters.size(); position++) {
+                    if (parameters.get(position).equals(generic.typeParameters().getFirst())) {
+                        return position;
+                    }
+                }
+            }
         }
         return -1;
     }

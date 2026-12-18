@@ -19,3 +19,19 @@ public contract Map<K, V admits mutable> requires Iterable<Pair<K, V>> {
     /// Returns an iterator over the keys, in unspecified order.
     keyIterator(): &Iterator<K>;
 }
+
+/// A map read through a view whose keys and values stay inside the view's scope.
+///
+/// Each entry is read at the key and value positions of the receiver's origin. The lookup key is
+/// compared and never stored.
+public contract ScopedMap<K admits mutable + scoped, V admits mutable + scoped>
+    requires ScopedIterable<Pair<K, V>> {
+    /// Whether the map holds an entry for `key`.
+    containsKey(key: K): Boolean;
+
+    /// Returns the value stored for `key`, or `None` when the key is absent.
+    get(key: K): Option<V>;
+
+    /// Returns a receiver-tied iterator over the keys, in unspecified order.
+    scoped fn keyIterator(): scoped &Iterator<K>;
+}

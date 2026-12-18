@@ -12,3 +12,12 @@ public contract Set<T admits mutable> requires Iterable<T> {
     /// Whether `value` is an element of the set.
     contains(value: T): Boolean;
 }
+
+/// A set read through a view whose elements stay inside the view's scope.
+///
+/// This is the scoped refinement of `Set`. Membership compares the argument with the view's
+/// elements but never stores it.
+public contract ScopedSet<T admits mutable + scoped> requires ScopedIterable<T> {
+    /// Whether `value` is an element of the set.
+    contains(value: T): Boolean;
+}

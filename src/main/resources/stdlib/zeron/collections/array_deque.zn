@@ -236,4 +236,18 @@ public class ArrayDequeView<T admits mutable + scoped>
     }
 
     public isEmpty(): Boolean = this.source.isEmpty();
+
+    /// Returns a new view with `transform` applied to each element.
+    public scoped fn map<U admits mutable>(transform: (scoped T) -> U): scoped ArrayDequeView<U> {
+        let mut result = ArrayDeque<U>.empty();
+        for (let item in this) result.add(transform(item));
+        return ArrayDequeView<U>.from(result);
+    }
+
+    /// Returns a new view of the elements accepted by `predicate`.
+    public scoped fn filter(predicate: (scoped T) -> Boolean): scoped ArrayDequeView<T> {
+        let mut result = ArrayDeque<T>.empty();
+        for (let item in this) if (predicate(item)) result.add(item);
+        return ArrayDequeView<T>.from(result);
+    }
 }

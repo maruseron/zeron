@@ -97,7 +97,9 @@ final class ScopedFlow {
             // disposal body must make. Reads through any other sealed value stay sealed, so an
             // alias still cannot publish the receiver's state, and a `scoped` result is the way a
             // library author marks a receiver-tied view.
-            case Expr.Property property -> property.borrowReceiverProperty() || isReceiver(property.receiver)
+            case Expr.Property property -> property.borrowReceiverProperty()
+                    || isReceiver(property.receiver)
+                    || isScopedViewType(property.receiver.getType())
                     ? null
                     : originOf(property.receiver);
             case Expr.MemberCall call -> results.get(call);
@@ -328,8 +330,10 @@ final class ScopedFlow {
 
     /// ZEP-0238: a fresh view constructed only from the receiver or its own members, such as
     /// `ArrayListView.from(this)`, is receiver-tied.
-    private static boolean isReceiverDerivedConstruction(final Expr value) {
+    private boolean isReceiverDerivedConstruction(final Expr value) {
         if (!(value instanceof Expr.MemberCall call) || call.resolvedClassName() == null) return false;
+        final var declaration = context.classes.get(call.resolvedClassName());
+        if (declaration != null && AdmittedContainerRules.isScopedView(declaration)) return true;
         if (call.arguments.isEmpty()) return false;
         for (final var argument : call.arguments) {
             if (!isReceiver(argument) && !isReceiverMemberRead(argument)) return false;
@@ -549,9 +553,18 @@ final class ScopedFlow {
         if (result.typeParameters().size() != 1) return false;
         final var receiver = ContainerQualifiers.applied(call.receiver.getType());
         if (receiver == null || receiver.typeParameters().isEmpty()) return true;
-        final var receiverElement = receiver.typeParameters().getFirst();
         final var resultElement = result.typeParameters().getFirst();
-        return resultElement.equals(receiverElement);
+        final var position = ContainerQualifiers.elementPosition(context, receiver, call);
+        if (position >= 0 && position < receiver.typeParameters().size()
+                && resultElement.equals(receiver.typeParameters().get(position))) {
+            return true;
+        }
+        for (final var receiverArgument : receiver.typeParameters()) {
+            if (resultElement.equals(receiverArgument)) return true;
+            if (resultElement instanceof GenericDescriptor resultGeneric
+                    && resultGeneric.typeParameters().contains(receiverArgument)) return true;
+        }
+        return false;
     }
 
     private static boolean isCarrierApplication(final GenericDescriptor generic) {
@@ -565,16 +578,20 @@ final class ScopedFlow {
         final var receiverOrigin = originOf(call.receiver);
         final var descriptor = resolvedDescriptor(call);
         final var container = ContainerQualifiers.qualified(call.receiver.getType());
+        final var appliedReceiver = ContainerQualifiers.applied(call.receiver.getType());
+        final var receiverView = isScopedViewType(call.receiver.getType());
         // ZEP-0237: the declared position this member returns, so a multi-parameter container
         // answers each element read at its own position.
         final var elementPosition = container != null
-                ? ContainerQualifiers.elementPosition(context, container, call) : -1;
+                ? ContainerQualifiers.elementPosition(context, container, call)
+                : receiverView && appliedReceiver != null
+                ? ContainerQualifiers.elementPosition(context, appliedReceiver, call) : -1;
         // ZEP-0237 stage 5: `concat` joins the two input origins and `zip` requires them to match.
         final var combination = scopedCombination(call, receiverOrigin);
         // A qualified container was admitted by its declaration's member shape: its element-returning
         // member is the only escaping surface, and the view rewrites it to a scoped result. Ordinary
         // observations such as `isEmpty` therefore stay callable without a 'scoped' modifier.
-        final var containerView = container != null;
+        final var containerView = container != null || receiverView;
         // An extension method carries its receiver as the first invocation parameter, so the
         // scoped receiver flag lives there and the remaining flags shift by one.
         final var extension = call.resolvedExtensionMethod() != null;
@@ -623,10 +640,12 @@ final class ScopedFlow {
                                 + "container."));
             }
             final var scopedContains = !write && call.name.lexeme().equals("contains")
-                    && container != null && container.isScoped() && receiverOrigin != null;
+                    && ((container != null && container.isScoped()) || receiverView)
+                    && receiverOrigin != null;
             if (scopedContains) {
                 for (final var argument : call.arguments) {
                     final var argumentOrigin = originOf(argument);
+                    if (argumentOrigin == null && isScalarValue(argument.getType())) continue;
                     if (argumentOrigin == null || argumentOrigin.token() != receiverOrigin.token()) {
                         Zeron.resolutionError(new ResolutionError(
                                 DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, call.name,
@@ -673,6 +692,11 @@ final class ScopedFlow {
                 results.put(call, scopedOrigin != null
                         ? scopedOrigin
                         : new Origin(call.name, "receiver of '" + call.name.lexeme() + "'"));
+            } else if (receiverView && receiverOrigin != null
+                    && ContainerQualifiers.qualified(call.getType()) != null) {
+                results.put(call, elementPosition >= 0
+                        ? elementOrigin(call.receiver, elementPosition, receiverOrigin)
+                        : receiverOrigin);
             } else if (scopedElementRead(container, elementPosition)
                     || scopedRemoval(container, call, descriptor)) {
                 // Elimination: an element read keeps its own position's origin, and a removal keeps
@@ -929,6 +953,8 @@ final class ScopedFlow {
                     property.name, "A scoped block receiver cannot read field or property '"
                             + property.name.lexeme() + "'; only scoped members are callable."));
         }
+        if (isScopedViewType(property.receiver.getType())) return;
+        if (isProductComponent(property)) return;
         if (isSealed(property.receiver)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
                     property.name, "A scoped value cannot read field or property '"
@@ -942,6 +968,38 @@ final class ScopedFlow {
         if (call.resolvedContractMethod() != null) return call.resolvedContractMethod().typeDescriptor();
         if (call.resolvedExtensionMethod() != null) return call.resolvedExtensionMethod().typeDescriptor();
         return null;
+    }
+
+    private boolean isScopedViewType(final TypeDescriptor type) {
+        final var applied = ContainerQualifiers.applied(type);
+        if (applied == null) return false;
+        final var declaration = context.classes.get(applied.baseType().name());
+        return declaration != null && AdmittedContainerRules.isScopedView(declaration);
+    }
+
+    private boolean isProductComponent(final Expr.Property property) {
+        final var applied = ContainerQualifiers.applied(property.receiver.getType());
+        if (applied == null) return false;
+        final var product = context.products.get(applied.baseType().name());
+        return product != null && product.components().stream()
+                .anyMatch(component -> component.name().lexeme().equals(property.name.lexeme()));
+    }
+
+    private static boolean isScalarValue(final TypeDescriptor type) {
+        var base = type;
+        while (true) {
+            if (base instanceof ReferenceDescriptor reference) base = reference.baseType();
+            else if (base instanceof NullableDescriptor nullable) base = nullable.baseType();
+            else break;
+        }
+        return base instanceof com.maruseron.zeron.domain.IntDescriptor
+                || base instanceof com.maruseron.zeron.domain.LongDescriptor
+                || base instanceof com.maruseron.zeron.domain.FloatDescriptor
+                || base instanceof com.maruseron.zeron.domain.BooleanDescriptor
+                || base instanceof com.maruseron.zeron.domain.CharDescriptor
+                || base instanceof com.maruseron.zeron.domain.ByteDescriptor
+                || base instanceof com.maruseron.zeron.domain.StringDescriptor
+                || base instanceof com.maruseron.zeron.domain.UnitDescriptor;
     }
 
     private static boolean isMutableView(final TypeDescriptor type) {

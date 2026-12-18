@@ -270,6 +270,20 @@ public class ArrayListView<T admits mutable + scoped>
     }
 
     public isEmpty(): Boolean = this.source.isEmpty();
+
+    /// Returns a new view with `transform` applied to each element.
+    public scoped fn map<U admits mutable>(transform: (scoped T) -> U): scoped ArrayListView<U> {
+        let mut result = ArrayList<U>.empty();
+        for (let item in this) result.add(transform(item));
+        return ArrayListView<U>.from(result);
+    }
+
+    /// Returns a new view of the elements accepted by `predicate`.
+    public scoped fn filter(predicate: (scoped T) -> Boolean): scoped ArrayListView<T> {
+        let mut result = ArrayList<T>.empty();
+        for (let item in this) if (predicate(item)) result.add(item);
+        return ArrayListView<T>.from(result);
+    }
 }
 
 /// An `ArrayList` can produce a sorted copy and sort itself in place.

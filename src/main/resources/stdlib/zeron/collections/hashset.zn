@@ -54,4 +54,28 @@ public class HashSet<T: Hashable<T>>
 
     /// Returns an iterator over the set's elements, in unspecified order.
     public iterator(): &Iterator<T> = values.keyIterator();
+
+    /// Returns a read-only view of this set tied to the receiver's scope.
+    public scoped fn view(): scoped HashSetView<T> = HashSetView<T>.from(this);
+}
+
+/// A read-only view of a `HashSet`.
+public class HashSetView<T: Hashable<T> admits scoped>
+    is ScopedSet<T>,
+       ScopedSized<T> {
+    source: HashSet<T>;
+
+    private constructor new;
+
+    public constructor from(source: HashSet<T>) = HashSetView<T>.new(source);
+
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+
+    public contains(value: T): Boolean = this.source.contains(value);
+
+    public property size: Int {
+        get = this.source.size;
+    }
+
+    public isEmpty(): Boolean = this.source.isEmpty();
 }

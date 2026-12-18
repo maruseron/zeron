@@ -2,6 +2,7 @@ package generators;
 
 import zeron.collections.Step;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.collections.generator;
 import zeron.lang.Yield;
 import zeron.resource.Disposable;
@@ -114,8 +115,7 @@ fn streamClosesRaw(): Int performs DisposeFailure {
         }
     };
     let stream = Stream<Int>.from(generator<Int>(body)).map(value -> value * 2);
-    let mut total = 0;
-    for (let value in stream) total = total + value;
+    let total = stream.fold(0, (sum, value) -> sum + value);
     return total * 10 + state[0];
 }
 

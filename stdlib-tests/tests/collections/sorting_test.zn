@@ -4,6 +4,7 @@ import zeron.collections.ArrayList;
 import zeron.collections.ConsList;
 import zeron.collections.LinkedList;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.test.Test;
 import zeron.test.TestFailure;
 import zeron.test.assertEquals;
@@ -55,12 +56,12 @@ public fn streamSortsByComparator(): Unit performs TestFailure {
 }
 
 @Test
-public fn sortedStreamIsReplayable(): Unit performs TestFailure {
+public fn sortedStreamBuffersOnce(): Unit performs TestFailure {
     let values = Stream<Int>.fromArray([2, 1])
-        .sortedBy((a, b) -> a.compareTo(b));
-    let count = values.count();
-    assertEquals("2:1", count.toString() + ":"
-        + values.toList().at(0).getOrElse(0).toString());
+        .sortedBy((a, b) -> a.compareTo(b))
+        .toList();
+    assertEquals("2:1", values.size.toString() + ":"
+        + values.at(0).getOrElse(0).toString());
 }
 
 @Test

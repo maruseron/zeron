@@ -1,5 +1,7 @@
 package zeron.collections;
 
+import zeron.resource.DisposeFailure;
+
 /// One step of an iterator.
 ///
 /// - `Yield` carries the next element.
@@ -22,4 +24,9 @@ public contract Iterator<T admits nullable + mutable + scoped> {
     /// `for` and the `Stream` adapters call this on the cursor they own, including on `break`,
     /// `return`, and exceptional exit. Ordinary iterators have nothing to release.
     default scoped mut close(): Unit = ();
+
+    /// Stops the cursor and reports cleanup failure as [DisposeFailure].
+    ///
+    /// Ordinary iterators have nothing to cancel, so the default closes.
+    default scoped mut cancel(): Unit performs DisposeFailure = this.close();
 }

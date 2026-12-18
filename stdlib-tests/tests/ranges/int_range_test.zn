@@ -1,6 +1,7 @@
 package ranges;
 
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.ranges.IntRange;
 import zeron.test.Test;
 import zeron.test.TestFailure;

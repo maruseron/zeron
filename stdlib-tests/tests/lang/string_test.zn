@@ -6,6 +6,7 @@ import zeron.lang.Result;
 import zeron.lang.StringJoiner;
 import zeron.collections.Collector;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.test.Test;
 import zeron.test.TestFailure;
 import zeron.test.assertEquals;
@@ -19,7 +20,7 @@ fn describe(value: Option<Char>): String = match (value) {
 
 @Test
 public fn splitJoinsPartsAndKeepsATrailingEmptyPart(): Unit performs TestFailure =
-    assertEquals("a|b|", String.join("a,b,".split(",")) {
+    assertEquals("a|b|", String.join("a,b,".split(",").toList()) {
         this.separator = "|";
     });
 
@@ -29,7 +30,7 @@ public fn splitCountsEveryPart(): Unit performs TestFailure =
 
 @Test
 public fn emptySeparatorSplitsIntoCharacters(): Unit performs TestFailure =
-    assertEquals("a|b|c", String.join("abc".split("")) {
+    assertEquals("a|b|c", String.join("abc".split("").toList()) {
         this.separator = "|";
     });
 
@@ -43,7 +44,7 @@ public fn emptySeparatorOnEmptyTextYieldsNoParts(): Unit performs TestFailure =
 
 @Test
 public fn linesYieldsASingleLineForTextWithoutNewlines(): Unit performs TestFailure =
-    assertEquals("only", String.join("only".lines()) {
+    assertEquals("only", String.join("only".lines().toList()) {
         this.separator = "|";
     });
 
@@ -99,7 +100,7 @@ public fn toFloatParsesScientificNotationAndRejectsInvalidText(): Unit performs 
 @Test
 public fn splitRegexSplitsOnMatches(): Unit performs TestFailure =
     assertEquals("a|b|c", match ("a1b22c".splitRegex("[0-9]+")) {
-        case Result.Ok(parts) -> String.join(parts) {
+        case Result.Ok(parts) -> String.join(parts.toList()) {
             this.separator = "|";
         };
         case Result.Err(_) -> "unexpected";
@@ -161,11 +162,10 @@ public fn aJoinerCanConsumeAStreamDirectly(): Unit performs TestFailure {
     let config = JoinerConfig.new();
     config.separator = "-";
     assertEquals("1-2-3", StringJoiner.fromConfig(config)
-        .join(Stream<Int>.fromArray([1, 2, 3]).map(value -> value.toString())));
+        .join(Stream<Int>.fromArray([1, 2, 3]).map(value -> value.toString()).toList()));
 }
 
 @Test
-public fn eachTraversalOfASplitStartsFromTheBeginning(): Unit performs TestFailure {
-    let parts = "a,b,c".split(",");
-    assertEquals(6, parts.count() + parts.count());
+public fn eachSplitStartsFromTheBeginning(): Unit performs TestFailure {
+    assertEquals(6, "a,b,c".split(",").count() + "a,b,c".split(",").count());
 }

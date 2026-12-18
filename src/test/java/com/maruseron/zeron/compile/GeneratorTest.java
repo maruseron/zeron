@@ -32,6 +32,7 @@ public final class GeneratorTest {
                 import zeron.collections.generator;
                 import zeron.collections.Step;
                 import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
                 import zeron.lang.Yield;
                 import zeron.resource.Disposable;
                 import zeron.resource.DisposeFailure;
@@ -150,8 +151,7 @@ public final class GeneratorTest {
                         }
                     };
                     let stream = Stream<Int>.from(generator<Int>(body)).map(value -> value * 2);
-                    let mut total = 0;
-                    for (let value in stream) total = total + value;
+                    let total = stream.fold(0, (sum, value) -> sum + value);
                     return total * 10 + state[0];
                 }
 
@@ -233,9 +233,7 @@ public final class GeneratorTest {
                         }
                     };
                     let stream = Stream<Int>.from(generator<Int>(body)).map(value -> value * 2);
-                    for (let value in stream) {
-                        break;
-                    }
+                    stream.any(value -> true);
                     return state[0];
                 }
 

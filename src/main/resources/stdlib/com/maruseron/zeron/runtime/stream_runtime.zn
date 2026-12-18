@@ -1,0 +1,21 @@
+package com.maruseron.zeron.runtime;
+
+/// Host-side lifecycle for `zeron.collections.Stream`.
+///
+/// A terminal operation claims the one cursor; a second terminal use, use after close, or nested
+/// use is a programming error with a distinct message.
+public external class StreamSupport = "com.maruseron.zeron.runtime.StreamSupport" {
+    public static open(): &StreamSupport;
+
+    public claimTerminal(): Unit;
+
+    public claimDerived(): Unit;
+
+    public finishTerminal(): Unit;
+
+    public close(): Boolean;
+
+    public isClosed(): Boolean;
+
+    public isConsumed(): Boolean;
+}

@@ -4,6 +4,14 @@
 
 ### Compiler and language work
 
+- ZEP-0197 stages 1-4: `Stream` is now a one-shot pipeline with a private cursor and lifecycle
+  state. Terminal extensions claim, consume, and close the cursor on every exit; `close` is
+  effect-free and idempotent while `dispose`/`cancel` report cleanup failure. `Stream` no longer
+  implements `Iterable` or `Foldable`, inherent pipeline and terminal members are removed,
+  witnesses dispatch through internal helpers, and the moved operators live in the explicitly
+  imported `zeron.collections.Stream.*` extension module (`flatMapIterable` replaces the old
+  `Iterable`-returning `flatMap`). Standard-library sources and tests are migrated; the static
+  `once`/`scoped` surface, API-index version bump, and guide updates remain for later stages.
 - The `ZR3022` warning now explains that `let mut` controls reassignment rather than mutation
   permission, and that mutation permission comes from `&T`. When the local's type is already a
   mutable reference such as `&Array<Int>`, the warning names that type and notes that `let mut`

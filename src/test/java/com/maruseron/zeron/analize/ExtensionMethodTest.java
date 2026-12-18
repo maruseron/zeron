@@ -24,6 +24,7 @@ public final class ExtensionMethodTest {
             final var app = unit("""
                     package app;
                     import zeron.collections.*;
+                    import zeron.collections.Stream.*;
                     extension ArrayList<Int> {
                         fn sum(): Int = this.stream().fold(0, (acc, item) -> acc + item);
                     }
@@ -107,6 +108,7 @@ public final class ExtensionMethodTest {
             final var app = unit("""
                     package app;
                     import zeron.collections.*;
+                    import zeron.collections.Stream.*;
                     extension ArrayList<Int> {
                         fn sum(): Int = this.stream().fold(0, (acc, item) -> acc + item);
                     }

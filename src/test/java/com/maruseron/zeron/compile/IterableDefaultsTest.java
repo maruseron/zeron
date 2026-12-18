@@ -17,6 +17,7 @@ public final class IterableDefaultsTest {
             package app;
 
             import zeron.collections.*;
+            import zeron.collections.Stream.*;
 
             fn result(): Int {
                 let values = ArrayList<Int>.of(1, 2, 3);

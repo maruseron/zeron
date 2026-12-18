@@ -2,6 +2,7 @@ package collections;
 
 import zeron.collections.ArrayList;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import witness zeron.collections.ArrayFoldable;
 import zeron.control.Foldable;
 import zeron.control.Functor;
@@ -34,14 +35,16 @@ fn foldAll<F<_>: Foldable<F>>(values: F<Int>): Int =
 
 @Test
 public fn genericStreamOperations(): Unit performs TestFailure {
-    assertEquals(9, foldAll<Stream<_>>(
-        mapAll<Stream<_>, Int, Int>(Stream<Int>.of(1, 2, 3), value -> value + 1)));
-    assertEquals(26, foldAll<Stream<_>>(flatMapAll<Stream<_>, Int, Int>(
-        Stream<Int>.of(1, 2), value -> Stream<Int>.of(value, value + 10))));
-    assertEquals(11, foldAll<Stream<_>>(applyAll<Stream<_>, Int, Int>(
+    assertEquals(9, mapAll<Stream<_>, Int, Int>(Stream<Int>.of(1, 2, 3), value -> value + 1)
+        .fold(0, (total, value) -> total + value));
+    assertEquals(26, flatMapAll<Stream<_>, Int, Int>(
+        Stream<Int>.of(1, 2), value -> Stream<Int>.of(value, value + 10))
+        .fold(0, (total, value) -> total + value));
+    assertEquals(11, applyAll<Stream<_>, Int, Int>(
         Stream<Int>.of(1, 2),
-        Stream<(Int) -> Int>.of(value -> value + 1, value -> value * 2))));
-    assertEquals(7, foldAll<Stream<_>>(pureAll<Stream<_>, Int>(7)));
+        Stream<(Int) -> Int>.of(value -> value + 1, value -> value * 2))
+        .fold(0, (total, value) -> total + value));
+    assertEquals(7, pureAll<Stream<_>, Int>(7).fold(0, (total, value) -> total + value));
 }
 
 @Test

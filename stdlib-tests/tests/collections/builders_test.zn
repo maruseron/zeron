@@ -1,5 +1,8 @@
 package collections;
 
+import zeron.collections.Stream;
+import zeron.collections.Stream.*;
+
 import zeron.collections.ArrayList;
 import zeron.collections.ListBuilder;
 import zeron.collections.MapBuilder;

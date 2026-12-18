@@ -2,6 +2,8 @@ package collections;
 
 import zeron.collections.HashMap;
 import zeron.collections.HashSet;
+import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.lang.Hashable;
 import zeron.lang.Pair;
 import zeron.test.Test;

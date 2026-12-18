@@ -254,6 +254,7 @@ public final class DoNotationTest {
                 package %s;
 
                 import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
 
                 fn doubled(): Stream<Int> = do<Stream<_>> {
                     let value <- Stream.of(1, 2, 3);
@@ -275,14 +276,15 @@ public final class DoNotationTest {
                 package %s;
 
                 import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
 
-                fn cartesian(xs: Stream<Int>, ys: Stream<Int>): Stream<Int> = do<Stream<_>> {
+                fn cartesian(xs: Stream<Int>, ys: () -> Stream<Int>): Stream<Int> = do<Stream<_>> {
                     let x <- xs;
-                    let y <- ys;
+                    let y <- ys();
                     yield x * 100 + y;
                 };
 
-                fn total(): Int = cartesian(Stream<Int>.of(1, 2), Stream<Int>.of(10, 20))
+                fn total(): Int = cartesian(Stream<Int>.of(1, 2), () -> Stream<Int>.of(10, 20))
                     .fold(0, (accumulator, value) -> accumulator + value);
                 """.formatted(packageName);
         try (final var loader = compile(packageName, source)) {
@@ -375,6 +377,7 @@ public final class DoNotationTest {
                 package %s;
 
                 import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
 
                 fn evens(values: Stream<Int>): Stream<Int> = do<Stream<_>> {
                     let value <- values;
@@ -387,8 +390,10 @@ public final class DoNotationTest {
 
                 fn repeated(): Int = {
                     let filtered = evens(Stream<Int>.of(1, 2, 3, 4));
-                    yield filtered.fold(0, (a, value) -> a + value)
-                        + filtered.fold(0, (a, value) -> a + value);
+                    let first = filtered.fold(0, (a, value) -> a + value);
+                    let second = evens(Stream<Int>.of(1, 2, 3, 4))
+                        .fold(0, (a, value) -> a + value);
+                    yield first + second;
                 };
 
                 fn guardedDivide(): Stream<Int> = do<Stream<_>> {

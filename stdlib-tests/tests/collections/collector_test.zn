@@ -7,6 +7,7 @@ import zeron.collections.HashMap;
 import zeron.collections.HashSet;
 import zeron.collections.LinkedList;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.test.Test;
 import zeron.test.TestFailure;
 import zeron.test.assertEquals;

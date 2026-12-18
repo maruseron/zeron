@@ -1,6 +1,8 @@
 package collections;
 
+import zeron.collections.ArrayList;
 import zeron.collections.Stream;
+import zeron.collections.Stream.*;
 import zeron.test.Test;
 import zeron.test.TestFailure;
 import zeron.test.assertEquals;
@@ -38,9 +40,8 @@ public fn foldedAndCountedStreams(): Unit performs TestFailure {
 
 @Test
 public fn predicatesShortCircuit(): Unit performs TestFailure {
-    let values = Stream<Int>.fromArray([2, 4, 6]);
-    assertTrue(values.any(value -> value == 4));
-    assertTrue(values.all(value -> value > 0));
+    assertTrue(Stream<Int>.fromArray([2, 4, 6]).any(value -> value == 4));
+    assertTrue(Stream<Int>.fromArray([2, 4, 6]).all(value -> value > 0));
 }
 
 @Test
@@ -70,10 +71,9 @@ public fn streamsAreLazyUntilConsumed(): Unit performs TestFailure {
 
 @Test
 public fn emptyStreamPredicatesAreVacuous(): Unit performs TestFailure {
-    let values = Stream<Int>.fromArray([1, 2, 3]).filter(value -> false);
-    assertTrue(values.count() == 0);
-    assertTrue(not values.any(value -> true));
-    assertTrue(values.all(value -> false));
+    assertTrue(Stream<Int>.fromArray([1, 2, 3]).filter(value -> false).count() == 0);
+    assertTrue(not Stream<Int>.fromArray([1, 2, 3]).filter(value -> false).any(value -> true));
+    assertTrue(Stream<Int>.fromArray([1, 2, 3]).filter(value -> false).all(value -> false));
 }
 
 @Test
@@ -86,15 +86,14 @@ public fn takeZeroDoesNotPullUpstream(): Unit performs TestFailure {
 
 @Test
 public fn zeroAndNegativeLimitsAreTotal(): Unit performs TestFailure {
-    let values = Stream<Int>.fromArray([1, 2, 3]);
-    assertEquals(33, values.take(0).count() * 1000
-        + values.take(-1).count() * 100
-        + values.drop(0).count() * 10
-        + values.drop(-1).count());
+    assertEquals(33, Stream<Int>.fromArray([1, 2, 3]).take(0).count() * 1000
+        + Stream<Int>.fromArray([1, 2, 3]).take(-1).count() * 100
+        + Stream<Int>.fromArray([1, 2, 3]).drop(0).count() * 10
+        + Stream<Int>.fromArray([1, 2, 3]).drop(-1).count());
 }
 
 @Test
-public fn aStreamCanBeTraversedRepeatedly(): Unit performs TestFailure {
-    let values = Stream<Int>.fromArray([2, 3]);
-    assertEquals(22, values.count() * 10 + values.count());
+public fn aStreamIsRebuiltFromItsSource(): Unit performs TestFailure {
+    let source = ArrayList<Int>.of(2, 3);
+    assertEquals(22, source.stream().count() * 10 + source.stream().count());
 }

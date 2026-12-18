@@ -1,0 +1,176 @@
+package zeron.collections;
+
+import zeron.lang.Ordering;
+
+/// Stream-specific pipeline and terminal operations.
+///
+/// These are extensions on `Stream` and must be imported explicitly, for example
+/// `import zeron.collections.Stream.*;`. The structure-preserving `map`, `flatMap`, `filter`,
+/// `mapFilter`, and `compact` operations come from the `Functor`, `Monad`, and `Filterable`
+/// witnesses instead.
+public extension<T admits mutable> Stream<T> {
+    /// Returns a stream of the elements of every sequence produced by `transform`.
+    public fn flatMapIterable<R admits mutable>(transform: (T) -> Iterable<R>): Stream<R> {
+        let source = this.claimDerivedSource();
+        return Stream<R>.from(FlatMappedStream<T, R>.new(source, transform));
+    }
+
+    /// Returns a stream that skips the first `count` elements.
+    ///
+    /// The elements are skipped when the first element of the result is requested, not when this
+    /// method is called. Counts below `0` are treated as `0`.
+    public fn drop(count: Int): Stream<T> {
+        let source = this.claimDerivedSource();
+        return Stream<T>.from(DroppedStream<T>.new(source, count));
+    }
+
+    /// Returns a stream of at most the first `count` elements.
+    ///
+    /// Counts below `0` produce an empty stream.
+    public fn take(count: Int): Stream<T> {
+        let source = this.claimDerivedSource();
+        return Stream<T>.from(TakenStream<T>.new(source, count));
+    }
+
+    /// Returns a stream that skips leading elements accepted by `predicate`.
+    public fn dropWhile(predicate: (T) -> Boolean): Stream<T> {
+        let source = this.claimDerivedSource();
+        return Stream<T>.from(DroppedWhileStream<T>.new(source, predicate));
+    }
+
+    /// Returns a stream of the leading elements accepted by `predicate`, stopping at the first
+    /// rejected element.
+    public fn takeWhile(predicate: (T) -> Boolean): Stream<T> {
+        let source = this.claimDerivedSource();
+        return Stream<T>.from(TakenWhileStream<T>.new(source, predicate));
+    }
+
+    /// Returns a stream of this stream's elements ordered by `compare`.
+    ///
+    /// This is a stateful intermediate operation: the first traversal buffers every element, sorts
+    /// the buffer, and then yields the elements in order. Use `compareTo` for the natural order of
+    /// comparable elements.
+    public fn sortedBy(compare: (T, T) -> Ordering): Stream<T> {
+        let source = this.claimDerivedSource();
+        return Stream<T>.from(SortedByStream<T>.new(source, compare));
+    }
+
+    /// Combines the elements from left to right into a single value.
+    public fn fold<R admits mutable, E admits effect...>(
+        initial: R,
+        accumulator: (R, T) -> R performs E
+    ): R performs E {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut result = initial;
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                result = accumulator(result, value);
+                item = cursor.next();
+            }
+            return result;
+        }
+    }
+
+    /// Applies `consumer` to every element, in order, and discards the results.
+    public fn forEach<E admits effect...>(consumer: (T) -> Unit performs E): Unit performs E {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                consumer(value);
+                item = cursor.next();
+            }
+        }
+    }
+
+    /// Whether any element is accepted by `predicate`, stopping at the first acceptance.
+    public fn any<E admits effect...>(predicate: (T) -> Boolean performs E): Boolean performs E {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                if (predicate(value)) return true;
+                item = cursor.next();
+            }
+            return false;
+        }
+    }
+
+    /// Whether every element is accepted by `predicate`, stopping at the first rejection.
+    ///
+    /// An empty stream satisfies `all` for any predicate.
+    public fn all<E admits effect...>(predicate: (T) -> Boolean performs E): Boolean performs E {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                if (not predicate(value)) return false;
+                item = cursor.next();
+            }
+            return true;
+        }
+    }
+
+    /// Counts the elements by traversing the stream.
+    public fn count(): Int {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut total = 0;
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                total = total + 1;
+                item = cursor.next();
+            }
+            return total;
+        }
+    }
+
+    /// Whether the stream has no elements, stopping after the first one.
+    public fn isEmpty(): Boolean {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let item = cursor.next();
+            if (item matches Step.Done()) return true;
+            return false;
+        }
+    }
+
+    /// Collects the elements through the operations that build a collector.
+    public fn collect<R admits mutable, S admits mutable>(
+        initial: S,
+        add: (S, T) -> S,
+        finish: (S) -> R
+    ): R =
+        this.collectWith(Collector.of<S, T, R>(initial, add, finish));
+
+    /// Adds every element to an already-built `collector` and returns its result.
+    public fn collectWith<R admits mutable>(collector: &Collector<T, R>): R {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                if (not collector.add(value)) {
+                    item = Step<T>.Done();
+                } else {
+                    item = cursor.next();
+                }
+            }
+            return collector.finish();
+        }
+    }
+
+    /// Collects every element into a new array-backed list, in traversal order.
+    public fn toList(): ArrayList<T> {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut result = ArrayList<T>.empty();
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                result.add(value);
+                item = cursor.next();
+            }
+            return result;
+        }
+    }
+}

@@ -1713,13 +1713,16 @@ final class MemberInteropResolver {
                 final var spreadElement = SpreadSupport.elementType(
                         context, resolvedArguments[i], call.spreadToken());
                 if (spreadElement != null && TypeSubstitution.containsTypeParameter(formal)) {
-                    TypeUnifier.unifyForInference(formal, spreadElement, substitutions, call.name,
-                            context.typeCompatibility);
+                    TypeUnifier.unifyForInference(formal,
+                            context.typeCompatibility.inferenceView(formal, spreadElement),
+                            substitutions, call.name, context.typeCompatibility);
                 }
                 continue;
             }
             if (TypeSubstitution.containsTypeParameter(formal)) {
-                TypeUnifier.unifyForInference(formal, resolvedArguments[i], substitutions, call.name, context.typeCompatibility);
+                TypeUnifier.unifyForInference(formal,
+                        context.typeCompatibility.inferenceView(formal, resolvedArguments[i]),
+                        substitutions, call.name, context.typeCompatibility);
             }
         }
         for (int i = 0; i < call.arguments.size(); i++) {
@@ -1737,7 +1740,9 @@ final class MemberInteropResolver {
                 if (call.arguments.get(i) instanceof Expr.PropertyReference) {
                     unifyPropertyReferenceArgument(formal, resolvedArguments[i], substitutions, call.name, context.typeCompatibility);
                 } else {
-                    TypeUnifier.unifyForInference(formal, resolvedArguments[i], substitutions, call.name, context.typeCompatibility);
+                    TypeUnifier.unifyForInference(formal,
+                            context.typeCompatibility.inferenceView(formal, resolvedArguments[i]),
+                            substitutions, call.name, context.typeCompatibility);
                 }
             }
         }

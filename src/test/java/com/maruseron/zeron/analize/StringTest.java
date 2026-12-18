@@ -24,6 +24,7 @@ public final class StringTest {
         final var output = Files.createTempDirectory("zeron-string-test");
         final var programName = "StringProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("strings.zn", """
+                import zeron.collections.Stream.*;
                 fn length(): Int = "A😀B".length();
                 fn empty(): Boolean = "".isEmpty();
                 fn nonEmpty(): Boolean = "text".isEmpty();
@@ -138,6 +139,7 @@ public final class StringTest {
         final var output = Files.createTempDirectory("zeron-char-test");
         final var programName = "CharProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("chars.zn", """
+                        import zeron.collections.Stream.*;
                         fn literalEscapes(): Boolean =
                             'A'.toInt() == 65 and '\\n'.toInt() == 10
                             and '\\u{1F600}'.toString() == "😀" and '😀' == '\\u{1F600}';

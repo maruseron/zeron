@@ -58,7 +58,10 @@ public class StringJoiner is Collector<String, String> {
     public finish(): String = this.joined + config.suffix;
 
     /// Adds every element of `values`, in order, and returns the joined text.
-    public mut join(values: Iterable<String>): String = values.stream().collectWith(this);
+    public mut join(values: Iterable<String>): String {
+        for (let value in values) this.add(value);
+        return this.finish();
+    }
 }
 
 /// A failure produced by a regular-expression operation.

@@ -1626,6 +1626,7 @@ public final class StandardLibraryTest {
         Files.writeString(sourceFile, """
                 package %s;
                 import zeron.collections.Iterable;
+                import zeron.collections.Stream.*;
                 import zeron.collections.ArrayIterator;
                 import zeron.collections.Step;
                 import zeron.lang.Cell;
@@ -1638,7 +1639,7 @@ public final class StandardLibraryTest {
                 import zeron.io.println;
                 fn cellResult(): Int = Cell<Int>.new(42).get();
                 fn stringSplitResult(): Int = "a b".split(" ").count();
-                fn stringJoinResult(): String = String.join("a b".split(" ")) { this.separator = "-"; };
+                fn stringJoinResult(): String = String.join("a b".split(" ").toList()) { this.separator = "-"; };
                 fn sum(values: Iterable<Int>): Int {
                     let mut total = 0;
                     for (let value in values) total += value;

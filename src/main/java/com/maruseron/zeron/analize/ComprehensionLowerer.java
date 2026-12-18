@@ -88,12 +88,10 @@ final class ComprehensionLowerer {
         return new Expr.Pipeline(keyword, source, List.of(), false);
     }
 
-    private static Expr.Pipeline flatMap(final Expr stream, final Token keyword,
+    private static Expr flatMap(final Expr stream, final Token keyword,
                                          final Token binding, final Expr.Lambda lambda,
                                          final Expr body) {
-        final var stage = new Expr.PipelineStage.FlatMap(keyword, binding, false, body);
-        stage.setLambda(lambda);
-        return new Expr.Pipeline(keyword, stream, List.of(stage), false);
+        return call(stream, keyword, "flatMap", List.of(lambda));
     }
 
     private static Expr call(final Expr receiver, final Token location, final String method,

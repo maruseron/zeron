@@ -1,11 +1,26 @@
 package zeron.collections;
 
-import zeron.control.Foldable;
-import zeron.internal.unwrapSome;
+import com.maruseron.zeron.runtime.StreamSupport;
+
 import zeron.control.Functor;
 import zeron.control.Applicative;
 import zeron.control.Monad;
 import zeron.control.Filterable;
+import zeron.internal.unwrapSome;
+import zeron.lang.Option;
+import zeron.resource.Disposable;
+import zeron.resource.DisposeFailure;
+
+/// The internal cursor handle used by stream terminal extensions.
+public contract StreamCursorHandle<T admits mutable> {
+    scoped mut next(): Step<T>;
+    scoped mut close(): Unit;
+}
+
+fn emptyIterator<T admits mutable>(): &Iterator<T> =
+    object: Iterator<T> {
+        public scoped mut next(): Step<T> = Step<T>.Done();
+    };
 
 class ArrayStream<T admits mutable> is Iterable<T> {
     values: Array<T>;
@@ -88,7 +103,7 @@ class FlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
     public iterator(): &Iterator<R> {
         let upstream = source.iterator();
         let flatMapper = transform;
-        let initialInner = Stream<R>.fromArray([]).iterator();
+        let initialInner = emptyIterator<R>();
         return object: Iterator<R> {
             source: &Iterator<T> = upstream;
             transform: (T) -> Iterable<R> = flatMapper;
@@ -100,6 +115,7 @@ class FlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
                     if (item matches Step.Yield(_)) return item;
                     let outerItem = this.source.next();
                     if (outerItem matches Step.Yield(value)) {
+                        this.inner.close();
                         this.inner = this.transform(value).iterator();
                     } else {
                         return Step<R>.Done();
@@ -124,11 +140,11 @@ class MonadFlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
     public iterator(): &Iterator<R> {
         let upstream = source.iterator();
         let flatMapper = transform;
-        let initialInner = Stream<R>.fromArray([]).iterator();
+        let initialInner = Stream<R>.fromArray([]).openCursor();
         return object: Iterator<R> {
             source: &Iterator<T> = upstream;
             transform: (T) -> Stream<R> = flatMapper;
-            inner: &Iterator<R> = initialInner;
+            inner: &StreamCursorHandle<R> = initialInner;
 
             public scoped mut next(): Step<R> {
                 let mut item = this.inner.next();
@@ -136,7 +152,8 @@ class MonadFlatMappedStream<T admits mutable, R admits mutable> is Iterable<R> {
                     if (item matches Step.Yield(_)) return item;
                     let outerItem = this.source.next();
                     if (outerItem matches Step.Yield(value)) {
-                        this.inner = this.transform(value).iterator();
+                        this.inner.close();
+                        this.inner = this.transform(value).openCursor();
                     } else {
                         return Step<R>.Done();
                     }
@@ -160,7 +177,7 @@ class AppliedStream<A admits mutable, B admits mutable> is Iterable<B> {
     public iterator(): &Iterator<B> {
         let functionSource = functions.iterator();
         let valueSource = values;
-        let initialValues = Stream<B>.fromArray([]).iterator();
+        let initialValues = emptyIterator<B>();
         return object: Iterator<B> {
             functions: &Iterator<(A) -> B> = functionSource;
             values: Iterable<A> = valueSource;
@@ -172,6 +189,7 @@ class AppliedStream<A admits mutable, B admits mutable> is Iterable<B> {
                     if (value matches Step.Yield(_)) return value;
                     let function = this.functions.next();
                     if (function matches Step.Yield(transform)) {
+                        this.currentValues.close();
                         this.currentValues =
                             MappedStream<A, B>.new(this.values, transform).iterator();
                     } else {
@@ -408,26 +426,72 @@ class SortedByStream<T admits mutable> is Iterable<T> {
     }
 }
 
-fn streamMonadAp<A admits mutable, B admits mutable>(values: Stream<A>, functions: Stream<(A) -> B>): Stream<B> =
-    Stream<B>.from(AppliedStream<A, B>.new(values, functions));
+class StreamCursor<T admits mutable> is StreamCursorHandle<T> {
+    cursor: &Iterator<T>;
+    runtime: &StreamSupport;
+    closed: Boolean;
 
-/// A lazily evaluated sequence of values.
+    private constructor new;
+
+    public constructor of(cursor: &Iterator<T>, runtime: &StreamSupport) =
+        StreamCursor<T>.new(cursor, runtime, false);
+
+    public scoped mut next(): Step<T> = this.cursor.next();
+
+    public scoped mut close(): Unit {
+        if (this.closed) return;
+        this.closed = true;
+        this.cursor.close();
+        this.runtime.finishTerminal();
+    }
+
+    public scoped mut cancel(): Unit performs DisposeFailure {
+        if (this.closed) return;
+        this.closed = true;
+        this.cursor.cancel();
+        this.runtime.finishTerminal();
+    }
+}
+
+/// Closes one claimed stream cursor when a terminal operation exits.
+class StreamCursorGuard<T admits mutable> is Disposable {
+    cursor: &StreamCursorHandle<T>;
+
+    private constructor new;
+
+    public constructor of(cursor: &StreamCursorHandle<T>) =
+        StreamCursorGuard<T>.new(cursor);
+
+    public scoped mut dispose(): Unit = this.cursor.close();
+}
+
+fn streamMonadAp<A admits mutable, B admits mutable>(
+    values: Stream<A>,
+    functions: Stream<(A) -> B>
+): Stream<B> {
+    let valueSource = values.claimDerivedSource();
+    let functionSource = functions.claimDerivedSource();
+    return Stream<B>.from(AppliedStream<A, B>.new(valueSource, functionSource));
+}
+
+/// A one-shot, lazily evaluated pipeline of values.
 ///
-/// A stream is a view over an `Iterable`: transformations such as `map` and `filter` build a new
-/// view and do no work until an iterator is pulled. Each traversal starts a fresh iterator from the
-/// underlying source, so a stream can be traversed again whenever its source can; results are not
-/// cached, and a transformation's function may run once per traversal.
+/// A stream owns a single cursor. The first terminal operation claims it; a second terminal use,
+/// use after `close`, or nested use is a programming error. The source passed to `Stream.from`
+/// stays replayable, so a caller that wants another pass builds a new stream from the source.
 ///
-/// The terminal operations `fold`, `collect`, `collectWith`, `count`, `any`, `all`, and `toList`
-/// consume the traversal they start, and `any`/`all` stop at the first decisive element.
+/// Structure-preserving operations come from `Functor`, `Monad`, `Applicative`, and `Filterable`.
+/// Stream-specific pipeline and terminal operations live in the `zeron.collections.streams`
+/// extension module and must be imported explicitly.
 public class Stream<T admits mutable>
-    is Iterable<T>, 
-       Functor<Stream<_>>, 
+    is Functor<Stream<_>>,
        Applicative<Stream<_>>,
-       Monad<Stream<_>>, 
+       Monad<Stream<_>>,
        Filterable<Stream<_>>,
-       Foldable<Stream<_>> {
+       Disposable {
     source: Iterable<T>;
+    cursor: &Iterator<T>;
+    runtime: &StreamSupport;
 
     private constructor new;
 
@@ -435,135 +499,77 @@ public class Stream<T admits mutable>
     public constructor of(elements: T...) = Stream<T>.fromArray(elements);
 
     /// Returns a stream over the elements of `source`.
-    public constructor from(source: Iterable<T>) = Stream<T>.new(source);
+    public constructor from(source: Iterable<T>) =
+        Stream<T>.new(source, source.iterator(), StreamSupport.open());
 
     /// Returns a stream over the elements of `source`, in index order.
     public constructor fromArray(source: Array<T>) =
         Stream<T>.from(ArrayStream<T>.new(source));
 
     public constructor concat(fst: Iterable<T>, snd: Iterable<T>) =
-        Stream.from(ConcatStream<T>.new(fst, snd));
+        Stream<T>.from(ConcatStream<T>.new(fst, snd));
 
-    /// Returns a new iterator over this stream's elements.
-    public iterator(): &Iterator<T> = source.iterator();
-
-    /// Returns a stream of the results of `transform` applied to each element.
-    public map<R admits mutable>(transform: (T) -> R): Stream<R> =
-        Stream<R>.new(MappedStream<T, R>.new(source, transform));
-
-    /// Returns a stream of the elements of every sequence produced by `transform`.
-    public flatMap<R admits mutable>(transform: (T) -> Iterable<R>): Stream<R> =
-        Stream<R>.new(FlatMappedStream<T, R>.new(source, transform));
-
-    /// Returns a stream of the elements accepted by `predicate`.
-    public filter(predicate: (T) -> Boolean): Stream<T> =
-        Stream<T>.new(FilteredStream<T>.new(source, predicate));
-
-    /// Combines the elements from left to right into a single value.
-    public fold<R admits mutable, E admits effect...>(
-        initial: R,
-        accumulator: (R, T) -> R performs E
-    ): R performs E {
-        let mut result = initial;
-        for (let item in this) result = accumulator(result, item);
-        return result;
+    /// Closes this stream without consuming it. Idempotent and effect-free.
+    public mut close(): Unit {
+        if (this.runtime.close()) this.cursor.close();
     }
 
-    /// Returns a stream that skips the first `count` elements.
-    ///
-    /// The elements are skipped when the first element of the result is requested, not when this
-    /// method is called. Counts below `0` are treated as `0`.
-    public drop(count: Int): Stream<T> =
-        Stream<T>.new(DroppedStream<T>.new(source, count));
-
-    /// Returns a stream of at most the first `count` elements.
-    ///
-    /// Counts below `0` produce an empty stream.
-    public take(count: Int): Stream<T> =
-        Stream<T>.new(TakenStream<T>.new(source, count));
-
-    /// Returns a stream that skips leading elements accepted by `predicate`.
-    public dropWhile(predicate: (T) -> Boolean): Stream<T> =
-        Stream<T>.new(DroppedWhileStream<T>.new(source, predicate));
-
-    /// Returns a stream of the leading elements accepted by `predicate`, stopping at the first
-    /// rejected element.
-    public takeWhile(predicate: (T) -> Boolean): Stream<T> =
-        Stream<T>.new(TakenWhileStream<T>.new(source, predicate));
-
-    /// Returns a stream of this stream's elements ordered by `compare`.
-    ///
-    /// This is a stateful intermediate operation: the first traversal buffers every element, sorts
-    /// the buffer, and then yields the elements in order. Later traversals sort the source again,
-    /// so the operation costs `O(n)` extra space per traversal. Use `compareTo` for the natural
-    /// order of comparable elements.
-    public sortedBy(compare: (T, T) -> Ordering): Stream<T> =
-        Stream<T>.from(SortedByStream<T>.new(source, compare));
-
-    /// Counts the elements by traversing the stream.
-    public count(): Int = fold(0, (a, _) -> a + 1);
-
-    /// Collects the elements through the operations that build a collector.
-    ///
-    /// `initial` starts the accumulation, `add` combines the accumulator with an element, and
-    /// `finish` produces the result. The operations are handed to `Collector.of`, so the same
-    /// three arguments can be built once as a collector and passed to `collectWith` instead.
-    public collect<R admits mutable, S admits mutable>(initial: S, add: (S, T) -> S, finish: (S) -> R): R =
-        this.collectWith(Collector.of<S, T, R>(initial, add, finish));
-
-    /// Adds every element to an already-built `collector` and returns its result.
-    ///
-    /// `collectWith` is the terminal operation for reusable collection strategies: the collector
-    /// decides how items accumulate, and its `finish` produces the value. `StringJoiner`,
-    /// `Collector.toArrayList`, and `Collector.summing` are such collectors, so a join, a list
-    /// build, or a sum needs no intermediate collection and no per-call folding function.
-    public collectWith<R admits mutable>(collector: &Collector<T, R>): R {
-        for (let item in this) if (not collector.add(item)) break;
-        return collector.finish();
+    /// Closes this stream and reports cursor cleanup failure through `DisposeFailure`.
+    public scoped mut dispose(): Unit performs DisposeFailure {
+        if (this.runtime.close()) this.cursor.cancel();
     }
 
-    /// Whether any element is accepted by `predicate`, stopping at the first acceptance.
-    public any<E admits effect...>(predicate: (T) -> Boolean performs E): Boolean performs E {
-        for (let item in this) if (predicate(item)) return true;
-        return false;
+    /// Closes this stream and reports cursor cleanup failure through `DisposeFailure`.
+    public scoped mut cancel(): Unit performs DisposeFailure {
+        if (this.runtime.close()) this.cursor.cancel();
     }
 
-    /// Whether every element is accepted by `predicate`, stopping at the first rejection.
+    /// Whether `close` has closed this stream.
+    public isClosed(): Boolean = this.runtime.isClosed();
+
+    /// Claims this stream's single cursor for a terminal operation.
     ///
-    /// An empty stream satisfies `all` for any predicate.
-    public all<E admits effect...>(predicate: (T) -> Boolean performs E): Boolean performs E {
-        for (let item in this) if (not predicate(item)) return false;
-        return true;
+    /// This is internal plumbing for the stream extensions; application code uses a terminal
+    /// operation instead.
+    public openCursor(): &StreamCursorHandle<T> {
+        this.runtime.claimTerminal();
+        let streamCursor = StreamCursor<T>.of(this.cursor, this.runtime);
+        return streamCursor;
     }
 
-    delegating implementation Functor<Stream<_>> {}
+    /// Consumes this stream while building one derived pipeline and returns its source.
+    ///
+    /// This is internal plumbing for the stream extensions.
+    public claimDerivedSource(): Iterable<T> {
+        this.runtime.claimDerived();
+        return this.source;
+    }
 
-    delegating implementation Applicative<Stream<_>> {
+    implementation Functor<Stream<_>> {
+        fn map<A, B>(this: Stream<A>, transform: A -> B): Stream<B> {
+            let source = this.claimDerivedSource();
+            return Stream<B>.from(MappedStream<A, B>.new(source, transform));
+        }
+    }
+
+    implementation Applicative<Stream<_>> {
         fn pure<A>(value: A): Stream<A> = Stream<A>.of(value);
 
         fn ap<A, B>(this: Stream<A>, functions: Stream<(A) -> B>): Stream<B> =
             streamMonadAp(this, functions);
     }
 
-    delegating implementation Monad<Stream<_>> {
-        fn flatMap<A, B>(this: Stream<A>, transform: (A) -> Stream<B>): Stream<B> =
-            Stream<B>.new(MonadFlatMappedStream<A, B>.new(this.source, transform));
+    implementation Monad<Stream<_>> {
+        fn flatMap<A, B>(this: Stream<A>, transform: (A) -> Stream<B>): Stream<B> {
+            let source = this.claimDerivedSource();
+            return Stream<B>.from(MonadFlatMappedStream<A, B>.new(source, transform));
+        }
     }
 
-    delegating implementation Filterable<Stream<_>> {
-        fn mapFilter<A, B>(this: Stream<A>, transform: (A) -> Option<B>): Stream<B> =
-            Stream<B>.new(MapFilteredStream<A, B>.new(this.source, transform));
-    }
-
-    delegating implementation Foldable<Stream<_>> {
-        fn foldLeft<A, B>(this: Stream<A>, initial: B, combine: (B, A) -> B): B =
-            this.fold(initial, combine);
-    }
-
-    /// Collects every element into a new array-backed list, in traversal order.
-    public toList(): ArrayList<T> {
-        let mut result = ArrayList<T>.empty();
-        for (let item in this) result.add(item);
-        return result;
+    implementation Filterable<Stream<_>> {
+        fn mapFilter<A, B>(this: Stream<A>, transform: (A) -> Option<B>): Stream<B> {
+            let source = this.claimDerivedSource();
+            return Stream<B>.from(MapFilteredStream<A, B>.new(source, transform));
+        }
     }
 }

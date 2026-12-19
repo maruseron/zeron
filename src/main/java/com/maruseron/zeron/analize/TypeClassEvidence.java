@@ -937,7 +937,7 @@ final class TypeClassEvidence {
                             DiagnosticCatalog.INVALID_OR_CONFLICTING_IMPORT,
                             importDeclaration.location(),
                             "Default witness '" + target
-                                    + "' is activated by importing its target type."));
+                                    + "' is canonical evidence and cannot be imported explicitly."));
                 } else if (!candidate.declaration().isPublic()) {
                     errors.add(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
                             importDeclaration.location(),
@@ -961,6 +961,19 @@ final class TypeClassEvidence {
                 final long pairKey = ((long) firstIndex << Integer.SIZE) | secondIndex;
                 if (!previouslyReportedPairs.add(pairKey)
                         || !WitnessPatternUnifier.overlaps(first.declaration(), second.declaration())) continue;
+                final var firstCanonical = isCanonical(context, first);
+                final var secondCanonical = isCanonical(context, second);
+                if (firstCanonical != secondCanonical) {
+                    final var canonical = firstCanonical ? first : second;
+                    final var ordinary = firstCanonical ? second : first;
+                    // Canonical evidence is active everywhere, so a named alternative declared in
+                    // another package is still allowed to coexist with it and be selected
+                    // explicitly. Only an ordinary witness in the target's own package is
+                    // rejected at declaration time; elsewhere any conflict surfaces when both
+                    // are imported into the same active scope.
+                    if (!canonical.packageName().equals(ordinary.packageName())
+                            && ordinary.packageName().equals(context.packageName)) continue;
+                }
                 final var firstDeclaration = first.declaration();
                 final var secondDeclaration = second.declaration();
                 errors.add(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
@@ -2654,10 +2667,10 @@ final class TypeClassEvidence {
             }
         }
         // Derived witnesses, class-scoped implementation blocks, and unnamed defaults are
-        // canonical evidence for their target type. They activate with that type rather than
-        // requiring a witness import or a package star import.
-        if (witness.isDefault() || witness.derived() || isClassHktImplementation(context, witness)) {
-            return isDefaultActive(context, witness);
+        // canonical evidence for their target type. They travel with that type rather than
+        // depending on type, witness, or package imports.
+        if (isCanonical(context, entry)) {
+            return isCanonicalEvidenceActive(context, entry, witness);
         }
         if (entry.packageName().equals(context.packageName)) return true;
         if (witness.sourceName() != null && !witness.isPublic()) return false;
@@ -2670,19 +2683,22 @@ final class TypeClassEvidence {
                 qualifyPackage(entry.packageName(), witness.sourceName().lexeme()));
     }
 
-    /// A default witness travels with its target type: it is active when the nominal declaration at
-    /// the head of that target is in scope through the package, an explicit type import, or a
-    /// package star import. A fully qualified type reference does not activate it. Class-scoped
-    /// implementation blocks use the same rule, with their owner type as the target.
-    private static boolean isDefaultActive(final ResolutionContext context,
-                                           final Stmt.Witness witness) {
+    private static boolean isCanonical(final ResolutionContext context, final WitnessEntry entry) {
+        final var witness = entry.declaration();
+        return witness.isDefault() || witness.derived() || isClassHktImplementation(context, witness);
+    }
+
+    /// Canonical evidence travels with its target type, independent of type, witness, or package
+    /// imports. Evidence for a public target is visible wherever the target type is reachable,
+    /// including values returned from APIs or held in inferred locals; evidence for a package-local
+    /// target stays inside its declaring package. Class-scoped implementation blocks use the same
+    /// rule, with their owner type as the target.
+    private static boolean isCanonicalEvidenceActive(final ResolutionContext context,
+                                                     final WitnessEntry entry,
+                                                     final Stmt.Witness witness) {
         if (BuiltinTypes.isIntrinsicTarget(witness.targetType())) return true;
-        final var targetName = nominalName(witness.targetType());
-        if (targetName == null) return false;
-        final var targetPackage = packageOf(targetName);
-        if (targetPackage.equals(context.packageName)) return true;
-        if (context.currentImports.onDemandPackages().contains(targetPackage)) return true;
-        return context.currentImports.types().containsValue(targetName);
+        if (entry.packageName().equals(context.packageName)) return true;
+        return targetIsPublic(context, witness.targetType());
     }
 
     private static String qualifyPackage(final String packageName, final String name) {

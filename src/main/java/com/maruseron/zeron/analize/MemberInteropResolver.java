@@ -2082,9 +2082,13 @@ final class MemberInteropResolver {
             final var argument = call.arguments.get(i);
             if (i != call.spreadArgumentIndex() && isDeferredConstructorArgument(context, argument)) continue;
             final var priorType = priorArgumentTypes == null ? null : priorArgumentTypes.get(i);
-            resolvedArguments[i] = priorType == null
-                    ? ExpressionFlowResolver.resolveExpression(context, argument) : priorType;
             final var formal = classFactoryParameterType(signature, i, fixedArity, variadic);
+            resolvedArguments[i] = priorType == null
+                    ? resolvesArrayLiteralAgainstExpectedType(argument, formal, typeParameters, substitutions)
+                            ? resolveArgument(context, argument,
+                                    TypeSubstitution.substitute(formal, substitutions))
+                            : ExpressionFlowResolver.resolveExpression(context, argument)
+                    : priorType;
             if (i == call.spreadArgumentIndex()) {
                 final var spreadElement = SpreadSupport.elementType(
                         context, resolvedArguments[i], call.spreadToken());
@@ -2152,6 +2156,9 @@ final class MemberInteropResolver {
                 }
                 continue;
             }
+            final var finalizedArray = finalizeResolvedArrayLiteralArgument(
+                    context, call.arguments.get(i), expected);
+            if (finalizedArray != null) resolvedArguments[i] = finalizedArray;
             ensureAssignable(context, expected, resolvedArguments[i], call.name);
         }
         if (variadic) {
@@ -2298,6 +2305,38 @@ final class MemberInteropResolver {
     private static boolean acceptsDeferredArrayArgument(final Expr argument, final TypeDescriptor expected) {
         return argument instanceof Expr.ArrayLiteral literal && literal.elements.isEmpty()
                 && expected instanceof ArrayDescriptor;
+    }
+
+    /// Whether a non-empty array literal can be resolved against its parameter type immediately.
+    /// When the parameter still contains an uninferred call type parameter, the literal is typed
+    /// context-free first so its elements contribute to inference, then finalized after solving.
+    static boolean resolvesArrayLiteralAgainstExpectedType(final Expr argument,
+                                                           final TypeDescriptor formal,
+                                                           final List<TypeParameterDescriptor> typeParameters,
+                                                           final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
+        return argument instanceof Expr.ArrayLiteral literal
+                && !literal.elements.isEmpty()
+                && !containsAnyTypeParameter(TypeSubstitution.substitute(formal, substitutions), typeParameters);
+    }
+
+    /// Re-checks an array literal whose element expressions were already resolved once, now that
+    /// generic inference has fixed its expected parameter type. Elements are not re-resolved; only
+    /// the literal's array operation is rebuilt against the expected element type so each element
+    /// goes through the ordinary capability projection rules.
+    static TypeDescriptor finalizeResolvedArrayLiteralArgument(final ResolutionContext context,
+                                                               final Expr argument,
+                                                               final TypeDescriptor expectedType) {
+        if (!(argument instanceof Expr.ArrayLiteral literal) || literal.elements.isEmpty()) return null;
+        final var expectedBase = expectedType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : expectedType;
+        if (!(expectedBase instanceof ArrayDescriptor expectedArray)) return null;
+        final var expectedElement = expectedArray.elementType();
+        final var elementTypes = new ArrayList<TypeDescriptor>();
+        for (final var element : literal.elements) {
+            final var nested = finalizeResolvedArrayLiteralArgument(context, element, expectedElement);
+            elementTypes.add(nested != null ? nested : element.getType());
+        }
+        return completeTypedArrayLiteral(context, literal, expectedType, expectedElement, elementTypes);
     }
 
     private static boolean containsUninferredClassTypeParameter(
@@ -2506,7 +2545,11 @@ final class MemberInteropResolver {
                 continue;
             }
             if (defersUntilExpectedType(context, argument, formal)) continue;
-            resolvedArguments[i] = ExpressionFlowResolver.resolveExpression(context, argument);
+            resolvedArguments[i] = resolvesArrayLiteralAgainstExpectedType(
+                    argument, formal, typeParameters, substitutions)
+                    ? resolveArgument(context, argument,
+                            TypeSubstitution.substitute(formal, substitutions))
+                    : ExpressionFlowResolver.resolveExpression(context, argument);
             TypeUnifier.unifyForInference(formal,
                     context.typeCompatibility.inferenceView(formal, resolvedArguments[i]),
                     substitutions, call.name, rowInference, context.typeCompatibility);
@@ -2586,6 +2629,9 @@ final class MemberInteropResolver {
                 }
                 continue;
             }
+            final var finalizedArray = finalizeResolvedArrayLiteralArgument(
+                    context, call.arguments.get(i), expected);
+            if (finalizedArray != null) resolvedArguments[i] = finalizedArray;
             ensureAssignable(context, expected, resolvedArguments[i], call.name);
         }
         final var instantiatedReturn = TypeSubstitution.substitute(genericType.returnType(), substitutions);
@@ -3781,12 +3827,8 @@ final class MemberInteropResolver {
                 for (final var element : literal.elements) {
                     elementTypes.add(resolveArgument(context, element, expectedElement));
                 }
-                final var operation = IntrinsicResolver.resolveIntrinsic(context,
-                        IntrinsicId.ARRAY_LITERAL, List.of(expectedElement), elementTypes,
-                        SYNTHETIC_IDENTIFIER);
-                literal.setIntrinsicOperation(operation);
-                literal.setType(expectedType);
-                return expectedType;
+                return completeTypedArrayLiteral(
+                        context, literal, expectedType, expectedElement, elementTypes);
             }
             if (literal.elements.isEmpty()) {
                 return ExpressionFlowResolver.resolveEmptyArrayLiteral(context, literal, expectedType);
@@ -3844,6 +3886,19 @@ final class MemberInteropResolver {
             }
         }
         return ExpressionFlowResolver.resolveExpression(context, argument);
+    }
+
+    private static TypeDescriptor completeTypedArrayLiteral(final ResolutionContext context,
+                                                            final Expr.ArrayLiteral literal,
+                                                            final TypeDescriptor expectedType,
+                                                            final TypeDescriptor expectedElement,
+                                                            final List<TypeDescriptor> elementTypes) {
+        final var operation = IntrinsicResolver.resolveIntrinsic(context,
+                IntrinsicId.ARRAY_LITERAL, List.of(expectedElement), elementTypes,
+                SYNTHETIC_IDENTIFIER);
+        literal.setIntrinsicOperation(operation);
+        literal.setType(expectedType);
+        return expectedType;
     }
 
     private static void requireEffectFreeConversion(final TypeDescriptor converted, final Token where) {

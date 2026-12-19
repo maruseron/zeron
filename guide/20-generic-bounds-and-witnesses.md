@@ -208,22 +208,25 @@ default witness<T: Display> Display for Box<T> {
 
 A default witness is unnamed and is not marked `public`; its identity is the pair (contract, target
 pattern), and the compiler derives an internal index key from it. Its visibility follows the target
-type. It becomes active when the target type is in scope through the current package, an explicit
-type import, or a package star import. Intrinsic targets are always in scope. `import witness` never
-activates a default, and writing a fully qualified type name does not import the type, so it does not
-activate its defaults. At most one default may apply to a fully applied contract and target,
-overlapping defaults are declaration errors, and a default has no priority over an ordinary witness:
-importing both makes the selection ambiguous unless an explicit selection disambiguates it.
+type. Canonical evidence travels with the target type: it is active whenever that target declaration
+is accessible to the program, including through the current package, an import, a fully qualified
+reference, or an inferred value returned by an API. No import of the target type or its package is
+needed to activate it, and `import witness` never imports a default explicitly. At most one default
+may apply to a fully applied contract and target, overlapping defaults are declaration errors, and a
+default has no priority over an ordinary witness: when both apply, selection is ambiguous unless an
+explicit selection disambiguates it.
 
 A default witness of a public target must use a public contract, because it becomes public
-canonical evidence for that type.
+canonical evidence for that type. Evidence for a package-local target stays inside its declaring
+package.
 
 A class-scoped `implementation Contract<T<_>>` block is canonical evidence for its owner type. It
-activates when that owner type is in scope through the current package, an explicit type import, or
-a package star import, so importing `Stream` is enough to use `Stream`'s `Monad` implementation;
-the whole `zeron.collections` package does not need to be imported. A class implementation block is
-not source syntax for a `default witness`, but it follows the same owner-scoped activation rule and
-is exported with the default marker for separately compiled consumers.
+travels with the owner type in the same way, so `map` is callable on a `Stream<T>` even when
+`Stream` itself was not imported, for example when the value came from an imported
+`ArrayList.stream()` call. The contract still has to be in scope when you name it in a generic
+bound. A class implementation block is not source syntax for a `default witness`, but it follows the
+same travel-with-the-target activation rule and is exported with the default marker for separately
+compiled consumers.
 
 The standard library declares canonical evidence for nominal types as unnamed defaults, such as
 `Integral<Integer>` and `Display` for `Integer`, and `Monad<Option<_>>` and `Foldable<Option<_>>` for

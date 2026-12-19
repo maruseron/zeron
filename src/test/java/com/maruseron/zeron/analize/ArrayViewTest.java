@@ -316,6 +316,86 @@ public final class ArrayViewTest {
         }
     }
 
+    @Test
+    public void contextualArrayLiteralArgumentsProjectMutableElementsInConstructorsAndGenericCalls() throws Exception {
+        final var className = "ArrayContextualGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var classFile = Path.of("dist", className + ".class");
+        final var statements = parse("""
+                type Address = (city: String, country: String);
+                type Person = (name: String, addresses: Array<Address>);
+                class Box<T> {
+                    items: Array<T>;
+                    public constructor new;
+                    public size(): Int = items.length;
+                }
+                class Store {
+                    public constructor new;
+                    public keepGeneric<T>(values: Array<T>): Array<T> = values;
+                }
+                fn first<T>(values: Array<T>): T = values[0];
+                fn personCity(): String = Person.new("Alice", [Address.new("Paris", "France")]).addresses[0].city;
+                fn explicitBoxSize(): Int = Box<Address>.new([Address.new("Rome", "Italy")]).size();
+                fn inferredBoxSize(): Int = Box.new([Address.new("Oslo", "Norway")]).size();
+                fn expectedBoxSize(): Int {
+                    let box: Box<Address> = Box.new([Address.new("Lima", "Peru")]);
+                    return box.size();
+                }
+                fn explicitFirstCity(): String = first<Address>([Address.new("Rome", "Italy")]).city;
+                fn inferredFirstCity(): String = first([Address.new("Oslo", "Norway")]).city;
+                fn genericMemberSize(): Int = Store.new().keepGeneric([Address.new("Lima", "Peru")]).length;
+                """);
+
+        try {
+            final var compiler = new CompilationService(statements, className);
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = new URLClassLoader(
+                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                final var generated = loader.loadClass(className);
+                assertEquals("Paris", generated.getMethod("personCity").invoke(null));
+                assertEquals(1, generated.getMethod("explicitBoxSize").invoke(null));
+                assertEquals(1, generated.getMethod("inferredBoxSize").invoke(null));
+                assertEquals(1, generated.getMethod("expectedBoxSize").invoke(null));
+                assertEquals("Rome", generated.getMethod("explicitFirstCity").invoke(null));
+                assertEquals("Oslo", generated.getMethod("inferredFirstCity").invoke(null));
+                assertEquals(1, generated.getMethod("genericMemberSize").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(classFile);
+        }
+    }
+
+    @Test
+    public void contextualArrayLiteralsStillRejectMutableElementUpgradesAndInvariantReferences() {
+        for (final var source : List.of(
+                """
+                type Address = (city: String, country: String);
+                fn takes(values: Array<&Address>): Unit = ();
+                fn invalid(plain: Address): Unit = takes([plain]);
+                """,
+                """
+                type Address = (city: String, country: String);
+                class Box<T> {
+                    items: Array<T>;
+                    public constructor new;
+                }
+                fn invalid(plain: Address): Box<&Address> = Box<&Address>.new([plain]);
+                """,
+                """
+                type Address = (city: String, country: String);
+                fn first<T>(values: Array<T>): T = values[0];
+                fn invalid(plain: Address): &Address = first<&Address>([plain]);
+                """,
+                """
+                type Address = (city: String, country: String);
+                fn invalid(values: &Array<&Address>): Unit {
+                    let upgraded: &Array<Address> = values;
+                }
+                """)) {
+            assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
+        }
+    }
+
     private static List<Stmt> parse(final String source) {
         return Parser.of(Scanner.from(source).scanTokens()).parse();
     }

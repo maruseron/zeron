@@ -189,7 +189,7 @@ public final class NamedWitnessTest {
     }
 
     @Test
-    public void fullyQualifiedTypeReferenceDoesNotActivateDefaultWitness() {
+    public void fullyQualifiedTypeReferenceStillUsesDefaultWitness() throws Exception {
         final var suffix = suffix();
         final var lib = "lib" + suffix;
         final var app = "app" + suffix;
@@ -216,10 +216,130 @@ public final class NamedWitnessTest {
                 fn labelOf<T: Label<T>>(value: T): String = value.label();
                 fn call(value: %s.Box): String = labelOf(value);
                 """.formatted(app, lib, lib));
+        compileSucceeds(List.of(library, client), app + ".Main");
+    }
+
+    @Test
+    public void defaultWitnessTravelsWithInferredValueWithoutImportingTarget() throws Exception {
+        final var suffix = suffix();
+        final var lib = "lib" + suffix;
+        final var app = "app" + suffix;
+        final var library = parse("Box.zn", """
+                package %s;
+
+                public contract Label<T> {
+                    label(): String;
+                }
+
+                public class Box {
+                    public constructor new;
+                }
+
+                default witness Label<Box> for Box {
+                    fn label(): String = "box";
+                }
+
+                public fn box(): Box = Box.new();
+                """.formatted(lib));
+        final var client = parse("Main.zn", """
+                package %s;
+
+                import %s.Label;
+                import %s.box;
+
+                fn labelOf<T: Label<T>>(value: T): String = value.label();
+                fn run(): String = labelOf(box());
+                """.formatted(app, lib, lib));
+        try (final var loader = compile(List.of(client, library), app + ".Main")) {
+            assertEquals("box", loader.loadClass(app + ".Main")
+                    .getMethod("run").invoke(null));
+        }
+    }
+
+    @Test
+    public void packageLocalTargetCanonicalEvidenceDoesNotLeakAcrossPackages() throws Exception {
+        final var suffix = suffix();
+        final var lib = "lib" + suffix;
+        final var app = "app" + suffix;
+        final var library = parse("Box.zn", """
+                package %s;
+
+                public contract Label<T> {
+                    label(): String;
+                }
+
+                class Box {
+                    public constructor new;
+                }
+
+                default witness Label<Box> for Box {
+                    fn label(): String = "box";
+                }
+
+                public fn box(): Box = Box.new();
+                """.formatted(lib));
+        final var client = parse("Main.zn", """
+                package %s;
+
+                import %s.Label;
+                import %s.box;
+
+                fn labelOf<T: Label<T>>(value: T): String = value.label();
+                fn run(): String = labelOf(box());
+                """.formatted(app, lib, lib));
         final var errors = errors(List.of(library, client));
         assertFalse(errors.toString(), errors.isEmpty());
         assertTrue(errors.toString(),
                 errors.stream().anyMatch(message -> message.contains("Label")));
+    }
+
+    @Test
+    public void streamFunctorMethodsDoNotRequireImportingStream() throws Exception {
+        final var packageName = "streamcanonical" + suffix();
+        final var unit = parse("Main.zn", """
+                package %s;
+
+                import zeron.collections.ArrayList;
+
+                fn mappedClosed(): Boolean =
+                    ArrayList<Int>.of(1, 2).stream().map(value -> value + 1).isClosed();
+                """.formatted(packageName));
+        compileSucceeds(List.of(unit), packageName + ".Main");
+    }
+
+    @Test
+    public void classHktImplementationTravelsWithOwnerTypeWithoutImportingIt() throws Exception {
+        final var suffix = suffix();
+        final var lib = "lib" + suffix;
+        final var app = "app" + suffix;
+        final var library = parse("Box.zn", """
+                package %s;
+
+                import zeron.control.Functor;
+
+                public class Box<T admits mutable> is Functor<Box<_>> {
+                    public property value: T;
+                    public constructor new;
+
+                    implementation Functor<Box<_>> {
+                        fn map<A, B>(this: Box<A>, transform: (A) -> B): Box<B> =
+                            Box.new(transform(this.value));
+                    }
+                }
+
+                public fn box(value: Int): Box<Int> = Box<Int>.new(value);
+                """.formatted(lib));
+        final var client = parse("Main.zn", """
+                package %s;
+
+                import %s.box;
+
+                fn run(): Int = box(41).map(value -> value + 1).value;
+                """.formatted(app, lib));
+        try (final var loader = compile(List.of(client, library), app + ".Main")) {
+            assertEquals(42, loader.loadClass(app + ".Main")
+                    .getMethod("run").invoke(null));
+        }
     }
 
     @Test

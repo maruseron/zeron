@@ -1757,8 +1757,9 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "map");
 
-        assertTrue(hover, hover.contains("fn map(Int -> Int) -> Stream<Int>"));
-        assertFalse(hover, hover.contains("((Int)"));
+        assertTrue(hover,
+                hover.contains("fn map<A, B>(this: Stream<A>, transform: A -> B) -> Stream<B>"));
+        assertFalse(hover, hover.contains("transform: (A) -> B"));
     }
 
     @Test

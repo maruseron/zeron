@@ -571,6 +571,58 @@ public final class ZeronLibraryIndexTest {
     }
 
     @Test
+    public void separatelyCompiledClientUsesDefaultWitnessWithoutImportingTargetType() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var libraryPackage = "defaultwitnesslibrary" + suffix;
+        final var clientPackage = "defaultwitnessclient" + suffix;
+        final var libraryRoot = Files.createTempDirectory(Path.of("target"), "zeron-default-witness-library-");
+        final var library = parse("Library.zn", """
+                package %s;
+                public contract Label<T> {
+                    label(): String;
+                }
+                public class Box {
+                    public constructor new;
+                }
+                default witness Label<Box> for Box {
+                    fn label(): String = "box";
+                }
+                public fn box(): Box = Box.new();
+                """.formatted(libraryPackage));
+        final var client = parse("Main.zn", """
+                package %s;
+                import %s.Label;
+                import %s.box;
+                fn labelOf<T: Label<T>>(value: T): String = value.label();
+                fn run(): String = labelOf(box());
+                """.formatted(clientPackage, libraryPackage, libraryPackage));
+        try {
+            deleteTree(Path.of("dist"));
+            final var libraryCompiler = CompilationService.forCompilationUnits(
+                    List.of(library), libraryPackage + ".Library", libraryPackage);
+            libraryCompiler.resolve();
+            libraryCompiler.compile();
+            copyTree(Path.of("dist"), libraryRoot);
+            final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryRoot);
+
+            deleteTree(Path.of("dist"));
+            final var clientCompiler = CompilationService.forCompilationUnits(
+                    List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
+            clientCompiler.resolve();
+            clientCompiler.compile();
+            try (final var loader = new URLClassLoader(new java.net.URL[]{
+                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals("box", loader.loadClass(clientPackage + ".Main")
+                        .getMethod("run").invoke(null));
+            }
+        } finally {
+            deleteTree(Path.of("dist"));
+            deleteTree(libraryRoot);
+        }
+    }
+
+    @Test
     public void separatelyCompiledClientUsesClassDeclaredHktImplementationFromLibraryIndex() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var libraryPackage = "hktlibrary" + suffix;
@@ -627,6 +679,56 @@ public final class ZeronLibraryIndexTest {
                     Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(clientPackage + ".Main").getMethod("run").invoke(null));
+            }
+        } finally {
+            deleteTree(Path.of("dist"));
+            deleteTree(libraryRoot);
+        }
+    }
+
+    @Test
+    public void separatelyCompiledClientUsesClassHktImplementationWithoutImportingOwnerType() throws Exception {
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var libraryPackage = "hkttravellibrary" + suffix;
+        final var clientPackage = "hkttravelclient" + suffix;
+        final var libraryRoot = Files.createTempDirectory(Path.of("target"), "zeron-hkt-travel-library-");
+        final var library = parse("Library.zn", """
+                package %s;
+                import zeron.control.Functor;
+                public class Box<T admits mutable> is Functor<Box<_>> {
+                    public property value: T;
+                    public constructor new;
+                    implementation Functor<Box<_>> {
+                        fn map<A, B>(this: Box<A>, transform: (A) -> B): Box<B> =
+                            Box.new(transform(this.value));
+                    }
+                }
+                public fn box(value: Int): Box<Int> = Box<Int>.new(value);
+                """.formatted(libraryPackage));
+        final var client = parse("Main.zn", """
+                package %s;
+                import %s.box;
+                fn run(): Int = box(41).map(value -> value + 1).value;
+                """.formatted(clientPackage, libraryPackage));
+        try {
+            deleteTree(Path.of("dist"));
+            final var libraryCompiler = CompilationService.forCompilationUnits(
+                    List.of(library), libraryPackage + ".Library", libraryPackage);
+            libraryCompiler.resolve();
+            libraryCompiler.compile();
+            copyTree(Path.of("dist"), libraryRoot);
+            final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryRoot);
+
+            deleteTree(Path.of("dist"));
+            final var clientCompiler = CompilationService.forCompilationUnits(
+                    List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
+            clientCompiler.resolve();
+            clientCompiler.compile();
+            try (final var loader = new URLClassLoader(new java.net.URL[]{
+                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(42, loader.loadClass(clientPackage + ".Main")
+                        .getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));

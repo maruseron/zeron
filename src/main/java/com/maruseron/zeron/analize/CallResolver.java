@@ -444,7 +444,11 @@ final class CallResolver {
             }
             if (argument instanceof Expr.Lambda || isFunctionReferenceCandidate(argument)
                     || MemberInteropResolver.defersUntilExpectedType(context, argument, expectedParameter)) continue;
-            resolvedArguments[i] = ExpressionFlowResolver.resolveExpression(context, argument);
+            resolvedArguments[i] = MemberInteropResolver.resolvesArrayLiteralAgainstExpectedType(
+                    argument, expectedParameter, typeParameters, substitutions)
+                    ? MemberInteropResolver.resolveArgument(context, argument,
+                            TypeSubstitution.substitute(expectedParameter, substitutions))
+                    : ExpressionFlowResolver.resolveExpression(context, argument);
             if (!hasExplicitTypeArguments) {
                 TypeUnifier.unifyForInference(expectedParameter,
                         context.typeCompatibility.inferenceView(expectedParameter, resolvedArguments[i]),
@@ -529,6 +533,9 @@ final class CallResolver {
                 }
                 continue;
             }
+            final var finalizedArray = MemberInteropResolver.finalizeResolvedArrayLiteralArgument(
+                    context, call.arguments.get(i), expected);
+            if (finalizedArray != null) resolvedArguments[i] = finalizedArray;
             Resolver.ensureAssignable(context, expected, resolvedArguments[i], call.callee);
         }
         final var instantiatedReturn = TypeSubstitution.substitute(genericType.returnType(), substitutions);

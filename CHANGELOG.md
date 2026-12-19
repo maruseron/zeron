@@ -4,6 +4,13 @@
 
 ### Compiler and language work
 
+- Canonical witness evidence now travels with its target type. Default witnesses, derived
+  witnesses, and class-scoped `implementation` blocks activate whenever the target declaration is
+  reachable, including through a fully qualified type name or an inferred value from an imported
+  API, without importing the owner type. Named witnesses and extensions remain import-scoped. In
+  particular, `Stream` methods from its `Functor`/`Monad` conformances such as `map` work without
+  `import zeron.collections.Stream;`, while Stream-specific extensions still require
+  `import zeron.collections.Stream.*;`.
 - ZEP-0197 stages 1-4: `Stream` is now a one-shot pipeline with a private cursor and lifecycle
   state. Terminal extensions claim, consume, and close the cursor on every exit; `close` is
   effect-free and idempotent while `dispose`/`cancel` report cleanup failure. `Stream` no longer

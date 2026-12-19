@@ -177,10 +177,12 @@ supply the required behavior.
 
 ## Coherence, imports, and selection
 
-Witness candidates are import-scoped. Witnesses declared in the current package are implicitly
-active; a `package.*` import activates witnesses from that package. Explicit symbol imports do not
-activate witnesses. Separate packages may each define a witness, but importing both can make a
-lookup ambiguous.
+Named and anonymous witness candidates are import-scoped. Witnesses declared in the current package
+are implicitly active; a `package.*` import activates witnesses from that package. Explicit symbol
+imports do not activate them. Canonical evidence—default witnesses, derived witnesses, and
+class-scoped implementation blocks—travels with its target type and is active whenever the target
+declaration is reachable, without requiring a type import. Separate packages may each define a
+witness, but importing both can make a lookup ambiguous.
 
 For a concrete type and fully applied contract, there must be at most one applicable provider among
 the active candidates. A witness provides exactly its declared contract, not every contract in that

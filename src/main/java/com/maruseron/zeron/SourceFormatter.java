@@ -983,12 +983,12 @@ final class SourceFormatter {
                     || before == TokenType.DOT || before == TokenType.HUH_DOT
                     || before == TokenType.COLON_COLON || before == TokenType.BANG
                     || before == TokenType.TILDE || before == TokenType.DOT_DOT
-                    || before == TokenType.ELLIPSIS) return false;
+                    || before == TokenType.DOT_DOT_LT || before == TokenType.ELLIPSIS) return false;
             if (after == TokenType.RIGHT_PAREN || after == TokenType.RIGHT_BRACKET
                     || after == TokenType.COMMA || after == TokenType.SEMICOLON
                     || after == TokenType.DOT || after == TokenType.HUH_DOT
                     || after == TokenType.COLON_COLON || after == TokenType.DOT_DOT
-                    || after == TokenType.ELLIPSIS) return false;
+                    || after == TokenType.DOT_DOT_LT || after == TokenType.ELLIPSIS) return false;
             if (after == TokenType.LEFT_PAREN) {
                 return before == TokenType.IF || before == TokenType.FOR || before == TokenType.WHILE
                         || before == TokenType.UNTIL || before == TokenType.MATCH || before == TokenType.USING

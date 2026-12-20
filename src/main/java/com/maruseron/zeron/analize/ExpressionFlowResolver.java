@@ -966,6 +966,9 @@ final class ExpressionFlowResolver {
 
                 if (context.frame.flowState.isReachable()) {
                     context.frame.flowState.remove(binding.name());
+                    if (RangeLoopFacts.isIntRange(expectedType)) {
+                        RangeLoopFacts.recordMetadataFacts(context, binding.name(), assignment.value);
+                    }
                     if (context.frame.resolvingPattern
                             && context.frame.patternOutputNames.contains(binding.name().lexeme())) {
                         context.frame.flowState.recordWrite(binding.name());

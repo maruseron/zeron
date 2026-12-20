@@ -835,6 +835,14 @@ final class LspFeatures {
                 details.add("formula: " + formula);
             }
         }
+        if (resolution != null) {
+            final var rangeKey = target != null ? target : token;
+            final var rangeDetail = rangeKey == null ? null : resolution.loopRangeDetail(rangeKey);
+            if (rangeDetail != null
+                    && details.stream().noneMatch(detail -> detail.startsWith("range: "))) {
+                details.add(rangeDetail);
+            }
+        }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
         if (bundledEffect != null
                 && (details.isEmpty() || details.contains("class " + token.lexeme()))) {

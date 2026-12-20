@@ -275,6 +275,52 @@ public final class IntIntervalDomain {
                 .noneMatch(path -> path.startsWith(prefix)));
     }
 
+    /** Copies every constraint mentioning {@code source} to the fresh term {@code target}. */
+    public IntIntervalDomain aliasTerm(final Term source, final Term target) {
+        if (contradictory || constraints.isEmpty() || source.equals(target)) return this;
+        final var aliased = new LinkedHashSet<Constraint>(constraints);
+        for (final var constraint : constraints) {
+            final var left = replaceTerm(constraint.left(), source, target);
+            final var right = replaceTerm(constraint.right(), source, target);
+            if (Objects.equals(left, constraint.left())
+                    && Objects.equals(right, constraint.right())) continue;
+            final var dependencies = new LinkedHashSet<Term.Path>();
+            for (final var path : constraint.dependencies()) {
+                dependencies.add(replacePath(path, source, target));
+            }
+            aliased.add(new Constraint(left, right, constraint.bound(), dependencies));
+        }
+        if (aliased.size() == constraints.size()) return this;
+        final var state = new State();
+        state.constraints.addAll(aliased);
+        rebuild(state);
+        return fromState(state);
+    }
+
+    private static Term replaceTerm(final Term term, final Term source, final Term target) {
+        if (term == null) return null;
+        if (term.equals(source)) return target;
+        return switch (term) {
+            case Term.Constant _ -> term;
+            case Term.Path _ -> term;
+            case Term.Carrier carrier -> new Term.Carrier(replaceTerm(carrier.value(), source, target));
+            case Term.Length length -> new Term.Length(replaceTerm(length.value(), source, target));
+            case Term.Add add -> new Term.Add(replaceTerm(add.left(), source, target),
+                    replaceTerm(add.right(), source, target));
+            case Term.Sub sub -> new Term.Sub(replaceTerm(sub.left(), source, target),
+                    replaceTerm(sub.right(), source, target));
+            case Term.Neg neg -> new Term.Neg(replaceTerm(neg.value(), source, target));
+        };
+    }
+
+    private static Term.Path replacePath(final Term.Path path, final Term source, final Term target) {
+        if (!(source instanceof Term.Path sourcePath) || !(target instanceof Term.Path targetPath)
+                || !path.startsWith(sourcePath)) return path;
+        final var segments = new ArrayList<String>(targetPath.segments());
+        segments.addAll(path.segments().subList(sourcePath.segments().size(), path.segments().size()));
+        return new Term.Path(targetPath.root(), segments, path.type());
+    }
+
     /** Removes heap-observation bounds while keeping binding-root bounds such as root lengths. */
     public IntIntervalDomain invalidateHeapObservations() {
         if (contradictory || constraints.isEmpty()) return this;

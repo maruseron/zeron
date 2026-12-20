@@ -4211,7 +4211,7 @@ public final class Parser {
 
     private Expr expression() {
         final var start = assignment();
-        if (match(DOT_DOT)) {
+        if (match(DOT_DOT, DOT_DOT_LT)) {
             final var operator = previous();
             return intRange(start, operator, expression());
         }
@@ -4220,7 +4220,8 @@ public final class Parser {
 
     private static Expr intRange(final Expr start, final Token operator, final Expr end) {
         final var className = new Token(IDENTIFIER, "zeron.ranges.IntRange", null, operator.span());
-        final var factoryName = new Token(IDENTIFIER, "closed", null, operator.span());
+        final var factoryName = new Token(IDENTIFIER,
+                operator.type() == DOT_DOT_LT ? "halfOpen" : "closed", null, operator.span());
         final var receiver = new Expr.Variable(className, TypeDescriptor.ofInfer());
         return new Expr.MemberCall(receiver, factoryName, operator,
                 List.of(start, end), List.of(), TypeDescriptor.ofInfer());

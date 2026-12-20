@@ -236,6 +236,29 @@ in this case the series from `1` to `5`. Unlike in some languages, a range inclu
 so `number` takes the values `1`, `2`, `3`, `4`, and `5` in turn. There’s no counter to update by
 hand; `for` takes care of it.
 
+For index loops, use the half-open form `a..<b`. It counts up from `a` while the value is less
+than `b`, so it stops before `b` and is empty when `a >= b`:
+
+```zeron
+let values: Array<Int> = [4, 7, 9];
+for (let index in 0..<values.length) {
+    println(values[index].toString());
+}
+```
+
+`..<` keeps the same precedence and right-associativity as `..`, so `0..<values.length - 1` means
+`0..<(values.length - 1)`. The inclusive form chooses its direction from its values: `3..1` counts
+down, and `0..-1` yields `0` then `-1`. Keep that in mind with computed bounds, because
+`0..values.length - 1` visits values when the array is empty. `..<` is the recommended spelling for
+index loops and has natural empty behavior.
+
+A range value exposes read-only `start`, `end`, `step`, and `exclusive` properties. The `halfOpen`
+constructor sets `exclusive` to `true`; the inclusive constructors set it to `false`. The compiler
+recognizes loops over `zeron.ranges.IntRange` and can use the range bounds for proofs, such as
+showing that an index is safe. User-defined types with similar properties do not receive those
+facts. Hovering over a range loop variable shows its bounds when they are proven, or a note when
+they are not.
+
 Sometimes you don’t know in advance how many repetitions you need. `loop` repeats its body without
 any condition, forever, until something inside it stops it. That something is `break`, which exits
 the nearest enclosing loop immediately:

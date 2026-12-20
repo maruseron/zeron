@@ -61,6 +61,8 @@ final class ResolutionContext {
     final Map<Token, Resolver.IterationProtocol> iterationProtocols = new IdentityHashMap<>();
     final Map<Token, Resolver.SinkProtocol> sinkProtocols = new IdentityHashMap<>();
     final Map<Token, Token> referenceTargets = new IdentityHashMap<>();
+    final Map<Token, String> loopRangeDetails = new IdentityHashMap<>();
+    int rangeSnapshotCounter;
     final Set<Token> mutableUses = new java.util.LinkedHashSet<>();
     final Set<Token> reassignedBindings = new java.util.LinkedHashSet<>();
     final Set<String> reassignedBindingNames = new java.util.LinkedHashSet<>();

@@ -49,7 +49,12 @@ record FlowPath(Token root, List<String> members) {
 }
 
 final class FlowState {
+    /// Stable metadata observations for an `IntRange` binding (ZEP-0143). Root terms keep the
+    /// observations independent of source-local assignment, calls, and heap invalidation.
+    record RangeMetadata(Term start, Term end, Term step, Term exclusive, boolean removable) {}
+
     private final HashMap<FlowPath, FlowFact> facts = new HashMap<>();
+    private final IdentityHashMap<Token, RangeMetadata> rangeMetadata = new IdentityHashMap<>();
     /// Normalized scalar comparison facts valid at this point. Type and null facts stay in
     /// {@link #facts}; the scalar solver sees only these formulas.
     private final HashSet<Formula> scalarFacts = new HashSet<>();
@@ -77,6 +82,7 @@ final class FlowState {
         copy.facts.putAll(facts);
         copy.scalarFacts.addAll(scalarFacts);
         copy.intervalDomain = intervalDomain;
+        copy.rangeMetadata.putAll(rangeMetadata);
         copy.writeCounts.putAll(writeCounts);
         copy.scopedOrigins.putAll(scopedOrigins);
         copy.affineDeclarations.putAll(affineDeclarations);
@@ -93,6 +99,8 @@ final class FlowState {
         scalarFacts.clear();
         scalarFacts.addAll(source.scalarFacts);
         intervalDomain = source.intervalDomain;
+        rangeMetadata.clear();
+        rangeMetadata.putAll(source.rangeMetadata);
         writeCounts.clear();
         writeCounts.putAll(source.writeCounts);
         scopedOrigins.clear();
@@ -224,6 +232,43 @@ final class FlowState {
         final var prefix = new Term.Path(bindingName, List.of(), ScalarType.INT);
         scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
         intervalDomain = intervalDomain.invalidate(prefix);
+        clearRangeMetadata(bindingName);
+    }
+
+    RangeMetadata rangeMetadata(final Token bindingName) {
+        return rangeMetadata.get(bindingName);
+    }
+
+    void putRangeMetadata(final Token bindingName, final RangeMetadata metadata) {
+        rangeMetadata.put(bindingName, metadata);
+    }
+
+    void clearRangeMetadata(final Token bindingName) {
+        final var metadata = rangeMetadata.remove(bindingName);
+        if (metadata == null || !metadata.removable()) return;
+        removeMetadataTerm(metadata.start());
+        removeMetadataTerm(metadata.end());
+        removeMetadataTerm(metadata.step());
+        removeMetadataTerm(metadata.exclusive());
+    }
+
+    private void removeMetadataTerm(final Term term) {
+        if (!(term instanceof Term.Path path)) return;
+        scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, path));
+        intervalDomain = intervalDomain.invalidate(path);
+    }
+
+    /// Copies facts about {@code source} to {@code target} so a fresh loop temporary keeps the
+    /// observations even when the source binding is reassigned later.
+    void aliasScalarTerm(final Term source, final Term target) {
+        intervalDomain = intervalDomain.aliasTerm(source, target);
+        final var replacements = Map.<Term, Term>of(source, target);
+        final var additions = new ArrayList<Formula>();
+        for (final var fact : scalarFacts) {
+            final var replaced = Formulas.substitute(fact, replacements);
+            if (!replaced.equals(fact)) additions.add(replaced);
+        }
+        for (final var addition : additions) addScalarFact(addition);
     }
 
     /// Drops every fact that depends on heap state reachable through a value or mutable reference.
@@ -305,6 +350,12 @@ final class FlowState {
         joined.scalarFacts.addAll(left.scalarFacts);
         joined.scalarFacts.retainAll(right.scalarFacts);
         joined.intervalDomain = left.intervalDomain.join(right.intervalDomain);
+        for (final var entry : left.rangeMetadata.entrySet()) {
+            final var rightMetadata = right.rangeMetadata.get(entry.getKey());
+            if (rightMetadata != null && rightMetadata.equals(entry.getValue())) {
+                joined.rangeMetadata.put(entry.getKey(), entry.getValue());
+            }
+        }
         final var writtenNames = Collections.newSetFromMap(new IdentityHashMap<Token, Boolean>());
         writtenNames.addAll(left.writeCounts.keySet());
         writtenNames.addAll(right.writeCounts.keySet());
@@ -341,7 +392,8 @@ final class FlowState {
                 || writeCounts.size() != other.writeCounts.size()
                 || scopedOrigins.size() != other.scopedOrigins.size()
                 || affineDeclarations.size() != other.affineDeclarations.size()
-                || consumedDeclarations.size() != other.consumedDeclarations.size()) return false;
+                || consumedDeclarations.size() != other.consumedDeclarations.size()
+                || rangeMetadata.size() != other.rangeMetadata.size()) return false;
         for (final var entry : facts.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.facts.get(entry.getKey()))) return false;
         }
@@ -357,6 +409,9 @@ final class FlowState {
         }
         for (final var entry : affineDeclarations.entrySet()) {
             if (!Objects.equals(entry.getValue(), other.affineDeclarations.get(entry.getKey()))) return false;
+        }
+        for (final var entry : rangeMetadata.entrySet()) {
+            if (!Objects.equals(entry.getValue(), other.rangeMetadata.get(entry.getKey()))) return false;
         }
         for (final var declaration : consumedDeclarations.keySet()) {
             if (!other.consumedDeclarations.containsKey(declaration)) return false;

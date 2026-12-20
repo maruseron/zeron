@@ -417,6 +417,7 @@ public final class Resolver {
                 context.extensionMethods.values().stream().flatMap(List::stream).toList(),
                 context.referenceTargets,
                 context.referenceTypes,
+                context.loopRangeDetails,
                 context.callSiteFunctionTypes,
                 Zeron.warnings(),
                 context.typeClassWitnesses.stream()

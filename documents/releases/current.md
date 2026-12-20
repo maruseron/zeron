@@ -33,17 +33,19 @@ because only its compiled-mode measurement and generated matrix remain.
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 1 | [ZEP-0231](../zeps/ZEP-0231.md) | Candidate | Coordinates with [ZEP-0203](../zeps/ZEP-0203.md) | Accept the canonical-evidence design, then implement the `canonical` bound qualifier, scope-independent provider selection, prerequisite closure, and `HashMap`/hash-collection adoption. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 4 | [ZEP-0141](../zeps/ZEP-0141.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-19; `Ready` and eligible for selection. API-index schema 31 adds public predicate encodings; standard-library API version unchanged (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 5 | [ZEP-0142](../zeps/ZEP-0142.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-20; `Ready` and eligible for selection. Resolver-internal interval and difference-bound backend with fixed defaults of 24 tracked terms and widening after 3 backedge joins; no API-index change (stage 7 deferred). | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Design accepted 2026-12-20; implement `IntRange` bounds, half-open ranges, and loop facts after the interval backend stabilizes, then mark the part `Ready`. | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 7 | [ZEP-0144](../zeps/ZEP-0144.md) | Candidate | Parts 4–6 | Accept the parameter-refinement design, then implement `where` preconditions, call-site obligations, stable entry facts, the runtime backstop, and exported predicates. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Implementation landed 2026-12-20; `Ready` and eligible for selection. Standard-library API version 30 adds read-only `IntRange` metadata and `halfOpen`; nominal range-loop facts and hover notes are implemented (stage 7 deferred). | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 7 | [ZEP-0144](../zeps/ZEP-0144.md) | Candidate | Parts 4–6 | Design accepted 2026-12-20; implement `where` preconditions, call-site obligations, stable entry facts, the mandatory runtime backstop, and exported predicates after range-loop part 6 completes, then mark the part `Ready`. | — |
 
 ## Selected scope
 
 No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, 19, 20, and 7 are
-`Ready` and eligible for selection. Parts 20 and 7 landed on 2026-12-18 and share the combined
-standard-library API version 29. The container, one-shot, and aggregate-syntax designs are accepted,
-so the remaining design gate is the witness-evidence design and static-verification part 7, not
-scope freeze. The remaining designs still need their implementations and focused tests before they
-can become `Ready`.
+`Ready` and eligible for selection, and static-verification parts 4, 5, and 6 are also `Ready`.
+Parts 20 and 7 landed on 2026-12-18 and share the combined standard-library API version 29;
+static-verification part 6 advances the standard-library API version to 30 for `IntRange` metadata
+and `halfOpen`. The container, one-shot, and aggregate-syntax designs are accepted, so the remaining
+design gate is the witness-evidence design, not scope freeze; all static-verification parts have
+accepted designs. Parameter refinements (part 7) are the next implementation step after the landed
+range-loop backend.
 
 ## Dependencies and risks
 
@@ -93,7 +95,7 @@ can become `Ready`.
 | Item | Status | Notes |
 | ---- | ------ | ----- |
 | Release notes | Not started | — |
-| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change. |
+| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change, and part 6 advances the standard-library API version to 30. |
 | Migration and user documentation | Not started | — |
 | Packaging and smoke tests | Not started | — |
 

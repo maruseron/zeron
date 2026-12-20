@@ -345,9 +345,10 @@ loopStmt = "loop", statement ;
 whileStmt = "while", "(", expression, ")", statement ;
 untilStmt = "until", "(", expression, ")", statement ;
 block = "{", { declaration }, "}" ;
-(* [CHANGED] `..` is the lowest-precedence, right-associative range operator: both endpoints are
-   ordinary expressions, so `0 .. n - 1` groups as `0 .. (n - 1)`. *)
-expression = assignment, [ "..", expression ] ;
+(* [CHANGED] `..` and `..<` are the lowest-precedence, right-associative range operators: both
+   endpoints are ordinary expressions, so `0 .. n - 1` groups as `0 .. (n - 1)` and
+   `0 ..< n - 1` groups as `0 ..< (n - 1)`. *)
+expression = assignment, [ ( ".." | "..<" ), expression ] ;
 assignment = coalesce, [ assignmentOperator, assignment ] ;
 assignmentOperator = "="
                    | "+="
@@ -743,9 +744,11 @@ anonymousObjectMember = [ "public" | "private" ], [ "mut" ], [ "borrow" ], "prop
    `yield` clause; a brace block in statement position stays an ordinary `Unit` block. `yield`
    belongs to the innermost value block, and `return`, `break`, and `continue` keep their existing
    meanings. A missing or non-final `yield` is a parse error.
-   - `..` takes any two `Int` expressions and constructs an inclusive `zeron.ranges.IntRange`,
-   evaluating each endpoint once. It is the lowest-precedence, right-associative operator, so
-   `0 .. n - 1` groups as `0 .. (n - 1)`; parenthesize a range before applying an operator to it.
+   - `..` takes any two `Int` expressions and constructs an inclusive `zeron.ranges.IntRange`;
+   `..<` constructs the ascending half-open `IntRange.halfOpen(start, end)` form. Each endpoint is
+   evaluated once. Both are lowest-precedence, right-associative operators, so `0 .. n - 1` groups
+   as `0 .. (n - 1)` and `0 ..< n - 1` groups as `0 ..< (n - 1)`; parenthesize a range before
+   applying an operator to it.
    `for` accepts arrays and values conforming to the bundled Iterable<T> contract.
    - Class patterns declare typed outputs and may be refutable with `when`. Output names are assigned
    exactly once on every completing path. Pattern bodies cannot call `mut` methods.

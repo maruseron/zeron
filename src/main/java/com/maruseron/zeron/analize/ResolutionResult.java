@@ -29,6 +29,7 @@ public record ResolutionResult(
         List<Stmt.ExtensionMethod> extensions,
         Map<Token, Token> referenceTargets,
         Map<Token, TypeDescriptor> referenceTypes,
+        Map<Token, String> loopRangeDetails,
         Map<Token, FunctionDescriptor> callSiteFunctionTypes,
         List<Diagnostic> warnings,
         List<Stmt.Witness> witnesses,
@@ -57,6 +58,7 @@ public record ResolutionResult(
         iterationProtocols = immutableIdentityMap(iterationProtocols);
         referenceTargets = immutableIdentityMap(referenceTargets);
         referenceTypes = immutableIdentityMap(referenceTypes);
+        loopRangeDetails = immutableIdentityMap(loopRangeDetails);
         callSiteFunctionTypes = immutableIdentityMap(callSiteFunctionTypes);
         warnings = List.copyOf(warnings);
         witnesses = List.copyOf(witnesses);
@@ -144,6 +146,11 @@ public record ResolutionResult(
 
     public FunctionDescriptor callSiteFunctionType(final Token callSite) {
         return callSiteFunctionTypes.get(callSite);
+    }
+
+    /// The range fact or unavailable-note shown on hover over a recognized loop variable.
+    public String loopRangeDetail(final Token token) {
+        return loopRangeDetails.get(token);
     }
 
     public Resolver.DefaultMethodSelection defaultMethodFor(final Stmt.ClassDecl declaration,

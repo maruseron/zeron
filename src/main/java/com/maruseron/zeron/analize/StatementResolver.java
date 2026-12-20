@@ -151,8 +151,17 @@ final class StatementResolver {
                 context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, iterationBind,
                         elementType, BindingMutability.IMMUTABLE);
                 context.symbols.define(iterationBind);
-                final var incoming = context.frame.flowState.copy();
-                var headerState = incoming.copy();
+                final var beforeLoop = context.frame.flowState.copy();
+                final var loopBase = beforeLoop.copy();
+                final var rangeLoop = RangeLoopFacts.prepare(context, iterable, iterationBind,
+                        loopBase, elementType);
+                if (rangeLoop != null) {
+                    context.loopRangeDetails.put(iterationBind, rangeLoop.detail);
+                } else {
+                    final var detail = RangeLoopFacts.unrecognizedRangeDetail(context, iterable);
+                    if (detail != null) context.loopRangeDetails.put(iterationBind, detail);
+                }
+                var headerState = loopBase.copy();
                 if (scopedIterationOrigin != null) {
                     headerState.putScopedOrigin(iterationBind, scopedIterationOrigin);
                 }
@@ -165,6 +174,7 @@ final class StatementResolver {
                     try {
                         context.frame.flowState = headerState.copy();
                         context.affinityFlow.redeclare(iterationBind);
+                        if (rangeLoop != null) rangeLoop.inject(context.frame.flowState);
                         resolve(body);
                     } finally {
                         context.frame.loopDepth--;
@@ -172,7 +182,7 @@ final class StatementResolver {
                     }
                     final var backEdges = new ArrayList<>(loopFlow.continueStates);
                     if (context.frame.flowState.isReachable()) backEdges.add(context.frame.flowState.copy());
-                    var nextHeader = incoming.copy();
+                    var nextHeader = loopBase.copy();
                     for (final var backEdge : backEdges) {
                         nextHeader = FlowState.join(nextHeader, backEdge);
                     }
@@ -192,7 +202,7 @@ final class StatementResolver {
                     }
                     headerState = nextHeader;
                 }
-                final var exits = incoming.copy();
+                final var exits = beforeLoop.copy();
                 exits.remove(iterationBind);
                 exits.removeScopedOrigin(iterationBind);
                 var exitState = exits;
@@ -200,6 +210,7 @@ final class StatementResolver {
                     final var reachableBreak = breakState.copy();
                     reachableBreak.remove(iterationBind);
                     reachableBreak.removeScopedOrigin(iterationBind);
+                    if (rangeLoop != null) rangeLoop.strip(reachableBreak);
                     exitState = FlowState.join(exitState, reachableBreak);
                 }
                 context.frame.flowState = exitState;
@@ -366,6 +377,10 @@ final class StatementResolver {
                     + resolvedType + " from initializer");
         }
         context.symbols.define(symbolName);
+        if (var.initializer() != null && RangeLoopFacts.isIntRange(resolvedType)) {
+            RangeLoopFacts.recordMetadataFacts(context,
+                    context.symbols.getSymbol(symbolName).name(), var.initializer());
+        }
     }
 
     private void resolveWitnessSelection(final Stmt.WitnessSelection selection) {

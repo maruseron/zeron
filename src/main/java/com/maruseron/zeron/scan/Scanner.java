@@ -139,7 +139,8 @@ public final class Scanner {
             // multiple
             case '.' -> {
                 if (match('.')) {
-                    addToken(match('.') ? ELLIPSIS : DOT_DOT);
+                    if (match('<')) addToken(DOT_DOT_LT);
+                    else addToken(match('.') ? ELLIPSIS : DOT_DOT);
                 } else if (peek() == '>' && peekNext() == '>') {
                     advance();
                     advance();

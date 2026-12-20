@@ -4,6 +4,15 @@
 
 ### Compiler and language work
 
+- ZEP-0143 stages 1–6: added the half-open range spelling `..<` with longest-match scanning,
+the same precedence and right-associativity as `..`, formatter and highlighter support, and
+lowering to `IntRange.halfOpen`. `IntRange` now exposes read-only `start`, `end`, `step`, and
+`exclusive` properties, and `IntIterator` carries exclusivity while keeping the public inclusive
+constructors; the standard-library API version advances to 30. Recognized `for..in` loops over the
+nominal `zeron.ranges.IntRange` type snapshot the evaluated range, inject per-iteration bounds at
+body start, prove half-open and explicitly directed inclusive bounds, use no unsafe index bounds
+for dynamic inclusive ranges such as `0..values.length - 1`, and show range facts or unavailable
+notes on hover. Stage 7 extensions remain deferred.
 - ZEP-0141 stages 1–6: added `predicate fn` declarations. A predicate has an expression body in the
   scalar fact IR, supports multiple parameters, guarded-newtype carriers, and `.length` observations,
   expands direct calls to other predicates acyclically, and transfers the normalized formula on the

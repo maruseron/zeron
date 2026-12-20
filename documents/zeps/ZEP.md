@@ -164,8 +164,8 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0139](./ZEP-0139.md) | Checked Construction for Guarded Newtypes | Implemented | Shipped | 0.10.0 |
 | [ZEP-0140](./ZEP-0140.md) | Comparison and Refined-Type Flow Facts | Implemented | Shipped | 0.10.0 |
 | [ZEP-0141](./ZEP-0141.md) | Predicate Functions and Fact Transfer | Implemented | Unscheduled | — |
-| [ZEP-0142](./ZEP-0142.md) | Interval and Difference-Bound Flow Facts | Accepted | Unscheduled | - |
-| [ZEP-0143](./ZEP-0143.md) | IntRange Bounds and Loop Facts | Draft | Unscheduled | - |
+| [ZEP-0142](./ZEP-0142.md) | Interval and Difference-Bound Flow Facts | Implemented | Unscheduled | — |
+| [ZEP-0143](./ZEP-0143.md) | IntRange Bounds and Loop Facts | Accepted | Unscheduled | - |
 | [ZEP-0144](./ZEP-0144.md) | Parameter Type Refinement and Call-Site Preconditions | Draft | Unscheduled | - |
 | [ZEP-0145](./ZEP-0145.md) | Unified Namespace and Extension Container | Draft | Unscheduled | - |
 | [ZEP-0146](./ZEP-0146.md) | Value-Producing Block Expressions | Implemented | Shipped | 0.8.0 |

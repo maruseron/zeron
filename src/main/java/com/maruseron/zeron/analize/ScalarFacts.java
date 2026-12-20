@@ -34,7 +34,7 @@ final class ScalarFacts {
     /** The scalar facts valid at the current program point. */
     static FactContext context(final ResolutionContext context) {
         final var state = context.frame.flowState;
-        return FactContext.of(state.scalarFacts(), !state.isReachable());
+        return FactContext.of(state.scalarFacts(), !state.isReachable(), state.intervalDomain());
     }
 
     /**
@@ -142,8 +142,47 @@ final class ScalarFacts {
                 if (length != null) yield length;
                 yield pathOrConstant(context, expression);
             }
+            case Expr.Binary binary -> {
+                final var arithmetic = arithmeticTerm(context, binary);
+                if (arithmetic != null) yield arithmetic;
+                yield pathOrConstant(context, expression);
+            }
             default -> pathOrConstant(context, expression);
         };
+    }
+
+    /**
+     * Forms an {@code Int} arithmetic term only when the current bounds exclude overflow. An
+     * unformable term returns {@code null}, so facts that depend on it stay UNKNOWN.
+     */
+    private static Term arithmeticTerm(final ResolutionContext context, final Expr.Binary binary) {
+        final var operator = binary.operator.type();
+        if (operator != TokenType.PLUS && operator != TokenType.MINUS) return null;
+        if (binary.operatorCall() != null) return null;
+        if (!(binary.getType() instanceof IntDescriptor)) return null;
+        if (!(NewtypeRepresentations.resolveRead(binary.left.getType()) instanceof IntDescriptor)
+                || !(NewtypeRepresentations.resolveRead(binary.right.getType()) instanceof IntDescriptor)) {
+            return null;
+        }
+        final var folded = ConstantEvaluator.evaluate(binary);
+        if (folded.known()) return pathOrConstant(context, binary);
+        final var left = term(context, binary.left);
+        final var right = term(context, binary.right);
+        if (left == null || right == null) return null;
+        final var facts = context(context);
+        final var leftRange = facts.interval(left).orElse(null);
+        final var rightRange = facts.interval(right).orElse(null);
+        if (leftRange == null || rightRange == null) return null;
+        if (operator == TokenType.PLUS) {
+            final long lower = leftRange.lower() + rightRange.lower();
+            final long upper = leftRange.upper() + rightRange.upper();
+            if (lower < Integer.MIN_VALUE || upper > Integer.MAX_VALUE) return null;
+            return new Term.Add(left, right);
+        }
+        final long lower = leftRange.lower() - rightRange.upper();
+        final long upper = leftRange.upper() - rightRange.lower();
+        if (lower < Integer.MIN_VALUE || upper > Integer.MAX_VALUE) return null;
+        return new Term.Sub(left, right);
     }
 
     private static Term lengthTerm(final ResolutionContext context, final Expr.Property property) {

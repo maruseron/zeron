@@ -116,6 +116,13 @@ right Boolean, but establishes no fact; calling one through a function value lik
 fact. Predicates are ordinary static Boolean functions at runtime, and public predicates export
 their normalized formula through the compiled library API index.
 
+The compiler also combines `Int` comparison facts as intervals and difference bounds. For example,
+`index >= 0 and index < values.length` keeps both bounds in the branch, and
+`values.length - 1` is a safe term because a length is never negative. The compiler does not assume
+that arbitrary arithmetic such as `x + 1` cannot overflow; such a term establishes no fact unless
+earlier facts prove the range. `Long` intervals and disequality ranges are not supported in this
+version, and an unproven check keeps its runtime validation rather than reporting a failure.
+
 ## Borrowed parameters
 
 A parameter can be marked `borrow` when the function only needs to observe its argument during the

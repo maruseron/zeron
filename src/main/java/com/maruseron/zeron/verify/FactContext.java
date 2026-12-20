@@ -7,7 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A set of normalized scalar facts with reachability and three-valued queries.
@@ -19,24 +21,41 @@ import java.util.Set;
 public final class FactContext {
     private final Set<Formula> facts;
     private final boolean unreachable;
+    private final IntIntervalDomain intervalDomain;
+    private final Map<Formula, Truth> queryCache = new ConcurrentHashMap<>();
 
-    private FactContext(final Collection<Formula> facts, final boolean unreachable) {
+    private FactContext(final Collection<Formula> facts, final boolean unreachable,
+                        final IntIntervalDomain intervalDomain) {
         final var normalized = new LinkedHashSet<Formula>();
         for (final var fact : facts) normalized.add(Formulas.normalize(fact));
         this.facts = Set.copyOf(normalized);
-        this.unreachable = unreachable;
+        final var domain = intervalDomain == null
+                ? IntIntervalDomain.fromFacts(normalized) : intervalDomain;
+        this.intervalDomain = domain;
+        this.unreachable = unreachable || normalized.contains(Formula.FALSE)
+                || domain.isContradictory();
+    }
+
+    private FactContext(final Collection<Formula> facts, final boolean unreachable) {
+        this(facts, unreachable, null);
     }
 
     public static FactContext empty() {
-        return new FactContext(List.of(), false);
+        return new FactContext(List.of(), false, IntIntervalDomain.empty());
     }
 
     public static FactContext of(final Collection<Formula> facts, final boolean unreachable) {
         return new FactContext(facts, unreachable);
     }
 
+    /** Builds a context that preserves the interval bounds carried by a flow state. */
+    public static FactContext of(final Collection<Formula> facts, final boolean unreachable,
+                                 final IntIntervalDomain intervalDomain) {
+        return new FactContext(facts, unreachable, intervalDomain);
+    }
+
     public static FactContext unreachable() {
-        return new FactContext(List.of(), true);
+        return new FactContext(List.of(), true, IntIntervalDomain.empty());
     }
 
     public boolean isUnreachable() {
@@ -47,6 +66,15 @@ public final class FactContext {
         return facts;
     }
 
+    public IntIntervalDomain intervalDomain() {
+        return intervalDomain;
+    }
+
+    /** The derived interval of a term under the current bounds. */
+    public Optional<IntIntervalDomain.Interval> interval(final Term term) {
+        return intervalDomain.interval(term);
+    }
+
     public FactContext assume(final Formula formula) {
         if (unreachable) return this;
         final var added = Formulas.normalize(formula);
@@ -55,9 +83,11 @@ public final class FactContext {
         final var normalized = canonicalize(added);
         if (normalized.equals(Formula.FALSE)) return unreachable();
         if (canonical.contains(Formulas.not(normalized))) return unreachable();
+        final var domain = intervalDomain.assume(added);
+        if (domain.isContradictory()) return unreachable();
         final var combined = new ArrayList<>(facts);
         combined.add(added);
-        return new FactContext(combined, false);
+        return new FactContext(combined, false, domain);
     }
 
     public FactContext assumeAll(final Collection<Formula> formulas) {
@@ -68,10 +98,19 @@ public final class FactContext {
 
     public Truth decide(final Formula formula) {
         if (unreachable) return Truth.UNKNOWN;
-        return decideCanonical(canonicalize(formula), canonicalizeFacts(facts));
+        final var cached = queryCache.get(formula);
+        if (cached != null) return cached;
+        final var decided = decideCanonical(canonicalize(formula), canonicalizeFacts(facts));
+        queryCache.put(formula, decided);
+        return decided;
     }
 
-    private static Truth decideCanonical(final Formula formula, final Set<Formula> facts) {
+    /** Alias for {@link #decide(Formula)} matching the ZEP query vocabulary. */
+    public Truth check(final Formula formula) {
+        return decide(formula);
+    }
+
+    private Truth decideCanonical(final Formula formula, final Set<Formula> facts) {
         return switch (formula) {
             case Formula.TrueFormula _ -> Truth.TRUE;
             case Formula.FalseFormula _ -> Truth.FALSE;
@@ -103,7 +142,7 @@ public final class FactContext {
                     yield atom.operator() == Formula.CompareOperator.LESS
                             ? Truth.FALSE : Truth.TRUE;
                 }
-                yield Truth.UNKNOWN;
+                yield intervalDomain.decideAtom(atom);
             }
             case Formula.NamedPredicate _ -> facts.contains(formula) ? Truth.TRUE : Truth.UNKNOWN;
         };
@@ -123,7 +162,8 @@ public final class FactContext {
         for (final var fact : facts) {
             if (other.facts.contains(fact)) retained.add(fact);
         }
-        return new FactContext(retained, false);
+        final var joinedDomain = intervalDomain.join(other.intervalDomain);
+        return new FactContext(retained, false, joinedDomain);
     }
 
     /** Removes every fact that mentions the path or any path beneath it. */
@@ -132,7 +172,7 @@ public final class FactContext {
         for (final var fact : facts) {
             if (!Formulas.mentionsPrefix(fact, prefix)) retained.add(fact);
         }
-        return new FactContext(retained, unreachable);
+        return new FactContext(retained, unreachable, intervalDomain.invalidate(prefix));
     }
 
     /**

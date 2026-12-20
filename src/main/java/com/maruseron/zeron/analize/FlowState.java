@@ -4,6 +4,7 @@ import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.verify.Formula;
 import com.maruseron.zeron.verify.Formulas;
+import com.maruseron.zeron.verify.IntIntervalDomain;
 import com.maruseron.zeron.verify.ScalarType;
 import com.maruseron.zeron.verify.Term;
 
@@ -52,6 +53,8 @@ final class FlowState {
     /// Normalized scalar comparison facts valid at this point. Type and null facts stay in
     /// {@link #facts}; the scalar solver sees only these formulas.
     private final HashSet<Formula> scalarFacts = new HashSet<>();
+    /// The ZEP-0142 interval and difference-bound backend for the current scalar facts.
+    private IntIntervalDomain intervalDomain = IntIntervalDomain.empty();
     private final IdentityHashMap<Token, Integer> writeCounts = new IdentityHashMap<>();
     /// Scoped origins keyed by the declaration token of the scoped binding. Keying by declaration
     /// rather than by name keeps branch-local and shadowed bindings distinct through joins.
@@ -73,6 +76,7 @@ final class FlowState {
         final var copy = new FlowState();
         copy.facts.putAll(facts);
         copy.scalarFacts.addAll(scalarFacts);
+        copy.intervalDomain = intervalDomain;
         copy.writeCounts.putAll(writeCounts);
         copy.scopedOrigins.putAll(scopedOrigins);
         copy.affineDeclarations.putAll(affineDeclarations);
@@ -88,6 +92,7 @@ final class FlowState {
         facts.putAll(source.facts);
         scalarFacts.clear();
         scalarFacts.addAll(source.scalarFacts);
+        intervalDomain = source.intervalDomain;
         writeCounts.clear();
         writeCounts.putAll(source.writeCounts);
         scopedOrigins.clear();
@@ -218,6 +223,7 @@ final class FlowState {
         facts.keySet().removeIf(path -> path.root().equals(bindingName));
         final var prefix = new Term.Path(bindingName, List.of(), ScalarType.INT);
         scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
+        intervalDomain = intervalDomain.invalidate(prefix);
     }
 
     /// Drops every fact that depends on heap state reachable through a value or mutable reference.
@@ -230,6 +236,7 @@ final class FlowState {
         facts.keySet().removeIf(path -> !path.isRoot());
         scalarFacts.removeIf(fact -> Formulas.paths(fact).stream()
                 .anyMatch(path -> !path.segments().isEmpty()));
+        intervalDomain = intervalDomain.invalidateHeapObservations();
     }
 
     /** Removes the fact at {@code path} and every fact beneath it. */
@@ -237,14 +244,34 @@ final class FlowState {
         facts.keySet().removeIf(candidate -> candidate.startsWith(path));
         final var prefix = new Term.Path(path.root(), path.members(), ScalarType.INT);
         scalarFacts.removeIf(fact -> Formulas.mentionsPrefix(fact, prefix));
+        intervalDomain = intervalDomain.invalidate(prefix);
     }
 
     void addScalarFact(final Formula fact) {
-        scalarFacts.add(Formulas.normalize(fact));
+        final var normalized = Formulas.normalize(fact);
+        if (normalized.equals(Formula.FALSE)
+                || scalarFacts.contains(Formulas.not(normalized))) {
+            scalarFacts.add(normalized);
+            intervalDomain = intervalDomain.assume(normalized);
+            markUnreachable();
+            return;
+        }
+        scalarFacts.add(normalized);
+        intervalDomain = intervalDomain.assume(normalized);
+        if (intervalDomain.isContradictory()) markUnreachable();
     }
 
     Set<Formula> scalarFacts() {
         return Collections.unmodifiableSet(scalarFacts);
+    }
+
+    IntIntervalDomain intervalDomain() {
+        return intervalDomain;
+    }
+
+    /// ZEP-0142 widening: after the fixed backedge threshold, loop-header bounds become intrinsic.
+    void widenLoopBounds() {
+        intervalDomain = intervalDomain.widenToIntrinsic();
     }
 
     int writeCount(final Token bindingName) {
@@ -277,6 +304,7 @@ final class FlowState {
         }
         joined.scalarFacts.addAll(left.scalarFacts);
         joined.scalarFacts.retainAll(right.scalarFacts);
+        joined.intervalDomain = left.intervalDomain.join(right.intervalDomain);
         final var writtenNames = Collections.newSetFromMap(new IdentityHashMap<Token, Boolean>());
         writtenNames.addAll(left.writeCounts.keySet());
         writtenNames.addAll(right.writeCounts.keySet());
@@ -309,6 +337,7 @@ final class FlowState {
     boolean sameAs(final FlowState other) {
         if (reachable != other.reachable || facts.size() != other.facts.size()
                 || scalarFacts.size() != other.scalarFacts.size()
+                || !intervalDomain.sameAs(other.intervalDomain)
                 || writeCounts.size() != other.writeCounts.size()
                 || scopedOrigins.size() != other.scopedOrigins.size()
                 || affineDeclarations.size() != other.affineDeclarations.size()

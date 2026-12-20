@@ -32,8 +32,8 @@ because only its compiled-mode measurement and generated matrix remain.
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 8 | [ZEP-0230](../zeps/ZEP-0230.md) | Candidate | Language-ergonomics part 7 | Design accepted 2026-12-12; implement product and data-class bracket patterns, the `Array<T>` match root, exact-length arrays, and trailing-rest destructuring. | — |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 1 | [ZEP-0231](../zeps/ZEP-0231.md) | Candidate | Coordinates with [ZEP-0203](../zeps/ZEP-0203.md) | Accept the canonical-evidence design, then implement the `canonical` bound qualifier, scope-independent provider selection, prerequisite closure, and `HashMap`/hash-collection adoption. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 4 | [ZEP-0141](../zeps/ZEP-0141.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-19; `Ready` and eligible for selection. API-index schema 31 adds public predicate encodings; standard-library API version unchanged (stage 7 deferred). | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 5 | [ZEP-0142](../zeps/ZEP-0142.md) | Candidate | Parts 1 and 3 (shipped) | Design accepted 2026-12-19; implement interval and difference-bound facts over stable terms with focused fact tests, then mark the part `Ready`. | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Accept the range design, then implement `IntRange` bounds, half-open ranges, and loop facts. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 5 | [ZEP-0142](../zeps/ZEP-0142.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-20; `Ready` and eligible for selection. Resolver-internal interval and difference-bound backend with fixed defaults of 24 tracked terms and widening after 3 backedge joins; no API-index change (stage 7 deferred). | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Design accepted 2026-12-20; implement `IntRange` bounds, half-open ranges, and loop facts after the interval backend stabilizes, then mark the part `Ready`. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 7 | [ZEP-0144](../zeps/ZEP-0144.md) | Candidate | Parts 4–6 | Accept the parameter-refinement design, then implement `where` preconditions, call-site obligations, stable entry facts, the runtime backstop, and exported predicates. | — |
 
 ## Selected scope
@@ -41,9 +41,9 @@ because only its compiled-mode measurement and generated matrix remain.
 No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, 19, 20, and 7 are
 `Ready` and eligible for selection. Parts 20 and 7 landed on 2026-12-18 and share the combined
 standard-library API version 29. The container, one-shot, and aggregate-syntax designs are accepted,
-so the remaining design gates are the witness-evidence design and static-verification parts 6–7,
-not scope freeze. The remaining designs still need their implementations and focused tests before
-they can become `Ready`.
+so the remaining design gate is the witness-evidence design and static-verification part 7, not
+scope freeze. The remaining designs still need their implementations and focused tests before they
+can become `Ready`.
 
 ## Dependencies and risks
 

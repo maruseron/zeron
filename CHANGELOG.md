@@ -14,6 +14,15 @@
   degrade to ordinary Boolean functions. Added diagnostics `ZR2050`–`ZR2053`, formatter,
   highlighter, completion, hover (source and normalized formula), grammar, and guide coverage.
   Standard-library predicate adoption (stage 7) is deferred.
+- ZEP-0142 stages 1–6: added the resolver-internal interval and difference-bound fact backend over
+  `Int` terms, including `Length(path)` and overflow-safe arithmetic terms such as
+  `values.length - 1`. The dense difference-bound matrix seeds intrinsic `Int` bounds, closes
+  transitively with non-wrapping wide constants, detects negative cycles as unreachable paths,
+  answers derived comparisons and entailment queries with strong three-valued results, and keeps
+  `Long` and unformable terms at `UNKNOWN`. Branch joins use hull and difference-bound joins;
+  loops widen after 3 backedge joins; tracked terms are capped at 24 with deterministic eviction;
+  and per-context query results are cached. No diagnostic or API-index change; source arithmetic
+  terms form only when current bounds exclude overflow. Stage 7 precision extensions are deferred.
 - Canonical witness evidence now travels with its target type. Default witnesses, derived
   witnesses, and class-scoped `implementation` blocks activate whenever the target declaration is
   reachable, including through a fully qualified type name or an inferred value from an imported

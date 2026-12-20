@@ -157,6 +157,7 @@ final class StatementResolver {
                     headerState.putScopedOrigin(iterationBind, scopedIterationOrigin);
                 }
                 LoopFlow stableLoopFlow;
+                var headerIterations = 0;
                 while (true) {
                     final var loopFlow = new LoopFlow();
                     context.frame.loopFlows.push(loopFlow);
@@ -181,6 +182,13 @@ final class StatementResolver {
                     if (nextHeader.sameAs(headerState)) {
                         stableLoopFlow = loopFlow;
                         break;
+                    }
+                    if (++headerIterations >= com.maruseron.zeron.verify.IntIntervalDomain.WIDENING_BACKEDGE_LIMIT) {
+                        nextHeader.widenLoopBounds();
+                        if (nextHeader.sameAs(headerState)) {
+                            stableLoopFlow = loopFlow;
+                            break;
+                        }
                     }
                     headerState = nextHeader;
                 }
@@ -411,6 +419,7 @@ final class StatementResolver {
         var headerState = incoming.copy();
         ConditionFlows conditionFlows;
         LoopFlow stableLoopFlow;
+        var headerIterations = 0;
         while (true) {
             final var loopFlow = new LoopFlow();
             context.frame.loopFlows.push(loopFlow);
@@ -450,6 +459,13 @@ final class StatementResolver {
             if (nextHeader.sameAs(headerState)) {
                 stableLoopFlow = loopFlow;
                 break;
+            }
+            if (++headerIterations >= com.maruseron.zeron.verify.IntIntervalDomain.WIDENING_BACKEDGE_LIMIT) {
+                nextHeader.widenLoopBounds();
+                if (nextHeader.sameAs(headerState)) {
+                    stableLoopFlow = loopFlow;
+                    break;
+                }
             }
             headerState = nextHeader;
         }

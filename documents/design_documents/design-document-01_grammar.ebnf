@@ -152,7 +152,11 @@ newtypeDecl = 'newtype', IDENTIFIER, [ typeParameters ], [ derivingClause ], "="
 sumCase = { annotationApplication }, IDENTIFIER, [ typeParameters ],
           [ "(", [ sumPayload, { ",", sumPayload } ], ")" ] ;
 sumPayload = IDENTIFIER, ":", type ;
-declaration = varDecl | funDecl | handlerDecl | statement ;
+declaration = varDecl | funDecl | predicateFnDecl | handlerDecl | statement ;
+(* [CHANGED] ZEP-0141: `predicate` is a soft modifier before `fn`; visibility precedes it. A
+   predicate has an expression body only and no mut receiver, type parameters, or effect row. *)
+predicateFnDecl = [ "public" ], "predicate", "fn", IDENTIFIER, "(", parameters, ")",
+                   [ ":", "Boolean" ], "=", expression, ";" ;
 varDecl = "let", [ "mut" ], IDENTIFIER, [ ":", type ], [ "=", expression ], ";" ;
 funDecl = "fn", IDENTIFIER, [ typeParameters ], "(", parameters, ")", [ ":", type ],
             [ performsClause ], ( "=", expression, ";" | block ) ;

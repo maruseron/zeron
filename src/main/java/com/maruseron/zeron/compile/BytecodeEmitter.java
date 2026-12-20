@@ -92,7 +92,9 @@ final class BytecodeEmitter {
                 context.mainClassName,
                 context.includeBundledSourcesInIndex,
                 immutabilityFacts,
-                exportedShapes(context));
+                exportedShapes(context),
+                function -> function instanceof Stmt.Function predicateFunction
+                        ? context.resolution.predicateEncoding(predicateFunction) : null);
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
     }
 

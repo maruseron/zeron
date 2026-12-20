@@ -443,6 +443,11 @@ public final class Parser {
         try {
             if (levelMarker == null && match(ANNOTATION)) return annotationDeclaration(false);
             if (match(LET)) return letDeclaration();
+            if (levelMarker == null && looksLikePredicateDeclaration()) {
+                advance();
+                consume(FN, "Expect 'fn' after 'predicate'.");
+                return fnDeclaration(false, true);
+            }
             if (match(FN))  return fnDeclaration();
             if (levelMarker == null && matchSoftKeyword("delegating")) {
                 consume(WITNESS, "Expect 'witness' after 'delegating'.");
@@ -500,6 +505,11 @@ public final class Parser {
                 if (match(EXTERNAL)) {
                     if (match(CLASS)) return externalClassDeclaration(true);
                     return externalFunctionDeclaration(true);
+                }
+                if (looksLikePredicateDeclaration()) {
+                    advance();
+                    consume(FN, "Expect 'fn' after 'predicate'.");
+                    return fnDeclaration(true, true);
                 }
                 if (match(FN)) return fnDeclaration(true);
                 if (match(EXTENSION)) return extensionDeclaration(true);
@@ -1288,16 +1298,32 @@ public final class Parser {
     }
 
     private Stmt.Function fnDeclaration() {
-        return fnDeclaration(false);
+        return fnDeclaration(false, false);
     }
 
     private Stmt.Function fnDeclaration(final boolean isPublic) {
+        return fnDeclaration(isPublic, false);
+    }
+
+    private boolean looksLikePredicateDeclaration() {
+        return check(IDENTIFIER) && peek().lexeme().equals("predicate") && checkNext(FN);
+    }
+
+    private Stmt.Function fnDeclaration(final boolean isPublic, final boolean predicate) {
         final var name = consume(IDENTIFIER, "Expect function name.");
+        if (predicate && check(DOT)) {
+            throw error(peek(), DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
+                    "A predicate function cannot declare a receiver.");
+        }
         final var typeParameters = typeParameterDeclaration(name, true);
+        if (predicate && !typeParameters.isEmpty()) {
+            throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
+                    "Predicate functions cannot declare type parameters; use an ordinary Boolean function.");
+        }
         final var enclosingTypeParameters = activeTypeParameters;
         activeTypeParameters = typeParameters;
         try {
-            return parseFunctionDeclaration(name, typeParameters, isPublic);
+            return parseFunctionDeclaration(name, typeParameters, isPublic, predicate);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
         }
@@ -1506,6 +1532,14 @@ public final class Parser {
             final Token name,
             final Map<String, TypeParameterDescriptor> typeParameters,
             final boolean isPublic) {
+        return parseFunctionDeclaration(name, typeParameters, isPublic, false);
+    }
+
+    private Stmt.Function parseFunctionDeclaration(
+            final Token name,
+            final Map<String, TypeParameterDescriptor> typeParameters,
+            final boolean isPublic,
+            final boolean predicate) {
         consume(LEFT_PAREN, "Expect '(' after function name.");
         final var enclosingLevelMarker = levelMarker;
         final var wasParsingInitializer = parsingDataClassInitializer;
@@ -1589,12 +1623,20 @@ public final class Parser {
             }
             consume(RIGHT_PAREN, "Expect ')' after parameters.");
 
-            TypeDescriptor returnType = TypeDescriptor.ofUnit();
+            TypeDescriptor returnType = predicate ? TypeDescriptor.ofBoolean() : TypeDescriptor.ofUnit();
             final var hasExplicitReturnType = match(COLON);
             final var onceResult = hasExplicitReturnType && matchSoftKeyword("once");
             if (hasExplicitReturnType) {
                 returnType = collectType();
                 if (onceResult) validateAffineType(returnType, name);
+                if (predicate && !(returnType instanceof com.maruseron.zeron.domain.BooleanDescriptor)) {
+                    throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
+                            "A predicate function must return Boolean.");
+                }
+                if (predicate && onceResult) {
+                    throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
+                            "A predicate function cannot use an affinity result marker.");
+                }
             }
             if ((!typeParameters.isEmpty() || !anonymousTypeParameters.isEmpty())
                     && !hasExplicitReturnType) {
@@ -1602,15 +1644,24 @@ public final class Parser {
                         "Generic functions require an explicit return type.");
             }
             final var raisedEffects = parseRaisedEffects();
+            if (predicate && !raisedEffects.isEmpty()) {
+                throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
+                        "A predicate function cannot declare raised effects; use an ordinary Boolean function.");
+            }
 
             final List<Stmt> body;
             if (match(EQUAL)) {
-                if (!hasExplicitReturnType) returnType = TypeDescriptor.ofInfer();
+                if (!hasExplicitReturnType && !predicate) returnType = TypeDescriptor.ofInfer();
                 body = List.of(expressionReturn());
                 consume(SEMICOLON, "Expect ';' after expression.");
             } else {
+                final var bodyStart = peek();
                 consume(LEFT_BRACE, "Expect '{' before function body.");
                 body = block();
+                if (predicate) {
+                    throw error(bodyStart, DiagnosticCatalog.INVALID_PREDICATE_BODY,
+                            "A predicate function requires an expression body; use an ordinary Boolean function.");
+                }
             }
 
             final var allTypeParameters = new ArrayList<TypeParameterDescriptor>(typeParameters.values());
@@ -1628,7 +1679,8 @@ public final class Parser {
             }
             final var function = new Stmt.Function(name, parameterNames, descriptor, body, isPublic,
                     List.copyOf(defaultValues),
-                    parameterNames.size() - (variadic ? 1 : 0) - defaultValues.size(), variadic);
+                    parameterNames.size() - (variadic ? 1 : 0) - defaultValues.size(), variadic,
+                    predicate, null);
             function.typeDescriptor().withScopedSignature(scopedParameters, false, false);
             return function;
         } finally {

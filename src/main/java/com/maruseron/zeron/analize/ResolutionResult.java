@@ -31,7 +31,9 @@ public record ResolutionResult(
         Map<Token, TypeDescriptor> referenceTypes,
         Map<Token, FunctionDescriptor> callSiteFunctionTypes,
         List<Diagnostic> warnings,
-        List<Stmt.Witness> witnesses) {
+        List<Stmt.Witness> witnesses,
+        Map<Stmt.Function, String> predicateEncodings,
+        Map<Token, String> predicateDisplays) {
 
     public record EntryPoint(Stmt.FunctionDeclaration main, boolean passArguments,
                              TypeDescriptor valueType, Expr.EvidenceArgument runEvidence,
@@ -58,6 +60,8 @@ public record ResolutionResult(
         callSiteFunctionTypes = immutableIdentityMap(callSiteFunctionTypes);
         warnings = List.copyOf(warnings);
         witnesses = List.copyOf(witnesses);
+        predicateEncodings = immutableIdentityMap(predicateEncodings);
+        predicateDisplays = Collections.unmodifiableMap(new IdentityHashMap<>(predicateDisplays));
         Objects.requireNonNull(packageName);
         extensions = List.copyOf(extensions);
     }
@@ -156,6 +160,19 @@ public record ResolutionResult(
     }
 
     
+
+    public String predicateEncoding(final Stmt.Function function) {
+        return predicateEncodings.get(function);
+    }
+
+    /// The normalized display form of a checked predicate function, for hover and tooling.
+    public String predicateFormula(final Stmt.Function function) {
+        return predicateDisplays.get(function.name());
+    }
+
+    public String predicateFormula(final Token declarationName) {
+        return predicateDisplays.get(declarationName);
+    }
 
     public Stmt.Method implementationFor(final Stmt.ClassDecl declaration,
                                          final Stmt.ContractUse requiredUse,

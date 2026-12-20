@@ -163,6 +163,14 @@ public final class DiagnosticCatalog {
             entry("ZR2048", "Invalid scoped relationship");
     public static final Entry AFFINE_CONTAINER_OBSERVATION =
             entry("ZR2049", "Structural equality or hashing on an affine container");
+    public static final Entry INVALID_PREDICATE_DECLARATION =
+            entry("ZR2050", "Invalid predicate function declaration");
+    public static final Entry INVALID_PREDICATE_BODY =
+            entry("ZR2051", "Invalid predicate function body");
+    public static final Entry PREDICATE_CYCLE =
+            entry("ZR2052", "Recursive predicate function call");
+    public static final Entry PREDICATE_ARITHMETIC_OVERFLOW =
+            entry("ZR2053", "Predicate arithmetic lacks an overflow-safety proof");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -346,6 +354,10 @@ public final class DiagnosticCatalog {
             UNSUPPORTED_ADMITTED_CONTAINER_MEMBER,
             INVALID_SCOPED_RELATIONSHIP,
             AFFINE_CONTAINER_OBSERVATION,
+            INVALID_PREDICATE_DECLARATION,
+            INVALID_PREDICATE_BODY,
+            PREDICATE_CYCLE,
+            PREDICATE_ARITHMETIC_OVERFLOW,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

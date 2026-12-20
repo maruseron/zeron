@@ -1170,7 +1170,9 @@ final class ExpressionFlowResolver {
             }
             case Expr.Call call -> {
                 final var resolved = resolveCallWithExpected(context, call, null);
-                context.frame.flowState.invalidateHeapObservations();
+                if (!PredicateResolver.isCheckedPredicate(context, call.resolvedFunctionDeclaration())) {
+                    context.frame.flowState.invalidateHeapObservations();
+                }
                 yield resolved;
             }
             case Expr.Invoke invoke -> {
@@ -4447,6 +4449,12 @@ final class ExpressionFlowResolver {
                 if (comparison != null) {
                     whenTrue.addScalarFact(comparison.whenTrue());
                     whenFalse.addScalarFact(comparison.whenFalse());
+                }
+            } else if (expression instanceof Expr.Call call) {
+                final var transfer = PredicateResolver.conditionTransfer(context, call);
+                if (transfer != null) {
+                    whenTrue.addScalarFact(transfer.whenTrue());
+                    whenFalse.addScalarFact(transfer.whenFalse());
                 }
             }
             return new StatementResolver.ConditionFlows(whenTrue, whenFalse);

@@ -363,6 +363,7 @@ public final class Resolver {
             }
             context.currentNamespaceName = null;
         }
+        PredicateResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         for (final var unit : units) {
             context.packageName = unit.packageName();
             context.currentSourcePath = unit.sourcePath();
@@ -419,7 +420,9 @@ public final class Resolver {
                 context.callSiteFunctionTypes,
                 Zeron.warnings(),
                 context.typeClassWitnesses.stream()
-                        .map(TypeClassEvidence.WitnessEntry::declaration).toList());
+                        .map(TypeClassEvidence.WitnessEntry::declaration).toList(),
+                predicateEncodings(context),
+                predicateDisplays(context));
     }
 
     private static ResolutionResult.EntryPoint resolveEntryPoint(
@@ -508,7 +511,27 @@ public final class Resolver {
                 context.entrySourcePath);
     }
 
-    private static boolean attempt(final ResolutionContext context, final Runnable operation) {
+    private static Map<Stmt.Function, String> predicateEncodings(final ResolutionContext context) {
+        final var encodings = new IdentityHashMap<Stmt.Function, String>();
+        context.predicateInfos.forEach((function, info) -> {
+            if (function.predicate() && info.encoding() != null) {
+                encodings.put(function, info.encoding());
+            }
+        });
+        return encodings;
+    }
+
+    private static Map<Token, String> predicateDisplays(final ResolutionContext context) {
+        final var displays = new IdentityHashMap<Token, String>();
+        context.predicateInfos.forEach((function, info) -> {
+            if (function.predicate() && info.display() != null) {
+                displays.put(function.name(), info.display());
+            }
+        });
+        return displays;
+    }
+
+    static boolean attempt(final ResolutionContext context, final Runnable operation) {
         try {
             operation.run();
             return true;

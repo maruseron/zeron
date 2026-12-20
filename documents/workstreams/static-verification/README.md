@@ -19,8 +19,8 @@ than adding independent ad-hoc checks.
 | 1 | [ZEP-0138](../../zeps/ZEP-0138.md) | Scalar predicate and fact IR, normalization, three-valued decisions, reachability, constant evaluation, trust boundary, and index encoding | — | Shipped | `0.10.0` |
 | 2 | [ZEP-0139](../../zeps/ZEP-0139.md) | Checked `new` for guarded newtypes with constant proof, stable validators, and `ValidationException` runtime fallback | 1 | Shipped | `0.10.0` |
 | 3 | [ZEP-0140](../../zeps/ZEP-0140.md) | Comparison facts and type-intrinsic newtype facts in flow typing | 1 | Shipped | `0.10.0` |
-| 4 | [ZEP-0141](../../zeps/ZEP-0141.md) | Predicate functions and call-site fact transfer | 1, 3 | Draft | — |
-| 5 | [ZEP-0142](../../zeps/ZEP-0142.md) | Interval and difference-bound facts over stable terms | 1, 3 | Draft | — |
+| 4 | [ZEP-0141](../../zeps/ZEP-0141.md) | Predicate functions and call-site fact transfer | 1, 3 | Ready | — |
+| 5 | [ZEP-0142](../../zeps/ZEP-0142.md) | Interval and difference-bound facts over stable terms | 1, 3 | Accepted | — |
 | 6 | [ZEP-0143](../../zeps/ZEP-0143.md) | `IntRange` bounds, half-open ranges, and loop facts | 5 | Draft | — |
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Draft | — |
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
@@ -29,14 +29,15 @@ than adding independent ad-hoc checks.
 ## Sequencing
 
 Parts 1–3 shipped in `0.10.0`: the scalar fact IR, checked construction, and comparison with
-type-intrinsic flow facts. Part 4 and part 5 consume the fact IR and comparison facts; part 6
-supplies range-loop facts; part 7 is the capstone and should not become `Ready` until the fact
-stores, predicate metadata, interval proofs, and range facts are stable. Part 8 closes the
-call-invalidation gap in part 3 and defines conservative behavior for aliases and unknown call
-effects without treating `&T` as exclusive ownership. Part 9 supplies the derived deep-immutability
-predicate that generalizes the eligibility query seeded by part 8. Parts 8 and 9 are accepted and
-can be implemented incrementally; part 8 does not block on part 9 because its intrinsic-carrier seed
-is already sound.
+type-intrinsic flow facts. Part 4 implements predicate functions and call-site transfer and is
+`Ready` (stages 1–6 landed, with standard-library adoption deferred). Part 5 consumes the fact IR
+and comparison facts and remains accepted; part 6 supplies range-loop facts; part 7 is the capstone
+and should not become `Ready` until the fact stores, predicate metadata, interval proofs, and range
+facts are stable. Part 8 closes the call-invalidation gap in part 3 and defines conservative behavior
+for aliases and unknown call effects without treating `&T` as exclusive ownership. Part 9 supplies
+the derived deep-immutability predicate that generalizes the eligibility query seeded by part 8.
+Parts 8 and 9 are accepted and can be implemented incrementally; part 8 does not block on part 9
+because its intrinsic-carrier seed is already sound.
 
 The parts are dependency-ordered and can ship incrementally. Parts 1–3 shipped in `0.10.0`; parts
 8 and 9 shipped in `0.11.0`. Call invalidation and the single eligibility query are implemented, and
@@ -52,6 +53,10 @@ follow-up gap for part 8.
   analysis backend.
 - Runtime validation remains the fallback where a proof is unavailable.
 - Predicate serialization and compiled-library metadata are part of the design, not an afterthought.
+- The flow fact engine is Zeron-specific: transfer, fact storage, stable paths, invalidation, joins,
+  and type/null facts are not delegated to a solver. The replaceable part is the query/decision
+  backend behind the `decide`/`entails` boundary over the normalized scalar fact IR, so a solver
+  such as Z3 could replace the structural query backend without replacing flow analysis.
 - This workstream does not commit to an SMT backend or a heap-reasoning engine.
 
 ## Related exploration
@@ -65,8 +70,11 @@ does not change the scope or status of any part in this workstream.
 ## Current focus
 
 Parts 1–3 shipped in 0.10.0. Parts 8 and 9 shipped in `0.11.0`, including pinned
-API-index facts for separate compilation. Parts 4–7 stay `Draft` until their designs are
-accepted. Predicate functions ([ZEP-0141](../../zeps/ZEP-0141.md)) and interval facts
+API-index facts for separate compilation. Part 4 ([ZEP-0141](../../zeps/ZEP-0141.md)) stages 1–6
+landed on 2026-12-19 and is `Ready`; standard-library predicate adoption remains deferred. Part 5
+([ZEP-0142](../../zeps/ZEP-0142.md)) is accepted and its interval and difference-bound
+implementation is staged; precision follow-ups are deferred. Parts 6–7 stay `Draft` until their
+designs are accepted. Interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts
 ([ZEP-0143](../../zeps/ZEP-0143.md)) and parameter refinements
 ([ZEP-0144](../../zeps/ZEP-0144.md)) build on those foundations, sound call invalidation

@@ -44,6 +44,12 @@ final class ResolutionContext {
     final Map<String, Stmt.FunctionDeclaration> functions = new LinkedHashMap<>();
     final Map<String, List<Stmt.ExtensionMethod>> extensionMethods = new LinkedHashMap<>();
     final Map<String, Stmt.Var> topLevelValues = new LinkedHashMap<>();
+    final Map<Stmt.Function, PredicateResolver.PredicateInfo> predicateInfos =
+            new IdentityHashMap<>();
+    final Map<Stmt.Function, PredicateResolver.PredicateLocation> predicateLocations =
+            new IdentityHashMap<>();
+    final Set<Stmt.Function> failedPredicates =
+            Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<String, Token> topLevelValueSymbols = new LinkedHashMap<>();
     final IdentityHashMap<Stmt.Var, Token> topLevelTokensByDeclaration = new IdentityHashMap<>();
     final Map<String, Token> functionSymbolTokens = new LinkedHashMap<>();

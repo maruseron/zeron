@@ -273,6 +273,15 @@
     "contextual-keywords": {
       "patterns": [
         {
+          "name": "storage.modifier.predicate.zeron",
+          "match": "\\b(predicate)\\b(?=\\s+fn\\b)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.predicate.zeron"
+            }
+          }
+        },
+        {
           "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {

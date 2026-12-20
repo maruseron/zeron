@@ -56,7 +56,7 @@ final class LspFeatures {
             "default", "else", "effect", "extension", "external", "false", "fn", "for",
             "handle", "if", "implement", "import", "in", "is", "let", "loop",
             "match", "mut", "namespace", "newtype", "not", "null", "object", "or",
-            "package", "pattern", "property", "public", "perform", "performs", "responds", "return", "sealed",
+            "package", "pattern", "predicate", "property", "public", "perform", "performs", "responds", "return", "sealed",
             "scoped", "once", "borrow", "super", "this", "throw", "true", "try", "type", "unsafe",
             "using", "var", "while", "witness");
     private LspFeatures() {}
@@ -786,6 +786,9 @@ final class LspFeatures {
                     : SymbolIndex.signature(token.lexeme(), callSiteType, parameterNames);
             final var signature = symbol != null && symbol.kind() == CompletionItemKind.Constructor
                     ? rawSignature.replaceFirst("^fn ", "constructor ") : rawSignature;
+            final var predicateSignature = symbol != null
+                    && symbol.detail().startsWith("predicate ")
+                    ? "predicate " + signature : signature;
             if (witnessMethod) {
                 if (symbol != null && !symbol.qualifiedName().startsWith("witness:")) {
                     details.add(symbol.detail());
@@ -808,7 +811,7 @@ final class LspFeatures {
                 // shape the same way a declared external signature does.
                 details.addAll(javaDetails);
             } else {
-                details.add(signature);
+                details.add(predicateSignature);
             }
         } else if (witnessMethod) {
             if (symbol != null && !symbol.qualifiedName().startsWith("witness:")) {
@@ -825,6 +828,12 @@ final class LspFeatures {
                     ? "value " + token.lexeme() + ": " + formatHoverType(type, resolution)
                     : symbol.detail());
             evidence.addAll(typeEvidenceContracts(snapshot, path, symbol));
+        }
+        if (symbol != null && symbol.token() != null && resolution != null) {
+            final var formula = resolution.predicateFormula(symbol.token());
+            if (formula != null && details.stream().noneMatch(detail -> detail.startsWith("formula: "))) {
+                details.add("formula: " + formula);
+            }
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
         if (bundledEffect != null
@@ -2583,8 +2592,10 @@ final class LspFeatures {
                 final var parameterNames = declaration instanceof Stmt.FunctionDeclaration function
                         ? function.parameters().stream().map(Token::lexeme).toList() : List.<String>of();
                 recordParameterNames(qualifiedName, parameterNames);
+                final var predicatePrefix = declaration instanceof Stmt.Function function
+                        && function.predicate() ? "predicate " : "";
                 add(new Symbol(declarationToken.lexeme(), qualifiedName, packageName, namespace,
-                        signature(declarationToken.lexeme(), functionType, parameterNames),
+                        predicatePrefix + signature(declarationToken.lexeme(), functionType, parameterNames),
                         CompletionItemKind.Function,
                         declarationToken, null, isPublic,
                         callableLabel(declarationToken.lexeme(), functionType, parameterNames),
@@ -2864,8 +2875,10 @@ final class LspFeatures {
                     recordParameterNames(qualified, parameterNames);
                     final var functionSignature = signature(value.name().lexeme(),
                             value.typeDescriptor(), parameterNames);
+                    final var predicatePrefix = value instanceof Stmt.Function function
+                            && function.predicate() ? "predicate " : "";
                     final var detail = witnessDetail == null
-                            ? (value instanceof Stmt.ExternalFunction ? "external " : "")
+                            ? (value instanceof Stmt.ExternalFunction ? "external " : predicatePrefix)
                             + functionSignature
                             : witnessDetail + "\n" + functionSignature;
                     add(new Symbol(value.name().lexeme(), qualified, unit.packageName(), namespace,

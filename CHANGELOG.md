@@ -4,6 +4,16 @@
 
 ### Compiler and language work
 
+- ZEP-0141 stages 1–6: added `predicate fn` declarations. A predicate has an expression body in the
+  scalar fact IR, supports multiple parameters, guarded-newtype carriers, and `.length` observations,
+  expands direct calls to other predicates acyclically, and transfers the normalized formula on the
+  true path of conditions and its exact negation on the false path. Non-stable arguments still call
+  the predicate without transferring a fact, function-value calls transfer no fact, and predicate
+  calls do not invalidate facts. Public predicates export their normalized closed formula through
+  API-index schema 31; package-local predicates stay unexported, and missing or unknown encodings
+  degrade to ordinary Boolean functions. Added diagnostics `ZR2050`–`ZR2053`, formatter,
+  highlighter, completion, hover (source and normalized formula), grammar, and guide coverage.
+  Standard-library predicate adoption (stage 7) is deferred.
 - Canonical witness evidence now travels with its target type. Default witnesses, derived
   witnesses, and class-scoped `implementation` blocks activate whenever the target declaration is
   reachable, including through a fully qualified type name or an inferred value from an imported

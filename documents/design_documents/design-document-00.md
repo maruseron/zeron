@@ -27,6 +27,7 @@
 - [Automated theorem proving and SMT support](design-document-24_theorem-solving-and-smt-support.md) (exploration)
 - [Multi-platform code generation and the compiler architecture](design-document-25_multi-platform-codegen-and-compiler-architecture.md) (exploration)
 - [Threads, channels, and nodes: what may cross?](design-document-27_thread-safety-channels-and-distribution.md) (exploration)
+- [Inflection, lexical specialization, and grammaticalized evolution](design-document-28_inflection-lexical-specialization-and-language-evolution.md) (exploration)
 - [Resource management](#resource-management)
 
 ## Languages to review for alternatives (from should influence most to least)

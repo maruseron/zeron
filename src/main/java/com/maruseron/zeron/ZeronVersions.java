@@ -16,7 +16,7 @@ public final class ZeronVersions {
     // Version 30: property exports record the `borrow` property mode (ZEP-0227). The standard
     // library API version 29 consolidates the ZEP-0238 view/refinement surface and the ZEP-0197
     // one-shot stream surface with the earlier Option/Step/Iterator/Generator markers.
-    public static final int API_INDEX_SCHEMA_VERSION = 30;
+    public static final int API_INDEX_SCHEMA_VERSION = 31;
     public static final int STANDARD_LIBRARY_API_VERSION = 29;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

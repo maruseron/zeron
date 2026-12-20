@@ -940,7 +940,8 @@ public sealed interface Stmt {
     record Function(Token name, List<Token> parameters,
                     FunctionDescriptor typeDescriptor, List<Stmt> body,
                     boolean isPublic, List<Expr> defaultValues,
-                    int minimumArity, boolean variadic) implements FunctionDeclaration {
+                    int minimumArity, boolean variadic,
+                    boolean predicate, String predicateEncoding) implements FunctionDeclaration {
         public Function {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
@@ -951,23 +952,42 @@ public sealed interface Stmt {
                     || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid function minimum arity.");
             }
+            if (predicate && predicateEncoding != null && predicateEncoding.isBlank()) {
+                throw new IllegalArgumentException("Predicate encoding must not be blank.");
+            }
         }
 
         public Function(Token name, List<Token> parameters,
                         FunctionDescriptor typeDescriptor, List<Stmt> body, boolean isPublic) {
-            this(name, parameters, typeDescriptor, body, isPublic, List.of(), parameters.size(), false);
+            this(name, parameters, typeDescriptor, body, isPublic, List.of(), parameters.size(), false,
+                    false, null);
         }
 
         public Function(Token name, List<Token> parameters,
                         FunctionDescriptor typeDescriptor, List<Stmt> body, boolean isPublic,
                         List<Expr> defaultValues) {
             this(name, parameters, typeDescriptor, body, isPublic, defaultValues,
-                    Stmt.minimumArity(parameters, defaultValues), false);
+                    Stmt.minimumArity(parameters, defaultValues), false, false, null);
         }
 
         public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
                         List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, false);
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, false,
+                    false, null);
+        }
+
+        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
+                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
+                        boolean variadic) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
+                    false, null);
+        }
+
+        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
+                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
+                        boolean variadic, boolean predicate) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
+                    predicate, null);
         }
     }
 

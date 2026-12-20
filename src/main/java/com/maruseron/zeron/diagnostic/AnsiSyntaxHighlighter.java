@@ -62,6 +62,7 @@ public final class AnsiSyntaxHighlighter {
         if (token.type() != TokenType.IDENTIFIER) return false;
         return switch (token.lexeme()) {
             case "data" -> followsDataClassDeclaration(tokens, index);
+            case "predicate" -> followsPredicateDeclaration(tokens, index);
             case "deriving" -> followsDerivingClause(tokens, index);
             case "with" -> followsHandleExpression(tokens, index) || followsSuppressedArm(tokens, index);
             case "handler" -> followsHandlerSyntax(tokens, index);
@@ -134,6 +135,11 @@ public final class AnsiSyntaxHighlighter {
     private static boolean followsDataClassDeclaration(final List<Token> tokens, final int index) {
         final var next = nextSignificantIndex(tokens, index);
         return next >= 0 && tokens.get(next).type() == TokenType.CLASS;
+    }
+
+    private static boolean followsPredicateDeclaration(final List<Token> tokens, final int index) {
+        final var next = nextSignificantIndex(tokens, index);
+        return next >= 0 && tokens.get(next).type() == TokenType.FN;
     }
 
     private static boolean followsHigherKindedImplementation(final List<Token> tokens, final int index) {

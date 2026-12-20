@@ -77,6 +77,45 @@ calculation into several places, write it once and call it wherever needed. Choo
 describe the job, and keep each function focused enough that its inputs and result are easy to
 understand.
 
+## Predicate functions
+
+A `predicate fn` declares a Boolean function whose expression body the compiler can use as a reusable
+fact. Unlike an ordinary Boolean function, a direct call in a condition transfers the formula to the
+true path and its exact negation to the false path:
+
+```zeron
+predicate fn isInBounds(index: Int, length: Int) =
+    index >= 0 and index < length;
+```
+
+A predicate can relate several parameters. Its parameters must be non-nullable `Int`, `Long`,
+`Boolean`, `String`, a guarded newtype over one of those scalar carriers, or an array or string
+reference observed only through `.length`. The body may use comparisons, `and`, `or`, `not`,
+supported overflow-safe terms, and direct calls to other acyclic predicates. Ordinary calls,
+allocations, mutable reads, effects, type or null tests, and `Float` terms are rejected; use an
+ordinary Boolean function for those.
+
+The formula is useful with guarded newtype construction as well as ordinary conditions:
+
+```zeron
+public newtype Positive = Int where value > 0;
+
+predicate fn isPositive(value: Int) = value > 0;
+
+fn makePositive(value: Int): Positive {
+    if (isPositive(value)) {
+        return Positive.new(value); // accepted: the true path knows value > 0
+    }
+    return Positive.new(1);
+}
+```
+
+On the false path the negation is available, so the compiler can also reject a guarded construction
+that the predicate has disproved. A predicate called with a non-stable argument still returns the
+right Boolean, but establishes no fact; calling one through a function value likewise transfers no
+fact. Predicates are ordinary static Boolean functions at runtime, and public predicates export
+their normalized formula through the compiled library API index.
+
 ## Borrowed parameters
 
 A parameter can be marked `borrow` when the function only needs to observe its argument during the

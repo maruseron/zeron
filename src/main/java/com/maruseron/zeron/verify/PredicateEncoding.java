@@ -6,10 +6,10 @@ import java.util.List;
 /**
  * The closed, versioned textual encoding for exported scalar predicates.
  *
- * <p>Version 1 accepts positional parameter {@code p0}, literals, carrier and length observations
- * of that parameter, arithmetic terms, and normalized comparison, conjunction, disjunction, and
- * negation formulas. Member paths, call results, and named predicates are not exportable. The
- * encoding retains exactly the normalized formula, not source text.
+ * <p>Version 1 accepts positional parameters {@code p0}, {@code p1}, and so on, literals, carrier
+ * and length observations of those parameters, arithmetic terms, and normalized comparison,
+ * conjunction, disjunction, and negation formulas. Member paths, call results, and named predicates
+ * are not exportable. The encoding retains exactly the normalized formula, not source text.
  */
 public final class PredicateEncoding {
     public static final int VERSION = 1;
@@ -17,16 +17,27 @@ public final class PredicateEncoding {
 
     private PredicateEncoding() {}
 
-    /** Encodes {@code formula}, or returns {@code null} when it is outside encoding version 1. */
+    /** Encodes {@code formula} over one positional parameter. */
     public static String encode(final Formula formula, final Term parameter) {
+        return encode(formula, List.of(parameter));
+    }
+
+    /** Encodes {@code formula}, or returns {@code null} when it is outside encoding version 1. */
+    public static String encode(final Formula formula, final List<Term> parameters) {
         final var builder = new StringBuilder(PREFIX);
-        return writeFormula(builder, Formulas.normalize(formula), parameter) ? builder.toString() : null;
+        return writeFormula(builder, Formulas.normalize(formula), List.copyOf(parameters))
+                ? builder.toString() : null;
+    }
+
+    /** Decodes a predicate over one positional parameter, or returns {@code null}. */
+    public static Formula decode(final String encoded, final Term parameter) {
+        return decode(encoded, List.of(parameter));
     }
 
     /** Decodes a predicate, stripping an unknown version rather than failing the library load. */
-    public static Formula decode(final String encoded, final Term parameter) {
+    public static Formula decode(final String encoded, final List<Term> parameters) {
         if (encoded == null || !encoded.startsWith(PREFIX)) return null;
-        final var parser = new Parser(encoded.substring(PREFIX.length()), parameter);
+        final var parser = new Parser(encoded.substring(PREFIX.length()), List.copyOf(parameters));
         try {
             final var formula = parser.formula();
             return parser.atEnd() ? formula : null;
@@ -36,20 +47,20 @@ public final class PredicateEncoding {
     }
 
     private static boolean writeFormula(final StringBuilder builder, final Formula formula,
-                                        final Term parameter) {
+                                        final List<Term> parameters) {
         switch (formula) {
             case Formula.TrueFormula _ -> builder.append('T');
             case Formula.FalseFormula _ -> builder.append('F');
             case Formula.Not not -> {
                 builder.append("!(");
-                if (!writeFormula(builder, not.operand(), parameter)) return false;
+                if (!writeFormula(builder, not.operand(), parameters)) return false;
                 builder.append(')');
             }
             case Formula.And and -> {
-                if (!writeJunction(builder, '&', and.operands(), parameter)) return false;
+                if (!writeJunction(builder, '&', and.operands(), parameters)) return false;
             }
             case Formula.Or or -> {
-                if (!writeJunction(builder, '|', or.operands(), parameter)) return false;
+                if (!writeJunction(builder, '|', or.operands(), parameters)) return false;
             }
             case Formula.Atom atom -> {
                 final var operator = switch (atom.operator()) {
@@ -58,9 +69,9 @@ public final class PredicateEncoding {
                     case EQUAL -> "=";
                 };
                 builder.append(operator).append('(');
-                if (!writeTerm(builder, atom.left(), parameter)) return false;
+                if (!writeTerm(builder, atom.left(), parameters)) return false;
                 builder.append(',');
-                if (!writeTerm(builder, atom.right(), parameter)) return false;
+                if (!writeTerm(builder, atom.right(), parameters)) return false;
                 builder.append(')');
             }
             case Formula.NamedPredicate _ -> {
@@ -72,20 +83,21 @@ public final class PredicateEncoding {
 
     private static boolean writeJunction(final StringBuilder builder, final char tag,
                                          final List<Formula> operands,
-                                         final Term parameter) {
+                                         final List<Term> parameters) {
         builder.append(tag).append('(');
         for (int i = 0; i < operands.size(); i++) {
             if (i > 0) builder.append(';');
-            if (!writeFormula(builder, operands.get(i), parameter)) return false;
+            if (!writeFormula(builder, operands.get(i), parameters)) return false;
         }
         builder.append(')');
         return true;
     }
 
     private static boolean writeTerm(final StringBuilder builder, final Term term,
-                                     final Term parameter) {
-        if (term.equals(parameter)) {
-            builder.append("p0");
+                                     final List<Term> parameters) {
+        final var parameter = parameters.indexOf(term);
+        if (parameter >= 0 && parameter == firstEqualParameter(term, parameters)) {
+            builder.append('p').append(parameter);
             return true;
         }
         switch (term) {
@@ -106,45 +118,52 @@ public final class PredicateEncoding {
             }
             case Term.Carrier carrier -> {
                 builder.append("c(");
-                if (!writeTerm(builder, carrier.value(), parameter)) return false;
+                if (!writeTerm(builder, carrier.value(), parameters)) return false;
                 builder.append(')');
             }
             case Term.Length length -> {
                 builder.append("n(");
-                if (!writeTerm(builder, length.value(), parameter)) return false;
+                if (!writeTerm(builder, length.value(), parameters)) return false;
                 builder.append(')');
             }
             case Term.Add add -> {
                 builder.append("+(");
-                if (!writeTerm(builder, add.left(), parameter)) return false;
+                if (!writeTerm(builder, add.left(), parameters)) return false;
                 builder.append(',');
-                if (!writeTerm(builder, add.right(), parameter)) return false;
+                if (!writeTerm(builder, add.right(), parameters)) return false;
                 builder.append(')');
             }
             case Term.Sub sub -> {
                 builder.append("-(");
-                if (!writeTerm(builder, sub.left(), parameter)) return false;
+                if (!writeTerm(builder, sub.left(), parameters)) return false;
                 builder.append(',');
-                if (!writeTerm(builder, sub.right(), parameter)) return false;
+                if (!writeTerm(builder, sub.right(), parameters)) return false;
                 builder.append(')');
             }
             case Term.Neg neg -> {
                 builder.append("~(");
-                if (!writeTerm(builder, neg.value(), parameter)) return false;
+                if (!writeTerm(builder, neg.value(), parameters)) return false;
                 builder.append(')');
             }
         }
         return true;
     }
 
+    private static int firstEqualParameter(final Term term, final List<Term> parameters) {
+        for (int i = 0; i < parameters.size(); i++) {
+            if (parameters.get(i).equals(term)) return i;
+        }
+        return -1;
+    }
+
     private static final class Parser {
         private final String text;
-        private final Term parameter;
+        private final List<Term> parameters;
         private int index;
 
-        private Parser(final String text, final Term parameter) {
+        private Parser(final String text, final List<Term> parameters) {
             this.text = text;
-            this.parameter = parameter;
+            this.parameters = parameters;
         }
 
         private boolean atEnd() {
@@ -202,8 +221,10 @@ public final class PredicateEncoding {
             final var tag = take();
             return switch (tag) {
                 case 'p' -> {
-                    expect('0');
-                    yield parameter;
+                    final var digits = digits();
+                    final var parameter = Integer.parseInt(digits);
+                    if (parameter < 0 || parameter >= parameters.size()) throw invalid();
+                    yield parameters.get(parameter);
                 }
                 case 'i' -> new Term.Constant(ScalarType.INT, Integer.parseInt(scalar()));
                 case 'l' -> new Term.Constant(ScalarType.LONG, Long.parseLong(scalar()));
@@ -247,6 +268,13 @@ public final class PredicateEncoding {
             final var right = term();
             expect(')');
             return addition ? new Term.Add(left, right) : new Term.Sub(left, right);
+        }
+
+        private String digits() {
+            final var start = index;
+            while (index < text.length() && Character.isDigit(text.charAt(index))) index++;
+            if (start == index) throw invalid();
+            return text.substring(start, index);
         }
 
         private String scalar() {

@@ -278,6 +278,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0253](./ZEP-0253.md) | Receiver-Context Contract Variants | Draft | Unscheduled | - |
 | [ZEP-0254](./ZEP-0254.md) | Deferred Local Initialization and Definite Assignment | Draft | Unscheduled | - |
 | [ZEP-0255](./ZEP-0255.md) | Universal Provider-Qualified Invocation and Receiver-Call Equivalence | Draft | Unscheduled | - |
+| [ZEP-0256](./ZEP-0256.md) | Return Type Refinement and Postconditions | Draft | Unscheduled | - |
 
 ## Release history
 

@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md), [ZEP-0195](../../zeps/ZEP-0195.md), [ZEP-0196](../../zeps/ZEP-0196.md) |
+| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md), [ZEP-0195](../../zeps/ZEP-0195.md), [ZEP-0196](../../zeps/ZEP-0196.md), [ZEP-0256](../../zeps/ZEP-0256.md) |
 
 ## Mission
 
@@ -25,6 +25,7 @@ than adding independent ad-hoc checks.
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Accepted | — |
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
 | 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
+| 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Draft | — |
 
 ## Sequencing
 
@@ -34,11 +35,12 @@ type-intrinsic flow facts. Part 4 implements predicate functions and call-site t
 and difference-bound facts and is `Ready` (stages 1–6 landed, with precision extensions deferred);
 part 6 landed range-loop facts and is `Ready` (stages 1–6 landed, with stage 7 deferred); part 7 is
 the capstone and should not become `Ready` until the fact stores, predicate metadata, interval
-proofs, and range facts are stable. Part 8 closes the call-invalidation gap in part 3 and defines conservative behavior
-for aliases and unknown call effects without treating `&T` as exclusive ownership. Part 9 supplies
-the derived deep-immutability predicate that generalizes the eligibility query seeded by part 8.
-Parts 8 and 9 are accepted and can be implemented incrementally; part 8 does not block on part 9
-because its intrinsic-carrier seed is already sound.
+proofs, and range facts are stable. Parts 8 and 9 shipped in `0.11.0`: part 8 closes the
+call-invalidation gap in part 3 and defines conservative behavior for aliases and unknown call
+effects without treating `&T` as exclusive ownership, and part 9 supplies the derived
+deep-immutability predicate that generalizes the eligibility query seeded by part 8. Part 10
+extends the ZEP-0144 `where` predicate language from parameter preconditions to return guarantees
+and postconditions; it is `Draft`, depends on part 7, and is not nominated for the current release.
 
 The parts are dependency-ordered and can ship incrementally. Parts 1–3 shipped in `0.10.0`; parts
 8 and 9 shipped in `0.11.0`. Call invalidation and the single eligibility query are implemented, and
@@ -81,7 +83,9 @@ deferred. Part 6
 and hover details, with stage 7 deferred. Part 7
 ([ZEP-0144](../../zeps/ZEP-0144.md)) was accepted on 2026-12-20 and its parameter-refinement
 implementation is staged, with call-site proof and entry-fact integration ready to build on the
-completed range-loop backend. Interval facts
+completed range-loop backend. Part 10 ([ZEP-0256](../../zeps/ZEP-0256.md)) is a `Draft` for
+declaration-only return refinements and static postconditions using the `it` binder; it depends on
+part 7 and is not part of the current release plan. Interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts
 ([ZEP-0143](../../zeps/ZEP-0143.md)) and parameter refinements
 ([ZEP-0144](../../zeps/ZEP-0144.md)) build on those foundations, sound call invalidation

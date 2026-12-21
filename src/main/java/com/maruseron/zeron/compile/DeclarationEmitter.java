@@ -154,8 +154,10 @@ final class DeclarationEmitter {
                                                         externalFunction.typeDescriptor(), binding,
                                                         loweredFunction);
                                             } else if (extensionMethod != null) {
+                                                ParameterRefinementCheckEmitter.emit(context, builder, extensionMethod);
                                                 StatementEmitter.emitStmts(context, builder, extensionMethod.body());
                                             } else {
+                                                ParameterRefinementCheckEmitter.emit(context, builder, sourceFunction);
                                                 StatementEmitter.emitStmts(context, builder, sourceFunction.body());
                                             }
                                         });

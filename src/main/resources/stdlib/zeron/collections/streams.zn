@@ -67,18 +67,7 @@ public extension<T admits mutable> Stream<T> {
     public once fn fold<R admits mutable, E admits effect...>(
         initial: R,
         accumulator: (R, T) -> R performs E
-    ): R performs E {
-        let cursor = this.openCursor();
-        using (let guard = StreamCursorGuard<T>.of(cursor)) {
-            let mut result = initial;
-            let mut item = cursor.next();
-            while (item matches Step.Yield(value)) {
-                result = accumulator(result, value);
-                item = cursor.next();
-            }
-            return result;
-        }
-    }
+    ): R performs E = this.foldInternal(initial, accumulator);
 
     /// Applies `consumer` to every element, in order, and discards the results.
     public once fn forEach<E admits effect...>(consumer: (T) -> Unit performs E): Unit performs E {

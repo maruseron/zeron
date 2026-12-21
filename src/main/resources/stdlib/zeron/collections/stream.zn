@@ -545,6 +545,34 @@ public class Stream<T admits mutable>
         return this.source;
     }
 
+    /// Combines the elements from left to right into a single value.
+    ///
+    /// This is the lowering endpoint for `for ... collect` comprehensions and the implementation
+    /// behind the explicitly imported stream `fold` extension. It is a public instance method
+    /// because the current affine receiver and effect-row plumbing cannot yet be expressed through
+    /// static extension dispatch at that boundary; Zeron has no module-private visibility, so the
+    /// hook has to be public to reach it.
+    ///
+    /// That is an implementation constraint, not a promise about this method's permanent shape.
+    /// It may move to static dispatch or disappear if a future surface can express affine dispatch
+    /// through contracts or type classes. Either way, nothing here promises that this virtual
+    /// method is permanent. Use `fold` from `zeron.collections.Stream.*` in application code.
+    public once fn foldInternal<R admits mutable, E admits effect...>(
+        initial: R,
+        accumulator: (R, T) -> R performs E
+    ): R performs E {
+        let cursor = this.openCursor();
+        using (let guard = StreamCursorGuard<T>.of(cursor)) {
+            let mut result = initial;
+            let mut item = cursor.next();
+            while (item matches Step.Yield(value)) {
+                result = accumulator(result, value);
+                item = cursor.next();
+            }
+            return result;
+        }
+    }
+
     implementation Functor<Stream<_>> {
         fn map<A, B>(this: Stream<A>, transform: A -> B): Stream<B> {
             let source = this.claimDerivedSource();

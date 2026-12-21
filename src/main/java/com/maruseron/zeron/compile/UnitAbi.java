@@ -69,6 +69,7 @@ final class UnitAbi {
             case Stmt.ExtensionMethod extension -> isLowerableFunction(function)
                     && lowersSurface(Surface.METHOD);
             case Stmt.ExternalFunction external -> false;
+            case Stmt.Method _ -> false;
         };
     }
 

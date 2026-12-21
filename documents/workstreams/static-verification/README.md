@@ -22,7 +22,7 @@ than adding independent ad-hoc checks.
 | 4 | [ZEP-0141](../../zeps/ZEP-0141.md) | Predicate functions and call-site fact transfer | 1, 3 | Ready | — |
 | 5 | [ZEP-0142](../../zeps/ZEP-0142.md) | Interval and difference-bound facts over stable terms | 1, 3 | Ready | — |
 | 6 | [ZEP-0143](../../zeps/ZEP-0143.md) | `IntRange` bounds, half-open ranges, and loop facts | 5 | Ready | — |
-| 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Accepted | — |
+| 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Ready | — |
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
 | 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
 | 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Draft | — |
@@ -34,8 +34,9 @@ type-intrinsic flow facts. Part 4 implements predicate functions and call-site t
 `Ready` (stages 1–6 landed, with standard-library adoption deferred). Part 5 implements interval
 and difference-bound facts and is `Ready` (stages 1–6 landed, with precision extensions deferred);
 part 6 landed range-loop facts and is `Ready` (stages 1–6 landed, with stage 7 deferred); part 7 is
-the capstone and should not become `Ready` until the fact stores, predicate metadata, interval
-proofs, and range facts are stable. Parts 8 and 9 shipped in `0.11.0`: part 8 closes the
+the capstone and is `Ready` (stages 1–6 landed on 2026-12-21, consuming the stable fact stores,
+predicate metadata, interval proofs, and range facts; full-suite release validation is deferred
+to the batch sweep). Parts 8 and 9 shipped in `0.11.0`: part 8 closes the
 call-invalidation gap in part 3 and defines conservative behavior for aliases and unknown call
 effects without treating `&T` as exclusive ownership, and part 9 supplies the derived
 deep-immutability predicate that generalizes the eligibility query seeded by part 8. Part 10
@@ -81,9 +82,10 @@ deferred. Part 6
 ([ZEP-0143](../../zeps/ZEP-0143.md)) stages 1–6 landed on 2026-12-20 and is `Ready`; it adds
 `..<`, read-only `IntRange` metadata, standard-library API version 30, nominal snapshot loop facts,
 and hover details, with stage 7 deferred. Part 7
-([ZEP-0144](../../zeps/ZEP-0144.md)) was accepted on 2026-12-20 and its parameter-refinement
-implementation is staged, with call-site proof and entry-fact integration ready to build on the
-completed range-loop backend. Part 10 ([ZEP-0256](../../zeps/ZEP-0256.md)) is a `Draft` for
+([ZEP-0144](../../zeps/ZEP-0144.md)) was accepted on 2026-12-20 and its stages 1–6 landed on
+2026-12-21: parameter refinements, call-site obligations, stable entry facts, exported predicates
+(schema 32), the mandatory runtime entry backstop, diagnostics, and tooling are implemented, and
+the part is `Ready`. Part 10 ([ZEP-0256](../../zeps/ZEP-0256.md)) is a `Draft` for
 declaration-only return refinements and static postconditions using the `it` binder; it depends on
 part 7 and is not part of the current release plan. Interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts

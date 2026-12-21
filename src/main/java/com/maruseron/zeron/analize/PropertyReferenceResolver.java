@@ -224,6 +224,13 @@ final class PropertyReferenceResolver {
                             DiagnosticCatalog.INACCESSIBLE_DECLARATION, reference.propertyName,
                             "Method '" + name + "' is not accessible at this reference site."));
                 }
+                if (ParameterRefinementResolver.hasRefinements(context, method)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.REFINED_FUNCTION_AS_VALUE, reference.propertyName,
+                            "Function '" + name + "' has parameter refinements and cannot be used "
+                                    + "as a function value in version 1; call it directly or write an "
+                                    + "explicit guarded wrapper."));
+                }
                 final var descriptor = specialize(context, reference, method.typeDescriptor(),
                         classSubstitutions, methodExpectedType(context, expectedType));
                 if (descriptor == null) return true;
@@ -297,6 +304,13 @@ final class PropertyReferenceResolver {
                 Zeron.resolutionError(new ResolutionError(
                         DiagnosticCatalog.INACCESSIBLE_DECLARATION, reference.propertyName,
                         "Namespace function '" + staticName + "' is private."));
+            }
+            if (ParameterRefinementResolver.hasRefinements(context, staticFunction)) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.REFINED_FUNCTION_AS_VALUE, reference.propertyName,
+                        "Function '" + name + "' has parameter refinements and cannot be used "
+                                + "as a function value in version 1; call it directly or write an "
+                                + "explicit guarded wrapper."));
             }
             final var descriptor = specialize(context, reference,
                     staticFunction.typeDescriptor(), Map.of(), expectedType);

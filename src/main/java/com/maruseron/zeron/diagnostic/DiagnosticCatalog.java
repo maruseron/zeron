@@ -171,6 +171,20 @@ public final class DiagnosticCatalog {
             entry("ZR2052", "Recursive predicate function call");
     public static final Entry PREDICATE_ARITHMETIC_OVERFLOW =
             entry("ZR2053", "Predicate arithmetic lacks an overflow-safety proof");
+    public static final Entry PARAMETER_REFINEMENT_NOT_PROVABLE =
+            entry("ZR2054", "Parameter refinement is not provable");
+    public static final Entry PARAMETER_REFINEMENT_FALSE =
+            entry("ZR2055", "Parameter refinement is false");
+    public static final Entry PARAMETER_REFINEMENT_OBSERVATION =
+            entry("ZR2056", "Parameter refinement observes mutable state");
+    public static final Entry PARAMETER_REFINEMENT_THIS =
+            entry("ZR2057", "Parameter refinement references this");
+    public static final Entry REFINED_FUNCTION_AS_VALUE =
+            entry("ZR2058", "Refined function used as a value");
+    public static final Entry UNSUPPORTED_PARAMETER_REFINEMENT_TARGET =
+            entry("ZR2059", "Unsupported parameter refinement target");
+    public static final Entry INVALID_PARAMETER_REFINEMENT =
+            entry("ZR2060", "Invalid parameter refinement");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -278,6 +292,8 @@ public final class DiagnosticCatalog {
             warning("ZR3063", "Redundant Unit return");
     public static final Entry DISCARDED_TASK_HANDLE =
             warning("ZR3064", "Discarded Task handle");
+    public static final Entry PARAMETER_REFINEMENT_METADATA_MISSING =
+            warning("ZR3065", "Parameter refinement metadata is missing");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
             entry("ZR4001", "Package does not match source directory");
 
@@ -358,6 +374,13 @@ public final class DiagnosticCatalog {
             INVALID_PREDICATE_BODY,
             PREDICATE_CYCLE,
             PREDICATE_ARITHMETIC_OVERFLOW,
+            PARAMETER_REFINEMENT_NOT_PROVABLE,
+            PARAMETER_REFINEMENT_FALSE,
+            PARAMETER_REFINEMENT_OBSERVATION,
+            PARAMETER_REFINEMENT_THIS,
+            REFINED_FUNCTION_AS_VALUE,
+            UNSUPPORTED_PARAMETER_REFINEMENT_TARGET,
+            INVALID_PARAMETER_REFINEMENT,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,
@@ -411,6 +434,7 @@ public final class DiagnosticCatalog {
             BOOLEAN_IF,
             REDUNDANT_UNIT_RETURN,
             DISCARDED_TASK_HANDLE,
+            PARAMETER_REFINEMENT_METADATA_MISSING,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH);
 
     private static final Map<DiagnosticCode, Entry> ENTRIES_BY_CODE;

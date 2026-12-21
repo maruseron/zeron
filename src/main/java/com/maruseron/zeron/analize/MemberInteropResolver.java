@@ -486,7 +486,24 @@ final class MemberInteropResolver {
                 () -> resolveMemberCallInSelection(context, call, null));
         context.scopedFlow.checkMemberCall(call);
         context.affinityFlow.checkMemberCall(call);
+        checkRefinedMemberCall(context, call);
         return result;
+    }
+
+    private static void checkRefinedMemberCall(final ResolutionContext context,
+                                               final Expr.MemberCall call) {
+        if (call.resolvedExtensionMethod() != null) {
+            final var arguments = new ArrayList<Expr>();
+            arguments.add(call.receiver);
+            arguments.addAll(call.arguments);
+            ParameterRefinementResolver.checkCall(context, call.resolvedExtensionMethod(),
+                    arguments, call.name, call);
+            return;
+        }
+        if (call.resolvedSourceMethod() != null) {
+            ParameterRefinementResolver.checkCall(context, call.resolvedSourceMethod(),
+                    call.arguments, call.name, call);
+        }
     }
 
     private static TypeDescriptor withWitnessSelection(final ResolutionContext context,
@@ -558,6 +575,7 @@ final class MemberInteropResolver {
         // through this overload without passing the plain one.
         context.scopedFlow.checkMemberCall(call);
         context.affinityFlow.checkMemberCall(call);
+        checkRefinedMemberCall(context, call);
         return result;
     }
 

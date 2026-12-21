@@ -360,6 +360,28 @@
 - `Nested product pattern is incompatible with its extracted value.`
 - `Guarded construction of '{name}' is rejected: the validator is false for the supplied value.`
 - `Guarded construction of '{name}' cannot be checked: the compiled library does not export its predicate. Use '{name}.tryNew' instead.`
+- `A predicate function cannot declare a receiver.`
+- `Predicate functions cannot declare type parameters; use an ordinary Boolean function.`
+- `A predicate function must return Boolean.`
+- `A predicate function cannot use an affinity result marker.`
+- `A predicate function cannot declare raised effects; use an ordinary Boolean function.`
+- `A predicate function requires an expression body; use an ordinary Boolean function.`
+- `A predicate function requires a Boolean expression body.`
+- `Predicate call cycle detected: {names}.`
+- `Predicate arithmetic requires an overflow-safety proof; arbitrary arithmetic such as 'x + 1' is rejected in version 1.`
+- `A variadic parameter cannot have a refinement in version 1.`
+- `A receiver parameter cannot have a refinement; use an explicit parameter.`
+- `Contract methods do not support parameter refinements in version 1.`
+- `A refined parameter cannot have a default value in version 1.`
+- `The parameter predicate cannot be exported in encoding version {version}.`
+- `Parameter refinements on newtype-typed parameters are not supported in version 1; the guarded newtype already carries its invariant.`
+- `A parameter refinement target must be Int, Long, Boolean, String, or an array in version 1.`
+- `A parameter predicate cannot reference later parameter '{name}'.`
+- `A parameter predicate cannot observe mutable state on '{name}'.`
+- `A parameter predicate cannot use 'this'; pass a receiver-derived bound as an explicit parameter or use a guarded newtype.`
+- `Call to '{name}' violates the refinement on parameter '{parameter}': requires {predicate}; the predicate is false for these arguments ({substituted}).`
+- `Call to '{name}' cannot prove the refinement on parameter '{parameter}': requires {predicate}; substituted predicate: {substituted}; available facts: {facts}. Guard the call or bind a stable local.`
+- `Function '{name}' has parameter refinements and cannot be used as a function value in version 1; call it directly or write an explicit guarded wrapper.`
 
 ## Compilation
 
@@ -370,6 +392,7 @@
 ## Warnings
 
 - `This guarded construction always returns None: the validator is false for the supplied value.`
+- `Call to '{name}' cannot be verified statically: the compiled library does not export its parameter predicate metadata; the runtime entry check remains.`
 
 - `A 'do' block over 'Stream' is a collection comprehension; use a for-expression with 'yield'. Use 'do' when sequencing an 'Option', a 'Result', or a type parameter bounded by 'Monad'.`
 

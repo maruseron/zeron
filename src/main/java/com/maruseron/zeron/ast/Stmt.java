@@ -10,6 +10,7 @@ import com.maruseron.zeron.domain.AnnotationConstant;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public sealed interface Stmt {
@@ -123,7 +124,7 @@ public sealed interface Stmt {
     }
 
     sealed interface FunctionDeclaration extends Stmt, Decl
-            permits Function, ExternalFunction, ExtensionMethod {
+            permits Function, ExternalFunction, ExtensionMethod, Method {
         Token name();
         List<Token> parameters();
         List<Expr> defaultValues();
@@ -131,6 +132,21 @@ public sealed interface Stmt {
         boolean variadic();
         FunctionDescriptor typeDescriptor();
         boolean isPublic();
+
+        /// ZEP-0144: one entry per declared parameter, aligned by position. A null list means the
+        /// declaration came from a library index that predates parameter-predicate metadata. A null
+        /// entry means that parameter has no refinement.
+        default List<ParameterRefinement> parameterRefinements() {
+            return List.of();
+        }
+    }
+
+    /// ZEP-0144: a single-expression parameter precondition. Source declarations carry the parsed
+    /// expression; imported declarations carry only the closed normalized encoding.
+    record ParameterRefinement(Token where, Expr predicate, String encoding) {}
+
+    static <T> List<T> alignedList(final List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 
     record ExtensionMethod(Token name, List<Token> parameters,
@@ -138,7 +154,8 @@ public sealed interface Stmt {
                            boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
                            int minimumArity, boolean variadic, TypeDescriptor receiverType,
                            List<TypeParameterDescriptor> receiverTypeParameters,
-                           List<TypeParameterDescriptor> methodTypeParameters, boolean property)
+                           List<TypeParameterDescriptor> methodTypeParameters, boolean property,
+                           List<ParameterRefinement> parameterRefinements)
             implements FunctionDeclaration {
         public ExtensionMethod {
             parameters = List.copyOf(parameters);
@@ -146,6 +163,7 @@ public sealed interface Stmt {
             defaultValues = List.copyOf(defaultValues);
             receiverTypeParameters = List.copyOf(receiverTypeParameters);
             methodTypeParameters = List.copyOf(methodTypeParameters);
+            parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
             if (parameters.isEmpty() || minimumArity < 1 || minimumArity > fixedArity
@@ -162,9 +180,21 @@ public sealed interface Stmt {
                                boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
                                int minimumArity, boolean variadic, TypeDescriptor receiverType,
                                List<TypeParameterDescriptor> receiverTypeParameters,
+                               List<TypeParameterDescriptor> methodTypeParameters, boolean property) {
+            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
+                    minimumArity, variadic, receiverType, receiverTypeParameters, methodTypeParameters,
+                    property, List.of());
+        }
+
+        public ExtensionMethod(Token name, List<Token> parameters,
+                               FunctionDescriptor typeDescriptor, boolean isPublic,
+                               boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
+                               int minimumArity, boolean variadic, TypeDescriptor receiverType,
+                               List<TypeParameterDescriptor> receiverTypeParameters,
                                List<TypeParameterDescriptor> methodTypeParameters) {
             this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, variadic, receiverType, receiverTypeParameters, methodTypeParameters, false);
+                    minimumArity, variadic, receiverType, receiverTypeParameters, methodTypeParameters,
+                    false, List.of());
         }
 
         public int minimumCallArity() {
@@ -779,17 +809,27 @@ public sealed interface Stmt {
     record Method(Token name, List<Token> parameters,
                   FunctionDescriptor typeDescriptor, boolean isPublic,
                   boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                  int minimumArity, boolean variadic) {
+                  int minimumArity, boolean variadic,
+                  List<ParameterRefinement> parameterRefinements) implements FunctionDeclaration {
         public Method {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
             defaultValues = List.copyOf(defaultValues);
+            parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
             if (minimumArity < 0 || minimumArity > fixedArity
                     || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid method minimum arity.");
             }
+        }
+
+        public Method(Token name, List<Token> parameters,
+                      FunctionDescriptor typeDescriptor, boolean isPublic,
+                      boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
+                      int minimumArity, boolean variadic) {
+            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
+                    minimumArity, variadic, List.of());
         }
 
         public Method(Token name, List<Token> parameters,
@@ -941,11 +981,13 @@ public sealed interface Stmt {
                     FunctionDescriptor typeDescriptor, List<Stmt> body,
                     boolean isPublic, List<Expr> defaultValues,
                     int minimumArity, boolean variadic,
-                    boolean predicate, String predicateEncoding) implements FunctionDeclaration {
+                    boolean predicate, String predicateEncoding,
+                    List<ParameterRefinement> parameterRefinements) implements FunctionDeclaration {
         public Function {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
             defaultValues = List.copyOf(defaultValues);
+            parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
             if (minimumArity < 0 || minimumArity > fixedArity
@@ -987,7 +1029,14 @@ public sealed interface Stmt {
                         List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
                         boolean variadic, boolean predicate) {
             this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
-                    predicate, null);
+                    predicate, null, List.of());
+        }
+
+        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
+                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
+                        boolean variadic, boolean predicate, String predicateEncoding) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
+                    predicate, predicateEncoding, List.of());
         }
     }
 

@@ -84,6 +84,7 @@ final class StatementResolver {
                     context.frame.flowState.markUnreachable();
                 }
             }
+            case Stmt.Method _ -> {}
             case Stmt.Function fn -> {
                 TypeResolver.validateFunctionTypes(context, fn.typeDescriptor(), fn.name());
                 TypeResolver.validateTypeParameterBounds(context, fn.typeDescriptor(), fn.name());

@@ -4,6 +4,20 @@
 
 ### Compiler and language work
 
+- ZEP-0144 stages 1–6: added parameter type refinements with single-expression `where`
+  preconditions on function, method, and static-function parameters. Predicates are normalized to
+  closed scalar fact formulas over the parameter, earlier parameters, `Length`, and
+  literal-initialized constants; direct acyclic predicate-function calls expand at declaration
+  time. Call sites prove the substituted predicate with fact and interval queries, reject provably
+  false and unguarded unproven calls with facts and a guard quick fix, and permit guard, snapshot,
+  range-loop, and missing-metadata patterns. Callee entry facts stay valid across unrelated writes,
+  array mutation, and nested calls. Public and externally callable refined functions emit a
+  mandatory entry check before body effects using the shared `zeron.runtime.ValidationException`,
+  with no raw values in the message; private functions elide the check only when all calls are
+  proven and the function is not exported or used as a value. Refined function values are rejected.
+  Public predicates export through API-index schema 32 with an encoding version. Added diagnostics
+  `ZR2054`–`ZR2060` and warning `ZR3065`, hover, signature help, completion summaries, guard quick
+  fixes, and guide documentation. Standard-library adoption is not included.
 - ZEP-0143 stages 1–6: added the half-open range spelling `..<` with longest-match scanning,
 the same precedence and right-associativity as `..`, formatter and highlighter support, and
 lowering to `IntRange.halfOpen`. `IntRange` now exposes read-only `start`, `end`, `step`, and

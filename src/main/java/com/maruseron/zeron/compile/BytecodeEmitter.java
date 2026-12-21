@@ -94,7 +94,8 @@ final class BytecodeEmitter {
                 immutabilityFacts,
                 exportedShapes(context),
                 function -> function instanceof Stmt.Function predicateFunction
-                        ? context.resolution.predicateEncoding(predicateFunction) : null);
+                        ? context.resolution.predicateEncoding(predicateFunction) : null,
+                context.resolution::parameterRefinementEncodings);
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
     }
 

@@ -364,6 +364,7 @@ public final class Resolver {
             context.currentNamespaceName = null;
         }
         PredicateResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
+        ParameterRefinementResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         for (final var unit : units) {
             context.packageName = unit.packageName();
             context.currentSourcePath = unit.sourcePath();
@@ -423,7 +424,10 @@ public final class Resolver {
                 context.typeClassWitnesses.stream()
                         .map(TypeClassEvidence.WitnessEntry::declaration).toList(),
                 predicateEncodings(context),
-                predicateDisplays(context));
+                predicateDisplays(context),
+                new IdentityHashMap<>(context.parameterRefinementDetails),
+                parameterRefinementFormulas(context),
+                parameterRefinementEncodings(context));
     }
 
     private static ResolutionResult.EntryPoint resolveEntryPoint(
@@ -517,6 +521,30 @@ public final class Resolver {
         context.predicateInfos.forEach((function, info) -> {
             if (function.predicate() && info.encoding() != null) {
                 encodings.put(function, info.encoding());
+            }
+        });
+        return encodings;
+    }
+
+    private static Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>>
+            parameterRefinementFormulas(final ResolutionContext context) {
+        final var formulas = new IdentityHashMap<Stmt.FunctionDeclaration,
+                List<com.maruseron.zeron.verify.Formula>>();
+        context.parameterRefinements.forEach((declaration, info) -> {
+            if (info.metadataKnown() && !info.formulas().isEmpty()
+                    && info.formulas().stream().anyMatch(java.util.Objects::nonNull)) {
+                formulas.put(declaration, info.formulas());
+            }
+        });
+        return formulas;
+    }
+
+    private static Map<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings(
+            final ResolutionContext context) {
+        final var encodings = new IdentityHashMap<Stmt.FunctionDeclaration, List<String>>();
+        context.parameterRefinements.forEach((declaration, info) -> {
+            if (info.metadataKnown() && info.formulas().stream().anyMatch(java.util.Objects::nonNull)) {
+                encodings.put(declaration, info.encodings());
             }
         });
         return encodings;

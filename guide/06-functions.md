@@ -123,6 +123,84 @@ that arbitrary arithmetic such as `x + 1` cannot overflow; such a term establish
 earlier facts prove the range. `Long` intervals and disequality ranges are not supported in this
 version, and an unproven check keeps its runtime validation rather than reporting a failure.
 
+## Parameter refinements
+
+A parameter type can carry a `where` precondition. The clause is one Boolean expression over the
+parameter and earlier parameters of the same declaration:
+
+```zeron
+fn at(values: Array<Int>,
+      index: Int where 0 <= index and index < values.length): Int = values[index];
+```
+
+A call site must establish the substituted predicate before calling the function. The compiler
+proves it from constants, comparison facts, intervals, range-loop facts, and other stable
+observations. A provably false call is an error. A call the compiler cannot prove is also an error
+unless a guard establishes the predicate on the path that reaches the call:
+
+```zeron
+fn requirePositive(value: Int where value > 0): Int = value;
+
+fn caller(amount: Int): Int {
+    if (0 < amount) {
+        return requirePositive(amount); // accepted: the true path knows amount > 0
+    }
+    return 0;
+}
+```
+
+Inside the callee the predicate is an entry fact for the whole call. It stays valid across
+unrelated local writes, array-element mutation, and nested calls because a predicate may observe
+only immutable scalar parameters, earlier parameters, fixed `.length` observations, and
+literal-initialized constants. It cannot mention array elements, mutable fields, custom getters,
+call results, or `this`; snapshot a mutable observation into an immutable local before the call
+when needed. The observation is checked when the predicate is declared, and the entry fact is
+assumed on entry.
+
+Range loops discharge index predicates directly. The loop variable's bounds are available in the
+body, so the call below needs no extra guard:
+
+```zeron
+fn main(): Unit {
+    let values = [10, 20, 30];
+    for (let i in 0..<values.length) {
+        println(at(values, i).toString());
+    }
+}
+```
+
+Predicate functions can appear in `where` clauses. A direct acyclic call is expanded to a closed
+formula when the refined declaration is checked, while ordinary functions are not allowed in a
+predicate. A predicate fact can also discharge guarded newtype construction, and `tryNew` gives a
+fallible `Option` result when the input might be invalid:
+
+```zeron
+public newtype Positive = Int where value > 0;
+
+fn requirePositive(value: Int where value > 0): Int = value;
+
+fn store(amount: Int): Unit {
+    let checked = Positive.tryNew(amount);
+    if (0 < amount) {
+        let positive = requirePositive(amount);
+    }
+}
+```
+
+Every externally callable refined function keeps a mandatory runtime entry check before its body
+runs, in parameter declaration order. A failed check raises the shared
+`zeron.runtime.ValidationException` and names the function and parameter without exposing the raw
+argument value. Source callers still prove or guard the call; the runtime check is a backstop for
+separately compiled callers and stale library metadata. If a compiled library does not export a
+predicate, the call is allowed through that backstop with a `ZR3065` warning that static precision
+was lost. A refined function cannot be used as a function value in version 1; write an explicit
+guarded wrapper for callbacks instead.
+
+Version 1 defers block predicates, explicit checked-call syntax, deep frozen or immutable
+content views, default-argument integration, identity representation accessors, refinements on
+newtype-typed parameters, and return refinements. Return refinements and postconditions belong to
+a separate proposal.
+
 ## Borrowed parameters
 
 A parameter can be marked `borrow` when the function only needs to observe its argument during the

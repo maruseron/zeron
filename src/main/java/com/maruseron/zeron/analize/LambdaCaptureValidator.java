@@ -108,7 +108,8 @@ final class LambdaCaptureValidator {
                 walkCaptureUsage(body, loopNames);
             }
             case Stmt.Function(Token _, List<Token> parameters, FunctionDescriptor _, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _) -> {
+                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _,
+                               List<Stmt.ParameterRefinement> _) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 for (final var parameter : parameters) {
                     nestedNames.add(parameter.lexeme());

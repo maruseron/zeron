@@ -274,9 +274,9 @@ final class PredicateResolver {
                 displayFormula(normalized, params), true);
     }
 
-    private static ParamInfo parameterInfo(final ResolutionContext context,
-                                           final Stmt.Function function, final int index,
-                                           final TypeDescriptor type, final boolean local) {
+    static ParamInfo parameterInfo(final ResolutionContext context,
+                                   final Stmt.FunctionDeclaration function, final int index,
+                                   final TypeDescriptor type, final boolean local) {
         final var name = function.parameters().get(index);
         final var placeholderToken = new Token(TokenType.IDENTIFIER,
                 "$zeron$predicate$p" + index, null, function.name().line());
@@ -332,7 +332,7 @@ final class PredicateResolver {
         return null;
     }
 
-    private static Formula lowerFormula(final ResolutionContext context,
+    static Formula lowerFormula(final ResolutionContext context,
                                         final Stmt.Function function,
                                         final Map<String, ParamInfo> parameters,
                                         final Expr expression,
@@ -789,7 +789,7 @@ final class PredicateResolver {
     }
 
     private static ResolutionError parameterError(final ResolutionContext context,
-                                                  final Stmt.Function function,
+                                                  final Stmt.FunctionDeclaration function,
                                                   final Token parameter,
                                                   final String message) {
         return error(context, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION, parameter, message);
@@ -821,7 +821,7 @@ final class PredicateResolver {
         return displayFormula(formula, names);
     }
 
-    private static String displayFormula(final Formula formula, final Map<Token, String> names) {
+    static String displayFormula(final Formula formula, final Map<Token, String> names) {
         return switch (formula) {
             case Formula.TrueFormula _ -> "true";
             case Formula.FalseFormula _ -> "false";

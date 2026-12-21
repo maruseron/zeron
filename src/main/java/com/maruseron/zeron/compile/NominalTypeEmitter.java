@@ -2208,6 +2208,7 @@ final class NominalTypeEmitter {
         declareEvidenceSlots(context, method.typeDescriptor());
         declareClassEvidenceSlots(context, code, owner, ClassDesc.of(owner.name().lexeme()));
         try {
+            ParameterRefinementCheckEmitter.emit(context, code, method);
             StatementEmitter.emitStmts(context, code, method.body());
             if (context.currentReturnType instanceof UnitDescriptor) {
                 if (lowered) {
@@ -2244,6 +2245,7 @@ final class NominalTypeEmitter {
         }
         declareEvidenceSlots(context, function.typeDescriptor());
         try {
+            ParameterRefinementCheckEmitter.emit(context, code, function);
             StatementEmitter.emitStmts(context, code, function.body());
             if (context.currentReturnType instanceof UnitDescriptor) {
                 if (lowered) {

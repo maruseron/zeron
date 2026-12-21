@@ -219,6 +219,8 @@ final class CallResolver {
             final var resultType = resolveGenericCall(call, descriptor);
             // ZEP-0237: record after generic resolution, when the argument types and origins exist.
             context.scopedFlow.recordRelativeResult(call, descriptor);
+            ParameterRefinementResolver.checkCall(context,
+                    call.resolvedFunctionDeclaration(), call.arguments, call.callee, call);
             attachIntrinsicOperation(call);
             return resultType;
         }
@@ -273,6 +275,8 @@ final class CallResolver {
             // Re-check after argument resolution so a freshly resolved call-scoped lambda is seen.
             context.affinityFlow.checkArguments(call.callee, call.arguments, descriptor);
         }
+        ParameterRefinementResolver.checkCall(context,
+                call.resolvedFunctionDeclaration(), call.arguments, call.callee, call);
 
         call.setGenericFunctionType(descriptor);
         call.setType(descriptor.returnType());

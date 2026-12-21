@@ -342,7 +342,7 @@ final class LambdaCompilationPlan {
                 for (final var property : declaration.properties()) collectFunctionShapes(property.type());
             }
             case Stmt.Function(Token _, List<Token> _, FunctionDescriptor type, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _) -> {
+                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _, List<Stmt.ParameterRefinement> _) -> {
                 for (final var parameter : type.parameters()) collectFunctionShapes(parameter);
                 collectFunctionShapes(type.returnType());
                 collectLambdaShapes(body, type.returnType());
@@ -782,7 +782,7 @@ final class LambdaCompilationPlan {
                 collectCapturedVariables(body, namesWithConditionBindings(condition, localNames), captured, seen);
             }
             case Stmt.Function(Token _, List<Token> parameters, FunctionDescriptor _, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _) -> {
+                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _, List<Stmt.ParameterRefinement> _) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 for (final var param : parameters) nestedNames.add(param.lexeme());
                 collectCapturedVariables(body, nestedNames, captured, seen);

@@ -275,6 +275,9 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         if (startOffset != endOffset) {
             return new TextEdit(DocumentCoordinates.rangeAt(source, startOffset, endOffset), replacement);
         }
+        if (!replacement.contains("\n")) {
+            return new TextEdit(DocumentCoordinates.rangeAt(source, startOffset, endOffset), replacement);
+        }
         final var lineStart = source.lastIndexOf('\n', Math.max(-1, startOffset - 1)) + 1;
         final var closingIndent = source.substring(lineStart, startOffset);
         final var newline = source.contains("\r\n") ? "\r\n" : "\n";

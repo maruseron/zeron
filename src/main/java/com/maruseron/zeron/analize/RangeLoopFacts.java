@@ -354,6 +354,11 @@ final class RangeLoopFacts {
                                     final Term source, final Term target) {
         if (source == null || target == null) return;
         state.aliasScalarTerm(source, target);
+        if (!source.equals(target)) {
+            // Link the fresh snapshot root to the evaluated expression so call-site predicates
+            // over Length and other stable terms can use the snapshot bounds (ZEP-0144).
+            addEquality(state, source, target);
+        }
         final var interval = before.interval(source).orElse(null);
         if (interval != null) {
             if (interval.lower() > Integer.MIN_VALUE) {

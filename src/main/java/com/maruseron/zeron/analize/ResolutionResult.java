@@ -34,7 +34,10 @@ public record ResolutionResult(
         List<Diagnostic> warnings,
         List<Stmt.Witness> witnesses,
         Map<Stmt.Function, String> predicateEncodings,
-        Map<Token, String> predicateDisplays) {
+        Map<Token, String> predicateDisplays,
+        Map<Token, List<String>> parameterRefinementDetails,
+        Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>> parameterRefinementFormulas,
+        Map<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
 
     public record EntryPoint(Stmt.FunctionDeclaration main, boolean passArguments,
                              TypeDescriptor valueType, Expr.EvidenceArgument runEvidence,
@@ -64,6 +67,9 @@ public record ResolutionResult(
         witnesses = List.copyOf(witnesses);
         predicateEncodings = immutableIdentityMap(predicateEncodings);
         predicateDisplays = Collections.unmodifiableMap(new IdentityHashMap<>(predicateDisplays));
+        parameterRefinementDetails = immutableIdentityMap(parameterRefinementDetails);
+        parameterRefinementFormulas = immutableIdentityMap(parameterRefinementFormulas);
+        parameterRefinementEncodings = immutableIdentityMap(parameterRefinementEncodings);
         Objects.requireNonNull(packageName);
         extensions = List.copyOf(extensions);
     }
@@ -179,6 +185,25 @@ public record ResolutionResult(
 
     public String predicateFormula(final Token declarationName) {
         return predicateDisplays.get(declarationName);
+    }
+
+    /// Parameter-refinement details for hover and signature help, keyed by declaration name.
+    public List<String> parameterRefinementDetails(final Token declarationName) {
+        final var details = parameterRefinementDetails.get(declarationName);
+        return details == null ? List.of() : details;
+    }
+
+    /// Normalized parameter-refinement formulas aligned with a declaration's parameters.
+    public List<com.maruseron.zeron.verify.Formula> parameterRefinementFormulas(
+            final Stmt.FunctionDeclaration declaration) {
+        final var formulas = parameterRefinementFormulas.get(declaration);
+        return formulas == null ? List.of() : formulas;
+    }
+
+    /// Per-parameter closed refinement encodings for library-index export.
+    public List<String> parameterRefinementEncodings(final Stmt.FunctionDeclaration declaration) {
+        final var encodings = parameterRefinementEncodings.get(declaration);
+        return encodings == null ? List.of() : encodings;
     }
 
     public Stmt.Method implementationFor(final Stmt.ClassDecl declaration,

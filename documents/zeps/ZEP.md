@@ -166,7 +166,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0141](./ZEP-0141.md) | Predicate Functions and Fact Transfer | Implemented | Unscheduled | — |
 | [ZEP-0142](./ZEP-0142.md) | Interval and Difference-Bound Flow Facts | Implemented | Unscheduled | — |
 | [ZEP-0143](./ZEP-0143.md) | IntRange Bounds and Loop Facts | Implemented | Unscheduled | — |
-| [ZEP-0144](./ZEP-0144.md) | Parameter Type Refinement and Call-Site Preconditions | Accepted | Unscheduled | - |
+| [ZEP-0144](./ZEP-0144.md) | Parameter Type Refinement and Call-Site Preconditions | Implemented | Unscheduled | - |
 | [ZEP-0145](./ZEP-0145.md) | Unified Namespace and Extension Container | Draft | Unscheduled | - |
 | [ZEP-0146](./ZEP-0146.md) | Value-Producing Block Expressions | Implemented | Shipped | 0.8.0 |
 | [ZEP-0147](./ZEP-0147.md) | Replace `raise` and `raises` with `perform` and `performs` | Implemented | Shipped | 0.9.0 |

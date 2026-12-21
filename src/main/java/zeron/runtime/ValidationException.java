@@ -11,4 +11,9 @@ public final class ValidationException extends IllegalArgumentException {
     public ValidationException(final String qualifiedName) {
         super("Guarded newtype '" + qualifiedName + "' rejected the supplied value.");
     }
+
+    public ValidationException(final String functionName, final String parameterName) {
+        super("Parameter refinement on '" + parameterName + "' of '" + functionName
+                + "' rejected the supplied value.");
+    }
 }

@@ -46,6 +46,12 @@ final class ResolutionContext {
     final Map<String, Stmt.Var> topLevelValues = new LinkedHashMap<>();
     final Map<Stmt.Function, PredicateResolver.PredicateInfo> predicateInfos =
             new IdentityHashMap<>();
+    /// ZEP-0144 parameter refinement formulas, displays, and API-index encodings.
+    final Map<Stmt.FunctionDeclaration, ParameterRefinementResolver.ParameterRefinementInfo>
+            parameterRefinements = new IdentityHashMap<>();
+    final Map<Token, List<String>> parameterRefinementDetails = new IdentityHashMap<>();
+    final Set<Expr> checkedRefinementCalls =
+            Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<Stmt.Function, PredicateResolver.PredicateLocation> predicateLocations =
             new IdentityHashMap<>();
     final Set<Stmt.Function> failedPredicates =

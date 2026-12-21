@@ -109,6 +109,14 @@ final class LambdaResolver {
         }
         final var functionToken = context.functionSymbolTokens.get(functionName);
         final var selectedDeclaration = context.functions.get(functionName);
+        if (selectedDeclaration != null
+                && ParameterRefinementResolver.hasRefinements(context, selectedDeclaration)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.REFINED_FUNCTION_AS_VALUE,
+                    reference.name,
+                    "Function '" + selectedDeclaration.name().lexeme() + "' has parameter refinements "
+                            + "and cannot be used as a function value in version 1; call it directly or "
+                            + "write an explicit guarded wrapper."));
+        }
         final var sourceType = selectedDeclaration == null
                 || selectedDeclaration.typeDescriptor().returnType() instanceof InferDescriptor
                 ? (FunctionDescriptor) context.symbols.getFunction(functionToken).type()
@@ -1133,6 +1141,7 @@ final class LambdaResolver {
         try {
             resolveParametersAndDefaults(context, function, function.parameters(), function.typeDescriptor(),
                     function.defaultValues(), function.minimumArity());
+            ParameterRefinementResolver.injectEntryFacts(context, function);
             resolveStmts(context, function.body());
             final var resolvedType = ensureReturns(context,
                     function.name(),
@@ -1234,6 +1243,7 @@ final class LambdaResolver {
                     || ContainerQualifiers.isOnce(extension.typeDescriptor().parameters().getFirst())) {
                 context.affinityFlow.bindReceiver(extension.parameters().getFirst());
             }
+            ParameterRefinementResolver.injectEntryFacts(context, extension);
             resolveStmts(context, extension.body());
             final var resolvedReturn = ensureReturns(context,
                     extension.name(), extension.typeDescriptor().returnType(), extension.body());

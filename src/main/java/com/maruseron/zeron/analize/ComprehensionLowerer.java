@@ -81,7 +81,7 @@ final class ComprehensionLowerer {
         final var fold = lambda(collect.into(), List.of(accumulator, value), List.of(
                 new Stmt.Expression(add),
                 new Stmt.Return(variable(accumulator), collect.into())));
-        return call(stream, collect.keyword(), "fold", List.of(collect.sink(), fold));
+        return call(stream, collect.keyword(), "foldInternal", List.of(collect.sink(), fold));
     }
 
     private static Expr.Pipeline pipeline(final Expr source, final Token keyword) {

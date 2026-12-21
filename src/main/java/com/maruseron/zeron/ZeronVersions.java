@@ -16,7 +16,9 @@ public final class ZeronVersions {
     // Version 30: property exports record the `borrow` property mode (ZEP-0227). The standard
     // library API version 30 adds the ZEP-0143 IntRange metadata surface and half-open constructor
     // on top of the ZEP-0238 view/refinement and ZEP-0197 one-shot stream surface.
-    public static final int API_INDEX_SCHEMA_VERSION = 31;
+    // Version 32: function, extension, and method exports carry optional per-parameter refinement
+    // encodings (ZEP-0144). Schema 31 stays readable with absent refinement metadata.
+    public static final int API_INDEX_SCHEMA_VERSION = 32;
     public static final int STANDARD_LIBRARY_API_VERSION = 30;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

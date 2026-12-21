@@ -77,10 +77,11 @@ final class LspFeatures {
                         && token.type() != TokenType.EOF)
                 .toList();
         final var symbols = new SymbolIndex(snapshot, path);
+        final var completionResolution = snapshot.resolution().orElse(null);
         if (!beforeCursor.isEmpty() && beforeCursor.getLast().type() == TokenType.AT) {
             final var annotations = symbols.visibleAnnotations(path).stream()
                     .filter(symbol -> symbol.name().startsWith(prefix))
-                    .map(LspFeatures::completionItem)
+                    .map(symbol -> completionItem(symbol, completionResolution))
                     .toList();
             return new CompletionList(false, annotations);
         }
@@ -98,7 +99,7 @@ final class LspFeatures {
         }
         for (final var symbol : symbols.visibleSymbols(path)) {
             if (!symbol.name().startsWith(prefix)) continue;
-            unique.putIfAbsent(symbol.qualifiedName(), completionItem(symbol));
+            unique.putIfAbsent(symbol.qualifiedName(), completionItem(symbol, completionResolution));
         }
         for (final var keyword : KEYWORDS) {
             if (keyword.startsWith(prefix)) {
@@ -175,7 +176,7 @@ final class LspFeatures {
                             && symbol.kind() != CompletionItemKind.Property
                             && symbol.kind() != CompletionItemKind.Constructor
                             && symbol.name().startsWith(prefix)) {
-                        items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol));
+                        items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol, resolution));
                     }
                 }
             }
@@ -189,7 +190,7 @@ final class LspFeatures {
                             || symbol.kind() == CompletionItemKind.Property
                             || symbol.kind() == CompletionItemKind.Constructor
                             || !symbol.name().startsWith(prefix)) continue;
-                    items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol));
+                    items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol, resolution));
                 }
             }
         }
@@ -266,7 +267,7 @@ final class LspFeatures {
                 if (receiver.type() == TokenType.IDENTIFIER) {
                     for (final var symbol : symbols.namespaceMembers(path, receiver.lexeme())) {
                         if (symbol.name().startsWith(prefix)) {
-                            items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol));
+                            items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol, resolution));
                         }
                     }
                 }
@@ -280,7 +281,7 @@ final class LspFeatures {
                 if (receiver.type() == TokenType.IDENTIFIER) {
                     for (final var symbol : symbols.namespaceMembers(path, receiver.lexeme())) {
                         if (symbol.name().startsWith(prefix)) {
-                            items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol));
+                            items.putIfAbsent(symbol.qualifiedName(), completionItem(symbol, resolution));
                         }
                     }
                 }
@@ -304,7 +305,7 @@ final class LspFeatures {
         if (type == null && receiver.type() == TokenType.IDENTIFIER) {
             return symbols.namespaceMembers(path, receiver.lexeme()).stream()
                     .filter(symbol -> symbol.name().startsWith(prefix))
-                    .map(LspFeatures::completionItem)
+                    .map(symbol -> completionItem(symbol, resolution))
                     .toList();
         }
         if (type == null) return List.of();
@@ -842,6 +843,18 @@ final class LspFeatures {
                     && details.stream().noneMatch(detail -> detail.startsWith("range: "))) {
                 details.add(rangeDetail);
             }
+            final var refinementKey = symbol != null && symbol.token() != null
+                    ? symbol.token() : target;
+            if (refinementKey != null) {
+                for (final var refinement : resolution.parameterRefinementDetails(refinementKey)) {
+                    if (details.stream().noneMatch(detail -> detail.endsWith(refinement))) {
+                        details.add("refinement: " + refinement);
+                        final var entry = refinement.startsWith("where ")
+                                ? refinement.substring("where ".length()) : refinement;
+                        details.add("entry fact: " + entry);
+                    }
+                }
+            }
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
         if (bundledEffect != null
@@ -945,9 +958,13 @@ final class LspFeatures {
                 default -> { }
             }
         }
-        final var label = callee.type() == TokenType.IDENTIFIER || callee.type() == TokenType.THIS
+        var label = callee.type() == TokenType.IDENTIFIER || callee.type() == TokenType.THIS
                 ? SymbolIndex.signature(callee.lexeme(), functionType)
                 : "function value " + TypeFormatter.format(functionType);
+        final var declarationToken = resolution.referenceTarget(callee);
+        final var refinements = declarationToken == null ? List.<String>of()
+                : resolution.parameterRefinementDetails(declarationToken);
+        if (!refinements.isEmpty()) label += " " + String.join(" ", refinements);
         final var signature = new SignatureInformation(label);
         final var parameters = new ArrayList<ParameterInformation>();
         for (final var parameter : functionType.parameters()) {
@@ -1773,12 +1790,21 @@ final class LspFeatures {
                 .findFirst().orElse(member.name());
     }
 
-    private static CompletionItem completionItem(final SymbolIndex.Symbol symbol) {
+    private static CompletionItem completionItem(final SymbolIndex.Symbol symbol,
+                                                 final ResolutionResult resolution) {
         final var item = new CompletionItem(symbol.completionLabel());
         item.setInsertText(symbol.name());
         item.setDetail(symbol.completionDetail());
         item.setKind(symbol.kind());
         item.setSortText("1" + symbol.name());
+        if (resolution != null && symbol.token() != null) {
+            final var refinements = resolution.parameterRefinementDetails(symbol.token());
+            if (!refinements.isEmpty()) {
+                final var summary = String.join(" ", refinements);
+                item.setLabel(item.getLabel() + " " + summary);
+                item.setDetail(item.getDetail() + "\n" + summary);
+            }
+        }
         return item;
     }
 

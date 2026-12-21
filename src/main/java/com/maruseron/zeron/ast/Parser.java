@@ -1182,12 +1182,16 @@ public final class Parser {
                     final var parameterTokens = new ArrayList<Token>();
                     parameterTokens.add(new Token(THIS, "this", null, methodName.span()));
                     parameterTokens.addAll(parsed.parameters());
+                    final var extensionRefinements = new ArrayList<Stmt.ParameterRefinement>();
+                    extensionRefinements.add(null);
+                    extensionRefinements.addAll(parsed.parameterRefinements());
                     methods.add(new Stmt.ExtensionMethod(methodName, parameterTokens, functionType,
                             isPublic && methodPublic, isMutating, parsed.body(), parsed.defaultValues(),
                             parsed.parameters().size() + 1 - parsed.defaultValues().size(),
                             parsed.variadic(), receiverType,
                             List.copyOf(extensionTypeParameters.values()),
-                            List.copyOf(methodTypeParameters.values())));
+                            List.copyOf(methodTypeParameters.values()), false,
+                            Stmt.alignedList(extensionRefinements)));
                     recordAnnotationSite(Stmt.AnnotationTarget.METHOD,
                             receiverName + "." + methodName.lexeme(), functionType.descriptor(), -1,
                             isPublic && methodPublic, memberAnnotations);
@@ -1553,6 +1557,7 @@ public final class Parser {
             final var parameterModes = new ArrayList<ParameterMode>();
             final var borrowOnceParameters = new ArrayList<Boolean>();
             final var defaultValues = new ArrayList<Expr>();
+            final var parameterRefinements = new ArrayList<Stmt.ParameterRefinement>();
             final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
             final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
             final var previousAnonymousSink = pendingAnonymousTypeParameters;
@@ -1599,11 +1604,25 @@ public final class Parser {
                                 ? TypeDescriptor.arrayOf(parameterType) : parameterType;
                         validateAnonymousParameterType(effectiveParameterType, parameterNames.getLast());
                         parameterTypes.add(effectiveParameterType);
+                        Stmt.ParameterRefinement parameterRefinement = null;
+                        if (matchSoftKeyword("where")) {
+                            final var whereToken = previous();
+                            if (variadic) {
+                                error(whereToken, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                        "A variadic parameter cannot have a refinement in version 1.");
+                            }
+                            parameterRefinement = new Stmt.ParameterRefinement(whereToken, expression(), null);
+                        }
+                        parameterRefinements.add(parameterRefinement);
                         if (variadic && check(EQUAL)) {
                             throw error(peek(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "A variadic parameter cannot have a default.");
                         }
                         if (match(EQUAL)) {
+                            if (parameterRefinement != null) {
+                                error(previous(), DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                        "A refined parameter cannot have a default value in version 1.");
+                            }
                             hasDefault = true;
                             final var sink = pendingAnonymousTypeParameters;
                             pendingAnonymousTypeParameters = null;
@@ -1680,7 +1699,7 @@ public final class Parser {
             final var function = new Stmt.Function(name, parameterNames, descriptor, body, isPublic,
                     List.copyOf(defaultValues),
                     parameterNames.size() - (variadic ? 1 : 0) - defaultValues.size(), variadic,
-                    predicate, null);
+                    predicate, null, Stmt.alignedList(parameterRefinements));
             function.typeDescriptor().withScopedSignature(scopedParameters, false, false);
             return function;
         } finally {
@@ -2758,7 +2777,8 @@ public final class Parser {
             final var method = new Stmt.Method(name, signature.parameters(), signature.typeDescriptor(),
                     isPublic, isMutating, signature.body(), signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
-                            - signature.defaultValues().size(), signature.variadic());
+                            - signature.defaultValues().size(), signature.variadic(),
+                    signature.parameterRefinements());
             // Read the parsed flags before the affinity setter resets the mode representation.
             final var onceFlags = signature.typeDescriptor().onceParameterFlags();
             final var onceResult = signature.typeDescriptor().onceResult();
@@ -2806,7 +2826,8 @@ public final class Parser {
             return new Stmt.Function(name, signature.parameters(), signature.typeDescriptor(),
                     signature.body(), isPublic, signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
-                            - signature.defaultValues().size(), signature.variadic());
+                            - signature.defaultValues().size(), signature.variadic(), false, null,
+                    signature.parameterRefinements());
         } finally {
             parsingStaticFunction = enclosingStaticFunction;
             activeTypeParameters = enclosingTypeParameters;
@@ -3150,7 +3171,8 @@ public final class Parser {
                                 List<Stmt> body, List<Expr> defaultValues, boolean variadic,
                                 boolean receiverParameter,
                                 List<List<Stmt.AnnotationApplication>> parameterAnnotations,
-                                List<Boolean> scopedParameters, boolean scopedResult) {}
+                                List<Boolean> scopedParameters, boolean scopedResult,
+                                List<Stmt.ParameterRefinement> parameterRefinements) {}
 
     private ParsedMethod methodSignature(final Token name,
                                          final boolean isContract,
@@ -3179,6 +3201,7 @@ public final class Parser {
         final var borrowOnceParameters = new ArrayList<Boolean>();
         final var defaultValues = new ArrayList<Expr>();
         final var parameterAnnotations = new ArrayList<List<Stmt.AnnotationApplication>>();
+        final var parameterRefinements = new ArrayList<Stmt.ParameterRefinement>();
         final var anonymousTypeParameters = new ArrayList<TypeParameterDescriptor>();
         final var previousAnonymousSink = pendingAnonymousTypeParameters;
         var hasDefault = false;
@@ -3250,11 +3273,33 @@ public final class Parser {
                                 "An anonymous existential is not allowed in a receiver parameter.");
                     }
                     parameterTypes.add(effectiveParameterType);
+                    Stmt.ParameterRefinement parameterRefinement = null;
+                    if (matchSoftKeyword("where")) {
+                        final var whereToken = previous();
+                        if (receiverParameter) {
+                            error(whereToken, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                    "A receiver parameter cannot have a refinement; use an explicit parameter.");
+                        }
+                        if (variadic) {
+                            error(whereToken, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                    "A variadic parameter cannot have a refinement in version 1.");
+                        }
+                        if (isContract) {
+                            error(whereToken, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                    "Contract methods do not support parameter refinements in version 1.");
+                        }
+                        parameterRefinement = new Stmt.ParameterRefinement(whereToken, expression(), null);
+                    }
+                    parameterRefinements.add(parameterRefinement);
                     if (variadic && check(EQUAL)) {
                         throw error(peek(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "A variadic parameter cannot have a default.");
                     }
                     if (match(EQUAL)) {
+                        if (parameterRefinement != null) {
+                            error(previous(), DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                                    "A refined parameter cannot have a default value in version 1.");
+                        }
                         hasDefault = true;
                         final var sink = pendingAnonymousTypeParameters;
                         pendingAnonymousTypeParameters = null;
@@ -3301,7 +3346,8 @@ public final class Parser {
             consume(SEMICOLON, "Expect ';' after contract method signature.");
             return new ParsedMethod(List.copyOf(parameterNames), descriptor, List.of(),
                     List.copyOf(defaultValues), variadic, receiverParameter,
-                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
+                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
+                    Stmt.alignedList(parameterRefinements));
         }
 
         levelMarker = new LevelMarker(levelMarker);
@@ -3319,7 +3365,8 @@ public final class Parser {
                                     onceMethod, onceResult, borrowMethod)
                             .withParameterModes(parameterModes, borrowOnceParameters),
                     body, List.copyOf(defaultValues), variadic, receiverParameter,
-                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
+                    List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
+                    Stmt.alignedList(parameterRefinements));
         }
 
         consume(LEFT_BRACE, "Expect '{' before method body.");
@@ -3327,7 +3374,8 @@ public final class Parser {
         levelMarker = levelMarker.enclosing();
         return new ParsedMethod(List.copyOf(parameterNames), descriptor, body,
                 List.copyOf(defaultValues), variadic, receiverParameter,
-                List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult);
+                List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
+                Stmt.alignedList(parameterRefinements));
     }
 
     private TypeDescriptor collectType() {

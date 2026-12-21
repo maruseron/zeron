@@ -1211,6 +1211,7 @@ final class DeclarationResolver {
                 context.affinityFlow.bindParameter(parameter, parameter.lexeme());
             }
         }
+        ParameterRefinementResolver.injectEntryFacts(context, method);
         final var writeParameter = writeParameterOf(owner, method);
         if (writeParameter != null) context.scopedFlow.beginWriteBody(writeParameter);
         try {

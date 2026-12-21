@@ -145,6 +145,11 @@ public class StreamBuilder<T admits mutable> {
 
 /// Builder entry point for lists.
 namespace List {
+    /// Creates an `ArrayList` holding each argument, in order.
+    public fn of<T admits mutable>(elements: T...): &ArrayList<T> {
+        return ArrayList<T>.of(...elements);
+    }
+
     /// Creates an `ArrayList` by running `body` with a fresh `ListBuilder` receiver.
     public fn build<T admits mutable>(body: &ListBuilder<T>.() -> Unit): &ArrayList<T> {
         let builder = ListBuilder<T>.empty();
@@ -155,6 +160,11 @@ namespace List {
 
 /// Builder entry point for sets.
 namespace Set {
+    /// Creates a `HashSet` holding each distinct argument.
+    public fn of<T: Hashable<T>>(elements: T...): &HashSet<T> {
+        return HashSet<T>.of(...elements);
+    }
+
     /// Creates a `HashSet` by running `body` with a fresh `SetBuilder` receiver.
     public fn build<T: Hashable<T>>(body: &SetBuilder<T>.() -> Unit): &HashSet<T> {
         let builder = SetBuilder<T>.empty();

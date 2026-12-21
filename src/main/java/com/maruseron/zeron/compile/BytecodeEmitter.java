@@ -692,7 +692,14 @@ final class BytecodeEmitter {
             case Expr.PropertyAssignment assignment -> emitPropertyAssignment(context, composer, assignment, true);
             case Expr.PropertyCompoundAssignment assignment ->
                     emitPropertyCompoundAssignment(context, composer, assignment);
-            case Expr.ArrayLiteral literal -> emitIntrinsicOperation(context, composer, literal, true);
+            case Expr.ArrayLiteral literal -> {
+                if (literal.aggregateCall() != null) {
+                    emitMemberCall(context, composer, literal.aggregateCall());
+                    context.lastEmittedType = literal.getType();
+                } else {
+                    emitIntrinsicOperation(context, composer, literal, true);
+                }
+            }
             case Expr.Index index -> {
                 if (index.resolvedCall() != null) {
                     emitMemberCall(context, composer, index.resolvedCall());

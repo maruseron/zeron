@@ -3848,6 +3848,12 @@ final class MemberInteropResolver {
                 return completeTypedArrayLiteral(
                         context, literal, expectedType, expectedElement, elementTypes);
             }
+            final var nullableArray = expectedArrayType instanceof NullableDescriptor nullable
+                    && nullable.baseType() instanceof ArrayDescriptor;
+            if (!(expectedArrayType instanceof ArrayDescriptor) && !nullableArray
+                    && expectedType != null && !(expectedType instanceof InferDescriptor)) {
+                return AggregateLiteralResolver.resolve(context, literal, expectedType);
+            }
             if (literal.elements.isEmpty()) {
                 return ExpressionFlowResolver.resolveEmptyArrayLiteral(context, literal, expectedType);
             }

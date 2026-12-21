@@ -26,6 +26,22 @@ Here, a `Position` always contains both an `x` and a `y`. Its components are rea
 and its canonical constructor creates a value from them in declaration order. The type is nominal:
 another product with the same component types is still a different type.
 
+When a product or data class type is fixed by context, a bracket literal constructs it through the
+canonical constructor in component order:
+
+```zeron
+public type Position = (x: Int, y: Int);
+public data class Point(x: Int, y: Int) {}
+
+let home: Position = [0, 0];
+let origin: Point = [0, 0];
+```
+
+The component count must match the canonical signature; `ZR2061` reports a mismatch or a
+zero-component target. Nested literals resolve against the expected component type, so
+`[[1, 2], [3, 4]]` can construct a pair of pairs where that type is expected. An expected `Array<T>`
+still creates an array, and an uncontextualized literal still infers an array from its elements.
+
 Choose a product when several pieces of information belong together and should always be available
 as one value. Product immutability is shallow: a component cannot be reassigned, but if it refers
 to a separately mutable object, that object may still provide mutable operations. Products can

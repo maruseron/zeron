@@ -576,18 +576,27 @@ public sealed interface Expr {
 
     final class ArrayLiteral implements Expr {
         public final List<Expr> elements;
+        public final Token openBracket;
         private TypeDescriptor type;
         private ResolvedIntrinsicOperation intrinsicOperation;
+        private MemberCall aggregateCall;
 
         public ArrayLiteral(List<Expr> elements, TypeDescriptor type) {
+            this(elements, type, new Token(TokenType.LEFT_BRACKET, "[", null, 1));
+        }
+
+        public ArrayLiteral(List<Expr> elements, TypeDescriptor type, Token openBracket) {
             this.elements = List.copyOf(elements);
             this.type = type;
+            this.openBracket = openBracket;
         }
 
         public TypeDescriptor getType() { return type; }
         public void setType(TypeDescriptor type) { this.type = type; }
         public ResolvedIntrinsicOperation intrinsicOperation() { return intrinsicOperation; }
         public void setIntrinsicOperation(ResolvedIntrinsicOperation operation) { intrinsicOperation = operation; }
+        public MemberCall aggregateCall() { return aggregateCall; }
+        public void setAggregateCall(MemberCall call) { aggregateCall = call; }
     }
 
     final class Index implements Expr {

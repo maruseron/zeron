@@ -163,6 +163,10 @@
 
 ## Resolution
 
+- `Cannot construct an aggregate literal for type '{type}'. Expected an array, product, data class, or a type with a public variadic 'of' constructor.`
+- `Type '{type}' does not have a public variadic 'of' constructor or companion 'of' factory.`
+- `Map and map-like targets are not supported by aggregate literals.`
+
 - `Callee is not a function.`
 - `Only a function value can be invoked.`
 - `A nullable function value requires a null check before invocation.`

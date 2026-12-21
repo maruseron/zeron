@@ -4,6 +4,16 @@
 
 ### Compiler and language work
 
+- ZEP-0229 stages 1–3: added type-directed aggregate literals. Where the expected type is fixed
+  independently of the literal, `[ ... ]` constructs nominal products through their canonical
+  constructor, data classes through their canonical components, and nominal collections through a
+  public variadic `of` constructor. Opt-in is structural: fixed-arity or private `of` members and
+  ordinary `of` methods do not qualify. Contract targets use companion `List.of` and `Set.of`
+  factories whose result types have variadic `of` constructors; the standard-library API version
+  advances to 31. Map and map-like targets are rejected. Arrays keep their intrinsic path and
+  exact-element rule, and uncontextualized literals, inferred bindings, and overload selection are
+  unchanged. Added diagnostic `ZR2061` with a dedicated explanation, guide documentation, and
+  resolution, codegen, and separate-compilation tests.
 - ZEP-0144 stages 1–6: added parameter type refinements with single-expression `where`
   preconditions on function, method, and static-function parameters. Predicates are normalized to
   closed scalar fact formulas over the parameter, earlier parameters, `Length`, and

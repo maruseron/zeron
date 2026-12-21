@@ -4942,6 +4942,7 @@ public final class Parser {
         if (match(OBJECT)) return anonymousObject(previous());
 
         if (match(LEFT_BRACKET)) {
+            final var openBracket = previous();
             final var elements = new ArrayList<Expr>();
             if (!check(RIGHT_BRACKET)) {
                 do {
@@ -4949,7 +4950,7 @@ public final class Parser {
                 } while (match(COMMA));
             }
             consume(RIGHT_BRACKET, "Expect ']' after array elements.");
-            return new Expr.ArrayLiteral(elements, TypeDescriptor.ofInfer());
+            return new Expr.ArrayLiteral(elements, TypeDescriptor.ofInfer(), openBracket);
         }
 
         if (match(FALSE)) return new Expr.Literal(false, TypeDescriptor.ofBoolean());

@@ -177,6 +177,28 @@ let firstName = names.at(0);
 The list keeps its items so you can add, remove, or look them up later. Use it when you need to
 build up a collection or keep one around for repeated access.
 
+When the surrounding context fixes a collection type, a bracket literal constructs it through a
+public variadic `of` constructor. The contract companion factories `List.of` and `Set.of` select
+the standard `ArrayList` and `HashSet` representations:
+
+```zeron
+import zeron.collections.ArrayList;
+import zeron.collections.List;
+import zeron.collections.Set;
+
+let ordered: List<Int> = [1, 2, 3];
+let unique: Set<String> = ["a", "b"];
+let buffer: ArrayList<Int> = [];
+```
+
+Any nominal class with a public variadic `of` constructor is a sequence-literal target, including
+`ArrayList`, `HashSet`, `LinkedList`, `ArrayDeque`, `ConsList`, and `Stream`. Fixed-arity `of`
+constructors and ordinary `of` methods do not opt a type in. The literal resolves under the
+expected type only: it never infers a collection from its elements and never drives overload
+selection. Elements use ordinary argument checking, so bounds such as `Hashable<T>` on `HashSet`
+are enforced. Map and map-like targets remain unsupported and report `ZR2061`. An expected
+`Array<T>` keeps the existing intrinsic array literal, including its exact-element rule.
+
 A read-only parameter names the contract, so every implementation can be passed:
 
 ```zeron

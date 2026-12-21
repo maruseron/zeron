@@ -18,8 +18,9 @@ public final class ZeronVersions {
     // on top of the ZEP-0238 view/refinement and ZEP-0197 one-shot stream surface.
     // Version 32: function, extension, and method exports carry optional per-parameter refinement
     // encodings (ZEP-0144). Schema 31 stays readable with absent refinement metadata.
+    // Standard-library API version 31 adds the List.of and Set.of companion factories (ZEP-0229).
     public static final int API_INDEX_SCHEMA_VERSION = 32;
-    public static final int STANDARD_LIBRARY_API_VERSION = 30;
+    public static final int STANDARD_LIBRARY_API_VERSION = 31;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an
     /// unchanged declaration. Consumers treat facts from another version as absent.

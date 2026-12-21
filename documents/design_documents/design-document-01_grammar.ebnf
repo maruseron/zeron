@@ -764,8 +764,11 @@ anonymousObjectMember = [ "public" | "private" ], [ "mut" ], [ "borrow" ], "prop
    Bitwise `&`, `|`, `^`, `~` and shifts require `Int` or `Long`; `>>>` is zero-filling. Shift
    distances are `Int` and follow JVM behavior (only the low five bits for Int and low six for Long).
    - An array literal may be empty only where an expected `Array<T>` type is available; otherwise
-   it requires at least one element. A valueless `return` has type Unit and is rejected in non-Unit
-   functions.
+   it requires at least one element. Where context fixes a product, data class, or nominal type
+   with a public variadic `of` constructor (or a contract with a companion variadic `of` factory
+   whose result type has one), the same bracket syntax resolves as a type-directed aggregate
+   literal (ZEP-0229); map targets are rejected. A valueless `return` has type Unit and is rejected
+   in non-Unit functions.
    - Effects are nominal non-generic payload classes. They cannot implement contracts or declare
    methods, and payload properties must be public. Effects are supported in callable signatures,
    function types, and entry-point `main`, but not in external Java signatures or top-level

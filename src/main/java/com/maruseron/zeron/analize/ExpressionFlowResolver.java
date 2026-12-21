@@ -152,6 +152,9 @@ final class ExpressionFlowResolver {
                 && resolveNumericLiteral(context, literal, expectedType)) {
             return literal.getType();
         }
+        if (expression instanceof Expr.ArrayLiteral literal) {
+            return AggregateLiteralResolver.resolve(context, literal, expectedType);
+        }
         if (expression instanceof Expr.Grouping grouping) {
             final var type = MemberInteropResolver.resolveArgument(
                     context, grouping.expression, expectedType);

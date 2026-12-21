@@ -185,6 +185,8 @@ public final class DiagnosticCatalog {
             entry("ZR2059", "Unsupported parameter refinement target");
     public static final Entry INVALID_PARAMETER_REFINEMENT =
             entry("ZR2060", "Invalid parameter refinement");
+    public static final Entry INVALID_AGGREGATE_LITERAL =
+            entry("ZR2061", "Invalid aggregate literal");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -435,6 +437,7 @@ public final class DiagnosticCatalog {
             REDUNDANT_UNIT_RETURN,
             DISCARDED_TASK_HANDLE,
             PARAMETER_REFINEMENT_METADATA_MISSING,
+            INVALID_AGGREGATE_LITERAL,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH);
 
     private static final Map<DiagnosticCode, Entry> ENTRIES_BY_CODE;

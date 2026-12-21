@@ -191,8 +191,7 @@ final class LambdaCaptureValidator {
                 walkCaptureUsage(match.scrutinee, localNames);
                 for (final var arm : match.arms) {
                     final var armNames = new HashSet<>(localNames);
-                    if (arm.alias() != null) armNames.add(arm.alias().lexeme());
-                    if (arm.binding() != null) armNames.add(arm.binding().lexeme());
+                    arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
                     if (arm.guard() != null) walkCaptureUsage(arm.guard(), armNames);
                     walkCaptureUsage(arm.expression(), armNames);
                 }

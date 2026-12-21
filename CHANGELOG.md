@@ -4,6 +4,15 @@
 
 ### Compiler and language work
 
+- ZEP-0230: added aggregate bracket patterns. `[ ... ]` matches a nominal product or data class
+  as its canonical product pattern, with the same arity, component typing, aliases, nesting, and
+  totality as `Product(...)`/`DataClass(...)`. `Array<T>` is now a match-eligible open root:
+  exact-length patterns test length and extract elements, nested patterns compose, and a trailing
+  `...rest` binds a fresh, writable `&Array<T>` tail (`[...rest]` is total). Coverage stays
+  conservative and never infers length partitions across cases. Collections, `ByteArray`, map
+  patterns, and `let` destructuring are rejected. Bracket patterns work in nested positions and
+  effect-handler property patterns; same-effect handler cases now retain source order. Updated the
+  grammar, guide, pattern design document, syntax highlighter checks, and focused tests.
 - ZEP-0229 stages 1–3: added type-directed aggregate literals. Where the expected type is fixed
   independently of the literal, `[ ... ]` constructs nominal products through their canonical
   constructor, data classes through their canonical components, and nominal collections through a

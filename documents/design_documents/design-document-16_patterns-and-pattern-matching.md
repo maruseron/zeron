@@ -3,14 +3,16 @@
 ## Status
 
 Class-defined extractor patterns, nested patterns, OR-patterns, literal patterns, built-in
-product destructuring, and descriptor-backed exact applied patterns are implemented. Match roots
-must be non-null sealed-contract values, products, supported literal types, concrete non-open
-classes matched with a literal somewhere in the patterns, or descriptor-backed generic
-applications with a top-level applied pattern. Direct class roots without a literal or applied
-target are not yet implemented; the accepted opt-in design is described below. Pattern declarations have typed outputs, optional Boolean
-refutation conditions, and immutable receivers. Nested patterns short-circuit; OR-patterns require
-equivalent binding sets. The implementation retains the legacy single-public-property extraction
-spelling as a compatibility fallback when it does not resolve to a class pattern.
+product destructuring, aggregate bracket patterns, array sequence patterns, and descriptor-backed
+exact applied patterns are implemented. Match roots must be non-null sealed-contract values,
+products, supported literal types, concrete non-open classes matched with a literal somewhere in
+the patterns, `Array<T>` array roots, or descriptor-backed generic applications with a top-level
+applied pattern. Direct class roots without a literal or applied target are not yet implemented;
+the accepted opt-in design is described below. Pattern declarations have typed outputs, optional
+Boolean refutation conditions, and immutable receivers. Nested patterns short-circuit;
+OR-patterns require equivalent binding sets. The implementation retains the legacy
+single-public-property extraction spelling as a compatibility fallback when it does not resolve to
+a class pattern.
 
 The direction is to let class designers name and implement deconstruction patterns. A pattern is an
 explicit public class member with declared output names and types; callers match through that API
@@ -67,6 +69,10 @@ must be justified by one of these modes:
    for an open-ended root. `Any`, non-reified type parameters, star views, projections, and
    wildcard/erased targets are not eligible. Sealed-contract and sum-case applied patterns keep
    their existing static semantics.
+5. **Array matching.** Implemented by ZEP-0230. `Array<T>` is an open match root whose array
+   patterns test length and extract elements. Only `[...rest]` and an unguarded wildcard are total;
+   `[]`, fixed-length, and leading-element patterns are refutable, and coverage never infers a
+   length partition across cases. `ByteArray` and collection types are not array roots.
 
 Literal patterns are restricted to integer, Boolean, and String literals of the statically known
 type. They do not include arbitrary expressions, variable references, or implicit calls to `Eq<T>`
@@ -117,6 +123,26 @@ scrutinee's application. Coverage follows the product rule: a type test plus tot
 patterns covers the data-class root, while a literal or other refutable component makes the case
 refutable. Refutable applied cases with the same identity remain reachable after one another; only
 a total earlier case covers that identity.
+
+## Aggregate bracket patterns and arrays
+
+ZEP-0230 adds `[ ... ]` as an aggregate pattern selected by the scrutinee's static type. Against a
+nominal product or data class, the brackets are the canonical product pattern and are equivalent to
+`P(p1, ..., pn)` or `D(p1, ..., pn)`: only canonical components participate, the arity must match,
+and the case is total when every component subpattern is total. A reference scrutinee `&P`, `&D`,
+or `&Array<T>` is projected to its value for selection; a nullable scrutinee remains rejected.
+
+Against `Array<T>`, `[p1, ..., pn]` matches only an array of exactly `n` elements and resolves each
+component against `T`. A trailing `...rest` binds the unmatched tail as a fresh writable
+`&Array<T>`; `[...rest]` is total and copies the whole array, while `[first, ...rest]` and every
+fixed-length form are refutable. Rest is last-only and at most one per pattern. The rest array is
+independent of the scrutinee, so mutating it is not observable through the scrutinee.
+
+Bracket patterns are match-only in v1 and may be nested with other product, data-class, array,
+literal, OR, and `as`-aliased patterns. `Array<T>` is an open root: `[...rest]` or an unguarded
+wildcard is required for coverage, and coverage does not prove length partitions such as
+`[] | [_]`. Collections, `ByteArray`, map patterns, and `let` destructuring are rejected.
+Construction-side variadic `of` opt-in is never consulted for pattern selection.
 
 ## Opting classes into root matching
 
@@ -307,6 +333,7 @@ patternOutput        ::= IDENTIFIER ":" type
 matchArm             ::= "case" matchCasePattern ["if" expression] "->" expression ";"
 matchCasePattern     ::= matchCaseAlternative {"|" matchCaseAlternative}
 matchCaseAlternative ::= IDENTIFIER "(" [patternArgument {"," patternArgument}] ")"
+                       | aggregatePattern ["as" IDENTIFIER]
                        | patternAlternative
 matchPattern         ::= patternAlternative {"|" patternAlternative}
 patternAlternative   ::= "_"
@@ -314,8 +341,11 @@ patternAlternative   ::= "_"
                        | type ["." IDENTIFIER "(" [patternArgument
                          {"," patternArgument}] ")" | "(" [patternArgument
                          {"," patternArgument}] ")"] ["as" IDENTIFIER]
+                       | aggregatePattern ["as" IDENTIFIER]
 patternArgument      ::= "_" | IDENTIFIER | literalPattern ["as" IDENTIFIER] | matchPattern
-iteralPattern     :  := INT | "-" INT | STRING | "true" | "false"
+aggregatePattern     ::= "[" [aggregatePatternElement {"," aggregatePatternElement}] "]"
+aggregatePatternElement ::= patternArgument | "..." IDENTIFIER
+literalPattern       ::= INT | "-" INT | STRING | "true" | "false"
 ```
 
 The type-qualified call form keeps class-pattern selection explicit and fits the current
@@ -341,8 +371,9 @@ globally. The qualified form, such as `List.Cons(head, tail)`, remains valid. Th
 currently limited to root cases in `match` expressions, not nested patterns, `matches` conditions,
 or effect handlers.
 
-Literal patterns and built-in product patterns are likewise limited to `match` expressions;
-`matches` conditions and effect handlers retain their existing pattern syntax.
+Literal, built-in product, and aggregate bracket patterns are likewise limited to `match`
+expressions; `matches` conditions and effect handlers retain their existing pattern syntax.
+Handler payload patterns can still nest bracket patterns through existing property patterns.
 
 Pattern bodies use ordinary block syntax and assignments to the declared output names. Output names
 are local to the pattern body and are not class properties or mutable out-parameters. Definite
@@ -393,7 +424,9 @@ The scrutinee is evaluated exactly once. Lowering emits a decision tree:
 The implementation emits a public synthetic instance helper with a deterministic compiler-reserved
 name. It returns an `Object[]` for outputs, or `null` when the pattern condition fails. The array is
 an internal calling convention, not a source-level tuple value. Generic outputs are converted at
-the call site using their resolved applied types.
+the call site using their resolved applied types. Array bracket patterns lower to a null and exact
+length test, indexed element reads with nested pattern tests, and `System.arraycopy` into a fresh
+`Object[]` for a trailing rest binding.
 
 This strategy evaluates the extractor condition and body once per attempted pattern. The scrutinee
 is stable across alternatives; a failed nested pattern may cause a parent extractor output to be
@@ -450,7 +483,9 @@ matches.
 8. Remaining: broaden negative tests for output assignment, visibility, mutability, and invalid OR
    bindings; decide when to migrate standard-library property patterns and remove the compatibility
    fallback.
-9. Planned: allow a concrete class with at least one public named pattern to opt into direct
+9. Completed: ZEP-0230 aggregate bracket patterns, product/data-class equivalence, `Array<T>`
+   exact-length and trailing-rest patterns, fresh rest bindings, and conservative array coverage.
+10. Planned: allow a concrete class with at least one public named pattern to opt into direct
    class-root matching, with coverage limited to total patterns and wildcards.
 
 Purity analysis, arbitrary value patterns, nullable matching, user-defined coverage proofs, general

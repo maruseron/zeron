@@ -519,11 +519,15 @@ matchArm = "case", matchCasePattern, [ "as", IDENTIFIER ], [ "if", expression ],
              "->", expression, ";" ;
 matchCasePattern = matchCaseAlternative, { "|", matchCaseAlternative } ;
 
-(* [CHANGED] Literal and product patterns are supported only by match expressions. The bare
-   sum-case form below (IDENTIFIER followed by `(`) is recognized only at the root of an arm;
-   nested alternatives use the type form, optionally with a product-payload pattern. Nested
+(* [CHANGED] Literal, product, and aggregate patterns are supported only by match expressions.
+   The bare sum-case form below (IDENTIFIER followed by `(`) is recognized only at the root of an
+   arm; nested alternatives use the type form, optionally with a product-payload pattern. Nested
    literal and type alternatives may carry their own `as` alias; a root alias is written after
-   the whole pattern and is valid only for a single non-wildcard alternative (see matchArm). *)
+   the whole pattern and is valid only for a single non-wildcard alternative (see matchArm).
+   [NEW] ZEP-0230: a bracket pattern's shape is selected by the scrutinee's static type.
+   Products and data classes use the canonical product pattern; Array<T> uses an exact-length
+   pattern or one trailing `...name` rest binding. Trailing commas are rejected, and `...` is
+   accepted only as the final bracket element. Bracket patterns are match-only in v1. *)
 
 matchCaseAlternative = literalPattern, [ "as", IDENTIFIER ]
                      | '_'
@@ -531,14 +535,18 @@ matchCaseAlternative = literalPattern, [ "as", IDENTIFIER ]
                      | type,
                          [ ".", IDENTIFIER, "(", [ matchPatternArgument, { ",", matchPatternArgument } ], ")"
                          | "(", [ matchPatternArgument, { ",", matchPatternArgument } ], ")" ],
-                         [ "as", IDENTIFIER ] ;
+                         [ "as", IDENTIFIER ]
+                     | aggregatePattern, [ "as", IDENTIFIER ] ;
 matchPatternArgument = '_' | IDENTIFIER | matchCasePattern ;
 matchPattern = patternAlternative, { "|", patternAlternative } ;
 patternAlternative = '_'
                    | IDENTIFIER
                    | type,
                        [ ".", IDENTIFIER, "(", [ patternArgument, { ",", patternArgument } ], ")" ],
-                       [ "as", IDENTIFIER ] ;
+                       [ "as", IDENTIFIER ]
+                   | aggregatePattern, [ "as", IDENTIFIER ] ;
+aggregatePattern = "[", [ aggregatePatternElement, { ",", aggregatePatternElement } ], "]" ;
+aggregatePatternElement = patternArgument | "...", IDENTIFIER ;
 patternArgument = '_' | IDENTIFIER | matchPattern ;
 literalPattern = [ "-" ], ( INT | LONG )
                | DOUBLE

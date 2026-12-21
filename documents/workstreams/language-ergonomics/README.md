@@ -25,15 +25,15 @@ resource scoping, and bytecode representation changes have their own workstreams
 | 5 | [ZEP-0186](../../zeps/ZEP-0186.md) | Add apply, mapping, filtering, and bind pipe operators with a scoped subject placeholder, zero-argument extension references, and argument-bearing extension calls; syntax-only, with no new runtime or type-system subsystem | — | Shipped | `0.10.0` |
 | 6 | [ZEP-0170](../../zeps/ZEP-0170.md) | Warn when a comprehension-shaped `do` block targets concrete `Stream<_>` where a `for` expression is clearer; advisory only | — | Shipped | `0.10.0` |
 | 7 | [ZEP-0229](../../zeps/ZEP-0229.md) | Type-directed aggregate literals: bracket literals take their shape from one independently fixed expected type, with product and data-class construction through the canonical constructor and structural sequence opt-in through a public canonical variadic `of` constructor or companion factory | - | Ready | - |
-| 8 | [ZEP-0230](../../zeps/ZEP-0230.md) | Aggregate patterns: bracket patterns for nominal products and data classes, plus exact-length and trailing-rest array destructuring as a new match-eligible root, mirroring aggregate literals | Part 7 | Accepted | - |
+| 8 | [ZEP-0230](../../zeps/ZEP-0230.md) | Aggregate patterns: bracket patterns for nominal products and data classes, plus exact-length and trailing-rest array destructuring as a new match-eligible root, mirroring aggregate literals | Part 7 | Ready | - |
 
 ## Sequencing
 
 The parts were designed independently. Parts 1, 3, 5, and 6 shipped in `0.10.0`; parts 2 and 4
 are `Rejected`. Parts 7 and 8 were accepted on 2026-12-12 and add aggregate literal construction and
 the matching aggregate pattern dual; part 8 depends on part 7 so the two spellings stay aligned.
-Part 7's implementation landed on 2026-12-21 and is `Ready`. Part 8 becomes `Ready` after its
-implementation and focused tests land.
+Part 7's implementation landed on 2026-12-21 and is `Ready`. Part 8's implementation and focused
+tests landed on 2026-12-21, and it is `Ready`.
 
 Additional small proposals can join this workstream when they share the same test: the change is
 independently shippable, has a concrete ergonomics benefit, and does not introduce a new language

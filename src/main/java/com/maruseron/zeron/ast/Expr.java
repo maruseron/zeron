@@ -855,8 +855,11 @@ public sealed interface Expr {
         private final boolean wildcard;
         private final List<MatchPattern> alternatives;
         private final Expr.Literal literal;
-        private final boolean productPattern;
+        private boolean productPattern;
         private final List<TypeParameterDescriptor> caseParameters;
+        private final boolean aggregatePattern;
+        private final Token restBinding;
+        private TypeDescriptor restBindingType;
         private Stmt.Pattern declaration;
         private TypeDescriptor resolvedType;
         private TypeDescriptor declaredPatternType;
@@ -883,6 +886,16 @@ public sealed interface Expr {
                             final boolean wildcard, final List<MatchPattern> alternatives,
                             final Expr.Literal literal, final boolean productPattern,
                             final List<TypeParameterDescriptor> caseParameters) {
+            this(keyword, type, extractor, arguments, binding, alias, wildcard, alternatives, literal,
+                    productPattern, caseParameters, false, null);
+        }
+
+        public MatchPattern(final Token keyword, final TypeDescriptor type, final Token extractor,
+                            final List<MatchPattern> arguments, final Token binding, final Token alias,
+                            final boolean wildcard, final List<MatchPattern> alternatives,
+                            final Expr.Literal literal, final boolean productPattern,
+                            final List<TypeParameterDescriptor> caseParameters,
+                            final boolean aggregatePattern, final Token restBinding) {
             this.keyword = keyword;
             this.type = type;
             this.extractor = extractor;
@@ -894,6 +907,8 @@ public sealed interface Expr {
             this.literal = literal;
             this.productPattern = productPattern;
             this.caseParameters = List.copyOf(caseParameters);
+            this.aggregatePattern = aggregatePattern;
+            this.restBinding = restBinding;
         }
 
         public Token keyword() { return keyword; }
@@ -907,6 +922,9 @@ public sealed interface Expr {
         public Expr.Literal literal() { return literal; }
         public boolean productPattern() { return productPattern; }
         public List<TypeParameterDescriptor> caseParameters() { return caseParameters; }
+        public boolean aggregatePattern() { return aggregatePattern; }
+        public Token restBinding() { return restBinding; }
+        public TypeDescriptor restBindingType() { return restBindingType; }
         public Stmt.Pattern declaration() { return declaration; }
         public TypeDescriptor resolvedType() { return resolvedType; }
         public TypeDescriptor declaredPatternType() { return declaredPatternType; }
@@ -919,6 +937,7 @@ public sealed interface Expr {
             final var names = new java.util.ArrayList<Token>();
             if (binding != null) names.add(binding);
             if (alias != null) names.add(alias);
+            if (restBinding != null) names.add(restBinding);
             for (final var argument : arguments) names.addAll(argument.bindingNames());
             return List.copyOf(names);
         }
@@ -936,6 +955,22 @@ public sealed interface Expr {
         }
 
         public void markSumCase() { sumCase = true; }
+
+        public void markProductPattern() { productPattern = true; }
+
+        public void setRestBindingType(final TypeDescriptor type) { restBindingType = type; }
+
+        public MatchPattern withAlias(final Token newAlias) {
+            if (!alternatives.isEmpty()) {
+                final var updated = alternatives.stream()
+                        .map(alternative -> alternative.withAlias(newAlias))
+                        .toList();
+                return new MatchPattern(keyword, null, null, List.of(), null, null, false,
+                        updated, null, false, List.of(), aggregatePattern, restBinding);
+            }
+            return new MatchPattern(keyword, type, extractor, arguments, binding, newAlias, wildcard,
+                    List.of(), literal, productPattern, caseParameters, aggregatePattern, restBinding);
+        }
     }
 
     final class MatchArm {

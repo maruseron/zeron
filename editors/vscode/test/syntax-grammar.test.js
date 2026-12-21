@@ -295,6 +295,16 @@ test('highlights ranges as one operator token with expression endpoints', () => 
   assert.deepEqual(ranges('let range = start..end;'), ['..']);
   // `...` stays a single ellipsis token rather than range plus dot.
   assert.deepEqual(ranges('Pair<Int, String>...'), ['...']);
+  assert.deepEqual(ranges('case [head, ...rest] -> head;'), ['...']);
+});
+
+test('highlights aggregate pattern brackets as punctuation', () => {
+  const punctuationPatterns = grammar.repository.punctuation.patterns
+    .map(pattern => new RegExp(pattern.match, 'g'));
+  const brackets = source => punctuationPatterns.flatMap(pattern =>
+    Array.from(source.matchAll(pattern), match => match[0]))
+    .filter(token => token === '[' || token === ']');
+  assert.deepEqual(brackets('case [head, ...rest] -> head;'), ['[', ']']);
 });
 
 test('highlights delegating only before witness and HKT implementation declarations', () => {

@@ -5309,16 +5309,7 @@ public final class Parser {
     }
 
     private Expr.MatchPattern addRootPatternAlias(final Expr.MatchPattern pattern, final Token alias) {
-        if (!pattern.alternatives().isEmpty()) {
-            final var alternatives = pattern.alternatives().stream()
-                    .map(alternative -> addRootPatternAlias(alternative, alias))
-                    .toList();
-            return new Expr.MatchPattern(pattern.keyword(), null, null, List.of(), null, null,
-                    false, alternatives);
-        }
-        return new Expr.MatchPattern(pattern.keyword(), pattern.type(), pattern.extractor(),
-                pattern.arguments(), pattern.binding(), alias, pattern.wildcard(), List.of(),
-                pattern.literal(), pattern.productPattern(), pattern.caseParameters());
+        return pattern.withAlias(alias);
     }
 
     private TypeDescriptor handlerEffectType(final Expr.MatchPattern pattern, final Token where) {
@@ -5356,9 +5347,7 @@ public final class Parser {
             if (pattern.alternatives().isEmpty() && !pattern.wildcard()) {
                 final var alias = match(AS) ? consume(IDENTIFIER, "Expect binding name after 'as'.") : null;
                 if (alias != null) {
-                    pattern = new Expr.MatchPattern(pattern.keyword(), pattern.type(), pattern.extractor(),
-                            pattern.arguments(), pattern.binding(), alias, false, List.of(),
-                            pattern.literal(), pattern.productPattern(), pattern.caseParameters());
+                    pattern = pattern.withAlias(alias);
                 }
             }
             final var enclosingTypeParameters = activeTypeParameters;
@@ -5466,8 +5455,40 @@ public final class Parser {
                 return literalPattern(keyword, previous().literal(), TypeDescriptor.ofFloat(), root);
             }
         }
+        if (check(LEFT_BRACKET)) {
+            final var open = advance();
+            final var arguments = new ArrayList<Expr.MatchPattern>();
+            Token restBinding = null;
+            if (!check(RIGHT_BRACKET)) {
+                while (true) {
+                    if (match(ELLIPSIS)) {
+                        restBinding = consume(IDENTIFIER,
+                                "Expect a rest binding name after '...' in a bracket pattern.");
+                        if (check(COMMA)) {
+                            throw error(peek(), DiagnosticCatalog.INVALID_PATTERN,
+                                    "A rest pattern must be the last element in a bracket pattern.");
+                        }
+                        break;
+                    }
+                    arguments.add(matchPattern(false, false, allowLiteralPatterns));
+                    if (!match(COMMA)) break;
+                    if (check(RIGHT_BRACKET)) {
+                        throw error(peek(), DiagnosticCatalog.INVALID_PATTERN,
+                                "Trailing commas are not allowed in bracket patterns.");
+                    }
+                }
+            }
+            consume(RIGHT_BRACKET, "Expect ']' after bracket pattern.");
+            final var alias = !root && match(AS)
+                    ? consume(IDENTIFIER, "Expect binding name after 'as'.")
+                    : null;
+            return new Expr.MatchPattern(open, null, null, arguments, null, alias, false, List.of(),
+                    null, false, List.of(), true, restBinding);
+        }
         if (!root && check(IDENTIFIER)
-                && (tokens.get(current + 1).type() == COMMA || tokens.get(current + 1).type() == RIGHT_PAREN)) {
+                && (tokens.get(current + 1).type() == COMMA
+                || tokens.get(current + 1).type() == RIGHT_PAREN
+                || tokens.get(current + 1).type() == RIGHT_BRACKET)) {
             final var binding = advance();
             return new Expr.MatchPattern(keyword, null, null, List.of(), binding, null, false, List.of());
         }

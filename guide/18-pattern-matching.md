@@ -139,7 +139,8 @@ fn location(point: Point): String = match (point) {
 
 A product case covers the root only if all its component patterns are total. Thus `Point(0, 0)`
 alone is not exhaustive; a total pattern such as `Point(x, y)` or a wildcard is needed. Product
-patterns can also be nested inside sum payloads and class-pattern outputs.
+patterns can also be nested inside sum payloads and class-pattern outputs. The bracket spelling
+`[x, y]` is equivalent to `Point(x, y)` for the same product type.
 
 ## Matching data classes
 
@@ -180,6 +181,45 @@ Coverage follows the product rule: the type test plus a total pattern over every
 component covers the root. A refutable component such as a literal makes the case refutable, so
 later cases with the same applied identity remain reachable. Named patterns keep precedence: a
 pattern written as `Type.name(...)` still resolves through the class-defined named-pattern path.
+For data classes, `[x, y]` is equivalent to `Point(x, y)` and uses the same canonical components
+and coverage rules.
+
+## Aggregate patterns and arrays
+
+A bracket pattern has the same shape as the scrutinee's static type. Against a product or data
+class, `[ ... ]` is the canonical product pattern from the sections above; it cannot name
+auxiliary fields or computed properties. Against `Array<T>`, an exact-length bracket pattern
+tests the length and matches each element:
+
+```zeron
+fn describe(values: Array<Int>): String = match (values) {
+    case [] -> "empty";
+    case [only] -> "one: " + only;
+    case [first, second] -> "two: " + first + ", " + second;
+    case _ -> "many";
+};
+```
+
+A trailing `...rest` binds the unmatched tail as a fresh, writable `&Array<T>`. The tail is copied,
+so mutating it is not visible through the original array. `[...rest]` matches every array, while
+leading-element patterns such as `[first, ...rest]` do not match an empty array. At most one rest
+qualifier is allowed, and it must be last:
+
+```zeron
+fn sum(values: Array<Int>): Int = match (values) {
+    case [] -> 0;
+    case [head, ...tail] -> head + sum(tail);
+    case [...rest] -> 0;
+};
+```
+
+Array patterns compose with nesting, literals, guards, OR-patterns, and `as` aliases. Nested
+brackets are interpreted against their own expected type, so `[[x, y], ...rest]` can destructure
+an array of pairs. `Array<T>` is an open root: `[...rest]` or an unguarded wildcard is required to
+complete a match, and the compiler does not infer that length cases such as `[]` and `[only]`
+cover every array together. `ByteArray`, collections, map patterns, and `let [a, b] = values`
+are not supported. Bracket patterns are available in `match`; effect-handler payload patterns
+may use them inside an existing property pattern.
 
 ## Matching applied types
 

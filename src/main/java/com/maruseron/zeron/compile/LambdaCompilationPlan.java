@@ -936,8 +936,7 @@ final class LambdaCompilationPlan {
                 collectCapturedVariables(match.scrutinee, localNames, captured, seen);
                 for (final var arm : match.arms) {
                     final var armNames = new HashSet<>(localNames);
-                    if (arm.alias() != null) armNames.add(arm.alias().lexeme());
-                    if (arm.binding() != null) armNames.add(arm.binding().lexeme());
+                    arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
                     if (arm.guard() != null) collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     collectCapturedVariables(arm.expression(), armNames, captured, seen);
                 }

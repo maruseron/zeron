@@ -636,8 +636,7 @@ final class LambdaResolver {
             case Expr.Match match -> referencesAnyVariable(context, match.scrutinee, names)
                 || match.arms.stream().anyMatch(arm -> {
                     final var armNames = new HashSet<>(names);
-                    if (arm.alias() != null) armNames.remove(arm.alias().lexeme());
-                    if (arm.binding() != null) armNames.remove(arm.binding().lexeme());
+                    arm.pattern().bindingNames().forEach(name -> armNames.remove(name.lexeme()));
                     return arm.guard() != null && referencesAnyVariable(context, arm.guard(), armNames)
                             || referencesAnyVariable(context, arm.expression(), armNames);
                 });

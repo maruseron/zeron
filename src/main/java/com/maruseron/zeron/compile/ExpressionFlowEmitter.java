@@ -1032,6 +1032,9 @@ final class ExpressionFlowEmitter {
         }
         if (pattern.alias() != null) declareMatchBinding(context, pattern.alias(), pattern.resolvedType());
         if (pattern.binding() != null) declareMatchBinding(context, pattern.binding(), pattern.resolvedType());
+        if (pattern.restBinding() != null) {
+            declareMatchBinding(context, pattern.restBinding(), pattern.restBindingType());
+        }
         for (final var argument : pattern.arguments()) declareMatchBindings(context, argument);
     }
 
@@ -1122,6 +1125,10 @@ final class ExpressionFlowEmitter {
             storeMatchBinding(context, composer, pattern.binding(), pattern.resolvedType(), value);
             return;
         }
+        if (pattern.aggregatePattern() && !pattern.productPattern()) {
+            emitArrayMatchPattern(context, composer, pattern, value, failure);
+            return;
+        }
 
         final var matchType = pattern.resolvedType();
         final var targetClass = TypeDescriptor.toJavaClassDesc(matchType);
@@ -1129,6 +1136,63 @@ final class ExpressionFlowEmitter {
         composer.instanceOf(targetClass);
         composer.ifeq(failure);
         emitSelectedMatchPattern(context, composer, pattern, value, failure, appliedSource);
+    }
+
+    private static void emitArrayMatchPattern(final CompilationContext context,
+                                              final CodeBuilder composer,
+                                              final Expr.MatchPattern pattern,
+                                              final Bind value,
+                                              final Label failure) {
+        final var resolved = pattern.resolvedType();
+        final var arrayType = resolved instanceof ReferenceDescriptor reference
+                && reference.baseType() instanceof ArrayDescriptor array
+                ? array : (ArrayDescriptor) resolved;
+        loadPipelineValue(context, composer, value, value.type());
+        composer.ifnull(failure);
+        final var fixedCount = pattern.arguments().size();
+        loadPipelineValue(context, composer, value, value.type());
+        composer.arraylength();
+        composer.ldc(fixedCount);
+        if (pattern.restBinding() != null) composer.if_icmplt(failure);
+        else composer.if_icmpne(failure);
+        if (pattern.alias() != null) {
+            storeMatchBinding(context, composer, pattern.alias(), pattern.resolvedType(), value);
+        }
+        for (int index = 0; index < fixedCount; index++) {
+            final var argument = pattern.arguments().get(index);
+            final var elementType = arrayType.elementType();
+            final var output = emitMatchTemporary(context, "element", elementType);
+            loadPipelineValue(context, composer, value, value.type());
+            composer.ldc(index);
+            composer.aaload();
+            emitArrayReadConversion(context, composer, elementType);
+            if (StoredExistentialSupport.requiresHolder(elementType)) {
+                emitStoredUnpack(context, composer, elementType);
+            }
+            storePipelineValue(context, composer, output, elementType);
+            emitMatchPattern(context, composer, argument, output, failure);
+        }
+        if (pattern.restBinding() != null) {
+            final var restTemp = emitMatchTemporary(context, "rest", arrayType);
+            loadPipelineValue(context, composer, value, value.type());
+            composer.arraylength();
+            composer.ldc(fixedCount);
+            composer.isub();
+            composer.anewarray(ClassDesc.of("java.lang.Object"));
+            storePipelineValue(context, composer, restTemp, arrayType);
+            loadPipelineValue(context, composer, value, value.type());
+            composer.ldc(fixedCount);
+            loadPipelineValue(context, composer, restTemp, arrayType);
+            composer.iconst_0();
+            loadPipelineValue(context, composer, restTemp, arrayType);
+            composer.arraylength();
+            composer.invokestatic(ClassDesc.of("java.lang.System"), "arraycopy",
+                    MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object,
+                            ConstantDescs.CD_int, ConstantDescs.CD_Object,
+                            ConstantDescs.CD_int, ConstantDescs.CD_int));
+            storeMatchBinding(context, composer, pattern.restBinding(),
+                    pattern.restBindingType(), restTemp);
+        }
     }
 
     /// Emits the remainder of a class-testing pattern after its top-level erased-class test has
@@ -1675,7 +1739,7 @@ final class ExpressionFlowEmitter {
                                                           final List<Expr.HandleArm> arms) {
         final var ordered = new ArrayList<>(arms);
         ordered.sort((left, right) -> {
-            if (left == right) return 0;
+            if (left == right || left.resolvedEffectType().equals(right.resolvedEffectType())) return 0;
             if (context.resolution.isEffectSubtype(
                     left.resolvedEffectType(), right.resolvedEffectType())) return -1;
             if (context.resolution.isEffectSubtype(

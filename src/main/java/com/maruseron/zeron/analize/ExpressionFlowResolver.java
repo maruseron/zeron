@@ -2633,6 +2633,7 @@ final class ExpressionFlowResolver {
         final var matchDomainType = sealedBound == null ? scrutineeType : sealedBound;
         final var sealedContract = context.contracts.get(matchDomainType.name());
         final boolean sealedRoot = sealedContract != null && sealedContract.isSealed();
+        final boolean arrayRoot = scrutineeType instanceof ArrayDescriptor;
         final boolean appliedRoot = !sealedRoot
                 && match.arms.stream().anyMatch(arm -> hasAppliedPattern(arm.pattern()));
         final var scrutineeClass = context.classes.get(scrutineeType.name());
@@ -2650,6 +2651,8 @@ final class ExpressionFlowResolver {
         final MatchRootKind rootKind;
         if (sealedRoot) {
             rootKind = MatchRootKind.SEALED;
+        } else if (arrayRoot) {
+            rootKind = MatchRootKind.ARRAY;
         } else if (appliedRoot) {
             rootKind = MatchRootKind.APPLIED;
         } else if (dataClassRoot) {
@@ -2664,10 +2667,16 @@ final class ExpressionFlowResolver {
             rootKind = MatchRootKind.LITERAL;
         } else if (concreteLiteralRoot) {
             rootKind = MatchRootKind.CONCRETE_LITERAL;
+        } else if (match.arms.stream().anyMatch(arm -> containsAggregatePattern(arm.pattern()))) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+                    match.keyword,
+                    "A bracket pattern requires a product or data-class type or Array<T>; found "
+                            + scrutineeType + "."));
+            throw new IllegalStateException("Resolution errors must abort match resolution.");
         } else {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
                     match.keyword,
-                    "Match expressions require a sealed contract, product type, data class, or literal match on a concrete non-open type."));
+                    "Match expressions require a sealed contract, product type, data class, Array<T>, or literal match on a concrete non-open type."));
             throw new IllegalStateException("Resolution errors must abort match resolution.");
         }
         final var contractArguments = matchDomainType instanceof GenericDescriptor generic
@@ -2710,12 +2719,15 @@ final class ExpressionFlowResolver {
         for (final var arm : match.arms) {
             if (rootCovered) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(), "A match case follows an irrefutable case and is unreachable."));
+                        arm.keyword(), rootKind == MatchRootKind.ARRAY
+                        ? "A match case follows a total array pattern and is unreachable."
+                        : "A match case follows an irrefutable case and is unreachable."));
             }
             if (wildcardSeen) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(),
-                        "A match case after '_' is unreachable."));
+                        arm.keyword(), rootKind == MatchRootKind.ARRAY
+                        ? "A match case follows a total array pattern and is unreachable."
+                        : "A match case after '_' is unreachable."));
             }
             final var pattern = resolveMatchPattern(context, arm.pattern(), scrutineeType, true,
                     permittedNames, contractArguments, rootKind);
@@ -2785,7 +2797,7 @@ final class ExpressionFlowResolver {
                 matchedNames.addAll(pattern.coveredClasses());
                 coveredIdentities.addAll(pattern.coveredIdentities());
                 matchedLiterals.addAll(pattern.coveredLiterals());
-                if (rootKind == MatchRootKind.APPLIED) {
+                if (rootKind == MatchRootKind.APPLIED || rootKind == MatchRootKind.ARRAY) {
                     rootCovered = pattern.irrefutable();
                 } else if (rootKind == MatchRootKind.SEALED && matchedNames.containsAll(permittedNames)
                         || (rootKind == MatchRootKind.PRODUCT || rootKind == MatchRootKind.DATA_CLASS
@@ -2812,6 +2824,8 @@ final class ExpressionFlowResolver {
                     ? "true, false"
                     : rootKind == MatchRootKind.APPLIED
                     ? "a wildcard or a statically total application"
+                    : rootKind == MatchRootKind.ARRAY
+                    ? "a wildcard, a binding, or `[...rest]` for `Array<T>`"
                     : rootKind == MatchRootKind.DATA_CLASS
                     ? "a wildcard or a total data-class pattern"
                     : rootKind == MatchRootKind.CONCRETE_CLASS
@@ -2834,6 +2848,7 @@ final class ExpressionFlowResolver {
 
     private enum MatchRootKind {
         SEALED,
+        ARRAY,
         APPLIED,
         PRODUCT,
         DATA_CLASS,
@@ -2924,6 +2939,12 @@ final class ExpressionFlowResolver {
                 || pattern.arguments().stream().anyMatch(ExpressionFlowResolver::containsLiteralPattern);
     }
 
+    private static boolean containsAggregatePattern(final Expr.MatchPattern pattern) {
+        if (pattern.aggregatePattern()) return true;
+        return pattern.alternatives().stream().anyMatch(ExpressionFlowResolver::containsAggregatePattern)
+                || pattern.arguments().stream().anyMatch(ExpressionFlowResolver::containsAggregatePattern);
+    }
+
     private record MatchBinding(Token name, TypeDescriptor type) {}
 
     /// Whether an arm's pattern covers the whole value or effect it tests. Guards are opaque, so
@@ -2986,6 +3007,79 @@ final class ExpressionFlowResolver {
         }
     }
 
+    private static MatchPatternResolution resolveAggregatePattern(
+            final ResolutionContext context,
+            final Expr.MatchPattern pattern,
+            final TypeDescriptor inputType,
+            final boolean root,
+            final Set<String> permittedNames,
+            final List<TypeDescriptor> contractArguments,
+            final MatchRootKind rootKind) {
+        final var valueType = inputType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : inputType;
+        if (valueType instanceof NullableDescriptor) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+                    pattern.keyword(),
+                    "A bracket pattern requires a non-null product, data-class, or Array<T> value."));
+        }
+        if (valueType instanceof ArrayDescriptor arrayType) {
+            return resolveArrayPattern(context, pattern, arrayType, root, permittedNames,
+                    contractArguments, rootKind);
+        }
+        if (valueType instanceof NominalDescriptor || valueType instanceof GenericDescriptor) {
+            final var className = valueType.name();
+            final var declaration = context.classes.get(className);
+            final boolean productShape = context.products.containsKey(className)
+                    || declaration != null && declaration.dataClass() && !declaration.isEffect();
+            if (productShape) {
+                final var typeToken = new Token(TokenType.IDENTIFIER, valueType.name(), null,
+                        pattern.keyword().span());
+                final var synthetic = new Expr.MatchPattern(typeToken, valueType, null,
+                        pattern.arguments(), null, pattern.alias(), false, List.of(), null, true, List.of());
+                final var resolution = resolveMatchPattern(context, synthetic, inputType, root,
+                        permittedNames, contractArguments, rootKind);
+                pattern.resolve(synthetic.declaration(), synthetic.resolvedType(),
+                        synthetic.legacyProperty());
+                pattern.setResolvedPatternTypes(synthetic.declaredPatternType(),
+                        synthetic.resolvedPatternType());
+                pattern.markProductPattern();
+                return resolution;
+            }
+        }
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+                pattern.keyword(),
+                "A bracket pattern requires a product or data-class type or Array<T>; found "
+                        + inputType + "."));
+        throw new IllegalStateException("Resolution errors must abort aggregate pattern resolution.");
+    }
+
+    private static MatchPatternResolution resolveArrayPattern(
+            final ResolutionContext context,
+            final Expr.MatchPattern pattern,
+            final ArrayDescriptor arrayType,
+            final boolean root,
+            final Set<String> permittedNames,
+            final List<TypeDescriptor> contractArguments,
+            final MatchRootKind rootKind) {
+        pattern.resolve(null, arrayType, false);
+        final var bindings = new LinkedHashMap<String, MatchBinding>();
+        if (pattern.alias() != null) addPatternBinding(context, bindings, pattern.alias(), arrayType);
+        boolean refutable = false;
+        for (final var argument : pattern.arguments()) {
+            final var nested = resolveMatchPattern(context, argument, arrayType.elementType(), false,
+                    permittedNames, contractArguments, rootKind);
+            mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
+            refutable |= !nested.irrefutable();
+        }
+        if (pattern.restBinding() != null) {
+            final var restType = new ReferenceDescriptor(arrayType);
+            pattern.setRestBindingType(restType);
+            addPatternBinding(context, bindings, pattern.restBinding(), restType);
+        }
+        final boolean irrefutable = pattern.arguments().isEmpty() && pattern.restBinding() != null;
+        return new MatchPatternResolution(bindings, Set.of(), Set.of(), irrefutable, false, arrayType);
+    }
+
     private static MatchPatternResolution resolveMatchPattern(
             final ResolutionContext context,
             final Expr.MatchPattern pattern,
@@ -3029,6 +3123,11 @@ final class ExpressionFlowResolver {
             }
             return new MatchPatternResolution(first.bindings(), covered, coveredLiterals, irrefutable,
                     irrefutable, coveredIdentities, inputType, List.of());
+        }
+
+        if (pattern.aggregatePattern()) {
+            return resolveAggregatePattern(context, pattern, inputType, root, permittedNames,
+                    contractArguments, rootKind);
         }
 
         if (pattern.literal() != null) {

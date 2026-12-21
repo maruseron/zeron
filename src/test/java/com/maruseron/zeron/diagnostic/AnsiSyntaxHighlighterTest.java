@@ -210,6 +210,20 @@ public class AnsiSyntaxHighlighterTest {
     }
 
     @Test
+    public void highlightsAggregatePatternBracketsAndRestEllipsis() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                fn sum(values: Array<Int>): Int = match (values) {
+                    case [head, ...rest] -> head;
+                    case [only] -> only;
+                };
+                """);
+
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("[", "33")));
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("]", "33")));
+        assertEquals(1, occurrences(highlighted, AnsiColor.apply("...", "33")));
+    }
+
+    @Test
     public void highlightsDataClassesAndTheirInitializerBlocks() {
         final var highlighted = AnsiSyntaxHighlighter.highlight("""
                 public effect Failure {}

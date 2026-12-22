@@ -5,7 +5,7 @@
 | Status | Planning |
 | Target version | 0.13.0 |
 | Release date | — |
-| Release lead | — |
+| Release lead | Marcelo Rodríguez |
 | Last reviewed | 2026-12-22 |
 | Theme | Container follow-through, platform breadth, and verification postconditions |
 

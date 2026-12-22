@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Complete |
-| ZEPs | [ZEP-0085](../../zeps/ZEP-0085.md), [ZEP-0163](../../zeps/ZEP-0163.md), [ZEP-0167](../../zeps/ZEP-0167.md), [ZEP-0168](../../zeps/ZEP-0168.md), [ZEP-0170](../../zeps/ZEP-0170.md), [ZEP-0186](../../zeps/ZEP-0186.md), [ZEP-0229](../../zeps/ZEP-0229.md), [ZEP-0230](../../zeps/ZEP-0230.md) |
+| Status | Active |
+| ZEPs | [ZEP-0085](../../zeps/ZEP-0085.md), [ZEP-0089](../../zeps/ZEP-0089.md), [ZEP-0145](../../zeps/ZEP-0145.md), [ZEP-0163](../../zeps/ZEP-0163.md), [ZEP-0167](../../zeps/ZEP-0167.md), [ZEP-0168](../../zeps/ZEP-0168.md), [ZEP-0170](../../zeps/ZEP-0170.md), [ZEP-0186](../../zeps/ZEP-0186.md), [ZEP-0229](../../zeps/ZEP-0229.md), [ZEP-0230](../../zeps/ZEP-0230.md), [ZEP-0239](../../zeps/ZEP-0239.md), [ZEP-0255](../../zeps/ZEP-0255.md) |
 
 ## Mission
 
@@ -26,6 +26,10 @@ resource scoping, and bytecode representation changes have their own workstreams
 | 6 | [ZEP-0170](../../zeps/ZEP-0170.md) | Warn when a comprehension-shaped `do` block targets concrete `Stream<_>` where a `for` expression is clearer; advisory only | — | Shipped | `0.10.0` |
 | 7 | [ZEP-0229](../../zeps/ZEP-0229.md) | Type-directed aggregate literals: bracket literals take their shape from one independently fixed expected type, with product and data-class construction through the canonical constructor and structural sequence opt-in through a public canonical variadic `of` constructor or companion factory | - | Shipped | `0.12.0` |
 | 8 | [ZEP-0230](../../zeps/ZEP-0230.md) | Aggregate patterns: bracket patterns for nominal products and data classes, plus exact-length and trailing-rest array destructuring as a new match-eligible root, mirroring aggregate literals | Part 7 | Shipped | `0.12.0` |
+| 9 | [ZEP-0089](../../zeps/ZEP-0089.md) | Explicit unchecked casts: explore a deliberately unsafe `as!`-style cast for interop or migration boundaries where the compiler cannot prove a conversion; spelling and semantics unsettled | — | Draft | — |
+| 10 | [ZEP-0145](../../zeps/ZEP-0145.md) | Unified namespace and extension container: make the namespace the single source container for functions, immutable values, extensions, and extension properties, keeping extension blocks as sugar and preserving dispatch, imports, and JVM owners | — | Draft | — |
+| 11 | [ZEP-0239](../../zeps/ZEP-0239.md) | Let-binder syntax for anonymous existentials: replace colon-and-underscore spellings with `let` binders while preserving bounds, `admits` markers, descriptor semantics, packing, and position restrictions | — | Draft | — |
+| 12 | [ZEP-0255](../../zeps/ZEP-0255.md) | Universal provider-qualified invocation and receiver-call equivalence: give extension, contract, and HKT receiver-dot calls an explicit qualified spelling with one selection and ambiguity model; no unqualified UFCS | Part 10 | Draft | — |
 
 ## Sequencing
 
@@ -33,7 +37,9 @@ The parts were designed independently. Parts 1, 3, 5, and 6 shipped in `0.10.0`;
 are `Rejected`. Parts 7 and 8 were accepted on 2026-12-12 and add aggregate literal construction and
 the matching aggregate pattern dual; part 8 depends on part 7 so the two spellings stay aligned.
 Part 7 shipped in `0.12.0`; its implementation landed on 2026-12-21. Part 8's implementation and
-focused tests landed on 2026-12-21, and the part shipped in `0.12.0` as well.
+focused tests landed on 2026-12-21, and the part shipped in `0.12.0` as well. Parts 9–12 were
+attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review; none is selected or
+nominated in the active release plan. Part 12 depends on part 10 for the namespace container.
 
 Additional small proposals can join this workstream when they share the same test: the change is
 independently shippable, has a concrete ergonomics benefit, and does not introduce a new language

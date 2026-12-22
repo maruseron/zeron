@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Proposed |
-| ZEPs | [ZEP-0204](../../zeps/ZEP-0204.md), [ZEP-0211](../../zeps/ZEP-0211.md), [ZEP-0212](../../zeps/ZEP-0212.md), [ZEP-0213](../../zeps/ZEP-0213.md), [ZEP-0215](../../zeps/ZEP-0215.md), [ZEP-0242](../../zeps/ZEP-0242.md), [ZEP-0243](../../zeps/ZEP-0243.md), [ZEP-0244](../../zeps/ZEP-0244.md), [ZEP-0245](../../zeps/ZEP-0245.md) |
+| ZEPs | [ZEP-0159](../../zeps/ZEP-0159.md), [ZEP-0204](../../zeps/ZEP-0204.md), [ZEP-0205](../../zeps/ZEP-0205.md), [ZEP-0211](../../zeps/ZEP-0211.md), [ZEP-0212](../../zeps/ZEP-0212.md), [ZEP-0213](../../zeps/ZEP-0213.md), [ZEP-0215](../../zeps/ZEP-0215.md), [ZEP-0242](../../zeps/ZEP-0242.md), [ZEP-0243](../../zeps/ZEP-0243.md), [ZEP-0244](../../zeps/ZEP-0244.md), [ZEP-0245](../../zeps/ZEP-0245.md) |
 | Readiness gates | R2, R8, R9, R10, R12, C1 in [Zeron 1.0 readiness](../../readiness/1.0.md) |
 
 ## Mission
@@ -30,6 +30,8 @@ compiler that works from a toolchain that a team can adopt.
 | 7 | [ZEP-0243](../../zeps/ZEP-0243.md) | Headless project query service over `ProjectAnalysisWorkspace` and the catalog, plus a versioned CLI JSON query facade and language-server adapter parity | Diagnostic-usability part 2; coordinates with part 2 | Draft | — |
 | 8 | [ZEP-0244](../../zeps/ZEP-0244.md) | Resident `zeron daemon` hosting the query service, local endpoint protocol, auto-spawn and idle lifecycle, workspace invalidation, and in-process fallback | 7; coordinates with parts 2, 3, and 5 | Draft | — |
 | 9 | [ZEP-0245](../../zeps/ZEP-0245.md) | Read-only MCP adapter exposing compact task-shaped query tools over the query service, with daemon or in-process selection and initialized instructions | 7; coordinates with parts 6 and 8 | Draft | — |
+| 10 | [ZEP-0159](../../zeps/ZEP-0159.md) | Generated standard-library reference: per-package pages from the public API index and `///` documentation, with deterministic output, link checks, and a stale-reference check mode | — | Draft | — |
+| 11 | [ZEP-0205](../../zeps/ZEP-0205.md) | Zeron 1.0 compatibility and stability contract: public surfaces, compatibility rules, deprecation and removal windows, and implementation-detail boundaries | —; coordinates with the dependency-build-model workstream | Draft | — |
 
 ## Sequencing
 
@@ -62,6 +64,12 @@ required. Part 9 is a thin MCP adapter over part 7 that may use part 8 when avai
 gate for parts 8 and 9; parts 6 and 7 can proceed in parallel, and part 9 does not need to wait for
 the daemon to ship.
 
+Parts 10 and 11 were attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review;
+neither is selected or nominated in the active release plan. Part 10 generates the standard-library
+reference from the API index and declaration documentation. Part 11 states the 1.0 compatibility
+contract across distribution, library identity, migration, security, and public toolchain
+surfaces; it is cross-cutting and may ship as a policy record before the rest of the workstream.
+
 ## Boundaries
 
 - No source-language, runtime, or generated-program ABI changes.
@@ -74,6 +82,7 @@ the daemon to ship.
 
 ## Status
 
-Parts 1–9 are Draft. No part is a release candidate, and none is selected into the active release
+Parts 1–11 are Draft. No part is a release candidate, and none is selected into the active release
 plan. The distribution prototype exists but does not satisfy part 1's exit criteria. Parts 6–9 were
-drafted on 2026-12-15 as the agent and automation tooling arc.
+drafted on 2026-12-15 as the agent and automation tooling arc. Parts 10 and 11 were attached on
+2026-12-22 from previously unattached active proposals.

@@ -31,13 +31,13 @@ surface, operator capabilities, lambda inference, lint coverage, static verifica
 REPL, and bytecode quality. `0.12.0` shipped on 2026-12-22 with seventeen rows across scoped
 resources, static verification, language ergonomics, witness coherence, and library breadth.
 
-Current active workstreams are model metadata and mapping, scoped resources, static newtype
-verification, the interactive REPL, effect type safety and aliases, diagnostic usability, lint
-coverage, bytecode quality, witness coherence, pattern matching, numeric surface, operator
-capabilities, lambda inference, library breadth, test infrastructure, and Java interop. The
-completed concerns are effect control and language ergonomics. The proposed concerns are effectful
-iteration and push producers, higher-kinded abstractions, continuation tooling, the dependency and
-build model, and toolchain and distribution.
+Current active workstreams are effect type safety and aliases, diagnostic usability, lint
+coverage, the interactive REPL, library breadth, test infrastructure, model metadata and mapping,
+scoped resources, static newtype verification, language ergonomics, witness coherence, pattern
+matching, numeric surface, operator capabilities, lambda inference, Java interop, and bytecode
+quality. The completed concern is effect control. The proposed concerns are effectful iteration
+and push producers, higher-kinded abstractions, continuation tooling, the dependency and build
+model, and toolchain and distribution.
 See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 is implemented and shipped
 in `0.10.0`; it records the `do`-over-`Stream` warning. ZEP-0172 and
 ZEP-0173 record portable continuations and debug metadata as `Draft` / `Unscheduled` parts of
@@ -97,29 +97,29 @@ becomes `Ready` when its design is accepted, its implementation is complete, and
 are satisfied. A release selects `Ready` parts; only the release ledger records the resulting
 version. The `Candidate` and `Planned` release states are retired and must not be reintroduced.
 
-Current active concerns are [model metadata](../workstreams/model-metadata/README.md),
-[scoped resources](../workstreams/scoped-resources/README.md),
-[static newtype verification](../workstreams/static-verification/README.md),
-[the interactive REPL](../workstreams/interactive-repl/README.md),
-[effect type safety and aliases](../workstreams/effect-type-simplification/README.md),
+Current active concerns are [effect type safety and aliases](../workstreams/effect-type-simplification/README.md),
 [diagnostic usability](../workstreams/diagnostic-usability/README.md),
 [lint coverage](../workstreams/lint-coverage/README.md),
-[bytecode quality](../workstreams/bytecode-quality/README.md),
+[the interactive REPL](../workstreams/interactive-repl/README.md),
+[library breadth](../workstreams/library-breadth/README.md),
+[test infrastructure](../workstreams/test-infrastructure/README.md),
+[model metadata and mapping](../workstreams/model-metadata/README.md),
+[scoped resources](../workstreams/scoped-resources/README.md),
+[static newtype verification](../workstreams/static-verification/README.md),
 [language ergonomics](../workstreams/language-ergonomics/README.md),
 [witness coherence](../workstreams/witness-coherence/README.md),
 [pattern matching](../workstreams/pattern-matching/README.md),
 [numeric surface](../workstreams/numeric-surface/README.md),
-[operator capabilities](../workstreams/operator-capabilities/README.md), and
-[lambda inference](../workstreams/lambda-inference/README.md). Proposed concerns are
+[operator capabilities](../workstreams/operator-capabilities/README.md),
+[lambda inference](../workstreams/lambda-inference/README.md),
+[Java interop](../workstreams/java-interop/README.md), and
+[bytecode quality](../workstreams/bytecode-quality/README.md). Proposed concerns are
 [effectful iteration and push producers](../workstreams/push-producers/README.md),
 [higher-kinded abstractions](../workstreams/higher-kinded-abstractions/README.md),
 [continuation tooling](../workstreams/continuation-tooling/README.md),
-[Java interop](../workstreams/java-interop/README.md),
 [the dependency and build model](../workstreams/dependency-build-model/README.md), and
 [toolchain and distribution](../workstreams/toolchain-distribution/README.md). The completed
-concerns are [effect control](../workstreams/effect-control/README.md),
-[library breadth](../workstreams/library-breadth/README.md), and
-[test infrastructure](../workstreams/test-infrastructure/README.md).
+concern is [effect control](../workstreams/effect-control/README.md).
 
 ## Release planning
 
@@ -132,8 +132,8 @@ engineering tasks. A candidate may be `Draft` or `Accepted` and is not a version
 language ergonomics, test infrastructure, and static verification; the archived
 [release plan](../releases/0.10.0.md) records its frozen scope and completion. The
 [0.11.0 release plan](../releases/0.11.0.md) and [0.12.0 release plan](../releases/0.12.0.md)
-record their published scopes, and the active [release plan](../releases/current.md) is reset to
-`Planning` and `unassigned`. See [ZEP-0179](../zeps/ZEP-0179.md) and the
+record their published scopes, and the active [release plan](../releases/current.md) is `Planning`
+for `0.13.0` with fifteen nominated candidates. See [ZEP-0179](../zeps/ZEP-0179.md) and the
 [release-plan policy](../releases/README.md).
 
 ## `0.7.0` — Type identity, reification, and type bounds

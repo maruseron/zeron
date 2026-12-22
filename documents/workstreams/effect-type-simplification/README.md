@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0190](../../zeps/ZEP-0190.md), [ZEP-0191](../../zeps/ZEP-0191.md), [ZEP-0201](../../zeps/ZEP-0201.md) |
+| ZEPs | [ZEP-0099](../../zeps/ZEP-0099.md), [ZEP-0177](../../zeps/ZEP-0177.md), [ZEP-0178](../../zeps/ZEP-0178.md), [ZEP-0190](../../zeps/ZEP-0190.md), [ZEP-0191](../../zeps/ZEP-0191.md), [ZEP-0201](../../zeps/ZEP-0201.md) |
 
 ## Mission
 
@@ -19,6 +19,9 @@ identity.
 | 1 | [ZEP-0190](../../zeps/ZEP-0190.md) | Remove user-declared effect subtyping while retaining explicit top `Effect` handling | — | Shipped | `0.11.0` |
 | 2 | [ZEP-0191](../../zeps/ZEP-0191.md) | Add closed, finite named effect-row aliases for exact effect sets | Coordinate with part 1 | Shipped | `0.11.0` |
 | 3 | [ZEP-0201](../../zeps/ZEP-0201.md) | Explore general transparent type aliases, separate from row aliases and nominal newtypes | Part 2 (design relationship only) | Deferred | — |
+| 4 | [ZEP-0099](../../zeps/ZEP-0099.md) | Row-polymorphic derived witnesses and inclusion matching: derived witnesses declare an effect-row parameter, and evidence selection matches rows by inclusion over exact effect identities, including constructor lower bounds and compiled-library export | — | Draft | — |
+| 5 | [ZEP-0177](../../zeps/ZEP-0177.md) | Canonical effect payloads with derived behavior: replace the ordinary-class member model for effect payloads with an ordered immutable component list and derived behavior that adds no storage or writable state | — | Draft | — |
+| 6 | [ZEP-0178](../../zeps/ZEP-0178.md) | Generic effect propagation through reified effect variables: exact effect-variable handler cases, omitted applied-argument inference from a unique protected application, and coverage under exact effect identity | — | Draft | — |
 
 ## Sequencing
 
@@ -30,6 +33,12 @@ implementation commitment, and is not nominated in the active release plan.
 Row aliases provide a migration path for repeated effect sets, but hard removal of `under` does not
 technically require aliases: callers can also spell out exact effects. Implementation and migration
 guidance for parts 1 and 2 landed together. Part 3 remains Deferred.
+
+Parts 4–6 were attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review; none
+is selected or nominated in the active release plan. Part 4's row inclusion is set inclusion over
+exact effect identities and does not revive user-declared effect subtyping. Part 6 was revised on
+2026-12-22 to remove its applied-ancestry dependency and stands independently under exact effect
+identity. Part 5 coordinates with effect-handler semantics from the effect-control workstream.
 
 ## Out of scope
 

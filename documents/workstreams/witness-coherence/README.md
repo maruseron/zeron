@@ -19,14 +19,15 @@ structures to use the same one. The work keeps runtime evidence erased and stati
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0231](../../zeps/ZEP-0231.md) | Canonical evidence capture: a `canonical` bound qualifier, scope-independent provider selection, canonical closure through prerequisites and derived evidence, and adoption by the hash-based and ordered collections (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, views and builders) | [ZEP-0203](../../zeps/ZEP-0203.md) shares the canonical selector | Accepted | — |
+| 1 | [ZEP-0231](../../zeps/ZEP-0231.md) | Canonical evidence capture: a `canonical` bound qualifier, scope-independent provider selection, canonical closure through prerequisites and derived evidence, and adoption by the hash-based and ordered collections (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, views and builders) | [ZEP-0203](../../zeps/ZEP-0203.md) shares the canonical selector | Ready | — |
 | 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Draft | — |
 | 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, and `SortedMap`, same-witness operations, builders, and existential `Map`/`Set` views | Parts 1 and 2 | Draft | — |
 
 ## Sequencing
 
-Part 1 is the intended first landing. It fixes the practical `HashMap` coherence problem for key
-types that have one reasonable hash/equality meaning, without new type-identity machinery.
+Part 1 is implemented and `Ready`. It fixes the practical `HashMap` coherence problem for key
+types that have one reasonable hash/equality meaning, without new type-identity machinery; the
+standard-library API version is 32 and API-index schema 33 carries per-bound canonical flags.
 
 Part 2 is a separate, additive front-end feature. It is not required for the standard collections and
 should proceed only when there is a concrete need for multiple coherent witnesses or for a same-witness

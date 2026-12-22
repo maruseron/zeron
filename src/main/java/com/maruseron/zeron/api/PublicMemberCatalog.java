@@ -29,7 +29,8 @@ public final class PublicMemberCatalog {
                 case TypeParameterDescriptor parameter -> new TypeVariable(parameter.name(),
                         parameter.bounds().stream().map(TypeRef::from).toList(),
                         parameter.admitsNullableArguments(), parameter.isEffectKind(),
-                        parameter.isEffectRowKind(), parameter.admitsMutableArguments());
+                        parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
+                        parameter.canonicalBounds());
                 case TypeProjectionDescriptor projection -> new ProjectedType(projection.kind(),
                         TypeRef.from(projection.bound()));
                 case GenericDescriptor generic -> new GenericType(generic.baseType().name(),
@@ -66,27 +67,41 @@ public final class PublicMemberCatalog {
         }
     }
 
-    public record TypeVariable(String name, List<TypeRef> bounds,
+        public record TypeVariable(String name, List<TypeRef> bounds,
                                boolean admitsNullableArguments, boolean effectKind,
-                               boolean effectRowKind, boolean admitsMutableArguments) implements TypeRef {
+                               boolean effectRowKind, boolean admitsMutableArguments,
+                               List<Boolean> canonicalBounds) implements TypeRef {
         public TypeVariable {
             Objects.requireNonNull(name);
             bounds = List.copyOf(bounds);
+            canonicalBounds = canonicalBounds == null ? List.of() : List.copyOf(canonicalBounds);
         }
 
         public TypeVariable(final String name, final List<TypeRef> bounds) {
-            this(name, bounds, false, false, false, false);
+            this(name, bounds, false, false, false, false, List.of());
         }
 
         public TypeVariable(final String name, final List<TypeRef> bounds,
                             final boolean admitsNullableArguments, final boolean effectKind) {
-            this(name, bounds, admitsNullableArguments, effectKind, false, false);
+            this(name, bounds, admitsNullableArguments, effectKind, false, false, List.of());
         }
 
         public TypeVariable(final String name, final List<TypeRef> bounds,
                             final boolean admitsNullableArguments, final boolean effectKind,
                             final boolean admitsMutableArguments) {
-            this(name, bounds, admitsNullableArguments, effectKind, false, admitsMutableArguments);
+            this(name, bounds, admitsNullableArguments, effectKind, false, admitsMutableArguments,
+                    List.of());
+        }
+
+        public TypeVariable(final String name, final List<TypeRef> bounds,
+                            final boolean admitsNullableArguments, final boolean effectKind,
+                            final boolean effectRowKind, final boolean admitsMutableArguments) {
+            this(name, bounds, admitsNullableArguments, effectKind, effectRowKind,
+                    admitsMutableArguments, List.of());
+        }
+
+        public boolean isCanonicalBound(final int index) {
+            return index >= 0 && index < canonicalBounds.size() && canonicalBounds.get(index);
         }
     }
 
@@ -139,32 +154,47 @@ public final class PublicMemberCatalog {
 
     public record TypeParameter(String name, List<TypeRef> bounds,
                                 boolean admitsNullableArguments, boolean effectKind,
-                                boolean effectRowKind, boolean admitsMutableArguments) {
+                                boolean effectRowKind, boolean admitsMutableArguments,
+                                List<Boolean> canonicalBounds) {
         public TypeParameter {
             Objects.requireNonNull(name);
             bounds = List.copyOf(bounds);
+            canonicalBounds = canonicalBounds == null ? List.of() : List.copyOf(canonicalBounds);
         }
 
         public TypeParameter(final String name, final List<TypeRef> bounds) {
-            this(name, bounds, false, false, false, false);
+            this(name, bounds, false, false, false, false, List.of());
         }
 
         public TypeParameter(final String name, final List<TypeRef> bounds,
                              final boolean admitsNullableArguments, final boolean effectKind) {
-            this(name, bounds, admitsNullableArguments, effectKind, false, false);
+            this(name, bounds, admitsNullableArguments, effectKind, false, false, List.of());
         }
 
         public TypeParameter(final String name, final List<TypeRef> bounds,
                              final boolean admitsNullableArguments, final boolean effectKind,
                              final boolean admitsMutableArguments) {
-            this(name, bounds, admitsNullableArguments, effectKind, false, admitsMutableArguments);
+            this(name, bounds, admitsNullableArguments, effectKind, false, admitsMutableArguments,
+                    List.of());
+        }
+
+        public TypeParameter(final String name, final List<TypeRef> bounds,
+                             final boolean admitsNullableArguments, final boolean effectKind,
+                             final boolean admitsMutableArguments, final List<Boolean> canonicalBounds) {
+            this(name, bounds, admitsNullableArguments, effectKind, false, admitsMutableArguments,
+                    canonicalBounds);
+        }
+
+        public boolean isCanonicalBound(final int index) {
+            return index >= 0 && index < canonicalBounds.size() && canonicalBounds.get(index);
         }
 
         private static TypeParameter from(final TypeParameterDescriptor parameter) {
             return new TypeParameter(parameter.name(),
                     parameter.bounds().stream().map(TypeRef::from).toList(),
                     parameter.admitsNullableArguments(), parameter.isEffectKind(),
-                    parameter.isEffectRowKind(), parameter.admitsMutableArguments());
+                    parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
+                    parameter.canonicalBounds());
         }
     }
 
@@ -947,11 +977,15 @@ public final class PublicMemberCatalog {
             case NamedType named -> TypeDescriptor.ofName(named.name());
             case GenericType generic -> TypeDescriptor.genericOf(new NominalDescriptor(generic.name()),
                     generic.arguments().stream().map(PublicMemberCatalog::toDescriptor).toList());
-            case TypeVariable variable -> new TypeParameterDescriptor(-1, variable.name(),
-                    variable.bounds().stream().map(PublicMemberCatalog::toDescriptor).toList(), false,
-                    TypeParameterDescriptor.Variance.INVARIANT,
-                    variable.admitsNullableArguments(), variable.effectKind(),
-                    variable.effectRowKind(), variable.admitsMutableArguments());
+            case TypeVariable variable -> {
+                final var descriptor = new TypeParameterDescriptor(-1, variable.name(),
+                        variable.bounds().stream().map(PublicMemberCatalog::toDescriptor).toList(), false,
+                        TypeParameterDescriptor.Variance.INVARIANT,
+                        variable.admitsNullableArguments(), variable.effectKind(),
+                        variable.effectRowKind(), variable.admitsMutableArguments());
+                descriptor.initializeCanonicalBounds(variable.canonicalBounds());
+                yield descriptor;
+            }
             case ProjectedType projection -> new TypeProjectionDescriptor(
                     projection.kind(), toDescriptor(projection.bound()));
             case ArrayType array -> TypeDescriptor.arrayOf(toDescriptor(array.elementType()));
@@ -960,12 +994,16 @@ public final class PublicMemberCatalog {
             case FunctionType function -> TypeDescriptor.functionWithEffectsOf(function.name(),
                     toDescriptor(function.returnType()),
                     function.parameters().stream().map(PublicMemberCatalog::toDescriptor).toList(),
-                    function.typeParameters().stream().map(parameter -> new TypeParameterDescriptor(-1,
-                            parameter.name(), parameter.bounds().stream()
-                                    .map(PublicMemberCatalog::toDescriptor).toList(), false,
-                            TypeParameterDescriptor.Variance.INVARIANT,
-                            parameter.admitsNullableArguments(), parameter.effectKind(),
-                            parameter.effectRowKind(), parameter.admitsMutableArguments())).toList(),
+                    function.typeParameters().stream().map(parameter -> {
+                        final var descriptor = new TypeParameterDescriptor(-1,
+                                parameter.name(), parameter.bounds().stream()
+                                        .map(PublicMemberCatalog::toDescriptor).toList(), false,
+                                TypeParameterDescriptor.Variance.INVARIANT,
+                                parameter.admitsNullableArguments(), parameter.effectKind(),
+                                parameter.effectRowKind(), parameter.admitsMutableArguments());
+                        descriptor.initializeCanonicalBounds(parameter.canonicalBounds());
+                        return descriptor;
+                    }).toList(),
                     function.raisedEffects().stream().map(PublicMemberCatalog::toDescriptor).toList());
             case HandlerType handler -> TypeDescriptor.handlerOf(toDescriptor(handler.returnType()),
                     handler.handledEffects().stream().map(PublicMemberCatalog::toDescriptor).toList(),
@@ -1002,6 +1040,7 @@ public final class PublicMemberCatalog {
                 copies.put(parameter, copy);
                 copy.initializeBounds(parameter.bounds().stream()
                         .map(bound -> copyType(bound, copies)).toList());
+                copy.copyCanonicalBoundsFrom(parameter);
                 if (parameter.isStoredExistential()) copy.markStoredExistential();
                 yield copy;
             }

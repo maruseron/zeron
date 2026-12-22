@@ -50,6 +50,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// Schema 32 adds optional per-parameter refinement encodings to function, extension, and
     /// method exports (ZEP-0144). Schema 31 stays readable with absent refinement metadata.
     private static final int SCHEMA_WITH_PARAMETER_REFINEMENTS = 32;
+    /// Schema 33 adds one canonical flag per exported type-parameter bound (ZEP-0231). Older
+    /// indexes have no flag and read every bound as ordinary.
+    private static final int SCHEMA_WITH_CANONICAL_BOUNDS = 33;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -1975,6 +1978,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (input.readInt() != MAGIC) throw new IOException("Not a Zeron library index.");
         final var version = input.readInt();
         if (version != VERSION
+                && version != SCHEMA_WITH_PARAMETER_REFINEMENTS
                 && version != SCHEMA_WITH_PREDICATE_ENCODING
                 && version != LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES) {
             throw new IOException("Unsupported Zeron library index version: " + version);
@@ -2996,6 +3000,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var parameter : parameters) {
             output.writeInt(parameter.bounds().size());
             for (final var bound : parameter.bounds()) writeType(output, bound, context);
+            for (int index = 0; index < parameter.bounds().size(); index++) {
+                output.writeBoolean(parameter.isCanonicalBound(index));
+            }
         }
     }
 
@@ -3056,12 +3063,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             for (int boundIndex = 0, boundCount = readCount(input); boundIndex < boundCount; boundIndex++) {
                 bounds.add(readType(input, context));
             }
+            final var canonicalFlags = new ArrayList<Boolean>();
+            if (READ_VERSION.get() >= SCHEMA_WITH_CANONICAL_BOUNDS) {
+                for (int boundIndex = 0; boundIndex < bounds.size(); boundIndex++) {
+                    canonicalFlags.add(input.readBoolean());
+                }
+            }
             if (!bounds.isEmpty()) {
                 final var old = parameters.get(i);
                 final var parameter = new TypeParameterDescriptor(old.scopeId(), old.name(), bounds,
                         old.isHigherKinded(), old.variance(),
                         old.admitsNullableArguments(), old.isEffectKind(),
-                        old.isEffectRowKind(),                         old.admitsMutableArguments(), old.isReified());
+                        old.isEffectRowKind(), old.admitsMutableArguments(), old.isReified());
+                parameter.initializeCanonicalBounds(canonicalFlags);
                 if (old.admitsImmutableArguments()) parameter.markImmutableArguments();
                 if (old.isStoredExistential()) parameter.markStoredExistential();
                 if (old.admitsScopedArguments()) parameter.markScopedArguments();
@@ -3162,6 +3176,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     output.writeBoolean(parameter.isReified());
                     output.writeInt(parameter.bounds().size());
                     for (final var bound : parameter.bounds()) writeType(output, bound, context);
+                    for (int index = 0; index < parameter.bounds().size(); index++) {
+                        output.writeBoolean(parameter.isCanonicalBound(index));
+                    }
                 } else {
                     output.writeByte(13);
                     output.writeInt(context.wireScope(parameter.scopeId()));
@@ -3258,12 +3275,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     bounds.add(readType(input, context));
                 }
+                final var canonicalFlags = new ArrayList<Boolean>();
+                if (READ_VERSION.get() >= SCHEMA_WITH_CANONICAL_BOUNDS) {
+                    for (int i = 0; i < bounds.size(); i++) canonicalFlags.add(input.readBoolean());
+                }
                 // Stored binders are declaration-local and are not part of an enclosing
                 // type-parameter list. Derive a stable scope from the generated source name so
                 // repeated exports and separate reads of the same position compare equal.
                 final var parameter = new TypeParameterDescriptor(name.hashCode(),
                         name, bounds, false, TypeParameterDescriptor.Variance.INVARIANT,
                         nullable, false, false, mutable, reified);
+                parameter.initializeCanonicalBounds(canonicalFlags);
                 parameter.markStoredExistential();
                 yield parameter;
             }

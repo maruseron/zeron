@@ -71,7 +71,7 @@ public fn either<A admits mutable>(f: A -> Boolean, g: A -> Boolean): A -> Boole
 /// Returns a new function that wraps a given unary function `f` with a caching mechanism 
 /// to store and reuse previously computed results for identical inputs.
 /// This operation requires the argument type `A` to satisfy the Hashable contract.
-public fn memoize<A: Hashable<A>, B admits mutable>(f: A -> B): A -> B {
+public fn memoize<A: canonical Hashable<A>, B admits mutable>(f: A -> B): A -> B {
     let cache = HashMap.empty<A, B>();
     
     return a -> cache.computeIfAbsent(a, k -> f(k));

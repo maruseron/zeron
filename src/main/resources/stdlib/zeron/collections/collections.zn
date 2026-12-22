@@ -248,7 +248,7 @@ namespace Collector {
     /// Creates a collector that gathers `key`/`value` pairs into a new `HashMap`.
     ///
     /// A later entry for an existing key replaces the earlier value.
-    public fn toHashMap<K: Hashable<K>, V admits mutable>(): &Collector<Pair<K, V>, &HashMap<K, V>> =
+    public fn toHashMap<K: canonical Hashable<K>, V admits mutable>(): &Collector<Pair<K, V>, &HashMap<K, V>> =
         Collector.of<& HashMap<K, V>, Pair<K, V>, &HashMap<K, V>>(
             HashMap<K, V>.empty(),
             (entries, entry) -> {
@@ -259,7 +259,7 @@ namespace Collector {
         );
 
     /// Creates a collector that gathers the items into a new `HashSet`, dropping duplicates.
-    public fn toHashSet<T: Hashable<T>>(): &Collector<T, &HashSet<T>> =
+    public fn toHashSet<T: canonical Hashable<T>>(): &Collector<T, &HashSet<T>> =
         Collector.of<& HashSet<T>, T, &HashSet<T>>(
             HashSet<T>.empty(),
             (elements, item) -> {

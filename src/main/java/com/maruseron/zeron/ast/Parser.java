@@ -1792,18 +1792,26 @@ public final class Parser {
             final var markers = new AdmissibilityMarkers();
             markers.reified = reified;
             var bounds = List.<TypeDescriptor>of();
+            var canonicalFlags = List.<Boolean>of();
             if (match(COLON)) {
                 final var enclosingTypeParameters = activeTypeParameters;
                 activeTypeParameters = new LinkedHashMap<>(parameters);
                 final var parsedBounds = new ArrayList<TypeDescriptor>();
+                final var parsedCanonical = new ArrayList<Boolean>();
                 if (!isAdmitsClause()) {
                     do {
+                        final var canonicalToken = canonicalBoundQualifier();
                         final var legacyError = parseLegacyMarker(markers, parameter.lexeme(), false);
                         if (legacyError != null) break;
                         if (!allowBounds) {
                             throw error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                                     "Type-parameter bounds are supported only on generic classes, contracts, "
                                             + "sum types, functions, methods, and witnesses.");
+                        }
+                        if (canonicalToken != null && isBoundListEnd()) {
+                            error(canonicalToken, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                                    "Expected a contract bound after 'canonical'.");
+                            break;
                         }
                         final var enclosingBound = parsingTypeParameterBound;
                         parsingTypeParameterBound = true;
@@ -1812,10 +1820,12 @@ public final class Parser {
                         } finally {
                             parsingTypeParameterBound = enclosingBound;
                         }
+                        parsedCanonical.add(canonicalToken != null);
                     } while (match(PLUS) && !isAdmitsClause());
                 }
                 activeTypeParameters = enclosingTypeParameters;
                 bounds = List.copyOf(parsedBounds);
+                canonicalFlags = List.copyOf(parsedCanonical);
             }
             parseAdmitsClause(markers, parameter.lexeme(), true,
                     DiagnosticCatalog.INVALID_GENERIC_DECLARATION);
@@ -1866,10 +1876,12 @@ public final class Parser {
                 // bound such as `S<_>: Monad<S>` must keep referring to this same descriptor.
                 // Markers are rejected for higher-kinded parameters, so only the bounds change.
                 descriptor.initializeBounds(bounds);
+                descriptor.initializeCanonicalBounds(canonicalFlags);
             } else {
                 descriptor = new TypeParameterDescriptor(scopeId, parameter.lexeme(), bounds, higherKinded,
                         variance, markers.nullable, markers.effectKind, markers.effectRowKind,
                         markers.mutable, markers.reified);
+                descriptor.initializeCanonicalBounds(canonicalFlags);
                 if (markers.immutable) descriptor.markImmutableArguments();
                 if (markers.scoped) descriptor.markScopedArguments();
                 if (markers.once) descriptor.markOnceArguments();
@@ -1898,6 +1910,19 @@ public final class Parser {
 
     private boolean isAdmitsClause() {
         return check(IDENTIFIER) && peek().lexeme().equals("admits");
+    }
+
+    /// ZEP-0231: `canonical` is a soft keyword that qualifies one contract bound. It is not an
+    /// admissibility marker and is never part of a type name.
+    private Token canonicalBoundQualifier() {
+        if (!check(IDENTIFIER) || !peek().lexeme().equals("canonical")) return null;
+        return advance();
+    }
+
+    private boolean isBoundListEnd() {
+        return isAdmitsClause() || check(GREATER) || check(COMMA) || check(PLUS)
+                || check(SEMICOLON) || check(LEFT_BRACE) || check(RIGHT_BRACE)
+                || check(LEFT_PAREN) || check(RIGHT_PAREN) || isAtEnd();
     }
 
     private ParseError parseLegacyMarker(final AdmissibilityMarkers markers,
@@ -2003,6 +2028,11 @@ public final class Parser {
                 markerError(marker, "'reified' is a leading capability; write 'reified "
                         + label + "'.", recover, entry);
                 markers.reified = true;
+                found = true;
+            } else if (check(IDENTIFIER) && peek().lexeme().equals("canonical")) {
+                final var marker = advance();
+                markerError(marker, "'canonical' is a bound qualifier, not an admissibility marker; "
+                        + "write 'canonical Contract' before the bound.", recover, entry);
                 found = true;
             } else {
                 final var err = error(peek(), entry,
@@ -3884,14 +3914,21 @@ public final class Parser {
         final var markers = new AdmissibilityMarkers();
         markers.reified = leadingReified;
         final var bounds = new ArrayList<TypeDescriptor>();
+        final var canonicalFlags = new ArrayList<Boolean>();
         final var previousSink = pendingAnonymousTypeParameters;
         pendingAnonymousTypeParameters = null;
         try {
             if (!isAdmitsClause() && !check(GREATER) && !check(COMMA)) {
                 do {
+                    final var canonicalToken = canonicalBoundQualifier();
                     final var legacyError = parseLegacyMarker(markers, "_", true);
                     if (legacyError != null) throw legacyError;
+                    if (canonicalToken != null && isBoundListEnd()) {
+                        throw error(canonicalToken, DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                                "Expected a contract bound after 'canonical'.");
+                    }
                     bounds.add(collectType());
+                    canonicalFlags.add(canonicalToken != null);
                 } while (match(PLUS) && !isAdmitsClause());
             }
             parseAdmitsClause(markers, "_", false,
@@ -3917,6 +3954,7 @@ public final class Parser {
                 false, TypeParameterDescriptor.Variance.INVARIANT,
                 markers.nullable, markers.effectKind, markers.effectRowKind,
                 markers.mutable, markers.reified);
+        parameter.initializeCanonicalBounds(canonicalFlags);
         if (storing) {
             parameter.markStoredExistential();
         } else {

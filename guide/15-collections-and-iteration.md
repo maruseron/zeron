@@ -278,6 +278,14 @@ let mut values = ArrayList.of(3, 1, 2);
 values.sortBy((a, b) -> b.compareTo(a)); // 3, 2, 1
 ```
 
+`HashMap` and `HashSet` require canonical `Hashable` keys or elements, and `SortedMap` and
+`SortedSet` require canonical `Comparable` keys or elements. A `default` witness, nominal
+conformance, derived implementation, or intrinsic provider satisfies these bounds; a named witness
+alone does not. Definitions such as views, builders, and collectors that construct these
+collections carry the same qualifier. `Map<K, V>` and `Set<T>` stay unqualified views. The public
+`HashMap.fromOperations` constructor is removed; use `IdentityHashMap` for reference identity, or
+give the key type a canonical `default` witness instead.
+
 `IdentityHashMap` compares keys with `===`, so its keys need neither `Eq` nor
 `Hashable`, and two structurally equal objects are distinct keys.
 
@@ -401,8 +409,8 @@ let sum = values.collectWith(Collector.summing<Int>());
 ```
 
 `toArray`-style collectors fill a mutable collection and hand back a mutable reference to it, so
-the result can be read and extended in place. `toHashMap` needs `Hashable` keys, `toHashSet` needs
-`Hashable` elements, and `summing` works for any `Numeric<T>`, starting from its zero.
+the result can be read and extended in place. `toHashMap` needs canonical `Hashable` keys, `toHashSet` needs
+canonical `Hashable` elements, and `summing` works for any `Numeric<T>`, starting from its zero.
 
 These are the canonical `Collector.of` implementation wherever the accumulation allows it, and
 `Collector.of` also builds a collector from an initial accumulator and two functions when no

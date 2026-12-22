@@ -75,6 +75,7 @@ public final class AnsiSyntaxHighlighter {
             case "responds" -> followsEffectResponseClause(tokens, index);
             case "alias" -> followsEffectAliasDeclaration(tokens, index);
             case "reified" -> isLeadingReifiedCapability(tokens, index);
+            case "canonical" -> isCanonicalBoundQualifier(tokens, index);
             case "nullable", "mutable", "immutable" ->
                     isGenericAdmissibilityMarker(tokens, index);
             case "where" -> followsNewtypeRepresentation(tokens, index);
@@ -206,6 +207,21 @@ public final class AnsiSyntaxHighlighter {
         if (previous < 0) return false;
         return tokens.get(previous).type() == TokenType.LESS
                 || tokens.get(previous).type() == TokenType.COMMA;
+    }
+
+    private static boolean isCanonicalBoundQualifier(final List<Token> tokens, final int index) {
+        final var previous = previousSignificantIndex(tokens, index);
+        final var next = nextSignificantIndex(tokens, index);
+        if (previous < 0 || next < 0) return false;
+        final var previousType = tokens.get(previous).type();
+        if (previousType != TokenType.COLON && previousType != TokenType.PLUS
+                && previousType != TokenType.COMMA && previousType != TokenType.LESS) {
+            return false;
+        }
+        final var nextToken = tokens.get(next);
+        return nextToken.type() == TokenType.IDENTIFIER
+                && !nextToken.lexeme().isEmpty()
+                && Character.isUpperCase(nextToken.lexeme().charAt(0));
     }
 
     private static boolean isGenericAdmissibilityMarker(final List<Token> tokens, final int index) {

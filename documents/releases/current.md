@@ -6,15 +6,17 @@
 | Target version | unassigned |
 | Release date | — |
 | Release lead | — |
-| Last reviewed | 2026-12-21 |
+| Last reviewed | 2026-12-22 |
 
-| Theme | Container completeness, evidence coherence, and quality closeout: finish the container-admissibility arc and one-shot streams, complete the bytecode-quality measurement baseline, ship contained aggregate syntax and canonical witness capture, and carry the proof program from flow facts to call-site preconditions. |
+| Theme | Container completeness, evidence coherence, and quality closeout: finish the container-admissibility arc and one-shot streams, complete the bytecode-quality measurement baseline, ship contained aggregate syntax and canonical witness capture, carry the proof program from flow facts to call-site preconditions, and add minimal wall-clock time for library breadth. |
 
 ## Candidates
 
 The slate below is the initial candidate set; further parts may be nominated as their designs advance.
 Nine scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
-because only its compiled-mode measurement and generated matrix remain.
+because only its compiled-mode measurement and generated matrix remain. ZEP-0248 is accepted and
+unimplemented; its minimal wall-clock surface adds low-risk library breadth that unblocks later
+filesystem metadata work.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
@@ -30,25 +32,27 @@ because only its compiled-mode measurement and generated matrix remain.
 | [Bytecode quality](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Complete the remaining compiled-mode measurement and the generated matrix, then mark the part `Ready` for selection. | — |
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 7 | [ZEP-0229](../zeps/ZEP-0229.md) | Candidate | - | Implementation landed 2026-12-21; `Ready` and eligible for selection. Type-directed bracket literals cover products, data classes, and structurally opted-in sequences; standard-library API version 31 adds `List.of` and `Set.of`. | — |
 | [Language ergonomics](../workstreams/language-ergonomics/README.md) | 8 | [ZEP-0230](../zeps/ZEP-0230.md) | Candidate | Language-ergonomics part 7 | Implementation landed 2026-12-21; `Ready` and eligible for selection. Bracket patterns cover product/data classes through canonical patterns and `Array<T>` exact-length and trailing-rest destructuring; no standard-library API change. | — |
-| [Witness coherence](../workstreams/witness-coherence/README.md) | 1 | [ZEP-0231](../zeps/ZEP-0231.md) | Candidate | Coordinates with [ZEP-0203](../zeps/ZEP-0203.md) | Design accepted 2026-12-21; implement the uniform `canonical` bound obligation, scope-independent provider selection, canonical prerequisite closure, and standard-library adoption (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, builders, and `HashMap.fromOperations` removal), then mark the part `Ready`. | — |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 1 | [ZEP-0231](../zeps/ZEP-0231.md) | Candidate | Coordinates with [ZEP-0203](../zeps/ZEP-0203.md) | Implementation landed 2026-12-22; `Ready` and eligible for selection. Uniform `canonical` bound obligations, owner-scoped selection with canonical prerequisites and derived closure, and standard-library adoption (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, views/builders, `HashMap.fromOperations` removal). API-index schema 33 adds per-bound canonical flags; standard-library API version 32. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 4 | [ZEP-0141](../zeps/ZEP-0141.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-19; `Ready` and eligible for selection. API-index schema 31 adds public predicate encodings; standard-library API version unchanged (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 5 | [ZEP-0142](../zeps/ZEP-0142.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-20; `Ready` and eligible for selection. Resolver-internal interval and difference-bound backend with fixed defaults of 24 tracked terms and widening after 3 backedge joins; no API-index change (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Implementation landed 2026-12-20; `Ready` and eligible for selection. Standard-library API version 30 adds read-only `IntRange` metadata and `halfOpen`; nominal range-loop facts and hover notes are implemented (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 7 | [ZEP-0144](../zeps/ZEP-0144.md) | Candidate | Parts 4–6 | Implementation landed 2026-12-21; `Ready` and eligible for selection. API-index schema 32 adds per-parameter refinement encodings; standard-library API version unchanged (standard-library adoption deferred). | — |
+| [Library breadth](../workstreams/library-breadth/README.md) | 9 | [ZEP-0248](../zeps/ZEP-0248.md) | Candidate | — | Accepted design; implement `Timestamp` and `WallClock` with runtime support, bump the standard-library API version, and mark the part `Ready`. | — |
 
 ## Selected scope
 
 No parts are selected yet. Scoped-resources parts 12, 13, 14, 15, 17, 18, 19, 20, and 7 are
-`Ready` and eligible for selection, static-verification parts 4, 5, 6, and 7 are `Ready`, and
-language-ergonomics parts 7 and 8 are `Ready`.
+`Ready` and eligible for selection, static-verification parts 4, 5, 6, and 7 are `Ready`,
+language-ergonomics parts 7 and 8 are `Ready`, and witness-coherence part 1 is `Ready`.
 Parts 20 and 7 landed on 2026-12-18 and share the combined standard-library API version 29;
 static-verification part 6 advances the standard-library API version to 30 for `IntRange` metadata
 and `halfOpen`. Parameter refinements (part 7) landed on 2026-12-21 with API-index schema 32 and
 no standard-library API change; aggregate literals (language-ergonomics part 7) also landed on
 2026-12-21 and advance the standard-library API version to 31 for `List.of` and `Set.of`.
 Aggregate patterns (language-ergonomics part 8) landed on 2026-12-21 and are `Ready` with no
-standard-library or API-index change. The remaining accepted witness-evidence design (ZEP-0231)
-needs implementation, so no design gate remains for the `Ready` parts.
+standard-library or API-index change. Canonical witness capture (ZEP-0231) landed on 2026-12-22
+with API-index schema 33 and standard-library API version 32, and is `Ready`. Library-breadth part
+9 (ZEP-0248) is accepted and awaits implementation; no design gate remains for the `Ready` parts.
 
 ## Dependencies and risks
 
@@ -67,12 +71,16 @@ needs implementation, so no design gate remains for the `Ready` parts.
   17 (Ready), the `borrow` `filter` predicate from part 18 (Ready), and standard-library adoption
   from parts 15 and 20. Its implementation landed on 2026-12-18 and the part is `Ready`; the
   container arc is complete, so part 7 is eligible for selection.
-- ZEP-0095 and ZEP-0231 are the accepted
-  candidates whose parts are not yet `Ready`. ZEP-0224, ZEP-0225, ZEP-0226, ZEP-0229, ZEP-0230,
-  ZEP-0235, ZEP-0236, and ZEP-0237 are implemented and their parts are `Ready`. ZEP-0095's remaining work is
-  measurement and the generated matrix, not compiler behavior; completing it closes the baseline
-  that parts 2–5, 7, 10, and 11 reference. Aggregate literals and aggregate patterns landed on
-  2026-12-21; the witness-evidence candidate still needs its implementation and focused tests.
+- ZEP-0095 and ZEP-0248 are the accepted candidates whose parts are not yet `Ready`.
+  ZEP-0224, ZEP-0225, ZEP-0226, ZEP-0229, ZEP-0230, ZEP-0231, ZEP-0235, ZEP-0236, and ZEP-0237 are
+  implemented and their parts are `Ready`. ZEP-0095's remaining work is measurement and the
+  generated matrix, not compiler behavior; completing it closes the baseline that parts 2–5, 7, 10,
+  and 11 reference. Aggregate literals, aggregate patterns, and canonical witness capture landed on
+  2026-12-21 and 2026-12-22.
+- ZEP-0248 is an independent accepted library-breadth candidate. It adds the minimal
+  `zeron.time.Timestamp` and `WallClock` surface with runtime support and advances only the
+  standard-library API version; compiler semantics, the runtime ABI, and the API-index schema stay
+  unchanged. ZEP-0249 (filesystem metadata) depends on it if that part is later nominated.
 - ZEP-0229 and ZEP-0230 are one matched pair accepted together on 2026-12-12: the pattern spelling uses
   the same shape rules as the literal spelling. Both parts are `Ready` after their 2026-12-21
   implementations, so the construction and destructuring surfaces stay consistent.
@@ -80,7 +88,8 @@ needs implementation, so no design gate remains for the `Ready` parts.
   bytecode-quality workstream. The two must agree on scope-independent component selection; witness
   coherence should not introduce a second selector. ZEP-0231 was accepted on 2026-12-21 with the
   owner-scoped provider set (intrinsic, nominal, derived, `default`, class-scoped implementation
-  blocks; named witnesses excluded), and ZEP-0203's section 1 was aligned to the same set.
+  blocks; named witnesses excluded), ZEP-0203's section 1 was aligned to the same set, and the
+  implementation landed on 2026-12-22 with API-index schema 33 and standard-library API version 32.
 - Static-verification parts 4–7 are a dependency chain, not four independent slices: predicate
   functions supply call-site transfer, intervals and range facts widen what the solver can prove, and
   part 7 is the capstone that turns those facts into parameter preconditions. Part 7 is `Ready`
@@ -89,10 +98,13 @@ needs implementation, so no design gate remains for the `Ready` parts.
   obligations, so settling part 7 also unblocks that part if it is later nominated.
 - No candidate currently requires a hard API-index break. The likely version pressure points are parts
   7, 15, and 20's standard-library adoption, ZEP-0144's exported parameter predicates, ZEP-0095's
-  index measurements, and ZEP-0231's per-bound canonical flag and post-schema-32 index; consolidate
-  the container and stream signature changes into one standard-library API version bump and review
-  them together at scope freeze if they select. ZEP-0231's schema bump should be consolidated with
-  ZEP-0232's witness-binder metadata if that follow-up is scheduled in the same cycle.
+  index measurements; ZEP-0231 already added API-index schema 33 with the per-bound canonical
+  flag and advanced the standard-library API version to 32, and ZEP-0248 will advance the
+  standard-library API version for `Timestamp` and `WallClock` with no index-schema change.
+  Consolidate the remaining container and stream signature changes into one standard-library API
+  version bump and review them together at scope freeze if they select. ZEP-0231's schema bump
+  should be consolidated with ZEP-0232's witness-binder metadata if that follow-up is scheduled in
+  the same cycle.
 - The candidate list is expected to grow; re-review it at each checkpoint and drop or re-nominate
   anything that has not advanced.
 
@@ -101,7 +113,7 @@ needs implementation, so no design gate remains for the `Ready` parts.
 | Item | Status | Notes |
 | ---- | ------ | ----- |
 | Release notes | Not started | — |
-| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change, part 6 advances the standard-library API version to 30, static-verification part 7 advances API-index schema 32 with no standard-library API change, and language-ergonomics part 7 advances the standard-library API version to 31 for `List.of` and `Set.of`; language-ergonomics part 8 (aggregate patterns) makes no standard-library or API-index change. ZEP-0231 (accepted, not selected) will add a per-bound canonical flag to the API index and a standard-library API change for the adopted collection bounds and `HashMap.fromOperations` removal. |
+| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change, part 6 advances the standard-library API version to 30, static-verification part 7 advances API-index schema 32 with no standard-library API change, and language-ergonomics part 7 advances the standard-library API version to 31 for `List.of` and `Set.of`; language-ergonomics part 8 (aggregate patterns) makes no standard-library or API-index change. ZEP-0231 added a per-bound canonical flag in API-index schema 33 and advanced the standard-library API version to 32 for the adopted collection bounds and `HashMap.fromOperations` removal. ZEP-0248 (accepted, not implemented) will advance the standard-library API version for `Timestamp` and `WallClock` with no API-index schema change. |
 | Migration and user documentation | Not started | — |
 | Packaging and smoke tests | Not started | — |
 

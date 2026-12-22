@@ -845,8 +845,10 @@ sized, random-access, and iterator contracts; structural mutations (`add`, `inse
 `ConsList`.
 
 `HashMap<K, V>`, `IdentityHashMap<K, V>`, and `SortedMap<K, V>` implement `Map`. `HashMap` requires
-`Hashable` keys, `IdentityHashMap` compares keys by reference identity, and `SortedMap` requires
-`Comparable` keys; `Hashable<T>` entails `Eq<T>`. The hash-based maps provide `empty` and `of`
+canonical `Hashable` keys, `IdentityHashMap` compares keys by reference identity, and `SortedMap`
+requires canonical `Comparable` keys; `Hashable<T>` entails `Eq<T>`. Capturing hash and ordered
+collections require owner-scoped canonical evidence, so a named witness alone does not qualify them.
+The public `HashMap.fromOperations` constructor is removed. The hash-based maps provide `empty` and `of`
 constructors, while every map provides `empty`; all maps expose `size`, `isEmpty`, `containsKey`,
 `get`, iteration over `Pair<K, V>`, and mutation through `put`, `remove`, and `clear` on a mutable
 receiver. The hash-based maps also provide `putIfAbsent`. `get` and `remove` return `Option<V>`, and

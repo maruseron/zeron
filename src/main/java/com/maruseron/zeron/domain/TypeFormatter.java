@@ -118,8 +118,10 @@ public final class TypeFormatter {
             if (parameter.isReified()) builder.append("reified _");
             builder.append(':');
             if (!parameter.bounds().isEmpty()) {
-                builder.append(' ').append(parameter.bounds().stream()
-                        .map(TypeFormatter::format)
+                builder.append(' ').append(java.util.stream.IntStream.range(
+                                0, parameter.bounds().size())
+                        .mapToObj(index -> (parameter.isCanonicalBound(index) ? "canonical " : "")
+                                + TypeFormatter.format(parameter.bounds().get(index)))
                         .collect(Collectors.joining(" + ")));
             }
             final var markers = admissibilityMarkers(parameter);
@@ -134,7 +136,10 @@ public final class TypeFormatter {
     private static String typeParameterConstraints(final TypeParameterDescriptor parameter) {
         final var constraints = new java.util.ArrayList<String>();
         if (!parameter.bounds().isEmpty()) {
-            parameter.bounds().stream().map(TypeFormatter::format).forEach(constraints::add);
+            for (int index = 0; index < parameter.bounds().size(); index++) {
+                constraints.add((parameter.isCanonicalBound(index) ? "canonical " : "")
+                        + TypeFormatter.format(parameter.bounds().get(index)));
+            }
         }
         final var result = new StringBuilder();
         if (!constraints.isEmpty()) {

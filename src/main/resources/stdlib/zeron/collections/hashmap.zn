@@ -8,16 +8,16 @@ import zeron.lang.Option;
 import zeron.lang.Pair;
 import zeron.lang.indexingFailure;
 
-fn hashKey<T: Hashable<T>>(key: T): Long = key.hash();
+fn hashKey<T: canonical Hashable<T>>(key: T): Long = key.hash();
 
-fn equalKeys<T: Eq<T>>(left: T, right: T): Boolean = left == right;
+fn equalKeys<T: canonical Eq<T>>(left: T, right: T): Boolean = left == right;
 
 /// A hash table mapping distinct keys to values.
 ///
 /// Keys are compared with `Eq` and bucketed by `Hashable`, so equal keys must produce equal hashes
 /// and must not change in a way that affects either operation while they are in the map. Iteration
 /// order is not specified.
-public class HashMap<K: Hashable<K>, V admits mutable>
+public class HashMap<K: canonical Hashable<K>, V admits mutable>
     is Map<K, V>,
        Index<K, V>,
        MutableIndex<K, V>,
@@ -28,22 +28,11 @@ public class HashMap<K: Hashable<K>, V admits mutable>
 
     private constructor new;
 
-    /// Creates an empty map that buckets keys with `hashFunction` and compares them with
-    /// `equalityFunction`.
-    ///
-    /// The two functions must agree: keys that `equalityFunction` considers equal must produce the
-    /// same hash from `hashFunction`.
-    public constructor fromOperations(
-        hashFunction: (K) -> Long,
-        equalityFunction: (K, K) -> Boolean
-    ) =
-        HashMap<K, V>.new(
-            HashTable<K, V>.fromOperations(hashFunction, equalityFunction)
-        );
-
-    /// Creates an empty map using the standard hashing and equality of `K`.
+    /// Creates an empty map using the canonical hashing and equality of `K`.
     public constructor empty() =
-        HashMap<K, V>.fromOperations(hashKey, equalKeys);
+        HashMap<K, V>.new(
+            HashTable<K, V>.fromOperations(hashKey, equalKeys)
+        );
 
     /// Creates a map holding each entry; a later duplicate key replaces the earlier value.
     public constructor of(entries: &Pair<K, V>...) {
@@ -124,7 +113,7 @@ public class HashMap<K: Hashable<K>, V admits mutable>
 }
 
 /// A read-only view of a `HashMap`.
-public class HashMapView<K: Hashable<K> admits scoped, V admits mutable + scoped>
+public class HashMapView<K: canonical Hashable<K> admits scoped, V admits mutable + scoped>
     is ScopedMap<K, V>,
        ScopedSized<Pair<K, V>> {
     source: HashMap<K, V>;

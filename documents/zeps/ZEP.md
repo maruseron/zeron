@@ -253,7 +253,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Shipped | 0.11.0 |
 | [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Implemented | Unscheduled | - |
 | [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Implemented | Unscheduled | - |
-| [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Accepted | Unscheduled | - |
+| [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Implemented | Unscheduled | - |
 | [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Draft | Unscheduled | - |
 | [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |

@@ -304,6 +304,17 @@ public class AnsiSyntaxHighlighterTest {
         assertEquals(4, occurrences(highlighted, AnsiColor.apply("scoped", "35")));
     }
 
+    @Test
+    public void highlightsCanonicalOnlyAsABoundQualifier() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                fn hash<K: canonical Hashable<K> + canonical Eq<K>>(key: K): Long = 1L;
+                let canonical = 2;
+                """);
+
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("canonical", "35")));
+        assertFalse(highlighted.contains(AnsiColor.apply("canonical", "35") + " ="));
+    }
+
     private static int occurrences(final String source, final String value) {
         var count = 0;
         var index = source.indexOf(value);

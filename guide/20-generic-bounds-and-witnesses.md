@@ -228,6 +228,52 @@ bound. A class implementation block is not source syntax for a `default witness`
 same travel-with-the-target activation rule and is exported with the default marker for separately
 compiled consumers.
 
+### Canonical bounds
+
+A bound can require that its evidence always come from the target type's owner-scoped canonical
+provider rather than from whatever witness happens to be imported or selected at the call site.
+Add the soft qualifier `canonical` before the bound:
+
+```zeron
+import zeron.lang.Hashable;
+
+fn hashKey<K: canonical Hashable<K>>(key: K): Long = key.hash();
+
+public class HashMap<K: canonical Hashable<K>, V admits mutable> { ... }
+```
+
+The qualifier can be placed independently on each contract bound, as in
+`T: canonical Hashable<T> + Display`. It is available on class, contract, function, method,
+extension, delegate, and witness type parameters and on anonymous existentials; it is not part of
+type identity, erasure, or generated descriptors.
+
+Canonical selection is a pure function of the contract, the applied target type, and the evidence
+declared beside that target. Only these providers qualify: compiler intrinsics, nominal
+conformance declared by the target, compiler-derived evidence, `default` witnesses and bundles, and
+class-scoped `implementation` blocks. Named witnesses never qualify, even a unique public witness
+in the target's own module; imports, `using witness`, and a call-site `with witness` clause cannot
+satisfy a canonical bound. A named witness still satisfies an ordinary bound.
+
+Canonical evidence must also close through prerequisites. Selecting a canonical `Hashable<K>`
+resolves its `Eq<K>` prerequisite canonically instead of falling back to a local named `Eq`
+witness. Derived evidence and a generic default are canonical for an instantiation only when the
+substituted component and prerequisite evidence is canonical. Inside a generic body the obligation
+propagates to the instantiation: a function with an ordinary bound cannot forward its parameter to
+a declaration that requires a canonical bound. Add `canonical` to the forwarding declaration instead.
+
+The obligation is uniform: it applies whether the evidence is stored in an instance, forwarded, or
+used transiently. The compiler does not inspect bodies for capture. Arbitrary function values
+stored by user code are outside the rule; the standard collections close the concrete hole by
+removing the public `HashMap.fromOperations` constructor. Keep the internal `HashTable` helper for
+implementation classes, use `IdentityHashMap` or `SortedMap` for a distinct key strategy, or use
+`default` evidence when the type has one coherent strategy. `Map`, `Set`, and `PriorityQueue`
+remain ordinary views or containers; `HashMap`, `HashSet`, `SortedMap`, `SortedSet`, their views,
+builders, and collecting helpers carry the canonical bounds.
+
+The qualifier travels across separate compilation through API-index schema 33. An older index has
+no per-bound flag and reads every bound as ordinary, so recompile libraries that need canonical
+obligations enforced at consumer call sites.
+
 The standard library declares canonical evidence for nominal types as unnamed defaults, such as
 `Integral<Integer>` and `Display` for `Integer`, and `Monad<Option<_>>` and `Foldable<Option<_>>` for
 `Option`. Their

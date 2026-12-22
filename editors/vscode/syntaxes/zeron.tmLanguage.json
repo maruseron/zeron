@@ -314,6 +314,10 @@
           }
         },
         {
+          "name": "keyword.control.zeron",
+          "match": "\\bcanonical\\b(?=\\s+[A-Z][A-Za-z0-9_]*)"
+        },
+        {
           "match": "\\b(admits)\\b(?=\\s+(?:nullable|mutable|immutable|effect|scoped|once)\\b)",
           "captures": {
             "1": {

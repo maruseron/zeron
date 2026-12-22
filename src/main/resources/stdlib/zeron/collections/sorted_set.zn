@@ -8,7 +8,7 @@ import zeron.lang.Option;
 ///
 /// Elements are ordered by `Comparable`. Lookup is `O(log n)`; insertion and removal are `O(n)`
 /// because they shift the ordered backing arrays. Iteration yields ascending elements.
-public class SortedSet<T: Comparable<T>>
+public class SortedSet<T: canonical Comparable<T>>
     is Set<T>,
        Sized<T>,
        Sequenced<T>,
@@ -60,7 +60,7 @@ public class SortedSet<T: Comparable<T>>
 }
 
 /// A read-only view of a `SortedSet`.
-public class SortedSetView<T: Comparable<T> admits scoped>
+public class SortedSetView<T: canonical Comparable<T> admits scoped>
     is ScopedSet<T>,
        ScopedSized<T>,
        ScopedSequenced<T> {

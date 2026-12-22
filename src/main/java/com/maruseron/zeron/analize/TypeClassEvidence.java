@@ -948,6 +948,51 @@ final class TypeClassEvidence {
         return errors;
     }
 
+    /// ZEP-0231 declaration check: when a canonical provider has no type arguments, its own
+    /// declaration fixes the target and prerequisites, so a missing canonical prerequisite is a
+    /// declaration error rather than only a use-site error.
+    static List<ResolutionError> canonicalDeclarationErrors(
+            final ResolutionContext context, final Set<Stmt.Witness> reported) {
+        final var errors = new ArrayList<ResolutionError>();
+        for (final var entry : context.typeClassWitnesses) {
+            final var witness = entry.declaration();
+            if (!isCanonical(context, entry) || !isCanonicalEvidenceActive(context, entry, witness)) {
+                continue;
+            }
+            if (!witness.typeParameters().isEmpty() || !reported.add(witness)) continue;
+            final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+            final var resolving = new HashSet<String>();
+            final var contract = context.contracts.get(nominalName(witness.targetType()));
+            boolean available = true;
+            final var target = witness.targetType();
+            for (final var requirement : witness.requirements()) {
+                if (!hasEvidence(context, requirement.contractType(), requirement.targetType(),
+                        witness.name(), resolving, true)) {
+                    available = false;
+                    break;
+                }
+            }
+            if (!available) continue;
+            final var usedContract = context.contracts.get(nominalName(witness.contractType()));
+            final var contractUse = contractUse(witness.contractType());
+            if (usedContract == null || contractUse == null) continue;
+            for (final var applied : ContractComposition.closure(context, contractUse)) {
+                if (applied.declaration() == usedContract) continue;
+                final var requiredContract = appliedType(applied, Map.of());
+                if (!hasEvidence(context, requiredContract, target, witness.name(), resolving, true)) {
+                    errors.add(new ResolutionError(DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
+                            witness.name(), "Canonical provider requires '"
+                                    + TypeFormatter.format(requiredContract) + "' for '"
+                                    + TypeFormatter.format(target)
+                                    + "', but that prerequisite has no canonical provider. Declare a "
+                                    + "'default' witness or nominal/derived evidence beside the type."));
+                    break;
+                }
+            }
+        }
+        return errors;
+    }
+
     static List<ResolutionError> activeOverlapErrors(
             final ResolutionContext context, final Set<Long> previouslyReportedPairs) {
         final var errors = new ArrayList<ResolutionError>();
@@ -1427,7 +1472,8 @@ final class TypeClassEvidence {
                 final var methodSlot = methods.get(slot.constructorIndex());
                 final var appliedBound = appliedType(methodSlot.applied(), substitutions);
                 evidence.add(selectMethodEvidence(context, parameter, slot.boundIndex(),
-                        slot.constructorIndex(), appliedBound, evidenceTarget, methodSlot.method(), where));
+                        slot.constructorIndex(), appliedBound, evidenceTarget, methodSlot.method(), where,
+                        new HashSet<>(), parameter.isCanonicalBound(slot.boundIndex())));
             }
         }
         return List.copyOf(evidence);
@@ -1456,43 +1502,118 @@ final class TypeClassEvidence {
     static boolean hasEvidence(final ResolutionContext context, final TypeDescriptor contractType,
                                final TypeDescriptor actualType,
                                final com.maruseron.zeron.scan.Token where) {
-        return hasEvidence(context, contractType, actualType, where, new HashSet<>());
+        return hasEvidence(context, contractType, actualType, where, false);
+    }
+
+    /// ZEP-0231: a canonical bound considers only owner-scoped canonical providers. Named
+    /// witnesses and explicit selections are ordinary evidence and never satisfy this check.
+    static boolean hasEvidence(final ResolutionContext context, final TypeDescriptor contractType,
+                               final TypeDescriptor actualType,
+                               final com.maruseron.zeron.scan.Token where,
+                               final boolean canonical) {
+        return hasEvidence(context, contractType, actualType, where, new HashSet<>(), canonical);
+    }
+
+    static boolean requireEvidence(final ResolutionContext context, final TypeDescriptor contractType,
+                                   final TypeDescriptor actualType,
+                                   final com.maruseron.zeron.scan.Token where,
+                                   final boolean canonical) {
+        if (hasEvidence(context, contractType, actualType, where, canonical)) return true;
+        if (canonical) reportMissingCanonicalEvidence(context, contractType, actualType, where);
+        return false;
+    }
+
+    static void reportMissingCanonicalEvidence(final ResolutionContext context,
+                                               final TypeDescriptor contractType,
+                                               final TypeDescriptor actualType,
+                                               final com.maruseron.zeron.scan.Token where) {
+        final var boundText = TypeFormatter.format(contractType);
+        final var actualText = TypeFormatter.format(actualType);
+        final String message;
+        if (actualType instanceof TypeParameterDescriptor parameter) {
+            message = "Type parameter '" + parameter.name() + "' does not carry a canonical bound for '"
+                    + boundText + "'. Add 'canonical' to that type parameter's bound in the forwarding "
+                    + "declaration, or use an ordinary bound where canonical capture is not intended.";
+        } else {
+            final var ordinary = ordinaryWitnessName(context, contractType, actualType);
+            message = "Canonical evidence for '" + boundText + "' on '" + actualText
+                    + "' is missing or non-canonical."
+                    + (ordinary == null ? ""
+                            : " Named witness '" + ordinary + "' is ordinary and does not satisfy a canonical bound.")
+                    + " Declare a 'default' witness or nominal/derived evidence beside the type, "
+                    + "or use an ordinary bound where canonical capture is not intended.";
+        }
+        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where, message));
+    }
+
+    private static String ordinaryWitnessName(final ResolutionContext context,
+                                              final TypeDescriptor contractType,
+                                              final TypeDescriptor actualType) {
+        final var actual = actualType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : actualType;
+        for (final var entry : context.typeClassWitnesses) {
+            final var declaration = entry.declaration();
+            if (isCanonical(context, entry) || !isActive(context, entry)) continue;
+            if (!nominalName(declaration.contractType()).equals(nominalName(contractType))) continue;
+            final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+            if (!matchPattern(declaration.targetType(), actual, declaration.typeParameters(), substitutions)) continue;
+            if (!provides(context, declaration, substitutions, contractType)) continue;
+            if (declaration.name() == null) return null;
+            return simpleName(declaration.name().lexeme());
+        }
+        return null;
     }
 
     private static boolean hasEvidence(final ResolutionContext context, final TypeDescriptor contractType,
                                        final TypeDescriptor actualType,
                                        final com.maruseron.zeron.scan.Token where,
                                        final Set<String> resolving) {
+        return hasEvidence(context, contractType, actualType, where, resolving, false);
+    }
+
+    private static boolean hasEvidence(final ResolutionContext context, final TypeDescriptor contractType,
+                                       final TypeDescriptor actualType,
+                                       final com.maruseron.zeron.scan.Token where,
+                                       final Set<String> resolving, final boolean canonical) {
         if (TypeCompatibility.isArrayIterableProjection(contractType, actualType)
                 || context.typeCompatibility.isContractProjection(contractType, actualType)) return true;
-        if (actualType instanceof TypeParameterDescriptor parameter
-                && parameter.bounds().stream().anyMatch(bound -> entails(context, bound, contractType))) return true;
-        final var evidenceKey = contractType + " for " + actualType;
+        if (actualType instanceof TypeParameterDescriptor parameter) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                if (canonical && !parameter.isCanonicalBound(boundIndex)) continue;
+                if (entails(context, parameter.bounds().get(boundIndex), contractType)) return true;
+            }
+        }
+        final var evidenceKey = contractType + " for " + actualType + (canonical ? " [canonical]" : "");
         if (!resolving.add(evidenceKey)) return false;
         final var actual = actualType instanceof ReferenceDescriptor reference
                 ? reference.baseType() : actualType;
         try {
             final var constructorAppliedBound = applyHigherKindedBound(context, contractType, actual);
             if (!constructorAppliedBound.equals(actual)) {
-                return hasEvidence(context, contractType, constructorAppliedBound, where, resolving);
+                return hasEvidence(context, contractType, constructorAppliedBound, where, resolving, canonical);
             }
             if (isEqContract(contractType) && actual instanceof NullableDescriptor nullable
                     && hasEvidence(context, eqType(context, nullable.baseType()), nullable.baseType(),
-                            where, resolving)) {
+                            where, resolving, canonical)) {
                 return true;
             }
 
             if (isHashableContract(contractType) && actual instanceof NullableDescriptor nullable
                     && hasEvidence(context, hashableType(context, nullable.baseType()), nullable.baseType(),
-                            where, resolving)) {
+                            where, resolving, canonical)) {
                 return true;
             }
-            if (hasStructuralProductEquality(context, contractType, actual, where, resolving)) return true;
-            if (hasStructuralSumEquality(context, contractType, actual, where, resolving)) return true;
+            if (hasStructuralProductEquality(context, contractType, actual, where, resolving, canonical)) return true;
+            if (hasStructuralSumEquality(context, contractType, actual, where, resolving, canonical)) return true;
             var matchingWitnesses = 0;
             for (final var entry : context.typeClassWitnesses) {
-                if (!isActive(context, entry)) continue;
-                if (shadowedBySelection(context, entry.declaration(), actual)) continue;
+                if (canonical) {
+                    if (!isCanonical(context, entry)
+                            || !isCanonicalEvidenceActive(context, entry, entry.declaration())) continue;
+                } else {
+                    if (!isActive(context, entry)) continue;
+                    if (shadowedBySelection(context, entry.declaration(), actual)) continue;
+                }
                 if (entry.declaration().derived()
                         && isEqContract(contractType)
                         && isHashableContract(entry.declaration().contractType())) continue;
@@ -1504,16 +1625,17 @@ final class TypeClassEvidence {
                 if (matchPattern(entry.declaration().targetType(), actual,
                         entry.declaration().typeParameters(), substitutions)
                         && provides(context, entry.declaration(), substitutions, contractType)
-                        && prerequisitesAvailable(context, entry.declaration(), substitutions, where, resolving)) {
+                        && prerequisitesAvailable(context, entry.declaration(), substitutions, where, resolving, canonical)) {
                     matchingWitnesses++;
                 }
             }
             if (matchingWitnesses > 1) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
-                        "Ambiguous witness for contract '" + contractType + "' and type '" + actualType + "'."));
+                        (canonical ? "Ambiguous canonical evidence for contract '" : "Ambiguous witness for contract '")
+                                + contractType + "' and type '" + actualType + "'."));
             }
             return matchingWitnesses == 1
-                    || hasCompositeCodecEvidence(context, contractType, actualType, where, resolving)
+                    || hasCompositeCodecEvidence(context, contractType, actualType, where, resolving, canonical)
                     || isBuiltInDisplay(contractType, actual)
                     || isBuiltInEq(contractType, actual) || isBuiltInHashable(contractType, actual);
         } finally {
@@ -1623,7 +1745,7 @@ final class TypeClassEvidence {
     private static boolean hasCompositeCodecEvidence(
             final ResolutionContext context, final TypeDescriptor contractType,
             final TypeDescriptor actualType, final com.maruseron.zeron.scan.Token where,
-            final Set<String> resolving) {
+            final Set<String> resolving, final boolean canonical) {
         if (!isSerializationContract(contractType, "Codec")) return false;
         final var arguments = typeArguments(contractType);
         if (arguments.size() != 2) return false;
@@ -1631,8 +1753,8 @@ final class TypeClassEvidence {
                 TypeDescriptor.ofName("zeron.serialization.Encode"), arguments);
         final var decode = TypeDescriptor.genericOf(
                 TypeDescriptor.ofName("zeron.serialization.Decode"), arguments);
-        return hasEvidence(context, encode, actualType, where, resolving)
-                && hasEvidence(context, decode, actualType, where, resolving);
+        return hasEvidence(context, encode, actualType, where, resolving, canonical)
+                && hasEvidence(context, decode, actualType, where, resolving, canonical);
     }
 
     private static TypeDescriptor applyHigherKindedBound(final ResolutionContext context,
@@ -1650,7 +1772,7 @@ final class TypeClassEvidence {
             final ResolutionContext context, final FunctionDescriptor helperType,
             final int ownerParameterCount,
             final TypeDescriptor actualType, final com.maruseron.zeron.scan.Token where,
-            final Set<String> resolvingDefaults) {
+            final Set<String> resolvingDefaults, final boolean canonical) {
         final var result = new ArrayList<Expr.EvidenceArgument>();
         for (final var parameter : helperType.typeParameters().subList(
                 0, Math.min(ownerParameterCount, helperType.typeParameters().size()))) {
@@ -1669,7 +1791,7 @@ final class TypeClassEvidence {
                         Map.of(parameter, actualType));
                 result.add(selectMethodEvidence(context, parameter, slot.boundIndex(),
                         slot.constructorIndex(), appliedBound, evidenceTarget,
-                        methodSlot.method(), where, resolvingDefaults));
+                        methodSlot.method(), where, resolvingDefaults, canonical));
             }
         }
         return List.copyOf(result);
@@ -1679,19 +1801,41 @@ final class TypeClassEvidence {
             final ResolutionContext context, final Stmt.Witness witness,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
             final com.maruseron.zeron.scan.Token where, final Set<String> resolving) {
+        return prerequisitesAvailable(context, witness, substitutions, where, resolving, false);
+    }
+
+    private static boolean prerequisitesAvailable(
+            final ResolutionContext context, final Stmt.Witness witness,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final com.maruseron.zeron.scan.Token where, final Set<String> resolving,
+            final boolean canonical) {
+        final var witnessTarget = TypeSubstitution.substitute(witness.targetType(), substitutions);
         for (final var requirement : witness.requirements()) {
             final var requiredContract = TypeSubstitution.substitute(
                     requirement.contractType(), substitutions);
             final var requiredTarget = TypeSubstitution.substitute(
                     requirement.targetType(), substitutions);
-            if (!hasEvidence(context, requiredContract, requiredTarget, where, resolving)) return false;
+            if (!hasEvidence(context, requiredContract, requiredTarget, where, resolving, canonical)) return false;
+        }
+        if (canonical) {
+            final var contract = context.contracts.get(nominalName(witness.contractType()));
+            final var contractUse = contractUse(witness.contractType());
+            if (contract != null && contractUse != null) {
+                for (final var applied : ContractComposition.closure(context, contractUse)) {
+                    if (applied.declaration() == contract) continue;
+                    final var requiredContract = appliedType(applied, Map.of());
+                    if (!hasEvidence(context, requiredContract, witnessTarget, where, resolving, true)) {
+                        return false;
+                    }
+                }
+            }
         }
         for (final var parameter : witness.typeParameters()) {
             final var actual = substitutions.get(parameter);
             if (actual == null) return false;
             for (final var bound : parameter.bounds()) {
                 final var required = TypeSubstitution.substitute(bound, substitutions);
-                if (!hasEvidence(context, required, actual, where, resolving)) return false;
+                if (!hasEvidence(context, required, actual, where, resolving, canonical)) return false;
             }
         }
         return true;
@@ -1704,7 +1848,7 @@ final class TypeClassEvidence {
             final Stmt.ContractMethod requirement,
             final com.maruseron.zeron.scan.Token where) {
         return selectMethodEvidence(context, targetParameter, targetBoundIndex, targetMethodIndex,
-                requiredBound, actualType, requirement, where, new HashSet<>());
+                requiredBound, actualType, requirement, where, new HashSet<>(), false);
     }
 
     private static Expr.EvidenceArgument selectMethodEvidence(
@@ -1714,11 +1858,27 @@ final class TypeClassEvidence {
             final Stmt.ContractMethod requirement,
             final com.maruseron.zeron.scan.Token where,
             final Set<String> resolvingDefaults) {
+        return selectMethodEvidence(context, targetParameter, targetBoundIndex, targetMethodIndex,
+                requiredBound, actualType, requirement, where, resolvingDefaults, false);
+    }
+
+    private static Expr.EvidenceArgument selectMethodEvidence(
+            final ResolutionContext context, final TypeParameterDescriptor targetParameter,
+            final int targetBoundIndex, final int targetMethodIndex,
+            final TypeDescriptor requiredBound, final TypeDescriptor actualType,
+            final Stmt.ContractMethod requirement,
+            final com.maruseron.zeron.scan.Token where,
+            final Set<String> resolvingDefaults, final boolean canonical) {
+        if (canonical && !hasEvidence(context, requiredBound, actualType, where, true)) {
+            reportMissingCanonicalEvidence(context, requiredBound, actualType, where);
+            throw new IllegalStateException("Unreachable");
+        }
         final var requiredContract = context.contracts.get(nominalName(requiredBound));
         if (requiredContract != null && requiredContract.higherKinded()) {
             if (actualType instanceof TypeParameterDescriptor actualParameter
                     && actualParameter.isHigherKinded()) {
                 for (int boundIndex = 0; boundIndex < actualParameter.bounds().size(); boundIndex++) {
+                    if (canonical && !actualParameter.isCanonicalBound(boundIndex)) continue;
                     final var bound = actualParameter.bounds().get(boundIndex);
                     if (!entails(context, bound, requiredBound)) continue;
                     final var use = contractUse(bound);
@@ -1736,7 +1896,7 @@ final class TypeClassEvidence {
                 }
             }
             final var selected = selectMethod(context, actualType, requiredBound,
-                    requirement.name().lexeme(), where);
+                    requirement.name().lexeme(), where, false, canonical);
             if (selected == null) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                         "No HKT witness provides '" + requirement.name().lexeme() + "' for '"
@@ -1751,7 +1911,7 @@ final class TypeClassEvidence {
             } else if (resolvingDefaults.add(defaultKey)) {
                 try {
                     prerequisites = hktDefaultPrerequisites(context, selected.helperType(),
-                            selected.hktOwnerParameterCount(), actualType, where, resolvingDefaults);
+                            selected.hktOwnerParameterCount(), actualType, where, resolvingDefaults, canonical);
                 } finally {
                     resolvingDefaults.remove(defaultKey);
                 }
@@ -1765,6 +1925,7 @@ final class TypeClassEvidence {
         }
         if (actualType instanceof TypeParameterDescriptor actualParameter) {
             for (int boundIndex = 0; boundIndex < actualParameter.bounds().size(); boundIndex++) {
+                if (canonical && !actualParameter.isCanonicalBound(boundIndex)) continue;
                 final var boundUse = contractUse(actualParameter.bounds().get(boundIndex));
                 if (boundUse == null) continue;
                 for (final var slot : ContractComposition.methods(context, boundUse)) {
@@ -1781,7 +1942,7 @@ final class TypeClassEvidence {
                 && !isBuiltInEq(requiredBound, actualType)) {
             final var baseEvidence = selectMethodEvidence(context, targetParameter, targetBoundIndex,
                     targetMethodIndex, eqType(context, nullable.baseType()), nullable.baseType(),
-                    eqMethod(context), where);
+                    eqMethod(context), where, new HashSet<>(), canonical);
             final var signature = IntrinsicDescriptors.nullableEqSignature();
             return new Expr.EvidenceArgument(targetParameter, targetBoundIndex, targetMethodIndex,
                     IntrinsicDescriptors.EQ_SUPPORT_OWNER, IntrinsicDescriptors.EQ_NULLABLE_WITH_HANDLE,
@@ -1791,7 +1952,7 @@ final class TypeClassEvidence {
                 && !isBuiltInHashable(requiredBound, actualType)) {
             final var baseEvidence = selectMethodEvidence(context, targetParameter, targetBoundIndex,
                     targetMethodIndex, hashableType(context, nullable.baseType()), nullable.baseType(),
-                    hashMethod(context), where);
+                    hashMethod(context), where, new HashSet<>(), canonical);
             return new Expr.EvidenceArgument(targetParameter, targetBoundIndex, targetMethodIndex,
                     com.maruseron.zeron.domain.IntrinsicDescriptors.HASH_SUPPORT_OWNER,
                     com.maruseron.zeron.domain.IntrinsicDescriptors.HASH_NULLABLE_WITH_HANDLE,
@@ -1800,6 +1961,7 @@ final class TypeClassEvidence {
         }
         if (actualType instanceof TypeParameterDescriptor actualParameter) {
             for (int boundIndex = 0; boundIndex < actualParameter.bounds().size(); boundIndex++) {
+                if (canonical && !actualParameter.isCanonicalBound(boundIndex)) continue;
                 if (actualParameter.bounds().get(boundIndex).equals(requiredBound)) {
                     final var methodParameters = new ArrayList<TypeDescriptor>();
                     if (!requirement.isStatic()) methodParameters.add(actualParameter);
@@ -1875,7 +2037,7 @@ final class TypeClassEvidence {
         }
 
         final var explicit = findMethodWitness(context, requiredBound, concrete,
-                requirement.name().lexeme(), where);
+                requirement.name().lexeme(), where, canonical);
         if (explicit != null) {
             final var helperType = (FunctionDescriptor) TypeSubstitution.substitute(
                     explicit.method().implementation().typeDescriptor(), explicit.substitutions());
@@ -1891,7 +2053,7 @@ final class TypeClassEvidence {
         }
 
         final var derived = derivedMethodHandle(context, requiredBound, concrete, requirement,
-                targetParameter, targetBoundIndex, targetMethodIndex, where);
+                targetParameter, targetBoundIndex, targetMethodIndex, where, canonical);
         if (derived != null) return derived;
 
         final var builtin = builtinDisplayHandle(requiredBound, concrete, requirement, targetParameter,
@@ -1904,10 +2066,10 @@ final class TypeClassEvidence {
                 targetParameter, targetBoundIndex, targetMethodIndex);
         if (builtinHashing != null) return builtinHashing;
         final var sumEquality = structuralSumEqualityHandle(context, requiredBound, concrete, requirement,
-                targetParameter, targetBoundIndex, targetMethodIndex, where);
+                targetParameter, targetBoundIndex, targetMethodIndex, where, canonical);
         if (sumEquality != null) return sumEquality;
         final var productEquality = structuralProductEqualityHandle(context, requiredBound, concrete, requirement,
-                targetParameter, targetBoundIndex, targetMethodIndex, where);
+                targetParameter, targetBoundIndex, targetMethodIndex, where, canonical);
         if (productEquality != null) return productEquality;
         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                 "No method witness satisfies bound '" + TypeFormatter.format(requiredBound) + "'."));
@@ -1941,7 +2103,8 @@ final class TypeClassEvidence {
             final ResolutionContext context, final TypeDescriptor requiredBound,
             final TypeDescriptor concrete, final Stmt.ContractMethod requirement,
             final TypeParameterDescriptor targetParameter, final int targetBoundIndex,
-            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where) {
+            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where,
+            final boolean canonical) {
         final var representation = NewtypeRepresentations.resolve(concrete);
         if (!representation.equals(concrete)) {
             final var mappedBound = replaceNewtype(requiredBound, concrete, representation);
@@ -1952,12 +2115,15 @@ final class TypeClassEvidence {
                     requirement.isDefault(), requirement.body(), requirement.defaultValues(),
                     requirement.minimumArity(), requirement.variadic(), requirement.isStatic());
             return selectMethodEvidence(context, targetParameter, targetBoundIndex,
-                    targetMethodIndex, mappedBound, representation, mappedRequirement, where);
+                    targetMethodIndex, mappedBound, representation, mappedRequirement, where,
+                    new HashSet<>(), canonical);
         }
         final var selected = new ArrayList<Map.Entry<Stmt.Witness, Map<TypeParameterDescriptor, TypeDescriptor>>>();
         for (final var entry : context.typeClassWitnesses) {
             final var witness = entry.declaration();
             if (!witness.derived()) continue;
+            if (canonical && (!isCanonical(context, entry)
+                    || !isCanonicalEvidenceActive(context, entry, witness))) continue;
             if (isEqContract(requiredBound) && isHashableContract(witness.contractType())) continue;
             if ((isSerializationContract(requiredBound, "Encode")
                     || isSerializationContract(requiredBound, "Decode"))
@@ -1965,7 +2131,7 @@ final class TypeClassEvidence {
             final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
             if (matchPattern(witness.targetType(), concrete, witness.typeParameters(), substitutions)
                     && provides(context, witness, substitutions, requiredBound)
-                    && prerequisitesAvailable(context, witness, substitutions, where, new HashSet<>())) {
+                    && prerequisitesAvailable(context, witness, substitutions, where, new HashSet<>(), canonical)) {
                 selected.add(Map.entry(witness, substitutions));
             }
         }
@@ -1986,7 +2152,7 @@ final class TypeClassEvidence {
             if (childContract == null || childContract.methods().isEmpty()) return null;
             arguments.add(selectMethodEvidence(context, targetParameter, targetBoundIndex,
                     targetMethodIndex, prerequisiteContract, prerequisiteTarget,
-                    childContract.methods().getFirst(), where));
+                    childContract.methods().getFirst(), where, new HashSet<>(), canonical));
         }
         final var owner = nominalName(witness.targetType());
         final var helperName = switch (nominalName(requiredBound)) {
@@ -2039,7 +2205,14 @@ final class TypeClassEvidence {
             final ResolutionContext context, final TypeDescriptor contractType,
             final TypeDescriptor concrete, final String methodName,
             final com.maruseron.zeron.scan.Token where) {
-        return selectMethod(context, concrete, contractType, methodName, where);
+        return selectMethod(context, concrete, contractType, methodName, where, false, false);
+    }
+
+    private static WitnessMethodSelection findMethodWitness(
+            final ResolutionContext context, final TypeDescriptor contractType,
+            final TypeDescriptor concrete, final String methodName,
+            final com.maruseron.zeron.scan.Token where, final boolean canonical) {
+        return selectMethod(context, concrete, contractType, methodName, where, false, canonical);
     }
 
     private static FunctionDescriptor signatureForMethod(
@@ -2284,7 +2457,8 @@ final class TypeClassEvidence {
             final ResolutionContext context, final TypeDescriptor requiredBound,
             final TypeDescriptor concrete, final Stmt.ContractMethod requirement,
             final TypeParameterDescriptor targetParameter, final int targetBoundIndex,
-            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where) {
+            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where,
+            final boolean canonical) {
         if (!isEqContract(requiredBound) || !requirement.name().lexeme().equals("eq")
                 || !(requirement.typeDescriptor().returnType() instanceof BooleanDescriptor)
                 || requirement.typeDescriptor().parameters().size() != 1) return null;
@@ -2303,9 +2477,10 @@ final class TypeClassEvidence {
                 final var payloadType = TypeSubstitution.substitute(payload.type(), substitutions);
                 if (isRecursiveSumPayload(payloadType, concrete)) continue;
                 final var payloadBound = eqType(context, payloadType);
-                if (!hasEvidence(context, payloadBound, payloadType, where)) return null;
+                if (!hasEvidence(context, payloadBound, payloadType, where, canonical)) return null;
                 prerequisites.add(selectMethodEvidence(context, targetParameter, targetBoundIndex,
-                        targetMethodIndex, payloadBound, payloadType, eqMethod(context), where));
+                        targetMethodIndex, payloadBound, payloadType, eqMethod(context), where,
+                        new HashSet<>(), canonical));
             }
         }
         final var signature = TypeDescriptor.functionOf("eq", TypeDescriptor.ofBoolean(),
@@ -2319,7 +2494,8 @@ final class TypeClassEvidence {
             final ResolutionContext context, final TypeDescriptor requiredBound,
             final TypeDescriptor concrete, final Stmt.ContractMethod requirement,
             final TypeParameterDescriptor targetParameter, final int targetBoundIndex,
-            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where) {
+            final int targetMethodIndex, final com.maruseron.zeron.scan.Token where,
+            final boolean canonical) {
         if (!isEqContract(requiredBound) || !requirement.name().lexeme().equals("eq")
                 || !(requirement.typeDescriptor().returnType() instanceof BooleanDescriptor)
                 || requirement.typeDescriptor().parameters().size() != 1
@@ -2337,9 +2513,10 @@ final class TypeClassEvidence {
             final var componentType = TypeSubstitution.substitute(component.type(), substitutions);
             if (isRecursiveProductComponent(componentType, concrete)) continue;
             final var componentBound = eqType(context, componentType);
-            if (!hasEvidence(context, componentBound, componentType, where)) return null;
+            if (!hasEvidence(context, componentBound, componentType, where, canonical)) return null;
             prerequisites.add(selectMethodEvidence(context, targetParameter, targetBoundIndex,
-                    targetMethodIndex, componentBound, componentType, eqMethod(context), where));
+                    targetMethodIndex, componentBound, componentType, eqMethod(context), where,
+                    new HashSet<>(), canonical));
         }
         final var signature = TypeDescriptor.functionOf("eq", TypeDescriptor.ofBoolean(), concrete, concrete);
         return new Expr.EvidenceArgument(targetParameter, targetBoundIndex, targetMethodIndex,
@@ -2350,7 +2527,7 @@ final class TypeClassEvidence {
     private static boolean hasStructuralProductEquality(
             final ResolutionContext context, final TypeDescriptor contractType,
             final TypeDescriptor actualType, final com.maruseron.zeron.scan.Token where,
-            final Set<String> resolving) {
+            final Set<String> resolving, final boolean canonical) {
         if (!isEqContract(contractType) || !eqTargetMatches(contractType, actualType)) return false;
         final var product = context.products.get(nominalName(actualType));
         if (product == null) return false;
@@ -2363,7 +2540,7 @@ final class TypeClassEvidence {
         for (final var component : product.components()) {
             final var componentType = TypeSubstitution.substitute(component.type(), substitutions);
             if (isRecursiveProductComponent(componentType, actualType)) continue;
-            if (!hasEvidence(context, eqType(context, componentType), componentType, where, resolving)) return false;
+            if (!hasEvidence(context, eqType(context, componentType), componentType, where, resolving, canonical)) return false;
         }
         return true;
     }
@@ -2371,7 +2548,7 @@ final class TypeClassEvidence {
     private static boolean hasStructuralSumEquality(
             final ResolutionContext context, final TypeDescriptor contractType,
             final TypeDescriptor actualType, final com.maruseron.zeron.scan.Token where,
-            final Set<String> resolving) {
+            final Set<String> resolving, final boolean canonical) {
         if (!isEqContract(contractType) || !eqTargetMatches(contractType, actualType)
                 || context.sums.get(nominalName(actualType)) == null) return false;
         final var sum = context.sums.get(nominalName(actualType));
@@ -2385,7 +2562,7 @@ final class TypeClassEvidence {
             for (final var payload : sumCase.payloads()) {
                 final var payloadType = TypeSubstitution.substitute(payload.type(), substitutions);
                 if (isRecursiveSumPayload(payloadType, actualType)) continue;
-                if (!hasEvidence(context, eqType(context, payloadType), payloadType, where, resolving)) return false;
+                if (!hasEvidence(context, eqType(context, payloadType), payloadType, where, resolving, canonical)) return false;
             }
         }
         return true;
@@ -2468,7 +2645,7 @@ final class TypeClassEvidence {
                                                final TypeDescriptor requiredContractType,
                                                final String methodName,
                                                final com.maruseron.zeron.scan.Token where) {
-        return selectMethod(context, actualType, requiredContractType, methodName, where, false);
+        return selectMethod(context, actualType, requiredContractType, methodName, where, false, false);
     }
 
     /// Selects a type-level contract method (one without a receiver parameter) for a concrete
@@ -2511,18 +2688,34 @@ final class TypeClassEvidence {
         return matches.isEmpty() ? null : matches.getFirst();
     }
 
-    private static WitnessMethodSelection selectMethod(final ResolutionContext context,
+    private     static WitnessMethodSelection selectMethod(final ResolutionContext context,
                                                final TypeDescriptor actualType,
                                                final TypeDescriptor requiredContractType,
                                                final String methodName,
                                                final com.maruseron.zeron.scan.Token where,
                                                final boolean receiverMember) {
+        return selectMethod(context, actualType, requiredContractType, methodName, where,
+                receiverMember, false);
+    }
+
+    private static WitnessMethodSelection selectMethod(final ResolutionContext context,
+                                               final TypeDescriptor actualType,
+                                               final TypeDescriptor requiredContractType,
+                                               final String methodName,
+                                               final com.maruseron.zeron.scan.Token where,
+                                               final boolean receiverMember,
+                                               final boolean canonical) {
         final var actual = actualType instanceof ReferenceDescriptor reference
                 ? reference.baseType() : actualType;
         final var matches = new ArrayList<WitnessMethodSelection>();
         for (final var entry : context.typeClassWitnesses) {
-            if (!isActive(context, entry)) continue;
-            if (shadowedBySelection(context, entry.declaration(), actual)) continue;
+            if (canonical) {
+                if (!isCanonical(context, entry)
+                        || !isCanonicalEvidenceActive(context, entry, entry.declaration())) continue;
+            } else {
+                if (!isActive(context, entry)) continue;
+                if (shadowedBySelection(context, entry.declaration(), actual)) continue;
+            }
             final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
             if (!matchPattern(entry.declaration().targetType(), actual,
                     entry.declaration().typeParameters(), substitutions)) continue;
@@ -2535,7 +2728,7 @@ final class TypeClassEvidence {
             if (requiredContractType == null
                     && !declaresMethodDirectly(context, witnessContract, methodName)) continue;
             if (!prerequisitesAvailable(context, entry.declaration(), substitutions,
-                where, new HashSet<>())) continue;
+                where, new HashSet<>(), canonical)) continue;
             final var contract = context.contracts.get(nominalName(witnessContract));
             var hasExplicitMethod = false;
             for (final var method : entry.declaration().methods()) {
@@ -2596,7 +2789,8 @@ final class TypeClassEvidence {
         }
         if (matches.size() > 1) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
-                    "Ambiguous witness method '" + methodName + "' for type '"
+                    (canonical ? "Ambiguous canonical method witness '" : "Ambiguous witness method '")
+                            + methodName + "' for type '"
                             + TypeFormatter.format(actualType) + "'."));
         }
         return matches.isEmpty() ? null : matches.getFirst();

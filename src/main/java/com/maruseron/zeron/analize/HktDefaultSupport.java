@@ -70,10 +70,14 @@ public final class HktDefaultSupport {
             if (bounds.equals(parameter.bounds())) {
                 result.put(parameter, parameter);
             } else {
-                result.put(parameter, new TypeParameterDescriptor(parameter.scopeId(), parameter.name(),
+                final var copy = new TypeParameterDescriptor(parameter.scopeId(), parameter.name(),
                         bounds, true, parameter.variance(), parameter.admitsNullableArguments(),
                         parameter.isEffectKind(), parameter.isEffectRowKind(),
-                        parameter.admitsMutableArguments(), parameter.isReified()));
+                        parameter.admitsMutableArguments(), parameter.isReified());
+                final var canonicalFlags = new ArrayList<>(parameter.canonicalBounds());
+                while (canonicalFlags.size() < bounds.size()) canonicalFlags.add(false);
+                copy.initializeCanonicalBounds(canonicalFlags);
+                result.put(parameter, copy);
             }
         }
         return result;

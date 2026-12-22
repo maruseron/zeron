@@ -45,10 +45,11 @@ final class LambdaResolver {
             final var actual = substitutions.get(parameter);
             final var normalizedActual = TypeResolver.validateTypeArgument(context, parameter, actual, where);
             substitutions.put(parameter, normalizedActual);
-            for (final var bound : parameter.bounds()) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                final var bound = parameter.bounds().get(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 ensureLambdaSchemeBound(context, requiredBound, normalizedActual, where,
-                        reference.resolvedValueDeclaration());
+                        reference.resolvedValueDeclaration(), parameter.isCanonicalBound(boundIndex));
             }
         }
         reference.setEvidenceArguments(TypeClassEvidence.selectArguments(
@@ -72,13 +73,26 @@ final class LambdaResolver {
                                        final TypeDescriptor actual,
                                        final Token where,
                                        final Stmt.Var binding) {
+        ensureLambdaSchemeBound(context, requiredBound, actual, where, binding, false);
+    }
+
+    static void ensureLambdaSchemeBound(final ResolutionContext context,
+                                       final TypeDescriptor requiredBound,
+                                       final TypeDescriptor actual,
+                                       final Token where,
+                                       final Stmt.Var binding,
+                                       final boolean canonical) {
         try {
-            if (TypeClassEvidence.hasEvidence(context, requiredBound, actual, where)) return;
+            if (TypeClassEvidence.hasEvidence(context, requiredBound, actual, where, canonical)) return;
         } catch (final ResolutionError evidenceError) {
             if (binding == null) throw evidenceError;
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     where, lambdaBoundFailureMessage(binding, requiredBound, actual,
                             evidenceError.getMessage())));
+        }
+        if (canonical) {
+            TypeClassEvidence.reportMissingCanonicalEvidence(context, requiredBound, actual, where);
+            return;
         }
         if (binding != null) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
@@ -180,10 +194,13 @@ final class LambdaResolver {
             }
             substitutions.put(parameter, TypeResolver.validateTypeArgument(
                     context, parameter, substitutions.get(parameter), reference.name));
-            for (final var bound : parameter.bounds()) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                final var bound = parameter.bounds().get(boundIndex);
+                final var canonical = parameter.isCanonicalBound(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 final var actual = substitutions.get(parameter);
-                if (!TypeClassEvidence.hasEvidence(context, requiredBound, actual, reference.name)) {
+                if (!TypeClassEvidence.requireEvidence(
+                        context, requiredBound, actual, reference.name, canonical) && !canonical) {
                     ensureAssignable(context, requiredBound, actual, reference.name);
                 }
             }

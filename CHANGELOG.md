@@ -4,6 +4,19 @@
 
 ### Compiler and language work
 
+- ZEP-0231: added the soft `canonical` qualifier on contract bounds. Canonical selection considers
+  only owner-scoped providers (intrinsics, nominal conformance, derived evidence, `default`
+  witnesses and bundles, class-scoped `implementation` blocks), resolves prerequisites canonically,
+  decides derived canonicality after substitution, and rejects named witnesses, imports,
+  `using witness`, and call-site selection. The obligation propagates through generic forwarding;
+  diagnostics reuse `ZR2038`, `ZR2037`, and `ZR2002`. Updated parser, formatter, `TypeFormatter`,
+  highlighter, TextMate grammar, public-member metadata, LSP hover/completion/signature surfaces,
+  and API-index schema 33 (one flag per exported bound; older schemas read bounds as ordinary).
+  Standard-library API version 32 adopts canonical bounds on `HashMap`, `HashSet`, `SortedMap`,
+  `SortedSet`, their views, builders, collectors, and `memoize`; `Map` and `Set` stay unqualified,
+  and the public `HashMap.fromOperations` constructor is removed while internal
+  `HashTable.fromOperations` remains for `IdentityHashMap`. Updated the grammar, design references,
+  guides, error explanations, and focused compiler/API/LSP tests.
 - ZEP-0230: added aggregate bracket patterns. `[ ... ]` matches a nominal product or data class
   as its canonical product pattern, with the same arity, component typing, aliases, nesting, and
   totality as `Product(...)`/`DataClass(...)`. `Array<T>` is now a match-eligible open root:

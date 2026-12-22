@@ -1773,10 +1773,13 @@ final class MemberInteropResolver {
             }
             substitutions.put(parameter, TypeResolver.validateTypeArgument(
                     context, parameter, substitutions.get(parameter), call.name));
-            for (final var bound : parameter.bounds()) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                final var bound = parameter.bounds().get(boundIndex);
+                final var canonical = parameter.isCanonicalBound(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 final var actualType = substitutions.get(parameter);
-                if (!TypeClassEvidence.hasEvidence(context, requiredBound, actualType, call.name)) {
+                if (!TypeClassEvidence.requireEvidence(
+                        context, requiredBound, actualType, call.name, canonical) && !canonical) {
                     ensureAssignable(context, requiredBound, actualType, call.name);
                 }
             }
@@ -2619,10 +2622,13 @@ final class MemberInteropResolver {
                 substitutions.put(parameter, TypeResolver.validateTypeArgument(
                         context, parameter, inferred, call.name));
             }
-            for (final var bound : parameter.bounds()) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                final var bound = parameter.bounds().get(boundIndex);
+                final var canonical = parameter.isCanonicalBound(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 final var actualType = substitutions.get(parameter);
-                if (!TypeClassEvidence.hasEvidence(context, requiredBound, actualType, call.name)) {
+                if (!TypeClassEvidence.requireEvidence(
+                        context, requiredBound, actualType, call.name, canonical) && !canonical) {
                     ensureAssignable(context, requiredBound, actualType, call.name);
                 }
             }

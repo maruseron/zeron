@@ -772,4 +772,17 @@ public final class SourceFormatterTest {
                 .formattedSource().orElseThrow());
     }
 
+    @Test
+    public void formatsCanonicalBoundQualifiers() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = "public fn hash<K:canonical Hashable<K> + Display>(key:K):Long=1L;";
+
+        final var formatted = SourceFormatter.format(source, "Canonical.zn", style)
+                .formattedSource().orElseThrow();
+
+        assertTrue(formatted, formatted.contains("K: canonical Hashable<K> + Display"));
+        assertEquals(formatted, SourceFormatter.format(formatted, "Canonical.zn", style)
+                .formattedSource().orElseThrow());
+    }
+
 }

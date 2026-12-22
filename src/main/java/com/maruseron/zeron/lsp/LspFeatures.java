@@ -1063,7 +1063,10 @@ final class LspFeatures {
 
     private static String typeParameterDetail(final TypeParameterDescriptor parameter) {
         final var bounds = new ArrayList<String>();
-        parameter.bounds().stream().map(TypeFormatter::format).forEach(bounds::add);
+        for (int index = 0; index < parameter.bounds().size(); index++) {
+            bounds.add((parameter.isCanonicalBound(index) ? "canonical " : "")
+                    + TypeFormatter.format(parameter.bounds().get(index)));
+        }
         final var markers = new ArrayList<String>();
         if (parameter.admitsNullableArguments()) markers.add("nullable");
         if (parameter.admitsMutableArguments()) markers.add("mutable");
@@ -1763,7 +1766,10 @@ final class LspFeatures {
             case NullableDescriptor nullable -> new PublicMemberCatalog.NullableType(typeRef(nullable.baseType()));
             case ReferenceDescriptor reference -> new PublicMemberCatalog.ReferenceType(typeRef(reference.baseType()));
             case TypeParameterDescriptor parameter -> new PublicMemberCatalog.TypeVariable(parameter.name(),
-                    parameter.bounds().stream().map(LspFeatures::typeRef).toList());
+                    parameter.bounds().stream().map(LspFeatures::typeRef).toList(),
+                    parameter.admitsNullableArguments(), parameter.isEffectKind(),
+                    parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
+                    parameter.canonicalBounds());
             case NominalDescriptor nominal -> new PublicMemberCatalog.NamedType(nominal.name());
             default -> new PublicMemberCatalog.NamedType(TypeFormatter.format(type));
         };
@@ -2362,7 +2368,10 @@ final class LspFeatures {
             if (parameters.isEmpty()) return "";
             return parameters.stream().map(parameter -> {
                 final var bounds = new ArrayList<String>();
-                parameter.bounds().stream().map(LspFeatures::formatType).forEach(bounds::add);
+                for (int index = 0; index < parameter.bounds().size(); index++) {
+                    bounds.add((parameter.isCanonicalBound(index) ? "canonical " : "")
+                            + LspFeatures.formatType(parameter.bounds().get(index)));
+                }
                 final var markers = new ArrayList<String>();
                 if (parameter.admitsNullableArguments()) markers.add("nullable");
                 if (parameter.admitsMutableArguments()) markers.add("mutable");
@@ -3052,8 +3061,11 @@ final class LspFeatures {
 
         private static String typeParameterConstraints(final TypeParameterDescriptor parameter) {
             final var bounds = new ArrayList<String>();
-            parameter.bounds().stream().map(TypeFormatter::format)
-                    .map(LspFeatures::shortTypeNames).forEach(bounds::add);
+            for (int index = 0; index < parameter.bounds().size(); index++) {
+                final var bound = (parameter.isCanonicalBound(index) ? "canonical " : "")
+                        + TypeFormatter.format(parameter.bounds().get(index));
+                bounds.add(LspFeatures.shortTypeNames(bound));
+            }
             final var markers = new ArrayList<String>();
             if (parameter.admitsNullableArguments()) markers.add("nullable");
             if (parameter.admitsMutableArguments()) markers.add("mutable");

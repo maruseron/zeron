@@ -184,6 +184,15 @@ class-scoped implementation blocks—travels with its target type and is active 
 declaration is reachable, without requiring a type import. Separate packages may each define a
 witness, but importing both can make a lookup ambiguous.
 
+A contract bound may add the `canonical` qualifier (ZEP-0231). It requires the selected evidence at
+every instantiation to come from that owner-scoped canonical provider set: intrinsics, nominal
+conformance, derived evidence, `default` witnesses and bundles, and class-scoped `implementation`
+blocks. Named witnesses, imports, `using witness`, and call-site `with witness` never satisfy it.
+Canonical prerequisites resolve canonically as well, and derived or generic provider canonicality
+is decided after type substitution. The obligation propagates through generic declarations, is not
+part of type identity, and is exported as one flag per bound in API-index schema 33; older indexes
+read bounds as ordinary.
+
 For a concrete type and fully applied contract, there must be at most one applicable provider among
 the active candidates. A witness provides exactly its declared contract, not every contract in that
 contract's `requires` closure. Missing evidence is a compile-time error, and multiple applicable

@@ -9,7 +9,7 @@ import zeron.lang.indexingFailure;
 import zeron.lang.Ordering;
 import zeron.lang.Pair;
 
-class SortedMapIterator<K: Comparable<K>, V admits mutable> is Iterator<Pair<K, V>> {
+class SortedMapIterator<K: canonical Comparable<K>, V admits mutable> is Iterator<Pair<K, V>> {
     map: SortedMap<K, V>;
     position: Int;
     modifications: &Array<Int>;
@@ -32,7 +32,7 @@ class SortedMapIterator<K: Comparable<K>, V admits mutable> is Iterator<Pair<K, 
     }
 }
 
-class SortedKeyIterator<K: Comparable<K> admits scoped, V admits mutable> is Iterator<K> {
+class SortedKeyIterator<K: canonical Comparable<K> admits scoped, V admits mutable> is Iterator<K> {
     map: SortedMap<K, V>;
     position: Int;
     modifications: &Array<Int>;
@@ -60,7 +60,7 @@ class SortedKeyIterator<K: Comparable<K> admits scoped, V admits mutable> is Ite
 /// Keys are ordered by `Comparable`. Lookup is `O(log n)`; insertion and removal shift the ordered
 /// arrays and are `O(n)`. Iteration is an in-order snapshot of the current key order; mutating while
 /// iterating is a programming error.
-public class SortedMap<K: Comparable<K>, V admits mutable>
+public class SortedMap<K: canonical Comparable<K>, V admits mutable>
     is Map<K, V>,
        Index<K, V>,
        MutableIndex<K, V>,
@@ -201,7 +201,7 @@ public class SortedMap<K: Comparable<K>, V admits mutable>
 }
 
 /// A read-only view of a `SortedMap`.
-public class SortedMapView<K: Comparable<K> admits scoped, V admits mutable + scoped>
+public class SortedMapView<K: canonical Comparable<K> admits scoped, V admits mutable + scoped>
     is ScopedMap<K, V>,
        ScopedSized<Pair<K, V>>,
        ScopedSequenced<Pair<K, V>> {

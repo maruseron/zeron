@@ -285,6 +285,19 @@ test('highlights implementation only before HKT implementation blocks', () => {
   assert.equal(matcher.test('let implementation = 1;'), false);
 });
 
+test('highlights canonical only as a bound qualifier', () => {
+  const canonicalPattern = grammar.repository['contextual-keywords'].patterns
+    .find(pattern => pattern.match.includes('canonical'));
+  assert.ok(canonicalPattern);
+
+  const matcher = new RegExp(canonicalPattern.match, 'g');
+  assert.deepEqual(
+    Array.from('fn hash<K: canonical Hashable<K> + canonical Eq<K>>(key: K): Long = 1L;'
+      .matchAll(matcher), match => match[0]),
+    ['canonical', 'canonical']);
+  assert.equal(matcher.test('let canonical = 1;'), false);
+});
+
 test('highlights ranges as one operator token with expression endpoints', () => {
   const operatorPattern = new RegExp(grammar.repository.operators.match, 'g');
   const ranges = source => Array.from(source.matchAll(operatorPattern), match => match[0])

@@ -194,7 +194,9 @@ formula over positional parameter `p0`, literals, and `Carrier`/`Length` observa
 encoding version. An empty blob or an unknown encoding version means the predicate is absent, and
 the consumer keeps the nominal type and runtime construction while losing the type-intrinsic fact.
 A direct cross-library `new` call is rejected in that case rather than accepted without a check.
-The `validated` marker remains for compatibility.
+The `validated` marker remains for compatibility. The version-by-version history of the index
+schema, including the schema 19 predicate encoding and later revisions, is in
+[`api-index-schema-history.md`](../developer_guides/api-index-schema-history.md).
 
 The index also carries the scoped and affine surface described in
 [design-document-22](design-document-22_scoped-and-affine-resources.md) and

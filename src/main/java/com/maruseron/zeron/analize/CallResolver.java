@@ -509,13 +509,16 @@ final class CallResolver {
             }
             substitutions.put(parameter, TypeResolver.validateTypeArgument(
                     context, parameter, substitutions.get(parameter), call.callee));
-            for (final var bound : parameter.bounds()) {
+            for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                final var bound = parameter.bounds().get(boundIndex);
+                final var canonical = parameter.isCanonicalBound(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
                 final var actual = substitutions.get(parameter);
                 if (localLambdaBinding != null) {
                     LambdaResolver.ensureLambdaSchemeBound(
-                            context, requiredBound, actual, call.callee, localLambdaBinding);
-                } else if (!TypeClassEvidence.hasEvidence(context, requiredBound, actual, call.callee)) {
+                            context, requiredBound, actual, call.callee, localLambdaBinding, canonical);
+                } else if (!TypeClassEvidence.requireEvidence(
+                        context, requiredBound, actual, call.callee, canonical) && !canonical) {
                     Resolver.ensureAssignable(context, requiredBound, actual, call.callee);
                 }
             }

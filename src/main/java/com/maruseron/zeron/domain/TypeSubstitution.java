@@ -89,6 +89,7 @@ public final class TypeSubstitution {
                             parameter.admitsNullableArguments(), parameter.isEffectKind(),
                             parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
                             parameter.isReified());
+                    copy.copyCanonicalBoundsFrom(parameter);
                     if (parameter.isStoredExistential()) copy.markStoredExistential();
                     if (parameter.admitsImmutableArguments()) copy.markImmutableArguments();
                     if (parameter.admitsScopedArguments()) copy.markScopedArguments();

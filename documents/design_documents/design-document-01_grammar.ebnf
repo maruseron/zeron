@@ -195,13 +195,15 @@ externalClassMember = { annotationApplication }, [ "public" ], [ "mut" ],
    rejected on a newtype. *)
 typeParameters = "<", typeParameter, { ",", typeParameter }, ">" ;
 typeParameter = [ 'out' ], [ 'reified' ], IDENTIFIER, [ "<", '_', ">" ],
-                  [ ":", type, { "+", type } ],
+                  [ ":", contractBound, { "+", contractBound } ],
                   [ "admits", admissibilityMarker, { "+", admissibilityMarker } ] ;
+contractBound = [ "canonical" ], type ;
 (* [CHANGED] ZEP-0123: ordinary contract bounds stay in the `:` list, while `admits` carries
    admissibility markers. `reified` is a leading capability on callable type parameters. It
    cannot be combined with `out`, higher-kinded or effect-row parameters, and class/contract
    type parameters cannot be reified. `effect` does not take a response type; write a
-   `Responds<R>` bound instead. *)
+   `Responds<R>` bound instead. ZEP-0231 adds a soft contextual `canonical` qualifier before
+   any contract bound; it constrains witness selection and is not an admissibility marker. *)
 admissibilityMarker = 'nullable' | 'mutable' | 'immutable' | 'scoped' | 'once'
                     | "effect", [ "..." ] ;
 (* [CHANGED] ZEP-0202: a type parameter opts in to a qualified argument with `admits scoped` or
@@ -472,7 +474,7 @@ projectedTypeArgument = [ 'out' | "in" ], ( type | '_' )
                      | anonymousExistential ;
 starProjection = "*" ;
 anonymousExistential = [ "reified", "_" ], ":",
-                       [ type, { "+", type } ],
+                       [ contractBound, { "+", contractBound } ],
                        [ "admits", admissibilityMarker, { "+", admissibilityMarker } ] ;
 primary = INT
         | LONG
@@ -596,8 +598,8 @@ anonymousObjectMember = [ "public" | "private" ], [ "mut" ], [ "borrow" ], "prop
    - A wildcard import ends in `.*`, cannot have an alias, and cannot be a suffix import.
    - Namespace members are functions and immutable values; public mutable values remain unsupported.
    - `model` and `data` are soft keywords.
-   - A type parameter lists ordinary contract bounds after `:` and admissibility markers after
-   `admits`. The markers are `nullable`, `mutable`, `immutable`, `scoped`, `once`, `effect`, and
+   - A type parameter lists contract bounds after `:` (each optionally prefixed by `canonical`)
+   and admissibility markers after `admits`. The markers are `nullable`, `mutable`, `immutable`, `scoped`, `once`, `effect`, and
    `effect...`; `effect...` denotes an effect-row parameter. `scoped` and `once` opt the parameter
    into a qualified argument (ZEP-0202); `immutable` cannot be combined with them. A leading `reified` passes a runtime applied-type descriptor
    and is permitted only on callable type parameters; class and contract type parameters reject
@@ -652,7 +654,7 @@ anonymousObjectMember = [ "public" | "private" ], [ "mut" ], [ "borrow" ], "prop
    class; explicit block methods take precedence and receiverless operations remain explicit.
    - Contract bounds and admissibility markers are permitted on type parameters of generic
    classes, contracts, data classes, functions, methods, extensions and witnesses. Multiple
-   ordinary contract bounds use `+`.
+   contract bounds use `+`, and each bound may carry a leading `canonical` qualifier.
    - Sealed contracts require a non-empty permits list. Permitted classes must be in the contract's
    package; public sealed contracts permit only public classes. Generic arity and type parameters
    correspond by position. Permitted implementation classes are final.

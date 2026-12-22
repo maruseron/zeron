@@ -23,6 +23,9 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     private final int scopeId;
     private final String name;
     private List<TypeDescriptor> bounds;
+    /// ZEP-0231: parallel flags for `canonical` contract bounds. Bounds and qualifiers are not
+    /// part of type-parameter identity, so equality and hashing ignore them.
+    private List<Boolean> canonicalBounds = List.of();
     private final boolean higherKinded;
     private final Variance variance;
     private boolean nullableArguments;
@@ -155,6 +158,37 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     /// and later observe the finished list, including self-references such as `S<_>: Monad<S>`.
     public void initializeBounds(final List<TypeDescriptor> declaredBounds) {
         bounds = List.copyOf(declaredBounds);
+        if (canonicalBounds.size() != bounds.size()) canonicalBounds = List.of();
+    }
+
+    /// Publishes the `canonical` qualifier flags that correspond to this parameter's bounds.
+    public void initializeCanonicalBounds(final List<Boolean> declaredFlags) {
+        if (declaredFlags == null || declaredFlags.isEmpty()) {
+            canonicalBounds = List.of();
+            return;
+        }
+        if (declaredFlags.size() != bounds.size()) {
+            throw new IllegalArgumentException(
+                    "Canonical bound flags must match the bound count for type parameter " + name);
+        }
+        canonicalBounds = List.copyOf(declaredFlags);
+    }
+
+    public void copyCanonicalBoundsFrom(final TypeParameterDescriptor source) {
+        initializeCanonicalBounds(source.canonicalBounds());
+    }
+
+    public boolean isCanonicalBound(final int boundIndex) {
+        return boundIndex >= 0 && boundIndex < canonicalBounds.size()
+                && canonicalBounds.get(boundIndex);
+    }
+
+    public List<Boolean> canonicalBounds() {
+        if (bounds.isEmpty()) return List.of();
+        if (canonicalBounds.size() == bounds.size()) return canonicalBounds;
+        final var aligned = new java.util.ArrayList<Boolean>(bounds.size());
+        for (int index = 0; index < bounds.size(); index++) aligned.add(isCanonicalBound(index));
+        return List.copyOf(aligned);
     }
 
     public boolean isHigherKinded() {
@@ -176,6 +210,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         if (!nullableArguments) return this;
         final var copy = new TypeParameterDescriptor(scopeId, name, bounds, higherKinded, variance,
                 false, effectKind, effectRowKind, mutableArguments, reified);
+        copy.copyCanonicalBoundsFrom(this);
         copy.immutableArguments = immutableArguments;
         copy.scopedArguments = scopedArguments;
         copy.onceArguments = onceArguments;
@@ -198,6 +233,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         openingBinder = true;
         openedActualType = actualType;
         bounds = List.copyOf(openingBounds);
+        canonicalBounds = List.of();
         nullableArguments = admitsNullable;
         mutableArguments = admitsMutable;
     }

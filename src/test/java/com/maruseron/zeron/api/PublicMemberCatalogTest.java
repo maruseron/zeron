@@ -31,7 +31,7 @@ public final class PublicMemberCatalogTest {
                     public constructor new;
                     public value(): T = this.item;
                     public mut reset(): Unit {}
-                    public identity<U: Named<Int>>(item: U): U performs Failure = item;
+                    public identity<U: canonical Named<Int>>(item: U): U performs Failure = item;
                     private hidden(): Unit {}
                 }
                 public contract Labelled {
@@ -90,6 +90,10 @@ public final class PublicMemberCatalogTest {
             final var identity = sourceType.directMembers().stream()
                     .filter(member -> member.name().equals("identity")).findFirst().orElseThrow();
             assertEquals("U", identity.typeParameters().getFirst().name());
+            assertTrue(identity.typeParameters().getFirst().isCanonicalBound(0));
+            final var libraryIdentity = libraryType.directMembers().stream()
+                    .filter(member -> member.name().equals("identity")).findFirst().orElseThrow();
+            assertTrue(libraryIdentity.typeParameters().getFirst().isCanonicalBound(0));
             assertEquals(List.of(PublicMemberCatalog.TypeRef.named("catalog.Failure")),
                     identity.raisedEffects());
             assertEquals("item", identity.parameters().getFirst().name().orElseThrow());

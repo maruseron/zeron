@@ -314,12 +314,17 @@ public final class Resolver {
             }
         }
         final var reportedWitnessPairs = new HashSet<Long>();
+        final var reportedCanonicalProviders = new HashSet<Stmt.Witness>();
         for (final var unit : units) {
             context.packageName = unit.packageName();
             context.currentSourcePath = unit.sourcePath();
             context.currentImports = importsByUnit.get(unit);
             context.invalidImportAliases = invalidAliasesByUnit.get(unit);
             for (final var error : TypeClassEvidence.activeOverlapErrors(context, reportedWitnessPairs)) {
+                attempt(context, () -> { throw error; });
+            }
+            for (final var error : TypeClassEvidence.canonicalDeclarationErrors(
+                    context, reportedCanonicalProviders)) {
                 attempt(context, () -> { throw error; });
             }
             for (final var error : TypeClassEvidence.witnessImportErrors(context, units)) {

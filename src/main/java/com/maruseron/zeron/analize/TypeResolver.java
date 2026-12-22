@@ -550,9 +550,13 @@ final class TypeResolver {
                         final var rawArgument = generic.typeParameters().get(index);
                         final var argument = rawArgument instanceof TypeProjectionDescriptor projection
                                 ? projection.bound() : rawArgument;
-                        for (final var bound : genericParameters.get(index).bounds()) {
+                        final var parameter = genericParameters.get(index);
+                        for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                            final var bound = parameter.bounds().get(boundIndex);
+                            final var canonical = parameter.isCanonicalBound(boundIndex);
                             final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
-                            if (!TypeClassEvidence.hasEvidence(context, requiredBound, argument, where)) {
+                            if (!TypeClassEvidence.requireEvidence(context, requiredBound, argument, where, canonical)
+                                    && !canonical) {
                                 Resolver.ensureAssignable(context, requiredBound, argument, where);
                             }
                         }

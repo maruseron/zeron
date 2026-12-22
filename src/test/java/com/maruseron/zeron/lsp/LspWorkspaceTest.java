@@ -112,6 +112,32 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void hoverShowsCanonicalBoundQualifier() throws Exception {
+        final var source = """
+                public contract Tag<T> {
+                    tag(): String;
+                }
+
+                public class Key {
+                    public constructor new;
+                }
+
+                default witness Tag<Key> for Key {
+                    fn tag(): String = "key";
+                }
+
+                public fn tagOf<T: canonical Tag<T>>(value: T): String = value.tag();
+                fn use(): String = tagOf(Key.new());
+                """;
+        final var project = project(source);
+        final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+        final var hover = hoverAt(snapshot, project.entry(), source,
+                "public fn tagOf", "public fn ".length());
+
+        assertTrue("Unexpected hover: " + hover, hover.contains("canonical Tag<T>"));
+    }
+
+    @Test
     public void builtinTypeHoverShowsActivePrimitiveEvidence() throws Exception {
         final var source = """
                 fn inspect(value: Int): Int = value;

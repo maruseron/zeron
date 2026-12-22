@@ -56,7 +56,7 @@ zeron dump dist
 zeron dump --stdlib zeron.collections
 
 # Read an API index directly
-zeron dump dist/META-INF/zeron/api-v19.bin
+zeron dump dist/META-INF/zeron/api-v33.bin
 ```
 
 The API index filename is versioned: `api-v<API_INDEX_SCHEMA_VERSION>.bin`, under
@@ -74,7 +74,8 @@ The API index filename is versioned: `api-v<API_INDEX_SCHEMA_VERSION>.bin`, unde
   pinned fact; a consumer treats a fact from another version as absent.
 
 Bump either version as soon as the change it describes lands. Follow
-[`ZEP-0012.md`](../zeps/ZEP-0012.md) for the canonical versioning policy. Record the
+[`ZEP-0012.md`](../zeps/ZEP-0012.md) for the canonical versioning policy. For every schema value and
+its associated change, see [`api-index-schema-history.md`](./api-index-schema-history.md). Record the
 published release in [`ZEP.md`](../zeps/ZEP.md) and the
 [workstream release ledger](../workstreams/README.md#release-ledger); do not assign a future version
 to unfinished parts. Use the active [release plan](../releases/current.md) for candidate and selected

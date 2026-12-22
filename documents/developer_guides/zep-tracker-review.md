@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Date | 2026-12-12 |
+| Date | 2026-12-22 |
 | Scope | Proposal and release history in `documents/zeps/ZEP.md`, the workstream index, and the active release plan |
 | Purpose | Historical release record and entry point to current workstream and release planning |
 
@@ -15,8 +15,8 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 239 ZEPs: 156 shipped, 74 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 152 implemented, 48 draft, 20 accepted, 11 superseded, 5 rejected, and 3
+The tracker records 257 ZEPs: 173 shipped, 75 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 169 implemented, 57 draft, 12 accepted, 11 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -28,15 +28,16 @@ ZEP-0067, ZEP-0152–ZEP-0157, ZEP-0171, ZEP-0169, and ZEP-0174). `0.10.0` shipp
 infrastructure, and static verification. `0.11.0` shipped on 2026-12-10 with twenty-one rows across
 effect type safety and aliases, diagnostic usability, scoped resources, pattern matching, numeric
 surface, operator capabilities, lambda inference, lint coverage, static verification, the interactive
-REPL, and bytecode quality.
+REPL, and bytecode quality. `0.12.0` shipped on 2026-12-22 with seventeen rows across scoped
+resources, static verification, language ergonomics, witness coherence, and library breadth.
 
 Current active workstreams are model metadata and mapping, scoped resources, static newtype
 verification, the interactive REPL, effect type safety and aliases, diagnostic usability, lint
-coverage, bytecode quality, language ergonomics, witness coherence, pattern matching, numeric
-surface, operator capabilities, and lambda inference. Test infrastructure, effect control, and
-library breadth are complete. The proposed concerns are effectful iteration and push producers,
-higher-kinded abstractions, continuation tooling, Java interop, the dependency and build model, and
-toolchain and distribution.
+coverage, bytecode quality, witness coherence, pattern matching, numeric surface, operator
+capabilities, lambda inference, library breadth, test infrastructure, and Java interop. The
+completed concerns are effect control and language ergonomics. The proposed concerns are effectful
+iteration and push producers, higher-kinded abstractions, continuation tooling, the dependency and
+build model, and toolchain and distribution.
 See the [index](../workstreams/README.md) for parts and statuses. ZEP-0170 is implemented and shipped
 in `0.10.0`; it records the `do`-over-`Stream` warning. ZEP-0172 and
 ZEP-0173 record portable continuations and debug metadata as `Draft` / `Unscheduled` parts of
@@ -46,9 +47,9 @@ design backing parts 1–6 of the interactive REPL workstream. ZEP-0149 is the s
 part, recorded as an inventory that is expected to split into independently shippable slices.
 ZEP-0095, ZEP-0096, ZEP-0180–ZEP-0183, ZEP-0187, and ZEP-0198–ZEP-0200 are the bytecode-quality
 parts; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
-ZEP-0168, ZEP-0186, and ZEP-0170 are the shipped language-ergonomics parts, ZEP-0229 and ZEP-0230
-are its accepted aggregate-literal and aggregate-pattern parts, and ZEP-0167 and ZEP-0085 are
-rejected; ZEP-0044,
+ZEP-0168, ZEP-0186, and ZEP-0170 shipped in `0.10.0`, and ZEP-0229 and ZEP-0230 shipped in
+`0.12.0` as the language-ergonomics aggregate-literal and aggregate-pattern parts, completing the
+workstream; ZEP-0167 and ZEP-0085 are rejected; ZEP-0044,
 ZEP-0045, ZEP-0046, ZEP-0074, and ZEP-0075 are the numeric-surface parts. ZEP-0099 remains a
 standalone unscheduled proposal until a concrete derivation companion is recorded. ZEP-0176 defines
 the workstream model itself; ZEP-0179 defines the release plan model.
@@ -63,6 +64,7 @@ the workstream model itself; ZEP-0179 defines the release plan model.
 | `0.9.0` | Effect control and response typing plus library breadth | 2026-11-25 | 19 shipped; acceptance queue closed; ZEPs: ZEP-0118 (headline, implemented), ZEP-0112 (implemented), ZEP-0123 (implemented), ZEP-0147 (implemented), ZEP-0166 (implemented; open generic effect applications), ZEP-0165 (implemented; unifies `Task`/`Future`), ZEP-0164 (implemented; non-generic `Await`, `Completion`, and blocking entry handler), ZEP-0169 (implemented; suite split, compile-failure runner, and parity table), ZEP-0119 (implemented; continuations, tail transfer, generation tokens, task cancellation), ZEP-0171 (implemented; fail-fast scopes and the `concurrent` helper), ZEP-0066, ZEP-0067, and ZEP-0152–ZEP-0157 (implemented), ZEP-0174 (implemented; do-notation guards through `Filterable`) |
 | `0.10.0` | Model metadata, scoped resources, language ergonomics, static verification, and test reporting | 2026-12-02 | 13 shipped; release plan archived |
 | `0.11.0` | Stabilization, soundness, and developer tooling | 2026-12-10 | 21 shipped across 26 workstream parts; release plan archived |
+| `0.12.0` | Scoped container arc, static verification, aggregate syntax, canonical witnesses, and wall-clock time | 2026-12-22 | 17 shipped across 17 workstream parts; release plan archived |
 
 `0.7.0` shipped on 2026-11-14. Its 15 rows are `Shipped`; its acceptance queue is closed. `0.8.0`
 shipped on 2026-11-20 with all twenty-five rows `Shipped`. It covered normalization, nominal
@@ -83,7 +85,9 @@ parts together; see its archived release plan for the final scope and packaging 
 shipped the effect-identity removal and row aliases, diagnostic suggestions, the scoped-resource
 container and affinity slices, class-pattern totality, literal and suffix-provider stabilization,
 operator and indexing capabilities, lambda inference, lint configuration, sound flow facts,
-the six-part REPL, and the bytecode-emission work.
+the six-part REPL, and the bytecode-emission work. `0.12.0` shipped the scoped container arc and
+one-shot streams, the predicate and refinement verification chain, aggregate literal and pattern
+syntax, canonical witness coherence, and wall-clock time.
 
 ## Workstream planning
 
@@ -127,9 +131,9 @@ engineering tasks. A candidate may be `Draft` or `Accepted` and is not a version
 `0.10.0` shipped on 2026-12-02. Its thirteen parts spanned scoped resources, model metadata,
 language ergonomics, test infrastructure, and static verification; the archived
 [release plan](../releases/0.10.0.md) records its frozen scope and completion. The
-[0.11.0 release plan](../releases/0.11.0.md) records the published scope, and the active
-[release plan](../releases/current.md) is reset to `Planning` and `unassigned`. See
-[ZEP-0179](../zeps/ZEP-0179.md) and the
+[0.11.0 release plan](../releases/0.11.0.md) and [0.12.0 release plan](../releases/0.12.0.md)
+record their published scopes, and the active [release plan](../releases/current.md) is reset to
+`Planning` and `unassigned`. See [ZEP-0179](../zeps/ZEP-0179.md) and the
 [release-plan policy](../releases/README.md).
 
 ## `0.7.0` — Type identity, reification, and type bounds

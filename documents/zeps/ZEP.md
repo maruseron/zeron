@@ -163,10 +163,10 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0138](./ZEP-0138.md) | Predicate and Fact IR for Static Verification | Implemented | Shipped | 0.10.0 |
 | [ZEP-0139](./ZEP-0139.md) | Checked Construction for Guarded Newtypes | Implemented | Shipped | 0.10.0 |
 | [ZEP-0140](./ZEP-0140.md) | Comparison and Refined-Type Flow Facts | Implemented | Shipped | 0.10.0 |
-| [ZEP-0141](./ZEP-0141.md) | Predicate Functions and Fact Transfer | Implemented | Unscheduled | — |
-| [ZEP-0142](./ZEP-0142.md) | Interval and Difference-Bound Flow Facts | Implemented | Unscheduled | — |
-| [ZEP-0143](./ZEP-0143.md) | IntRange Bounds and Loop Facts | Implemented | Unscheduled | — |
-| [ZEP-0144](./ZEP-0144.md) | Parameter Type Refinement and Call-Site Preconditions | Implemented | Unscheduled | - |
+| [ZEP-0141](./ZEP-0141.md) | Predicate Functions and Fact Transfer | Implemented | Shipped | 0.12.0 |
+| [ZEP-0142](./ZEP-0142.md) | Interval and Difference-Bound Flow Facts | Implemented | Shipped | 0.12.0 |
+| [ZEP-0143](./ZEP-0143.md) | IntRange Bounds and Loop Facts | Implemented | Shipped | 0.12.0 |
+| [ZEP-0144](./ZEP-0144.md) | Parameter Type Refinement and Call-Site Preconditions | Implemented | Shipped | 0.12.0 |
 | [ZEP-0145](./ZEP-0145.md) | Unified Namespace and Extension Container | Draft | Unscheduled | - |
 | [ZEP-0146](./ZEP-0146.md) | Value-Producing Block Expressions | Implemented | Shipped | 0.8.0 |
 | [ZEP-0147](./ZEP-0147.md) | Replace `raise` and `raises` with `perform` and `performs` | Implemented | Shipped | 0.9.0 |
@@ -219,7 +219,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0194](./ZEP-0194.md) | A Stateful, Introspective Zeron REPL | Implemented | Shipped | 0.11.0 |
 | [ZEP-0195](./ZEP-0195.md) | Sound Flow-Fact Invalidation Across Calls | Implemented | Shipped | 0.11.0 |
 | [ZEP-0196](./ZEP-0196.md) | Derived Deep Immutability and Immutability Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Implemented | Unscheduled | — |
+| [ZEP-0197](./ZEP-0197.md) | One-Shot Stream Pipelines and Extension Operators | Implemented | Shipped | 0.12.0 |
 | [ZEP-0198](./ZEP-0198.md) | `Unit` as `void` at JVM Boundaries | Implemented | Shipped | 0.11.0 |
 | [ZEP-0199](./ZEP-0199.md) | Lambda, Function-Shape, and Adapter Emission | Implemented | Shipped | 0.11.0 |
 | [ZEP-0200](./ZEP-0200.md) | Direct Evidence Inlining for Statically Known Witnesses | Draft | Unscheduled | — |
@@ -246,21 +246,21 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0221](./ZEP-0221.md) | Lint Coverage and Configuration | Implemented | Shipped | 0.11.0 |
 | [ZEP-0222](./ZEP-0222.md) | Once Values, Consuming Methods, and Binding Affinity | Implemented | Shipped | 0.11.0 |
 | [ZEP-0223](./ZEP-0223.md) | Read-Only Multi-Element Generic Admissibility | Implemented | Shipped | 0.11.0 |
-| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Implemented | Unscheduled | - |
-| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Implemented | Unscheduled | - |
-| [ZEP-0226](./ZEP-0226.md) | Origin Joins and Empty-Container Origins | Implemented | Unscheduled | - |
-| [ZEP-0227](./ZEP-0227.md) | Standard-Library Admissibility Surface | Implemented | Unscheduled | - |
+| [ZEP-0224](./ZEP-0224.md) | Container Transformations and Structural Equality | Implemented | Shipped | 0.12.0 |
+| [ZEP-0225](./ZEP-0225.md) | Mutable Containers, Variance, and Projections | Implemented | Shipped | 0.12.0 |
+| [ZEP-0226](./ZEP-0226.md) | Origin Joins and Empty-Container Origins | Implemented | Shipped | 0.12.0 |
+| [ZEP-0227](./ZEP-0227.md) | Standard-Library Admissibility Surface | Implemented | Shipped | 0.12.0 |
 | [ZEP-0228](./ZEP-0228.md) | Lambda Constraint Inference Expansion | Implemented | Shipped | 0.11.0 |
-| [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Implemented | Unscheduled | - |
-| [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Implemented | Unscheduled | - |
-| [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Implemented | Unscheduled | - |
+| [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Implemented | Shipped | 0.12.0 |
+| [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Implemented | Shipped | 0.12.0 |
+| [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Implemented | Shipped | 0.12.0 |
 | [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Draft | Unscheduled | - |
 | [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Draft | Unscheduled | - |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
-| [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Unscheduled | - |
-| [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Unscheduled | - |
-| [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Unscheduled | - |
-| [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Implemented | Unscheduled | — |
+| [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Shipped | 0.12.0 |
+| [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Shipped | 0.12.0 |
+| [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Shipped | 0.12.0 |
+| [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Implemented | Shipped | 0.12.0 |
 | [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |
 | [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Draft | Unscheduled | - |
 | [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Draft | Unscheduled | - |
@@ -270,7 +270,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0245](./ZEP-0245.md) | MCP Adapter over the Project Query Service | Draft | Unscheduled | - |
 | [ZEP-0246](./ZEP-0246.md) | Zeron-Aware Bytecode Inspector | Draft | Unscheduled | - |
 | [ZEP-0247](./ZEP-0247.md) | Local Java Source Compilation for Project Builds | Accepted | Unscheduled | - |
-| [ZEP-0248](./ZEP-0248.md) | Wall-Clock Timestamps and Clocks | Implemented | Unscheduled | - |
+| [ZEP-0248](./ZEP-0248.md) | Wall-Clock Timestamps and Clocks | Implemented | Shipped | 0.12.0 |
 | [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Accepted | Unscheduled | - |
 | [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Accepted | Unscheduled | - |
 | [ZEP-0251](./ZEP-0251.md) | Uniform Effect Handling in Match Expressions | Draft | Unscheduled | - |
@@ -297,6 +297,7 @@ work is not assigned a version here.
 | `0.9.0` | Effect control and response typing plus library breadth | 2026-11-25 | 19 shipped; acceptance queue closed; ZEPs: ZEP-0118 (headline, implemented), ZEP-0112 (implemented), ZEP-0123 (implemented), ZEP-0147 (implemented), ZEP-0166 (implemented; open generic effect applications), ZEP-0165 (implemented; unifies `Task`/`Future`), ZEP-0164 (implemented; non-generic `Await`, `Completion`, and blocking entry handler), ZEP-0169 (implemented; suite split, compile-failure runner, and parity table), ZEP-0171 (implemented; fail-fast scopes and the `concurrent` helper), ZEP-0119 (implemented; continuations, tail transfer, generation tokens, task cancellation), ZEP-0066, ZEP-0067, and ZEP-0152–ZEP-0157 (implemented), and ZEP-0174 (implemented; `if` guards through `Filterable`) |
 | `0.10.0` | Model metadata, scoped resources, language ergonomics, static verification, and test reporting | 2026-12-02 | 13 shipped; [archived release plan](../releases/0.10.0.md) |
 | `0.11.0` | Stabilization, soundness, and developer tooling | 2026-12-10 | 21 ZEPs shipped across 26 workstream parts; [archived release plan](../releases/0.11.0.md) |
+| `0.12.0` | Scoped container arc, static verification, aggregate syntax, canonical witnesses, and wall-clock time | 2026-12-22 | 17 ZEPs shipped across 17 workstream parts; [archived release plan](../releases/0.12.0.md) |
 
 ### `0.7.0` — type identity, reification, and type bounds
 
@@ -599,6 +600,30 @@ compiled-mode measurement and generated matrix were incomplete; it remains `Acce
 `Unscheduled`. The [archived release plan](../releases/0.11.0.md) records the complete disposition
 and publication checklist; the [changelog](../../CHANGELOG.md) summarizes user-facing changes.
 
+### `0.12.0` — scoped container arc, static verification, aggregate syntax, canonical witnesses, and wall-clock time
+
+`0.12.0` shipped on 2026-12-22 with 17 ZEPs across 17 workstream parts:
+
+- Scoped resources: [ZEP-0197](./ZEP-0197.md), container transformations and equality
+  [ZEP-0224](./ZEP-0224.md), mutable containers and projections [ZEP-0225](./ZEP-0225.md),
+  origin joins and empty origins [ZEP-0226](./ZEP-0226.md), standard-library admissibility
+  [ZEP-0227](./ZEP-0227.md), affine function parameters [ZEP-0235](./ZEP-0235.md), `borrow`
+  parameters and filtering [ZEP-0236](./ZEP-0236.md), origin equations and combinators
+  [ZEP-0237](./ZEP-0237.md), and read-only collection views [ZEP-0238](./ZEP-0238.md).
+- Static verification: predicate functions and call-site fact transfer
+  [ZEP-0141](./ZEP-0141.md), interval and difference-bound facts [ZEP-0142](./ZEP-0142.md),
+  range-loop facts [ZEP-0143](./ZEP-0143.md), and parameter refinements
+  [ZEP-0144](./ZEP-0144.md).
+- Language ergonomics: type-directed aggregate literals [ZEP-0229](./ZEP-0229.md) and
+  aggregate patterns [ZEP-0230](./ZEP-0230.md).
+- Witness coherence: canonical evidence capture [ZEP-0231](./ZEP-0231.md).
+- Library breadth: wall-clock timestamps and clocks [ZEP-0248](./ZEP-0248.md).
+
+Bytecode-quality part 1 ([ZEP-0095](./ZEP-0095.md)) was dropped before release because its
+compiled-mode measurement and generated matrix were incomplete; it remains `Accepted` and
+`Unscheduled`. The [archived release plan](../releases/0.12.0.md) records the complete disposition
+and publication checklist; the [changelog](../../CHANGELOG.md) summarizes user-facing changes.
+
 ### Future work
 
 Future work is planned in concern-based workstreams. The central
@@ -616,8 +641,6 @@ and current focus. The current workstreams include:
 - [bytecode quality](../workstreams/bytecode-quality/README.md) for emission and optimization work;
 - [static newtype verification](../workstreams/static-verification/README.md) for the predicate and
   fact program;
-- [language ergonomics](../workstreams/language-ergonomics/README.md) for contained smoothing
-  changes;
 - [numeric surface](../workstreams/numeric-surface/README.md) for literals, units, suffixes, and
   operators;
 - [effect type safety and aliases](../workstreams/effect-type-simplification/README.md),

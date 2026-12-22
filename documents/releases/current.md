@@ -7,11 +7,11 @@
 | Release date | — |
 | Release lead | Marcelo Rodríguez |
 | Last reviewed | 2026-12-22 |
-| Theme | Container follow-through, platform breadth, and verification postconditions |
+| Theme | Container follow-through, platform breadth, verification postconditions, and explicit type commitments |
 
 ## Candidates
 
-No candidate is `Ready` yet; all fifteen are `Candidate` dispositions and none is selected. Model
+No candidate is `Ready` yet; all seventeen are `Candidate` dispositions and none is selected. Model
 metadata and numeric-surface work are deliberately not nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -23,8 +23,10 @@ metadata and numeric-surface work are deliberately not nominated for this review
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 16 | [ZEP-0234](../zeps/ZEP-0234.md) | Candidate | Parts 13, 15, and 20 (shipped); ZEP-0144 (shipped) | Accept the design and implement shape stability, `Slot<E>`, `Snapshot<T>`, size obligations, and tests; declare `Ready`. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Accept the construction-result qualifier slot and implement `once`, `scoped`, and `scoped once` constructors with API-index flags; declare `Ready`. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 22 | [ZEP-0253](../zeps/ZEP-0253.md) | Candidate | Parts 4, 10, and 18 (shipped) | Accept the design and implement receiver-context contract variants, per-variant defaults/conformance, and the `Filterable` adoption; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 23 | [ZEP-0259](../zeps/ZEP-0259.md) | Candidate | ZEP-0252 (part 21) | Accept the shared class-level constructor-result defaults and implement `once`, `scoped`, and `scoped once` class modes, effective constructor checking, and API-index flags; declare `Ready`. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Accept the 1.0 resource contract, verify standard-library entry-point coverage, and update guides; declare `Ready`. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Accept the design and implement `where` return refinements, postconditions, and entry/caller checks; declare `Ready`. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Accept the checked immutable-class design and implement the class modifier, derivation check, diagnostics, and API-index fact; declare `Ready`. | — |
 | [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Accept the design and implement the unified diagnostic record, related locations, `zeron explain --json`, and the lightweight `zeron check` path; declare `Ready`. | — |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Accept the design and implement evidence-indexed type parameters with canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | — |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Conditional on ZEP-0232 landing. Accept and implement indexed `HashMap`, `HashSet`, and `SortedMap` adoption, same-witness operations, builders, and existential views; drop if ZEP-0232 slips. | — |
@@ -44,6 +46,10 @@ freeze.
   measurement gate closes) plus the dependency-satisfied or independent drafts ZEP-0234, ZEP-0256,
   ZEP-0241, ZEP-0251, ZEP-0246, and ZEP-0240. The scoped-resources drafts ZEP-0252, ZEP-0253, and
   ZEP-0214 and the verification postconditions are design-gated.
+- ZEP-0259 is a direct class-level follow-up to ZEP-0252 and should not reach `Ready` before the
+  per-constructor slot does. ZEP-0260 reuses ZEP-0196's derivation and is independent of ZEP-0259;
+  both need design acceptance before implementation. Neither changes runtime representation, and
+  neither includes standard-library adoption.
 - ZEP-0232 is the largest type-system item in the slate. ZEP-0233 is conditional on it and is the
   first item to drop if ZEP-0232 slips rather than partially adopting indexed collections.
 - Bytecode-quality part 11 (ZEP-0203) depends on ZEP-0095 and coordinates with the drafted ZEP-0200;

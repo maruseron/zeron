@@ -281,6 +281,8 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0256](./ZEP-0256.md) | Return Type Refinement and Postconditions | Draft | Unscheduled | - |
 | [ZEP-0257](./ZEP-0257.md) | Lexical-First Language Evolution Policy | Draft | Unscheduled | - |
 | [ZEP-0258](./ZEP-0258.md) | Scope Degradation and Machine Reanalysis Migrations | Draft | Unscheduled | - |
+| [ZEP-0259](./ZEP-0259.md) | Class-Level Constructor Result Defaults | Draft | Unscheduled | - |
+| [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Draft | Unscheduled | - |
 
 ## Release history
 

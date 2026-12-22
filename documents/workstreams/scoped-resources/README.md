@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md), [ZEP-0252](../../zeps/ZEP-0252.md), [ZEP-0253](../../zeps/ZEP-0253.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md), [ZEP-0252](../../zeps/ZEP-0252.md), [ZEP-0253](../../zeps/ZEP-0253.md), [ZEP-0259](../../zeps/ZEP-0259.md) |
 
 ## Mission
 
@@ -61,6 +61,7 @@ numbers follow ZEP allocation order, not execution order.
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Shipped | `0.12.0` |
 | 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: general construction-result qualifier slot, `once` construction results, `scoped` relative-origin constructors, and future result-mode extension point | 1–3, 10, 19 | Draft | — |
 | 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Draft | — |
+| 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result defaults: shared `once`, `scoped`, and `scoped once` class modes with all constructors inheriting the result guarantee, strict source rules for `scoped`, and API-index flags | 21 | Draft | — |
 
 ## Milestones
 
@@ -74,7 +75,7 @@ The workstream is grouped into five implementation milestones (A–E), the end c
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | Shipped in `0.12.0` |
 | E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Parts 15 and 20 shipped in `0.12.0`; part 16 remains Draft and is not nominated |
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Shipped in `0.12.0`; intentionally last |
-| G | Constructor qualifiers | 21 | General construction-result qualifiers and future result modes | Draft; follow-up not nominated |
+| G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor defaults for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are Draft; part 23 is a `0.13.0` candidate |
 | H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Draft; follow-up not nominated |
 
 Milestones are concern groups, not strictly serial phases. The dependency graph gives the execution
@@ -279,6 +280,14 @@ equation and the canonical `scoped once` composition. `nullable` and `readonly` 
 future candidates, not part of the first slice. The draft is not on the part-7 path and was not
 part of the `0.12.0` release; standard-library adoption, including `Stream` and view
 constructors, is follow-up work.
+
+Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) drafts the class-level form of part 21. A `once class`
+makes every constructor and the eligible implicit canonical constructor affine; a `scoped class`
+makes every constructor a relative-origin constructor and therefore requires an explicit unique
+source on each; `scoped once class` combines them. The class mode is a guarantee with no ordinary
+opt-out, not an overridable default. The two modes share the class declaration slot, formatter order,
+and API-index flags but keep their absolute and relative semantics distinct. Part 23 depends on part
+21 and is a `0.13.0` candidate; standard-library adoption remains follow-up work.
 
 ### H. Receiver-context contract variants
 

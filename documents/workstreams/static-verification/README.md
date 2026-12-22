@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md), [ZEP-0195](../../zeps/ZEP-0195.md), [ZEP-0196](../../zeps/ZEP-0196.md), [ZEP-0256](../../zeps/ZEP-0256.md) |
+| ZEPs | [ZEP-0138](../../zeps/ZEP-0138.md), [ZEP-0139](../../zeps/ZEP-0139.md), [ZEP-0140](../../zeps/ZEP-0140.md), [ZEP-0141](../../zeps/ZEP-0141.md), [ZEP-0142](../../zeps/ZEP-0142.md), [ZEP-0143](../../zeps/ZEP-0143.md), [ZEP-0144](../../zeps/ZEP-0144.md), [ZEP-0195](../../zeps/ZEP-0195.md), [ZEP-0196](../../zeps/ZEP-0196.md), [ZEP-0256](../../zeps/ZEP-0256.md), [ZEP-0260](../../zeps/ZEP-0260.md) |
 
 ## Mission
 
@@ -26,6 +26,7 @@ than adding independent ad-hoc checks.
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
 | 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
 | 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Draft | — |
+| 11 | [ZEP-0260](../../zeps/ZEP-0260.md) | Checked immutable class declarations: explicit class-level commitment to the derived deep-immutability property, with a build failure on regression and an exported API fact | 9 | Draft | — |
 
 ## Sequencing
 
@@ -41,6 +42,13 @@ effects without treating `&T` as exclusive ownership, and part 9 supplies the de
 deep-immutability predicate that generalizes the eligibility query seeded by part 8. Part 10
 extends the ZEP-0144 `where` predicate language from parameter preconditions to return guarantees
 and postconditions; it is `Draft`, depends on part 7, and is not part of the `0.12.0` release.
+
+Part 11 ([ZEP-0260](../../zeps/ZEP-0260.md)) is the explicit class-level counterpart to part 9. It
+lets an author mark a class `immutable` as a checked commitment to the existing derived property:
+the class must satisfy the derivation, and a later mutable field, `mut` member, or escaping `&`
+view becomes a build failure at the declaration. It exports the fact through the API index and does
+not create a second immutability semantics, a runtime freeze, or a thread-safety guarantee. It
+depends on part 9 and is a `0.13.0` candidate; standard-library adoption is follow-up work.
 
 The parts are dependency-ordered and can ship incrementally. Parts 1–3 shipped in `0.10.0`; parts
 8 and 9 shipped in `0.11.0`. Call invalidation and the single eligibility query are implemented, and

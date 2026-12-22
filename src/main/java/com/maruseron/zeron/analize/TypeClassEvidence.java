@@ -976,6 +976,10 @@ final class TypeClassEvidence {
             final var usedContract = context.contracts.get(nominalName(witness.contractType()));
             final var contractUse = contractUse(witness.contractType());
             if (usedContract == null || contractUse == null) continue;
+            // A higher-kinded contract applies to a constructor pattern such as `Box<_>`, so the
+            // declaration does not determine a concrete prerequisite target. Canonical closure is
+            // checked at each instantiation instead.
+            if (usedContract.higherKinded()) continue;
             for (final var applied : ContractComposition.closure(context, contractUse)) {
                 if (applied.declaration() == usedContract) continue;
                 final var requiredContract = appliedType(applied, Map.of());

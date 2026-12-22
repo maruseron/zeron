@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.AnyDescriptor;
 import com.maruseron.zeron.domain.CapturedTypeDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.InferDescriptor;
@@ -41,6 +42,14 @@ final class AggregateLiteralResolver {
         if (targetType instanceof NullableDescriptor) {
             reject(literal.openBracket,
                     "A nullable type cannot be the target of an aggregate literal.");
+        }
+        // Arrays keep their intrinsic path, including when an `Any` context widens the result.
+        // Only nominal declarations and contracts participate in aggregate construction.
+        if (targetType instanceof ArrayDescriptor || targetType instanceof AnyDescriptor) {
+            if (literal.elements.isEmpty() && targetType instanceof ArrayDescriptor) {
+                return ExpressionFlowResolver.resolveEmptyArrayLiteral(context, literal, targetType);
+            }
+            return ExpressionFlowResolver.resolveExpression(context, literal);
         }
         final String targetName;
         final List<TypeDescriptor> targetArguments;

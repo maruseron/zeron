@@ -3,12 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0193](../../zeps/ZEP-0193.md), [ZEP-0241](../../zeps/ZEP-0241.md) |
+| ZEPs | [ZEP-0193](../../zeps/ZEP-0193.md), [ZEP-0241](../../zeps/ZEP-0241.md), [ZEP-0258](../../zeps/ZEP-0258.md) |
 
 ## Mission
 
 Make compiler diagnostics more actionable by connecting stable rule explanations to contextual,
-compiler-supported repair suggestions in terminal and editor workflows.
+compiler-supported repair suggestions in terminal and editor workflows, and support functional
+migrations through scope degradation and machine reanalysis.
 
 ## Parts
 
@@ -16,6 +17,7 @@ compiler-supported repair suggestions in terminal and editor workflows.
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0193](../../zeps/ZEP-0193.md) | Add structured, contextual repair suggestions to diagnostics | — | Shipped | `0.11.0` |
 | 2 | [ZEP-0241](../../zeps/ZEP-0241.md) | Unified diagnostic record, labeled related locations, machine-readable explanations, and a lightweight single-file check path | — | Draft | — |
+| 3 | [ZEP-0258](../../zeps/ZEP-0258.md) | Functional migration model: classify migration diagnostics, degrade old forms to a reduced niche with boundary diagnostics, and apply deterministic, idempotent machine reanalysis where the replacement can be inferred | Coordinates with part 2 for diagnostic records and [ZEP-0193](../../zeps/ZEP-0193.md) for code actions | Draft | — |
 
 ## Sequencing
 
@@ -28,6 +30,12 @@ Part 2 is Draft. It completes the shared diagnostic record for terminal, JSON, a
 clients, adds machine-readable explanations and lightweight checking, and feeds the query service
 and agent surfaces planned in the toolchain workstream. It depends on no open part and does not
 change diagnostic codes or repair-generation rules established by part 1.
+
+Part 3 is Draft. It defines the migration diagnostic classes and the contracts for scope degradation
+and machine reanalysis, generalizing the repair-suggestion model into deterministic, idempotent
+migrations. It does not change shipped behavior on its own; each migration still needs its own
+proposal and measurement. It coordinates with part 2 for diagnostic representation and with the
+toolchain and distribution workstream if a CLI fix entry point is proposed.
 
 ## Out of scope
 

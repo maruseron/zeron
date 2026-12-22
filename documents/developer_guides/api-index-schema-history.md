@@ -48,12 +48,12 @@ release unless noted.
 | 25 | `65e33d7b` | 2026-12-07 | `admits scoped` / `admits once` on type parameters and qualified-container flags on generic applications (ZEP-0202). | Shipped in `0.11.0`. |
 | 26 | `4833cdda` | 2026-12-09 | Canonical `void` `Unit` result ABI (ZEP-0198) and one function shape per key. A schema-9 index that exports a `Unit` result is rejected. | Shipped in `0.11.0`. |
 | 27 | `385b7da4` | 2026-12-10 | ZEP-0199 function-shape table: provider rendered shape class name and the `Object`-super-interface / boxing-bridge flag. | Tagged `0.11.0` (schema 27, stdlib 27). |
-| 28 | `a2942b09` | 2026-12-13 | ZEP-0225 mutable-container shape and variance: mutable admitted shape, write member, `admits scoped` marker, and covariant `out` parameter. The same schema 28 was reused by `6c34cc6e` (2026-12-15) for ZEP-0237 stage 6 per-position qualifier bytes. | Unreleased after 0.11.0. |
-| 29 | `bffab31f` | 2026-12-16 | ZEP-0236 one parameter-mode byte per parameter (`ordinary` / `borrow` / `once`, carrying the `borrow once` bit), replacing the parallel once-flag list. | Unreleased after 0.11.0. |
-| 30 | `ecf83d9b` | 2026-12-16 | ZEP-0227 `borrow` property flag. | Unreleased; stdlib API 28. |
-| 31 | `fd227769` | 2026-12-19 | ZEP-0141 public predicate encoding with an encoding version; missing or unknown encodings degrade to ordinary `Boolean` functions. | Unreleased; stdlib API 29. |
-| 32 | `4d4509c0` | 2026-12-21 | ZEP-0144 optional per-parameter refinement encodings on function, extension, and method exports. Schema 31 remains readable with absent refinement metadata. | Unreleased; stdlib API 30 (`91936882` later advances stdlib to 31 without a schema bump). |
-| 33 | working tree (uncommitted) | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Implemented; standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`, and standard-library API 33 adds wall-clock `Timestamp` and `WallClock` (ZEP-0248). |
+| 28 | `a2942b09` | 2026-12-13 | ZEP-0225 mutable-container shape and variance: mutable admitted shape, write member, `admits scoped` marker, and covariant `out` parameter. The same schema 28 was reused by `6c34cc6e` (2026-12-15) for ZEP-0237 stage 6 per-position qualifier bytes. | Selected for `0.12.0`. |
+| 29 | `bffab31f` | 2026-12-16 | ZEP-0236 one parameter-mode byte per parameter (`ordinary` / `borrow` / `once`, carrying the `borrow once` bit), replacing the parallel once-flag list. | Selected for `0.12.0`. |
+| 30 | `ecf83d9b` | 2026-12-16 | ZEP-0227 `borrow` property flag. | Selected for `0.12.0`; stdlib API 28. |
+| 31 | `fd227769` | 2026-12-19 | ZEP-0141 public predicate encoding with an encoding version; missing or unknown encodings degrade to ordinary `Boolean` functions. | Selected for `0.12.0`; stdlib API 29. |
+| 32 | `4d4509c0` | 2026-12-21 | ZEP-0144 optional per-parameter refinement encodings on function, extension, and method exports. Schema 31 remains readable with absent refinement metadata. | Selected for `0.12.0`; stdlib API 30 (`91936882` later advances stdlib to 31 without a schema bump). |
+| 33 | `488965b1` | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Selected for `0.12.0` (schema 33, stdlib 33); standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`, and standard-library API 33 adds wall-clock `Timestamp` and `WallClock` (ZEP-0248). |
 
 ### Compatibility notes
 

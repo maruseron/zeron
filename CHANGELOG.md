@@ -1,6 +1,36 @@
 # Changelog
 
-## [Unreleased]
+## [0.12.0] - 2026, 22 DEC
+
+### Compatibility and migration
+
+- The API-index schema advances from 27 to 33, and the standard-library API advances from 27 to 33.
+  Schema 28 records the mutable container shape, its write member, and element variance; schema 29
+  encodes one parameter-mode byte per parameter; schema 30 adds the `borrow` property flag; schema 31
+  adds public predicate encodings; schema 32 adds per-parameter refinement encodings; and schema 33
+  adds one `canonical` flag per exported bound. Earlier schemas read missing flags as ordinary
+  bounds. Schemas 12–20 remain rejected; schema 9 remains readable as the legacy
+  reference-returning `Unit` ABI.
+- Rebuild compiled libraries and their API indexes. The standard-library API progression is 28
+  (admissibility surface), 29 (read-only views and one-shot streams), 30 (`IntRange` metadata and
+  half-open ranges), 31 (`List.of` and `Set.of`), 32 (canonical collection bounds), and 33
+  (wall-clock time).
+- `HashMap.fromOperations` is removed. Use `HashMap.empty`, `HashMap.of`, or build the map with
+  `put`; internal `HashTable.fromOperations` stays available for `IdentityHashMap`.
+- `Stream` is a one-shot pipeline. It no longer implements `Iterable` or `Foldable`; pipeline and
+  terminal operators live in the explicitly imported `zeron.collections.Stream.*` extension module,
+  `flatMapIterable` replaces the `Iterable`-returning `flatMap`, and terminals consume or close the
+  cursor on every exit. Migrate callers that iterated a `Stream`, and move any chain built on the
+  removed `flatMap` to `flatMapIterable`.
+- Parameter refinements add `where` preconditions and mandatory entry checks on public and
+  externally callable functions. A call that cannot prove the predicate now needs a guard or a
+  snapshot pattern; add one rather than disabling the refinement.
+- Aggregate literals and bracket patterns are additive. `[ ... ]` needs an independently fixed
+  expected type for construction and is rejected for maps; bracket patterns match products,
+  data classes, and `Array<T>` only. Uncontextualized literals and inferred bindings are unchanged.
+- `canonical` bounds are soft for source compatibility: unqualified bounds continue to accept any
+  witness, while the standard-library hash-based and ordered collections now require canonical
+  evidence and reject named witnesses, imports, and `using witness` selections.
 
 ### Compiler and language work
 

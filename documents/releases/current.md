@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Scope frozen |
+| Status | Stabilization |
 | Target version | 0.12.0 |
 | Release date | — |
 | Release lead | — |
@@ -105,7 +105,8 @@ API version to 33 for wall-clock time with no API-index schema change.
 | Release notes | Complete | The `0.12.0` changelog section is aligned with the frozen scope, adds the compatibility and migration summary, and omits ZEP-0095 work. |
 | Version and API-index version review | Complete | `pom.xml` is `0.12.0`; API-index schema 33 and standard-library API 33 match `ZeronVersions`, the schema history, and the expected packaged `v33-api-v33` library index. |
 | Migration and user documentation | Complete | Compatibility notes and the affected guides cover the one-shot `Stream` migration, `HashMap.fromOperations` removal, refinements and entry checks, `..<`, aggregate syntax, canonical bounds, views, and wall-clock time. |
-| Packaging and smoke tests | Pending | Run `scripts/release.ps1` and verify the archive, versioned standard-library JAR, and checksums. |
+| Packaging and smoke tests | Complete | `scripts/release.ps1` passed; the 0.12.0 archive and smoke tests passed, and its SHA-256 sidecar matches the archive. |
+| Publication and post-release bookkeeping | Pending | Complete after publication. |
 
 ## Dropped or deferred
 
@@ -133,5 +134,5 @@ API version to 33 for wall-clock time with no API-index schema change.
 - [x] Freeze scope with only `Ready` parts and satisfied dependencies.
 - [x] Complete release notes, migration guidance, and user documentation.
 - [x] Review and consolidate API-index and standard-library API version changes.
-- [ ] Run `scripts/release.ps1` and verify packaged artifacts and checksums.
+- [x] Run `scripts/release.ps1` and verify packaged artifacts and checksums.
 - [ ] Publish the release, archive this plan, and complete post-release bookkeeping.

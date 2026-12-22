@@ -1,0 +1,173 @@
+package zeron.time;
+
+import java.lang.System;
+
+import com.maruseron.zeron.runtime.TimeSupport;
+
+import zeron.lang.Comparable;
+import zeron.lang.Display;
+import zeron.lang.Eq;
+import zeron.lang.Hashable;
+import zeron.lang.Option;
+import zeron.lang.Ordering;
+
+/// An immutable absolute point on the civil wall clock.
+///
+/// A timestamp stores whole seconds since the Unix epoch (1970-01-01T00:00:00Z) plus a
+/// non-negative nanosecond adjustment in `0..999_999_999`. Negative seconds represent points
+/// before the epoch. The host clock controls the precision returned by [now]; the representation
+/// itself does not promise nanosecond accuracy.
+public class Timestamp is Comparable<Timestamp>, Display deriving Eq, Hashable {
+    seconds: Long;
+    nanos: Int;
+
+    private constructor new;
+
+    /// Creates a timestamp from whole seconds since the Unix epoch.
+    public constructor fromEpochSeconds(epochSeconds: Long) = Timestamp.new(epochSeconds, 0);
+
+    /// Creates a timestamp from milliseconds since the Unix epoch.
+    ///
+    /// Negative values round toward earlier points: `-1` becomes `-1` second plus
+    /// `999_000_000` nanoseconds.
+    public constructor fromEpochMilliseconds(epochMilliseconds: Long) {
+        let seconds = epochMilliseconds / 1000L;
+        let remainder = epochMilliseconds % 1000L;
+        if (remainder < 0L) {
+            return Timestamp.new(seconds - 1L,
+                ((remainder + 1000L) * 1000000L).toInt().getOrElse(0));
+        }
+        return Timestamp.new(seconds, (remainder * 1000000L).toInt().getOrElse(0));
+    }
+
+    /// Returns the whole seconds since the Unix epoch.
+    public property epochSeconds: Long {
+        get = this.seconds;
+    }
+
+    /// Returns the nanosecond adjustment within the second.
+    public property nanoseconds: Int {
+        get = this.nanos;
+    }
+
+    /// Returns a copy of this timestamp with `nanoseconds` inside the same second.
+    ///
+    /// Returns `None` when `nanoseconds` is outside `0..999_999_999`; an out-of-range adjustment
+    /// is rejected rather than normalized.
+    public withNanoseconds(nanoseconds: Int): Option<Timestamp> {
+        if (nanoseconds < 0 or nanoseconds > 999999999) return Option<Timestamp>.None();
+        return Option.Some(Timestamp.new(this.seconds, nanoseconds));
+    }
+
+    public compareTo(other: Timestamp): Ordering {
+        if (this.seconds < other.seconds) return Ordering.Less();
+        if (this.seconds > other.seconds) return Ordering.Greater();
+        if (this.nanos < other.nanos) return Ordering.Less();
+        if (this.nanos > other.nanos) return Ordering.Greater();
+        return Ordering.Equal();
+    }
+
+    /// Adds `duration`, or returns `None` when the result is outside the timestamp range.
+    public plus(duration: Duration): Option<Timestamp> {
+        let deltaSeconds = duration.nanoseconds / 1000000000L;
+        let deltaNanos = duration.nanoseconds % 1000000000L;
+        let totalNanos = this.nanos.toLong() + deltaNanos;
+        let mut adjustedNanos = totalNanos;
+        let mut carry = 0L;
+        if (adjustedNanos < 0L) {
+            adjustedNanos += 1000000000L;
+            carry = -1L;
+        } else if (adjustedNanos >= 1000000000L) {
+            adjustedNanos -= 1000000000L;
+            carry = 1L;
+        }
+        if (deltaSeconds > 0L and this.seconds > 9223372036854775807L - deltaSeconds) {
+            return Option<Timestamp>.None();
+        }
+        if (deltaSeconds < 0L and this.seconds < -9223372036854775808L - deltaSeconds) {
+            return Option<Timestamp>.None();
+        }
+        let base = this.seconds + deltaSeconds;
+        if (carry > 0L and base == 9223372036854775807L) return Option<Timestamp>.None();
+        if (carry < 0L and base == -9223372036854775808L) return Option<Timestamp>.None();
+        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOrElse(0)));
+    }
+
+    /// Subtracts `duration`, or returns `None` when the result is outside the timestamp range.
+    public minus(duration: Duration): Option<Timestamp> {
+        let deltaSeconds = duration.nanoseconds / 1000000000L;
+        let deltaNanos = duration.nanoseconds % 1000000000L;
+        let totalNanos = this.nanos.toLong() - deltaNanos;
+        let mut adjustedNanos = totalNanos;
+        let mut carry = 0L;
+        if (adjustedNanos < 0L) {
+            adjustedNanos += 1000000000L;
+            carry = -1L;
+        } else if (adjustedNanos >= 1000000000L) {
+            adjustedNanos -= 1000000000L;
+            carry = 1L;
+        }
+        if (deltaSeconds > 0L and this.seconds < -9223372036854775808L + deltaSeconds) {
+            return Option<Timestamp>.None();
+        }
+        if (deltaSeconds < 0L and this.seconds > 9223372036854775807L + deltaSeconds) {
+            return Option<Timestamp>.None();
+        }
+        let base = this.seconds - deltaSeconds;
+        if (carry > 0L and base == 9223372036854775807L) return Option<Timestamp>.None();
+        if (carry < 0L and base == -9223372036854775808L) return Option<Timestamp>.None();
+        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOrElse(0)));
+    }
+
+    /// Returns the signed duration from `earlier` to this timestamp.
+    ///
+    /// Returns `None` when the difference does not fit in `Duration`.
+    public elapsedSince(earlier: Timestamp): Option<Duration> {
+        let laterSeconds = this.seconds;
+        let earlierSeconds = earlier.seconds;
+        if (laterSeconds >= 0L and earlierSeconds < 0L
+                and laterSeconds > earlierSeconds + 9223372038L) {
+            return Option<Duration>.None();
+        }
+        if (laterSeconds < 0L and earlierSeconds >= 0L
+                and laterSeconds < earlierSeconds - 9223372038L) {
+            return Option<Duration>.None();
+        }
+        let secondsDifference = laterSeconds - earlierSeconds;
+        let nanosecondDifference = this.nanos - earlier.nanos;
+        let mut adjustedNanos = nanosecondDifference;
+        let mut borrow = 0L;
+        if (adjustedNanos < 0) {
+            adjustedNanos += 1000000000;
+            borrow = -1L;
+        }
+        let totalSeconds = secondsDifference + borrow;
+        if (totalSeconds > 9223372036L or totalSeconds < -9223372037L) {
+            return Option<Duration>.None();
+        }
+        if (totalSeconds == 9223372036L and adjustedNanos > 854775807) {
+            return Option<Duration>.None();
+        }
+        if (totalSeconds == -9223372037L and adjustedNanos > 145224192) {
+            return Option<Duration>.None();
+        }
+        let totalNanos = totalSeconds * 1000000000L + adjustedNanos.toLong();
+        return Option.Some(Duration.fromNanoseconds(totalNanos));
+    }
+
+    /// Formats this timestamp as canonical UTC ISO-8601 text.
+    ///
+    /// Fractional seconds appear only when non-zero, using three, six, or nine digits.
+    public toString(): String = TimeSupport.formatTimestamp(this.seconds, this.nanos);
+}
+
+namespace Timestamp {
+    /// Creates a timestamp from whole seconds and a nanosecond adjustment.
+    ///
+    /// Returns `None` when `nanoseconds` is outside `0..999_999_999`.
+    public fn fromEpochSecondsAndNanoseconds(epochSeconds: Long, nanoseconds: Int):
+            Option<Timestamp> = Timestamp.fromEpochSeconds(epochSeconds).withNanoseconds(nanoseconds);
+
+    /// Samples the host wall clock at millisecond precision.
+    public fn now(): Timestamp = Timestamp.fromEpochMilliseconds(System.currentTimeMillis());
+}

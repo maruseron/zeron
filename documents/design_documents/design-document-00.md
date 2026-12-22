@@ -58,7 +58,10 @@ Java, Haskell (PureScript or Lean preferable), Rust, Scala, Swift, Kotlin, Ruby,
     capabilities do not imply algebraic laws such as associativity or identity.
 - `zeron.time.Duration` provides signed nanoseconds with checked arithmetic; `Instant` uses a
     monotonic clock for elapsed-time measurement, and `Clock` is the injectable source of those
-    instants (`Clock.system()` or `Clock.fixed(instant)`). Wall-clock time remains out of scope.
+    instants (`Clock.system()` or `Clock.fixed(instant)`). `Timestamp` represents an absolute
+    wall-clock point as epoch seconds plus nanoseconds, and `WallClock` is the injectable wall-clock
+    source (`WallClock.system()` or `WallClock.fixed(timestamp)`). There is no implicit conversion
+    between the monotonic and wall-clock domains.
 - Remainder for `Int`, `Long`, and `Float`, 32-bit `Int` and 64-bit `Long` bitwise and shift operators,
     and their variable-only
     compound assignments. `++`/`--` are not part of the language; use `+= 1` or `-= 1`.

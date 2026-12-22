@@ -6,7 +6,7 @@ package zeron.time;
 /// samples the same monotonic clock as `Instant.now()`, while `Clock.fixed(instant)` always
 /// returns the supplied instant so tests and deterministic renders do not depend on the host
 /// clock. A clock is not a wall-clock timestamp; `Instant` remains monotonic as documented by
-/// `zeron.time`.
+/// `zeron.time`. For absolute wall-clock time, use [Timestamp] and [WallClock] instead.
 public contract Clock {
     /// Returns the current instant from this clock.
     now(): Instant;

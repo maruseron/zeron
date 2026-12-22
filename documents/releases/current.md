@@ -14,8 +14,8 @@
 
 The slate below is the initial candidate set; further parts may be nominated as their designs advance.
 Nine scoped-resources parts are `Ready` and nothing is selected yet. ZEP-0095 is close to selection
-because only its compiled-mode measurement and generated matrix remain. ZEP-0248 is accepted and
-unimplemented; its minimal wall-clock surface adds low-risk library breadth that unblocks later
+because only its compiled-mode measurement and generated matrix remain. ZEP-0248 is implemented
+and `Ready`; its minimal wall-clock surface adds low-risk library breadth that unblocks later
 filesystem metadata work.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -37,7 +37,7 @@ filesystem metadata work.
 | [Static newtype verification](../workstreams/static-verification/README.md) | 5 | [ZEP-0142](../zeps/ZEP-0142.md) | Candidate | Parts 1 and 3 (shipped) | Implementation landed 2026-12-20; `Ready` and eligible for selection. Resolver-internal interval and difference-bound backend with fixed defaults of 24 tracked terms and widening after 3 backedge joins; no API-index change (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 6 | [ZEP-0143](../zeps/ZEP-0143.md) | Candidate | Part 5 | Implementation landed 2026-12-20; `Ready` and eligible for selection. Standard-library API version 30 adds read-only `IntRange` metadata and `halfOpen`; nominal range-loop facts and hover notes are implemented (stage 7 deferred). | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 7 | [ZEP-0144](../zeps/ZEP-0144.md) | Candidate | Parts 4–6 | Implementation landed 2026-12-21; `Ready` and eligible for selection. API-index schema 32 adds per-parameter refinement encodings; standard-library API version unchanged (standard-library adoption deferred). | — |
-| [Library breadth](../workstreams/library-breadth/README.md) | 9 | [ZEP-0248](../zeps/ZEP-0248.md) | Candidate | — | Accepted design; implement `Timestamp` and `WallClock` with runtime support, bump the standard-library API version, and mark the part `Ready`. | — |
+| [Library breadth](../workstreams/library-breadth/README.md) | 9 | [ZEP-0248](../zeps/ZEP-0248.md) | Candidate | — | Implementation landed 2026-12-22; `Ready` and eligible for selection. Adds `zeron.time.Timestamp` and `WallClock`; standard-library API version 33 with no API-index schema change. | — |
 
 ## Selected scope
 
@@ -52,7 +52,8 @@ no standard-library API change; aggregate literals (language-ergonomics part 7) 
 Aggregate patterns (language-ergonomics part 8) landed on 2026-12-21 and are `Ready` with no
 standard-library or API-index change. Canonical witness capture (ZEP-0231) landed on 2026-12-22
 with API-index schema 33 and standard-library API version 32, and is `Ready`. Library-breadth part
-9 (ZEP-0248) is accepted and awaits implementation; no design gate remains for the `Ready` parts.
+9 (ZEP-0248) landed on 2026-12-22 and is `Ready`; standard-library API version 33 adds wall-clock
+time with no API-index schema change.
 
 ## Dependencies and risks
 
@@ -71,15 +72,15 @@ with API-index schema 33 and standard-library API version 32, and is `Ready`. Li
   17 (Ready), the `borrow` `filter` predicate from part 18 (Ready), and standard-library adoption
   from parts 15 and 20. Its implementation landed on 2026-12-18 and the part is `Ready`; the
   container arc is complete, so part 7 is eligible for selection.
-- ZEP-0095 and ZEP-0248 are the accepted candidates whose parts are not yet `Ready`.
-  ZEP-0224, ZEP-0225, ZEP-0226, ZEP-0229, ZEP-0230, ZEP-0231, ZEP-0235, ZEP-0236, and ZEP-0237 are
-  implemented and their parts are `Ready`. ZEP-0095's remaining work is measurement and the
+- ZEP-0095 is the accepted candidate whose part is not yet `Ready`.
+  ZEP-0224, ZEP-0225, ZEP-0226, ZEP-0229, ZEP-0230, ZEP-0231, ZEP-0235, ZEP-0236, ZEP-0237, and
+  ZEP-0248 are implemented and their parts are `Ready`. ZEP-0095's remaining work is measurement and the
   generated matrix, not compiler behavior; completing it closes the baseline that parts 2–5, 7, 10,
-  and 11 reference. Aggregate literals, aggregate patterns, and canonical witness capture landed on
-  2026-12-21 and 2026-12-22.
-- ZEP-0248 is an independent accepted library-breadth candidate. It adds the minimal
-  `zeron.time.Timestamp` and `WallClock` surface with runtime support and advances only the
-  standard-library API version; compiler semantics, the runtime ABI, and the API-index schema stay
+  and 11 reference. Aggregate literals, aggregate patterns, canonical witness capture, and wall-clock
+  time landed on 2026-12-21 and 2026-12-22.
+- ZEP-0248 is an implemented, independent library-breadth candidate and part 9 is `Ready`. It
+  adds the minimal `zeron.time.Timestamp` and `WallClock` surface with runtime support and advances
+  only the standard-library API version to 33; compiler semantics and the API-index schema stay
   unchanged. ZEP-0249 (filesystem metadata) depends on it if that part is later nominated.
 - ZEP-0229 and ZEP-0230 are one matched pair accepted together on 2026-12-12: the pattern spelling uses
   the same shape rules as the literal spelling. Both parts are `Ready` after their 2026-12-21
@@ -99,8 +100,8 @@ with API-index schema 33 and standard-library API version 32, and is `Ready`. Li
 - No candidate currently requires a hard API-index break. The likely version pressure points are parts
   7, 15, and 20's standard-library adoption, ZEP-0144's exported parameter predicates, ZEP-0095's
   index measurements; ZEP-0231 already added API-index schema 33 with the per-bound canonical
-  flag and advanced the standard-library API version to 32, and ZEP-0248 will advance the
-  standard-library API version for `Timestamp` and `WallClock` with no index-schema change.
+  flag and advanced the standard-library API version to 32, and ZEP-0248 advanced the
+  standard-library API version to 33 for `Timestamp` and `WallClock` with no index-schema change.
   Consolidate the remaining container and stream signature changes into one standard-library API
   version bump and review them together at scope freeze if they select. ZEP-0231's schema bump
   should be consolidated with ZEP-0232's witness-binder metadata if that follow-up is scheduled in
@@ -113,7 +114,7 @@ with API-index schema 33 and standard-library API version 32, and is `Ready`. Li
 | Item | Status | Notes |
 | ---- | ------ | ----- |
 | Release notes | Not started | — |
-| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change, part 6 advances the standard-library API version to 30, static-verification part 7 advances API-index schema 32 with no standard-library API change, and language-ergonomics part 7 advances the standard-library API version to 31 for `List.of` and `Set.of`; language-ergonomics part 8 (aggregate patterns) makes no standard-library or API-index change. ZEP-0231 added a per-bound canonical flag in API-index schema 33 and advanced the standard-library API version to 32 for the adopted collection bounds and `HashMap.fromOperations` removal. ZEP-0248 (accepted, not implemented) will advance the standard-library API version for `Timestamp` and `WallClock` with no API-index schema change. |
+| Version and API-index version review | In progress | Parts 15, 20, and 7 are consolidated into standard-library API version 29; static-verification part 4 adds API-index schema 31 with no standard-library API change, part 6 advances the standard-library API version to 30, static-verification part 7 advances API-index schema 32 with no standard-library API change, and language-ergonomics part 7 advances the standard-library API version to 31 for `List.of` and `Set.of`; language-ergonomics part 8 (aggregate patterns) makes no standard-library or API-index change. ZEP-0231 added a per-bound canonical flag in API-index schema 33 and advanced the standard-library API version to 32 for the adopted collection bounds and `HashMap.fromOperations` removal. ZEP-0248 advanced the standard-library API version to 33 for `Timestamp` and `WallClock` with no API-index schema change. |
 | Migration and user documentation | Not started | — |
 | Packaging and smoke tests | Not started | — |
 

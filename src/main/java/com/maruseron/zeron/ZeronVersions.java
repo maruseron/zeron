@@ -23,8 +23,9 @@ public final class ZeronVersions {
     // Standard-library API version 31 adds the List.of and Set.of companion factories (ZEP-0229).
     // Standard-library API version 32 adopts canonical bounds on the capturing collections and
     // removes HashMap.fromOperations (ZEP-0231).
+    // Standard-library API version 33 adds wall-clock Timestamp and WallClock (ZEP-0248).
     public static final int API_INDEX_SCHEMA_VERSION = 33;
-    public static final int STANDARD_LIBRARY_API_VERSION = 32;
+    public static final int STANDARD_LIBRARY_API_VERSION = 33;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an
     /// unchanged declaration. Consumers treat facts from another version as absent.

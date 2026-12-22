@@ -53,7 +53,7 @@ release unless noted.
 | 30 | `ecf83d9b` | 2026-12-16 | ZEP-0227 `borrow` property flag. | Unreleased; stdlib API 28. |
 | 31 | `fd227769` | 2026-12-19 | ZEP-0141 public predicate encoding with an encoding version; missing or unknown encodings degrade to ordinary `Boolean` functions. | Unreleased; stdlib API 29. |
 | 32 | `4d4509c0` | 2026-12-21 | ZEP-0144 optional per-parameter refinement encodings on function, extension, and method exports. Schema 31 remains readable with absent refinement metadata. | Unreleased; stdlib API 30 (`91936882` later advances stdlib to 31 without a schema bump). |
-| 33 | working tree (uncommitted) | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Implemented; standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`. |
+| 33 | working tree (uncommitted) | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Implemented; standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`, and standard-library API 33 adds wall-clock `Timestamp` and `WallClock` (ZEP-0248). |
 
 ### Compatibility notes
 

@@ -176,5 +176,16 @@ fn deterministicLogger(sink: &LogSink): Logger =
     Logger.fromClock("app", sink, Clock.fixed(Instant.now()));
 ```
 
-`Instant` remains a monotonic elapsed-time value; `zeron.time` does not provide wall-clock
-timestamps.
+`Instant` remains a monotonic elapsed-time value with no epoch. `zeron.time.Timestamp` is an
+immutable absolute wall-clock point represented by epoch seconds and a nanosecond adjustment in
+`0..999_999_999`. `Timestamp.fromEpochMilliseconds` and `Timestamp.fromEpochSeconds` construct it
+from whole units; `Timestamp.fromEpochSecondsAndNanoseconds` returns an `Option` and rejects an
+out-of-range adjustment. `epochSeconds` and `nanoseconds` expose the representation; `plus`,
+`minus`, and `elapsedSince` return `Option` when the result does not fit; and `toString()` renders
+canonical UTC ISO-8601 text such as `2024-02-29T12:34:56.123456789Z`.
+
+`zeron.time.WallClock` is the injectable source of wall-clock timestamps. `WallClock.system()`
+returns the host wall clock, `WallClock.fixed(timestamp)` always returns the supplied timestamp,
+and `Timestamp.now()` samples the host wall clock at millisecond precision. Use `Clock` and
+`Instant` for elapsed time and `WallClock` and `Timestamp` for absolute times such as file
+metadata; there is no implicit conversion between the two.

@@ -258,6 +258,17 @@ notes on hover. Stage 7 extensions remain deferred.
 - ZEP-0226 complete. The generics and collections guides describe joins, promotion, empty values, and
   mutable emptying. The API index is unchanged (schema 28).
 
+### Standard library
+
+- ZEP-0248: added wall-clock `zeron.time.Timestamp` and `zeron.time.WallClock`. `Timestamp`
+  stores epoch seconds and a validated nanosecond adjustment in `0..999_999_999`, with factories
+  for milliseconds, seconds, and seconds plus nanoseconds, checked `plus`, `minus`, and
+  `elapsedSince`, `Comparable`/`Eq`/`Hashable`, and canonical UTC ISO-8601 `Display`. `WallClock`
+  provides `system()` and `fixed(timestamp)`; `Timestamp.now()` samples the host wall clock.
+  Runtime `TimeSupport` renders canonical UTC text, and the standard-library API version advances
+  to 33 with no API-index schema change. Updated the time guide, design overview, ZEP and
+  workstream records, and focused time tests.
+
 ### Tooling
 
 - Added bundled agent guidance and a capability registry. `agent/guidance.md` records the

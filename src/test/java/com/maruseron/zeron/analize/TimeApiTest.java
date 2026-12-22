@@ -1,9 +1,12 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.StandardLibrary;
+import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Test;
 
@@ -115,6 +118,243 @@ public final class TimeApiTest {
             }
         } finally {
             deleteTree(output);
+        }
+    }
+
+    @Test
+    public void checksWallClockTimestampsAndWallClock() throws Exception {
+        final var className = "WallClockApi" + UUID.randomUUID().toString().replace("-", "");
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-wall-clock-");
+        final var unit = parse("WallClockApi.zn", """
+                package timefixture;
+                import zeron.lang.*;
+                import zeron.time.Duration;
+                import zeron.time.Timestamp;
+                import zeron.time.WallClock;
+
+                fn hash<T: Hashable<T> admits mutable>(value: T): Long = value.hash();
+                fn epochFactories(): Boolean {
+                    let millis = Timestamp.fromEpochMilliseconds(1234567890123L);
+                    let seconds = Timestamp.fromEpochSeconds(1234567890L);
+                    let pair = Timestamp.fromEpochSecondsAndNanoseconds(1234567890L, 123000000)
+                        .getOrElse(seconds);
+                    let negative = Timestamp.fromEpochMilliseconds(-1L);
+                    return millis.epochSeconds == 1234567890L
+                        and millis.nanoseconds == 123000000
+                        and millis == pair
+                        and negative.epochSeconds == -1L
+                        and negative.nanoseconds == 999000000
+                        and Timestamp.fromEpochSeconds(42L).epochSeconds == 42L;
+                }
+                fn nanosecondBoundaries(): Boolean {
+                    return Timestamp.fromEpochSecondsAndNanoseconds(0L, -1).isSome() == false
+                        and Timestamp.fromEpochSecondsAndNanoseconds(0L, 1000000000).isSome() == false
+                        and Timestamp.fromEpochSecondsAndNanoseconds(0L, 0).isSome()
+                        and Timestamp.fromEpochSecondsAndNanoseconds(0L, 999999999).isSome();
+                }
+                fn orderingEqualityAndHash(): Boolean {
+                    let zero: Timestamp = Timestamp.fromEpochSeconds(0L);
+                    let earlier: Timestamp =
+                        Timestamp.fromEpochSecondsAndNanoseconds(0L, 999999999).getOrElse(zero);
+                    let later: Timestamp = Timestamp.fromEpochSeconds(1L);
+                    let left: Timestamp = Timestamp.fromEpochMilliseconds(1500L);
+                    let right: Timestamp =
+                        Timestamp.fromEpochSecondsAndNanoseconds(1L, 500000000).getOrElse(zero);
+                    return earlier < later
+                        and earlier != later
+                        and left == right
+                        and hash(left) == hash(right);
+                }
+                fn checkedArithmetic(): Boolean {
+                    let zero = Timestamp.fromEpochSeconds(0L);
+                    let stamp = Timestamp.fromEpochSecondsAndNanoseconds(0L, 900000000).getOrElse(zero);
+                    let after = stamp.plus(Duration.fromNanoseconds(200000000L)).getOrElse(zero);
+                    let before = after.minus(Duration.fromNanoseconds(200000000L)).getOrElse(zero);
+                    let max = Timestamp.fromEpochSeconds(9223372036854775807L);
+                    let maximum = Timestamp.fromEpochSecondsAndNanoseconds(
+                        9223372036854775807L, 999999999).getOrElse(zero);
+                    let min = Timestamp.fromEpochSeconds(-9223372036854775808L);
+                    return after.epochSeconds == 1L
+                        and after.nanoseconds == 100000000
+                        and before == stamp
+                        and maximum.plus(Duration.fromNanoseconds(1L)).isSome() == false
+                        and max.plus(Duration.fromNanoseconds(1000000000L)).isSome() == false
+                        and min.minus(Duration.fromNanoseconds(1L)).isSome() == false
+                        and min.minus(Duration.fromNanoseconds(1000000000L)).isSome() == false;
+                }
+                fn elapsedDifferences(): Boolean {
+                    let zero = Timestamp.fromEpochSeconds(0L);
+                    let earlier = Timestamp.fromEpochSecondsAndNanoseconds(10L, 900000000).getOrElse(zero);
+                    let later = Timestamp.fromEpochSecondsAndNanoseconds(12L, 100000000).getOrElse(zero);
+                    let diff = later.elapsedSince(earlier).getOrElse(Duration.zero()).nanoseconds;
+                    let min = Timestamp.fromEpochSeconds(-9223372036854775808L);
+                    let max = Timestamp.fromEpochSeconds(9223372036854775807L);
+                    let minimum = Timestamp.fromEpochSecondsAndNanoseconds(-9223372036L, 0).getOrElse(zero);
+                    let withNanos = Timestamp.fromEpochSecondsAndNanoseconds(0L, 854775808).getOrElse(zero);
+                    let maximum = Timestamp.fromEpochSecondsAndNanoseconds(9223372036L, 854775808)
+                        .getOrElse(zero);
+                    let oneNano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOrElse(zero);
+                    return diff == 1200000000L
+                        and later.elapsedSince(later).getOrElse(Duration.fromNanoseconds(1L)).nanoseconds == 0L
+                        and earlier.elapsedSince(later).getOrElse(Duration.zero()).nanoseconds
+                            == -1200000000L
+                        and max.elapsedSince(min).isSome() == false
+                        and min.elapsedSince(max).isSome() == false
+                        and minimum.elapsedSince(withNanos).getOrElse(Duration.zero()).nanoseconds
+                            == -9223372036854775808L
+                        and maximum.elapsedSince(oneNano).getOrElse(Duration.zero()).nanoseconds
+                            == 9223372036854775807L;
+                }
+                fn canonicalDisplay(): Boolean {
+                    let zero = Timestamp.fromEpochSeconds(0L);
+                    let leap = Timestamp.fromEpochSecondsAndNanoseconds(1709210096L, 123456789)
+                        .getOrElse(zero);
+                    let millis = Timestamp.fromEpochSecondsAndNanoseconds(1L, 500000000)
+                        .getOrElse(zero);
+                    let micros = Timestamp.fromEpochSecondsAndNanoseconds(1L, 5000).getOrElse(zero);
+                    let nano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOrElse(zero);
+                    return zero.toString() == "1970-01-01T00:00:00Z"
+                        and Timestamp.fromEpochSeconds(-1L).toString()
+                            == "1969-12-31T23:59:59Z"
+                        and leap.toString() == "2024-02-29T12:34:56.123456789Z"
+                        and millis.toString() == "1970-01-01T00:00:01.500Z"
+                        and micros.toString() == "1970-01-01T00:00:01.000005Z"
+                        and nano.toString() == "1970-01-01T00:00:00.000000001Z"
+                        and Timestamp.fromEpochSeconds(253402300800L).toString()
+                            == "+10000-01-01T00:00:00Z"
+                        and Timestamp.fromEpochSeconds(-62167219200L).toString()
+                            == "0000-01-01T00:00:00Z"
+                        and Timestamp.fromEpochSeconds(-62198755200L).toString()
+                            == "-0001-01-01T00:00:00Z";
+                }
+                fn wallClocks(): Boolean {
+                    let stamp = Timestamp.fromEpochSeconds(123L);
+                    let fixed = WallClock.fixed(stamp);
+                    let system = WallClock.system();
+                    let systemNow = system.now();
+                    let convenience = Timestamp.now();
+                    return fixed.now() == stamp
+                        and systemNow.epochSeconds > 0L
+                        and systemNow.nanoseconds >= 0
+                        and systemNow.nanoseconds <= 999999999
+                        and convenience.epochSeconds > 0L;
+                }
+                """);
+
+        try {
+            final var compiler = CompilationService.forCompilationUnits(
+                    StandardLibrary.withBundledUnits(List.of(unit)), className, "timefixture",
+                    List.of(), true, List.of(), output);
+            compiler.resolve();
+            compiler.compile();
+
+            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+                    getClass().getClassLoader())) {
+                final var generated = loader.loadClass(className);
+                assertTrue((Boolean) generated.getMethod("epochFactories").invoke(null));
+                assertTrue((Boolean) generated.getMethod("nanosecondBoundaries").invoke(null));
+                assertTrue((Boolean) generated.getMethod("orderingEqualityAndHash").invoke(null));
+                assertTrue((Boolean) generated.getMethod("checkedArithmetic").invoke(null));
+                assertTrue((Boolean) generated.getMethod("elapsedDifferences").invoke(null));
+                assertTrue((Boolean) generated.getMethod("canonicalDisplay").invoke(null));
+                assertTrue((Boolean) generated.getMethod("wallClocks").invoke(null));
+            }
+        } finally {
+            deleteTree(output);
+        }
+    }
+
+    @Test
+    public void exposesTimeSurfaceInCompiledLibraryIndexAndClient() throws Exception {
+        final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-time-stdlib-");
+        final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-time-client-");
+        final var indexPath = Files.createTempFile(Path.of("target"), "zeron-time-index-", ".bin");
+        final var programName = "TimeLibraryClient" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            final var libraryCompiler = CompilationService.forStandardLibrary(libraryOutput);
+            libraryCompiler.resolve();
+            libraryCompiler.compile();
+            final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
+            assertEquals(ZeronVersions.STANDARD_LIBRARY_API_VERSION, index.standardLibraryApiVersion());
+            final var timestamp = index.declarations().stream()
+                    .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ClassExport.class::cast)
+                    .filter(type -> type.qualifiedName().equals("zeron.time.Timestamp"))
+                    .findFirst().orElseThrow();
+            assertEquals(2, timestamp.properties().size());
+            assertTrue(timestamp.properties().stream().anyMatch(property ->
+                    property.name().equals("epochSeconds")
+                            && property.type().equals(TypeDescriptor.ofLong())
+                            && !property.mutating()));
+            assertTrue(timestamp.properties().stream().anyMatch(property ->
+                    property.name().equals("nanoseconds")
+                            && property.type().equals(TypeDescriptor.ofInt())
+                            && !property.mutating()));
+            assertTrue(timestamp.methods().stream().anyMatch(method -> method.name().equals("plus")));
+            assertTrue(timestamp.methods().stream().anyMatch(method -> method.name().equals("minus")));
+            assertTrue(timestamp.methods().stream().anyMatch(method ->
+                    method.name().equals("elapsedSince")));
+            assertTrue(timestamp.namedConstructors().stream().anyMatch(constructor ->
+                    constructor.name().equals("fromEpochMilliseconds")));
+            assertTrue(timestamp.namedConstructors().stream().anyMatch(constructor ->
+                    constructor.name().equals("fromEpochSeconds")));
+            assertTrue(index.declarations().stream()
+                    .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
+                    .map(ZeronLibraryIndex.FunctionExport.class::cast)
+                    .anyMatch(function -> "Timestamp".equals(function.namespaceName())
+                            && function.signature().name()
+                                    .equals("fromEpochSecondsAndNanoseconds")));
+            final var wallClock = index.declarations().stream()
+                    .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
+                    .map(ZeronLibraryIndex.ContractExport.class::cast)
+                    .filter(contract -> contract.qualifiedName().equals("zeron.time.WallClock"))
+                    .findFirst().orElseThrow();
+            assertTrue(wallClock.methods().stream().anyMatch(method ->
+                    method.name().equals("now")
+                            && method.signature().returnType()
+                                    .equals(TypeDescriptor.ofName("zeron.time.Timestamp"))));
+            index.writeTo(indexPath);
+            final var roundTrip = ZeronLibraryIndex.readFrom(indexPath);
+            assertEquals(index.standardLibraryApiVersion(), roundTrip.standardLibraryApiVersion());
+            assertEquals(index.declarations().size(), roundTrip.declarations().size());
+
+            final var client = parse("TimeLibraryClient.zn", """
+                    package timeclient;
+                    import zeron.time.Duration;
+                    import zeron.time.Timestamp;
+                    import zeron.time.WallClock;
+
+                    public fn timestampText(): String =
+                        Timestamp.fromEpochSecondsAndNanoseconds(0L, 1)
+                            .getOrElse(Timestamp.fromEpochSeconds(0L)).toString();
+                    public fn fixedClockWorks(): Boolean {
+                        let stamp = Timestamp.fromEpochSeconds(1709210096L);
+                        return WallClock.fixed(stamp).now() == stamp;
+                    }
+                    public fn elapsedNanos(): Long {
+                        let earlier = Timestamp.fromEpochSeconds(1L);
+                        let later = Timestamp.fromEpochSeconds(2L);
+                        return later.elapsedSince(earlier).getOrElse(Duration.zero()).nanoseconds;
+                    }
+                    """);
+            final var clientCompiler = CompilationService.forCompilationUnits(
+                    List.of(client), programName, "timeclient", List.of(roundTrip), false,
+                    List.of(), clientOutput);
+            clientCompiler.resolve();
+            clientCompiler.compile();
+            try (final var loader = new URLClassLoader(new java.net.URL[]{
+                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+                    ClassLoader.getPlatformClassLoader())) {
+                final var generated = loader.loadClass(programName);
+                assertEquals("1970-01-01T00:00:00.000000001Z",
+                        generated.getMethod("timestampText").invoke(null));
+                assertTrue((Boolean) generated.getMethod("fixedClockWorks").invoke(null));
+                assertEquals(1000000000L, generated.getMethod("elapsedNanos").invoke(null));
+            }
+        } finally {
+            Files.deleteIfExists(indexPath);
+            deleteTree(clientOutput);
+            deleteTree(libraryOutput);
         }
     }
 

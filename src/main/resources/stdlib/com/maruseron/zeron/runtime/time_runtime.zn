@@ -1,0 +1,5 @@
+package com.maruseron.zeron.runtime;
+
+public external class TimeSupport = "com.maruseron.zeron.runtime.TimeSupport" {
+    public static formatTimestamp(epochSeconds: Long, nanoseconds: Int): String;
+}

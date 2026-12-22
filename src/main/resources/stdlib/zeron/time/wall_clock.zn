@@ -1,0 +1,39 @@
+package zeron.time;
+
+/// A source of `Timestamp` values for absolute wall-clock time.
+///
+/// `WallClock` is the injection point for code that needs the current wall-clock point, such as
+/// logging timestamps or file metadata. `WallClock.system()` samples the host wall clock, while
+/// `WallClock.fixed(timestamp)` always returns the supplied timestamp for tests and deterministic
+/// renders. Wall-clock time is distinct from the monotonic [Instant] and [Clock] used for
+/// elapsed-time measurement.
+public contract WallClock {
+    /// Returns the current wall-clock timestamp from this clock.
+    now(): Timestamp;
+}
+
+class SystemWallClock is WallClock {
+    private constructor new;
+
+    public constructor system() = SystemWallClock.new();
+
+    public now(): Timestamp = Timestamp.now();
+}
+
+class FixedWallClock is WallClock {
+    timestamp: Timestamp;
+
+    private constructor new;
+
+    public constructor at(timestamp: Timestamp) = FixedWallClock.new(timestamp);
+
+    public now(): Timestamp = this.timestamp;
+}
+
+namespace WallClock {
+    /// Returns a clock backed by the host's wall clock.
+    public fn system(): WallClock = SystemWallClock.system();
+
+    /// Returns a clock that always reports `timestamp`.
+    public fn fixed(timestamp: Timestamp): WallClock = FixedWallClock.at(timestamp);
+}

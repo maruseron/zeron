@@ -1,29 +1,53 @@
-# Release Plan — unassigned
+# Release Plan — 0.13.0
 
 | Field | Value |
 | ----- | ----- |
 | Status | Planning |
-| Target version | unassigned |
+| Target version | 0.13.0 |
 | Release date | — |
 | Release lead | — |
 | Last reviewed | 2026-12-22 |
-
-| Theme | — |
+| Theme | Container follow-through, platform breadth, and verification postconditions |
 
 ## Candidates
 
-No candidates have been nominated.
+No candidate is `Ready` yet; all fifteen are `Candidate` dispositions and none is selected. Model
+metadata and numeric-surface work are deliberately not nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
+| [Library breadth](../workstreams/library-breadth/README.md) | 10 | [ZEP-0249](../zeps/ZEP-0249.md) | Candidate | ZEP-0248 (shipped) | Design accepted 2026-12-16. Implement filesystem metadata, mutation, temporary paths, symlinks, binary helpers, writer modes, and tests; declare `Ready`. | — |
+| [Library breadth](../workstreams/library-breadth/README.md) | 11 | [ZEP-0250](../zeps/ZEP-0250.md) | Candidate | — | Design accepted 2026-12-16. Implement the command value, captured/streaming execution, process handles, environment snapshots, and tests; declare `Ready`. | — |
+| [Java interop](../workstreams/java-interop/README.md) | 2 | [ZEP-0247](../zeps/ZEP-0247.md) | Candidate | — | Design accepted 2026-12-16. Implement `java-build-sources`, the per-target Java compilation stage, classpath integration, build/run/test scope, and language-server navigation; declare `Ready`. | — |
+| [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Close the remaining compiled-mode measurement and generated matrix, then declare `Ready`. Drop again at scope freeze if the measurement gate is still incomplete. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 16 | [ZEP-0234](../zeps/ZEP-0234.md) | Candidate | Parts 13, 15, and 20 (shipped); ZEP-0144 (shipped) | Accept the design and implement shape stability, `Slot<E>`, `Snapshot<T>`, size obligations, and tests; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Accept the construction-result qualifier slot and implement `once`, `scoped`, and `scoped once` constructors with API-index flags; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 22 | [ZEP-0253](../zeps/ZEP-0253.md) | Candidate | Parts 4, 10, and 18 (shipped) | Accept the design and implement receiver-context contract variants, per-variant defaults/conformance, and the `Filterable` adoption; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Accept the 1.0 resource contract, verify standard-library entry-point coverage, and update guides; declare `Ready`. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Accept the design and implement `where` return refinements, postconditions, and entry/caller checks; declare `Ready`. | — |
+| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Accept the design and implement the unified diagnostic record, related locations, `zeron explain --json`, and the lightweight `zeron check` path; declare `Ready`. | — |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Accept the design and implement evidence-indexed type parameters with canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | — |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Conditional on ZEP-0232 landing. Accept and implement indexed `HashMap`, `HashSet`, and `SortedMap` adoption, same-witness operations, builders, and existential views; drop if ZEP-0232 slips. | — |
+| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | — | Accept the design and implement effect cases in `match`, scrutinee-only protection, abortive result cases, and the resume cases; declare `Ready`. | — |
+| [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 12 | [ZEP-0246](../zeps/ZEP-0246.md) | Candidate | — | Accept the design and implement the structural class-file view, generated-member classification, Zeron source mapping, and deterministic text/JSON output; declare `Ready`. | — |
+| [Test infrastructure](../workstreams/test-infrastructure/README.md) | 3 | [ZEP-0240](../zeps/ZEP-0240.md) | Candidate | — | Accept the design and implement representative tasks, the headless runner, versioned results, and recorded baselines; declare `Ready`. | — |
 
 ## Selected scope
 
-No parts are selected.
+No parts are selected. Every candidate must be `Ready` with satisfied dependencies before scope
+freeze.
 
 ## Dependencies and risks
 
-None recorded.
+- No candidate is `Ready` today; this plan opens at `Planning` and records nominations only.
+- The low-risk core is the four accepted parts (ZEP-0249, ZEP-0250, ZEP-0247, and ZEP-0095 if its
+  measurement gate closes) plus the dependency-satisfied or independent drafts ZEP-0234, ZEP-0256,
+  ZEP-0241, ZEP-0251, ZEP-0246, and ZEP-0240. The scoped-resources drafts ZEP-0252, ZEP-0253, and
+  ZEP-0214 and the verification postconditions are design-gated.
+- ZEP-0232 is the largest type-system item in the slate. ZEP-0233 is conditional on it and is the
+  first item to drop if ZEP-0232 slips rather than partially adopting indexed collections.
+- Bytecode-quality part 11 (ZEP-0203) depends on ZEP-0095 and coordinates with the drafted ZEP-0200;
+  it is the first alternate if a slot opens.
 
 ## Release engineering
 
@@ -36,7 +60,24 @@ None recorded.
 
 ## Dropped or deferred
 
-None recorded.
+- Model metadata work is deferred: annotation consumption ([ZEP-0091](../zeps/ZEP-0091.md)), field
+  adapters ([ZEP-0101](../zeps/ZEP-0101.md)), and dependent model-system work
+  ([ZEP-0102](../zeps/ZEP-0102.md), [ZEP-0103](../zeps/ZEP-0103.md)) are not nominated.
+- Numeric-surface work is deferred: contextual construction ([ZEP-0075](../zeps/ZEP-0075.md)),
+  nominal literal suffixes ([ZEP-0074](../zeps/ZEP-0074.md)), units ([ZEP-0044](../zeps/ZEP-0044.md)),
+  heterogeneous operators ([ZEP-0045](../zeps/ZEP-0045.md)), and widening
+  ([ZEP-0046](../zeps/ZEP-0046.md)) are not nominated.
+- Exploratory and proposed concerns are not nominated: push producers
+  ([ZEP-0188](../zeps/ZEP-0188.md), [ZEP-0189](../zeps/ZEP-0189.md)), higher-kinded abstractions
+  ([ZEP-0192](../zeps/ZEP-0192.md)), continuation tooling ([ZEP-0172](../zeps/ZEP-0172.md),
+  [ZEP-0173](../zeps/ZEP-0173.md)), the dependency/build model
+  ([ZEP-0206](../zeps/ZEP-0206.md)–[ZEP-0210](../zeps/ZEP-0210.md)), and toolchain/distribution
+  ([ZEP-0204](../zeps/ZEP-0204.md), [ZEP-0211](../zeps/ZEP-0211.md)–[ZEP-0215](../zeps/ZEP-0215.md),
+  [ZEP-0242](../zeps/ZEP-0242.md)–[ZEP-0245](../zeps/ZEP-0245.md)).
+- Other active drafts are not nominated at this review: the remaining Java interop inventory
+  ([ZEP-0149](../zeps/ZEP-0149.md)), deferred type aliases ([ZEP-0201](../zeps/ZEP-0201.md)),
+  bytecode-quality part 11 ([ZEP-0203](../zeps/ZEP-0203.md)), and the remaining bytecode-quality
+  drafts.
 
 ## Publishing checklist
 

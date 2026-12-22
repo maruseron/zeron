@@ -25,12 +25,17 @@
 - Parameter refinements add `where` preconditions and mandatory entry checks on public and
   externally callable functions. A call that cannot prove the predicate now needs a guard or a
   snapshot pattern; add one rather than disabling the refinement.
-- Aggregate literals and bracket patterns are additive. `[ ... ]` needs an independently fixed
-  expected type for construction and is rejected for maps; bracket patterns match products,
-  data classes, and `Array<T>` only. Uncontextualized literals and inferred bindings are unchanged.
+- Aggregate literals and bracket patterns add context-directed syntax; uncontextualized literals
+  and inferred bindings are unchanged. `[ ... ]` needs an independently fixed expected type for
+  construction, is rejected for maps, and reaches a contract target only through a companion `of`
+  factory such as `List.of` or `Set.of`. A contract without one, such as `Iterable<T>`, rejects the
+  literal, so pass a typed `Array<T>` binding or the appropriate factory. Bracket patterns match
+  products, data classes, and `Array<T>` only.
 - `canonical` bounds are soft for source compatibility: unqualified bounds continue to accept any
   witness, while the standard-library hash-based and ordered collections now require canonical
-  evidence and reject named witnesses, imports, and `using witness` selections.
+  evidence and reject named witnesses, imports, and `using witness` selections. A forwarding
+  declaration whose parameter flows into a canonical requirement must repeat `canonical` on its
+  own bound.
 
 ### Compiler and language work
 

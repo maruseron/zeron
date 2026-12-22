@@ -120,10 +120,12 @@ public fn joinWrapsAndSeparatesParts(): Unit performs TestFailure {
         this.suffix = "]";
         this.separator = ", ";
     });
-    assertEquals("solo", String.join(["solo"]) {
+    let solo: Array<String> = ["solo"];
+    assertEquals("solo", String.join(solo) {
         this.separator = ", ";
     });
-    assertEquals("a, b, c", String.join(["a", "b", "c"]) {
+    let parts: Array<String> = ["a", "b", "c"];
+    assertEquals("a, b, c", String.join(parts) {
         this.separator = ", ";
     });
 }

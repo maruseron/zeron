@@ -11,9 +11,9 @@ import zeron.test.TestFailure;
 import zeron.test.assertEquals;
 import zeron.test.assertTrue;
 
-fn emptyMapFor<T: Hashable<T>>(): &HashMap<T, Int> = HashMap.empty<T, Int>();
+fn emptyMapFor<T: canonical Hashable<T>>(): &HashMap<T, Int> = HashMap.empty<T, Int>();
 
-fn emptySetFor<T: Hashable<T>>(): &HashSet<T> = HashSet.empty<T>();
+fn emptySetFor<T: canonical Hashable<T>>(): &HashSet<T> = HashSet.empty<T>();
 
 @Test
 public fn hashMapInsertsReplacesRemovesAndIterates(): Unit performs TestFailure {

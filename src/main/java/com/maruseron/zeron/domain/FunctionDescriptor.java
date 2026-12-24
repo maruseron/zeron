@@ -253,6 +253,17 @@ public final class FunctionDescriptor implements TypeDescriptor {
         return borrowReceiver;
     }
 
+    /// ZEP-0253: the receiver qualification that keys a receiver-context contract variant.
+    public ReceiverContext receiverContext() {
+        return ReceiverContext.of(this);
+    }
+
+    /// ZEP-0253: the JVM method name for this receiver context. Ordinary variants keep the
+    /// source name; non-ordinary variants use their stable context suffix.
+    public String contextJvmName(final String sourceName) {
+        return receiverContext().jvmName(sourceName);
+    }
+
     /// Type parameters a caller may write explicitly. Lowered anonymous existentials are part of
     /// the signature and ABI, but they are inferred from arguments rather than supplied by the
     /// caller.

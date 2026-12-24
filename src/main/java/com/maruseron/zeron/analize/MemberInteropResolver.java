@@ -1106,16 +1106,71 @@ final class MemberInteropResolver {
                 : appliedContract.declaration().methods().stream()
                         .filter(method -> method.name().lexeme().equals(call.name.lexeme()))
                         .toList();
+        final var receiverContext = ReceiverVariants.receiverContext(
+                context, call.receiver, receiverType);
         final var preferredClassMethod = classMethods.size() > 1
                 ? selectByExpectedQualifier(classMethods, expectedType) : null;
-        final var classMethod = preferredClassMethod != null
-                ? preferredClassMethod
-                : (classMethods.isEmpty() ? null : classMethods.getFirst());
-        final var contractMethod = classMethod != null || contractMethods.isEmpty()
-                ? null : contractMethods.getFirst();
+        Stmt.Method selectedClassMethod = preferredClassMethod;
+        if (selectedClassMethod == null && !classMethods.isEmpty()) {
+            if (classMethods.size() == 1) {
+                selectedClassMethod = classMethods.getFirst();
+            } else {
+                final var selection = ReceiverVariants.select(classMethods, receiverContext,
+                        Stmt.Method::typeDescriptor, method -> method.name().lexeme());
+                if (selection.ambiguous()) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                            call.name, ReceiverVariants.ambiguousMessage(
+                                    call.name.lexeme(), receiverContext)));
+                } else if (!selection.found()) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                            call.name, ReceiverVariants.noVariantMessage(
+                                    call.name.lexeme(), receiverContext, selection.available())));
+                } else {
+                    selectedClassMethod = selection.selected();
+                }
+            }
+        }
+        final var classMethod = selectedClassMethod;
+        Stmt.ContractMethod selectedContractMethod = null;
+        if (classMethod == null && !contractMethods.isEmpty()) {
+            if (contractMethods.size() == 1) {
+                selectedContractMethod = contractMethods.getFirst();
+            } else {
+                final var selection = ReceiverVariants.select(contractMethods, receiverContext,
+                        Stmt.ContractMethod::typeDescriptor, method -> method.name().lexeme());
+                if (selection.ambiguous()) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                            call.name, ReceiverVariants.ambiguousMessage(
+                                    call.name.lexeme(), receiverContext)));
+                } else if (!selection.found()) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                            call.name, ReceiverVariants.noVariantMessage(
+                                    call.name.lexeme(), receiverContext, selection.available())));
+                } else {
+                    selectedContractMethod = selection.selected();
+                }
+            }
+        }
+        final var contractMethod = selectedContractMethod;
         final var contractMethodOwner = appliedContract == null ? null : appliedContract.declaration();
         call.setResolvedSourceMethod(classMethod);
         call.setResolvedContractMethod(contractMethod);
+        if (classMethod != null) {
+            call.setResolvedJvmMethodName(receiverJvmName(context, owner, classMethod.name().lexeme(),
+                    classMethod.typeDescriptor().receiverContext()));
+        } else if (contractMethod != null && contractMethodOwner != null) {
+            call.setResolvedJvmMethodName(receiverJvmName(context, contractMethodOwner,
+                    contractMethod.name().lexeme(),
+                    contractMethod.typeDescriptor().receiverContext()));
+        }
+        if (contractMethod != null
+                && context.frame.resolvingContractDefault != null
+                && context.frame.resolvingContractDefaultOwner == contractMethodOwner) {
+            context.contractDefaultDependencies
+                    .computeIfAbsent(context.frame.resolvingContractDefault,
+                            _ -> new LinkedHashSet<>())
+                    .add(contractMethod);
+        }
         if (classMethod != null) {
             context.recordReference(call.name, classMethod.name(), classMethod.typeDescriptor());
         } else if (contractMethod != null) {
@@ -1124,15 +1179,9 @@ final class MemberInteropResolver {
         if (owner != null && classMethod != null
                 && call.arguments.size() < classMethod.minimumArity()) {
             final var defaults = DeclarationResolver.defaultMethodsOnClass(context, owner, call.name.lexeme());
-            if (defaults.size() > 1) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
-                        call.name,
-                        "Multiple default contract methods named '" + call.name.lexeme()
-                                + "' require an explicit class implementation."));
-            }
+            final var defaultMethod = selectDefaultMethod(call, defaults, receiverContext);
 
-            if (!defaults.isEmpty()) {
-                final var defaultMethod = defaults.getFirst();
+            if (defaultMethod != null) {
                 final var descriptor = instantiateDefaultMethodType(context, owner, receiverType, defaultMethod);
                 if (defaultMethod.method().isMutating()) {
                     ensureMutationThroughThisFieldAllowed(context, call.receiver, call.name);
@@ -1145,6 +1194,9 @@ final class MemberInteropResolver {
                 }
                 call.setResolvedOwnerName(defaultMethod.ownerName());
                 call.setResolvedContractMethod(defaultMethod.method());
+                call.setResolvedJvmMethodName(receiverJvmName(context, defaultMethod.ownerName(),
+                        defaultMethod.method().name().lexeme(),
+                        defaultMethod.method().typeDescriptor().receiverContext()));
                 context.recordReference(call.name, defaultMethod.method().name(),
                         defaultMethod.method().typeDescriptor());
                 call.setReceiverRequiresCast(true);
@@ -1175,14 +1227,8 @@ final class MemberInteropResolver {
         if (classMethod == null && contractMethod == null) {
             if (owner != null) {
                 final var defaults = DeclarationResolver.defaultMethodsOnClass(context, owner, call.name.lexeme());
-                if (defaults.size() > 1) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
-                            call.name,
-                            "Multiple default contract methods named '" + call.name.lexeme()
-                                    + "' require an explicit class implementation."));
-                }
-                if (!defaults.isEmpty()) {
-                    final var defaultMethod = defaults.getFirst();
+                final var defaultMethod = selectDefaultMethod(call, defaults, receiverContext);
+                if (defaultMethod != null) {
                     final var descriptor = instantiateDefaultMethodType(context, owner, receiverType, defaultMethod);
                     if (defaultMethod.method().isMutating()) {
                         ensureMutationThroughThisFieldAllowed(context, call.receiver, call.name);
@@ -1195,6 +1241,9 @@ final class MemberInteropResolver {
                     }
                     call.setResolvedOwnerName(defaultMethod.ownerName());
                     call.setResolvedContractMethod(defaultMethod.method());
+                    call.setResolvedJvmMethodName(receiverJvmName(context, defaultMethod.ownerName(),
+                            defaultMethod.method().name().lexeme(),
+                            defaultMethod.method().typeDescriptor().receiverContext()));
                     context.recordReference(call.name, defaultMethod.method().name(),
                             defaultMethod.method().typeDescriptor());
                     call.setReceiverRequiresCast(true);
@@ -1441,6 +1490,45 @@ final class MemberInteropResolver {
         }
     }
 
+    private static String receiverJvmName(final ResolutionContext context, final String ownerName,
+                                          final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(context, ownerName, sourceName, receiverContext);
+    }
+
+    private static String receiverJvmName(final ResolutionContext context, final Stmt.ClassDecl owner,
+                                          final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(context, owner, sourceName, receiverContext);
+    }
+
+    private static String receiverJvmName(final ResolutionContext context,
+                                          final Stmt.ContractDecl owner,
+                                          final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(context, owner, sourceName, receiverContext);
+    }
+
+    private static Resolver.DefaultMethodSelection selectDefaultMethod(
+            final Expr.MemberCall call, final List<Resolver.DefaultMethodSelection> defaults,
+            final ReceiverContext receiverContext) {
+        if (defaults.isEmpty()) return null;
+        if (defaults.size() == 1) return defaults.getFirst();
+        final var selection = ReceiverVariants.select(defaults, receiverContext,
+                candidate -> candidate.method().typeDescriptor(),
+                candidate -> candidate.method().name().lexeme());
+        if (selection.ambiguous()) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    call.name, ReceiverVariants.ambiguousMessage(call.name.lexeme(), receiverContext)));
+        } else if (!selection.found()) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    call.name, ReceiverVariants.noVariantMessage(
+                            call.name.lexeme(), receiverContext, selection.available())));
+        }
+        return selection.selected();
+    }
+
+    private static ReceiverContext unusedReceiverContext() {
+        return ReceiverContext.ORDINARY;
+    }
+
     private static TypeDescriptor receiverWithoutOuterReference(final TypeDescriptor receiverType) {
         return receiverType instanceof ReferenceDescriptor reference ? reference.baseType() : receiverType;
     }
@@ -1456,9 +1544,11 @@ final class MemberInteropResolver {
                                                            final TypeDescriptor receiverType,
                                                            final TypeDescriptor requiredContractType) {
         final var selection = requiredContractType == null
-                ? TypeClassEvidence.selectMemberMethod(context, receiverType, call.name.lexeme(), call.name)
+                ? TypeClassEvidence.selectMemberMethod(context, receiverType, call.name.lexeme(), call.name,
+                        ReceiverVariants.receiverContext(context, call.receiver, receiverType))
                 : TypeClassEvidence.selectMethod(context, receiverType,
-                        requiredContractType, call.name.lexeme(), call.name);
+                        requiredContractType, call.name.lexeme(), call.name,
+                        ReceiverVariants.receiverContext(context, call.receiver, receiverType));
         if (selection == null) {
             return requiredContractType == null
                     ? resolveBuiltinDisplayMemberCall(context, call, receiverType)
@@ -3447,6 +3537,8 @@ final class MemberInteropResolver {
         final var matches = new LinkedHashMap<String, Map.Entry<Integer, ContractComposition.MethodSlot>>();
         final var requiredUse = requiredContractType == null
                 ? null : ContractComposition.fromType(requiredContractType);
+        final var receiverContext = ReceiverVariants.receiverContext(
+                context, call.receiver, call.receiver.getType());
         for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
             final var candidateBound = parameter.bounds().get(boundIndex);
             final var candidateUse = ContractComposition.fromType(candidateBound);
@@ -3459,14 +3551,30 @@ final class MemberInteropResolver {
                 continue;
             }
             final var candidateBoundIndex = boundIndex;
-            final var methodSlot = ContractComposition.methods(context, candidateUse).stream()
+            final var slots = ContractComposition.methods(context, candidateUse).stream()
                     .filter(slot -> slot.method().name().lexeme().equals(call.name.lexeme()))
+                    .filter(slot -> !ContractComposition.isShadowedByAncestor(context,
+                            candidateUse, slot.applied().use(), slot.method()))
                     .filter(slot -> requiredUse == null
                             || slot.applied().use().name().lexeme().equals(requiredUse.name().lexeme())
                             && slot.applied().use().typeArguments().equals(requiredUse.typeArguments()))
-                    .findFirst().orElse(null);
-            if (methodSlot != null) {
-                matches.putIfAbsent(methodProviderKey(methodSlot), Map.entry(candidateBoundIndex, methodSlot));
+                    .toList();
+            if (slots.isEmpty()) continue;
+            final var selection = ReceiverVariants.select(slots, receiverContext,
+                    slot -> slot.method().typeDescriptor(),
+                    slot -> slot.method().name().lexeme());
+            if (selection.ambiguous()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        call.name, ReceiverVariants.ambiguousMessage(
+                                call.name.lexeme(), receiverContext)));
+            }
+            if (selection.found()) {
+                matches.putIfAbsent(methodProviderKey(selection.selected()),
+                        Map.entry(candidateBoundIndex, selection.selected()));
+            } else if (slots.size() > 1) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        call.name, ReceiverVariants.noVariantMessage(
+                                call.name.lexeme(), receiverContext, selection.available())));
             }
         }
         if (matches.size() > 1) {
@@ -3482,6 +3590,9 @@ final class MemberInteropResolver {
             method = methodSlot.method();
             selectedContractSubstitutions = methodSlot.applied().substitutions();
             selectedMethodIndex = methodSlot.index();
+            context.requiredContractMethodSlots
+                    .computeIfAbsent(parameter, _ -> new java.util.LinkedHashSet<>())
+                    .add(selectedMethodIndex);
         }
         if (method == null) {
             final var functionPropertyResult = resolveFunctionPropertyCall(
@@ -3523,6 +3634,8 @@ final class MemberInteropResolver {
                 descriptor.typeParameters(), descriptor.raisedEffects());
         call.setWitnessMethodEvidence(Expr.methodEvidenceToken(parameter, selectedBoundIndex, selectedMethodIndex),
                 evidenceMethodType, hasReceiver);
+        call.setResolvedJvmMethodName(receiverJvmName(context, className(context, bound),
+                method.name().lexeme(), method.typeDescriptor().receiverContext()));
         final var variadic = method.variadic();
         final var fixedArity = Stmt.fixedArity(method.parameters(), variadic)
                 - (receiverOperation ? 1 : 0);

@@ -432,7 +432,8 @@ public final class Resolver {
                 predicateDisplays(context),
                 new IdentityHashMap<>(context.parameterRefinementDetails),
                 parameterRefinementFormulas(context),
-                parameterRefinementEncodings(context));
+                parameterRefinementEncodings(context),
+                context.requiredContractMethodSlots);
     }
 
     private static ResolutionResult.EntryPoint resolveEntryPoint(

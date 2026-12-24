@@ -37,7 +37,8 @@ public record ResolutionResult(
         Map<Token, String> predicateDisplays,
         Map<Token, List<String>> parameterRefinementDetails,
         Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>> parameterRefinementFormulas,
-        Map<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
+        Map<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
+        Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots) {
 
     public record EntryPoint(Stmt.FunctionDeclaration main, boolean passArguments,
                              TypeDescriptor valueType, Expr.EvidenceArgument runEvidence,
@@ -70,6 +71,7 @@ public record ResolutionResult(
         parameterRefinementDetails = immutableIdentityMap(parameterRefinementDetails);
         parameterRefinementFormulas = immutableIdentityMap(parameterRefinementFormulas);
         parameterRefinementEncodings = immutableIdentityMap(parameterRefinementEncodings);
+        requiredContractMethodSlots = immutableIdentityMap(requiredContractMethodSlots);
         Objects.requireNonNull(packageName);
         extensions = List.copyOf(extensions);
     }
@@ -212,10 +214,15 @@ public record ResolutionResult(
         final var substitutions = contractSubstitutions(requiredUse);
         final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
                 required.typeDescriptor(), substitutions);
+        final var contract = contracts.get(requiredUse.name().lexeme());
+        final var family = contract != null
+                && DeclarationResolver.isReceiverContextFamily(contract, required.name().lexeme());
         return declaration.methods().stream()
                 .filter(method -> method.name().lexeme().equals(required.name().lexeme())
                         && method.isPublic() && method.isMutating() == required.isMutating()
                         && method.variadic() == required.variadic()
+                        && (!family || method.typeDescriptor().receiverContext()
+                                == requiredType.receiverContext())
                         && compatibleMethodSignatures(requiredType, method.typeDescriptor()))
                 .findFirst().orElse(null);
     }
@@ -230,15 +237,19 @@ public record ResolutionResult(
                 final var substitutions = applied.substitutions();
                 for (final var candidate : candidateContract.methods()) {
                     if (ContractComposition.isShadowedByAncestor(
-                            contracts, root, applied.use(), candidate.name().lexeme())) continue;
+                            contracts, root, applied.use(), candidate)) continue;
                     final var key = applied.use().name().lexeme() + applied.use().typeArguments()
-                            + "#" + candidate.name().lexeme();
+                            + "#" + candidate.name().lexeme() + "#"
+                            + candidate.typeDescriptor().receiverContext().name();
                     if (!seen.add(key)) continue;
                 if (!candidate.isDefault()
                         || !candidate.name().lexeme().equals(requiredType.name())) continue;
+                final var family = DeclarationResolver.isReceiverContextFamily(
+                        candidateContract, candidate.name().lexeme());
                 final var candidateType = (FunctionDescriptor) TypeSubstitution.substitute(
                         candidate.typeDescriptor(), substitutions);
-                if (compatibleMethodSignatures(requiredType, candidateType)) {
+                if ((!family || candidateType.receiverContext() == requiredType.receiverContext())
+                        && compatibleMethodSignatures(requiredType, candidateType)) {
                     matches.add(new Resolver.DefaultMethodSelection(candidateContract.name().lexeme(),
                             candidate, candidateType, candidateType.receiverType()));
                 }

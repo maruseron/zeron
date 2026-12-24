@@ -60,7 +60,7 @@ numbers follow ZEP allocation order, not execution order.
 | 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Shipped | `0.12.0` |
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Shipped | `0.12.0` |
 | 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Ready | — |
-| 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Accepted | — |
+| 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Ready | — |
 | 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Accepted | — |
 
 ## Milestones
@@ -298,17 +298,19 @@ part 21; standard-library adoption remains follow-up work.
 
 ### H. Receiver-context contract variants
 
-Part 22 ([ZEP-0253](../../zeps/ZEP-0253.md)) accepts receiver-context variants for contract
+Part 22 ([ZEP-0253](../../zeps/ZEP-0253.md)) implements receiver-context variants for contract
 operations. A contract may declare one operation with different receiver qualifications
 (`ordinary`, `borrow`, `once`, `scoped`, or `scoped once`) and one default per variant. Calls select
 the variant by exact receiver context first and then a least-restrictive fallback, so
 `Filterable<F<_>>` can offer ordinary `Option` filtering and affine `Stream` filtering in one
 constraint without a `FilterableOnce` split. Implementations and generic callables record supported
 and required receiver-context slots separately; non-ordinary variants use stable context-suffixed
-JVM names and witness slots alongside ZEP-0236 predicate modes. The proposal uses existing receiver
-qualification and conformance rules rather than a new mode, and keeps the expression-level Stream
-`filter` extension as a temporary bridge. It is accepted for implementation, not on the part-7 path
-and not part of the `0.12.0` release.
+JVM names (`$borrow`, `$once`, `$scoped`, `$scoped$once`) and witness slots. API-index schema 35
+exports receiver-variant metadata, with schema 34 still readable. The parser and formatter use the
+existing receiver qualification rules rather than a new mode, and the expression-level Stream
+`filter` extension remains a temporary bridge. Standard-library adoption of `Filterable`, `Stream`,
+and guards stays follow-up work; `STANDARD_LIBRARY_API_VERSION` stays 34. The part is not on the
+part-7 path and is not part of the `0.12.0` release.
 
 ### Part numbering and sequencing artifact
 

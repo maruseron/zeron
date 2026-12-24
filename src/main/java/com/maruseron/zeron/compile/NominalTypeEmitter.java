@@ -2,6 +2,9 @@ package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.analize.Resolver;
 import com.maruseron.zeron.analize.ContractComposition;
+import com.maruseron.zeron.analize.DeclarationResolver;
+import com.maruseron.zeron.analize.ReceiverVariants;
+import com.maruseron.zeron.domain.ReceiverContext;
 import com.maruseron.zeron.analize.HktDefaultSupport;
 import com.maruseron.zeron.ast.*;
 import com.maruseron.zeron.domain.*;
@@ -82,6 +85,9 @@ final class NominalTypeEmitter {
                         }
                         SerializationEmitter.emitIfRequested(context, builder, sumDeclaration);
                         for (final var method : contract.methods()) {
+                            final var methodJvmName = ReceiverVariants.jvmName(context.resolution, contract,
+                                    method.name().lexeme(),
+                                    method.typeDescriptor().receiverContext());
                             final var hktDefault = contract.higherKinded() && method.isDefault();
                             final var jvmDefault = method.isDefault() && !hktDefault;
                             final var flags = ClassFile.ACC_PUBLIC
@@ -96,7 +102,7 @@ final class NominalTypeEmitter {
                                             : declaredDescriptor,
                                     witnessSlots.size(), reifiedSlots.size());
                             if (jvmDefault) {
-                                builder.withMethod(method.name().lexeme(),
+                                builder.withMethod(methodJvmName,
                                         methodDescriptor, flags, methodBuilder -> {
                                             final var methodSignature = ClassSignatureEmitter.methodSignature(method.typeDescriptor());
                                             if (methodSignature != null && witnessSlots.isEmpty()
@@ -107,7 +113,7 @@ final class NominalTypeEmitter {
                                             methodBuilder.withCode(code -> emitContractMethod(context, code, contract, method));
                                         });
                             } else {
-                                builder.withMethod(method.name().lexeme(),
+                                builder.withMethod(methodJvmName,
                                         methodDescriptor, flags,
                                         methodBuilder -> {
                                             final var methodSignature = ClassSignatureEmitter.methodSignature(method.typeDescriptor());
@@ -124,7 +130,7 @@ final class NominalTypeEmitter {
                                 final var bridgeFlags = ClassFile.ACC_PUBLIC
                                         | (jvmDefault ? 0 : ClassFile.ACC_ABSTRACT)
                                         | ClassFile.ACC_SYNTHETIC;
-                                builder.withMethod(method.name().lexeme(),
+                                builder.withMethod(methodJvmName,
                                         lowered
                                                 ? toJavaMethodDescriptor(bridgeType)
                                                         .changeReturnType(ConstantDescs.CD_void)
@@ -143,7 +149,8 @@ final class NominalTypeEmitter {
                                         });
                             }
                             if (!hktDefault) {
-                                emitContractDefaultArgumentWrappers(context, builder, contract, method);
+                                emitContractDefaultArgumentWrappers(context, builder, contract, method,
+                                        methodJvmName);
                             }
                             if (hktDefault) {
                                 emitHktContractDefaultHelper(context, builder, contract, method);
@@ -429,7 +436,8 @@ final class NominalTypeEmitter {
                 final var flags = (method.isPublic() ? ClassFile.ACC_PUBLIC : ClassFile.ACC_PRIVATE);
                 final var loweredMethod = UnitAbi.emitsVoidMethod(
                         context, declaration, method, method.typeDescriptor());
-                builder.withMethodBody(method.name().lexeme(),
+                builder.withMethodBody(ReceiverVariants.jvmName(context.resolution, declaration,
+                                method.name().lexeme(), method.typeDescriptor().receiverContext()),
                         loweredMethod
                                 ? toJavaMethodDescriptor(method.typeDescriptor())
                                         .changeReturnType(ConstantDescs.CD_void)
@@ -638,6 +646,8 @@ final class NominalTypeEmitter {
                     }
                     for (final var method : declaration.methods()) {
                         final var flags = method.isPublic() ? ClassFile.ACC_PUBLIC : ClassFile.ACC_PRIVATE;
+                        final var methodJvmName = ReceiverVariants.jvmName(context.resolution, declaration,
+                                method.name().lexeme(), method.typeDescriptor().receiverContext());
                         final var witnessSlots = BytecodeEmitter.witnessSlots(context, method.typeDescriptor());
                         final var reifiedSlots = BytecodeEmitter.reifiedSlots(method.typeDescriptor());
                         final var loweredMethod = UnitAbi.emitsVoidMethod(
@@ -650,7 +660,7 @@ final class NominalTypeEmitter {
                                 : BytecodeEmitter.withHiddenParameters(
                                         toJavaMethodDescriptor(method.typeDescriptor()),
                                         witnessSlots.size(), reifiedSlots.size());
-                        builder.withMethod(method.name().lexeme(),
+                        builder.withMethod(methodJvmName,
                                 methodDescriptor, flags,
                                 methodBuilder -> {
                                     final var methodSignature = ClassSignatureEmitter.methodSignature(method.typeDescriptor());
@@ -665,7 +675,7 @@ final class NominalTypeEmitter {
                         if (!witnessSlots.isEmpty() || !reifiedSlots.isEmpty()) {
                             final var bridgeType = (FunctionDescriptor) TypeSubstitution.erase(
                                     method.typeDescriptor());
-                            builder.withMethod(method.name().lexeme(),
+                            builder.withMethod(methodJvmName,
                                     toJavaMethodDescriptor(bridgeType),
                                     flags | ClassFile.ACC_SYNTHETIC,
                                     methodBuilder -> {
@@ -679,7 +689,7 @@ final class NominalTypeEmitter {
                                     });
                         }
                         emitClassDefaultArgumentWrappers(context, builder, declaration, classDesc,
-                                method, flags, loweredMethod);
+                                method, flags, loweredMethod, methodJvmName);
                     }
                     for (final var function : declaration.staticFunctions()) {
                         final var witnessSlots = BytecodeEmitter.witnessSlots(
@@ -793,18 +803,33 @@ final class NominalTypeEmitter {
                             final var defaultMethod = implementation == null
                                     ? context.resolution.defaultMethodFor(declaration, contractUse, required)
                                     : null;
-                            if (implementation == null && defaultMethod == null) continue;
+                            final var requiredJvmName = ReceiverVariants.jvmName(context.resolution, contract,
+                                    required.name().lexeme(),
+                                    required.typeDescriptor().receiverContext());
                             final var erasedContractMethod = (FunctionDescriptor) TypeSubstitution.erase(
                                     required.typeDescriptor());
                             final var contractLowered = UnitAbi.emitsVoidContractMethod(required);
-                            final var implementationLowered = implementation != null
-                                    ? UnitAbi.emitsVoidMethod(context, declaration, implementation,
-                                            implementation.typeDescriptor())
-                                    : UnitAbi.emitsVoidContractMethod(defaultMethod.method());
                             final var bridgeDescriptor = contractLowered
                                     ? toJavaMethodDescriptor(erasedContractMethod)
                                             .changeReturnType(ConstantDescs.CD_void)
                                     : toJavaMethodDescriptor(erasedContractMethod);
+                            if (implementation == null && defaultMethod == null) {
+                                if (DeclarationResolver.isReceiverContextFamily(contract,
+                                        required.name().lexeme())) {
+                                    final var placeholderKey = requiredJvmName
+                                            + bridgeDescriptor.descriptorString();
+                                    if (generatedBridges.add(placeholderKey)) {
+                                        builder.withMethodBody(requiredJvmName, bridgeDescriptor,
+                                                ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
+                                                BytecodeEmitter::emitEvidenceUnavailable);
+                                    }
+                                }
+                                continue;
+                            }
+                            final var implementationLowered = implementation != null
+                                    ? UnitAbi.emitsVoidMethod(context, declaration, implementation,
+                                            implementation.typeDescriptor())
+                                    : UnitAbi.emitsVoidContractMethod(defaultMethod.method());
                             final var implementationDescriptor = implementation != null
                                     ? (implementationLowered
                                             ? toJavaMethodDescriptor(implementation.typeDescriptor())
@@ -814,10 +839,10 @@ final class NominalTypeEmitter {
                                             ? toJavaMethodDescriptor(defaultMethod.method().typeDescriptor())
                                                     .changeReturnType(ConstantDescs.CD_void)
                                             : toJavaMethodDescriptor(defaultMethod.method().typeDescriptor()));
-                            final var bridgeKey = required.name().lexeme() + bridgeDescriptor.descriptorString();
+                            final var bridgeKey = requiredJvmName + bridgeDescriptor.descriptorString();
                             if (bridgeDescriptor.equals(implementationDescriptor)
                                     || !generatedBridges.add(bridgeKey)) continue;
-                            builder.withMethodBody(required.name().lexeme(), bridgeDescriptor,
+                            builder.withMethodBody(requiredJvmName, bridgeDescriptor,
                                     ClassFile.ACC_PUBLIC | ClassFile.ACC_BRIDGE | ClassFile.ACC_SYNTHETIC,
                                     implementation != null
                                             ? code -> emitContractBridge(context, code, classDesc,
@@ -1609,7 +1634,13 @@ final class NominalTypeEmitter {
         final var defaultLowered = UnitAbi.emitsVoidContractMethod(defaultMethod.method());
         final var defaultDescriptor = toJavaMethodDescriptor(
                 defaultMethod.method().typeDescriptor());
-        code.invokeinterface(ClassDesc.of(defaultMethod.ownerName()), defaultMethod.method().name().lexeme(),
+        final var defaultOwner = context.resolution.contracts().get(defaultMethod.ownerName());
+        final var defaultJvmName = defaultOwner == null
+                ? defaultMethod.method().name().lexeme()
+                : ReceiverVariants.jvmName(context.resolution, defaultOwner,
+                        defaultMethod.method().name().lexeme(),
+                        defaultMethod.method().typeDescriptor().receiverContext());
+        code.invokeinterface(ClassDesc.of(defaultMethod.ownerName()), defaultJvmName,
                 defaultLowered
                         ? defaultDescriptor.changeReturnType(ConstantDescs.CD_void)
                         : defaultDescriptor);
@@ -1644,7 +1675,10 @@ final class NominalTypeEmitter {
         final var implementationLowered = UnitAbi.emitsVoidMethod(
                 context, owner, implementation, implementation.typeDescriptor());
         final var implementationDescriptor = toJavaMethodDescriptor(implementation.typeDescriptor());
-        code.invokevirtual(classDesc, implementation.name().lexeme(),
+        final var implementationJvmName = ReceiverVariants.jvmName(context.resolution, owner,
+                implementation.name().lexeme(),
+                implementation.typeDescriptor().receiverContext());
+        code.invokevirtual(classDesc, implementationJvmName,
                 implementationLowered
                         ? implementationDescriptor.changeReturnType(ConstantDescs.CD_void)
                         : implementationDescriptor);
@@ -2135,9 +2169,11 @@ final class NominalTypeEmitter {
                                                          final ClassDesc classDesc,
                                                          final Stmt.Method method,
                                                          final int flags,
-                                                         final boolean lowered) {
+                                                         final boolean lowered,
+                                                         final String jvmName) {
         emitDefaultMethodArgumentWrappers(context, builder, owner.name().lexeme(), classDesc,
-                method.name(), method.parameters(), method.typeDescriptor(),
+                new Token(TokenType.IDENTIFIER, jvmName, null, method.name().span()),
+                method.parameters(), method.typeDescriptor(),
                 method.defaultValues(), method.minimumArity(), method.variadic(),
                 flags | ClassFile.ACC_SYNTHETIC, lowered, false, method.isMutating());
     }
@@ -2145,11 +2181,13 @@ final class NominalTypeEmitter {
     private static void emitContractDefaultArgumentWrappers(final CompilationContext context,
                                                             final ClassBuilder builder,
                                                             final Stmt.ContractDecl owner,
-                                                            final Stmt.ContractMethod method) {
+                                                            final Stmt.ContractMethod method,
+                                                            final String jvmName) {
         if (method.defaultValues().isEmpty()) return;
         emitDefaultMethodArgumentWrappers(context, builder, owner.name().lexeme(),
                 ClassDesc.of(owner.name().lexeme()),
-                method.name(), method.parameters(), method.typeDescriptor(),
+                new Token(TokenType.IDENTIFIER, jvmName, null, method.name().span()),
+                method.parameters(), method.typeDescriptor(),
                 method.defaultValues(), method.minimumArity(), method.variadic(),
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
                 UnitAbi.emitsVoidContractMethod(method), true, method.isMutating());

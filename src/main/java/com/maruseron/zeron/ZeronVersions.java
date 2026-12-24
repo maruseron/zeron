@@ -30,7 +30,9 @@ public final class ZeronVersions {
     // symlink helpers, binary whole-file I/O, and writer modes (ZEP-0249), plus subprocess
     // commands, process handles, process failures, environment snapshots, and argument access
     // (ZEP-0250).
-    public static final int API_INDEX_SCHEMA_VERSION = 34;
+    // Version 35: receiver-context variant metadata records operation, receiver context, stable
+    // JVM name, required/supported slots, and default dependency slots (ZEP-0253).
+    public static final int API_INDEX_SCHEMA_VERSION = 35;
     public static final int STANDARD_LIBRARY_API_VERSION = 34;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

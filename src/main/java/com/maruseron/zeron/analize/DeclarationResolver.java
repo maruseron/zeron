@@ -16,7 +16,7 @@ import java.util.*;
 
 import static com.maruseron.zeron.analize.Resolver.*;
 
-final class DeclarationResolver {
+public final class DeclarationResolver {
     static void resolveSum(final ResolutionContext context, final Stmt.SumDecl sum) {
         final var contract = context.contracts.get(sum.name().lexeme());
         resolveContract(context, contract);
@@ -143,12 +143,45 @@ final class DeclarationResolver {
         validateRequiredContracts(context, contract);
         validateSealedContract(context, contract);
         Resolver.attemptMember(context, () -> AdmittedContainerRules.validateContract(context, contract));
-        final var methodNames = new HashSet<String>();
+        final var methodFamilies = new LinkedHashMap<String, List<Stmt.ContractMethod>>();
         for (final var method : contract.methods()) {
-            if (!methodNames.add(method.name().lexeme())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
-                        method.name(), "Contract method name '" + method.name().lexeme() + "' is already declared."));
+            methodFamilies.computeIfAbsent(method.name().lexeme(), _ -> new ArrayList<>()).add(method);
+        }
+        final var methodNames = new HashSet<String>();
+        for (final var entry : methodFamilies.entrySet()) {
+            final var family = entry.getValue();
+            final var first = family.getFirst();
+            final var contexts = new HashSet<ReceiverContext>();
+            for (final var method : family) {
+                final var receiverContext = method.typeDescriptor().receiverContext();
+                if (!contexts.add(receiverContext)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, method.name(),
+                            "Contract method '" + method.name().lexeme()
+                                    + "' already declares a '" + receiverContext.displayName()
+                                    + "' receiver-context variant."));
+                }
+                if (method.isStatic() && (family.size() > 1 || !receiverContext.ordinary())) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_CONTRACT_MEMBER, method.name(),
+                            "A static contract method has no receiver context and cannot be part of a "
+                                    + "receiver-context family."));
+                }
+                if (first.isStatic() != method.isStatic()
+                        || first.parameters().size() != method.parameters().size()
+                        || first.typeDescriptor().typeParameters().size()
+                                != method.typeDescriptor().typeParameters().size()
+                        || first.variadic() != method.variadic()) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_CONTRACT_MEMBER, method.name(),
+                            "Receiver-context variants of '" + method.name().lexeme()
+                                    + "' must keep the same non-receiver parameter count, type "
+                                    + "parameter count, and variadic form."));
+                }
             }
+            methodNames.add(entry.getKey());
+        }
+        for (final var method : contract.methods()) {
             if (ContractSelf.contains(method.typeDescriptor())
                     && (method.isStatic() || ContractSelf.containsOutsideResult(method.typeDescriptor()))) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
@@ -220,6 +253,99 @@ final class DeclarationResolver {
                         + "local or pass it to a qualified parameter."));
     }
 
+    /// ZEP-0253: whether a contract method name has more than one receiver-context variant in the
+    /// contract's closure.
+    public static boolean isReceiverContextFamily(final Stmt.ContractDecl contract, final String name) {
+        return contract.methods().stream()
+                .filter(method -> method.name().lexeme().equals(name)).count() > 1;
+    }
+
+    static boolean sameReceiverContext(final FunctionDescriptor required,
+                                       final FunctionDescriptor implementation) {
+        return required.receiverContext() == implementation.receiverContext();
+    }
+
+    static boolean variantCompatible(final ResolutionContext context,
+                                     final FunctionDescriptor required,
+                                     final boolean requiredVariadic,
+                                     final FunctionDescriptor implementation,
+                                     final boolean implementationVariadic,
+                                     final boolean family) {
+        return (!family || sameReceiverContext(required, implementation))
+                && compatibleMethodSignatures(context, required, requiredVariadic,
+                        implementation, implementationVariadic);
+    }
+
+    /// ZEP-0253: explicit implementations plus defaults whose same-contract dependencies are
+    /// supported, closed to a fixed point. A default never contributes its variant when one of
+    /// its dependencies names an unsupported variant, and a cycle without an explicit
+    /// implementation stays unsupported.
+    static Map<Stmt.ContractMethod, Boolean> supportedVariants(final ResolutionContext context,
+                                                               final Stmt.ClassDecl declaration) {
+        final var supported = new java.util.IdentityHashMap<Stmt.ContractMethod, Boolean>();
+        final var methods = new ArrayList<Map.Entry<Stmt.ContractUse, ContractComposition.Applied>>();
+        for (final var root : declaration.contractUses()) {
+            for (final var applied : ContractComposition.closure(context, root)) {
+                methods.add(Map.entry(root, applied));
+            }
+        }
+        var changed = true;
+        while (changed) {
+            changed = false;
+            for (final var entry : methods) {
+                final var root = entry.getKey();
+                final var applied = entry.getValue();
+                for (final var method : applied.declaration().methods()) {
+                    if (method.isStatic() || supported.getOrDefault(method, false)) continue;
+                    final boolean supportedNow;
+                    if (method.isDefault()) {
+                        var dependencies = context.contractDefaultDependencies.get(method);
+                        supportedNow = dependencies == null || dependencies.isEmpty()
+                                || dependencies.stream().allMatch(dependency ->
+                                        supported.getOrDefault(dependency, false));
+                    } else {
+                        final var requiredType = ContractSelf.method(
+                                (FunctionDescriptor) TypeSubstitution.substitute(
+                                        method.typeDescriptor(), applied.substitutions()),
+                                ContractSelf.classType(declaration));
+                        final var family = isReceiverContextFamily(applied.declaration(),
+                                method.name().lexeme());
+                        supportedNow = declaration.methods().stream()
+                                .filter(candidate -> candidate.name().lexeme()
+                                        .equals(method.name().lexeme()))
+                                .filter(candidate -> candidate.isPublic()
+                                        && candidate.isMutating() == method.isMutating())
+                                .anyMatch(candidate -> variantCompatible(context, requiredType,
+                                        method.variadic(), candidate.typeDescriptor(),
+                                        candidate.variadic(), family));
+                    }
+                    if (supportedNow) {
+                        supported.put(method, true);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return supported;
+    }
+
+    private static boolean declarationUsesContractVariant(final ResolutionContext context,
+                                                          final Stmt.ClassDecl declaration,
+                                                          final String methodName,
+                                                          final ReceiverContext receiverContext) {
+        for (final var use : declaration.contractUses()) {
+            for (final var applied : ContractComposition.closure(context, use)) {
+                for (final var method : applied.declaration().methods()) {
+                    if (!method.isStatic() && method.name().lexeme().equals(methodName)
+                            && method.typeDescriptor().receiverContext() == receiverContext) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean extensionTargets(final Stmt.ExtensionMethod extension,
                                             final String className) {
         final var receiver = extension.receiverType() instanceof GenericDescriptor generic
@@ -260,6 +386,7 @@ final class DeclarationResolver {
             final var methods = new LinkedHashMap<String, FunctionDescriptor>();
             final var methodMutability = new HashMap<String, Boolean>();
             final var methodVariadic = new HashMap<String, Boolean>();
+            final var methodArity = new HashMap<String, Integer>();
             final var properties = new LinkedHashMap<String, TypeDescriptor>();
 
             // The contract's own declarations are checked against the inherited ones below; they
@@ -269,15 +396,23 @@ final class DeclarationResolver {
                     final var signature = (FunctionDescriptor) TypeSubstitution.substitute(
                             method.typeDescriptor(), applied.substitutions());
                     final var name = method.name().lexeme();
-                    final var previous = methods.putIfAbsent(name, signature);
-                    final var previousMutating = methodMutability.putIfAbsent(name, method.isMutating());
-                    final var previousVariadic = methodVariadic.putIfAbsent(name, method.variadic());
+                    final var key = familyKey(method.name().lexeme(), method.typeDescriptor().receiverContext());
+                    final var previous = methods.putIfAbsent(key, signature);
+                    final var previousMutating = methodMutability.putIfAbsent(key, method.isMutating());
+                    final var previousVariadic = methodVariadic.putIfAbsent(key, method.variadic());
                     if (previous != null && (!compatibleMethodSignatures(context, previous, method.variadic(),
                             signature, method.variadic())
                             || previousVariadic != method.variadic()
                             || previousMutating != method.isMutating())) {
                         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                                 method.name(), "Incompatible inherited contract method '" + name + "'." ));
+                    }
+                    final var arity = method.parameters().size();
+                    final var previousArity = methodArity.putIfAbsent(name, arity);
+                    if (previousArity != null && previousArity != arity) {
+                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
+                                method.name(), "Receiver-context variants of inherited contract method '"
+                                        + name + "' must have the same parameter count."));
                     }
                 }
                 for (final var property : applied.declaration().properties()) {
@@ -297,12 +432,23 @@ final class DeclarationResolver {
                             Map.entry(method, applied.substitutions())))
                     .toList();
             for (final var declared : contract.methods()) {
+                final var declaredContext = declared.typeDescriptor().receiverContext();
                 final var inheritedDeclarations = inheritedMethods.stream()
                         .filter(entry -> entry.getKey().name().lexeme().equals(declared.name().lexeme()))
                         .toList();
                 for (final var inherited : inheritedDeclarations) {
                     final var inheritedType = (FunctionDescriptor) TypeSubstitution.substitute(
                             inherited.getKey().typeDescriptor(), inherited.getValue());
+                    final var inheritedContext = inheritedType.receiverContext();
+                    if (inheritedContext != declaredContext) {
+                        if (inherited.getKey().parameters().size() != declared.parameters().size()) {
+                            Zeron.resolutionError(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_CONTRACT_MEMBER, declared.name(),
+                                    "Receiver-context variants of '" + declared.name().lexeme()
+                                            + "' must have the same parameter count."));
+                        }
+                        continue;
+                    }
                     if (!covariantReturn(context, inheritedType, declared.typeDescriptor())) {
                         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_CONTRACT_MEMBER,
                                 declared.name(), "Redeclared method '" + declared.name().lexeme()
@@ -330,6 +476,10 @@ final class DeclarationResolver {
                             declared.name(), "A redeclared contract property must preserve its inherited type." ));
                 }
             }
+    }
+
+    private static String familyKey(final String name, final ReceiverContext context) {
+        return name + "#" + context.name();
     }
 
     /// A redeclaration may narrow the return type but may not widen it or change any parameter.
@@ -445,8 +595,15 @@ final class DeclarationResolver {
         final var enclosingLoopDepth = context.frame.loopDepth;
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingContractDefault = context.frame.resolvingContractDefault;
+        final var enclosingContractDefaultOwner = context.frame.resolvingContractDefaultOwner;
         context.frame.flowState = new FlowState();
         context.frame.loopDepth = 0;
+        if (method.isDefault()) {
+            context.frame.resolvingContractDefault = method;
+            context.frame.resolvingContractDefaultOwner = owner;
+            context.contractDefaultDependencies.computeIfAbsent(method, _ -> new LinkedHashSet<>());
+        }
         final var thisToken = new Token(TokenType.THIS, "this", null, method.name().span());
         if (!owner.higherKinded()) {
             final var thisType = method.isMutating()
@@ -474,7 +631,9 @@ final class DeclarationResolver {
             context.frame.scopedReceiverOrigin =
                     context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
         }
-        if (methodType.onceReceiver() || methodType.borrowReceiver()) {
+        if (methodType.borrowReceiver()) {
+            context.affinityFlow.bindBorrowedParameter(thisToken);
+        } else if (methodType.onceReceiver()) {
             context.affinityFlow.bindReceiver(thisToken);
         }
         context.frame.scopedReturnAllowed = methodType.scopedResult();
@@ -496,6 +655,8 @@ final class DeclarationResolver {
             context.frame.flowState = enclosingFlow;
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.resolvingContractDefault = enclosingContractDefault;
+            context.frame.resolvingContractDefaultOwner = enclosingContractDefaultOwner;
             context.activeTypeSubstitutions = previousTypeSubstitutions;
             if (enclosingEffects != null) RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
@@ -569,19 +730,37 @@ final class DeclarationResolver {
                 }
             })) invalidProperties.add(property);
         }
-        final var methodNames = new HashSet<String>();
+        final var methodFamilies = new LinkedHashMap<String, List<Stmt.Method>>();
         final var invalidMethods = Collections.newSetFromMap(new IdentityHashMap<Stmt.Method, Boolean>());
         for (final var method : declaration.methods()) {
             if (!Resolver.attemptMember(context, () -> {
-                if (fieldNames.contains(method.name().lexeme()) || !methodNames.add(method.name().lexeme())) {
+                final var family = methodFamilies.computeIfAbsent(method.name().lexeme(),
+                        _ -> new ArrayList<>());
+                final var contextKey = method.typeDescriptor().receiverContext();
+                final var sameContext = family.stream().anyMatch(existing ->
+                        existing.typeDescriptor().receiverContext() == contextKey);
+                if (fieldNames.contains(method.name().lexeme()) || sameContext) {
                     Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                             method.name(), "Duplicate class member."));
+                } else if (!family.isEmpty()
+                        && !declarationUsesContractVariant(context, declaration,
+                                method.name().lexeme(), contextKey)) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, method.name(),
+                            "Same-name receiver-context members on a class are allowed only when they "
+                                    + "satisfy contract variants; '" + method.name().lexeme()
+                                    + "' has no matching contract variant."));
                 }
+                family.add(method);
                 TypeResolver.validateFunctionTypes(context, method.typeDescriptor(), method.name());
                 TypeResolver.validateTypeParameterBounds(context, method.typeDescriptor(), method.name());
             })) invalidMethods.add(method);
         }
         final var staticNames = new HashSet<String>();
+        final var methodNames = new HashSet<String>();
+        for (final var method : declaration.methods()) {
+            methodNames.add(method.name().lexeme());
+        }
         final var invalidStaticFunctions =
                 Collections.newSetFromMap(new IdentityHashMap<Stmt.Function, Boolean>());
         for (final var function : declaration.staticFunctions()) {
@@ -1180,7 +1359,9 @@ final class DeclarationResolver {
             context.frame.scopedReceiverOrigin =
                     context.scopedFlow.bindReceiver(thisToken, method.name().lexeme());
         }
-        if (method.typeDescriptor().onceReceiver() || method.typeDescriptor().borrowReceiver()) {
+        if (method.typeDescriptor().borrowReceiver()) {
+            context.affinityFlow.bindBorrowedParameter(thisToken);
+        } else if (method.typeDescriptor().onceReceiver()) {
             context.affinityFlow.bindReceiver(thisToken);
         }
         context.frame.scopedReturnAllowed = method.typeDescriptor().scopedResult();
@@ -1407,13 +1588,35 @@ final class DeclarationResolver {
         for (int i = 0; i < contract.typeParameters().size(); i++) {
             substitutions.put(contract.typeParameters().get(i), contractUse.typeArguments().get(i));
         }
-        final var implementationType = ContractSelf.classType(declaration);
+                final var implementationType = ContractSelf.classType(declaration);
+        final var supportedVariants = supportedVariants(context, declaration);
         final var methodErrors = new ArrayList<ResolutionError>();
         ResolutionError firstMethodError = null;
         var firstMethodErrorIndex = -1;
         for (final var required : contract.methods()) {
+            final var family = !required.isStatic()
+                    && isReceiverContextFamily(contract, required.name().lexeme());
             final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
                     required.typeDescriptor(), substitutions), implementationType);
+            final var supportedNow = supportedVariants.getOrDefault(required, false);
+            if (!required.isStatic() && !supportedNow) {
+                if (family) continue;
+                if (required.isDefault()) {
+                    methodErrors.add(new ResolutionError(
+                            DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION, origin,
+                            "Contract '" + contractUse.name().lexeme() + "' default '"
+                                    + required.name().lexeme() + "' is not supported by this class"
+                                    + (hasDefaultDependencyCycle(context, contract,
+                                            required.name().lexeme())
+                                            ? ": its defaults form a dependency cycle without an explicit "
+                                                    + "implementation." : ".")));
+                    if (firstMethodError == null) {
+                        firstMethodError = methodErrors.getLast();
+                        firstMethodErrorIndex = methodErrors.size() - 1;
+                    }
+                    continue;
+                }
+            }
             if (required.isStatic()) {
                 final var staticImplementation = declaration.staticFunctions().stream()
                         .filter(function -> function.name().lexeme().equals(required.name().lexeme()))
@@ -1445,8 +1648,8 @@ final class DeclarationResolver {
             final var implementation = declaration.methods().stream()
                     .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
                     .filter(method -> method.isPublic() && method.isMutating() == required.isMutating()
-                            && compatibleMethodSignatures(context, requiredType, required.variadic(),
-                                    method.typeDescriptor(), method.variadic()))
+                            && variantCompatible(context, requiredType, required.variadic(),
+                                    method.typeDescriptor(), method.variadic(), family))
                     .findFirst()
                     .orElse(null);
             final var staticImplementation = implementation == null
@@ -1467,7 +1670,8 @@ final class DeclarationResolver {
                     : null;
             final var defaults = implementation == null && staticImplementation == null
                     && constructorImplementation == null
-                    ? defaultMethodsFor(context, declaration, requiredType, required.variadic())
+                    ? defaultMethodsFor(context, declaration, requiredType, required.variadic(),
+                            family ? requiredType.receiverContext() : null)
                     : List.<Resolver.DefaultMethodSelection>of();
             if (defaults.size() > 1) {
                 methodErrors.add(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
@@ -1517,6 +1721,26 @@ final class DeclarationResolver {
                     firstMethodErrorIndex = methodErrors.size();
                 }
                 methodErrors.add(methodError);
+            }
+        }
+        final var familyNames = new LinkedHashSet<String>();
+        for (final var required : contract.methods()) {
+            if (required.isStatic()
+                    || !isReceiverContextFamily(contract, required.name().lexeme())) continue;
+            if (!familyNames.add(required.name().lexeme())) continue;
+            final var anySupported = contract.methods().stream()
+                    .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
+                    .anyMatch(method -> supportedVariants.getOrDefault(method, false));
+            if (!anySupported) {
+                methodErrors.add(new ResolutionError(
+                        DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION, origin,
+                        "Contract '" + contractUse.name().lexeme()
+                                + "' requires at least one supported receiver-context variant of '"
+                                + required.name().lexeme() + "', but this class supplies none."
+                                + (hasDefaultDependencyCycle(context, contract,
+                                        required.name().lexeme())
+                                        ? " Its defaults form a dependency cycle without an explicit "
+                                                + "implementation." : "")));
             }
         }
         if (!methodErrors.isEmpty()) {
@@ -1637,18 +1861,24 @@ final class DeclarationResolver {
         if (declaration.closingBrace() == null) return List.of();
         final var stubs = new ArrayList<String>();
         final var stubNames = new HashSet<String>();
+        final var supportedVariants = supportedVariants(context, declaration);
         for (final var applied : ContractComposition.closure(context, rootContractUse)) {
             for (final var required : applied.declaration().methods()) {
                 if (ContractComposition.isShadowedByAncestor(context, rootContractUse,
-                        applied.use(), required.name().lexeme())) continue;
+                        applied.use(), required)) continue;
+                if (!required.isStatic() && isReceiverContextFamily(
+                        applied.declaration(), required.name().lexeme())
+                        && supportedVariants.getOrDefault(required, false)) continue;
                 final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
                         required.typeDescriptor(), applied.substitutions()),
                         ContractSelf.classType(declaration));
+                final var family = !required.isStatic()
+                        && isReceiverContextFamily(applied.declaration(), required.name().lexeme());
                 final var implementation = declaration.methods().stream()
                         .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
                         .filter(method -> method.isPublic() && method.isMutating() == required.isMutating()
-                                && compatibleMethodSignatures(context, requiredType, required.variadic(),
-                                        method.typeDescriptor(), method.variadic()))
+                                && variantCompatible(context, requiredType, required.variadic(),
+                                        method.typeDescriptor(), method.variadic(), family))
                         .findFirst()
                         .orElse(null);
                 final var staticImplementation = implementation == null
@@ -1670,7 +1900,8 @@ final class DeclarationResolver {
                         : null;
                 final var defaults = implementation == null && staticImplementation == null
                         && constructorImplementation == null
-                        ? defaultMethodsFor(context, declaration, requiredType, required.variadic())
+                        ? defaultMethodsFor(context, declaration, requiredType, required.variadic(),
+                                family ? requiredType.receiverContext() : null)
                         : List.<Resolver.DefaultMethodSelection>of();
                 final var hasDefault = defaults.size() == 1
                         && defaults.getFirst().method().isMutating() == required.isMutating();
@@ -1694,16 +1925,51 @@ final class DeclarationResolver {
         final var substitutions = contractSubstitutions(context, requiredUse);
         final var requiredType = ContractSelf.method((FunctionDescriptor) TypeSubstitution.substitute(
                 required.typeDescriptor(), substitutions), ContractSelf.classType(declaration));
-        final var matches = defaultMethodsFor(context, declaration, requiredType, required.variadic());
+        final var contract = context.contracts.get(requiredUse.name().lexeme());
+        final var family = !required.isStatic() && contract != null
+                && isReceiverContextFamily(contract, required.name().lexeme());
+        final var matches = defaultMethodsFor(context, declaration, requiredType, required.variadic(),
+                family ? requiredType.receiverContext() : null);
         return matches.size() == 1
                 && matches.getFirst().method().isMutating() == required.isMutating()
                 ? matches.getFirst()
                 : null;
     }
 
+    private static boolean hasDefaultDependencyCycle(final ResolutionContext context,
+                                                     final Stmt.ContractDecl contract,
+                                                     final String methodName) {
+        final var defaults = contract.methods().stream()
+                .filter(method -> method.isDefault()
+                        && method.name().lexeme().equals(methodName)).toList();
+        for (final var start : defaults) {
+            final var visited = new HashSet<Stmt.ContractMethod>();
+            final var stack = new ArrayDeque<Stmt.ContractMethod>();
+            stack.add(start);
+            while (!stack.isEmpty()) {
+                final var current = stack.removeLast();
+                if (!visited.add(current)) continue;
+                for (final var dependency : context.contractDefaultDependencies
+                        .getOrDefault(current, Set.of())) {
+                    if (dependency == start) return true;
+                    if (dependency.isDefault()) stack.add(dependency);
+                }
+            }
+        }
+        return false;
+    }
+
     private static List<Resolver.DefaultMethodSelection> defaultMethodsFor(final ResolutionContext context, final Stmt.ClassDecl declaration,
                                                                    final FunctionDescriptor requiredType,
                                                                    final boolean requiredVariadic) {
+        return defaultMethodsFor(context, declaration, requiredType, requiredVariadic, null);
+    }
+
+    private static List<Resolver.DefaultMethodSelection> defaultMethodsFor(final ResolutionContext context,
+                                                                   final Stmt.ClassDecl declaration,
+                                                                   final FunctionDescriptor requiredType,
+                                                                   final boolean requiredVariadic,
+                                                                   final ReceiverContext requiredContext) {
         final var matches = new ArrayList<Resolver.DefaultMethodSelection>();
         final var seen = new HashSet<String>();
         for (final var root : declaration.contractUses()) {
@@ -1711,17 +1977,19 @@ final class DeclarationResolver {
                 final var candidateContract = applied.declaration();
                 final var substitutions = applied.substitutions();
                 for (final var candidate : candidateContract.methods()) {
-                    if (ContractComposition.isShadowedByAncestor(context, root, applied.use(),
-                            candidate.name().lexeme())) continue;
+                    if (ContractComposition.isShadowedByAncestor(context, root, applied.use(), candidate)) continue;
                     final var key = applied.use().name().lexeme() + applied.use().typeArguments()
-                            + "#" + candidate.name().lexeme();
+                            + "#" + candidate.name().lexeme() + "#"
+                            + candidate.typeDescriptor().receiverContext().name();
                     if (!seen.add(key)) continue;
                 if (!candidate.isDefault()
                         || !candidate.name().lexeme().equals(requiredType.name())) continue;
                 final var projectedType = (FunctionDescriptor) TypeSubstitution.substitute(
                         candidate.typeDescriptor(), substitutions);
                 final var candidateType = ContractSelf.method(projectedType, ContractSelf.classType(declaration));
-                if (compatibleMethodSignatures(context, requiredType, requiredVariadic,
+                if ((requiredContext == null
+                        || candidateType.receiverContext() == requiredContext)
+                        && compatibleMethodSignatures(context, requiredType, requiredVariadic,
                         candidateType, candidate.variadic())) {
                     matches.add(new Resolver.DefaultMethodSelection(candidateContract.name().lexeme(), candidate,
                             candidateType, projectedType.receiverType()));
@@ -1736,16 +2004,19 @@ final class DeclarationResolver {
                                                                        final String methodName) {
         final var matches = new ArrayList<Resolver.DefaultMethodSelection>();
         final var seen = new HashSet<String>();
+        final var supportedVariants = supportedVariants(context, declaration);
         for (final var root : declaration.contractUses()) {
             for (final var applied : ContractComposition.closure(context, root)) {
                 final var contract = applied.declaration();
                 final var substitutions = applied.substitutions();
                 for (final var method : contract.methods()) {
-                    if (ContractComposition.isShadowedByAncestor(context, root, applied.use(),
-                            method.name().lexeme())) continue;
+                    if (ContractComposition.isShadowedByAncestor(context, root, applied.use(), method)) continue;
                     final var key = applied.use().name().lexeme() + applied.use().typeArguments()
-                            + "#" + method.name().lexeme();
+                            + "#" + method.name().lexeme() + "#"
+                            + method.typeDescriptor().receiverContext().name();
                     if (!seen.add(key)) continue;
+                    if (!method.isStatic() && isReceiverContextFamily(contract, method.name().lexeme())
+                            && !supportedVariants.getOrDefault(method, false)) continue;
                 if ((!method.isDefault()
                         && method.minimumArity()
                             == Stmt.fixedArity(method.parameters(), method.variadic()))
@@ -1850,11 +2121,14 @@ final class DeclarationResolver {
                                              final Stmt.ClassDecl declaration,
                                              final FunctionDescriptor requiredType,
                                              final Stmt.ContractMethod required) {
+        final var contract = context.contracts.get(requiredType.name());
+        final var family = contract != null
+                && isReceiverContextFamily(contract, required.name().lexeme());
         return declaration.methods().stream()
                 .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
                 .anyMatch(method -> method.isPublic() && method.isMutating() == required.isMutating()
-                        && compatibleMethodSignatures(context, requiredType, required.variadic(),
-                                method.typeDescriptor(), method.variadic()));
+                        && variantCompatible(context, requiredType, required.variadic(),
+                                method.typeDescriptor(), method.variadic(), family));
     }
 
     static Stmt.NamedConstructor constructorImplementation(

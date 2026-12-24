@@ -545,7 +545,9 @@ final class BytecodeEmitter {
         final var owner = context.resolution.classes().get(ownerName);
         final var lowered = owner != null
                 && UnitAbi.emitsVoidMethod(context, owner, method, erased);
-        composer.invokevirtual(ClassDesc.of(ownerName), call.name.lexeme(),
+        composer.invokevirtual(ClassDesc.of(ownerName),
+                call.resolvedJvmMethodName() != null
+                        ? call.resolvedJvmMethodName() : call.name.lexeme(),
                 lowered ? methodDescriptor.changeReturnType(ConstantDescs.CD_void) : methodDescriptor);
         context.lastEmittedVoid = lowered;
         context.lastEmittedType = TypeDescriptor.ofUnit();
@@ -2054,8 +2056,16 @@ final class BytecodeEmitter {
                 if (contract == null) continue;
                 final var contractUse = ContractComposition.fromType(bound);
                 if (contractUse == null) continue;
-                for (final var method : ContractComposition.methods(
-                        context.resolution.contracts(), contractUse)) {
+                final var allMethods = ContractComposition.methods(
+                        context.resolution.contracts(), contractUse);
+                final var usedSlots = context.resolution.requiredContractMethodSlots().get(parameter);
+                for (final var method : allMethods) {
+                    if (ContractComposition.isShadowedByAncestor(context.resolution.contracts(),
+                            contractUse, method.applied().use(), method.method())) continue;
+                    if (usedSlots != null && !usedSlots.isEmpty()
+                            && allMethods.stream().filter(other -> other.method().name().lexeme()
+                                    .equals(method.method().name().lexeme())).count() > 1
+                            && !usedSlots.contains(method.index())) continue;
                     final var token = Expr.methodEvidenceToken(parameter, boundIndex, method.index());
                     fields.add(new EvidenceField(token, evidenceFieldName(namespace, ownerKey,
                             parameterIndex, boundIndex, "method", method.index())));
@@ -2217,7 +2227,9 @@ final class BytecodeEmitter {
                     case INTERFACE -> {
                         final var contract = context.resolution.contracts().get(argument.ownerName());
                         final var method = contract == null ? null : contract.methods().stream()
-                                .filter(candidate -> candidate.name().lexeme()
+                                .filter(candidate -> com.maruseron.zeron.analize.ReceiverVariants
+                                        .jvmName(context.resolution, contract, candidate.name().lexeme(),
+                                                candidate.typeDescriptor().receiverContext())
                                         .equals(argument.constructorName()))
                                 .findFirst().orElse(null);
                         if (method == null) {
@@ -2773,6 +2785,8 @@ final class BytecodeEmitter {
                 .filter(method -> method.name().lexeme().equals(call.name.lexeme()))
                 .findFirst()
                 .orElse(null);
+        final var invokedMethodName = call.resolvedJvmMethodName() != null
+                ? call.resolvedJvmMethodName() : call.name.lexeme();
         final var descriptor = classMethod != null
                 ? classMethod.typeDescriptor()
                 : contractMethod.typeDescriptor();
@@ -2827,26 +2841,26 @@ final class BytecodeEmitter {
                 ? methodType.changeReturnType(ConstantDescs.CD_void)
                 : methodType;
         if (contractMethod != null) {
-            composer.invokeinterface(ClassDesc.of(ownerName), call.name.lexeme(),
+            composer.invokeinterface(ClassDesc.of(ownerName), invokedMethodName,
                     invocationType);
         } else if (classOwner != null && classOwner.isEffect() && classMethod.isPublic()
                 && classOwner.typeParameters().isEmpty()
                 && context.resolution.isStatelessEffect(ownerName)) {
-            composer.invokeinterface(ClassDesc.of(ownerName), call.name.lexeme(),
+            composer.invokeinterface(ClassDesc.of(ownerName), invokedMethodName,
                     invocationType);
         } else if (!classMethod.isPublic() && needsLambdaAccessBridge(context, ownerName)) {
             final var erasedDescriptor = (FunctionDescriptor) TypeSubstitution.erase(invokedType);
             final var bridgeParameters = new ArrayList<TypeDescriptor>();
             bridgeParameters.add(TypeDescriptor.of(ownerName));
             bridgeParameters.addAll(erasedDescriptor.parameters());
-            composer.invokestatic(ClassDesc.of(ownerName), NominalTypeEmitter.lambdaMethodBridge(call.name.lexeme()),
+            composer.invokestatic(ClassDesc.of(ownerName), NominalTypeEmitter.lambdaMethodBridge(invokedMethodName),
                     withHiddenParameters(toJavaMethodDescriptor(erasedDescriptor, bridgeParameters),
                             call.evidenceArguments().size(), call.reifiedArguments().size()));
         } else if (!classMethod.isPublic() && !context.emittingLambdaImplementation) {
-            composer.invokespecial(ClassDesc.of(ownerName), call.name.lexeme(),
+            composer.invokespecial(ClassDesc.of(ownerName), invokedMethodName,
                     invocationType);
         } else {
-            composer.invokevirtual(ClassDesc.of(ownerName), call.name.lexeme(),
+            composer.invokevirtual(ClassDesc.of(ownerName), invokedMethodName,
                     invocationType);
         }
         if (loweredMethod) {

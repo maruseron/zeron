@@ -34,7 +34,8 @@ import java.util.jar.JarFile;
 
 public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 List<ExportedDeclaration> declarations,
-                                List<FunctionShapeExport> shapes) {
+                                List<FunctionShapeExport> shapes,
+                                List<ReceiverVariantExport> receiverVariants) {
     private static final int MAGIC = 0x5A415049;
     public static final int VERSION = ZeronVersions.API_INDEX_SCHEMA_VERSION;
     /// ZEP-0199 stages 3-4 add the exported function-shape table (`FunctionShapeExport`). Indexes
@@ -55,6 +56,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     private static final int SCHEMA_WITH_CANONICAL_BOUNDS = 33;
     /// Schema 34 adds the canonical-constructor `once` result flag (ZEP-0252).
     private static final int SCHEMA_WITH_CONSTRUCTOR_ONCE = 34;
+    /// Schema 35 adds receiver-context variant metadata: operation, receiver context, stable JVM
+    /// name, required/supported slots, default flag, and default dependency slots (ZEP-0253).
+    private static final int SCHEMA_WITH_RECEIVER_VARIANTS = 35;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -70,11 +74,45 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     public ZeronLibraryIndex {
         declarations = List.copyOf(declarations);
         shapes = List.copyOf(shapes);
+        receiverVariants = List.copyOf(receiverVariants);
     }
 
     public ZeronLibraryIndex(final int standardLibraryApiVersion,
                              final List<ExportedDeclaration> declarations) {
-        this(standardLibraryApiVersion, declarations, List.of());
+        this(standardLibraryApiVersion, declarations, List.of(), List.of());
+    }
+
+    public ZeronLibraryIndex(final int standardLibraryApiVersion,
+                             final List<ExportedDeclaration> declarations,
+                             final List<FunctionShapeExport> shapes) {
+        this(standardLibraryApiVersion, declarations, shapes, List.of());
+    }
+
+    /// One receiver-context variant slot (ZEP-0253). Contract declarations export their variant
+    /// keys, implementations export the slots they support, and generic callables export the
+    /// slots they require. Defaults record their same-contract dependency slots so separate
+    /// compilation can recompute the supported fixed point.
+    public record ReceiverVariantExport(String ownerName, String contractName, String operationName,
+                                        ReceiverContext receiverContext, String jvmName,
+                                        boolean defaultMethod, boolean required, boolean supported,
+                                        List<String> defaultDependencies) {
+        public ReceiverVariantExport {
+            Objects.requireNonNull(ownerName);
+            Objects.requireNonNull(contractName);
+            Objects.requireNonNull(operationName);
+            Objects.requireNonNull(receiverContext);
+            Objects.requireNonNull(jvmName);
+            defaultDependencies = List.copyOf(defaultDependencies);
+        }
+
+        public ReceiverVariantExport(final String ownerName, final String contractName,
+                                     final String operationName,
+                                     final ReceiverContext receiverContext, final String jvmName,
+                                     final boolean defaultMethod, final boolean required,
+                                     final boolean supported) {
+            this(ownerName, contractName, operationName, receiverContext, jvmName,
+                    defaultMethod, required, supported, List.of());
+        }
     }
 
     /// ZEP-0199 stages 3-4: one exported function-shape record. `name` is the rendered interface
@@ -1468,6 +1506,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                     final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
                                                     final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
         final var exports = new ArrayList<ExportedDeclaration>();
+        final var receiverVariants = new ArrayList<ReceiverVariantExport>();
         var witnessIndex = 0;
         for (final var unit : units) {
             if (unit.metadataOnly()
@@ -1597,9 +1636,23 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         classDeclaration.namedConstructors().stream().filter(Stmt.NamedConstructor::isPublic)
                                 .forEach(constructor -> addDocumentationExport(exports, unit,
                                         classQualifiedName + "." + constructor.name().lexeme(), constructor.name()));
-                        classDeclaration.patterns().stream().filter(Stmt.Pattern::isPublic)
+                                                classDeclaration.patterns().stream().filter(Stmt.Pattern::isPublic)
                                 .forEach(pattern -> addDocumentationExport(exports, unit,
                                         classQualifiedName + "." + pattern.name().lexeme(), pattern.name()));
+                        for (final var method : classDeclaration.methods()) {
+                            if (!method.isPublic()) continue;
+                            final var family = classDeclaration.methods().stream()
+                                    .filter(other -> other.name().lexeme()
+                                            .equals(method.name().lexeme())).count() > 1;
+                            final var receiverContext = method.typeDescriptor().receiverContext();
+                            if (!family && receiverContext.ordinary()) continue;
+                            final var jvmName = family && !receiverContext.ordinary()
+                                    ? receiverContext.jvmName(method.name().lexeme())
+                                    : method.name().lexeme();
+                            receiverVariants.add(new ReceiverVariantExport(
+                                    classQualifiedName, "", method.name().lexeme(),
+                                    receiverContext, jvmName, false, false, true));
+                        }
                         addDerivedWitnessExports(exports, unit.packageName(), unit.imports(),
                                 classDeclaration.name(),
                                 classDeclaration.typeParameters(),
@@ -1733,6 +1786,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                             unit.packageName(), contract.name().lexeme()))));
                             final var contractQualifiedName = qualify(
                                     unit.packageName(), contract.name().lexeme());
+                            for (final var method : contract.methods()) {
+                                final var family = contract.methods().stream()
+                                        .filter(other -> other.name().lexeme()
+                                                .equals(method.name().lexeme())).count() > 1;
+                                final var receiverContext = method.typeDescriptor().receiverContext();
+                                if (!family && receiverContext.ordinary()) continue;
+                                final var jvmName = family && !receiverContext.ordinary()
+                                        ? receiverContext.jvmName(method.name().lexeme())
+                                        : method.name().lexeme();
+                                receiverVariants.add(new ReceiverVariantExport(
+                                        contractQualifiedName, contractQualifiedName,
+                                        method.name().lexeme(), receiverContext, jvmName,
+                                        method.isDefault(), true, false));
+                            }
                             contract.methods().forEach(method -> addDocumentationExport(exports, unit,
                                     contractQualifiedName + "." + method.name().lexeme(), method.name()));
                             contract.properties().forEach(property -> addDocumentationExport(exports, unit,
@@ -1844,7 +1911,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
         exports.sort(Comparator.comparing(ExportedDeclaration::qualifiedName)
                 .thenComparing(declaration -> declaration.getClass().getName()));
-        return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes);
+        receiverVariants.sort(Comparator.comparing(ReceiverVariantExport::ownerName)
+                .thenComparing(ReceiverVariantExport::operationName)
+                .thenComparing(variant -> variant.receiverContext().name())
+                .thenComparing(ReceiverVariantExport::jvmName));
+        return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes,
+                receiverVariants);
     }
 
     private static ModelExport modelExport(final String qualifiedName,
@@ -1971,6 +2043,18 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 output.writeUTF(shape.name());
                 output.writeBoolean(shape.objectSuperinterface());
             }
+            output.writeInt(receiverVariants.size());
+            for (final var variant : receiverVariants) {
+                output.writeUTF(variant.ownerName());
+                output.writeUTF(variant.contractName());
+                output.writeUTF(variant.operationName());
+                output.writeByte(variant.receiverContext().ordinal());
+                output.writeUTF(variant.jvmName());
+                output.writeBoolean(variant.defaultMethod());
+                output.writeBoolean(variant.required());
+                output.writeBoolean(variant.supported());
+                writeStrings(output, variant.defaultDependencies());
+            }
         }
     }
 
@@ -2005,6 +2089,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (input.readInt() != MAGIC) throw new IOException("Not a Zeron library index.");
         final var version = input.readInt();
         if (version != VERSION
+                && version != SCHEMA_WITH_CONSTRUCTOR_ONCE
                 && version != SCHEMA_WITH_CANONICAL_BOUNDS
                 && version != SCHEMA_WITH_PARAMETER_REFINEMENTS
                 && version != SCHEMA_WITH_PREDICATE_ENCODING
@@ -2029,11 +2114,32 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         input.readBoolean()));
             }
         }
+        final var receiverVariants = new ArrayList<ReceiverVariantExport>();
+        if (version >= SCHEMA_WITH_RECEIVER_VARIANTS) {
+            final var variantCount = readCount(input);
+            final var contexts = ReceiverContext.values();
+            for (int i = 0; i < variantCount; i++) {
+                final var ownerName = input.readUTF();
+                final var contractName = input.readUTF();
+                final var operationName = input.readUTF();
+                final var contextOrdinal = input.readUnsignedByte();
+                if (contextOrdinal >= contexts.length) throw new IOException("Invalid receiver context.");
+                final var jvmName = input.readUTF();
+                final var defaultMethod = input.readBoolean();
+                final var required = input.readBoolean();
+                final var supported = input.readBoolean();
+                final var dependencies = readStrings(input);
+                receiverVariants.add(new ReceiverVariantExport(ownerName, contractName,
+                        operationName, contexts[contextOrdinal], jvmName, defaultMethod,
+                        required, supported, dependencies));
+            }
+        }
         if (input.read() != -1) throw new IOException("Trailing data in Zeron library index.");
         if (version == LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES) {
             rejectLegacyUnitExports(declarations);
         }
-        return new ZeronLibraryIndex(standardLibraryApiVersion, declarations, shapes);
+        return new ZeronLibraryIndex(standardLibraryApiVersion, declarations, shapes,
+                receiverVariants);
     }
 
     public static ZeronLibraryIndex readFromDirectory(final Path root) throws IOException {

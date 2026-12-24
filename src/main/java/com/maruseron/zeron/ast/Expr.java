@@ -142,6 +142,7 @@ public sealed interface Expr {
         private boolean internalNewtypeConstructor;
         private NewtypeValidation newtypeValidation = NewtypeValidation.NONE;
         private String resolvedOwnerName;
+        private String resolvedJvmMethodName;
         private boolean receiverRequiresCast;
         private JavaCallTarget javaCallTarget;
         private TypeDescriptor variadicElementType;
@@ -224,6 +225,8 @@ public sealed interface Expr {
         }
         public String resolvedOwnerName() { return resolvedOwnerName; }
         public void setResolvedOwnerName(String name) { resolvedOwnerName = name; }
+        public String resolvedJvmMethodName() { return resolvedJvmMethodName; }
+        public void setResolvedJvmMethodName(String name) { resolvedJvmMethodName = name; }
         public boolean receiverRequiresCast() { return receiverRequiresCast; }
         public void setReceiverRequiresCast(boolean value) { receiverRequiresCast = value; }
         public JavaCallTarget javaCallTarget() { return javaCallTarget; }

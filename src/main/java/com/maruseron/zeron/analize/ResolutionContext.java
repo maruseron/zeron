@@ -75,6 +75,12 @@ final class ResolutionContext {
     final Set<Stmt.Function> newtypeWitnessHelpers =
             Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<Token, TypeDescriptor> referenceTypes = new IdentityHashMap<>();
+    /// ZEP-0253: same-contract method variants called by each contract default body.
+    final Map<Stmt.ContractMethod, Set<Stmt.ContractMethod>> contractDefaultDependencies =
+            new IdentityHashMap<>();
+    /// ZEP-0253: contract method slots that each generic type parameter actually uses.
+    final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots =
+            new IdentityHashMap<>();
     final Map<String, Deque<ResumeToken>> resumeTokens = new LinkedHashMap<>();
     /// A response token for a level-2 tail resume, or a `Cont<Response, T>` for a level-3 case.
     record ResumeToken(TypeDescriptor response, TypeDescriptor result, boolean continuation) {}

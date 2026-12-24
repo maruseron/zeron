@@ -1051,19 +1051,79 @@ final class TypeClassEvidence {
         }
     }
 
+    private static String witnessVariantName(final Stmt.Witness witness, final Stmt.ContractDecl contract,
+                                             final Stmt.ContractMethod required) {
+        final var family = DeclarationResolver.isReceiverContextFamily(contract,
+                required.name().lexeme());
+        return SyntheticNames.witnessMethod(witness.name(), family
+                ? required.typeDescriptor().receiverContext().jvmName(required.name().lexeme())
+                : required.name().lexeme());
+    }
+
+    private static boolean witnessProvidesVariant(final Stmt.Witness witness,
+                                                  final Stmt.ContractDecl contract,
+                                                  final ContractComposition.MethodSlot slot) {
+        final var required = slot.method();
+        final var family = DeclarationResolver.isReceiverContextFamily(contract,
+                required.name().lexeme());
+        final var requiredContext = ((FunctionDescriptor) TypeSubstitution.substitute(
+                required.typeDescriptor(), slot.applied().substitutions())).receiverContext();
+        return witness.methods().stream().anyMatch(method ->
+                method.requirementName().lexeme().equals(required.name().lexeme())
+                        && (!family || method.methodSignature().typeDescriptor().receiverContext()
+                                == requiredContext));
+    }
+
+    private static Set<Stmt.ContractMethod> supportedWitnessDefaults(
+            final ResolutionContext context, final Stmt.Witness witness,
+            final Stmt.ContractDecl contract, final List<ContractComposition.MethodSlot> slots) {
+        final var supported = new HashSet<Stmt.ContractMethod>();
+        final var explicit = new HashSet<Stmt.ContractMethod>();
+        for (final var slot : slots) {
+            if (slot.applied().declaration() != contract) continue;
+            if (!slot.method().isStatic() && !slot.method().isDefault()
+                    && witnessProvidesVariant(witness, contract, slot)) {
+                explicit.add(slot.method());
+                supported.add(slot.method());
+            }
+        }
+        var changed = true;
+        while (changed) {
+            changed = false;
+            for (final var slot : slots) {
+                if (slot.applied().declaration() != contract) continue;
+                final var method = slot.method();
+                if (!method.isDefault() || supported.contains(method)) continue;
+                if (witnessProvidesVariant(witness, contract, slot)) {
+                    supported.add(method);
+                    changed = true;
+                    continue;
+                }
+                final var dependencies = context.contractDefaultDependencies.get(method);
+                if (dependencies == null || dependencies.isEmpty()
+                        || dependencies.stream().allMatch(supported::contains)) {
+                    supported.add(method);
+                    changed = true;
+                }
+            }
+        }
+        return supported;
+    }
+
     private static void synthesizeDefaultWitnessMethods(final ResolutionContext context,
                                                         final Stmt.Witness witness,
                                                         final Stmt.ContractDecl contract,
                                                         final Map<TypeParameterDescriptor, TypeDescriptor> targetSubstitutions,
                                                         final List<TypeDescriptor> contractArguments) {
-        final var implementedNames = witness.methods().stream()
-                .map(method -> method.requirementName().lexeme())
-                .collect(java.util.stream.Collectors.toSet());
+        final var allSlots = ContractComposition.methods(
+                context, contractUse(witness.contractType()));
+        final var supportedDefaults = supportedWitnessDefaults(context, witness, contract, allSlots);
         final var classBlock = isClassHktImplementation(context, witness);
-        for (final var slot : ContractComposition.methods(context, contractUse(witness.contractType()))) {
+        for (final var slot : allSlots) {
             final var required = slot.method();
             if (slot.applied().declaration() != contract) continue;
-            if (!required.isDefault() || implementedNames.contains(required.name().lexeme())) continue;
+            if (!required.isDefault() || witnessProvidesVariant(witness, contract, slot)
+                    || !supportedDefaults.contains(required)) continue;
             if (classBlock && !contract.higherKinded() && !required.isStatic()) continue;
             if (required.isMutating()) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
@@ -1078,7 +1138,7 @@ final class TypeClassEvidence {
                     required.variadic());
             final var helperName = new com.maruseron.zeron.scan.Token(
                     com.maruseron.zeron.scan.TokenType.IDENTIFIER,
-                    SyntheticNames.witnessMethod(witness.name(), required.name().lexeme()),
+                    witnessVariantName(witness, contract, required),
                     null, required.name().span());
             final var helperParameters = new ArrayList<com.maruseron.zeron.scan.Token>();
             if (!required.isStatic()) {
@@ -1108,26 +1168,27 @@ final class TypeClassEvidence {
             final Stmt.ContractDecl contract, final Stmt.ClassDecl target,
             final Map<TypeParameterDescriptor, TypeDescriptor> classSubstitutions) {
         if (!witness.delegating() || target == null) return;
-        final var implementedNames = witness.methods().stream()
-                .map(method -> method.requirementName().lexeme())
-                .collect(java.util.stream.Collectors.toSet());
-        for (final var slot : ContractComposition.methods(context, contractUse(witness.contractType()))) {
+        final var allSlots = ContractComposition.methods(
+                context, contractUse(witness.contractType()));
+        for (final var slot : allSlots) {
             final var required = slot.method();
             if (slot.applied().declaration() != contract) continue;
             if (required.isDefault() || required.isStatic() || required.isMutating()
-                    || implementedNames.contains(required.name().lexeme())) continue;
+                    || witnessProvidesVariant(witness, contract, slot)) continue;
             final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
                     (FunctionDescriptor) TypeSubstitution.substitute(
                             required.typeDescriptor(), slot.applied().substitutions()),
                     classSubstitutions);
+            final var family = DeclarationResolver.isReceiverContextFamily(contract,
+                    required.name().lexeme());
             final var targetMethod = target.methods().stream()
                     .filter(method -> method.name().lexeme().equals(required.name().lexeme())
                             && method.isPublic() && !method.isMutating())
-                    .filter(method -> DeclarationResolver.compatibleMethodSignatures(
+                    .filter(method -> DeclarationResolver.variantCompatible(
                             context, requiredType, required.variadic(),
                             (FunctionDescriptor) TypeSubstitution.substitute(
                                     method.typeDescriptor(), classSubstitutions),
-                            method.variadic()))
+                            method.variadic(), family))
                     .findFirst()
                     .orElse(null);
             if (targetMethod == null) continue;
@@ -1135,7 +1196,7 @@ final class TypeClassEvidence {
             final var sourceMethod = new Stmt.Function(required.name(), required.parameters(), requiredType,
                     List.of(), false, required.defaultValues(), required.minimumArity(), required.variadic());
             final var helperName = new Token(TokenType.IDENTIFIER,
-                    SyntheticNames.witnessMethod(witness.name(), required.name().lexeme()),
+                    witnessVariantName(witness, contract, required),
                     null, required.name().span());
             final var thisToken = new Token(TokenType.THIS, "this", null, required.name().span());
             final var helperParameters = new ArrayList<Token>();
@@ -1178,13 +1239,24 @@ final class TypeClassEvidence {
         final var implementations = new LinkedHashMap<String, Stmt.WitnessMethod>();
         final var errors = new ArrayList<ResolutionError>();
         for (final var method : witness.methods()) {
-            if (implementations.putIfAbsent(method.requirementName().lexeme(), method) != null) {
+            final var methodContext = method.methodSignature().typeDescriptor().receiverContext();
+            final var methodKey = method.requirementName().lexeme() + "#" + methodContext.name();
+            if (implementations.putIfAbsent(methodKey, method) != null) {
                 errors.add(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         method.requirementName(), "Duplicate witness method implementation."));
             }
             final var requiredSlot = methodSlots.stream()
                     .filter(slot -> slot.method().name().lexeme()
                             .equals(method.requirementName().lexeme()))
+                    .filter(slot -> {
+                        final var family = DeclarationResolver.isReceiverContextFamily(
+                                contract, method.requirementName().lexeme());
+                        if (!family) return true;
+                        final var requiredContext = ((FunctionDescriptor) TypeSubstitution.substitute(
+                                slot.method().typeDescriptor(),
+                                slot.applied().substitutions())).receiverContext();
+                        return requiredContext == methodContext;
+                    })
                     .findFirst().orElse(null);
             if (requiredSlot == null) {
                 final var inheritedOwner = allMethodSlots.stream()
@@ -1235,8 +1307,11 @@ final class TypeClassEvidence {
             }
             final var compatibleRequiredType = mutatingSignature(requiredType, required, witness,
                     requiredSlot.applied().substitutions());
-            if (!DeclarationResolver.compatibleMethodSignatures(context, compatibleRequiredType, required.variadic(),
-                    method.methodSignature().typeDescriptor(), method.methodSignature().variadic())) {
+            final var family = DeclarationResolver.isReceiverContextFamily(
+                    contract, required.name().lexeme());
+            if (!DeclarationResolver.variantCompatible(context, compatibleRequiredType,
+                    required.variadic(), method.methodSignature().typeDescriptor(),
+                    method.methodSignature().variadic(), family)) {
                 errors.add(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                         method.requirementName(), "Witness method does not satisfy the contract requirement."));
             }
@@ -1263,15 +1338,47 @@ final class TypeClassEvidence {
         }
         final var missing = methodSlots.stream()
                 .filter(slot -> !slot.method().isDefault()
-                        && !implementations.containsKey(slot.method().name().lexeme()))
+                        && !implementations.containsKey(slot.method().name().lexeme()
+                                + "#" + ((FunctionDescriptor) TypeSubstitution.substitute(
+                                        slot.method().typeDescriptor(),
+                                        slot.applied().substitutions())).receiverContext().name()))
                 .toList();
         final var partialClassBlock = isClassHktImplementation(context, witness)
                 && !contract.higherKinded();
-        if (!missing.isEmpty() && !partialClassBlock) {
+        final var missingFamilies = new LinkedHashMap<String, List<ContractComposition.MethodSlot>>();
+        final var missingSingle = new ArrayList<ContractComposition.MethodSlot>();
+        for (final var slot : missing) {
+            final var name = slot.method().name().lexeme();
+            if (DeclarationResolver.isReceiverContextFamily(contract, name)) {
+                missingFamilies.computeIfAbsent(name, _ -> new ArrayList<>()).add(slot);
+            } else {
+                missingSingle.add(slot);
+            }
+        }
+        for (final var entry : missingFamilies.entrySet()) {
+            final var anyImplemented = methodSlots.stream()
+                    .filter(slot -> slot.method().name().lexeme().equals(entry.getKey())
+                            && !slot.method().isDefault())
+                    .anyMatch(slot -> implementations.containsKey(slot.method().name().lexeme()
+                            + "#" + ((FunctionDescriptor) TypeSubstitution.substitute(
+                                    slot.method().typeDescriptor(),
+                                    slot.applied().substitutions())).receiverContext().name())
+                            || supportedWitnessDefaults(context, witness, contract,
+                                    allMethodSlots).contains(slot.method()));
+            if (!anyImplemented && !partialClassBlock) {
+                errors.add(new ResolutionError(DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
+                        missing.getFirst().method().name(), "Contract '"
+                                + contract.name().lexeme() + "' requires at least one supported "
+                                + "receiver-context variant of '" + entry.getKey()
+                                + "', but this witness supplies none."));
+            }
+        }
+        if (!missingSingle.isEmpty() && !partialClassBlock) {
+            final var missingList = missingSingle;
             var error = new ResolutionError(DiagnosticCatalog.INCOMPLETE_CONTRACT_IMPLEMENTATION,
                     witness.name(), "Missing witness implementation for contract method '"
-                            + missing.getFirst().method().name().lexeme() + "'.");
-            final var stubs = missing.stream()
+                            + missingList.getFirst().method().name().lexeme() + "'.");
+            final var stubs = missingList.stream()
                     .map(slot -> witnessMethodStub(slot.method(), witnessMethodType(
                             slot)))
                     .toList();
@@ -1435,8 +1542,16 @@ final class TypeClassEvidence {
             final var bound = parameter.bounds().get(boundIndex);
             final var use = contractUse(bound);
             if (use == null) continue;
-            for (final var slot : ContractComposition.methods(context, use)) {
+            final var usedSlots = context.requiredContractMethodSlots.get(parameter);
+            final var allMethods = ContractComposition.methods(context, use);
+            for (final var slot : allMethods) {
                 final var method = slot.method();
+                if (ContractComposition.isShadowedByAncestor(context, use,
+                        slot.applied().use(), method)) continue;
+                if (usedSlots != null && usedSlots.size() > 0
+                        && allMethods.stream().filter(other -> other.method().name().lexeme()
+                                .equals(method.name().lexeme())).count() > 1
+                        && !usedSlots.contains(slot.index())) continue;
                 final var descriptor = (FunctionDescriptor) TypeSubstitution.substitute(
                         method.typeDescriptor(), slot.applied().substitutions());
                 final var methodParameters = new ArrayList<TypeDescriptor>();
@@ -1900,7 +2015,8 @@ final class TypeClassEvidence {
                 }
             }
             final var selected = selectMethod(context, actualType, requiredBound,
-                    requirement.name().lexeme(), where, false, canonical);
+                    requirement.name().lexeme(), where, false, canonical,
+                    requirement.typeDescriptor().receiverContext());
             if (selected == null) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                         "No HKT witness provides '" + requirement.name().lexeme() + "' for '"
@@ -1932,8 +2048,14 @@ final class TypeClassEvidence {
                 if (canonical && !actualParameter.isCanonicalBound(boundIndex)) continue;
                 final var boundUse = contractUse(actualParameter.bounds().get(boundIndex));
                 if (boundUse == null) continue;
+                final var boundContract = context.contracts.get(
+                        nominalName(actualParameter.bounds().get(boundIndex)));
+                final var family = boundContract != null && DeclarationResolver
+                        .isReceiverContextFamily(boundContract, requirement.name().lexeme());
                 for (final var slot : ContractComposition.methods(context, boundUse)) {
                     if (slot.method().name().lexeme().equals(requirement.name().lexeme())
+                            && (!family || slot.method().typeDescriptor().receiverContext()
+                                    == requirement.typeDescriptor().receiverContext())
                             && sameAppliedType(appliedType(slot.applied(), Map.of()), requiredBound)) {
                         return new Expr.EvidenceArgument(actualParameter, boundIndex, slot.index(),
                                 null, null, signatureForMethod(slot, actualParameter),
@@ -1995,6 +2117,16 @@ final class TypeClassEvidence {
                 requiredType.raisedEffects());
 
         final var classDeclaration = context.classes.get(nominalName(concrete));
+        if (classDeclaration != null && !requirement.isStatic()
+                && !classSupportsVariant(context, classDeclaration, requiredBound, requirement)) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                    "Class '" + classDeclaration.name().lexeme() + "' does not support contract '"
+                            + nominalName(requiredBound) + "' operation '"
+                            + requirement.name().lexeme() + "' in the '"
+                            + requirement.typeDescriptor().receiverContext().displayName()
+                            + "' receiver context required here."));
+        }
         if (classDeclaration != null && (requirement.isStatic()
                 || !DeclarationResolver.hasInstanceImplementation(context, classDeclaration,
                         requiredType, requirement))) {
@@ -2035,13 +2167,20 @@ final class TypeClassEvidence {
                     methodType, null, true, Expr.EvidenceHandleKind.STATIC);
         }
         if (context.typeCompatibility.isContractProjection(requiredBound, concrete)) {
+            final var contractDeclaration = context.contracts.get(nominalName(requiredBound));
+            final var interfaceMethodName = contractDeclaration == null
+                    ? requirement.name().lexeme()
+                    : ReceiverVariants.jvmName(context, contractDeclaration,
+                            requirement.name().lexeme(),
+                            requirement.typeDescriptor().receiverContext());
             return new Expr.EvidenceArgument(targetParameter, targetBoundIndex, targetMethodIndex,
-                    nominalName(requiredBound), requirement.name().lexeme(), methodType, null, true,
+                    nominalName(requiredBound), interfaceMethodName, methodType, null, true,
                     Expr.EvidenceHandleKind.INTERFACE);
         }
 
         final var explicit = findMethodWitness(context, requiredBound, concrete,
-                requirement.name().lexeme(), where, canonical);
+                requirement.name().lexeme(), requirement.typeDescriptor().receiverContext(),
+                where, canonical);
         if (explicit != null) {
             final var helperType = (FunctionDescriptor) TypeSubstitution.substitute(
                     explicit.method().implementation().typeDescriptor(), explicit.substitutions());
@@ -2075,9 +2214,43 @@ final class TypeClassEvidence {
         final var productEquality = structuralProductEqualityHandle(context, requiredBound, concrete, requirement,
                 targetParameter, targetBoundIndex, targetMethodIndex, where, canonical);
         if (productEquality != null) return productEquality;
+        final var missingContract = context.contracts.get(nominalName(requiredBound));
+        if (missingContract != null && DeclarationResolver.isReceiverContextFamily(
+                missingContract, requirement.name().lexeme())) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                    "Contract '" + missingContract.name().lexeme() + "' requires operation '"
+                            + requirement.name().lexeme() + "' in the '"
+                            + requirement.typeDescriptor().receiverContext().displayName()
+                            + "' receiver context, but the implementation does not support that "
+                            + "variant."));
+        }
         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                 "No method witness satisfies bound '" + TypeFormatter.format(requiredBound) + "'."));
         throw new IllegalStateException("Unreachable");
+    }
+
+    private static boolean classSupportsVariant(final ResolutionContext context,
+                                                final Stmt.ClassDecl declaration,
+                                                final TypeDescriptor requiredBound,
+                                                final Stmt.ContractMethod requirement) {
+        final var contract = context.contracts.get(nominalName(requiredBound));
+        if (contract == null || requirement.isStatic()
+                || !DeclarationResolver.isReceiverContextFamily(
+                        contract, requirement.name().lexeme())) return true;
+        final var supported = DeclarationResolver.supportedVariants(context, declaration);
+        if (supported.getOrDefault(requirement, false)) return true;
+        for (final var applied : ContractComposition.forClass(context, declaration)) {
+            if (applied.declaration() != contract) continue;
+            for (final var method : applied.declaration().methods()) {
+                if (method.name().lexeme().equals(requirement.name().lexeme())
+                        && method.typeDescriptor().receiverContext()
+                                == requirement.typeDescriptor().receiverContext()) {
+                    return supported.getOrDefault(method, false);
+                }
+            }
+        }
+        return false;
     }
 
     private static TypeDescriptor replaceNewtype(final TypeDescriptor type,
@@ -2210,6 +2383,15 @@ final class TypeClassEvidence {
             final TypeDescriptor concrete, final String methodName,
             final com.maruseron.zeron.scan.Token where) {
         return selectMethod(context, concrete, contractType, methodName, where, false, false);
+    }
+
+    private static WitnessMethodSelection findMethodWitness(
+            final ResolutionContext context, final TypeDescriptor contractType,
+            final TypeDescriptor concrete, final String methodName,
+            final ReceiverContext receiverContext,
+            final com.maruseron.zeron.scan.Token where, final boolean canonical) {
+        return selectMethod(context, concrete, contractType, methodName, where, false, canonical,
+                receiverContext);
     }
 
     private static WitnessMethodSelection findMethodWitness(
@@ -2644,6 +2826,25 @@ final class TypeClassEvidence {
         return selectMethod(context, actualType, null, methodName, where, true);
     }
 
+    static WitnessMethodSelection selectMemberMethod(final ResolutionContext context,
+                                                     final TypeDescriptor actualType,
+                                                     final String methodName,
+                                                     final com.maruseron.zeron.scan.Token where,
+                                                     final ReceiverContext receiverContext) {
+        return selectMethod(context, actualType, null, methodName, where, true, false,
+                receiverContext);
+    }
+
+    static WitnessMethodSelection selectMethod(final ResolutionContext context,
+                                               final TypeDescriptor actualType,
+                                               final TypeDescriptor requiredContractType,
+                                               final String methodName,
+                                               final com.maruseron.zeron.scan.Token where,
+                                               final ReceiverContext receiverContext) {
+        return selectMethod(context, actualType, requiredContractType, methodName, where,
+                false, false, receiverContext);
+    }
+
     static WitnessMethodSelection selectMethod(final ResolutionContext context,
                                                final TypeDescriptor actualType,
                                                final TypeDescriptor requiredContractType,
@@ -2709,6 +2910,18 @@ final class TypeClassEvidence {
                                                final com.maruseron.zeron.scan.Token where,
                                                final boolean receiverMember,
                                                final boolean canonical) {
+        return selectMethod(context, actualType, requiredContractType, methodName, where,
+                receiverMember, canonical, null);
+    }
+
+    private static WitnessMethodSelection selectMethod(final ResolutionContext context,
+                                               final TypeDescriptor actualType,
+                                               final TypeDescriptor requiredContractType,
+                                               final String methodName,
+                                               final com.maruseron.zeron.scan.Token where,
+                                               final boolean receiverMember,
+                                               final boolean canonical,
+                                               final ReceiverContext requiredContext) {
         final var actual = actualType instanceof ReferenceDescriptor reference
                 ? reference.baseType() : actualType;
         final var matches = new ArrayList<WitnessMethodSelection>();
@@ -2734,9 +2947,14 @@ final class TypeClassEvidence {
             if (!prerequisitesAvailable(context, entry.declaration(), substitutions,
                 where, new HashSet<>(), canonical)) continue;
             final var contract = context.contracts.get(nominalName(witnessContract));
+            final var family = contract != null
+                    && DeclarationResolver.isReceiverContextFamily(contract, methodName);
             var hasExplicitMethod = false;
             for (final var method : entry.declaration().methods()) {
                 if (!method.requirementName().lexeme().equals(methodName)) continue;
+                if (family && requiredContext != null
+                        && method.methodSignature().typeDescriptor().receiverContext()
+                                != requiredContext) continue;
                 if (receiverMember && contract != null && contract.higherKinded()
                         && !Stmt.hasReceiverParameter(method.methodSignature().parameters())) continue;
                 final var helperType = (FunctionDescriptor) TypeSubstitution.substitute(
@@ -2754,6 +2972,11 @@ final class TypeClassEvidence {
                         .filter(slot -> slot.applied().declaration() == contract)
                         .filter(slot -> slot.method().isDefault()
                                 && slot.method().name().lexeme().equals(methodName))
+                        .filter(slot -> !family || requiredContext == null
+                                || ((FunctionDescriptor) TypeSubstitution.substitute(
+                                        slot.method().typeDescriptor(),
+                                        slot.applied().substitutions())).receiverContext()
+                                        == requiredContext)
                         .toList();
                 if (defaultSlots.size() > 1) {
                     Zeron.resolutionError(new ResolutionError(

@@ -57,6 +57,9 @@ final class FunctionResolutionFrame {
     String constructorFreshnessOwner;
     /// ZEP-0252: true while resolving a named constructor body.
     boolean resolvingConstructorBody;
+    /// ZEP-0253: the default contract method and owner currently being checked.
+    Stmt.ContractMethod resolvingContractDefault;
+    Stmt.ContractDecl resolvingContractDefaultOwner;
     /// ZEP-0237 stage 5: true while checking a `concat`/`zip` body, which may construct the
     /// combined container from the receiver and its one container argument.
     boolean combinationBodyAllowed;

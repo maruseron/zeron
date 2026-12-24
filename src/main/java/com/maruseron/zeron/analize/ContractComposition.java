@@ -76,18 +76,34 @@ public final class ContractComposition {
         return isShadowedByAncestor(context.contracts, root, target, memberName);
     }
 
+    static boolean isShadowedByAncestor(final ResolutionContext context,
+                                        final Stmt.ContractUse root,
+                                        final Stmt.ContractUse target,
+                                        final Stmt.ContractMethod method) {
+        return isShadowedByAncestor(context.contracts, root, target, method);
+    }
+
     public static boolean isShadowedByAncestor(final Map<String, Stmt.ContractDecl> contracts,
                                                final Stmt.ContractUse root,
                                                final Stmt.ContractUse target,
                                                final String memberName) {
-        return isShadowedByAncestor(contracts, root, target, memberName,
+        return isShadowedByAncestor(contracts, root, target, memberName, null,
                 new ArrayList<>(), new ArrayList<>());
+    }
+
+    public static boolean isShadowedByAncestor(final Map<String, Stmt.ContractDecl> contracts,
+                                               final Stmt.ContractUse root,
+                                               final Stmt.ContractUse target,
+                                               final Stmt.ContractMethod method) {
+        return isShadowedByAncestor(contracts, root, target, method.name().lexeme(),
+                method.typeDescriptor().receiverContext(), new ArrayList<>(), new ArrayList<>());
     }
 
     private static boolean isShadowedByAncestor(final Map<String, Stmt.ContractDecl> contracts,
                                                 final Stmt.ContractUse current,
                                                 final Stmt.ContractUse target,
                                                 final String memberName,
+                                                final com.maruseron.zeron.domain.ReceiverContext receiverContext,
                                                 final List<Applied> ancestors,
                                                 final List<String> path) {
         final var name = current.name().lexeme();
@@ -101,7 +117,9 @@ public final class ContractComposition {
         final var applied = new Applied(contract, current, Map.copyOf(substitutions));
         if (key(current).equals(key(target))) {
             return ancestors.stream().anyMatch(ancestor -> ancestor.declaration().methods().stream()
-                    .anyMatch(method -> method.name().lexeme().equals(memberName)));
+                    .anyMatch(method -> method.name().lexeme().equals(memberName)
+                            && (receiverContext == null
+                                || method.typeDescriptor().receiverContext() == receiverContext)));
         }
         final var nextAncestors = new ArrayList<>(ancestors);
         nextAncestors.add(applied);
@@ -112,7 +130,7 @@ public final class ContractComposition {
                     .map(type -> TypeSubstitution.substitute(type, substitutions)).toList();
             if (isShadowedByAncestor(contracts,
                     new Stmt.ContractUse(required.name(), arguments), target, memberName,
-                    nextAncestors, nextPath)) return true;
+                    receiverContext, nextAncestors, nextPath)) return true;
         }
         return false;
     }

@@ -169,3 +169,26 @@ smaller capabilities can use the same object.
 
 A class can conform to several contracts directly as well. Contracts do not make one class inherit
 another class; they let different classes promise the same useful operations.
+
+## Receiver-context variants
+
+One contract operation can have variants with different receiver qualifications. The qualifiers
+are the existing `borrow`, `once`, `scoped`, and `scoped once` forms; an unqualified member is the
+ordinary variant. Variants share the operation name and keep the same non-receiver parameter count,
+type-parameter count, and variadic form. A contract may give each variant its own default:
+
+```zeron
+contract Counter {
+    borrow fn read(): Int;
+    once fn read(): Int;
+    default label(): Int = 100;
+    default once fn label(): Int = 200;
+}
+```
+
+A call uses the variant for the receiver's exact context first. If that variant is missing, it
+falls back through `borrow`, `ordinary`, `scoped`, `once`, and `scoped once`, rejecting ties.
+Implementations need only support the variants they use; a generic callable requires the slots
+its body calls. Non-ordinary variants use stable JVM method names (`read$borrow`, `label$once`,
+`op$scoped`, `op$scoped$once`), while the ordinary variant keeps its unsuffixed name. Ad-hoc
+same-name families on classes are allowed only when they satisfy contract variants.

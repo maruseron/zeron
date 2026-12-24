@@ -4,11 +4,11 @@
 
 ### Compatibility and migration
 
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 34:
-  class exports record whether the canonical constructor is a `once` constructor, while named
-  constructor signatures already carry their `once` result flag. Schema 33 remains readable and
-  reads the missing flag as ordinary construction. Rebuild compiled standard libraries and their
-  API indexes.
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 35:
+  schema 34 records whether the canonical constructor is a `once` constructor, while schema 35
+  adds receiver-context variant metadata for contract and class exports. Schemas 33 and 34 remain
+  readable; missing flags and variant metadata read as ordinary construction and the single
+  ordinary variant. Rebuild compiled standard libraries and their API indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -50,6 +50,19 @@
   focused manifest, build, test, diagnostics, classpath-precedence, and language-server tests.
 
 ### Compiler and language work
+
+- ZEP-0253: added receiver-context contract variants. A contract may declare same-named operation
+  variants keyed by the existing receiver qualifications (`ordinary`, `borrow`, `once`, `scoped`,
+  and `scoped once`) for requirements and defaults, with one declaration per operation and context
+  (`mut` stays orthogonal). Calls select the exact receiver context first, then the fixed fallback
+  order `borrow`, `ordinary`, `scoped`, `once`, `scoped once`, and reject ties. Classes and generic
+  callables record supported and required variant slots separately; defaults contribute through a
+  per-context dependency fixed point and cycles without an explicit implementation are rejected.
+  Non-ordinary variants use stable JVM suffixes `$borrow`, `$once`, `$scoped`, and `$scoped$once`
+  while ordinary variants keep their unsuffixed names. Contract bridges, default dispatch, witness
+  lookup, and API-index schema 35 carry the variant metadata. Ad-hoc class same-name families that
+  do not satisfy a contract remain rejected. Standard-library adoption of `Filterable`, `Stream`,
+  and guards stays follow-up work; `STANDARD_LIBRARY_API_VERSION` stays 34.
 
 - ZEP-0252: added qualified constructors. Explicit canonical and named constructors accept an
   optional `once` result qualifier, so construction yields a fresh affine value with sealing,

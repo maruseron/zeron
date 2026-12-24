@@ -38,18 +38,67 @@ deadlines.
 ## Mutable resource views
 
 Disposal can mutate the resource, so each binding must have a mutable reference type (`&T`) whose
-type conforms to `Disposable`. The binding itself is immutable: `let mut` is not needed to dispose
-or reassign a resource.
+type conforms to `Disposable`. A `using` binding that is not a mutable reference to a conforming
+`Disposable` type is a resolution error. The binding itself is immutable: `let mut` is not needed to
+dispose or reassign a resource.
 
 ## Scoped receivers and disposal
 
 `Disposable.dispose` is a `scoped mut` method, and so are the disposal methods of the bundled
 implementers. A resource held as a sealed `scoped` value, such as the receiver of a resource block,
-can therefore release itself while the same handle still cannot be stored, returned, or captured.
-`File.read`, `TextReader.open`, `TextWriter.create`, and `HttpClient.use` are the bundled block entry
-points; each acquires the resource, runs a sealed receiver block, and disposes it on exit. Their
-operations are the `scoped` members of the handle, such as `readAll`, `write`, and `send`. See
+can therefore release itself while the same handle still cannot be returned, stored, captured, or
+passed to an unscoped parameter. The resolver also rejects a resource block whose receiver lambda is
+not written inline at the call site. See [references and mutation](08-references-and-mutation.md)
+for the scoped-value escape checks.
+
+Scoped values remain rejected in generic, array, type-parameter, function-type, and host positions
+that do not opt in, using the version-1 rejection boundary and diagnostics recorded in
+[ZEP-0162](../documents/zeps/ZEP-0162.md).
+
+## Standard-library entry points
+
+The standard library provides managed block entry points that acquire a resource, run a sealed
+receiver block, and dispose the resource on exit:
+
+| Entry point | Purpose |
+| ----------- | ------- |
+| `File.read` | Read a file within a managed file handle |
+| `TextReader.open` | Read text with a managed reader |
+| `TextWriter.create` | Write text with a managed writer |
+| `HttpClient.use` | Perform HTTP requests with a managed client |
+
+Their operations are the `scoped` members of the handle, such as `readAll`, `write`, and `send`. See
 [file system and text I/O](27-file-system-and-text-io.md) for the file and text forms.
+
+`ConcurrentScope.open` is a structured-concurrency resource factory rather than a sealed-receiver
+block entry point: it produces a `Disposable` scope value that is used directly with `using` (or
+through the concurrent scope helpers) and joins or cancels its tasks when closed.
+
+Existing entry points are required and stable in the 1.x line. Adding new block entry points is
+additive; removing or changing an existing one is a breaking change under the compatibility contract.
+
+### Standard-library coverage checklist
+
+Every public class that conforms to `Disposable` and every public contract that requires it is
+classified below. The internal non-public `Disposable` implementations and helpers (`FileByteReader`,
+`FileByteWriter`, `ProcessByteReader`, `ProcessByteWriter`, `ConcurrentBlock`, `StreamCursorGuard`,
+`ConsoleSink`, and `FilteredSink`) are not public API; they live inside the entry points, owning
+handles, scopes, and pipelines listed here.
+
+| Type or contract | Kind | Lifetime path |
+| ---------------- | ---- | ------------- |
+| `File` | Class | Managed block through `File.read`; a direct `File.from(reader)` handle is used with `using`. `bytes()` and `text()` are receiver-tied views. |
+| `TextReader` | Class | Managed block through `TextReader.open`; direct handles from `TextReader.fromReader` or `openTextReader` are used with `using`. `source()` is a receiver-tied view. |
+| `TextWriter` | Class | Managed block through `TextWriter.create`; direct handles from `TextWriter.fromWriter`, `openTextWriter`, or `openTextWriterMode` are used with `using`. `writeText` and `writeBytes` use an internal `using` scope. |
+| `HttpClient` | Class | Managed block through `HttpClient.use`; a direct `HttpClient.fromConfig` handle is used with `using`. |
+| `HttpResponse` | Class | Direct handle returned by `HttpClient.send`, used with `using`. `body()` is a receiver-tied view, and disposing the response disposes its body. |
+| `HttpResponseBody` | Class | Direct handle through `HttpResponseBody.from(response)` or the receiver-tied `HttpResponse.body()` view; it implements `Reader`. Dispose it through its owning response or its own `using` scope. |
+| `Process` | Class | Direct handle returned by `Command.start()` or constructed through `Process.from(runtime)`, used with `using`. Disposing closes owned pipes and terminates and reaps a running child. Standard-input/output/error streams are receiver-tied views. |
+| `ConcurrentScope` | Class | Resource factory opened by `ConcurrentScope.open`, `openManual`, `openWith`, or `openManualWith`, used directly with `using` or through the concurrent helpers. Disposing joins every task and cancels as needed. |
+| `Stream` | Class | Pipeline value built from a source; terminal operations claim and close the cursor on every exit. A retained stream is closed by `using`, `close`, `cancel`, or `dispose`; all paths are idempotent and one-shot. |
+| `Reader` | Contract requiring `Disposable` | Byte-reader contract. Direct streams from `openReader` are used with `using`; receiver-tied views from `File.bytes`, `HttpResponse.body`, and `Process.standardOutput`/`standardError` are disposed by their owner. Public `HttpResponseBody` and the internal file and process readers implement it. |
+| `Writer` | Contract requiring `Disposable` | Byte-writer contract. Direct streams from `openWriter` or `openWriterMode` are used with `using`; text writer factories return `TextWriter` handles whose `using` or managed block disposes the wrapped writer. The receiver-tied `Process.standardInput` view is disposed by its owner, and `writeBytes` uses an internal `using` scope. |
+| `LogSink` | Contract requiring `Disposable` | Direct handle from `LogSink.console` or the `minLevel` wrapper, used with `using` when the caller owns its lifetime. Disposal delegates to a wrapped sink and is a no-op for the console sink. |
 
 A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
 one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. A
@@ -85,13 +134,18 @@ acquired resource, and cleanup failures are attached as suppressed outcomes rath
 the primary failure. If the body completes normally but disposal fails, the first cleanup failure
 becomes primary and later cleanup failures are suppressed.
 
-The standard `DisposeFailure` effect has a `cause: Any?` property for the original failure object.
-Unchecked Java exceptions and `Error`s are not translated; they propagate unchanged as the primary
-failure when thrown by the body or disposal.
+The standard `DisposeFailure` effect carries three payload fields: `cause: Any?` for the original
+host failure, `bodyFailure: Any?` for the unhandled block or body value when cleanup also failed,
+and `suppressed: Array<Any?>` for earlier cleanup failures from nested scopes. The raising disposal
+method supplies these values. When cleanup fails after a primary body failure, `using` also attaches
+the cleanup outcomes to that primary failure, where handlers observe them through the suppressed
+binding described below. Unchecked Java exceptions and `Error`s are not translated; they propagate
+unchanged as the primary failure when thrown by the body or disposal.
 
-Cleanup must not block or suspend. While a `dispose` call runs, performing `Await` or entering a new
-continuation is a runtime error, and the resolver rejects an `Await` perform, an `Await` entry in a
-`dispose` row, or a continuation-capturing `handle` in a method named `dispose`. Wait for a task
+Cleanup is synchronous and must not block or suspend. While a `dispose` call runs, performing `Await`
+or entering a new continuation is a runtime error. The resolver rejects an `Await` perform, an
+`Await` entry in a `dispose` effect row, and a continuation-capturing `handle` in a method named
+`dispose`; arbitrary blocking work is not statically prohibited by this rule. Wait for a task
 outside cleanup and dispose only what is already finished.
 
 ## Observing suppressed cleanup failures
@@ -111,5 +165,23 @@ The optional `with suppressed as name` clause appears after a case's optional gu
 unchecked throwable objects, in cleanup order. It is empty when no cleanup failed. It is available
 only on handler arms that request it.
 
-Resource management is synchronous. Asynchronous disposal, cancellation, and ownership-based
-cleanup are not part of the current model.
+## Deferred boundaries
+
+The 1.0 resource-management contract is synchronous and lexical. These forms are explicitly
+outside it:
+
+- **Asynchronous disposal.** There is no `disposeAsync`, and cleanup cannot await or suspend.
+  Structured-concurrency scopes are the 1.0 answer for asynchronous lifetimes; a future proposal
+  must define async disposal cancellation, ordering, and effect composition.
+- **General ownership and borrowing.** There are no move semantics, linear types, region inference,
+  or ownership type system. `once` binding affinity, `borrow` parameters, and scoped values are
+  targeted forms and do not change lexical cleanup.
+- **Exit-time cleanup and shutdown hooks.** A resource still open when the process exits is not
+  guaranteed to be disposed by the runtime, including when `zeron.process.exit` is called from
+  inside a `using` block, which does not run the remaining lexical cleanup. No runtime shutdown
+  hook or GC finalizer provides cleanup; programs that need durable release must dispose resources
+  lexically.
+- **Java `AutoCloseable` bridging.** A general bridge is not part of 1.0. Explicit adapters may be
+  proposed separately.
+- **A `use` expression.** `using` remains the shipped statement form; there is no implicit close or
+  expression-valued replacement committed for 1.x.

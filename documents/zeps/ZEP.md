@@ -236,7 +236,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0211](./ZEP-0211.md) | Language Server Workspace Model | Draft | Unscheduled | - |
 | [ZEP-0212](./ZEP-0212.md) | Compiler Performance Budgets and Regression Gates | Draft | Unscheduled | - |
 | [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
-| [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Accepted | Unscheduled | - |
+| [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Implemented | Unscheduled | - |
 | [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
 | [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Implemented | Shipped | 0.11.0 |
 | [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Implemented | Shipped | 0.11.0 |

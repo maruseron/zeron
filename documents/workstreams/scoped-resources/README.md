@@ -47,7 +47,7 @@ numbers follow ZEP allocation order, not execution order.
 | 6 | A | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Shipped | `0.11.0` |
 | 7 | F | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15, 17, 18, 20 (plus 13, 14, 19 transitively) | Shipped | `0.12.0` |
 | 8 | B | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Shipped | `0.11.0` |
-| 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1-7 and 15 (shipped) | Accepted | - |
+| 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1-7 and 15 (shipped) | Ready | - |
 | 10 | B | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Shipped | `0.11.0` |
 | 11 | B | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Shipped | `0.11.0` |
 | 12 | C | [ZEP-0224](../../zeps/ZEP-0224.md) | Scoped transformations and structural equality: callback result qualifiers, derived and independent results, `borrow` folds, and same-origin comparison | 11 | Shipped | `0.12.0` |
@@ -69,7 +69,7 @@ The workstream is grouped into five implementation milestones (A–E), the end c
 
 | Milestone | Name | Parts | Outcome | Current state |
 | --- | --- | --- | --- | --- |
-| A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 accepted |
+| A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 is `Ready` |
 | B | Base admissibility | 8, 10, 11 | Single-slot and multi-element read-only admissibility, plus `once` binding affinity | Shipped in `0.11.0` |
 | C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Shipped in `0.12.0` |
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | Shipped in `0.12.0` |
@@ -110,8 +110,20 @@ Part 9 ([ZEP-0214](../../zeps/ZEP-0214.md)) is the 1.0 resource contract. Its de
 2026-12-23 after rebasing on the entry points and lifetime surface shipped in parts 5, 7, and 15. It
 confirms the synchronous lexical `using`/`Disposable` model, the suppression model and no-suspension
 rule, the managed block entry points separate from `ConcurrentScope.open`, and explicit deferral of
-async disposal, general ownership/borrowing, exit-time cleanup, a general `AutoCloseable` bridge,
-and a `use` expression. Remaining work is documentation and standard-library coverage verification.
+async disposal, general ownership/borrowing, exit-time cleanup and shutdown hooks, GC finalizers, a
+general `AutoCloseable` bridge, and a `use` expression. The documentation and verification work
+landed on 2026-12-24: the resource-management guide is the user-facing contract, its standard-library
+coverage checklist classifies every public `Disposable` class and requiring contract with its
+lifetime path (plus the internal helpers), `Zep0214AcceptanceTest` validates the contract and
+enumerates the checklist against the bundled sources, the readiness trackers and release checklist
+were updated, and the part is `Ready`. No compiler or runtime semantics changed.
+
+Follow-up scope is recorded rather than promised for 1.0: new managed block entry points are
+additive work under ZEP-0205; asynchronous disposal needs a proposal defining cancellation,
+ordering, and effect composition; general ownership/borrowing remains outside the targeted
+`scoped`/`once`/`borrow` forms; exit-time cleanup or shutdown hooks are deliberately not added;
+explicit Java `AutoCloseable` adapters may be proposed separately; and any `use` expression needs
+its own proposal.
 
 ### B. Base admissibility
 
@@ -339,4 +351,7 @@ Two cross-cutting design documents now record the model the parts implement:
   remains open.
 - Escaping resource handles or storing unscoped handles in containers.
 - Automatic disposal of arbitrary values without a scoped receiver.
+- Asynchronous disposal, guaranteed exit-time cleanup, shutdown hooks, GC finalizers, a general
+  Java `AutoCloseable` bridge, or a `use` expression; all remain explicit deferred boundaries of the
+  1.0 resource contract ([ZEP-0214](../../zeps/ZEP-0214.md)).
 - Implementing the full generic-admissibility arc before the staged slices validate the mechanism.

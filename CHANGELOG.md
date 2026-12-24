@@ -18,6 +18,13 @@
 
 ### Standard library
 
+- ZEP-0214: documented the 1.0 resource-management contract in the resource-management guide,
+  including `DisposeFailure` fields, suppression precedence and `with suppressed as`, the
+  no-suspension rule for `dispose`, the standard-library coverage checklist for every public
+  `Disposable` class and requiring contract, and the deferred boundaries for async disposal,
+  ownership/borrowing, exit-time cleanup and shutdown hooks, GC finalizers, Java `AutoCloseable`
+  adapters, and a `use` expression. Added acceptance validation; no compiler or runtime semantics
+  changed.
 - ZEP-0249: expanded `zeron.fs.Path` with lexical helpers (`resolveSibling`, `relativeTo`,
   `extension`, `fileNameWithoutExtension`, `startsWith`, `endsWith`), `realPath`, metadata and
   link metadata with wall-clock `Timestamp` values, symbolic-link creation and inspection,

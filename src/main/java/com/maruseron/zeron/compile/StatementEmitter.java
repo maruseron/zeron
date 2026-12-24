@@ -112,6 +112,8 @@ final class StatementEmitter {
             case Stmt.Expression(Expr expression) -> {
                 if (expression instanceof Expr.PropertyAssignment assignment) {
                     emitPropertyAssignment(context, composer, assignment, false);
+                } else if (expression instanceof Expr.PropertyCompoundAssignment assignment) {
+                    emitPropertyCompoundAssignment(context, composer, assignment, false);
                 } else if (expression instanceof Expr.IndexAssignment assignment
                         && assignment.resolvedCall() == null) {
                     emitIntrinsicOperation(context, composer, assignment, false);
@@ -192,12 +194,15 @@ final class StatementEmitter {
     private static void emitUsing(final CompilationContext context, final CodeBuilder composer,
                                   final Stmt.Using using) {
         beginScope(context);
-        final var resourcesType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny());
-        final var resources = declareLoopLocal(context,
-                nextLoopTemporary(context, "usingResources"), resourcesType);
-        composer.ldc(using.resources().size());
-        composer.anewarray(ClassDesc.of("java.lang.Object"));
-        composer.astore(resources.lvt() + context.localSlotOffset);
+        final var resourceLocals = new ArrayList<Bind>();
+        for (final var resource : using.resources()) {
+            final var declaration = resource.declaration();
+            final var type = resourceType(context, declaration);
+            final var local = declareLoopLocal(context, nextLoopTemporary(context, "usingResource"), type);
+            composer.aconst_null();
+            composer.astore(local.lvt() + context.localSlotOffset);
+            resourceLocals.add(local);
+        }
 
         final var acquiredCount = declareLoopLocal(
                 context, nextLoopTemporary(context, "usingAcquired"), TypeDescriptor.ofInt());
@@ -208,7 +213,9 @@ final class StatementEmitter {
         composer.aconst_null();
         composer.astore(primary.lvt() + context.localSlotOffset);
 
-        context.activeUsingScopes.push(new CompilationContext.ActiveUsing(resources, acquiredCount));
+        final var active = new CompilationContext.ActiveUsing(
+                null, acquiredCount, List.copyOf(resourceLocals));
+        context.activeUsingScopes.push(active);
         final var start = composer.newLabel();
         final var end = composer.newLabel();
         final var handler = composer.newLabel();
@@ -219,12 +226,11 @@ final class StatementEmitter {
             final var declaration = using.resources().get(i).declaration();
             emitStmt(context, composer, declaration);
             final var binding = context.symbols.getSymbol(declaration.name());
-            composer.aload(resources.lvt() + context.localSlotOffset);
-            composer.ldc(i);
-            composer.loadLocal(TypeKind.fromDescriptor(
-                    TypeDescriptor.toJavaClassDesc(binding.type()).descriptorString()),
-                    binding.lvt() + context.localSlotOffset);
-            composer.aastore();
+            final var local = resourceLocals.get(i);
+            final var kind = TypeKind.fromDescriptor(
+                    TypeDescriptor.toJavaClassDesc(binding.type()).descriptorString());
+            composer.loadLocal(kind, binding.lvt() + context.localSlotOffset);
+            composer.storeLocal(kind, local.lvt() + context.localSlotOffset);
             composer.iload(acquiredCount.lvt() + context.localSlotOffset);
             composer.iconst_1();
             composer.iadd();
@@ -234,7 +240,7 @@ final class StatementEmitter {
         composer.labelBinding(end);
 
         if (canCompleteNormally(using.body())) {
-            final var normalFailure = emitResourceDisposal(context, composer, resources, acquiredCount, null);
+            final var normalFailure = emitResourceDisposal(context, composer, active, null);
             composer.aload(normalFailure.lvt() + context.localSlotOffset);
             composer.ifnull(normalCompletion);
             composer.aload(normalFailure.lvt() + context.localSlotOffset);
@@ -248,7 +254,7 @@ final class StatementEmitter {
         composer.labelBinding(handler);
         composer.astore(primary.lvt() + context.localSlotOffset);
         final var exceptionalFailure =
-                emitResourceDisposal(context, composer, resources, acquiredCount, primary);
+                emitResourceDisposal(context, composer, active, primary);
         composer.aload(exceptionalFailure.lvt() + context.localSlotOffset);
         composer.checkcast(ClassDesc.of("java.lang.Throwable"));
         composer.athrow();
@@ -256,6 +262,17 @@ final class StatementEmitter {
         composer.exceptionCatch(start, end, handler, ClassDesc.of("java.lang.Throwable"));
         context.activeUsingScopes.pop();
         endScope(context);
+    }
+
+    private static TypeDescriptor resourceType(final CompilationContext context,
+                                               final Stmt.Var declaration) {
+        final var resolved = context.resolution.referenceType(declaration.name());
+        if (resolved != null) return resolved;
+        if (!(declaration.type() instanceof InferDescriptor)) return declaration.type();
+        if (declaration.initializer() != null && declaration.initializer().getType() != null) {
+            return declaration.initializer().getType();
+        }
+        return declaration.type();
     }
 
     private static boolean canCompleteNormally(final List<Stmt> statements) {
@@ -286,7 +303,7 @@ final class StatementEmitter {
         for (final var active : context.activeUsingScopes) {
             if (remaining-- <= 0) break;
             final var failure = emitResourceDisposal(
-                    context, composer, active.resources(), active.acquiredCount(), null);
+                    context, composer, active, null);
             final var noFailure = composer.newLabel();
             composer.aload(failure.lvt() + context.localSlotOffset);
             composer.ifnull(noFailure);
@@ -315,17 +332,38 @@ final class StatementEmitter {
 
     private static Bind emitResourceDisposal(final CompilationContext context,
                                              final CodeBuilder composer,
-                                             final Bind resources,
-                                             final Bind acquiredCount,
+                                             final CompilationContext.ActiveUsing active,
                                              final Bind primary) {
-        composer.aload(resources.lvt() + context.localSlotOffset);
-        composer.iload(acquiredCount.lvt() + context.localSlotOffset);
-        if (primary == null) composer.aconst_null();
-        else composer.aload(primary.lvt() + context.localSlotOffset);
-        composer.invokestatic(ClassDesc.of("zeron.runtime.ResourceSupport"), "dispose",
-                MethodTypeDesc.of(ClassDesc.of("java.lang.Throwable"),
-                        ConstantDescs.CD_Object.arrayType(), ConstantDescs.CD_int,
-                        ClassDesc.of("java.lang.Throwable")));
+        final var acquiredCount = active.acquiredCount();
+        final var params = new java.util.ArrayList<ClassDesc>();
+        if (active.resourceLocals() != null) {
+            final var locals = active.resourceLocals();
+            for (final var resource : locals) {
+                composer.loadLocal(TypeKind.fromDescriptor(
+                        TypeDescriptor.toJavaClassDesc(resource.type()).descriptorString()),
+                        resource.lvt() + context.localSlotOffset);
+                params.add(ConstantDescs.CD_Object);
+            }
+            composer.iload(acquiredCount.lvt() + context.localSlotOffset);
+            params.add(ConstantDescs.CD_int);
+            if (primary == null) composer.aconst_null();
+            else composer.aload(primary.lvt() + context.localSlotOffset);
+            params.add(ClassDesc.of("java.lang.Throwable"));
+            context.resourceDisposalArities.add(locals.size());
+            composer.invokestatic(ClassDesc.of("zeron.runtime.ResourceSupport"),
+                    "dispose$" + locals.size(), MethodTypeDesc.of(
+                            ClassDesc.of("java.lang.Throwable"), params));
+        } else {
+            final var resources = active.resources();
+            composer.aload(resources.lvt() + context.localSlotOffset);
+            composer.iload(acquiredCount.lvt() + context.localSlotOffset);
+            if (primary == null) composer.aconst_null();
+            else composer.aload(primary.lvt() + context.localSlotOffset);
+            composer.invokestatic(ClassDesc.of("zeron.runtime.ResourceSupport"), "dispose",
+                    MethodTypeDesc.of(ClassDesc.of("java.lang.Throwable"),
+                            ConstantDescs.CD_Object.arrayType(), ConstantDescs.CD_int,
+                            ClassDesc.of("java.lang.Throwable")));
+        }
         final var failure = declareLoopLocal(context, nextLoopTemporary(context, "usingDisposalFailure"),
                 TypeDescriptor.ofAny().toNullable());
         composer.astore(failure.lvt() + context.localSlotOffset);

@@ -29,7 +29,9 @@ import java.util.Map;
 import java.util.Objects;
 
 final class CompilationContext {
-    record ActiveUsing(Bind resources, Bind acquiredCount) {}
+    /// A `using` scope either holds per-resource locals (`resourceLocals`, static count) or an
+    /// `Object[]` (`resources`, dynamic fallback).
+    record ActiveUsing(Bind resources, Bind acquiredCount, List<Bind> resourceLocals) {}
     record ActiveIterator(Bind local, TypeDescriptor type) {}
 
     final ClassFile classFile;
@@ -77,6 +79,7 @@ final class CompilationContext {
     final Deque<Label> loopContinueLabels = new ArrayDeque<>();
     final Deque<Integer> loopUsingDepths = new ArrayDeque<>();
     final Deque<ActiveUsing> activeUsingScopes = new ArrayDeque<>();
+    final java.util.Set<Integer> resourceDisposalArities = new java.util.TreeSet<>();
     final Deque<Integer> loopIteratorDepths = new ArrayDeque<>();
     final Deque<ActiveIterator> activeIterators = new ArrayDeque<>();
 
@@ -157,6 +160,11 @@ final class CompilationContext {
 
     void registerGeneratedInterface(final String name) {
         generatedTypes.put(ClassDesc.of(name), ClassHierarchyResolver.ClassHierarchyInfo.ofInterface());
+    }
+
+    void registerGeneratedClass(final String name) {
+        generatedTypes.put(ClassDesc.of(name),
+                ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
     }
 
     void recordEmittedShape(final FunctionShapeKey key, final boolean objectBridge) {

@@ -614,6 +614,46 @@ final class TypeCompatibility implements TypeProjector {
                 && nullable.baseType() instanceof AnyDescriptor;
     }
 
+    /// Whether the JVM verifier already treats a value of `resolvedType` as assignable to
+    /// `expectedType` without an explicit checkcast. This is deliberately narrower than
+    /// `canAssign`: only type relationships visible in erased JVM descriptors count.
+    boolean isJvmSubtype(final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {
+        final var targetDescriptor = jvmDescriptor(expectedType);
+        final var sourceDescriptor = jvmDescriptor(resolvedType);
+        if (targetDescriptor == null || sourceDescriptor == null) return false;
+        if (targetDescriptor.equals(sourceDescriptor)) return true;
+        if (targetDescriptor.equals("Ljava/lang/Object;")) return sourceDescriptor.startsWith("L")
+                || sourceDescriptor.startsWith("[");
+        final var target = jvmNominal(expectedType);
+        final var source = jvmNominal(resolvedType);
+        if (target != null && source != null && isContractProjection(target, source)) return true;
+        return target != null && source != null
+                && target.name().equals(source.name());
+    }
+
+    private static String jvmDescriptor(final TypeDescriptor type) {
+        if (type instanceof TypeParameterDescriptor || type instanceof InferDescriptor
+                || type instanceof NullDescriptor || type instanceof NullableDescriptor
+                        && ((NullableDescriptor) type).baseType() instanceof AnyDescriptor) {
+            return "Ljava/lang/Object;";
+        }
+        try {
+            return TypeDescriptor.toJavaClassDesc(type).descriptorString();
+        } catch (IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static TypeDescriptor jvmNominal(final TypeDescriptor type) {
+        var base = type instanceof NullableDescriptor nullable ? nullable.baseType() : type;
+        if (base instanceof ReferenceDescriptor reference) base = reference.baseType();
+        if (base instanceof TypeParameterDescriptor) return null;
+        var resolved = NewtypeRepresentations.resolve(base);
+        if (resolved instanceof NullableDescriptor nullable) resolved = nullable.baseType();
+        if (resolved instanceof GenericDescriptor generic) return generic.baseType();
+        return resolved instanceof NominalDescriptor ? resolved : null;
+    }
+
     boolean isContractProjection(final TypeDescriptor expectedType,
                                  final TypeDescriptor resolvedType) {
         final var expectedMutable = expectedType instanceof ReferenceDescriptor;

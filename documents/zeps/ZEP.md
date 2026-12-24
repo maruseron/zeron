@@ -117,7 +117,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0092](./ZEP-0092.md) | Generated Serialization Operations | Implemented | Shipped | 0.6.0 |
 | [ZEP-0093](./ZEP-0093.md) | Unified Property Identity and a Typed Code-Model API | Implemented | Shipped | 0.6.0 |
 | [ZEP-0094](./ZEP-0094.md) | Collection Contracts | Implemented | Shipped | 0.6.0 |
-| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Accepted | Unscheduled | — |
+| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Implemented | Unscheduled | — |
 | [ZEP-0096](./ZEP-0096.md) | Primitive Specialization for Generic Code | Draft | Unscheduled | — |
 | [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Implemented | Shipped | 0.10.0 |
 | [ZEP-0098](./ZEP-0098.md) | Annotation Targets for Native Products, Sums, and Newtypes | Implemented | Shipped | 0.8.0 |

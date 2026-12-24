@@ -288,4 +288,11 @@ public record ResolutionResult(
                                              final TypeDescriptor resolvedType) {
         return TypeCompatibility.isArrayIterableProjection(expectedType, resolvedType);
     }
+
+    /// Whether an explicit checkcast is redundant because the JVM verifier already knows the
+    /// source is assignable to the target.
+    public boolean isJvmSubtype(final TypeDescriptor expectedType,
+                                final TypeDescriptor resolvedType) {
+        return new TypeCompatibility(classes, contracts).isJvmSubtype(expectedType, resolvedType);
+    }
 }

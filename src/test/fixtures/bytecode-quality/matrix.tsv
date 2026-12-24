@@ -1,0 +1,7 @@
+# ZEP-0095 generated matrix manifest: variant|template|substitutions (semicolon-separated).
+# Generated Zeron sources are written to a temporary directory by the baseline test.
+matrix-compare-int|matrix-compare.zn.tpl|T=Int;A=1;B=2
+matrix-compare-float|matrix-compare.zn.tpl|T=Float;A=1.5;B=2.5
+matrix-compare-string|matrix-compare.zn.tpl|T=String;A="a";B="b"
+matrix-numeric-int|matrix-numeric.zn.tpl|T=Int;A=2;B=3
+matrix-numeric-long|matrix-numeric.zn.tpl|T=Long;A=2L;B=3L

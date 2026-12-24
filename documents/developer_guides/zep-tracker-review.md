@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Date | 2026-12-23 |
+| Date | 2026-12-24 |
 | Scope | Proposal and release history in `documents/zeps/ZEP.md`, the workstream index, and the active release plan |
 | Purpose | Historical release record and entry point to current workstream and release planning |
 
@@ -16,7 +16,7 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 ## Current state
 
 The tracker records 261 ZEPs: 173 shipped, 79 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 172 implemented, 61 draft, 9 accepted, 11 superseded, 5 rejected, and 3
+proposal status that is 173 implemented, 61 draft, 8 accepted, 11 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -46,7 +46,7 @@ infrastructure. ZEP-0194 records the stateful, introspective REPL as an `Impleme
 design backing parts 1–6 of the interactive REPL workstream. ZEP-0149 is the single Java interop
 part, recorded as an inventory that is expected to split into independently shippable slices.
 ZEP-0095, ZEP-0096, ZEP-0180–ZEP-0183, ZEP-0187, and ZEP-0198–ZEP-0200 are the bytecode-quality
-parts; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
+parts; ZEP-0095 is implemented and its workstream part is `Ready`; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
 ZEP-0168, ZEP-0186, and ZEP-0170 shipped in `0.10.0`, and ZEP-0229 and ZEP-0230 shipped in
 `0.12.0` as the language-ergonomics aggregate-literal and aggregate-pattern parts, completing the
 workstream; ZEP-0167 and ZEP-0085 are rejected; ZEP-0044,

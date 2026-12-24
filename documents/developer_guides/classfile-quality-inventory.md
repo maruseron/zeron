@@ -528,7 +528,7 @@ direction below is used only for non-constant values and for later slices.
 
 ## H. Derived equality and hashing go through `MethodHandle.invoke`
 
-**Severity:** medium-high for equality/hash-heavy code. **No language change required.**
+**Severity:** medium-high for equality/hash-heavy code. **Moved to ZEP-0203.**
 
 Generated `$zeron$eq` and `$zeron$hash` helpers take one `MethodHandle` per component and call
 `MethodHandle.invoke` for each component, as measured for `Point`:
@@ -566,16 +566,16 @@ received the same treatment.
 
 ## I. Pattern extraction still uses `Object[]` for legacy extractors
 
-**Severity:** low-medium (only custom/legacy extractor patterns). **No language change required.**
+**Severity:** low-medium (only custom/legacy extractor patterns). **Implemented 2026-12-24 (ZEP-0095 stage 3).**
 
-Sum and product patterns already destructure with direct payload getters
-(`ExpressionFlowEmitter.java:689-727`). Legacy/extractor patterns call a helper returning
-`Object[]`, store it in a temporary, load each element with `aaload`, and cast/unbox
-(`ExpressionFlowEmitter.java:742-773`). This allocates an array and boxes each extracted value.
-
-**Direction:** replace the `Object[]` extractor protocol with typed out-parameters, a generated
-typed result record, or direct getters. For a fixed arity, generate a typed carrier (or use
-`invoke` with multiple return slots via a generated holder) so no array or boxing is needed.
+Sum and product patterns already destructure with direct payload getters. Legacy/extractor
+patterns used to call a helper returning `Object[]`, store it in a temporary, load each element
+with `aaload`, and cast/unbox. Same-compilation callers now receive a generated typed result carrier
+`<owner>$zeron$pattern$<name>$result` with public final `value$N` fields and typed helper
+`$zeron$pattern$<name>$typed`, so no array or element boxing is required. The legacy
+`$zeron$pattern$<name>() -> Object[]` helper and the array path remain for separately compiled
+libraries and metadata patterns, preserving source-visible pattern behavior and separate
+compilation.
 
 ## J. Local codegen and peephole opportunities
 
@@ -590,26 +590,26 @@ These are smaller, independent wins.
    `a + b + c + d` became three indy call sites and two
    intermediate strings. Flatten a left-associative `+` chain over strings into one recipe and one
    indy site.
-3. **Redundant casts.** `emitConversion` and `emitArrayReadConversion` sometimes emit
-   `checkcast`/`Objects.requireNonNull` when the source type already guarantees the target
-   (`BytecodeEmitter.java:3081-3111`, `3285-3316`). Add a static subtype check before emitting a
-   checkcast, and skip the cast when the verifier already knows the type.
+3. **Redundant casts — implemented 2026-12-24.** `emitConversion`, `emitArrayReadConversion`, and
+   receiver-match casts now use `TypeCompatibility.isJvmSubtype` and skip `checkcast` when the
+   static JVM type already guarantees the target. `Objects.requireNonNull` emission is unchanged
+   because its remaining calls correspond to required nullability or Java return adaptation.
 4. **Constant folding covers the common operators and never crashes.** `ConstantFolder.fold` handles
    literals, grouping, unary `+`/`-`/`not`/`~`, Int/Long/Float `+ - * / %`, Int/Long bitwise operators and
    shifts, relational operators, Boolean `and`/`or`, equality, and string `+`. Unsupported operators
    and division or remainder by a literal zero return `null`, so emission falls back to the normal
    expression path instead of throwing. A local `let remainder: Int = 5 % 3;` now folds successfully.
-5. **`using` allocates a resource array and counters.** `StatementEmitter.emitUsing` always
-   allocates an `Object[]`, an acquired counter, and a failure local, then calls
-   `ResourceSupport.dispose` with the array (`StatementEmitter.java:171-238`). For a statically
-   known number of resources, keep them in locals or a generated holder and inline disposal; keep
-   the array path only for dynamic/variadic cases.
-6. **Property compound assignments expand into many temporaries — partially implemented
-   2026-12-04.** The receiver and current value are still kept in locals so each is evaluated once,
-   and the retained value uses one `dup_x1`/`dup2_x1`. String compound assignment (`value += text`)
-   now reuses the resolver's `Display` or built-in stringification evidence instead of rebuilding an
-   operation without it; before this change the rebuilt operation could fail emission. The general
-   non-built-in operator path and the remaining temporary sequences are unchanged.
+5. **`using` allocates a resource array and counters — implemented 2026-12-24.** Statically known
+   resource counts now keep each resource in a local, track the acquired count in a local, and call
+   a generated per-arity `ResourceSupport.dispose$N(Object..., int, Throwable)` overload; the helper
+   delegates each failure merge to `ResourceSupport.disposeOne` so behavior matches the array path.
+   Dynamic or variadic counts retain the legacy `Object[]` and `ResourceSupport.dispose` path.
+6. **Property compound assignments expand into many temporaries — implemented 2026-12-24.**
+   Statement-position property assignments skip result duplication, Java-field assignment keeps
+   the receiver on the stack under the computed value instead of using receiver/result locals, and
+   retained expression values still use one `dup_x1`/`dup2_x1`. Receiver evaluation occurs once,
+   and conversion order and failure behavior are unchanged. String compound assignment keeps the
+   resolver's `Display` or built-in stringification evidence fix from 2026-12-04.
 7. **Dead evidence stubs.** Generic methods with unavailable evidence emit a body
    that simply throws `UnsupportedOperationException` (`BytecodeEmitter.java:1731-1739`, used from
    `DeclarationEmitter.java:131,288` and `NominalTypeEmitter.java:126,451,506,549`). These methods
@@ -836,7 +836,7 @@ the recorded linkage and throughput numbers are already on the wrong side of the
 | P1 | Fuse `for` comprehensions instead of lowering to `Stream` chains | Removes stage objects, adapters, and double boxing per element | Medium-high |
 | P1 | Replace `Step` with `hasNext`/`next` or a fused iterator | One allocation per element | Medium; **needs ZEP** |
 | P1 | Move lambdas to their owning unit; remove cross-package bridges (ZEP-0199, accepted) | Smaller entry holder, no synthetic public accessors | Medium |
-| P1 | Direct equality/hash codegen for known component types (ZEP-0095 stage 4; blocked on canonical witness selection shared with ZEP-0200) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
+| P1 | Direct equality/hash codegen for known component types (ZEP-0203; canonical witness selection shared with ZEP-0200) | Removes `MethodHandle.invoke` from hot paths | Small-medium |
 | P2 | Primitive-specialized arrays (`int[]`, `long[]`, …) | Removes per-element boxing/casts | High; **needs ZEP** |
 | P2 | Monomorphize generic functions for primitive type arguments | Removes argument/result boxing and shrinks evidence signatures | High; **needs ZEP** |
 | P2 | Primitive-specialized `ArrayList<Int>`/`HashMap<Int, V>` backing storage | Removes per-element/key boxing | High; **needs ZEP** |
@@ -846,28 +846,29 @@ the recorded linkage and throughput numbers are already on the wrong side of the
 | P2 | Demand-driven Object shapes; canonical per-build adapters (ZEP-0199, accepted) | Fewer shape classes, one adapter set per build, index bridge flag | Medium |
 | P2 | Shorten shape names to a 16-hex prefix (ZEP-0199, accepted) | Smaller constant pools, readable traces; hard rebuild with indexed names | Small |
 | Shipped | Top-level init cleanup: `static final` + `ConstantValue` for constants, no per-read flag (ZEP-0095 stage 2) | Fewer instructions per global read; no constant initialization work | Small-medium |
-| Shipped | Flatten left-associative string concat; remove redundant bounds checks (ZEP-0095 stage 3, partial) | Local instruction reduction | Small |
-| P3 | Remove redundant casts/null checks; typed extraction; `using` locals; remaining compound-assignment sequences (ZEP-0095 stage 3) | Local allocation/instruction reduction | Small-medium |
-| P3 | Typed pattern extraction; `using` locals; property-assignment peepholes | Local allocation/instruction reduction | Small-medium |
+| Shipped | Flatten left-associative string concat; remove redundant bounds checks (ZEP-0095 stage 3) | Local instruction reduction | Small |
+| Shipped | Skip statically redundant `checkcast`; typed pattern carriers; `using` locals; compound-assignment minimization (ZEP-0095 stage 3) | Local allocation and instruction reduction | Small-medium |
 
 ## Suggested measurement and regression harness
 
 The harness is implemented as `BytecodeQualityBaselineTest` (ZEP-0095 stage 1):
 
-1. The canonical fixtures live in `src/test/fixtures/bytecode-quality` and compile into a fresh
-   temporary output directory in source standard-library mode.
-2. Each fixture records class count, total bytes, method count, user/standard-library/runtime class
-   counts, generated lambda/adapter/function-shape/derived-helper counts, and selected instruction
+1. The canonical fixtures and `matrix.tsv` live in `src/test/fixtures/bytecode-quality` and compile
+   into a fresh temporary output directory in source and compiled standard-library modes. Matrix
+   variants are generated from the manifest and templates into a temporary directory and are not
+   committed.
+2. Each fixture records class count, total bytes, method count, user/standard-library/support/runtime
+   class counts, generated function-shape and pattern-carrier counts, and selected instruction
    counts (`Integer.valueOf`, `Long.valueOf`, `Double.valueOf`, `MethodHandle.invoke`, `checkcast`,
-   `Objects.checkIndex`, `pop`, `Unit.INSTANCE`, and string-concat call sites).
+   `Objects.checkIndex`, `pop`, `Unit.INSTANCE`, and string-concat call sites), keyed per mode.
 3. Every emitted class is loaded and linked without running its class initializer, so verify errors
    such as K.1 fail the test. The class files from two compilations of one fixture must also be
-   identical.
-4. The committed `baseline.properties` is a per-fixture non-regression gate. Regenerate it only with
-   `-Dzeron.bytecode.baseline.update=true` and review the diff and release notes.
+   identical in both modes.
+4. The committed `baseline.properties` is a per-fixture, per-mode non-regression gate. Regenerate
+   it only with `-Dzeron.bytecode.baseline.update=true` and review the diff and release notes.
 
-Still open from the original list: compiled-standard-library measurement, generated matrix variants,
-allocation microbenchmarks, and an explicit absence check for support units such as `HttpSupport`.
+Still open from the original list: allocation microbenchmarks and an explicit absence check for
+support units such as `HttpSupport`.
 The fixtures are small enough to inspect with `javap -p -c` and stable enough that class-count
 changes are meaningful.
 

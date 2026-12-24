@@ -869,6 +869,20 @@ public sealed interface Stmt {
         public static String helperName(final String patternName) {
             return "$zeron$pattern$" + patternName;
         }
+
+        /// Typed extractor helper emitted alongside the legacy `Object[]` helper. Same-compilation
+        /// callers use it; separately compiled callers keep calling `helperName`.
+        public static String typedHelperName(final String patternName) {
+            return helperName(patternName) + "$typed";
+        }
+
+        public static String resultClassName(final String ownerName, final String patternName) {
+            return ownerName + "$zeron$pattern$" + patternName + "$result";
+        }
+
+        public static String resultFieldName(final int index) {
+            return "value$" + index;
+        }
     }
 
     record PatternOutput(Token name, TypeDescriptor type) {}

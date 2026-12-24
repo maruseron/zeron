@@ -46,6 +46,20 @@
   generated Java class directories. Updated the manifest metadata/reference and guides; added
   focused manifest, build, test, diagnostics, classpath-precedence, and language-server tests.
 
+### Compiler and language work
+
+- ZEP-0095: completed the bytecode-quality baseline and local emission cleanup. The harness now
+  measures source and compiled standard-library modes separately, generates matrix variants from a
+  committed manifest into a temporary directory, links every emitted class, checks deterministic
+  output, and records user, standard-library, support, and runtime classes separately. Emission
+  now skips `checkcast` when the static JVM type already guarantees the target while keeping
+  required null checks, uses typed pattern result carriers for same-compilation legacy extractors
+  with the legacy `Object[]` helper retained for compiled libraries, keeps statically known `using`
+  resources in locals with per-arity `ResourceSupport.dispose$N` overloads while retaining the
+  array path for dynamic counts, and minimizes compound-assignment temporaries. Source behavior,
+  evaluation order, exceptions, and library compatibility are unchanged. Stage 4 remains owned by
+  ZEP-0203.
+
 ## [0.12.0] - 2026, 22 DEC
 
 ### Compatibility and migration

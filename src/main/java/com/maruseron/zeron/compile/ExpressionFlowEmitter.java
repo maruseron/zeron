@@ -1221,7 +1221,9 @@ final class ExpressionFlowEmitter {
 
         final var matchedValue = emitMatchTemporary(context, "value", matchType);
         loadPipelineValue(context, composer, value, value.type());
-        composer.checkcast(targetClass);
+        if (!context.resolution.isJvmSubtype(matchType, value.type())) {
+            composer.checkcast(targetClass);
+        }
         storePipelineValue(context, composer, matchedValue, matchType);
         if (pattern.alias() != null) {
             storeMatchBinding(context, composer, pattern.alias(), matchType, matchedValue);
@@ -1292,6 +1294,7 @@ final class ExpressionFlowEmitter {
         if (pattern.extractor() == null) return;
 
         final var outputValues = new ArrayList<Bind>();
+        var typedCarrierOutputs = false;
         if (pattern.legacyProperty()) {
             final var propertyType = TypeSubstitution.erase(pattern.declaredPatternType());
             final var getterName = Stmt.propertyGetterName(pattern.extractor().lexeme());
@@ -1302,7 +1305,7 @@ final class ExpressionFlowEmitter {
             final var output = emitMatchTemporary(context, "output", pattern.resolvedPatternType());
             storePipelineValue(context, composer, output, pattern.resolvedPatternType());
             outputValues.add(output);
-        } else {
+        } else if (context.metadata.metadataTypeNames().contains(matchType.name())) {
             loadPipelineValue(context, composer, matchedValue, matchType);
             composer.invokevirtual(targetClass,
                     Stmt.Pattern.helperName(pattern.extractor().lexeme()),
@@ -1319,12 +1322,37 @@ final class ExpressionFlowEmitter {
                 storePipelineValue(context, composer, output, TypeDescriptor.ofAny());
                 outputValues.add(output);
             }
+        } else {
+            final var resultName = Stmt.Pattern.resultClassName(
+                    matchType.name(), pattern.extractor().lexeme());
+            final var resultClass = ClassDesc.of(resultName);
+            loadPipelineValue(context, composer, matchedValue, matchType);
+            composer.invokevirtual(targetClass,
+                    Stmt.Pattern.typedHelperName(pattern.extractor().lexeme()),
+                    MethodTypeDesc.of(resultClass));
+            final var resultType = TypeDescriptor.ofName(resultName);
+            final var result = emitMatchTemporary(context, "outputs", resultType);
+            storePipelineValue(context, composer, result, resultType);
+            loadPipelineValue(context, composer, result, resultType);
+            composer.ifnull(failure);
+            typedCarrierOutputs = true;
+            for (int i = 0; i < pattern.arguments().size(); i++) {
+                final var declaredOutputType = pattern.declaration().outputs().get(i).type();
+                final var fieldType = TypeDescriptor.toJavaClassDesc(declaredOutputType);
+                final var expectedType = pattern.arguments().get(i).resolvedType();
+                loadPipelineValue(context, composer, result, resultType);
+                composer.getfield(resultClass, Stmt.Pattern.resultFieldName(i), fieldType);
+                emitConversion(context, composer, declaredOutputType, expectedType);
+                final var output = emitMatchTemporary(context, "output", expectedType);
+                storePipelineValue(context, composer, output, expectedType);
+                outputValues.add(output);
+            }
         }
 
         for (int i = 0; i < pattern.arguments().size(); i++) {
             final var argument = pattern.arguments().get(i);
             final var outputValue = outputValues.get(i);
-            if (pattern.legacyProperty()) {
+            if (pattern.legacyProperty() || typedCarrierOutputs) {
                 emitMatchPattern(context, composer, argument, outputValue, failure);
             } else {
                 final var expectedType = argument.resolvedType();

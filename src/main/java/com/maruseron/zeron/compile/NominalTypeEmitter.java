@@ -499,6 +499,9 @@ final class NominalTypeEmitter {
             interfaceNames.addAll(context.resolution.effectMarkerInterfaces(className));
         }
         final var interfaces = interfaceNames.stream().map(ClassDesc::of).toList();
+        for (final var pattern : declaration.patterns()) {
+            emitPatternResultClass(context, className, pattern);
+        }
         final var classPath = outputPath(context, className);
         Files.createDirectories(classPath.getParent());
         final var previousHolder = context.currentHolderName;
@@ -1422,6 +1425,47 @@ final class NominalTypeEmitter {
         return sameAppliedType(normalizedComponent, appliedProduct);
     }
 
+    private static void emitPatternResultClass(final CompilationContext context,
+                                               final String ownerName,
+                                               final Stmt.Pattern pattern) throws IOException {
+        final var resultName = Stmt.Pattern.resultClassName(ownerName, pattern.name().lexeme());
+        final var resultClass = ClassDesc.of(resultName);
+        context.registerGeneratedClass(resultName);
+        final var path = outputPath(context, resultName);
+        Files.createDirectories(path.getParent());
+        final var fieldTypes = pattern.outputs().stream()
+                .map(output -> TypeDescriptor.toJavaClassDesc(output.type()))
+                .toList();
+        final var constructorParameters = fieldTypes.toArray(ClassDesc[]::new);
+        ClassFile.of().buildTo(path.toAbsolutePath(), resultClass, builder -> {
+            builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
+            builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SYNTHETIC);
+            for (int index = 0; index < fieldTypes.size(); index++) {
+                final var fieldType = fieldTypes.get(index);
+                final var fieldName = Stmt.Pattern.resultFieldName(index);
+                builder.withField(fieldName, fieldType, field -> field.withFlags(
+                        ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL));
+            }
+            final var constructorDescriptor = MethodTypeDesc.of(ConstantDescs.CD_void,
+                    constructorParameters);
+            builder.withMethodBody("<init>", constructorDescriptor, ClassFile.ACC_PUBLIC, code -> {
+                code.aload(0);
+                code.invokespecial(ConstantDescs.CD_Object, "<init>", emptyVoidMethod());
+                var slot = 1;
+                for (int index = 0; index < fieldTypes.size(); index++) {
+                    final var fieldType = fieldTypes.get(index);
+                    final var descriptor = fieldType.descriptorString();
+                    final var kind = TypeKind.fromDescriptor(descriptor);
+                    code.aload(0);
+                    code.loadLocal(kind, slot);
+                    code.putfield(resultClass, Stmt.Pattern.resultFieldName(index), fieldType);
+                    slot += descriptor.equals("J") || descriptor.equals("D") ? 2 : 1;
+                }
+                code.return_();
+            });
+        });
+    }
+
     private static void emitClassPattern(final CompilationContext context,
                                          final ClassBuilder builder,
                                          final Stmt.ClassDecl owner,
@@ -1469,6 +1513,71 @@ final class NominalTypeEmitter {
                             BytecodeEmitter.emitConversion(context, code, output.type(), TypeDescriptor.ofAny());
                             code.aastore();
                         }
+                        code.areturn();
+                        if (pattern.condition() != null) {
+                            code.labelBinding(refuted);
+                            code.aconst_null();
+                            code.areturn();
+                        }
+                    } finally {
+                        endScope(context);
+                        context.localSlotOffset = previousOffset;
+                        context.currentReturnType = previousReturnType;
+                    }
+                });
+        emitPatternTypedHelper(context, builder, owner, pattern);
+    }
+
+    private static void emitPatternTypedHelper(final CompilationContext context,
+                                               final ClassBuilder builder,
+                                               final Stmt.ClassDecl owner,
+                                               final Stmt.Pattern pattern) {
+        final var resultName = Stmt.Pattern.resultClassName(
+                owner.name().lexeme(), pattern.name().lexeme());
+        final var resultClass = ClassDesc.of(resultName);
+        final var flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC;
+        builder.withMethodBody(Stmt.Pattern.typedHelperName(pattern.name().lexeme()),
+                MethodTypeDesc.of(resultClass), flags, code -> {
+                    final var previousReturnType = context.currentReturnType;
+                    final var previousOffset = context.localSlotOffset;
+                    context.currentReturnType = TypeDescriptor.ofName(resultName);
+                    context.localSlotOffset = 0;
+                    beginScope(context);
+                    final TypeDescriptor ownerType = owner.typeParameters().isEmpty()
+                            ? TypeDescriptor.of(owner.name().lexeme())
+                            : TypeDescriptor.genericOf(TypeDescriptor.ofName(owner.name().lexeme()),
+                                    owner.typeParameters().stream()
+                                            .map(parameter -> (TypeDescriptor) parameter).toList());
+                    final var thisToken = new Token(TokenType.THIS, "this", null, pattern.name().span());
+                    context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, thisToken,
+                            ownerType, BindingMutability.IMMUTABLE);
+                    context.symbols.define(thisToken);
+                    for (final var output : pattern.outputs()) {
+                        context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, output.name(),
+                                output.type(), BindingMutability.REASSIGNABLE);
+                        context.symbols.define(output.name());
+                    }
+                    try {
+                        final var refuted = code.newLabel();
+                        if (pattern.condition() != null) {
+                            BytecodeEmitter.emitExpr(context, code, pattern.condition());
+                            code.ifeq(refuted);
+                        }
+                        StatementEmitter.emitStmts(context, code, pattern.body());
+                        final var fieldTypes = pattern.outputs().stream()
+                                .map(output -> TypeDescriptor.toJavaClassDesc(output.type()))
+                                .toList();
+                        code.new_(resultClass);
+                        code.dup();
+                        for (int i = 0; i < pattern.outputs().size(); i++) {
+                            final var output = pattern.outputs().get(i);
+                            final var binding = context.symbols.getSymbol(output.name());
+                            code.loadLocal(TypeKind.fromDescriptor(
+                                    fieldTypes.get(i).descriptorString()),
+                                    binding.lvt() + context.localSlotOffset);
+                        }
+                        code.invokespecial(resultClass, "<init>", MethodTypeDesc.of(
+                                ConstantDescs.CD_void, fieldTypes.toArray(ClassDesc[]::new)));
                         code.areturn();
                         if (pattern.condition() != null) {
                             code.labelBinding(refuted);

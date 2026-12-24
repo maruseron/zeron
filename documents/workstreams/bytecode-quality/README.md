@@ -15,7 +15,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and non-ABI local emission cleanup: corpus, gates, top-level initialization, and local peepholes | — | Accepted | — |
+| 1 | [ZEP-0095](../../zeps/ZEP-0095.md) | Bytecode quality baseline and non-ABI local emission cleanup: corpus, gates, top-level initialization, and local peepholes | — | Ready | — |
 | 2 | [ZEP-0096](../../zeps/ZEP-0096.md) | Primitive specialization: primitive arrays, specialized entry points, collection storage, and compact evidence | 1 | Draft | — |
 | 3 | [ZEP-0180](../../zeps/ZEP-0180.md) | Witness-interface evidence passing: witness interfaces, witness classes, evidence dictionaries, HKT and derived-witness migration, and the evidence ABI | 1; coordinates with 2 | Draft | — |
 | 4 | [ZEP-0181](../../zeps/ZEP-0181.md) | Bootstrapped constants and shared bytecode runtime: condy witness constants, indy witness factories, bootstrap ABI, and the shared hidden-class bootstrap | 3 | Draft | — |
@@ -30,22 +30,26 @@ the compiler's emission-quality program and its measurable quality baseline.
 
 ## Sequencing
 
-Part 1 is accepted and owns the shared baseline, corpus, measurement harness, and the non-ABI local
-cleanup: top-level initialization, local peepholes, and descriptor-preserving direct derived
-equality/hashing. Other parts use its corpus and gate policy where relevant, but the incomplete
-remainder of part 1 is not a prerequisite for independently validated parts. The derived path keeps
-the current helper descriptors and leaves evidence-carrier removal to part 3.
+Part 1 is implemented and ready and owns the shared baseline, corpus, measurement harness, and the
+non-ABI local cleanup: top-level initialization and local peepholes. Stage 4 of its original scope
+moved to part 11 (ZEP-0203). Other parts use part 1's corpus and gate policy where relevant.
 The 2026-12-02 split moved `Unit`, lambda/shape, and evidence-inlining work to parts 8–10 and
 recorded direct-carrier newtypes as delivered by ZEP-0070 and ZEP-0129.
 
-The stage-1 corpus and gate are in place: `src/test/fixtures/bytecode-quality` holds the canonical
-fixtures and `baseline.properties`, and `BytecodeQualityBaselineTest` compiles them in source
-standard-library mode, links every emitted class, checks determinism, and enforces the committed
-non-regression baseline. Stage 2 and the first stage-3 peepholes (top-level constant fields,
-string-concatenation flattening, and compound string concatenation) have landed. Compiled-mode
-measurement, the generated matrix, and the remaining stage-3 peepholes remain open. Stage 4 of
-ZEP-0095 moved to part 11 (ZEP-0203), which owns canonical witness selection, direct derived helper
-bodies, and the component evidence plan consumed by part 10.
+The stage-1 corpus and gate are complete: `src/test/fixtures/bytecode-quality` holds the canonical
+fixtures, `matrix.tsv`, the matrix templates, and `baseline.properties`. `BytecodeQualityBaselineTest`
+measures source and compiled standard-library modes separately, builds and indexes the compiled
+standard library once per run, generates matrix variants into a temporary directory, links every
+emitted class, checks deterministic class bytes, and enforces the committed non-regression
+baseline with user, standard-library, support, and runtime classes counted separately. Stage 2
+and stage 3 landed: constant top-level fields, string-concatenation flattening, array bounds-check
+removal, static-type-guarded `checkcast` removal, typed legacy-extractor carriers with the legacy
+`Object[]` path retained for separately compiled libraries and metadata, local-held statically
+known `using` resources with per-arity `ResourceSupport.dispose$N` overloads, and minimized
+compound-assignment temporaries. `BytecodePeepholeEmissionTest` holds the target-specific `javap`
+and behavior assertions. Stage 4 of ZEP-0095 moved to part 11 (ZEP-0203), which owns canonical
+witness selection, direct derived helper bodies, and the component evidence plan consumed by part
+10.
 
 Part 2 is deliberately separate because primitive-specialized representations and entry points are
 ABI-changing. It follows part 1's quality baseline and measurement harness so specialization is

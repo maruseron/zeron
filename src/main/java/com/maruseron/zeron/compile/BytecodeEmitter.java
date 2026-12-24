@@ -228,8 +228,9 @@ final class BytecodeEmitter {
         }
     }
 
-    private static void emitPropertyCompoundAssignment(CompilationContext context, final CodeBuilder composer,
-                                               final Expr.PropertyCompoundAssignment assignment ){
+    static void emitPropertyCompoundAssignment(CompilationContext context, final CodeBuilder composer,
+                                               final Expr.PropertyCompoundAssignment assignment,
+                                               final boolean retainResult) {
         final var property = assignment.property;
         final var javaFieldTarget = property.javaFieldTarget();
         if (javaFieldTarget != null) {
@@ -239,13 +240,6 @@ final class BytecodeEmitter {
             final var erasedType = TypeSubstitution.erase(property.getType());
             beginScope(context);
             try {
-                final var receiverToken = new Token(TokenType.IDENTIFIER,
-                        "$javaFieldReceiver$" + context.propertyTemporaryCount, null, property.name.span());
-                context.propertyTemporaryCount++;
-                final var receiverType = property.receiver.getType();
-                final var receiverSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR,
-                        receiverToken, receiverType, BindingMutability.IMMUTABLE);
-                context.symbols.define(receiverToken);
                 final var currentToken = new Token(TokenType.IDENTIFIER,
                         "$javaFieldCurrent$" + context.propertyTemporaryCount, null, property.name.span());
                 context.propertyTemporaryCount++;
@@ -253,18 +247,11 @@ final class BytecodeEmitter {
                 final var currentSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, currentToken,
                         currentType, BindingMutability.IMMUTABLE);
                 context.symbols.define(currentToken);
-                final var resultToken = new Token(TokenType.IDENTIFIER,
-                        "$javaFieldResult$" + context.propertyTemporaryCount, null, property.name.span());
-                context.propertyTemporaryCount++;
-                final var resultSlot = context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR,
-                        resultToken, erasedType, BindingMutability.IMMUTABLE);
-                context.symbols.define(resultToken);
 
+                // Keep the receiver under the computed value, so one stack slot serves both the
+                // read and the write without a receiver or result local.
                 emitExpr(context, composer, property.receiver);
-                final var receiverKind = TypeKind.fromDescriptor(
-                        TypeDescriptor.toJavaClassDesc(receiverType).descriptorString());
-                composer.storeLocal(receiverKind, receiverSlot + context.localSlotOffset);
-                composer.loadLocal(receiverKind, receiverSlot + context.localSlotOffset);
+                composer.dup();
                 composer.getfield(ClassDesc.of(javaFieldTarget.owner()), javaFieldTarget.name(),
                         ClassDesc.ofDescriptor(javaFieldTarget.descriptor()));
                 emitConversion(context, composer, erasedType, currentType);
@@ -274,15 +261,14 @@ final class BytecodeEmitter {
                 emitCompoundOperation(context, composer, assignment, currentToken, currentType);
                 emitConversion(context, composer, context.lastEmittedType, property.getType());
                 emitConversion(context, composer, context.lastEmittedType, erasedType);
-                final var fieldKind = TypeKind.fromDescriptor(
-                        TypeDescriptor.toJavaClassDesc(erasedType).descriptorString());
-                composer.storeLocal(fieldKind, resultSlot + context.localSlotOffset);
-                composer.loadLocal(receiverKind, receiverSlot + context.localSlotOffset);
-                composer.loadLocal(fieldKind, resultSlot + context.localSlotOffset);
-                duplicateValueUnderReceiver(composer, erasedType);
+                if (retainResult) duplicateValueUnderReceiver(composer, erasedType);
                 composer.putfield(ClassDesc.of(javaFieldTarget.owner()), javaFieldTarget.name(),
                         ClassDesc.ofDescriptor(javaFieldTarget.descriptor()));
-                emitConversion(context, composer, erasedType, property.getType());
+                if (retainResult) {
+                    emitConversion(context, composer, erasedType, property.getType());
+                } else {
+                    context.lastEmittedType = TypeDescriptor.ofUnit();
+                }
             } finally {
                 endScope(context);
             }
@@ -310,10 +296,14 @@ final class BytecodeEmitter {
             emitCompoundOperation(context, composer, assignment, currentToken, currentType);
             emitConversion(context, composer, context.lastEmittedType, property.getType());
             emitConversion(context, composer, context.lastEmittedType, erasedType);
-            duplicateValueUnderReceiver(composer, erasedType);
+            if (retainResult) duplicateValueUnderReceiver(composer, erasedType);
             emitPropertySetterCall(context, composer, ownerName, property.name.lexeme(), declaredType);
             emitPop(context, composer, TypeDescriptor.ofUnit());
-            emitConversion(context, composer, erasedType, property.getType());
+            if (retainResult) {
+                emitConversion(context, composer, erasedType, property.getType());
+            } else {
+                context.lastEmittedType = TypeDescriptor.ofUnit();
+            }
         } finally {
             endScope(context);
         }
@@ -531,7 +521,11 @@ final class BytecodeEmitter {
         var storedSlot = -1;
         // The receiver, key, and value are evaluated once, in source order.
         emitExpr(context, composer, call.receiver);
-        if (call.receiverRequiresCast()) composer.checkcast(ClassDesc.of(ownerName));
+        if (call.receiverRequiresCast()
+                && !context.resolution.isJvmSubtype(TypeDescriptor.ofName(ownerName),
+                        context.lastEmittedType)) {
+            composer.checkcast(ClassDesc.of(ownerName));
+        }
         emitExpr(context, composer, assignment.index);
         emitConversion(context, composer, context.lastEmittedType, erased.parameters().get(0));
         emitExpr(context, composer, assignment.value);
@@ -691,7 +685,7 @@ final class BytecodeEmitter {
             }
             case Expr.PropertyAssignment assignment -> emitPropertyAssignment(context, composer, assignment, true);
             case Expr.PropertyCompoundAssignment assignment ->
-                    emitPropertyCompoundAssignment(context, composer, assignment);
+                    emitPropertyCompoundAssignment(context, composer, assignment, true);
             case Expr.ArrayLiteral literal -> {
                 if (literal.aggregateCall() != null) {
                     emitMemberCall(context, composer, literal.aggregateCall());
@@ -2793,7 +2787,11 @@ final class BytecodeEmitter {
                         && UnitAbi.emitsVoidMethod(context, classOwner, classMethod, descriptor);
 
         if (!receiverOnStack) emitExpr(context, composer, call.receiver);
-        if (call.receiverRequiresCast()) composer.checkcast(ClassDesc.of(ownerName));
+        if (call.receiverRequiresCast()
+                && !context.resolution.isJvmSubtype(TypeDescriptor.ofName(ownerName),
+                        context.lastEmittedType)) {
+            composer.checkcast(ClassDesc.of(ownerName));
+        }
         final var runtimeType = (FunctionDescriptor) TypeSubstitution.erase(descriptor);
         if (call.variadicElementType() != null) {
             emitVariadicArguments(context, composer, call.arguments, runtimeType,
@@ -4729,7 +4727,9 @@ final class BytecodeEmitter {
         final var targetDescriptor = TypeDescriptor.toJavaClassDesc(targetType).descriptorString();
         if ((sourceDescriptor.startsWith("L") || sourceDescriptor.startsWith("["))
                 && (targetDescriptor.startsWith("L") || targetDescriptor.startsWith("["))) {
-            composer.checkcast(targetJavaClass(context, targetType));
+            if (!context.resolution.isJvmSubtype(targetType, sourceType)) {
+                composer.checkcast(targetJavaClass(context, targetType));
+            }
             context.lastEmittedType = targetType;
             return;
         }
@@ -4867,7 +4867,9 @@ final class BytecodeEmitter {
                 ? reference.baseType()
                 : targetType;
         if (targetType instanceof NullableDescriptor) {
-            composer.checkcast(TypeDescriptor.toJavaClassDesc(targetType));
+            if (!context.resolution.isJvmSubtype(targetType, TypeDescriptor.ofAny())) {
+                composer.checkcast(TypeDescriptor.toJavaClassDesc(targetType));
+            }
         } else if (valueType instanceof IntDescriptor || valueType instanceof CharDescriptor) {
             composer.checkcast(ConstantDescs.CD_Integer);
             composer.invokevirtual(ClassDesc.of("java.lang.Integer"), "intValue",
@@ -4890,7 +4892,7 @@ final class BytecodeEmitter {
             composer.checkcast(ConstantDescs.CD_Boolean);
             composer.invokevirtual(ClassDesc.of("java.lang.Boolean"), "booleanValue",
                     MethodTypeDesc.of(ConstantDescs.CD_boolean));
-        } else {
+        } else if (!context.resolution.isJvmSubtype(targetType, TypeDescriptor.ofAny())) {
             composer.checkcast(TypeDescriptor.toJavaClassDesc(targetType));
         }
         context.lastEmittedType = targetType;

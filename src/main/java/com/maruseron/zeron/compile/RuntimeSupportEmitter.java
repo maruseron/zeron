@@ -70,7 +70,8 @@ final class RuntimeSupportEmitter {
                     Set.of(), context -> emitRuntimeClass(context.outputDirectory, "DisposeGuard")),
             new SupportUnit("zeron/runtime/ResourceSupport", List.of("zeron/runtime/ResourceSupport"),
                     Set.of("zeron/runtime/RaisedEffect", "zeron/lang/Unit", "zeron/runtime/DisposeGuard"),
-                    context -> emitResourceSupportClass(context.outputDirectory)),
+                    context -> emitResourceSupportClass(context.outputDirectory,
+                            context.resourceDisposalArities)),
             new SupportUnit("zeron/runtime/EqSupport", List.of("zeron/runtime/EqSupport"),
                     Set.of("zeron/lang/Unit"),
                     context -> emitEqualitySupportClass(context.outputDirectory)),
@@ -658,6 +659,11 @@ final class RuntimeSupportEmitter {
     }
 
     static void emitResourceSupportClass(final Path outputDirectory) throws IOException {
+        emitResourceSupportClass(outputDirectory, Set.of());
+    }
+
+    static void emitResourceSupportClass(final Path outputDirectory,
+                                         final Set<Integer> disposalArities) throws IOException {
         final var output = outputDirectory.resolve(Path.of("zeron", "runtime", "ResourceSupport.class"));
         Files.createDirectories(output.getParent());
         ClassFile.of().buildTo(output, RESOURCE_SUPPORT_CLASS, builder -> {
@@ -749,7 +755,109 @@ final class RuntimeSupportEmitter {
                         code.areturn();
                         code.exceptionCatch(startDispose, endDispose, handler, THROWABLE_CLASS);
                     });
+            final var arities = new java.util.TreeSet<>(disposalArities);
+            for (final var arity : arities) {
+                final var parameters = new ClassDesc[arity + 2];
+                for (int index = 0; index < arity; index++) {
+                    parameters[index] = ConstantDescs.CD_Object;
+                }
+                parameters[arity] = ConstantDescs.CD_int;
+                parameters[arity + 1] = THROWABLE_CLASS;
+                final var descriptor = MethodTypeDesc.of(THROWABLE_CLASS, parameters);
+                final var acquiredSlot = arity;
+                final var primarySlot = arity + 1;
+                builder.withMethodBody("dispose$" + arity, descriptor,
+                        ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> {
+                            for (int index = arity - 1; index >= 0; index--) {
+                                final var skip = code.newLabel();
+                                code.iload(acquiredSlot);
+                                code.loadConstant(index + 1);
+                                code.if_icmplt(skip);
+                                code.aload(index);
+                                code.aload(primarySlot);
+                                code.invokestatic(RESOURCE_SUPPORT_CLASS, "disposeOne",
+                                        MethodTypeDesc.of(THROWABLE_CLASS,
+                                                ConstantDescs.CD_Object, THROWABLE_CLASS));
+                                code.astore(primarySlot);
+                                code.labelBinding(skip);
+                            }
+                            code.aload(primarySlot);
+                            code.areturn();
+                        });
+            }
+            emitResourceDisposeOne(builder);
         });
+    }
+
+    private static void emitResourceDisposeOne(final java.lang.classfile.ClassBuilder builder) {
+        builder.withMethodBody("disposeOne", MethodTypeDesc.of(THROWABLE_CLASS,
+                ConstantDescs.CD_Object, THROWABLE_CLASS),
+                ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC, code -> {
+                    final var start = code.newLabel();
+                    final var end = code.newLabel();
+                    final var handler = code.newLabel();
+                    final var hasPrimary = code.newLabel();
+                    final var ordinaryPrimary = code.newLabel();
+                    final var rawOutcome = code.newLabel();
+                    final var outcomeReady = code.newLabel();
+                    final var returnPrimary = code.newLabel();
+
+                    code.labelBinding(start);
+                    code.invokestatic(DISPOSE_GUARD_CLASS, "enter", emptyVoidMethod());
+                    code.aload(0);
+                    code.checkcast(DISPOSABLE_CLASS);
+                    code.invokeinterface(DISPOSABLE_CLASS, "dispose",
+                            MethodTypeDesc.ofDescriptor("()V"));
+                    code.invokestatic(DISPOSE_GUARD_CLASS, "exit", emptyVoidMethod());
+                    code.labelBinding(end);
+                    code.aload(1);
+                    code.areturn();
+
+                    code.labelBinding(handler);
+                    code.astore(2);
+                    code.invokestatic(DISPOSE_GUARD_CLASS, "exit", emptyVoidMethod());
+                    code.aload(1);
+                    code.ifnonnull(hasPrimary);
+                    code.aload(2);
+                    code.areturn();
+
+                    code.labelBinding(hasPrimary);
+                    code.aload(1);
+                    code.instanceOf(RAISED_EFFECT_CLASS);
+                    code.ifeq(ordinaryPrimary);
+                    code.aload(1);
+                    code.checkcast(RAISED_EFFECT_CLASS);
+                    code.aload(2);
+                    code.instanceOf(RAISED_EFFECT_CLASS);
+                    code.ifeq(rawOutcome);
+                    code.aload(2);
+                    code.checkcast(RAISED_EFFECT_CLASS);
+                    code.invokevirtual(RAISED_EFFECT_CLASS, "payload",
+                            MethodTypeDesc.of(ConstantDescs.CD_Object));
+                    code.goto_(outcomeReady);
+                    code.labelBinding(rawOutcome);
+                    code.aload(2);
+                    code.labelBinding(outcomeReady);
+                    code.aload(2);
+                    code.invokevirtual(RAISED_EFFECT_CLASS, "addSuppressedOutcome",
+                            MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object,
+                                    THROWABLE_CLASS));
+                    code.aload(1);
+                    code.areturn();
+
+                    code.labelBinding(ordinaryPrimary);
+                    code.aload(1);
+                    code.aload(2);
+                    code.if_acmpeq(returnPrimary);
+                    code.aload(1);
+                    code.aload(2);
+                    code.invokevirtual(THROWABLE_CLASS, "addSuppressed",
+                            MethodTypeDesc.of(ConstantDescs.CD_void, THROWABLE_CLASS));
+                    code.labelBinding(returnPrimary);
+                    code.aload(1);
+                    code.areturn();
+                    code.exceptionCatch(start, end, handler, THROWABLE_CLASS);
+                });
     }
 
     static void emitEqualitySupportClass(final Path outputDirectory) throws IOException {

@@ -65,10 +65,11 @@ inspect them with `javap`. See
 [`generated-artifacts-and-release.md`](./generated-artifacts-and-release.md).
 
 The bytecode-quality corpus under `src/test/fixtures/bytecode-quality` is measured by
-`BytecodeQualityBaselineTest`, which compiles each fixture in source standard-library mode, links
-every emitted class, checks determinism, and compares the recorded metrics with
-`baseline.properties`. Regenerate the baseline only with
-`-Dzeron.bytecode.baseline.update=true` after reviewing the metric changes.
+`BytecodeQualityBaselineTest`, which compiles each canonical fixture and each generated matrix
+variant from `matrix.tsv` in source and compiled standard-library modes, links every emitted
+class, checks determinism, and compares the recorded metrics with `baseline.properties`. Generated
+matrix sources are written to a temporary directory and are not committed. Regenerate the
+baseline only with `-Dzeron.bytecode.baseline.update=true` after reviewing the metric changes.
 
 ## Running tests
 

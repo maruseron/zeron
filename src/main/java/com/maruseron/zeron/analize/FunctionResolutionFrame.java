@@ -51,6 +51,12 @@ final class FunctionResolutionFrame {
     boolean extensionScopedResult;
     /// ZEP-0237: the unique source parameter that a free function's relative result follows.
     Token relativeReturnParameter;
+    /// ZEP-0252: source parameters that a relative constructor result follows.
+    List<Token> relativeReturnParameters = List.of();
+    /// ZEP-0252: declaring class name while resolving a `once` constructor body.
+    String constructorFreshnessOwner;
+    /// ZEP-0252: true while resolving a named constructor body.
+    boolean resolvingConstructorBody;
     /// ZEP-0237 stage 5: true while checking a `concat`/`zip` body, which may construct the
     /// combined container from the receiver and its one container argument.
     boolean combinationBodyAllowed;

@@ -52,7 +52,9 @@ operations are the `scoped` members of the handle, such as `readAll`, `write`, a
 [file system and text I/O](27-file-system-and-text-io.md) for the file and text forms.
 
 A handle whose lifecycle is a pipeline rather than a block uses `once` instead: the terminals of a
-one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. The
+one-shot stream consume their receiver, and `borrow` members inspect it without consuming it. A
+class can also make construction itself produce a sealed `once` value with a `once constructor`; see
+[classes and constructors](09-classes-and-constructors.md). The
 one-shot stream `filter` contract borrows each pulled element for its pure predicate, so a rejected
   element can be dropped and a kept element yielded safely. See
   [references and mutation](08-references-and-mutation.md) for the affinity rules, and

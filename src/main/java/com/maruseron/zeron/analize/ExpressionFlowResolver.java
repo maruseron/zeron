@@ -813,6 +813,7 @@ final class ExpressionFlowResolver {
                 var hasNullElement = false;
                 for (final var element : literal.elements) {
                     final var resolvedElement = resolve(context, element);
+                    context.affinityFlow.rejectStore(element, SYNTHETIC_IDENTIFIER, "an array literal");
                     elementTypes.add(resolvedElement);
                     if (resolvedElement instanceof NullDescriptor) {
                         hasNullElement = true;

@@ -2180,7 +2180,9 @@ final class MemberInteropResolver {
             final var finalizedArray = finalizeResolvedArrayLiteralArgument(
                     context, call.arguments.get(i), expected);
             if (finalizedArray != null) resolvedArguments[i] = finalizedArray;
-            ensureAssignable(context, expected, resolvedArguments[i], call.name);
+            if (!ScopedFlow.isRelativeOwnerContainerBridge(context, declaration, expected, resolvedArguments[i])) {
+                ensureAssignable(context, expected, resolvedArguments[i], call.name);
+            }
         }
         if (variadic) {
             call.setVariadic(((ArrayDescriptor) instantiatedParameters.getLast()).elementType(), fixedArity);
@@ -2203,7 +2205,11 @@ final class MemberInteropResolver {
                 instantiatedFactoryParameters, List.of(),
                 signature.raisedEffects().stream()
                         .map(effect -> TypeSubstitution.substitute(effect, substitutions))
-                        .toList());
+                        .toList())
+                .withScopedSignature(signature.scopedParameterFlags(), false, false)
+                .withAffinitySignature(signature.onceParameterFlags(), false,
+                        signature.onceResult(), false)
+                .withParameterModes(signature.parameterModes(), signature.borrowOnceParameterFlags());
         context.recordReference(call.name, constructorToken, signature);
         context.recordCallSiteFunctionType(call.name, callSiteFactory);
         call.setResolvedDescriptor(callSiteFactory);
@@ -2273,7 +2279,9 @@ final class MemberInteropResolver {
     private static FunctionDescriptor canonicalFactoryDescriptor(final Stmt.ClassDecl declaration) {
         final var constructorTypes = declaration.canonicalConstructorTypes();
         return TypeDescriptor.functionWithEffectsOf("new", new ReferenceDescriptor(classType(declaration)),
-                constructorTypes, List.of(), declaration.constructorEffects());
+                constructorTypes, List.of(), declaration.constructorEffects())
+                .withAffinitySignature(java.util.Collections.nCopies(constructorTypes.size(), false),
+                        false, declaration.canonicalConstructorOnceResult(), false);
     }
 
     private static TypeDescriptor expectedCaseType(final Stmt.SumDecl sum,

@@ -269,6 +269,11 @@ final class ScopedFlow {
         if (value instanceof Expr.Literal literal && literal.getType() instanceof NullDescriptor) return;
         final var origin = originOf(value);
         if (origin == null) {
+            // ZEP-0252: a relative constructor may return a fresh instance of its declaring class;
+            // the call site inherits the origin from the constructor signature's source argument.
+            if ((context.frame.resolvingConstructorBody
+                    || context.frame.scopedReturnAllowed && !context.frame.relativeReturnParameters.isEmpty())
+                    && isOwnerContainerConstruction(value)) return;
             // A member value read through `this` is not itself sealed (a disposal body must still
             // be able to call host methods on it), but it is owned by the receiver, so publishing
             // it as a receiver-tied result is exactly the view the author asked for.
@@ -283,6 +288,7 @@ final class ScopedFlow {
             }
             return;
         }
+        if (context.frame.resolvingConstructorBody && isOwnerContainerConstruction(value)) return;
         if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
         // ZEP-0227: an extension result may return its scoped parameter (for example getOrElse);
         // the call site joins the receiver and argument origins.
@@ -311,13 +317,66 @@ final class ScopedFlow {
                 && owner.name().lexeme().equals(call.resolvedClassName());
     }
 
+    /// ZEP-0252: a constructor of a class with a relative parameter may construct its own class
+    /// from a scoped container source. The field type spells the unqualified container
+    /// (`FrozenList<T>`) while the source argument carries the qualified position (`scoped T`).
+    /// The same bridge permits returning that freshly constructed qualified owner from the
+    /// declared relative constructor signature.
+    static boolean isRelativeOwnerContainerBridge(final Stmt.ClassDecl declaration,
+                                                  final TypeDescriptor expected,
+                                                  final TypeDescriptor actual) {
+        if (declaration == null) return false;
+        final var expectedContainer = ContainerQualifiers.applied(expected);
+        final var actualContainer = ContainerQualifiers.applied(actual);
+        if (expectedContainer == null || actualContainer == null) return false;
+        if (!expectedContainer.baseType().equals(actualContainer.baseType())) return false;
+        if (expectedContainer.isQualified() || !actualContainer.isQualified()) return false;
+        if (expectedContainer.typeParameters().size() != actualContainer.typeParameters().size()) {
+            return false;
+        }
+        var any = false;
+        for (int index = 0; index < expectedContainer.typeParameters().size(); index++) {
+            final var expectedArgument = expectedContainer.typeParameters().get(index);
+            final var actualArgument = actualContainer.typeParameters().get(index);
+            final var sameArgument = expectedArgument.equals(actualArgument)
+                    || expectedArgument instanceof com.maruseron.zeron.domain.TypeParameterDescriptor expectedParameter
+                    && actualArgument instanceof com.maruseron.zeron.domain.TypeParameterDescriptor actualParameter
+                    && expectedParameter.name().equals(actualParameter.name());
+            if (!sameArgument) return false;
+            if (actualContainer.isScopedAt(index) || actualContainer.isOnceAt(index)) any = true;
+            final var admittedScoped = expectedArgument instanceof com.maruseron.zeron.domain.TypeParameterDescriptor parameter
+                    && declaration.typeParameters().stream().anyMatch(candidate ->
+                    candidate.name().equals(parameter.name()) && candidate.admitsScopedArguments());
+            final var admittedOnce = expectedArgument instanceof com.maruseron.zeron.domain.TypeParameterDescriptor parameter
+                    && declaration.typeParameters().stream().anyMatch(candidate ->
+                    candidate.name().equals(parameter.name()) && candidate.admitsOnceArguments());
+            if (actualContainer.isScopedAt(index) && !admittedScoped) return false;
+            if (actualContainer.isOnceAt(index) && !admittedOnce) return false;
+        }
+        return any;
+    }
+
+    static boolean isRelativeOwnerContainerBridge(final ResolutionContext context,
+                                                  final Stmt.ClassDecl declaration,
+                                                  final TypeDescriptor expected,
+                                                  final TypeDescriptor actual) {
+        if (!context.frame.resolvingConstructorBody) return false;
+        final var owner = context.frame.currentMethodOwner;
+        if (declaration != null && owner != null && declaration != owner) return false;
+        if (owner == null) return false;
+        return isRelativeOwnerContainerBridge(owner, expected, actual);
+    }
+
     private boolean followsRelativeParameter(final Expr value) {
+        final var actual = originOf(value);
+        if (actual == null) return false;
+        for (final var parameter : context.frame.relativeReturnParameters) {
+            if (parameter != null && actual.token() == parameter) return true;
+        }
         final var parameter = context.frame.relativeReturnParameter;
         if (parameter == null) return false;
         final var expected = context.frame.flowState.scopedOrigin(parameter);
-        if (expected == null) return false;
-        final var actual = originOf(value);
-        return actual != null && actual.token() == expected.token();
+        return expected != null && actual.token() == expected.token();
     }
 
     /// ZEP-0238: a member reached through `this` or a receiver-owned field yields a receiver-tied
@@ -360,15 +419,64 @@ final class ScopedFlow {
     /// Returns -1 when no parameter mentions it and -2 when more than one does.
     static int relativeSourceIndex(final FunctionDescriptor descriptor,
                                    final com.maruseron.zeron.domain.TypeParameterDescriptor parameter) {
+        return relativeSourceIndex(descriptor.parameters(), parameter);
+    }
+
+    static int relativeSourceIndex(final List<TypeDescriptor> parameters,
+                                   final com.maruseron.zeron.domain.TypeParameterDescriptor parameter) {
         final var set = java.util.Set.of(parameter);
         var found = -1;
-        for (int index = 0; index < descriptor.arity(); index++) {
+        for (int index = 0; index < parameters.size(); index++) {
             if (!com.maruseron.zeron.domain.TypeSubstitution.containsAnyTypeParameter(
-                    descriptor.parameters().get(index), set)) continue;
+                    parameters.get(index), set)) continue;
             if (found >= 0) return -2;
             found = index;
         }
         return found;
+    }
+
+    /// ZEP-0252 constructor signatures: a single mentioning parameter is the unique source. When
+    /// several parameters mention the relative parameter, only explicitly scoped containers are
+    /// candidate view sources; multiple plain element parameters belong to an admitted container's
+    /// existing element-construction shape instead of a relative view source.
+    static int constructorSourceIndex(final List<TypeDescriptor> parameters,
+                                      final com.maruseron.zeron.domain.TypeParameterDescriptor parameter) {
+        final var unique = relativeSourceIndex(parameters, parameter);
+        if (unique != -2) return unique;
+        final var set = java.util.Set.of(parameter);
+        var explicit = -1;
+        var explicitCount = 0;
+        for (int index = 0; index < parameters.size(); index++) {
+            final var type = parameters.get(index);
+            if (!com.maruseron.zeron.domain.TypeSubstitution.containsAnyTypeParameter(type, set)) continue;
+            final var applied = ContainerQualifiers.applied(type);
+            if (applied == null || !ContainerQualifiers.hasScopedPosition(applied)) continue;
+            explicitCount++;
+            if (explicit < 0) explicit = index;
+        }
+        if (explicitCount > 1) return -2;
+        return explicitCount == 1 ? -2 : -1;
+    }
+
+    /// ZEP-0252: class type parameters that a constructor result mentions. Each one must be
+    /// supplied by zero or one constructor parameter; zero means independent source-free
+    /// construction, which is an unscoped and unaffine result unless the constructor is `once`.
+    static List<com.maruseron.zeron.domain.TypeParameterDescriptor> relativeConstructorParameters(
+            final Stmt.ClassDecl declaration) {
+        if (declaration.typeParameters().isEmpty()) return List.of();
+        final TypeDescriptor result = com.maruseron.zeron.domain.TypeDescriptor.genericOf(
+                com.maruseron.zeron.domain.TypeDescriptor.ofName(declaration.name().lexeme()),
+                declaration.typeParameters().stream()
+                        .map(parameter -> (TypeDescriptor) parameter).toList());
+        final var relative = new ArrayList<com.maruseron.zeron.domain.TypeParameterDescriptor>();
+        for (final var parameter : declaration.typeParameters()) {
+            if (!parameter.admitsScopedArguments() && !parameter.admitsOnceArguments()) continue;
+            if (com.maruseron.zeron.domain.TypeSubstitution.containsAnyTypeParameter(
+                    result, java.util.Set.of(parameter))) {
+                relative.add(parameter);
+            }
+        }
+        return List.copyOf(relative);
     }
 
     /// ZEP-0237: a plain call whose function declares a relative result carries the unique candidate
@@ -711,6 +819,8 @@ final class ScopedFlow {
                 results.put(call, combination);
             }
         }
+        final var constructorOrigin = constructorRelativeOrigin(call);
+        if (constructorOrigin != null) results.put(call, constructorOrigin);
         if (combination == null && resultContainer != null
                 && ContainerQualifiers.hasScopedPosition(resultContainer)) {
             // Introduction: constructing a scoped container carries each position's origin. When
@@ -732,6 +842,33 @@ final class ScopedFlow {
                     : shared);
             if (origins.size() > 1) positionOrigins.put(call, origins);
         }
+    }
+
+    /// ZEP-0252: a constructor call's relative result inherits the origin of its unique source
+    /// argument. Unscoped sources produce no origin, keeping the result independent.
+    private Origin constructorRelativeOrigin(final Expr.MemberCall call) {
+        if (call.resolvedClassName() == null) return null;
+        final var declaration = context.classes.get(call.resolvedClassName());
+        if (declaration == null) return null;
+        final var relative = relativeConstructorParameters(declaration);
+        if (relative.isEmpty()) return null;
+        final List<TypeDescriptor> declaredParameters;
+        if (call.name.lexeme().equals("new")) {
+            declaredParameters = declaration.canonicalConstructorTypes();
+        } else {
+            final var constructor = declaration.namedConstructors().stream()
+                    .filter(candidate -> candidate.name().lexeme().equals(call.name.lexeme()))
+                    .findFirst().orElse(null);
+            if (constructor == null) return null;
+            declaredParameters = constructor.typeDescriptor().parameters();
+        }
+        for (final var parameter : relative) {
+            final var index = constructorSourceIndex(declaredParameters, parameter);
+            if (index < 0 || index >= call.arguments.size()) continue;
+            final var origin = originOf(call.arguments.get(index));
+            if (origin != null) return origin;
+        }
+        return null;
     }
 
     /// ZEP-0237 stage 5: `concat` joins the two input origins with the ZEP-0226 rule, so the result

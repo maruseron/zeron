@@ -43,6 +43,23 @@ public final class SourceFormatterTest {
     }
 
     @Test
+    public void formatsOnceConstructorQualifiers() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = """
+                class Stream{value:Int;public once constructor new;public once constructor of(value:Int)=Stream.new(value);}
+                """;
+
+        final var result = SourceFormatter.format(source, "QualifiedConstructor.zn", style);
+
+        assertTrue(result.diagnostics().toString(), result.formattedSource().isPresent());
+        final var formatted = result.formattedSource().orElseThrow();
+        assertTrue(formatted, formatted.contains("public once constructor new;"));
+        assertTrue(formatted, formatted.contains("public once constructor of(value: Int) = Stream.new(value);"));
+        final var repeated = SourceFormatter.format(formatted, "QualifiedConstructor.zn", style);
+        assertEquals(formatted, repeated.formattedSource().orElseThrow());
+    }
+
+    @Test
     public void preservesAdmissibilityMarkersAndQualifiedTypeArguments() throws Exception {
         final var style = CanonicalStyle.load();
         final var source = """

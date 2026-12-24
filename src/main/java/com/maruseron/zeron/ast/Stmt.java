@@ -714,6 +714,10 @@ public sealed interface Stmt {
                     .map(ContractUse::name).toList();
         }
 
+        public boolean canonicalConstructorOnceResult() {
+            return !dataClass && constructor != null && constructor.onceResult();
+        }
+
         public List<TypeDescriptor> canonicalConstructorTypes() {
             if (dataClass) return dataComponents.stream().map(ProductComponent::type).toList();
             final var types = new java.util.ArrayList<TypeDescriptor>();
@@ -788,7 +792,11 @@ public sealed interface Stmt {
         }
     }
 
-    record Constructor(Token name, boolean isPublic) {}
+    record Constructor(Token name, boolean isPublic, boolean onceResult) {
+        public Constructor(final Token name, final boolean isPublic) {
+            this(name, isPublic, false);
+        }
+    }
 
     record NamedConstructor(Token name, List<Token> parameters,
                             FunctionDescriptor typeDescriptor, boolean isPublic,

@@ -264,11 +264,14 @@ final class PropertyReferenceResolver {
                 final var parameterTypes = classDeclaration.canonicalConstructorTypes().stream()
                         .map(type -> TypeSubstitution.substitute(type, classSubstitutions))
                         .toList();
+                final var canonicalReference = TypeDescriptor.functionWithEffectsOf(
+                        name, new ReferenceDescriptor(owner), parameterTypes, List.of(), List.of())
+                        .withAffinitySignature(
+                                java.util.Collections.nCopies(parameterTypes.size(), false),
+                                false, classDeclaration.canonicalConstructorOnceResult(), false);
                 return finishCallable(context, reference, owner,
                         Expr.CallableReferenceKind.CONSTRUCTOR, ownerName, reference.propertyName,
-                        reference.propertyName,
-                        TypeDescriptor.functionWithEffectsOf(name, new ReferenceDescriptor(owner),
-                                parameterTypes, List.of(), List.of()));
+                        reference.propertyName, canonicalReference);
             }
             final var namedConstructor = classDeclaration.namedConstructors().stream()
                     .filter(candidate -> candidate.name().lexeme().equals(name))

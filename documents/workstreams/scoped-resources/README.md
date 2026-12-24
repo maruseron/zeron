@@ -59,7 +59,7 @@ numbers follow ZEP allocation order, not execution order.
 | 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Shipped | `0.12.0` |
 | 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Shipped | `0.12.0` |
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Shipped | `0.12.0` |
-| 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Accepted | — |
+| 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Ready | — |
 | 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Accepted | — |
 | 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Accepted | — |
 
@@ -269,22 +269,24 @@ stream extension operators and terminals are `once`, `isClosed` is a `borrow` in
 `scoped mut`, `filter` borrows each pulled element, and the lifecycle state machine is shared
 internally with `Generator` through `OneShotLifecycle`. The standard-library API version 29
 consolidates this surface with parts 15 and 20. Constructors keep their plain signatures because
-ZEP-0222 rejects `once` on constructors; [ZEP-0252](../../zeps/ZEP-0252.md) accepts the follow-up constructor qualifier mechanism.
+ZEP-0222 rejects `once` on constructors; [ZEP-0252](../../zeps/ZEP-0252.md) adds the follow-up constructor qualifier mechanism.
 
 The runtime lifecycle remains the backstop for aliases, fields, abandonment, and non-local uses; `once`
 is binding-level affinity, not object-level uniqueness.
 
 ### G. Constructor qualifiers
 
-Part 21 ([ZEP-0252](../../zeps/ZEP-0252.md)) accepts `once` as the constructor result qualifier, so a
+Part 21 ([ZEP-0252](../../zeps/ZEP-0252.md)) adds `once` as the constructor result qualifier, so a
 one-shot value is fresh and affine from the call site instead of starting as a copyable local.
 Relative-origin construction uses [ZEP-0237](../../zeps/ZEP-0237.md)'s unique-input origin equation
 directly on constructor signatures; there is no `scoped` constructor keyword, and a `once`
 constructor with a unique scoped source produces a `scoped once` result. A constructor with zero
 mentioning parameters constructs an independent unscoped value. `nullable`, `readonly`, data-class,
-effect, and host constructor qualifiers remain excluded. The accepted design is not on the part-7
-path and was not part of the `0.12.0` release; standard-library adoption, including `Stream` and
-view constructors, is follow-up work.
+effect, and host constructor qualifiers remain excluded. It was implemented on 2026-12-24 and is
+`Ready`: the parser, formatter, highlighter, flow checks, constructor references, and API-index
+schema 34 carry the flag, with schema 33 still readable. The part is not on the part-7 path and was
+not part of the `0.12.0` release; standard-library adoption, including `Stream` and view
+constructors, is follow-up work.
 
 Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) accepts the class-level guarantees of part 21. A `once
 class` makes every constructor and the eligible implicit canonical constructor affine; a `scoped

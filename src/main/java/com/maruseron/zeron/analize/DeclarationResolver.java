@@ -542,7 +542,13 @@ final class DeclarationResolver {
                 TypeResolver.validateFunctionTypes(context, constructor.typeDescriptor(), constructor.name());
                 TypeResolver.validateTypeParameterBounds(
                         context, constructor.typeDescriptor(), constructor.name());
+                validateConstructorRelativeSources(context, declaration, constructor.name(),
+                        constructor.typeDescriptor().parameters());
             })) invalidNamedConstructors.add(constructor);
+        }
+        if (declaration.constructor() != null) {
+            Resolver.attemptMember(context, () -> validateConstructorRelativeSources(context, declaration,
+                    declaration.constructor().name(), declaration.canonicalConstructorTypes()));
         }
         Resolver.attemptMember(context, () -> validateLiteralSuffixes(declaration));
 
@@ -726,7 +732,7 @@ final class DeclarationResolver {
             }
             for (final var constructor : declaration.namedConstructors()) {
                 if (invalidNamedConstructors.contains(constructor)) continue;
-                Resolver.attemptMember(context, () -> resolveNamedConstructor(context, constructor));
+                Resolver.attemptMember(context, () -> resolveNamedConstructor(context, declaration, constructor));
             }
             for (final var contractUse : declaration.contractUses()) {
                 if (invalidContractUses.contains(contractUse)) continue;
@@ -1265,21 +1271,110 @@ final class DeclarationResolver {
         }
     }
 
-    private static void resolveNamedConstructor(final ResolutionContext context, final Stmt.NamedConstructor constructor) {
+    private static void validateConstructorRelativeSources(final ResolutionContext context,
+                                                           final Stmt.ClassDecl declaration,
+                                                           final Token where,
+                                                           final List<TypeDescriptor> parameters) {
+        if (declaration.typeParameters().isEmpty()) return;
+        final var resultType = TypeResolver.classType(context, declaration);
+        for (final var parameter : declaration.typeParameters()) {
+            if (!parameter.admitsScopedArguments() && !parameter.admitsOnceArguments()) continue;
+            final var sourceIndex = ScopedFlow.constructorSourceIndex(parameters, parameter);
+            if ((declaration.dataClass() || declaration.isEffect())
+                    && (sourceIndex >= 0 || sourceIndex == -2)) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, where,
+                        declaration.dataClass()
+                                ? "Data-class constructors cannot be relative-origin constructors."
+                                : "Effect-class constructors cannot be relative-origin constructors."));
+                return;
+            }
+            final var set = java.util.Set.of(parameter);
+            if (!TypeSubstitution.containsAnyTypeParameter(resultType, set)) continue;
+            if (sourceIndex == -2) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, where,
+                        "The constructor result mentions relative type parameter '" + parameter.name()
+                                + "' from more than one parameter; the relationship is ambiguous."));
+            }
+        }
+    }
+
+    private static void resolveNamedConstructor(final ResolutionContext context,
+                                                final Stmt.ClassDecl declaration,
+                                                final Stmt.NamedConstructor constructor) {
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         beginScope(context);
         final var enclosingFlow = context.frame.flowState;
         final var enclosingLoopDepth = context.frame.loopDepth;
+        final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
+        final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
+        final var enclosingRelativeReturnParameters = context.frame.relativeReturnParameters;
+        final var enclosingFreshOwner = context.frame.constructorFreshnessOwner;
+        final var enclosingResolvingConstructor = context.frame.resolvingConstructorBody;
+        final var enclosingMethodOwner = context.frame.currentMethodOwner;
+        final var enclosingMethodName = context.frame.currentMethodName;
         context.frame.flowState = new FlowState();
         context.frame.loopDepth = 0;
+        context.frame.scopedReturnAllowed = false;
+        context.frame.onceReturnAllowed = constructor.typeDescriptor().onceResult();
+        context.frame.relativeReturnParameters = List.of();
+        context.frame.constructorFreshnessOwner = constructor.typeDescriptor().onceResult()
+                ? declaration.name().lexeme() : null;
+        context.frame.resolvingConstructorBody = true;
+        context.frame.currentMethodOwner = declaration;
+        context.frame.currentMethodName = constructor.name().lexeme();
         try {
             context.frame.expectedReturnTypes.push(constructor.typeDescriptor().returnType());
             for (int i = 0; i < constructor.parameters().size(); i++) {
                 final var parameter = constructor.parameters().get(i);
-                declare(context, SYNTHETIC_VAR, parameter, constructor.typeDescriptor().parameters().get(i),
-                        BindingMutability.IMMUTABLE);
+                final var parameterType = constructor.typeDescriptor().parameters().get(i);
+                declare(context, SYNTHETIC_VAR, parameter, parameterType, BindingMutability.IMMUTABLE);
                 define(context, parameter);
             }
+            final var relativeSources = new ArrayList<Token>();
+            final var relativeIndices = new java.util.HashSet<Integer>();
+            for (final var parameter : ScopedFlow.relativeConstructorParameters(declaration)) {
+                final var sourceIndex = ScopedFlow.constructorSourceIndex(
+                        constructor.typeDescriptor().parameters(), parameter);
+                if (sourceIndex < 0 || sourceIndex >= constructor.parameters().size()) continue;
+                relativeSources.add(constructor.parameters().get(sourceIndex));
+                relativeIndices.add(sourceIndex);
+                if (parameter.admitsScopedArguments()) context.frame.scopedReturnAllowed = true;
+                if (parameter.admitsOnceArguments()) context.frame.onceReturnAllowed = true;
+            }
+            for (final var entry : relativeIndices) {
+                final var parameter = constructor.parameters().get(entry);
+                final var parameterType = constructor.typeDescriptor().parameters().get(entry);
+                if (constructor.typeDescriptor().isScopedParameter(entry)
+                        || ContainerQualifiers.isScoped(parameterType)) {
+                    context.scopedFlow.bindParameter(parameter, parameter.lexeme());
+                }
+                if (!constructor.typeDescriptor().isBorrowParameter(entry)
+                        && (constructor.typeDescriptor().isOnceParameter(entry)
+                        || ContainerQualifiers.isOnce(parameterType))) {
+                    context.affinityFlow.bindParameter(parameter, parameter.lexeme());
+                }
+            }
+            // Explicit parameter qualifiers bind even when the constructor has no relative source.
+            for (int i = 0; i < constructor.parameters().size(); i++) {
+                if (relativeIndices.contains(i)) continue;
+                final var parameter = constructor.parameters().get(i);
+                final var parameterType = constructor.typeDescriptor().parameters().get(i);
+                if (constructor.typeDescriptor().isScopedParameter(i)
+                        || constructor.typeDescriptor().isBorrowParameter(i)
+                        || constructor.typeDescriptor().isOnceParameter(i)) {
+                    if (constructor.typeDescriptor().isScopedParameter(i)) {
+                        context.scopedFlow.bindParameter(parameter, parameter.lexeme());
+                    }
+                    if (constructor.typeDescriptor().isBorrowParameter(i)) {
+                        context.affinityFlow.bindBorrowedParameter(parameter);
+                    } else if (constructor.typeDescriptor().isOnceParameter(i)) {
+                        context.affinityFlow.bindParameter(parameter, parameter.lexeme());
+                    }
+                }
+            }
+            context.frame.relativeReturnParameters = List.copyOf(relativeSources);
             resolveStmts(context, constructor.body());
             if (context.frame.flowState.isReachable()) {
                 Zeron.resolutionError(new ResolutionError(
@@ -1292,6 +1387,13 @@ final class DeclarationResolver {
             endScope(context);
             context.frame.loopDepth = enclosingLoopDepth;
             context.frame.flowState = enclosingFlow;
+            context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
+            context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
+            context.frame.relativeReturnParameters = enclosingRelativeReturnParameters;
+            context.frame.constructorFreshnessOwner = enclosingFreshOwner;
+            context.frame.resolvingConstructorBody = enclosingResolvingConstructor;
+            context.frame.currentMethodOwner = enclosingMethodOwner;
+            context.frame.currentMethodName = enclosingMethodName;
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
     }

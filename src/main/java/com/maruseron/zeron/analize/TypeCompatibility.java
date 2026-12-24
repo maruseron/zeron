@@ -131,7 +131,8 @@ final class TypeCompatibility implements TypeProjector {
             final var expectedFunction = functionShape(expectedType);
             final var resolvedFunction = functionShape(resolvedType);
             return expectedFunction == null || resolvedFunction == null
-                    || functionParameterModesAgree(expectedFunction, resolvedFunction);
+                    || functionParameterModesAgree(expectedFunction, resolvedFunction)
+                    && functionResultModesAgree(expectedFunction, resolvedFunction);
         }
         if (resolvedType instanceof NeverDescriptor) return true;
         // A newtype is a subtype of its carrier in read positions. The opposite direction stays
@@ -194,6 +195,7 @@ final class TypeCompatibility implements TypeProjector {
                                 .equals(new java.util.HashSet<>(comparedFunction.raisedEffects()))
                         && expectedFunction.returnType().equals(comparedFunction.returnType()))
                     && functionParametersAccept(expectedFunction, comparedFunction)
+                    && functionResultModesAgree(expectedFunction, comparedFunction)
                     && canAssign(expectedFunction.returnType(), comparedFunction.returnType())
                     && (expectedFunction.isHandler()
                         || EffectRows.includedIn(comparedFunction.raisedEffects(),
@@ -384,6 +386,13 @@ final class TypeCompatibility implements TypeProjector {
     /// that only borrows its parameter is a valid reusable body, so `(borrow T) -> U` is usable
     /// where `(T) -> U` is expected. The reverse stays rejected because an ordinary body may
     /// retain the value.
+    /// ZEP-0252: a callable reference's result mode is invariant, so an ordinary result slot
+    /// cannot discard a `once` construction result.
+    private static boolean functionResultModesAgree(final FunctionDescriptor expectedFunction,
+                                                    final FunctionDescriptor resolvedFunction) {
+        return expectedFunction.onceResult() == resolvedFunction.onceResult();
+    }
+
     private static boolean functionParameterModesAgree(final FunctionDescriptor expectedFunction,
                                                        final FunctionDescriptor resolvedFunction) {
         if (expectedFunction.arity() != resolvedFunction.arity()) return false;

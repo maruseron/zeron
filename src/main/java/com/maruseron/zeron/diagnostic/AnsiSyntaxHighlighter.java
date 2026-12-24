@@ -98,7 +98,7 @@ public final class AnsiSyntaxHighlighter {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
-            case FN, MUT, AMPERSAND -> true;
+            case FN, MUT, AMPERSAND, CONSTRUCTOR -> true;
             case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme())
                     || tokens.get(next).lexeme().equals("once");
             default -> false;
@@ -117,7 +117,7 @@ public final class AnsiSyntaxHighlighter {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
-            case FN, MUT -> true;
+            case FN, MUT, CONSTRUCTOR -> true;
             case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme())
                     || bindingMarker && tokens.get(next).lexeme().equals("scoped");
             default -> false;

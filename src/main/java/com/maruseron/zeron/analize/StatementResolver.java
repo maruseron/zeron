@@ -268,7 +268,11 @@ final class StatementResolver {
                             DiagnosticCatalog.INVALID_OPENING_PATTERN, location,
                             "A type bound to an opening pattern escapes its branch through the return type."));
                 }
-                if (!context.frame.expectedReturnTypes.isEmpty()) {
+                if (!context.frame.expectedReturnTypes.isEmpty()
+                        && !(context.frame.resolvingConstructorBody
+                        && ScopedFlow.isRelativeOwnerContainerBridge(context,
+                        context.frame.currentMethodOwner,
+                        context.frame.expectedReturnTypes.peek(), returnType))) {
                     Resolver.ensureAssignable(context, context.frame.expectedReturnTypes.peek(),
                             returnType, location);
                 }

@@ -305,6 +305,20 @@ public class AnsiSyntaxHighlighterTest {
     }
 
     @Test
+    public void highlightsOnceOnlyBeforeAConstructorInConstructorPosition() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                class Stream {
+                    public once constructor new;
+                    public once constructor of(value: Int) = Stream.new(value);
+                }
+                let once = 1;
+                """);
+
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("once", "35")));
+        assertFalse(highlighted.contains(AnsiColor.apply("once", "35") + " ="));
+    }
+
+    @Test
     public void highlightsCanonicalOnlyAsABoundQualifier() {
         final var highlighted = AnsiSyntaxHighlighter.highlight("""
                 fn hash<K: canonical Hashable<K> + canonical Eq<K>>(key: K): Long = 1L;

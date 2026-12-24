@@ -309,6 +309,13 @@ The result takes the origin of the one parameter that mentions `T`. A scoped arg
 result, and an unscoped argument gives an unscoped result. A result with no such parameter, or with
 two, is rejected: the compiler cannot tell whose origin the result should carry.
 
+Constructors follow the same equation directly on their signatures, with no `scoped constructor`
+keyword. When a constructor result mentions a class parameter marked `admits scoped`, the unique
+constructor parameter that mentions that parameter is the source, and the constructed result
+inherits its origin. A constructor with no mentioning parameter constructs an independent unscoped
+instance; a declaration with two or more mentioning parameters is rejected as ambiguous (`ZR2048`).
+A `once constructor` composes with a scoped source to produce a `scoped once` result.
+
 A join follows the same separation. When an `if` or `match` joins a `scoped` application with an
 unqualified one, the result is scoped, so the qualifier is never dropped. When the branches come
 from different origins, the result keeps one joined origin and cannot escape either contributing

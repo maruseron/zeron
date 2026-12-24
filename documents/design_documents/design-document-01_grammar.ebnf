@@ -288,8 +288,8 @@ propertyDecl = [ visibility ], [ "mut" ], [ "borrow" ], "property", IDENTIFIER, 
                  ( ";" | "{", propertyAccessor, { propertyAccessor }, "}" ) ;
 propertyAccessor = 'get', ( "=", expression, ";" | block )
                  | 'set', "(", IDENTIFIER, ")", ( "=", expression, ";" | block ) ;
-constructorDecl = visibility, "constructor", "new", ";" ;
-namedConstructorDecl = visibility, "constructor", IDENTIFIER, "(", namedConstructorParameters, ")",
+constructorDecl = visibility, [ "once" ], "constructor", "new", ";" ;
+namedConstructorDecl = visibility, [ "once" ], "constructor", IDENTIFIER, "(", namedConstructorParameters, ")",
                          [ performsClause ], ( "=", expression, ";" | block ) ;
 namedConstructorParameters = [ namedConstructorParameter, { ",", namedConstructorParameter } ] ;
 

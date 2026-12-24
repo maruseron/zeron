@@ -96,6 +96,39 @@ canonical constructor; it does not allocate a different kind of object. Use name
 when their names make common starting choices easier to understand or when they need to prepare
 values before construction.
 
+## Once constructors
+
+Write `once` after visibility and before `constructor` to make construction return a fresh `once`
+value. Both the explicit canonical constructor and named constructors accept the qualifier:
+
+```zeron
+public class Stream {
+    count: Int;
+    public once constructor new;
+    public borrow fn isOpen(): Boolean = true;
+    public once fn drain(): Unit = ();
+    public measure(): Long = 0L;
+}
+
+fn open(): Unit {
+    let stream = Stream.new(3);
+    let alias = stream;
+    alias.drain();
+}
+```
+
+`stream` starts sealed and affine. `let alias = stream` moves the value instead of copying it, so
+using `stream` again is rejected after the move. A `once` value accepts only immutable `let`
+bindings and only `once` or `borrow` members; it cannot be passed to an ordinary parameter, stored
+in a field, array, or global, captured by a lambda, or returned through an ordinary result. A named
+`once` constructor body must return a fresh instance rooted in construction or delegation; an
+ordinary constructor cannot discard a `once` result from an inner construction.
+
+`once` is the only accepted constructor qualifier. `scoped`, `nullable`, `readonly`, and duplicate
+qualifiers are rejected, and `once` constructors are not accepted on data classes, effect classes,
+anonymous objects, or external/host declarations. Constructor references preserve the result mode,
+so `Stream::new` cannot be assigned to an ordinary function type.
+
 ## Static functions
 
 A class can group a receiver-free helper with its instance API by declaring it `static`. The

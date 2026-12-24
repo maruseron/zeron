@@ -1424,6 +1424,11 @@ public final class Parser {
             final var isMemberPublic = match(PUBLIC);
             final var isMutating = match(MUT);
             final var isStatic = match(STATIC);
+            if (isConstructorQualifierStart()) {
+                error(peek(), DiagnosticCatalog.INVALID_EXTERNAL_FUNCTION_DECLARATION,
+                        "External constructors cannot declare result qualifiers such as 'once'.");
+                while (check(IDENTIFIER) && CONSTRUCTOR_QUALIFIERS.contains(peek().lexeme())) advance();
+            }
             if (match(CONSTRUCTOR)) {
                 if (isMutating) throw error(previous(), DiagnosticCatalog.INVALID_EXTERNAL_FUNCTION_DECLARATION,
                         "External constructors cannot be marked mut.");
@@ -2239,6 +2244,27 @@ public final class Parser {
                     literalSuffixes.add(literalSuffix(advance()));
                 } else if (match(PUBLIC, PRIVATE)) {
                     final var isPublic = previous().type() == PUBLIC;
+                    var constructorOnce = false;
+                    if (isConstructorQualifierStart()) {
+                        while (check(IDENTIFIER) && CONSTRUCTOR_QUALIFIERS.contains(peek().lexeme())) {
+                            final var qualifier = advance();
+                            switch (qualifier.lexeme()) {
+                                case "once" -> {
+                                    if (constructorOnce) {
+                                        error(qualifier, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                                "Duplicate 'once' constructor qualifier.");
+                                    }
+                                    constructorOnce = true;
+                                }
+                                case "scoped" -> error(qualifier, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Constructors cannot be marked 'scoped'; relative origin follows the constructor signature.");
+                                case "borrow" -> error(qualifier, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "A constructor has no receiver to borrow.");
+                                default -> error(qualifier, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                        "Only 'once' is accepted as a constructor result qualifier.");
+                            }
+                        }
+                    }
                     if (match(CONSTRUCTOR)) {
                         final var constructorName = consume(IDENTIFIER, "Expect constructor name after 'constructor'.");
                         memberTarget = Stmt.AnnotationTarget.CONSTRUCTOR;
@@ -2246,18 +2272,24 @@ public final class Parser {
                         memberIsPublic = isTopLevelPublic && isPublic;
                         if (isDataClass) {
                             error(constructorName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
-                                    "Data classes have only their canonical component constructor.");
+                                    constructorOnce
+                                            ? "Data classes cannot declare a 'once' constructor."
+                                            : "Data classes have only their canonical component constructor.");
+                        }
+                        if (constructorOnce && isEffect) {
+                            error(constructorName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                                    "Effect classes cannot declare a 'once' constructor.");
                         }
                         if (constructorName.lexeme().equals("new")) {
                             if (constructor != null) error(constructorName,
                                     DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
                                     "A class can declare only one canonical constructor.");
                             consume(SEMICOLON, "Expect ';' after canonical constructor declaration.");
-                            constructor = new Stmt.Constructor(constructorName, isPublic);
+                            constructor = new Stmt.Constructor(constructorName, isPublic, constructorOnce);
                             documentedMemberName = constructorName;
                         } else {
                             final var named = namedConstructor(constructorName, isPublic, name,
-                                    List.copyOf(typeParameters.values()), isTopLevelPublic);
+                                    List.copyOf(typeParameters.values()), isTopLevelPublic, constructorOnce);
                             namedConstructors.add(named);
                             documentedMemberName = named.name();
                         }
@@ -2944,11 +2976,26 @@ public final class Parser {
         return block();
     }
 
+    private static final java.util.Set<String> CONSTRUCTOR_QUALIFIERS =
+            java.util.Set.of("once", "scoped", "nullable", "readonly", "borrow");
+
+    /// Whether the soft keywords at the cursor lead to a `constructor` keyword. This keeps
+    /// `once`, `scoped`, and `borrow` usable as method markers without consuming a method name.
+    private boolean isConstructorQualifierStart() {
+        var index = current;
+        while (index < tokens.size() && tokens.get(index).type() == IDENTIFIER
+                && CONSTRUCTOR_QUALIFIERS.contains(tokens.get(index).lexeme())) {
+            index++;
+        }
+        return index < tokens.size() && tokens.get(index).type() == CONSTRUCTOR;
+    }
+
     private Stmt.NamedConstructor namedConstructor(final Token constructorName,
                                                    final boolean isPublic,
                                                    final Token className,
                                                    final List<TypeParameterDescriptor> classTypeParameters,
-                                                   final boolean classIsPublic) {
+                                                   final boolean classIsPublic,
+                                                   final boolean onceResult) {
         consume(LEFT_PAREN, "Expect '(' after named constructor name.");
         final var parameterNames = new ArrayList<Token>();
         final var parameterTypes = new ArrayList<TypeDescriptor>();
@@ -3004,7 +3051,7 @@ public final class Parser {
         final var descriptor = TypeDescriptor.functionWithEffectsOf(constructorName.lexeme(), returnType,
                 parameterTypes, List.of(), raisedEffects)
                 .withAffinitySignature(parameterModes.stream()
-                        .map(mode -> mode == ParameterMode.ONCE).toList(), false, false, false)
+                        .map(mode -> mode == ParameterMode.ONCE).toList(), false, onceResult, false)
                 .withParameterModes(parameterModes, borrowOnceParameters);
         for (var index = 0; index < parameterAnnotations.size(); index++) {
             recordAnnotationSite(Stmt.AnnotationTarget.PARAMETER,

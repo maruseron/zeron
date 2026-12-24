@@ -523,6 +523,14 @@ final class AffinityFlow {
 
     void checkReturn(final Expr value, final Token where) {
         if (value == null) return;
+        final var constructorOwner = context.frame.constructorFreshnessOwner;
+        if (constructorOwner != null && context.frame.callableReceivers.isEmpty()
+                && !isFreshConstructionRoot(value, constructorOwner)) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                    "A 'once' constructor must return a fresh instance of '" + constructorOwner
+                            + "' rooted in construction or delegation."));
+            return;
+        }
         if (isBorrowed(value)) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
                     "A 'borrow' parameter cannot be returned through an ordinary or 'once' result."));
@@ -627,6 +635,24 @@ final class AffinityFlow {
                 return;
             }
         }
+    }
+
+    /// ZEP-0252: whether a named constructor result is rooted in construction or delegation of its
+    /// declaring class. A conditional result is rooted only when every branch is rooted.
+    private static boolean isFreshConstructionRoot(final Expr value, final String ownerName) {
+        if (value == null) return false;
+        return switch (value) {
+            case Expr.Grouping grouping -> isFreshConstructionRoot(grouping.expression, ownerName);
+            case Expr.Cast cast -> isFreshConstructionRoot(cast.value, ownerName);
+            case Expr.Unsafe unsafe -> isFreshConstructionRoot(unsafe.expression, ownerName);
+            case Expr.ValueBlock block -> isFreshConstructionRoot(block.value, ownerName);
+            case Expr.If condition -> isFreshConstructionRoot(condition.thenExpr, ownerName)
+                    && isFreshConstructionRoot(condition.elseExpr, ownerName);
+            case Expr.Match match -> !match.arms.isEmpty() && match.arms.stream()
+                    .allMatch(arm -> isFreshConstructionRoot(arm.expression(), ownerName));
+            case Expr.MemberCall call -> ownerName.equals(call.resolvedClassName());
+            default -> false;
+        };
     }
 
     private static FunctionDescriptor resolvedDescriptor(final Expr.MemberCall call) {

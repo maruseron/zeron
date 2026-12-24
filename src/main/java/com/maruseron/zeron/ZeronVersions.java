@@ -24,11 +24,13 @@ public final class ZeronVersions {
     // Standard-library API version 32 adopts canonical bounds on the capturing collections and
     // removes HashMap.fromOperations (ZEP-0231).
     // Standard-library API version 33 adds wall-clock Timestamp and WallClock (ZEP-0248).
+    // Version 34: class exports record whether the canonical constructor is a `once` constructor
+    // (ZEP-0252). Named-constructor signatures already carry their `once` result flag.
     // Standard-library API version 34 adds filesystem metadata, mutation, temporary paths,
     // symlink helpers, binary whole-file I/O, and writer modes (ZEP-0249), plus subprocess
     // commands, process handles, process failures, environment snapshots, and argument access
     // (ZEP-0250).
-    public static final int API_INDEX_SCHEMA_VERSION = 33;
+    public static final int API_INDEX_SCHEMA_VERSION = 34;
     public static final int STANDARD_LIBRARY_API_VERSION = 34;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

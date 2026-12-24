@@ -4,8 +4,11 @@
 
 ### Compatibility and migration
 
-- The standard-library API advances from 33 to 34. The API-index schema remains 33. Rebuild
-  compiled standard libraries and their API indexes.
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 34:
+  class exports record whether the canonical constructor is a `once` constructor, while named
+  constructor signatures already carry their `once` result flag. Schema 33 remains readable and
+  reads the missing flag as ordinary construction. Rebuild compiled standard libraries and their
+  API indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -48,6 +51,17 @@
 
 ### Compiler and language work
 
+- ZEP-0252: added qualified constructors. Explicit canonical and named constructors accept an
+  optional `once` result qualifier, so construction yields a fresh affine value with sealing,
+  immutable-`let` binding, moved-set tracking, and the existing storage, capture, array, effect,
+  and ordinary-result restrictions. Constructor signatures apply the ZEP-0237 relative-origin
+  equation without a `scoped constructor` keyword: one source parameter inherits its origin, zero
+  mentioning parameters remain independent and unscoped, and ambiguous declarations report
+  ZR2048. A `once` constructor with a scoped source produces a `scoped once` result. The parser,
+  formatter, highlighter, constructor descriptors, callable references, and API index carry the
+  result flag; constructor references preserve the result mode invariantly. `scoped`, `nullable`,
+  `readonly`, duplicate qualifiers, and data-class, effect, and host `once` constructors are
+  rejected. Standard-library adoption remains follow-up work.
 - ZEP-0095: completed the bytecode-quality baseline and local emission cleanup. The harness now
   measures source and compiled standard-library modes separately, generates matrix variants from a
   committed manifest into a temporary directory, links every emitted class, checks deterministic

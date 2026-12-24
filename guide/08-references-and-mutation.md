@@ -126,7 +126,9 @@ fn drain(stream: once Stream): Unit = stream.forEach(value -> ());
 ```
 
 `once` is written before a parameter or result type, and `once fn` or `borrow fn` declares a
-consuming or non-consuming method. `once` and `scoped` compose in the order `scoped once`.
+consuming or non-consuming method. `once` and `scoped` compose in the order `scoped once`. A
+constructor writes `once` before `constructor`, as in `public once constructor new;`, to make
+construction return a fresh sealed value; see [classes and constructors](09-classes-and-constructors.md).
 
 A `once` value is sealed. Only `once` and `borrow` members are callable through it; reading a field
 or property, indexing it, iterating it, storing it in a field, global, or array slot, capturing it

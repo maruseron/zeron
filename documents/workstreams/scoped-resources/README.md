@@ -47,7 +47,7 @@ numbers follow ZEP allocation order, not execution order.
 | 6 | A | [ZEP-0162](../../zeps/ZEP-0162.md) | Version-1 rejection boundary for scoped generics, containers, arrays, and type parameters | 2, 3 | Shipped | `0.11.0` |
 | 7 | F | [ZEP-0197](../../zeps/ZEP-0197.md) | One-shot `Stream` and `Iterator` lifetime surface: `once` methods, `Stream.close`, cursor results, and terminal sealing | 8, 10, 11, 12, 15, 17, 18, 20 (plus 13, 14, 19 transitively) | Shipped | `0.12.0` |
 | 8 | B | [ZEP-0202](../../zeps/ZEP-0202.md) | Read-only single-slot generic admissibility: `admits scoped`/`admits once`, normalization, introduction/elimination, receiver views, and API-index encoding | 2, 3, 6, 10 | Shipped | `0.11.0` |
-| 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1–6; rebase after 7 and 15 | Draft | — |
+| 9 | A | [ZEP-0214](../../zeps/ZEP-0214.md) | Resource-management contract for 1.0: synchronous lexical scope, standard-library entry-point coverage, and explicit async/ownership boundaries | 1-7 and 15 (shipped) | Accepted | - |
 | 10 | B | [ZEP-0222](../../zeps/ZEP-0222.md) | `once` affinity attribute, consuming and `borrow` methods, moved-set flow, and the version-1 type-position boundary | 2–3 | Shipped | `0.11.0` |
 | 11 | B | [ZEP-0223](../../zeps/ZEP-0223.md) | Read-only multi-element fixture: `FrozenList` element reads, indexed access, non-empty construction, observations, and receiver views | 8 | Shipped | `0.11.0` |
 | 12 | C | [ZEP-0224](../../zeps/ZEP-0224.md) | Scoped transformations and structural equality: callback result qualifiers, derived and independent results, `borrow` folds, and same-origin comparison | 11 | Shipped | `0.12.0` |
@@ -59,9 +59,9 @@ numbers follow ZEP allocation order, not execution order.
 | 18 | C | [ZEP-0236](../../zeps/ZEP-0236.md) | `borrow` function parameters and container filtering: read-only predicates, derived empty results, affine transfer/drop, and the one-shot stream predicate contract | 11, 12, 14, 17 | Shipped | `0.12.0` |
 | 19 | D | [ZEP-0237](../../zeps/ZEP-0237.md) | Origin equations, free-function scoped returns, per-parameter container origins, multi-source combinators, and per-position qualifier encoding in the API index | 11–14 | Shipped | `0.12.0` |
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Shipped | `0.12.0` |
-| 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: general construction-result qualifier slot, `once` construction results, `scoped` relative-origin constructors, and future result-mode extension point | 1–3, 10, 19 | Draft | — |
-| 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Draft | — |
-| 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result defaults: shared `once`, `scoped`, and `scoped once` class modes with all constructors inheriting the result guarantee, strict source rules for `scoped`, and API-index flags | 21 | Draft | — |
+| 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Accepted | — |
+| 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Accepted | — |
+| 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Accepted | — |
 
 ## Milestones
 
@@ -69,14 +69,14 @@ The workstream is grouped into five implementation milestones (A–E), the end c
 
 | Milestone | Name | Parts | Outcome | Current state |
 | --- | --- | --- | --- | --- |
-| A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 remains Draft |
+| A | Resources | 1–6, 9 | Scoped values, receivers, resource blocks, the version-1 boundary, and the 1.0 resource contract | Parts 1–6 shipped; part 9 accepted |
 | B | Base admissibility | 8, 10, 11 | Single-slot and multi-element read-only admissibility, plus `once` binding affinity | Shipped in `0.11.0` |
 | C | Transformations | 12, 17, 18 | Scoped transformations and equality, affine consuming transformations, and `borrow` predicates with filtering | Shipped in `0.12.0` |
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | Shipped in `0.12.0` |
 | E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Parts 15 and 20 shipped in `0.12.0`; part 16 remains Draft and is not nominated |
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Shipped in `0.12.0`; intentionally last |
-| G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor defaults for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are Draft; part 23 is a `0.13.0` candidate |
-| H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Draft; follow-up not nominated |
+| G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor guarantees for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are Accepted; implementation pending |
+| H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Part 22 is Accepted; implementation pending |
 
 Milestones are concern groups, not strictly serial phases. The dependency graph gives the execution
 order: part 12 → part 17 → part 13 → part 14 → parts 18 and 19 → part 15 → part 20 → part 7. Part 16
@@ -106,8 +106,12 @@ signatures, plus a complete negative matrix and the allowed generic-function for
 annotation values cannot express a scoped type syntactically, so they need no separate check. It does
 not block part 5.
 
-Part 9 is the 1.0 resource contract. It remains Draft and should be rebased on the entry points that
-ship from parts 5, 7, and 15 before it is accepted.
+Part 9 ([ZEP-0214](../../zeps/ZEP-0214.md)) is the 1.0 resource contract. Its design was accepted on
+2026-12-23 after rebasing on the entry points and lifetime surface shipped in parts 5, 7, and 15. It
+confirms the synchronous lexical `using`/`Disposable` model, the suppression model and no-suspension
+rule, the managed block entry points separate from `ConcurrentScope.open`, and explicit deferral of
+async disposal, general ownership/borrowing, exit-time cleanup, a general `AutoCloseable` bridge,
+and a `use` expression. Remaining work is documentation and standard-library coverage verification.
 
 ### B. Base admissibility
 
@@ -265,40 +269,44 @@ stream extension operators and terminals are `once`, `isClosed` is a `borrow` in
 `scoped mut`, `filter` borrows each pulled element, and the lifecycle state machine is shared
 internally with `Generator` through `OneShotLifecycle`. The standard-library API version 29
 consolidates this surface with parts 15 and 20. Constructors keep their plain signatures because
-ZEP-0222 rejects `once` on constructors; [ZEP-0252](../../zeps/ZEP-0252.md) drafts the follow-up constructor qualifier mechanism.
+ZEP-0222 rejects `once` on constructors; [ZEP-0252](../../zeps/ZEP-0252.md) accepts the follow-up constructor qualifier mechanism.
 
 The runtime lifecycle remains the backstop for aliases, fields, abandonment, and non-local uses; `once`
 is binding-level affinity, not object-level uniqueness.
 
 ### G. Constructor qualifiers
 
-Part 21 ([ZEP-0252](../../zeps/ZEP-0252.md)) drafts a general construction-result qualifier slot
-before `constructor`. The first slice supports `once` construction results, so a one-shot value is
-fresh and affine from the call site instead of starting as a copyable local. The same slot supports
-relative `scoped` constructors using [ZEP-0237](../../zeps/ZEP-0237.md)'s unique-input origin
-equation and the canonical `scoped once` composition. `nullable` and `readonly` are documented as
-future candidates, not part of the first slice. The draft is not on the part-7 path and was not
-part of the `0.12.0` release; standard-library adoption, including `Stream` and view
-constructors, is follow-up work.
+Part 21 ([ZEP-0252](../../zeps/ZEP-0252.md)) accepts `once` as the constructor result qualifier, so a
+one-shot value is fresh and affine from the call site instead of starting as a copyable local.
+Relative-origin construction uses [ZEP-0237](../../zeps/ZEP-0237.md)'s unique-input origin equation
+directly on constructor signatures; there is no `scoped` constructor keyword, and a `once`
+constructor with a unique scoped source produces a `scoped once` result. A constructor with zero
+mentioning parameters constructs an independent unscoped value. `nullable`, `readonly`, data-class,
+effect, and host constructor qualifiers remain excluded. The accepted design is not on the part-7
+path and was not part of the `0.12.0` release; standard-library adoption, including `Stream` and
+view constructors, is follow-up work.
 
-Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) drafts the class-level form of part 21. A `once class`
-makes every constructor and the eligible implicit canonical constructor affine; a `scoped class`
-makes every constructor a relative-origin constructor and therefore requires an explicit unique
-source on each; `scoped once class` combines them. The class mode is a guarantee with no ordinary
-opt-out, not an overridable default. The two modes share the class declaration slot, formatter order,
-and API-index flags but keep their absolute and relative semantics distinct. Part 23 depends on part
-21 and is a `0.13.0` candidate; standard-library adoption remains follow-up work.
+Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) accepts the class-level guarantees of part 21. A `once
+class` makes every constructor and the eligible implicit canonical constructor affine; a `scoped
+class` requires every constructor to satisfy the unique-source equation and rejects source-free
+independent construction; `scoped once class` combines them. These are guarantees with no ordinary
+opt-out, not overridable defaults. The guarantees share the class declaration slot, formatter order,
+and API-index class flags, while the relative relation remains signature-derived. Part 23 depends on
+part 21; standard-library adoption remains follow-up work.
 
 ### H. Receiver-context contract variants
 
-Part 22 ([ZEP-0253](../../zeps/ZEP-0253.md)) drafts receiver-context variants for contract operations.
-A contract may declare one operation with different receiver qualifications (`ordinary`, `borrow`,
-`once`, `scoped`, or `scoped once`) and one default per variant. Calls select the variant from the
-receiver context, so `Filterable<F<_>>` can offer ordinary `Option` filtering and affine `Stream`
-filtering in one constraint without a `FilterableOnce` split. The draft uses existing receiver
+Part 22 ([ZEP-0253](../../zeps/ZEP-0253.md)) accepts receiver-context variants for contract
+operations. A contract may declare one operation with different receiver qualifications
+(`ordinary`, `borrow`, `once`, `scoped`, or `scoped once`) and one default per variant. Calls select
+the variant by exact receiver context first and then a least-restrictive fallback, so
+`Filterable<F<_>>` can offer ordinary `Option` filtering and affine `Stream` filtering in one
+constraint without a `FilterableOnce` split. Implementations and generic callables record supported
+and required receiver-context slots separately; non-ordinary variants use stable context-suffixed
+JVM names and witness slots alongside ZEP-0236 predicate modes. The proposal uses existing receiver
 qualification and conformance rules rather than a new mode, and keeps the expression-level Stream
-`filter` extension as a temporary bridge. It is a follow-up draft, not on the part-7 path and not
-part of the `0.12.0` release.
+`filter` extension as a temporary bridge. It is accepted for implementation, not on the part-7 path
+and not part of the `0.12.0` release.
 
 ### Part numbering and sequencing artifact
 

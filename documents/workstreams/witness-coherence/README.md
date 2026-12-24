@@ -20,8 +20,8 @@ structures to use the same one. The work keeps runtime evidence erased and stati
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0231](../../zeps/ZEP-0231.md) | Canonical evidence capture: a `canonical` bound qualifier, scope-independent provider selection, canonical closure through prerequisites and derived evidence, and adoption by the hash-based and ordered collections (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, views and builders) | [ZEP-0203](../../zeps/ZEP-0203.md) shares the canonical selector | Shipped | `0.12.0` |
-| 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Draft | — |
-| 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, and `SortedMap`, same-witness operations, builders, and existential `Map`/`Set` views | Parts 1 and 2 | Draft | — |
+| 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Accepted | - |
+| 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet`, same-witness operations, canonical-default builders, and existential `Map`/`Set` views | Parts 1 and 2 | Accepted | - |
 
 ## Sequencing
 
@@ -31,10 +31,17 @@ standard-library API version is 32 and API-index schema 33 carries per-bound can
 
 Part 2 is a separate, additive front-end feature. It is not required for the standard collections and
 should proceed only when there is a concrete need for multiple coherent witnesses or for a same-witness
-relationship in a signature.
+relationship in a signature. Its design was accepted on 2026-12-23 with the `T with w` declaration and
+application spelling, canonical defaulting by omission, nominal arbitrary-witness identity, invariant
+indexed parameters, and erased runtime representation.
 
 Part 3 applies part 2 to the standard collections. It should not start before part 1 has established
-canonical defaulting, so the ordinary `HashMap<K, V>` spelling remains unchanged.
+canonical defaulting, so the ordinary `HashMap<K, V>` spelling remains unchanged. Its design was
+accepted on 2026-12-23: indexed classes with canonical-defaulted applications, `HashSet` adopting the
+map witness, same-witness operations on the indexed classes, canonical-default builders, removal of
+public `HashMap.fromOperations`, and unindexed `Map`/`Set` views. Indexed contracts, witness-parameterized
+builders, a separate ordering contract, key transformation helpers, and arbitrary-witness
+serialization remain follow-up work.
 
 ## Boundaries
 

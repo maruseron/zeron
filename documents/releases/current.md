@@ -6,7 +6,7 @@
 | Target version | 0.13.0 |
 | Release date | — |
 | Release lead | Marcelo Rodríguez |
-| Last reviewed | 2026-12-22 |
+| Last reviewed | 2026-12-23 |
 | Theme | Container follow-through, platform breadth, verification postconditions, and explicit type commitments |
 
 ## Candidates
@@ -20,19 +20,19 @@ metadata and numeric-surface work are deliberately not nominated for this review
 | [Library breadth](../workstreams/library-breadth/README.md) | 11 | [ZEP-0250](../zeps/ZEP-0250.md) | Candidate | — | Design accepted 2026-12-16. Implement the command value, captured/streaming execution, process handles, environment snapshots, and tests; declare `Ready`. | — |
 | [Java interop](../workstreams/java-interop/README.md) | 2 | [ZEP-0247](../zeps/ZEP-0247.md) | Candidate | — | Design accepted 2026-12-16. Implement `java-build-sources`, the per-target Java compilation stage, classpath integration, build/run/test scope, and language-server navigation; declare `Ready`. | — |
 | [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Close the remaining compiled-mode measurement and generated matrix, then declare `Ready`. Drop again at scope freeze if the measurement gate is still incomplete. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 16 | [ZEP-0234](../zeps/ZEP-0234.md) | Candidate | Parts 13, 15, and 20 (shipped); ZEP-0144 (shipped) | Accept the design and implement shape stability, `Slot<E>`, `Snapshot<T>`, size obligations, and tests; declare `Ready`. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Accept the construction-result qualifier slot and implement `once`, `scoped`, and `scoped once` constructors with API-index flags; declare `Ready`. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 22 | [ZEP-0253](../zeps/ZEP-0253.md) | Candidate | Parts 4, 10, and 18 (shipped) | Accept the design and implement receiver-context contract variants, per-variant defaults/conformance, and the `Filterable` adoption; declare `Ready`. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 23 | [ZEP-0259](../zeps/ZEP-0259.md) | Candidate | ZEP-0252 (part 21) | Accept the shared class-level constructor-result defaults and implement `once`, `scoped`, and `scoped once` class modes, effective constructor checking, and API-index flags; declare `Ready`. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Accept the 1.0 resource contract, verify standard-library entry-point coverage, and update guides; declare `Ready`. | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Accept the design and implement `where` return refinements, postconditions, and entry/caller checks; declare `Ready`. | — |
-| [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Accept the checked immutable-class design and implement the class modifier, derivation check, diagnostics, and API-index fact; declare `Ready`. | — |
-| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Accept the design and implement the unified diagnostic record, related locations, `zeron explain --json`, and the lightweight `zeron check` path; declare `Ready`. | — |
-| [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Accept the design and implement evidence-indexed type parameters with canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | — |
-| [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Conditional on ZEP-0232 landing. Accept and implement indexed `HashMap`, `HashSet`, and `SortedMap` adoption, same-witness operations, builders, and existential views; drop if ZEP-0232 slips. | — |
-| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | — | Accept the design and implement effect cases in `match`, scrutinee-only protection, abortive result cases, and the resume cases; declare `Ready`. | — |
-| [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 12 | [ZEP-0246](../zeps/ZEP-0246.md) | Candidate | — | Accept the design and implement the structural class-file view, generated-member classification, Zeron source mapping, and deterministic text/JSON output; declare `Ready`. | — |
-| [Test infrastructure](../workstreams/test-infrastructure/README.md) | 3 | [ZEP-0240](../zeps/ZEP-0240.md) | Candidate | — | Accept the design and implement representative tasks, the headless runner, versioned results, and recorded baselines; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Design accepted 2026-12-22. Implement the `once` constructor qualifier, the ZEP-0237 relative-origin constructor equation, and API-index flags; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 22 | [ZEP-0253](../zeps/ZEP-0253.md) | Candidate | Parts 4, 10, and 18 (shipped) | Design accepted 2026-12-22. Implement receiver-context contract variants with required/supported slot metadata, exact-first selection, context-suffixed JVM names, and per-variant defaults/conformance; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 23 | [ZEP-0259](../zeps/ZEP-0259.md) | Candidate | ZEP-0252 (part 21) | Design accepted 2026-12-22. Implement class-level `once`, `scoped`, and `scoped once` constructor guarantees, effective constructor checking, and API-index class flags; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Design accepted 2026-12-23. Verify standard-library `Disposable` coverage, update the resource-management guide and coverage checklist, and declare `Ready`. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Design accepted 2026-12-23. Implement `where` return refinements and postconditions with static proof and stable-term call-result facts only; declare `Ready`. | — |
+| [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Design accepted 2026-12-23. Implement the `immutable` modifier for ordinary and data classes, exact derivation check, diagnostics, and API-index commitment flag; declare `Ready`. | — |
+| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Design accepted 2026-12-23. Implement the unified diagnostic record, related locations, `zeron explain --json`, and the lightweight single-file/stdin `zeron check` path; declare `Ready`. | — |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Design accepted 2026-12-23. Implement evidence-indexed type parameters with `T with w` binders and applications, canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | - |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Design accepted 2026-12-23. Implement indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet` adoption, same-witness operations, canonical-default builders, and existential views; declare `Ready`. | - |
+| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | ZEP-0261 | Design accepted 2026-12-22. After ZEP-0261 lands, implement effect cases in `match`, the typed resume case argument, scrutinee-only protection, abortive result cases, tail-resumptive policy cases, arm-order and dead-case diagnostics; declare `Ready`. | — |
+| [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 3 | [ZEP-0261](../zeps/ZEP-0261.md) | Candidate | — | Design accepted 2026-12-22. Implement typed `Cont<R, T>` case arguments, normal method-call resolution for `k.resume`, post-resolution level selection, lexical scoping, nameable `Cont<R, T>`, and consuming `resume`; declare `Ready`. | — |
+| [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 12 | [ZEP-0246](../zeps/ZEP-0246.md) | Candidate | — | Design accepted 2026-12-23. Implement `zeron dump bytecode` with structural class-file parsing, generated-member classification, explicit mapping degradation, and deterministic text/JSON output; declare `Ready`. | — |
+| [Test infrastructure](../workstreams/test-infrastructure/README.md) | 3 | [ZEP-0240](../zeps/ZEP-0240.md) | Candidate | - | Design accepted 2026-12-23. Implement public versioned tasks, harness-owned trusted checks, the headless runner with wrapper observation and transcript replay, the versioned result contract, and committed baselines; declare `Ready`. | - |
 
 ## Selected scope
 
@@ -43,14 +43,18 @@ freeze.
 
 - No candidate is `Ready` today; this plan opens at `Planning` and records nominations only.
 - The low-risk core is the four accepted parts (ZEP-0249, ZEP-0250, ZEP-0247, and ZEP-0095 if its
-  measurement gate closes) plus the dependency-satisfied or independent drafts ZEP-0234, ZEP-0256,
-  ZEP-0241, ZEP-0251, ZEP-0246, and ZEP-0240. The scoped-resources drafts ZEP-0252, ZEP-0253, and
-  ZEP-0214 and the verification postconditions are design-gated.
+  measurement gate closes) plus accepted ZEP-0251, ZEP-0261, ZEP-0256, ZEP-0260, ZEP-0241,
+  ZEP-0246, and ZEP-0240. ZEP-0252, ZEP-0253, ZEP-0259, and ZEP-0214 are accepted for
+  implementation; ZEP-0234 is deferred (see below).
+- ZEP-0251 depends on ZEP-0261: match effect cases use the typed resume-token case argument defined
+  by ZEP-0261, and ZEP-0251 accepts only tail-resumptive policy arms. ZEP-0261's design was accepted
+  on 2026-12-22; ZEP-0251 should not reach `Ready` before ZEP-0261 lands.
 - ZEP-0259 is a direct class-level follow-up to ZEP-0252 and should not reach `Ready` before the
-  per-constructor slot does. ZEP-0260 reuses ZEP-0196's derivation and is independent of ZEP-0259;
-  both need design acceptance before implementation. Neither changes runtime representation, and
-  neither includes standard-library adoption.
-- ZEP-0232 is the largest type-system item in the slate. ZEP-0233 is conditional on it and is the
+  per-constructor construction rules do. ZEP-0260, accepted on 2026-12-23, reuses ZEP-0196's
+  derivation and is independent of ZEP-0259. Neither changes runtime representation, and neither
+  includes standard-library adoption.
+- ZEP-0232 is the largest type-system item in the slate; its design was accepted on 2026-12-23.
+  ZEP-0233, also accepted on 2026-12-23, is conditional on ZEP-0232's implementation and is the
   first item to drop if ZEP-0232 slips rather than partially adopting indexed collections.
 - Bytecode-quality part 11 (ZEP-0203) depends on ZEP-0095 and coordinates with the drafted ZEP-0200;
   it is the first alternate if a slot opens.
@@ -84,6 +88,13 @@ freeze.
   ([ZEP-0149](../zeps/ZEP-0149.md)), deferred type aliases ([ZEP-0201](../zeps/ZEP-0201.md)),
   bytecode-quality part 11 ([ZEP-0203](../zeps/ZEP-0203.md)), and the remaining bytecode-quality
   drafts.
+- Scoped-resources part 16 ([ZEP-0234](../zeps/ZEP-0234.md), shape-stable collection indices and
+  snapshot semantics) is deferred to a later cycle. Its motivation is ergonomic and proof-reuse
+  value rather than a missing capability or release-blocking dependency: part 7 already shipped
+  without it, existing indexing and immutable/persistent structures cover current use cases, and
+  the design still has open questions spanning shape-stability conformance, variance, snapshot
+  cost, and standard-library adoption. It remains a `Draft` and should be revisited when a concrete
+  consumer or measured need justifies the type-system and standard-library work.
 
 ## Publishing checklist
 

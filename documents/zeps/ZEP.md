@@ -285,6 +285,10 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Accepted | Unscheduled | - |
 | [ZEP-0261](./ZEP-0261.md) | Typed Resume-Token Case Arguments | Accepted | Unscheduled | - |
 | [ZEP-0262](./ZEP-0262.md) | Shared Runtime Panic Channel | Draft | Unscheduled | - |
+| [ZEP-0263](./ZEP-0263.md) | Generic Effect Handler Declarations and Handler Factories | Draft | Unscheduled | - |
+| [ZEP-0264](./ZEP-0264.md) | Effects as Active Failure and Passive Result Reification | Draft | Unscheduled | - |
+| [ZEP-0265](./ZEP-0265.md) | Standard Library Failure-Form Migration | Draft | Unscheduled | - |
+| [ZEP-0266](./ZEP-0266.md) | Hard Removal of Monadic Pipe Operators | Draft | Unscheduled | - |
 
 ## Release history
 
@@ -650,6 +654,7 @@ and current focus. The current workstreams include:
 - [numeric surface](../workstreams/numeric-surface/README.md) for literals, units, suffixes, and
   operators;
 - [effect type safety and aliases](../workstreams/effect-type-simplification/README.md),
+  [failure forms and generic handlers](../workstreams/failure-forms/README.md),
   [effectful iteration and push producers](../workstreams/push-producers/README.md),
   [higher-kinded abstractions](../workstreams/higher-kinded-abstractions/README.md), and
   [diagnostic usability](../workstreams/diagnostic-usability/README.md) for the newer proposed

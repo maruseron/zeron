@@ -17,7 +17,8 @@ stdlib = "compiled"
 [dependencies]
 zeron-libraries = ["lib/shared.jar"]
 java-classpath = ["lib/host-api.jar"]
-java-sources = ["java-src"]
+java-build-sources = ["java-src"]
+java-sources = ["vendor/host-api-sources"]
 ```
 
 At least one source root is required. `project.entry` is required unless a `default-target`
@@ -59,11 +60,21 @@ Zeron installation's `lib/` directory when its API index matches the compiler. I
 missing or incompatible, the default falls back to the bundled standard-library sources. A complete
 standard library listed in `zeron-libraries` takes precedence over the bundled one. Dependency
 roots are local directories or JARs; Zeron does not fetch or lock them. `java-classpath` roots
-supply Java metadata for compilation and execution. The language server additionally discovers the
-running JDK's `lib/src.zip` and a `<name>-sources.jar` beside each `java-classpath` JAR for
-go-to-definition. `java-sources` lists optional directories of attached Java sources as an explicit
-supplement. These source attachments do not affect compilation, and each class is located by binary
-name without scanning packages.
+supply Java metadata for compilation and execution. `java-build-sources` lists local Java source
+directories that manifest project builds compile before Zeron resolution and compilation. Each
+entry must be an existing directory and must not overlap a target output directory. The JDK
+compiler runs in process with annotation processing disabled, uses `java-classpath` plus the JDK
+platform classes, and writes compiled classes to `<target-output>/java`. That generated directory
+comes first in the effective Java classpath for resolution, runtime launch, test compilation, and
+`@CompileFailure` fixture compilation. Builds recompile these roots in full; a root with no `.java`
+files is a no-op. If Java compilation fails, diagnostics report the Java source path, line, column,
+and compiler message with `ZR4002`, and the build exits with status 70 before Zeron compilation.
+The language server additionally discovers the running JDK's `lib/src.zip` and a
+`<name>-sources.jar` beside each `java-classpath` JAR for go-to-definition. `java-sources` lists
+optional directories of attached Java sources as an explicit navigation supplement; it does not
+compile them. `java-build-sources` directories are also navigation roots in the language server,
+and existing generated `<target-output>/java` directories are added to its analysis classpath when
+present. Each class is located by binary name without scanning packages.
 
 `zeron init` writes `compiled` in an installed distribution and `source` in a source checkout,
 where no compiled artifact exists. `source` remains the explicit choice for standard-library

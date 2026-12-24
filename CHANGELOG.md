@@ -32,6 +32,20 @@
   nonzero exits stay ordinary data. Updated the guide, workstream, release candidate records, and
   stdlib runtime suite; added process guide chapter.
 
+### Project builds
+
+- ZEP-0247: added `[dependencies].java-build-sources` for project-local Java source roots compiled
+  by manifest `build`, `run`, and `test` commands. The in-process JDK compiler runs before Zeron
+  resolution with annotation processing disabled and writes classes to `<target-output>/java`.
+  That generated directory leads the effective Java classpath for resolution, runtime launch,
+  tests, and `@CompileFailure` fixtures; target cleaning preserves it across the build. Missing or
+  non-directory roots and roots overlapping target output directories are rejected. Java compiler
+  errors report source path, line, column, and message with new diagnostic `ZR4002`, fail with
+  status 70 before Zeron compilation, and appear in JSON diagnostics. `java-sources` remains
+  navigation-only. The language server adds `java-build-sources` navigation roots and existing
+  generated Java class directories. Updated the manifest metadata/reference and guides; added
+  focused manifest, build, test, diagnostics, classpath-precedence, and language-server tests.
+
 ## [0.12.0] - 2026, 22 DEC
 
 ### Compatibility and migration

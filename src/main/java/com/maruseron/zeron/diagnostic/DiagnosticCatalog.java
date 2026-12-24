@@ -298,6 +298,8 @@ public final class DiagnosticCatalog {
             warning("ZR3065", "Parameter refinement metadata is missing");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
             entry("ZR4001", "Package does not match source directory");
+    public static final Entry JAVA_COMPILATION_ERROR =
+            entry("ZR4002", "Java source compilation error");
 
     private static final List<Entry> ENTRIES = List.of(
             UNEXPECTED_CHARACTER,
@@ -438,7 +440,8 @@ public final class DiagnosticCatalog {
             DISCARDED_TASK_HANDLE,
             PARAMETER_REFINEMENT_METADATA_MISSING,
             INVALID_AGGREGATE_LITERAL,
-            PACKAGE_SOURCE_DIRECTORY_MISMATCH);
+            PACKAGE_SOURCE_DIRECTORY_MISMATCH,
+            JAVA_COMPILATION_ERROR);
 
     private static final Map<DiagnosticCode, Entry> ENTRIES_BY_CODE;
 

@@ -70,9 +70,12 @@ type or value offers only the members that facade declares, since the resolver r
 
 Definition on a Zeron external function or facade member opens that Zeron declaration. A direct Java
 reference opens its Java source from the running JDK's `lib/src.zip`, from a `<name>-sources.jar`
-beside a `java-classpath` JAR, or from an explicit `[dependencies].java-sources` directory.
-Archived sources open from a temporary cache with their original line positions; without source it
-falls back to the external declaration, or reports no target. See
+beside a `java-classpath` JAR, from `[dependencies].java-sources`, or from a configured
+`[dependencies].java-build-sources` directory. The language server also adds an existing generated
+`<target-output>/java` directory to its Java analysis classpath, so locally compiled Java types
+resolve after a build without listing that directory in `java-classpath`. Opening a workspace does
+not compile Java sources. Archived sources open from a temporary cache with their original line
+positions; without source it falls back to the external declaration, or reports no target. See
 [Java interoperability](23-java-interoperability.md).
 
 ## Import completion and compiled libraries

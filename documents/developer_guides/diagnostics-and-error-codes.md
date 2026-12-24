@@ -28,7 +28,7 @@ Pick the range that matches the phase that detects the problem.
 | `ZR1101`–`ZR1199` | Parsing | `1101`–`1116` |
 | `ZR2001`–`ZR2999` | Resolution, typing, flow, effects | `2001`–`2044` |
 | `ZR3001`–`ZR3099` | Compilation and warnings | `3001`, `3010`–`3021` |
-| `ZR4001`–`ZR4099` | Project and workspace validation | `4001` |
+| `ZR4001`–`ZR4099` | Project and workspace validation | `4001`–`4002` |
 
 Use the next free number in the range. Never reuse a retired code and never renumber. Changing a
 code is a user-visible break.

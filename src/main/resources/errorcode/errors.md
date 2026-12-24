@@ -160,6 +160,8 @@
 ## Project validation
 
 - `Package '{packageName}' in {sourcePath} must match its directory under source root '{sourceRoot}' (expected '{expectedPackage}').`
+- `Java source compilation failed.`
+- `Java source compilation failed: the running JDK does not provide a Java compiler.`
 
 ## Resolution
 

@@ -185,8 +185,8 @@ public class Zeron {
         try {
             if (command.entry() != null) {
                 runProject(command.sourceRoots(), command.entry(), command.libraries(),
-                        command.javaClassPathRoots(), command.standardLibraryMode(), outputDirectory,
-                        options);
+                        command.javaClassPathRoots(), List.of(), command.standardLibraryMode(),
+                        outputDirectory, options);
             } else {
                 runFiles(command.sourceFiles(), command.libraries(), command.javaClassPathRoots(),
                         command.standardLibraryMode(), outputDirectory, options);
@@ -240,13 +240,13 @@ public class Zeron {
             return runTestCommand(command);
         }
         final var compilation = runProject(project.sourceRoots(), target.entry(),
-                project.libraryRoots(), project.javaClassPathRoots(),
+                project.libraryRoots(), project.javaClassPathRoots(), project.javaBuildSourceRoots(),
                 project.standardLibraryMode(), target.outputDirectory(),
                 project.compilationOptions().withLintPolicy(command.lintPolicy()));
         if (compilation == null || exitCode() != 0) return exitCode();
         if (!command.launch()) return exitCode();
         return runGeneratedClass(compilation.mainClass(), target.outputDirectory(),
-                compilation.libraryRoots(), project.javaClassPathRoots());
+                compilation.libraryRoots(), compilation.javaClassPathRoots());
     }
 
     /// The result of preparing a test target: the compiled runner plus everything the host needs to
@@ -287,7 +287,7 @@ public class Zeron {
                 : Files.createTempFile("zeron-test-records-", ".tsv");
         try {
             final var preparation = runTestProject(project.sourceRoots(), project.testRoots(),
-                    project.libraryRoots(), project.javaClassPathRoots(),
+                    project.libraryRoots(), project.javaClassPathRoots(), project.javaBuildSourceRoots(),
                     project.standardLibraryMode(),
                     project.compilationOptions().withLintPolicy(command.lintPolicy()), target, filter,
                     command.failFast());
@@ -300,7 +300,7 @@ public class Zeron {
                             records.toAbsolutePath().toString());
             final var runnerExit = runGeneratedClass(preparation.compilation().mainClass(),
                     target.outputDirectory(), preparation.compilation().libraryRoots(),
-                    project.javaClassPathRoots(), properties, humanToStderr);
+                    preparation.javaClassPathRoots(), properties, humanToStderr);
             final var compileFailures = runnerExit != 0 && command.failFast()
                     ? CompileFailureRun.EMPTY
                     : runCompileFailureTests(preparation, command.failFast());
@@ -411,6 +411,7 @@ public class Zeron {
                                                      final List<Path> testRoots,
                                                      final List<Path> libraryRoots,
                                                      final List<Path> javaClassPathRoots,
+                                                     final List<Path> javaBuildSourceRoots,
                                                      final StandardLibraryMode standardLibraryMode,
                                                      final CompilationOptions options,
                                                      final ProjectManifest.ProjectTarget target,
@@ -432,15 +433,28 @@ public class Zeron {
         if (hadError) return null;
         final var units = new ArrayList<CompilationUnit>(sources.units());
         units.addFirst(runner.compilationUnit());
+        final var hasJavaBuildSources = !javaBuildSourceRoots.isEmpty();
+        if (hasJavaBuildSources) {
+            cleanOutputDirectory(outputDirectory, units);
+            if (!ProjectJavaCompiler.compile(javaBuildSourceRoots, javaClassPathRoots,
+                    outputDirectory)) {
+                return null;
+            }
+        }
+        final var effectiveJavaClassPathRoots = hasJavaBuildSources
+                ? ProjectJavaCompiler.effectiveJavaClassPath(outputDirectory, javaClassPathRoots)
+                : List.copyOf(javaClassPathRoots);
         final var programName = "zeron.generated.test.TestRunner";
         runUnits(units, programName, "zeron.generated.test", setup.libraries(),
-                setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory, options);
+                setup.bundleStandardLibrarySources(), effectiveJavaClassPathRoots, outputDirectory,
+                options, hasJavaBuildSources);
         if (exitCode() != 0) return null;
         final var compileFailureTests = tests.stream()
                 .filter(TestRunner.DiscoveredTest::isCompileFailure).toList();
         return new TestProjectPreparation(
-                new ProjectCompilation(programName, setup.libraryRoots()),
-                compileFailureTests, baseUnits, setup, javaClassPathRoots, target);
+                new ProjectCompilation(programName, setup.libraryRoots(),
+                        effectiveJavaClassPathRoots),
+                compileFailureTests, baseUnits, setup, effectiveJavaClassPathRoots, target);
     }
 
     /// Runs the `@CompileFailure` fixtures of a prepared test target. Each fixture is compiled on
@@ -702,6 +716,7 @@ public class Zeron {
                                    final Path entry,
                                    final List<Path> libraryRoots,
                                    final List<Path> javaClassPathRoots,
+                                   final List<Path> javaBuildSourceRoots,
                                    final StandardLibraryMode standardLibraryMode,
                                    final Path outputDirectory,
                                    final CompilationOptions options) throws IOException {
@@ -770,9 +785,22 @@ public class Zeron {
         final var programName = entryUnit.packageName().isEmpty()
                 ? sourceClassName(absoluteEntry)
                 : entryUnit.packageName() + "." + sourceClassName(absoluteEntry);
+        final var hasJavaBuildSources = !javaBuildSourceRoots.isEmpty();
+        if (hasJavaBuildSources) {
+            cleanOutputDirectory(outputDirectory, units);
+            if (!ProjectJavaCompiler.compile(javaBuildSourceRoots, javaClassPathRoots,
+                    outputDirectory)) {
+                return null;
+            }
+        }
+        final var effectiveJavaClassPathRoots = hasJavaBuildSources
+                ? ProjectJavaCompiler.effectiveJavaClassPath(outputDirectory, javaClassPathRoots)
+                : List.copyOf(javaClassPathRoots);
         runUnits(units, programName, entryUnit.packageName(), setup.libraries(),
-            setup.bundleStandardLibrarySources(), javaClassPathRoots, outputDirectory, options);
-        return new ProjectCompilation(programName, setup.libraryRoots());
+            setup.bundleStandardLibrarySources(), effectiveJavaClassPathRoots, outputDirectory, options,
+            hasJavaBuildSources);
+        return new ProjectCompilation(programName, setup.libraryRoots(),
+                effectiveJavaClassPathRoots);
     }
 
     private static int sourceRootIndex(final List<Path> roots, final Path sourcePath) {
@@ -801,6 +829,19 @@ public class Zeron {
                                  final List<Path> javaClassPathRoots,
                                  final Path outputDirectory,
                                  final CompilationOptions options) throws IOException {
+        runUnits(units, outputClassName, packageName, libraries,
+                bundleStandardLibrarySources, javaClassPathRoots, outputDirectory, options, false);
+    }
+
+    private static void runUnits(final List<CompilationUnit> units,
+                                 final String outputClassName,
+                                 final String packageName,
+                                 final List<ZeronLibraryIndex> libraries,
+                                 final boolean bundleStandardLibrarySources,
+                                 final List<Path> javaClassPathRoots,
+                                 final Path outputDirectory,
+                                 final CompilationOptions options,
+                                 final boolean preserveGeneratedJavaDirectory) throws IOException {
         final var compiler = CompilationService.forCompilationUnits(
                         units, outputClassName, packageName, libraries,
                         bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard(),
@@ -809,13 +850,19 @@ public class Zeron {
         resolution.errors().forEach(Zeron::reportResolutionDiagnostic);
         if (!resolution.errors().isEmpty()) return;
 
-        cleanOutputDirectory(outputDirectory, units);
+        cleanOutputDirectory(outputDirectory, units, preserveGeneratedJavaDirectory);
         final var compilation = compiler.compileWithDiagnostics();
         compilation.diagnostics().forEach(Zeron::reportCompilationDiagnostic);
     }
 
     static void cleanOutputDirectory(final Path outputDirectory,
                                      final List<CompilationUnit> units) throws IOException {
+        cleanOutputDirectory(outputDirectory, units, false);
+    }
+
+    static void cleanOutputDirectory(final Path outputDirectory,
+                                     final List<CompilationUnit> units,
+                                     final boolean preserveGeneratedJavaDirectory) throws IOException {
         final var target = outputDirectory.toAbsolutePath().normalize();
         final var currentDirectory = Path.of("").toAbsolutePath().normalize();
         if (target.getParent() == null) {
@@ -849,7 +896,13 @@ public class Zeron {
         }
         Files.createDirectories(target);
         try (final var entries = Files.list(target)) {
-            for (final var entry : entries.toList()) deleteTree(entry);
+            for (final var entry : entries.toList()) {
+                if (preserveGeneratedJavaDirectory
+                        && entry.getFileName().toString().equals("java")) {
+                    continue;
+                }
+                deleteTree(entry);
+            }
         }
     }
 
@@ -863,9 +916,11 @@ public class Zeron {
         return List.copyOf(libraries);
     }
 
-    record ProjectCompilation(String mainClass, List<Path> libraryRoots) {
+    record ProjectCompilation(String mainClass, List<Path> libraryRoots,
+                              List<Path> javaClassPathRoots) {
         ProjectCompilation {
             libraryRoots = List.copyOf(libraryRoots);
+            javaClassPathRoots = List.copyOf(javaClassPathRoots);
         }
     }
 

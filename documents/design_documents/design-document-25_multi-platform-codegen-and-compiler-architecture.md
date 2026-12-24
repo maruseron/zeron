@@ -377,7 +377,7 @@ Consequences:
 
 **Severity: low, but easy to fix now.** `targets.<name>` already means an application/test build
 target. A multi-platform design would naturally call JVM/native/Wasm a "target" too. `[platform]`
-currently contains only `stdlib`, and `[dependencies]` contains `java-classpath` and `java-sources`.
+currently contains only `stdlib`, and `[dependencies]` contains `java-classpath`, `java-build-sources`, and `java-sources`.
 
 Consequences:
 

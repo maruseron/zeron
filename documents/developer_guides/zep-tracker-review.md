@@ -16,7 +16,7 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 ## Current state
 
 The tracker records 261 ZEPs: 173 shipped, 79 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 171 implemented, 61 draft, 10 accepted, 11 superseded, 5 rejected, and 3
+proposal status that is 172 implemented, 61 draft, 9 accepted, 11 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the

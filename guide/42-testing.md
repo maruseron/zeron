@@ -160,9 +160,10 @@ compile-failure-roots = ["tests/fixtures"]
 ```
 
 `compile-failure-roots` is only valid on a test target, and a root must not overlap a project source
-root. A fixture may import the project’s public API and the standard library. Each fixture is
-compiled on its own, so several annotations may reference several fixtures; one annotation asserts
-one fixture.
+root. A fixture may import the project’s public API, the standard library, and local Java classes
+compiled from `[dependencies].java-build-sources`; the target's generated `<target-output>/java`
+directory is on the fixture compilation classpath. Each fixture is compiled on its own, so several
+annotations may reference several fixtures; one annotation asserts one fixture.
 
 ## Running tests
 

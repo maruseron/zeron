@@ -12,6 +12,7 @@ import org.tomlj.TomlParseResult;
 import org.tomlj.TomlTable;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +30,7 @@ record ProjectManifest(List<Path> sourceRoots,
                        List<Path> libraryRoots,
                        List<Path> javaClassPathRoots,
                        List<Path> javaSourceRoots,
+                       List<Path> javaBuildSourceRoots,
                        boolean denyWarnings,
                        LintConfiguration lints,
                        CompilationOptions compilationOptions,
@@ -41,7 +43,7 @@ record ProjectManifest(List<Path> sourceRoots,
             Set.of("entry", "source-roots", "test-roots", "output", "default-target");
     private static final Set<String> PLATFORM_KEYS = Set.of("stdlib");
     private static final Set<String> DEPENDENCY_KEYS =
-            Set.of("zeron-libraries", "java-classpath", "java-sources");
+            Set.of("zeron-libraries", "java-classpath", "java-sources", "java-build-sources");
     private static final Set<String> BUILD_KEYS = Set.of("deny-warnings", "match-dispatch");
     private static final Set<String> LINT_KEYS =
             Set.of("correctness", "stylistic", "pedantic", "rules");
@@ -88,6 +90,7 @@ record ProjectManifest(List<Path> sourceRoots,
         libraryRoots = List.copyOf(libraryRoots);
         javaClassPathRoots = List.copyOf(javaClassPathRoots);
         javaSourceRoots = List.copyOf(javaSourceRoots);
+        javaBuildSourceRoots = List.copyOf(javaBuildSourceRoots);
         targets = Map.copyOf(targets);
         implicitTarget = implicitTarget == null ? Optional.empty() : implicitTarget;
     }
@@ -166,6 +169,8 @@ record ProjectManifest(List<Path> sourceRoots,
                 ? List.of() : optionalStringArray(dependencies, "java-classpath", "[dependencies]"));
         final var javaSourceRoots = resolvePaths(baseDirectory, dependencies == null
                 ? List.of() : optionalStringArray(dependencies, "java-sources", "[dependencies]"));
+        final var javaBuildSourceRoots = resolvePaths(baseDirectory, dependencies == null
+                ? List.of() : optionalStringArray(dependencies, "java-build-sources", "[dependencies]"));
 
         final var targets = new LinkedHashMap<String, ProjectTarget>();
         final var targetTable = optionalTable(document, "targets");
@@ -261,6 +266,26 @@ record ProjectManifest(List<Path> sourceRoots,
         for (final var target : effectiveTargets) {
             if (target.kind() == TargetKind.APPLICATION) validateTargetEntry(sourceRoots, target);
         }
+        final var targetOutputs = new ArrayList<Path>();
+        for (final var target : effectiveTargets) targetOutputs.add(target.outputDirectory());
+        if (targets.values().stream().noneMatch(target -> target.kind() == TargetKind.TEST)) {
+            targetOutputs.add(outputDirectory.resolve("test"));
+        }
+        for (final var javaBuildRoot : javaBuildSourceRoots) {
+            if (!Files.isDirectory(javaBuildRoot)) {
+                throw new IllegalArgumentException(
+                        "[dependencies].java-build-sources entry is not a directory: " + javaBuildRoot);
+            }
+            final var normalizedRoot = javaBuildRoot.toAbsolutePath().normalize();
+            for (final var targetOutput : targetOutputs) {
+                final var normalizedOutput = targetOutput.toAbsolutePath().normalize();
+                if (normalizedRoot.startsWith(normalizedOutput)
+                        || normalizedOutput.startsWith(normalizedRoot)) {
+                    throw new IllegalArgumentException("Java build source root " + javaBuildRoot
+                            + " must not overlap target output directory " + targetOutput + ".");
+                }
+            }
+        }
 
         final var selectedEntry = defaultTargetName
                 .map(targets::get)
@@ -269,7 +294,8 @@ record ProjectManifest(List<Path> sourceRoots,
                 .orElse(null);
         return new ProjectManifest(sourceRoots, testRoots, selectedEntry, outputDirectory,
                 standardLibraryMode, libraryRoots, javaClassPathRoots, javaSourceRoots,
-                denyWarnings, lints, compilationOptions, defaultTargetName, targets, implicitTarget);
+                javaBuildSourceRoots, denyWarnings, lints, compilationOptions, defaultTargetName,
+                targets, implicitTarget);
     }
 
     ProjectTarget selectTarget(final Optional<String> requestedName) {
@@ -323,6 +349,15 @@ record ProjectManifest(List<Path> sourceRoots,
         targets.values().stream().sorted(java.util.Comparator.comparing(ProjectTarget::name))
                 .forEach(effective::add);
         return List.copyOf(effective);
+    }
+
+    List<Path> targetOutputDirectories() {
+        final var outputs = new ArrayList<Path>();
+        for (final var target : effectiveTargets()) outputs.add(target.outputDirectory());
+        if (targets.values().stream().noneMatch(target -> target.kind() == TargetKind.TEST)) {
+            outputs.add(outputDirectory.resolve("test"));
+        }
+        return List.copyOf(outputs);
     }
 
     private String availableTargetNames() {

@@ -3,6 +3,7 @@ package com.maruseron.zeron.lsp;
 import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
+import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
@@ -2885,6 +2886,47 @@ public class LspWorkspaceTest {
             out.write(input.readAllBytes());
             out.closeEntry();
         }
+    }
+
+    @Test
+    public void navigatesJavaBuildSourcesAndResolvesGeneratedJavaClassesAfterABuild() throws Exception {
+        final var source = """
+                package app;
+
+                import local.Adapter;
+
+                fn result(): Int = unsafe Adapter.value();
+                """;
+        final var project = project("app/Main.zn", source);
+        final var javaRoot = Files.createDirectories(project.root().resolve("java-src"));
+        final var javaFile = javaRoot.resolve(Path.of("local", "Adapter.java"));
+        Files.createDirectories(javaFile.getParent());
+        Files.writeString(javaFile, """
+                package local;
+
+                public final class Adapter {
+                    public static int value() {
+                        return 42;
+                    }
+                }
+                """);
+        Files.writeString(project.manifest(), Files.readString(project.manifest())
+                + "\n[dependencies]\njava-build-sources = [\"java-src\"]\n");
+
+        final var before = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+        assertTrue(before.javaSourceRoots().contains(javaRoot.toAbsolutePath().normalize()));
+        assertFalse(Files.exists(project.root().resolve("dist/java")));
+
+        assertEquals(0, Zeron.runCli("build", "--manifest", project.manifest().toString()));
+        assertTrue(Files.isRegularFile(project.root().resolve("dist/java/local/Adapter.class")));
+        final var after = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
+        assertNoErrors(after);
+        final var definition = definitionAt(after, project.entry(), source, "Adapter.value",
+                "Adapter.".length());
+        assertEquals(1, definition.size());
+        assertTrue(definition.getFirst().getUri(),
+                definition.getFirst().getUri().endsWith("/Adapter.java"));
+        assertEquals("value", textAtRange(definition.getFirst(), Files.readString(javaFile)));
     }
 
     private ProjectFiles projectWithJavaSources(final String source,

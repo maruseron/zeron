@@ -13,6 +13,42 @@ classes. The compile-time classpath and runtime classpath have related but disti
 compilation needs type signatures, while generated code needs the implementation classes when it
 runs.
 
+## Local Java sources in project builds
+
+A manifest project can compile its own local Java sources as part of `zeron build`, `zeron run`, and
+`zeron test`. Declare the source roots under `[dependencies].java-build-sources`:
+
+```toml
+[dependencies]
+java-classpath = ["lib/host-api.jar"]
+java-build-sources = ["java-src"]
+java-sources = ["vendor/host-api-sources"]
+```
+
+Each `java-build-sources` entry must be an existing directory and must not overlap a target output
+directory. All `.java` files under those roots are compiled in deterministic order with the
+in-process JDK compiler before Zeron source resolution and compilation. Annotation processing is
+disabled. The compile classpath is the configured `java-classpath` roots plus the JDK's platform
+classes; use `java-sources` only for navigation-only source attachments, which are never compiled.
+
+Compiled classes are written to `<target-output>/java`, which becomes the first entry of the
+effective Java classpath for Zeron resolution, generated-program runtime launch, test compilation,
+and `@CompileFailure` fixture compilation. Local classes therefore take precedence over duplicate
+classes in configured `java-classpath` entries. Each target has its own generated Java directory,
+and repeated builds fully recompile the declared roots without an incremental cache. A configured
+root with no `.java` files is a success no-op. Single-file command-line builds and Zeron library
+artifacts do not compile Java sources.
+
+Java compiler errors report the Java source path, line, column, and compiler message with code
+`ZR4002`. They fail the build with exit status 70 before Zeron compilation starts, and they appear
+in `--diagnostics json` output. The build clean sequence runs before the Java stage; later Zeron
+output cleaning preserves the generated `java` directory.
+
+The language server treats `java-build-sources` roots as Java navigation roots in addition to
+`java-sources`. It also adds any existing generated `<target-output>/java` directory to its Java
+analysis classpath, so local types resolve after a build without duplicating that directory in
+`java-classpath`. Opening a workspace does not compile Java sources.
+
 The supported subset includes selected public declared constructors and methods, the supported
 field-access forms, and expanded Java varargs calls when the component type is supported. Curated
 external-class facades may expose static methods and may intentionally bind a fixed-argument call to
@@ -149,8 +185,10 @@ with a `Go to definition` link to the same target as definition navigation.
 Go-to-definition on a Zeron external function or facade member navigates to that Zeron declaration.
 A direct Java reference navigates to Java source. The language server discovers the running JDK's
 `lib/src.zip` and a `<name>-sources.jar` next to each `java-classpath` JAR, and also reads explicit
-`[dependencies].java-sources` directories. Sources inside an archive are extracted once into a
-temporary cache so the editor can open them; the extracted file keeps the original line positions.
+`[dependencies].java-sources` directories and `[dependencies].java-build-sources` roots. Sources
+inside an archive are extracted once into a temporary cache so the editor can open them; the
+extracted file keeps the original line positions. Existing generated `<target-output>/java`
+directories are included in analysis classpaths after a build.
 Without any source it falls back to the external declaration, or returns no target. Lookup is by
 binary name and reads only the matching file, so no packages are scanned.
 

@@ -45,8 +45,9 @@ zeron-libraries = ["lib/shared.jar"]
 
 Use `zeron build` to compile against the manifest dependencies and `zeron run` to include those
 dependencies when launching the entry class. An explicitly listed standard-library artifact takes
-precedence over the bundled one. Java dependencies use the separate `java-classpath` key; attach
-Java source directories for editor navigation with `java-sources`.
+precedence over the bundled one. Java dependencies use the separate `java-classpath` key. `java-build-sources` lists local Java
+source directories compiled into `<target-output>/java` by manifest project builds; attach
+navigation-only Java source directories with `java-sources`.
 
 For API inspection, run `zeron dump <api-index|class-directory|library.jar>`. This prints the
 declarations exported by that library index. The index is not a substitute for runtime classes: an

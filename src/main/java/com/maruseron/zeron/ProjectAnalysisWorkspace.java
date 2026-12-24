@@ -124,6 +124,7 @@ public final class ProjectAnalysisWorkspace {
     private final boolean previewBundledSources;
     private final Set<Path> bundledSourceFiles;
     private final List<Path> javaClassPathRoots;
+    private final List<Path> javaGeneratedOutputDirectories;
     private final List<Path> javaSourceRoots;
     private final List<Path> javaSourceArchives;
     private final LintPolicy lintPolicy;
@@ -133,6 +134,7 @@ public final class ProjectAnalysisWorkspace {
                                      final boolean bundleStandardLibrarySources,
                                      final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
                                      final List<Path> javaClassPathRoots,
+                                     final List<Path> javaGeneratedOutputDirectories,
                                      final List<Path> javaSourceRoots,
                                      final LintPolicy lintPolicy) {
         roots = sourceRoots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
@@ -145,10 +147,27 @@ public final class ProjectAnalysisWorkspace {
                 .noneMatch(ProjectAnalysisWorkspace::isStandardLibrarySourceRoot);
         this.bundledSourceFiles = previewBundledSources ? resolveBundledSourceFiles() : Set.of();
         this.javaClassPathRoots = List.copyOf(javaClassPathRoots);
-        this.javaSourceRoots = javaSourceRoots.stream()
+        this.javaGeneratedOutputDirectories = javaGeneratedOutputDirectories.stream()
                 .map(path -> path.toAbsolutePath().normalize()).toList();
+        this.javaSourceRoots = javaSourceRoots.stream()
+                .map(path -> path.toAbsolutePath().normalize()).distinct().toList();
         this.javaSourceArchives = discoverJavaSourceArchives(this.javaClassPathRoots);
         this.lintPolicy = lintPolicy == null ? LintPolicy.DEFAULT : lintPolicy;
+    }
+
+    private List<Path> effectiveJavaClassPathRoots() {
+        final var entries = new ArrayList<Path>();
+        for (final var output : javaGeneratedOutputDirectories) {
+            final var generated = ProjectJavaCompiler.generatedClassDirectory(output);
+            if (Files.isDirectory(generated) && !entries.contains(generated)) {
+                entries.add(generated);
+            }
+        }
+        for (final var root : javaClassPathRoots) {
+            final var normalized = root.toAbsolutePath().normalize();
+            if (!entries.contains(normalized)) entries.add(normalized);
+        }
+        return List.copyOf(entries);
     }
 
     private static List<Path> discoverJavaSourceArchives(final List<Path> javaClassPathRoots) {
@@ -195,9 +214,11 @@ public final class ProjectAnalysisWorkspace {
                         "Java source attachment is not a directory: " + root);
             }
         }
+        final var javaNavigationRoots = new ArrayList<Path>(project.javaSourceRoots());
+        javaNavigationRoots.addAll(project.javaBuildSourceRoots());
         return new ProjectAnalysisWorkspace(analysisRoots, Optional.ofNullable(project.entry()),
                 standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                project.javaClassPathRoots(), project.javaSourceRoots(),
+                project.javaClassPathRoots(), project.targetOutputDirectories(), javaNavigationRoots,
                 new LintPolicy(List.of(project.lints())));
     }
 
@@ -209,13 +230,13 @@ public final class ProjectAnalysisWorkspace {
         final var standardLibraryRoot = standardLibrarySourceRoot(root);
         if (standardLibraryRoot.isPresent()) {
             return new ProjectAnalysisWorkspace(List.of(standardLibraryRoot.get()), Optional.empty(),
-                    false, List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
+                    false, List.of(), List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
         }
         final var standardLibrary = Zeron.resolveStandardLibrary(
                 StandardLibraryMode.SOURCE, List.of());
         return new ProjectAnalysisWorkspace(List.of(root), Optional.empty(),
                 standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                List.of(), List.of(), LintPolicy.DEFAULT);
+                List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
     }
 
     public List<Path> sourceRoots() {
@@ -255,6 +276,7 @@ public final class ProjectAnalysisWorkspace {
             }
         }
 
+        final var javaClassPathRoots = effectiveJavaClassPathRoots();
         final var javaClassPath = new JavaClassPath(javaClassPathRoots);
         final var paths = new TreeSet<Path>();
         for (final var root : roots) {

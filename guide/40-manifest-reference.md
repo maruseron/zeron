@@ -36,6 +36,7 @@ Project-wide dependency roots.
 | --- | --- | --- | --- | --- | --- |
 | `zeron-libraries` | array of strings | [] | optional | Zeron library directories or JARs. | Paths resolve relative to the manifest. |
 | `java-classpath` | array of strings | [] | optional | Java class directories or JARs used for resolution and execution. | Paths resolve relative to the manifest. |
+| `java-build-sources` | array of strings | [] | optional | Project-local Java source directories compiled by manifest project builds. | Each entry must be an existing directory and must not overlap a target output directory. Paths resolve relative to the manifest. |
 | `java-sources` | array of strings | [] | optional | Attached Java source directories for editor navigation. | Does not affect compilation. Paths resolve relative to the manifest. |
 
 ## `[build]`

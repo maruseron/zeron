@@ -2,10 +2,28 @@ package zeron.env;
 
 import java.lang.System;
 
+import com.maruseron.zeron.runtime.ProcessSupport;
+
+import zeron.collections.HashMap;
 import zeron.lang.Option;
 
 public fn lookup(name: String): Option<String> {
     let value = System.getenv(name);
     if (value == null) return Option<String>.None();
     return Option.Some(value);
+}
+
+/// Returns a copied snapshot of the current host environment.
+///
+/// Key case sensitivity follows the host. The snapshot is taken at call time and is not kept
+/// live; changing the copy does not affect the host environment.
+public fn snapshot(): HashMap<String, String> {
+    let entries = ProcessSupport.environmentSnapshot();
+    let result = HashMap<String, String>.empty();
+    let mut index = 0;
+    while (index + 1 < entries.length) {
+        result.put(entries[index], entries[index + 1]);
+        index += 2;
+    }
+    return result;
 }

@@ -1,0 +1,190 @@
+package zeron.process;
+
+import com.maruseron.zeron.runtime.ProcessSupport;
+
+import zeron.collections.ArrayList;
+import zeron.collections.HashMap;
+import zeron.fs.Path;
+import zeron.internal.generateArray;
+import zeron.time.Duration;
+
+/// An immutable description of one child process.
+///
+/// The program and arguments are passed directly to the host process launcher; the standard
+/// library does not invoke a shell. The default environment and working directory are inherited
+/// from the parent. Construction does not require the program or working directory to exist;
+/// lookup failures occur at spawn time and raise `ProcessFailure`.
+public class Command {
+    programValue: String;
+    argumentsValue: ArrayList<String>;
+    workingDirectoryValue: Path?;
+    inheritEnvironmentValue: Boolean;
+    environmentEntriesValue: HashMap<String, String>;
+    removedEnvironmentValue: ArrayList<String>;
+    standardInputValue: StandardInput;
+
+    private constructor new;
+
+    /// Creates a command that launches `program` with `arguments`.
+    public constructor of(program: String, arguments: Array<String>) =
+        Command.new(program, stringsFromArray(arguments), null, true,
+            HashMap<String, String>.empty(), ArrayList<String>.empty(),
+            StandardInput.Inherit());
+
+    /// Returns a new command that appends one argument.
+    public withArgument(argument: String): Command {
+        let mut arguments = copyStrings(this.argumentsValue);
+        arguments.add(argument);
+        return this.withArgumentsValue(arguments);
+    }
+
+    /// Returns a new command that appends every argument in `arguments`.
+    public withArguments(arguments: Array<String>): Command {
+        let mut values = copyStrings(this.argumentsValue);
+        let mut index = 0;
+        while (index < arguments.length) {
+            values.add(arguments[index]);
+            index += 1;
+        }
+        return this.withArgumentsValue(values);
+    }
+
+    private withArgumentsValue(arguments: ArrayList<String>): Command =
+        Command.new(this.programValue, arguments, this.workingDirectoryValue,
+            this.inheritEnvironmentValue, copyEnvironment(this.environmentEntriesValue),
+            copyStrings(this.removedEnvironmentValue), this.standardInputValue);
+
+    /// Returns a new command that runs in `directory`.
+    public withWorkingDirectory(directory: Path): Command =
+        Command.new(this.programValue, copyStrings(this.argumentsValue), directory,
+            this.inheritEnvironmentValue, copyEnvironment(this.environmentEntriesValue),
+            copyStrings(this.removedEnvironmentValue), this.standardInputValue);
+
+    /// Returns a new command that inherits the parent environment with no overrides or removals.
+    public withInheritedEnvironment(): Command =
+        Command.new(this.programValue, copyStrings(this.argumentsValue),
+            this.workingDirectoryValue, true, HashMap<String, String>.empty(),
+            ArrayList<String>.empty(), this.standardInputValue);
+
+    /// Returns a new command whose environment is `environment` instead of the parent's.
+    public withEnvironment(environment: HashMap<String, String>): Command =
+        Command.new(this.programValue, copyStrings(this.argumentsValue),
+            this.workingDirectoryValue, false, copyEnvironment(environment),
+            ArrayList<String>.empty(), this.standardInputValue);
+
+    /// Returns a new command that adds or overrides one environment entry.
+    public withEnvironmentEntry(name: String, value: String): Command {
+        let mut entries = copyEnvironment(this.environmentEntriesValue);
+        entries.put(name, value);
+        let mut removed = ArrayList<String>.empty();
+        for (let key in this.removedEnvironmentValue) {
+            if (key != name) removed.add(key);
+        }
+        return Command.new(this.programValue, copyStrings(this.argumentsValue),
+            this.workingDirectoryValue, this.inheritEnvironmentValue, entries,
+            removed, this.standardInputValue);
+    }
+
+    /// Returns a new command that removes one environment entry.
+    public withoutEnvironmentEntry(name: String): Command {
+        let mut entries = copyEnvironment(this.environmentEntriesValue);
+        entries.remove(name);
+        let mut removed = copyStrings(this.removedEnvironmentValue);
+        let mut present = false;
+        for (let key in removed) {
+            if (key == name) present = true;
+        }
+        if (not present) removed.add(name);
+        return Command.new(this.programValue, copyStrings(this.argumentsValue),
+            this.workingDirectoryValue, this.inheritEnvironmentValue, entries,
+            removed, this.standardInputValue);
+    }
+
+    /// Returns a new command that uses `input` for its standard input.
+    public withStandardInput(input: StandardInput): Command =
+        Command.new(this.programValue, copyStrings(this.argumentsValue),
+            this.workingDirectoryValue, this.inheritEnvironmentValue,
+            copyEnvironment(this.environmentEntriesValue),
+            copyStrings(this.removedEnvironmentValue), input);
+
+    /// Runs the command with inherited standard input, output, and error and returns its exit code.
+    public run(): Int performs ProcessFailure =
+        ProcessSupport.run(this.programValue, this.argumentArray(),
+            this.workingDirectoryText(), this.inheritEnvironmentValue,
+            this.environmentPairArray(), this.removedEnvironmentKeyArray());
+
+    /// Runs the command with captured standard output and error.
+    ///
+    /// Standard input follows [StandardInput]. Both output pipes are drained concurrently so
+    /// neither can deadlock when it fills.
+    public capture(): ProcessOutput performs ProcessFailure {
+        let result = ProcessSupport.capture(this.programValue, this.argumentArray(),
+            this.workingDirectoryText(), this.inheritEnvironmentValue,
+            this.environmentPairArray(), this.removedEnvironmentKeyArray(),
+            standardInputMode(this.standardInputValue),
+            standardInputData(this.standardInputValue));
+        return ProcessOutput.new(result.exitCode(), result.stdout(), result.stderr());
+    }
+
+    /// Starts the command with connected standard streams and returns a scoped process handle.
+    public start(): &Process performs ProcessFailure =
+        Process.from(ProcessSupport.start(this.programValue, this.argumentArray(),
+            this.workingDirectoryText(), this.inheritEnvironmentValue,
+            this.environmentPairArray(), this.removedEnvironmentKeyArray()));
+
+    private workingDirectoryText(): String? {
+        let directory = this.workingDirectoryValue;
+        if (directory == null) return null;
+        return directory.toString();
+    }
+
+    private argumentArray(): Array<String> = stringArray(this.argumentsValue);
+
+    private environmentPairArray(): Array<String> {
+        let mut entries = ArrayList<String>.empty();
+        for (let entry in this.environmentEntriesValue) {
+            entries.add(entry.fst);
+            entries.add(entry.snd);
+        }
+        return stringArray(entries);
+    }
+
+    private removedEnvironmentKeyArray(): Array<String> =
+        stringArray(this.removedEnvironmentValue);
+}
+
+fn stringArray(source: ArrayList<String>): Array<String> =
+    generateArray<String>(source.size, (index) -> source.at(index).getOrElse(""));
+
+fn copyStrings(source: ArrayList<String>): &ArrayList<String> {
+    let mut result = ArrayList<String>.empty();
+    for (let value in source) result.add(value);
+    return result;
+}
+
+fn stringsFromArray(source: Array<String>): &ArrayList<String> {
+    let mut result = ArrayList<String>.empty();
+    let mut index = 0;
+    while (index < source.length) {
+        result.add(source[index]);
+        index += 1;
+    }
+    return result;
+}
+
+fn copyEnvironment(source: HashMap<String, String>): &HashMap<String, String> {
+    let mut result = HashMap<String, String>.empty();
+    for (let entry in source) result.put(entry.fst, entry.snd);
+    return result;
+}
+
+fn standardInputMode(input: StandardInput): Int = match (input) {
+    case StandardInput.Inherit() -> 0;
+    case StandardInput.Closed() -> 1;
+    case StandardInput.Supplied(_) -> 2;
+};
+
+fn standardInputData(input: StandardInput): ByteArray? = match (input) {
+    case StandardInput.Supplied(value) -> value;
+    case _ -> null;
+};

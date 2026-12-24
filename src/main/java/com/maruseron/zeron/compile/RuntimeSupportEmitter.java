@@ -124,6 +124,27 @@ final class RuntimeSupportEmitter {
                     "zeron/runtime/HttpSupport$TimedBodyInputStream",
                     "zeron/runtime/HttpSupport$ReadEvent"), Set.of(),
                     context -> emitHttpSupportClasses(context.outputDirectory)),
+            new SupportUnit("com/maruseron/zeron/runtime/FileSystemSupport",
+                    List.of("com/maruseron/zeron/runtime/FileSystemSupport"), Set.of(),
+                    context -> emitJavaRuntimeClass(context.outputDirectory, "FileSystemSupport")),
+            new SupportUnit("com/maruseron/zeron/runtime/PathMetadataSupport",
+                    List.of("com/maruseron/zeron/runtime/PathMetadataSupport"), Set.of(),
+                    context -> emitJavaRuntimeClass(context.outputDirectory, "PathMetadataSupport")),
+            new SupportUnit("com/maruseron/zeron/runtime/ProcessArgumentsSupport",
+                    List.of("com/maruseron/zeron/runtime/ProcessArgumentsSupport"), Set.of(),
+                    context -> emitJavaRuntimeClass(context.outputDirectory,
+                            "ProcessArgumentsSupport")),
+            new SupportUnit("com/maruseron/zeron/runtime/ProcessCaptureResult",
+                    List.of("com/maruseron/zeron/runtime/ProcessCaptureResult"), Set.of(),
+                    context -> emitJavaRuntimeClass(context.outputDirectory, "ProcessCaptureResult")),
+            new SupportUnit("com/maruseron/zeron/runtime/ProcessSupport",
+                    List.of("com/maruseron/zeron/runtime/ProcessSupport",
+                            "com/maruseron/zeron/runtime/ProcessSupport$Handle",
+                            "com/maruseron/zeron/runtime/ProcessSupport$ProcessException"),
+                    Set.of("com/maruseron/zeron/runtime/ProcessArgumentsSupport",
+                            "com/maruseron/zeron/runtime/ProcessCaptureResult"),
+                    context -> emitJavaRuntimeClasses(context.outputDirectory, "ProcessSupport",
+                            "ProcessSupport$Handle", "ProcessSupport$ProcessException")),
             new SupportUnit("zeron/runtime/ArrayIterable", List.of("zeron/runtime/ArrayIterable"),
                     Set.of("zeron/lang/Unit"),
                     RuntimeSupportEmitter::emitArrayIterableSupportClass));
@@ -626,6 +647,13 @@ final class RuntimeSupportEmitter {
                 throw new IOException("Missing compiled " + className + " Java runtime class.");
             }
             Files.copy(classBytes, output, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void emitJavaRuntimeClasses(final Path outputDirectory,
+                                               final String... classNames) throws IOException {
+        for (final var className : classNames) {
+            emitJavaRuntimeClass(outputDirectory, className);
         }
     }
 

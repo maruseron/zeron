@@ -1,0 +1,8 @@
+package zeron.process;
+
+/// The exit code and captured standard streams of a completed child process.
+public type ProcessOutput = (
+    exitCode: Int,
+    stdout: ByteArray,
+    stderr: ByteArray
+);

@@ -323,7 +323,7 @@ contractMethod = [ "default" ], [ methodMarker ], [ "mut" ], [ "static" ], membe
                    ( ";" | "=", expression, ";" | block ) ;
 (* A static contract method cannot be mutating, and only `default` methods declare a body. *)
 visibility = "public" | "private" ;
-memberName = IDENTIFIER ;
+memberName = IDENTIFIER | "extension" ;
 statement = exprStmt
           | breakStmt
           | continueStmt

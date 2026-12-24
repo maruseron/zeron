@@ -42,6 +42,21 @@ public final class ProcessEnvironmentTest {
             assertEquals(0, Zeron.runCli("--build-stdlib", libraryOutput.toString()));
             final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryOutput);
             assertEquals(ZeronVersions.STANDARD_LIBRARY_API_VERSION, libraryIndex.standardLibraryApiVersion());
+            for (final var expected : java.util.List.of(
+                    "zeron.fs.PathMetadata", "zeron.fs.PathKind",
+                    "zeron.fs.CopyOptions", "zeron.fs.MoveOptions",
+                    "zeron.fs.Path.temporaryDirectory", "zeron.io.WriteMode",
+                    "zeron.io.readBytes", "zeron.io.writeBytes",
+                    "zeron.io.openWriterMode", "zeron.io.text.openTextWriterMode",
+                    "zeron.env.snapshot", "zeron.process.processId",
+                    "zeron.process.arguments", "zeron.process.Command",
+                    "zeron.process.Process", "zeron.process.ProcessOutput",
+                    "zeron.process.ProcessFailure", "zeron.process.ProcessFailureKind",
+                    "zeron.process.StandardInput")) {
+                assertTrue("compiled library index is missing " + expected,
+                        libraryIndex.declarations().stream()
+                                .anyMatch(declaration -> declaration.qualifiedName().equals(expected)));
+            }
             final var systemFacade = libraryIndex.declarations().stream()
                     .filter(ZeronLibraryIndex.ExternalClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ExternalClassExport.class::cast)

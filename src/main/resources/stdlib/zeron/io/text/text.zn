@@ -12,8 +12,10 @@ import zeron.internal.allocateByteArray;
 import zeron.io.IoFailure;
 import zeron.io.Reader;
 import zeron.io.Writer;
+import zeron.io.WriteMode;
 import zeron.io.openReader;
 import zeron.io.openWriter;
+import zeron.io.openWriterMode;
 import zeron.resource.Disposable;
 import zeron.resource.DisposeFailure;
 
@@ -103,6 +105,10 @@ public fn openTextReader(path: Path): &TextReader performs IoFailure =
 
 public fn openTextWriter(path: Path): &TextWriter performs IoFailure =
     TextWriter.fromWriter(openWriter(path));
+
+/// Opens `path` for UTF-8 text output according to `mode`.
+public fn openTextWriterMode(path: Path, mode: WriteMode): &TextWriter performs IoFailure =
+    TextWriter.fromWriter(openWriterMode(path, mode));
 
 public fn writeText(path: Path, value: String): Unit performs IoFailure, DisposeFailure {
     using (let writer: &TextWriter = openTextWriter(path)) {

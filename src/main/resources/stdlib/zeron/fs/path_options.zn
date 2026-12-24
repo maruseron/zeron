@@ -1,0 +1,64 @@
+package zeron.fs;
+
+/// Options for [Path.copyTo].
+///
+/// `isRecursive` copies directory contents; when false, a directory copy creates only an empty
+/// directory. `replacesExisting` allows writing over or merging into an existing destination.
+public class CopyOptions {
+    recursiveValue: Boolean;
+    replaceExistingValue: Boolean;
+
+    private constructor new;
+
+    public property isRecursive: Boolean {
+        get = this.recursiveValue;
+    }
+
+    public property replacesExisting: Boolean {
+        get = this.replaceExistingValue;
+    }
+
+    /// Does not descend into directories and fails when the destination exists.
+    public constructor standard() = CopyOptions.new(false, false);
+
+    /// Copies directory contents and fails when the destination exists.
+    public constructor recursive() = CopyOptions.new(true, false);
+
+    /// Replaces an existing destination without descending into directories.
+    public constructor replacing() = CopyOptions.new(false, true);
+
+    /// Copies directory contents and replaces or merges into an existing destination.
+    public constructor recursiveReplacing() = CopyOptions.new(true, true);
+}
+
+/// Options for [Path.moveTo].
+///
+/// `replacesExisting` requests replacement of an existing destination. `isAtomic` requests an
+/// atomic move; the host must provide one, otherwise the move raises `IoFailure` instead of
+/// falling back to a non-atomic move.
+public class MoveOptions {
+    replaceExistingValue: Boolean;
+    atomicValue: Boolean;
+
+    private constructor new;
+
+    public property replacesExisting: Boolean {
+        get = this.replaceExistingValue;
+    }
+
+    public property isAtomic: Boolean {
+        get = this.atomicValue;
+    }
+
+    /// Performs a non-atomic move that fails when the destination exists.
+    public constructor standard() = MoveOptions.new(false, false);
+
+    /// Performs a non-atomic move that replaces an existing destination.
+    public constructor replacing() = MoveOptions.new(true, false);
+
+    /// Requests an atomic move and fails when the destination exists.
+    public constructor atomic() = MoveOptions.new(false, true);
+
+    /// Requests an atomic replacement of an existing destination.
+    public constructor atomicReplacing() = MoveOptions.new(true, true);
+}

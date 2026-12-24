@@ -1,5 +1,6 @@
 package com.maruseron.zeron.runtime;
 
+import java.io.OutputStream;
 import java.nio.file.Path as JavaPath;
 
 import zeron.io.IoFailure;
@@ -9,4 +10,58 @@ public external class FileSystemSupport = "com.maruseron.zeron.runtime.FileSyste
         throws java.io.IOException -> IoFailure::fromIOException;
     public static walk(path: &JavaPath): Array<String>
         throws java.io.IOException -> IoFailure::fromIOException;
+    public static realPath(path: &JavaPath): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static readSymbolicLink(path: &JavaPath): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static createSymbolicLink(link: &JavaPath, target: &JavaPath): Unit
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static resolveSibling(path: &JavaPath, child: String): String;
+    public static resolveSiblingPath(path: &JavaPath, child: &JavaPath): String;
+    public static relativeTo(base: &JavaPath, path: &JavaPath): String?;
+    public static startsWith(path: &JavaPath, other: &JavaPath): Boolean;
+    public static endsWith(path: &JavaPath, other: &JavaPath): Boolean;
+    public static copy(source: &JavaPath, destination: &JavaPath, recursive: Boolean,
+        replaceExisting: Boolean): Unit
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static move(source: &JavaPath, destination: &JavaPath, replaceExisting: Boolean,
+        atomic: Boolean): Unit
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static deleteTree(path: &JavaPath): Boolean
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static temporaryDirectory(): String;
+    public static createTemporaryFile(prefix: String, suffix: String): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static createTemporaryFileIn(directory: &JavaPath, prefix: String, suffix: String): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static createTemporaryDirectory(prefix: String): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static createTemporaryDirectoryIn(directory: &JavaPath, prefix: String): String
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static readFile(path: &JavaPath): ByteArray
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public static openOutput(path: &JavaPath, mode: String): &OutputStream
+        throws java.io.IOException -> IoFailure::fromIOException;
+}
+
+/// Host-side metadata result for `zeron.fs.Path.metadata` and `Path.linkMetadata`.
+///
+/// Kind values match `PathKind`: 0 regular file, 1 directory, 2 symbolic link, and 3 other.
+/// Accessed and created times report unavailable when the host reports a null or epoch-zero value.
+public external class PathMetadataSupport = "com.maruseron.zeron.runtime.PathMetadataSupport" {
+    public static read(path: &JavaPath, followLinks: Boolean): &PathMetadataSupport
+        throws java.io.IOException -> IoFailure::fromIOException;
+    public kind(): Int;
+    public size(): Long;
+    public readable(): Boolean;
+    public writable(): Boolean;
+    public executable(): Boolean;
+    public modifiedSeconds(): Long;
+    public modifiedNanoseconds(): Int;
+    public hasAccessed(): Boolean;
+    public accessedSeconds(): Long;
+    public accessedNanoseconds(): Int;
+    public hasCreated(): Boolean;
+    public createdSeconds(): Long;
+    public createdNanoseconds(): Int;
 }

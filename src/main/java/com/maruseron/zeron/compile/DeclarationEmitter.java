@@ -212,6 +212,12 @@ final class DeclarationEmitter {
                     MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String.arrayType()),
                     ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
                     composer -> {
+                        final var processArguments = ClassDesc.of(
+                                "com.maruseron.zeron.runtime.ProcessArgumentsSupport");
+                        composer.aload(0);
+                        composer.invokestatic(processArguments, "recordArguments",
+                                MethodTypeDesc.of(ConstantDescs.CD_void,
+                                        ConstantDescs.CD_String.arrayType()));
                         final var handlesAwait = entryPoint.awaits();
                         final var entrySupport = ClassDesc.of("zeron.runtime.EntrySupport");
                         final Label start;

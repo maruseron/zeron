@@ -11,13 +11,15 @@
 
 ## Candidates
 
-No candidate is `Ready` yet; all seventeen are `Candidate` dispositions and none is selected. Model
-metadata and numeric-surface work are deliberately not nominated for this review.
+No candidate is selected; all seventeen remain `Candidate` dispositions. Two workstream parts
+(filesystem and process breadth) are `Ready`; the remaining candidates still need implementation
+before scope freeze. Model metadata and numeric-surface work are deliberately not nominated for
+this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
-| [Library breadth](../workstreams/library-breadth/README.md) | 10 | [ZEP-0249](../zeps/ZEP-0249.md) | Candidate | ZEP-0248 (shipped) | Design accepted 2026-12-16. Implement filesystem metadata, mutation, temporary paths, symlinks, binary helpers, writer modes, and tests; declare `Ready`. | — |
-| [Library breadth](../workstreams/library-breadth/README.md) | 11 | [ZEP-0250](../zeps/ZEP-0250.md) | Candidate | — | Design accepted 2026-12-16. Implement the command value, captured/streaming execution, process handles, environment snapshots, and tests; declare `Ready`. | — |
+| [Library breadth](../workstreams/library-breadth/README.md) | 10 | [ZEP-0249](../zeps/ZEP-0249.md) | Candidate | ZEP-0248 (shipped) | Implemented 2026-12-23; workstream part is `Ready`. Nominate for selection at scope freeze. | — |
+| [Library breadth](../workstreams/library-breadth/README.md) | 11 | [ZEP-0250](../zeps/ZEP-0250.md) | Candidate | — | Implemented 2026-12-23; workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Java interop](../workstreams/java-interop/README.md) | 2 | [ZEP-0247](../zeps/ZEP-0247.md) | Candidate | — | Design accepted 2026-12-16. Implement `java-build-sources`, the per-target Java compilation stage, classpath integration, build/run/test scope, and language-server navigation; declare `Ready`. | — |
 | [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Close the remaining compiled-mode measurement and generated matrix, then declare `Ready`. Drop again at scope freeze if the measurement gate is still incomplete. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Design accepted 2026-12-22. Implement the `once` constructor qualifier, the ZEP-0237 relative-origin constructor equation, and API-index flags; declare `Ready`. | — |
@@ -41,11 +43,13 @@ freeze.
 
 ## Dependencies and risks
 
-- No candidate is `Ready` today; this plan opens at `Planning` and records nominations only.
-- The low-risk core is the four accepted parts (ZEP-0249, ZEP-0250, ZEP-0247, and ZEP-0095 if its
-  measurement gate closes) plus accepted ZEP-0251, ZEP-0261, ZEP-0256, ZEP-0260, ZEP-0241,
-  ZEP-0246, and ZEP-0240. ZEP-0252, ZEP-0253, ZEP-0259, and ZEP-0214 are accepted for
-  implementation; ZEP-0234 is deferred (see below).
+- The plan opens at `Planning` and records nominations only; no candidate is selected yet.
+- ZEP-0249 and ZEP-0250 are implemented and their workstream parts are `Ready`; select them at
+  scope freeze once the remaining dependencies and release-engineering tasks are satisfied.
+- The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, and ZEP-0095 (if its measurement gate closes),
+  plus accepted ZEP-0251, ZEP-0261, ZEP-0256, ZEP-0260, ZEP-0241, ZEP-0246, and ZEP-0240.
+  ZEP-0252, ZEP-0253, ZEP-0259, and ZEP-0214 are accepted for implementation; ZEP-0234 is deferred
+  (see below).
 - ZEP-0251 depends on ZEP-0261: match effect cases use the typed resume-token case argument defined
   by ZEP-0261, and ZEP-0251 accepts only tail-resumptive policy arms. ZEP-0261's design was accepted
   on 2026-12-22; ZEP-0251 should not reach `Ready` before ZEP-0261 lands.

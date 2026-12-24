@@ -1,0 +1,224 @@
+package fs;
+
+import zeron.buffer.*;
+import zeron.fs.*;
+import zeron.internal.arrayToByteArray;
+import zeron.internal.byteArrayToArray;
+import zeron.io.IoFailure;
+import zeron.io.WriteMode;
+import zeron.io.Writer;
+import zeron.io.openWriterMode;
+import zeron.io.readBytes;
+import zeron.io.text.TextWriter;
+import zeron.io.text.openTextWriterMode;
+import zeron.io.text.readText;
+import zeron.io.text.writeText;
+import zeron.io.writeBytes;
+import zeron.lang.Option;
+import zeron.resource.DisposeFailure;
+import zeron.test.Test;
+import zeron.test.TestFailure;
+import zeron.test.assertEquals;
+import zeron.test.assertFalse;
+import zeron.test.fail;
+import zeron.test.assertTrue;
+
+fn hexBytes(hex: String): Array<Byte> = match (Hex.decode(hex)) {
+    case Result.Ok(value) -> value;
+    case Result.Err(_) -> ByteBuffer.empty().toArray();
+};
+
+fn tryWriteTextWithMode(path: Path, mode: WriteMode, text: String): Boolean =
+    handle (writeTextWithMode(path, mode, text)) with {
+        case IoFailure.cause(_) -> false;
+        case DisposeFailure.cause(_) -> false;
+    };
+
+fn writeTextWithMode(path: Path, mode: WriteMode, text: String): Boolean
+        performs IoFailure, DisposeFailure {
+    using (let writer: &TextWriter = openTextWriterMode(path, mode)) {
+        writer.write(text);
+    }
+    return true;
+}
+
+fn tryCopy(source: Path, destination: Path, options: CopyOptions): Boolean =
+    handle (copyResult(source, destination, options)) with {
+        case IoFailure.cause(_) -> false;
+    };
+
+fn copyResult(source: Path, destination: Path, options: CopyOptions): Boolean performs IoFailure {
+    source.copyTo(destination, options);
+    return true;
+}
+
+fn tryMove(source: Path, destination: Path, options: MoveOptions): Boolean =
+    handle (moveResult(source, destination, options)) with {
+        case IoFailure.cause(_) -> false;
+    };
+
+fn moveResult(source: Path, destination: Path, options: MoveOptions): Boolean performs IoFailure {
+    source.moveTo(destination, options);
+    return true;
+}
+
+fn tryCreateSymlink(link: Path, target: Path): Boolean =
+    handle (linkResult(link, target)) with {
+        case IoFailure.cause(_) -> false;
+    };
+
+fn linkResult(link: Path, target: Path): Boolean performs IoFailure {
+    link.createSymbolicLink(target);
+    return true;
+}
+
+fn filesystemScenario(): Unit performs TestFailure, IoFailure, DisposeFailure {
+    let root = Path.createTemporaryDirectory("zeron-fs-breadth-");
+    let utilities = Path.from("alpha").resolve("notes.txt");
+    assertEquals("txt", utilities.extension().getOrElse(""));
+    assertEquals("notes", utilities.fileNameWithoutExtension().getOrElse(""));
+    assertFalse(Path.from(".bashrc").extension().isSome());
+    assertEquals(".bashrc",
+        Path.from(".bashrc").fileNameWithoutExtension().getOrElse(""));
+    assertEquals("gz", Path.from("archive.tar.gz").extension().getOrElse(""));
+    assertEquals("archive.tar",
+        Path.from("archive.tar.gz").fileNameWithoutExtension().getOrElse(""));
+    assertEquals(Path.from("alpha").resolve("other.txt"),
+        utilities.resolveSibling("other.txt"));
+    let siblingBase = Path.from("alpha").resolve("notes.txt");
+    let siblingChild = Path.from("beta").resolve("notes.txt");
+    assertEquals(siblingBase.parent().getOrElse(Path.from("")).resolvePath(siblingChild),
+        siblingBase.resolveSiblingPath(siblingChild));
+    assertTrue(siblingBase.startsWith(Path.from("alpha")));
+    assertTrue(siblingBase.endsWith(Path.from("notes.txt")));
+    assertFalse(siblingBase.startsWith(Path.from("beta")));
+    let relativePath = Path.from("alpha").resolve("sub").resolve("file.txt");
+    assertTrue(relativePath.relativeTo(Path.from("alpha")).isSome());
+    assertFalse(Path.from("relative").relativeTo(Path.from("/absolute")).isSome());
+    assertEquals(relativePath.toString(), relativePath.normalize().toString());
+
+    assertTrue(Path.temporaryDirectory().isDirectory());
+    assertTrue(root.isDirectory());
+    let hostTempFile = Path.createTemporaryFile("zeron-fs-breadth-", ".tmp");
+    assertTrue(hostTempFile.isFile());
+    assertTrue(hostTempFile.deleteIfExists());
+    let firstTemp = Path.createTemporaryFileIn(root, "z-", ".tmp");
+    let secondTemp = Path.createTemporaryFileIn(root, "z-", ".tmp");
+    assertTrue(firstTemp.isFile());
+    assertTrue(secondTemp.isFile());
+    assertTrue(firstTemp != secondTemp);
+    let nestedTemp = Path.createTemporaryDirectoryIn(root, "z-dir-");
+    assertTrue(nestedTemp.isDirectory());
+    assertTrue(root.realPath().isAbsolute());
+
+    let binary = root.resolve("payload.bin");
+    let payload = arrayToByteArray(hexBytes("010203ff"));
+    writeBytes(binary, payload);
+    let loaded = readBytes(binary);
+    assertEquals(4, loaded.length);
+    assertEquals("010203ff", Hex.encode(byteArrayToArray(loaded)));
+    writeBytes(binary, arrayToByteArray(hexBytes("aa")));
+    assertEquals("aa", Hex.encode(byteArrayToArray(readBytes(binary))));
+
+    let modes = root.resolve("modes.txt");
+    assertTrue(tryWriteTextWithMode(modes, WriteMode.CreateNew(), "first"));
+    assertFalse(tryWriteTextWithMode(modes, WriteMode.CreateNew(), "second"));
+    assertEquals("first", readText(modes));
+    assertTrue(tryWriteTextWithMode(modes, WriteMode.Append(), "!"));
+    assertEquals("first!", readText(modes));
+    assertTrue(tryWriteTextWithMode(modes, WriteMode.Create(), "X"));
+    assertEquals("Xirst!", readText(modes));
+    assertTrue(tryWriteTextWithMode(modes, WriteMode.Truncate(), "clean"));
+    assertEquals("clean", readText(modes));
+    let created = root.resolve("created.txt");
+    assertTrue(tryWriteTextWithMode(created, WriteMode.Create(), "made"));
+    assertEquals("made", readText(created));
+
+    let metadataFile = root.resolve("metadata.txt");
+    writeText(metadataFile, "hello");
+    let fileMetadata = metadataFile.metadata();
+    assertTrue(match (fileMetadata.kind) {
+        case PathKind.RegularFile() -> true;
+        case _ -> false;
+    });
+    assertEquals(5L, fileMetadata.size);
+    assertTrue(fileMetadata.readable);
+    assertTrue(fileMetadata.writable);
+    assertTrue(fileMetadata.modified.epochSeconds > 0L);
+    let linkView = metadataFile.linkMetadata();
+    assertTrue(match (linkView.kind) {
+        case PathKind.RegularFile() -> true;
+        case _ -> false;
+    });
+    let directoryMetadata = root.metadata();
+    assertTrue(match (directoryMetadata.kind) {
+        case PathKind.Directory() -> true;
+        case _ -> false;
+    });
+    let missingMetadata = handle (root.resolve("absent.txt").metadata()) with {
+        case IoFailure.cause(_) -> fileMetadata;
+    };
+    assertEquals(5L, missingMetadata.size);
+
+    let tree = root.resolve("tree");
+    tree.resolve("sub").createDirectories();
+    writeText(tree.resolve("top.txt"), "top");
+    writeText(tree.resolve("sub").resolve("deep.txt"), "deep");
+    let copied = root.resolve("copied");
+    assertTrue(tryCopy(tree, copied, CopyOptions.recursive()));
+    assertEquals("top", readText(copied.resolve("top.txt")));
+    assertEquals("deep", readText(copied.resolve("sub").resolve("deep.txt")));
+    assertFalse(tryCopy(tree, copied, CopyOptions.recursive()));
+    assertTrue(tryCopy(tree, copied, CopyOptions.recursiveReplacing()));
+    let singleFile = root.resolve("single.txt");
+    let singleCopy = root.resolve("single-copy.txt");
+    writeText(singleFile, "one");
+    assertTrue(tryCopy(singleFile, singleCopy, CopyOptions.standard()));
+    assertEquals("one", readText(singleCopy));
+    assertFalse(tryCopy(singleFile, singleCopy, CopyOptions.standard()));
+    writeText(singleFile, "two");
+    assertTrue(tryCopy(singleFile, singleCopy, CopyOptions.replacing()));
+    assertEquals("two", readText(singleCopy));
+
+    let moved = root.resolve("moved.txt");
+    assertTrue(tryMove(singleCopy, moved, MoveOptions.standard()));
+    assertFalse(singleCopy.exists());
+    assertEquals("two", readText(moved));
+    let occupied = root.resolve("occupied.txt");
+    writeText(occupied, "occupied");
+    assertFalse(tryMove(moved, occupied, MoveOptions.standard()));
+    assertTrue(tryMove(moved, occupied, MoveOptions.replacing()));
+    assertEquals("two", readText(occupied));
+    let atomicTarget = root.resolve("atomic.txt");
+    let atomicSource = root.resolve("atomic-source.txt");
+    writeText(atomicSource, "atomic");
+    assertTrue(tryMove(atomicSource, atomicTarget, MoveOptions.atomic()));
+    assertEquals("atomic", readText(atomicTarget));
+
+    let link = root.resolve("tree-link");
+    if (tryCreateSymlink(link, tree)) {
+        let linkMetadata = link.linkMetadata();
+        assertTrue(match (linkMetadata.kind) {
+            case PathKind.SymbolicLink() -> true;
+            case _ -> false;
+        });
+        assertTrue(link.readSymbolicLink().exists());
+        assertTrue(link.deleteTreeIfExists());
+        assertTrue(tree.isDirectory());
+    }
+
+    assertFalse(root.resolve("absent-tree").deleteTreeIfExists());
+    assertTrue(copied.deleteTreeIfExists());
+    assertFalse(copied.exists());
+    assertTrue(root.deleteTreeIfExists());
+    assertFalse(root.exists());
+    assertFalse(tryWriteTextWithMode(root.resolve("unused"), WriteMode.Create(), "x"));
+}
+
+@Test
+public fn filesystemMetadataMutationAndBinaryHelpersWork(): Unit performs TestFailure {
+    handle (filesystemScenario()) with {
+        case IoFailure.cause(_) -> fail("unexpected IoFailure");
+        case DisposeFailure.cause(_) -> fail("unexpected DisposeFailure");
+    };
+}

@@ -6087,6 +6087,8 @@ public final class Parser {
 
     private Token consumeMemberName(final String message) {
         if (match(IDENTIFIER)) return previous();
+        // `extension` is a declaration keyword but also a member name (Path.extension()).
+        if (match(EXTENSION)) return previous();
         throw error(peek(), DiagnosticCatalog.EXPECTED_SYNTAX, message);
     }
 

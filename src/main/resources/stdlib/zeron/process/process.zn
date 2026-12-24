@@ -2,8 +2,22 @@ package zeron.process;
 
 import java.lang.System;
 
+import com.maruseron.zeron.runtime.ProcessSupport;
+
 import zeron.fs.Path;
+import zeron.internal.generateArray;
 
 public fn workingDirectory(): Path = Path.from(".").toAbsolute().normalize();
 
 public fn exit(status: Int): Unit = System.exit(status);
+
+/// Returns the current process ID.
+public fn processId(): Long = ProcessSupport.processId();
+
+/// Returns a copied, ordered snapshot of the current process's command-line arguments.
+///
+/// The snapshot is available to library code that does not receive `main` arguments directly.
+public fn arguments(): Array<String> {
+    let values = ProcessSupport.arguments();
+    return generateArray<String>(values.length, (index) -> values[index]);
+}

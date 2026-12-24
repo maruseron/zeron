@@ -1,0 +1,11 @@
+package zeron.process;
+
+/// Standard-input behavior for a convenience process execution.
+///
+/// - [Inherit] lets the child inherit the parent's standard input.
+/// - [Closed] gives the child an immediately closed standard input.
+/// - [Supplied] writes `value` to the child's standard input and closes it.
+public type StandardInput =
+      Inherit
+    | Closed
+    | Supplied(value: ByteArray);

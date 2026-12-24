@@ -1,0 +1,14 @@
+package zeron.io;
+
+/// Behavior of a writer opened on a path.
+///
+/// - [Create] creates the file when absent and preserves existing bytes; writing starts at the
+///   beginning.
+/// - [CreateNew] creates a new file and fails when the path already exists.
+/// - [Truncate] creates the file when absent and replaces existing contents.
+/// - [Append] creates the file when absent and extends existing contents at the end.
+public type WriteMode =
+      Create
+    | CreateNew
+    | Truncate
+    | Append;

@@ -1,0 +1,21 @@
+package zeron.io;
+
+import java.io.File;
+
+import com.maruseron.zeron.runtime.FileSystemSupport;
+
+import zeron.fs.Path;
+import zeron.resource.DisposeFailure;
+
+/// Reads the entire file at `path` as bytes.
+public fn readBytes(path: Path): ByteArray performs IoFailure =
+    FileSystemSupport.readFile(File.new(path.toString()).toPath());
+
+/// Creates or replaces the file at `path` with every byte of `value`.
+///
+/// The writer is closed with a `using` scope, so closing failure performs `DisposeFailure`.
+public fn writeBytes(path: Path, value: ByteArray): Unit performs IoFailure, DisposeFailure {
+    using (let writer: &Writer = openWriter(path)) {
+        writer.write(value, 0, value.length);
+    }
+}

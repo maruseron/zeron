@@ -1,0 +1,34 @@
+package zeron.process;
+
+import com.maruseron.zeron.runtime.ProcessSupport;
+
+/// Portable categories for a process lifecycle failure.
+///
+/// A nonzero child exit code is ordinary data, not a failure.
+public type ProcessFailureKind =
+      ProgramNotFound
+    | PermissionDenied
+    | SpawnFailure
+    | WaitFailure
+    | TerminationFailure
+    | Other;
+
+/// Raised when a process cannot be spawned, waited on, or terminated.
+public effect ProcessFailure {
+    public property kind: ProcessFailureKind;
+    public property message: String;
+    public property cause: java.io.IOException?;
+
+    public constructor fromIOException(cause: java.io.IOException) =
+        ProcessFailure.new(processFailureKind(ProcessSupport.failureKind(cause)),
+            ProcessSupport.failureMessage(cause), cause);
+}
+
+fn processFailureKind(value: Int): ProcessFailureKind = match (value) {
+    case 1 -> ProcessFailureKind.ProgramNotFound();
+    case 2 -> ProcessFailureKind.PermissionDenied();
+    case 3 -> ProcessFailureKind.SpawnFailure();
+    case 4 -> ProcessFailureKind.WaitFailure();
+    case 5 -> ProcessFailureKind.TerminationFailure();
+    case _ -> ProcessFailureKind.Other();
+};

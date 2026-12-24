@@ -22,7 +22,7 @@ The suite manifest uses `stdlib = "source"`, so it exercises the same bundled so
 the distribution. `scripts/release.ps1` runs the same command with the packaged launcher before
 producing the release archive.
 
-The suite discovers 150 test functions: 147 ordinary `@Test` functions and three `@CompileFailure`
+The suite discovers 152 test functions: 149 ordinary `@Test` functions and three `@CompileFailure`
 checks that the host runs after the generated runner. The table below lists the ordinary tests; the
 compile-failure checks are the three fixtures listed after it.
 
@@ -53,6 +53,8 @@ compile-failure checks are the three fixtures listed after it.
 | `tests/text/regex_test.zn` | 3 | Captures and named groups, whole/partial matching, replacements, invalid patterns. |
 | `tests/generators/generator_test.zn` | 8 | `yield` suspension, delayed pulls, cleanup through `Disposable`, handling raised effects, cursor iteration. |
 | `tests/ranges/int_range_test.zn` | 6 | Inclusive ascending/descending ranges, emptiness, iteration, integer-limit edges. |
+| `tests/fs/fs_breadth_test.zn` | 1 | Path lexical helpers, metadata, symlinks, copy/move/replace/delete-tree, temporary paths, binary whole-file I/O, and writer modes. |
+| `tests/process/process_breadth_test.zn` | 1 | Captured and streaming commands, stdin, environment overrides/removals, working directory, nonzero exits, process failures, timeout waits, and lifecycle controls. |
 
 Fixtures live under `tests/fixtures/`, named by the `@CompileFailure` annotation:
 `collections/read_only_list.zn`, `collections/immutable_for_sink.zn`, `lang/cell_read_only.zn`.

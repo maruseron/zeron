@@ -5,19 +5,21 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 
+import com.maruseron.zeron.runtime.FileSystemSupport;
+
 import zeron.fs.Path;
 import zeron.lang.Option;
 import zeron.resource.Disposable;
 import zeron.resource.DisposeFailure;
 
 public contract Reader requires Disposable {
-    mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int> performs IoFailure;
+    scoped mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int> performs IoFailure;
 }
 
 public contract Writer requires Disposable {
-    mut write(buffer: ByteArray, offset: Int, length: Int): Unit performs IoFailure;
+    scoped mut write(buffer: ByteArray, offset: Int, length: Int): Unit performs IoFailure;
 
-    mut flush(): Unit performs IoFailure;
+    scoped mut flush(): Unit performs IoFailure;
 }
 
 class FileByteReader is Reader, Disposable {
@@ -27,7 +29,7 @@ class FileByteReader is Reader, Disposable {
 
     public constructor from(input: &InputStream) = FileByteReader.new(input);
 
-    public mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int> performs IoFailure {
+    public scoped mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int> performs IoFailure {
         let count = this.input.read(buffer, offset, length);
         if (count < 0) return Option<Int>.None();
         return Option.Some(count);
@@ -47,11 +49,11 @@ class FileByteWriter is Writer, Disposable {
 
     public constructor from(output: &OutputStream) = FileByteWriter.new(output);
 
-    public mut write(buffer: ByteArray, offset: Int, length: Int): Unit performs IoFailure {
+    public scoped mut write(buffer: ByteArray, offset: Int, length: Int): Unit performs IoFailure {
         this.output.write(buffer, offset, length);
     }
 
-    public mut flush(): Unit performs IoFailure {
+    public scoped mut flush(): Unit performs IoFailure {
         this.output.flush();
     }
 
@@ -77,3 +79,15 @@ public fn openReader(path: Path): &Reader performs IoFailure =
 
 public fn openWriter(path: Path): &Writer performs IoFailure =
     FileByteWriter.from(Files.newOutputStream(File.new(path.toString()).toPath()));
+
+/// Opens `path` for byte output according to `mode`.
+public fn openWriterMode(path: Path, mode: WriteMode): &Writer performs IoFailure =
+    FileByteWriter.from(FileSystemSupport.openOutput(
+        File.new(path.toString()).toPath(), writeModeName(mode)));
+
+fn writeModeName(mode: WriteMode): String = match (mode) {
+    case WriteMode.Create() -> "create";
+    case WriteMode.CreateNew() -> "createNew";
+    case WriteMode.Truncate() -> "truncate";
+    case WriteMode.Append() -> "append";
+};

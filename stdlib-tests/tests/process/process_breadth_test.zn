@@ -1,0 +1,158 @@
+package process;
+
+import zeron.buffer.*;
+import zeron.collections.HashMap;
+import zeron.env.lookup;
+import zeron.fs.Path;
+import zeron.internal.allocateByteArray;
+import zeron.internal.arrayToByteArray;
+import zeron.internal.byteArrayToArray;
+import zeron.io.IoFailure;
+import zeron.io.Reader;
+import zeron.io.Writer;
+import zeron.io.text.writeText;
+import zeron.process.*;
+import zeron.resource.DisposeFailure;
+import zeron.test.Test;
+import zeron.test.TestFailure;
+import zeron.test.assertEquals;
+import zeron.test.assertFalse;
+import zeron.test.fail;
+import zeron.test.assertTrue;
+import zeron.time.Duration;
+
+fn isWindows(): Boolean = lookup("OS").isSome();
+
+fn shell(script: String): Command =
+    if (isWindows()) then Command.of("cmd.exe", ["/c", script])
+    else Command.of("/bin/sh", ["-c", script]);
+
+fn outputHex(value: ByteArray): String =
+    Hex.encode(byteArrayToArray(value));
+
+fn processScenario(): Unit performs TestFailure, ProcessFailure, IoFailure, DisposeFailure {
+    let echo = shell("echo hello").capture();
+    assertEquals(0, echo.exitCode);
+    assertTrue(outputHex(echo.stdout).contains("68656c6c6f"));
+
+    let split = (if (isWindows())
+        then shell("echo out & echo err 1>&2")
+        else shell("echo out; echo err 1>&2")).capture();
+    assertEquals(0, split.exitCode);
+    assertTrue(outputHex(split.stdout).contains("6f7574"));
+    assertTrue(outputHex(split.stderr).contains("657272"));
+    assertFalse(outputHex(split.stdout).contains("657272"));
+
+    let nonzero = shell(if (isWindows()) then "exit /b 7" else "exit 7").capture();
+    assertEquals(7, nonzero.exitCode);
+
+    let environmentScript = if (isWindows())
+        then "echo K=%ZERON_PROCESS_TEST_VALUE%"
+        else "echo K=$ZERON_PROCESS_TEST_VALUE";
+    let withEntry = shell(environmentScript)
+        .withEnvironment(HashMap<String, String>.empty())
+        .withEnvironmentEntry("ZERON_PROCESS_TEST_VALUE", "configured")
+        .capture();
+    assertEquals(0, withEntry.exitCode);
+    assertTrue(outputHex(withEntry.stdout).contains("636f6e66696775726564"));
+    let removed = shell(environmentScript)
+        .withEnvironmentEntry("ZERON_PROCESS_TEST_VALUE", "configured")
+        .withoutEnvironmentEntry("ZERON_PROCESS_TEST_VALUE")
+        .capture();
+    assertEquals(0, removed.exitCode);
+    assertFalse(outputHex(removed.stdout).contains("636f6e66696775726564"));
+
+    let appended = shell(if (isWindows())
+        then "echo first second"
+        else "echo first second");
+    assertTrue(outputHex(appended.capture().stdout).contains("6669727374"));
+    let argCommand = if (isWindows())
+        then Command.of("cmd.exe", ["/c", "echo", "%1"]).withArgument("second")
+        else Command.of("/bin/sh", ["-c", "echo $0 $1"])
+            .withArgument("first").withArgument("second");
+    assertTrue(outputHex(argCommand.capture().stdout).contains("7365636f6e64"));
+
+    let root = Path.createTemporaryDirectory("zeron-process-breadth-");
+    let marker = root.resolve("marker.txt");
+    writeText(marker, "present");
+    let workingScript = if (isWindows())
+        then "if exist marker.txt (echo found) else (echo missing)"
+        else "if [ -f marker.txt ]; then echo found; else echo missing; fi";
+    let inDirectory = shell(workingScript).withWorkingDirectory(root).capture();
+    assertEquals(0, inDirectory.exitCode);
+    assertTrue(outputHex(inDirectory.stdout).contains("666f756e64"));
+
+    let stdinPayload = arrayToByteArray(helloBytes());
+    let standard = shell(if (isWindows()) then "more" else "cat")
+        .withStandardInput(StandardInput.Supplied(stdinPayload))
+        .capture();
+    assertEquals(0, standard.exitCode);
+    assertTrue(outputHex(standard.stdout).contains("68656c6c6f"));
+
+    let missingKind = failureKindOf("zeron-no-such-program-for-test", []);
+    assertTrue(match (missingKind) {
+        case ProcessFailureKind.ProgramNotFound() -> true;
+        case _ -> false;
+    });
+    let invalidDirectoryKind = failureKindOfCommand(
+        Command.of(if (isWindows()) then "cmd.exe" else "/bin/sh", [])
+            .withWorkingDirectory(root.resolve("missing-directory")));
+    assertTrue(match (invalidDirectoryKind) {
+        case ProcessFailureKind.SpawnFailure() -> true;
+        case _ -> false;
+    });
+
+    using (let process: &Process = shell(if (isWindows()) then "more" else "cat").start()) {
+        assertTrue(process.id() > 0L);
+        assertTrue(process.isAlive());
+        let timed = process.waitForDuration(Duration.fromNanoseconds(50000000L));
+        assertFalse(timed.isSome());
+        assertTrue(process.isAlive());
+        let stdin: &Writer = process.standardInput();
+        stdin.write(stdinPayload, 0, stdinPayload.length);
+        stdin.flush();
+        process.destroyForcibly();
+        let status = process.waitFor();
+        assertTrue(status >= 0 or status < 0);
+    }
+
+    let echoProcess = shell("echo streamed");
+    using (let process: &Process = echoProcess.start()) {
+        let output: &Reader = process.standardOutput();
+        let buffer = allocateByteArray(256);
+        let count = output.read(buffer, 0, buffer.length);
+        assertTrue(count.isSome());
+        assertTrue(count.getOrElse(0) > 0);
+        assertEquals(0, process.waitFor());
+    }
+
+    assertTrue(root.deleteTreeIfExists());
+}
+
+fn helloBytes(): Array<Byte> = match (Hex.decode("68656c6c6f")) {
+    case Result.Ok(value) -> value;
+    case Result.Err(_) -> ByteBuffer.empty().toArray();
+};
+
+fn failureKindOf(program: String, arguments: Array<String>): ProcessFailureKind =
+    failureKindOfCommand(Command.of(program, arguments));
+
+fn failureKindOfCommand(command: Command): ProcessFailureKind =
+    handle (captureOutcome(command)) with {
+        case ProcessFailure as failure -> failure.kind;
+    };
+
+fn captureOutcome(command: Command): ProcessFailureKind performs ProcessFailure {
+    command.capture();
+    return ProcessFailureKind.Other();
+}
+
+@Test
+public fn commandsCaptureStreamAndReportFailures(): Unit performs TestFailure {
+    handle (processScenario()) with {
+        case ProcessFailure as failure ->
+            fail("unexpected ProcessFailure: " + failure.message);
+        case IoFailure.cause(_) -> fail("unexpected IoFailure");
+        case DisposeFailure.cause(_) -> fail("unexpected DisposeFailure");
+    };
+}

@@ -1,0 +1,51 @@
+package com.maruseron.zeron.runtime;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import zeron.process.ProcessFailure;
+
+/// Captured result of one child process.
+public external class ProcessCaptureResult = "com.maruseron.zeron.runtime.ProcessCaptureResult" {
+    public exitCode(): Int;
+    public stdout(): ByteArray;
+    public stderr(): ByteArray;
+}
+
+/// Host-side support for `zeron.process`. The public Zeron surface is `zeron.process.Command`
+/// and `zeron.process.Process`.
+public external class ProcessSupport = "com.maruseron.zeron.runtime.ProcessSupport" {
+    public static arguments(): Array<String>;
+    public static environmentSnapshot(): Array<String>;
+    public static processId(): Long;
+    public static failureKind(cause: Any?): Int;
+    public static failureMessage(cause: Any?): String;
+    public static isHandle(runtime: Any?): Boolean;
+    public static run(program: String, arguments: Array<String>, workingDirectory: String?,
+        inheritEnvironment: Boolean, environmentPairs: Array<String>,
+        removedEnvironmentKeys: Array<String>): Int
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static capture(program: String, arguments: Array<String>, workingDirectory: String?,
+        inheritEnvironment: Boolean, environmentPairs: Array<String>,
+        removedEnvironmentKeys: Array<String>, stdinMode: Int, stdinData: ByteArray?):
+        &ProcessCaptureResult
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static start(program: String, arguments: Array<String>, workingDirectory: String?,
+        inheritEnvironment: Boolean, environmentPairs: Array<String>,
+        removedEnvironmentKeys: Array<String>): Any?
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static input(runtime: Any?): &OutputStream;
+    public static output(runtime: Any?): &InputStream;
+    public static error(runtime: Any?): &InputStream;
+    public static waitFor(runtime: Any?): Int
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static waitForDuration(runtime: Any?, timeoutNanoseconds: Long): Int?
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static isAlive(runtime: Any?): Boolean;
+    public static id(runtime: Any?): Long;
+    public static destroy(runtime: Any?): Unit
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static destroyForcibly(runtime: Any?): Unit
+        throws java.io.IOException -> ProcessFailure::fromIOException;
+    public static dispose(runtime: Any?): java.io.IOException?;
+}

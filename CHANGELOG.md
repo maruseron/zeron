@@ -1,5 +1,37 @@
 # Changelog
 
+## [Unreleased]
+
+### Compatibility and migration
+
+- The standard-library API advances from 33 to 34. The API-index schema remains 33. Rebuild
+  compiled standard libraries and their API indexes.
+- `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
+  use them without escaping their owner.
+- `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
+  The grammar accepts `extension` as a member name; no new token or keyword was added.
+- The bytecode-quality baseline is refreshed for the added standard-library and runtime-support
+  classes and for entry argument recording.
+
+### Standard library
+
+- ZEP-0249: expanded `zeron.fs.Path` with lexical helpers (`resolveSibling`, `relativeTo`,
+  `extension`, `fileNameWithoutExtension`, `startsWith`, `endsWith`), `realPath`, metadata and
+  link metadata with wall-clock `Timestamp` values, symbolic-link creation and inspection,
+  `copyTo`, `moveTo`, `deleteTreeIfExists`, and host/caller temporary paths. Added whole-file
+  `readBytes` and `writeBytes` helpers, `WriteMode` (`Create`, `CreateNew`, `Truncate`, `Append`),
+  and `openWriterMode`/`openTextWriterMode`. Copy and move relocate links as links, recursive
+  copy/delete never follow directory links, and atomic moves fail instead of falling back. Updated
+  the file-system guide and stdlib runtime suite.
+- ZEP-0250: expanded `zeron.process` with current-process `processId` and `arguments`, an
+  `environment.snapshot` copy, immutable `Command` configuration (arguments, working directory,
+  environment replacement/overrides/removals, `StandardInput`), inherited-stdio `run`, captured
+  `capture` with concurrent stdout/stderr draining, and scoped streaming `Process` handles with
+  receiver-tied writer/reader views, `waitFor`, timeout-aware `waitForDuration`, liveness, ID,
+  and termination controls. Added `ProcessFailure` with portable kinds and `ProcessOutput`;
+  nonzero exits stay ordinary data. Updated the guide, workstream, release candidate records, and
+  stdlib runtime suite; added process guide chapter.
+
 ## [0.12.0] - 2026, 22 DEC
 
 ### Compatibility and migration

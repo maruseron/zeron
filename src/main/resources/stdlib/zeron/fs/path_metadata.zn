@@ -1,0 +1,28 @@
+package zeron.fs;
+
+import zeron.lang.Option;
+import zeron.time.Timestamp;
+
+/// The kind of entry reported by filesystem metadata.
+public type PathKind =
+      RegularFile
+    | Directory
+    | SymbolicLink
+    | Other;
+
+/// An immutable snapshot of filesystem metadata.
+///
+/// `size` is the host-reported size in bytes; directory size is provider-defined and not
+/// portable. `readable`, `writable`, and `executable` are portable best-effort checks.
+/// `modified` uses the wall-clock [Timestamp], and `accessed` and `created` are optional because
+/// some hosts or filesystems do not expose meaningful values.
+public type PathMetadata = (
+    kind: PathKind,
+    size: Long,
+    readable: Boolean,
+    writable: Boolean,
+    executable: Boolean,
+    modified: Timestamp,
+    accessed: Option<Timestamp>,
+    created: Option<Timestamp>
+);

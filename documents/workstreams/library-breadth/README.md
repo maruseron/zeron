@@ -26,8 +26,8 @@ parts of this workstream.
 | 7 | [ZEP-0156](../../zeps/ZEP-0156.md) | Text formatting and regular expressions | — | Shipped | `0.9.0` |
 | 8 | [ZEP-0157](../../zeps/ZEP-0157.md) | Collection building APIs | — | Shipped | `0.9.0` |
 | 9 | [ZEP-0248](../../zeps/ZEP-0248.md) | Minimal wall-clock `Timestamp` and `WallClock` | — | Shipped | `0.12.0` |
-| 10 | [ZEP-0249](../../zeps/ZEP-0249.md) | Filesystem metadata, mutation, temporary paths, symlinks, binary I/O, and writer modes | 9 | Accepted | — |
-| 11 | [ZEP-0250](../../zeps/ZEP-0250.md) | Subprocess execution, process handles, environment snapshots, and argument access | — | Accepted | — |
+| 10 | [ZEP-0249](../../zeps/ZEP-0249.md) | Filesystem metadata, mutation, temporary paths, symlinks, binary I/O, and writer modes | 9 | Ready | — |
+| 11 | [ZEP-0250](../../zeps/ZEP-0250.md) | Subprocess execution, process handles, environment snapshots, and argument access | — | Ready | — |
 
 The parts were independent and shipped together in `0.9.0` to avoid repeated release overhead.
 Later standard-library additions belong here as new numbered parts; they do not require a separate
@@ -36,6 +36,7 @@ workstream.
 ## Current focus
 
 Parts 1–8 shipped in `0.9.0`. Part 9 shipped in `0.12.0`: minimal wall-clock `Timestamp`
-and `WallClock` advanced the standard-library API version to 33. Parts 10–11 are accepted:
-filesystem breadth and process breadth. Filesystem metadata depends on the wall-clock `Timestamp`;
-process work does not. Neither is part of the `0.12.0` release.
+and `WallClock` advanced the standard-library API version to 33. Parts 10–11 are implemented and
+`Ready` (2026-12-23): filesystem breadth and process breadth advance the standard-library API
+version to 34. Filesystem metadata depends on the wall-clock `Timestamp`; process work does not.
+Neither is part of the `0.12.0` release.

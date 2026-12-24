@@ -48,6 +48,7 @@ Note: do not use the numbers preceding a file name as a chapter order. They're c
 ## Part V — Use Zeron with the wider platform
 
 1. [File system and text I/O](27-file-system-and-text-io.md)
+1. [Subprocesses and process environment](47-subprocesses.md)
 1. [Binary data](44-binary-data.md)
 1. [Text processing](45-text-processing.md)
 1. [Java interoperability](23-java-interoperability.md)

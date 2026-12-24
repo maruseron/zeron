@@ -33,7 +33,9 @@ operations that perform `IoFailure` when distinguishing an I/O failure matters.
 `list()` returns this directory's immediate children, and `walk()` returns this path together with
 every entry beneath it, recursively. Both return an `Array<Path>` and perform `IoFailure` when the
 filesystem cannot be read; `list()` also fails when the path is not a directory. Entries are
-returned eagerly, and their order is not specified.
+returned eagerly, in no specified order. `walk()` includes the starting path. Symbolic links are
+reported as entries and are not followed, which prevents cycles; an unreadable entry causes
+`IoFailure` under the eager-walk policy.
 
 ```zeron
 import zeron.fs.Path;
@@ -46,6 +48,98 @@ fn entries(root: Path): Array<Path> performs IoFailure = root.walk();
 `createDirectories()` creates missing parent directories. `deleteIfExists()` returns `true` when it
 deletes an entry and `false` when the entry was absent. These operations perform `zeron.io.IoFailure`
 for checked Java I/O failures.
+
+## Path utilities and metadata
+
+Lexical helpers do not access the filesystem: `resolveSibling(child)` and
+`resolveSiblingPath(child)` replace the final component, `relativeTo(base)` returns
+`Option<Path>` and is `None` when the paths do not share a compatible root, `extension()` and
+`fileNameWithoutExtension()` inspect the final component, and `startsWith(other)` and
+`endsWith(other)` check components. A leading dot is part of the file name, not an extension, so
+`.bashrc` has no extension and its whole name is returned by `fileNameWithoutExtension()`.
+
+`realPath(): Path performs IoFailure` resolves the path against the filesystem, normalizes it,
+and resolves symbolic links according to host rules; missing paths fail with `IoFailure`.
+
+```zeron
+import zeron.fs.Path;
+import zeron.io.IoFailure;
+
+fn report(path: Path): String performs IoFailure {
+    let extension = path.extension().getOrElse("none");
+    return path.realPath().toString() + ":" + extension;
+}
+```
+
+`metadata()` follows symbolic links and returns `PathMetadata`; `linkMetadata()` describes the
+link itself where the host supports that distinction. Both raise `IoFailure` when metadata cannot
+be read, including when the path is absent. `PathMetadata` contains:
+
+- `kind: PathKind`, a nominal union of `RegularFile`, `Directory`, `SymbolicLink`, and `Other`;
+- `size: Long` in bytes; directory size is provider-defined and not portable;
+- `readable`, `writable`, and `executable` as portable best-effort permission checks;
+- `modified: Timestamp` from `zeron.time.Timestamp` (wall-clock epoch seconds and nanoseconds);
+- `accessed: Option<Timestamp>` and `created: Option<Timestamp>` because some hosts or
+  filesystems do not expose meaningful access or creation times.
+
+Host timestamp precision and access/creation support remain platform-dependent. For symlinks,
+`readSymbolicLink()` returns the stored target, which may be relative or missing, and
+`createSymbolicLink(target)` creates a link at this path. Link creation is best-effort and
+portable only in that it either succeeds or raises `IoFailure`; platforms that require privileges
+report the host failure.
+
+## Mutations, temporary paths, and binary I/O
+
+`copyTo(destination, options)` and `moveTo(destination, options)` relocate symbolic links as links
+rather than following them. `CopyOptions` controls recursive directory copying and replacement of
+an existing destination through `standard()`, `recursive()`, `replacing()`, and
+`recursiveReplacing()`. Recursive copy traverses real directories and does not follow directory
+links; copying a directory without recursion creates only an empty directory, and copying a link
+whose target cannot be represented raises `IoFailure`. `MoveOptions` provides `standard()`,
+`replacing()`, `atomic()`, and `atomicReplacing()`. A requested atomic move fails with `IoFailure`
+when the host or filesystem cannot provide one instead of falling back to a non-atomic move.
+
+`deleteTreeIfExists()` returns `false` when the starting path is absent and `true` after deleting a
+file, link, or directory tree. It never follows symbolic links: a link encountered during traversal
+is deleted as a link, not traversed into its target. It raises `IoFailure` when deletion fails.
+
+Temporary-path helpers live in the `Path` namespace: `Path.temporaryDirectory()` returns the host
+temporary directory; `Path.createTemporaryFile(prefix, suffix)` and
+`Path.createTemporaryDirectory(prefix)` create unique entries there; and
+`Path.createTemporaryFileIn(directory, prefix, suffix)` and
+`Path.createTemporaryDirectoryIn(directory, prefix)` root them in a caller-supplied directory.
+Creation follows host temporary-file naming and permission rules and does not arrange automatic
+deletion; callers own cleanup.
+
+`readBytes(path)` reads an entire file as `ByteArray`, and `writeBytes(path, value)` creates or
+replaces a file with the supplied bytes. Both perform `IoFailure`, and `writeBytes` also performs
+`DisposeFailure` for closing failures. The writer entry points have explicit modes through
+`WriteMode` and `openWriterMode(path, mode)` / `openTextWriterMode(path, mode)`:
+
+- `WriteMode.Create()` creates the file when absent and preserves existing bytes, writing from the
+  beginning;
+- `WriteMode.CreateNew()` fails when the file already exists;
+- `WriteMode.Truncate()` creates the file when absent and replaces existing contents;
+- `WriteMode.Append()` creates the file when absent and extends it at the end.
+
+```zeron
+import zeron.fs.Path;
+import zeron.io.WriteMode;
+import zeron.io.text.openTextWriterMode;
+import zeron.io.text.TextWriter;
+import zeron.io.IoFailure;
+import zeron.resource.DisposeFailure;
+
+fn appendLine(path: Path, line: String): Unit performs IoFailure, DisposeFailure {
+    using (let writer: &TextWriter = openTextWriterMode(path, WriteMode.Append())) {
+        writer.write(line);
+    }
+}
+```
+
+Host-dependent size, permission, timestamp, atomic-move, symlink, and temporary-file behavior is
+documented above; none of these helpers follows links silently during recursive deletion or
+copies a directory link as a directory.
 
 ## Whole-file text
 
@@ -67,10 +161,10 @@ fn save(path: Path, text: String): Unit performs IoFailure, DisposeFailure =
     writeText(path, text);
 ```
 
-Unchecked Java exceptions retain their ordinary host behavior. The text helpers do not provide
-append options or asynchronous operations, and directory listing is eager. Byte-oriented streams
-are available through the lower-level `zeron.io.Reader` and `zeron.io.Writer` contracts, which this
-chapter does not cover.
+Unchecked Java exceptions retain their ordinary host behavior. Text and byte helpers remain
+synchronous, writer modes select create, create-new, truncate, or append behavior explicitly, and
+directory listing is eager. Byte-oriented streams are available through the lower-level
+`zeron.io.Reader` and `zeron.io.Writer` contracts, which this chapter does not cover.
 
 ## Scoped file handles
 

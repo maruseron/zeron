@@ -125,7 +125,7 @@ public final class RangeLoopFactsTest {
         } finally {
             deleteTree(Path.of("dist"));
         }
-        assertEquals(33, ZeronVersions.STANDARD_LIBRARY_API_VERSION);
+        assertEquals(34, ZeronVersions.STANDARD_LIBRARY_API_VERSION);
     }
 
     @Test

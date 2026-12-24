@@ -24,7 +24,7 @@ public class HttpResponseBody is Reader, Disposable {
         return HttpResponseBody.new(response);
     }
 
-    public mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int>
+    public scoped mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int>
             performs IoFailure {
         let count = httpResponseRead(this.response, buffer, offset, length);
         if (count == -2) {

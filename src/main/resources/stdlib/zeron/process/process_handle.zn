@@ -1,0 +1,126 @@
+package zeron.process;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import com.maruseron.zeron.runtime.ProcessSupport;
+
+import zeron.io.IoFailure;
+import zeron.io.Reader;
+import zeron.io.Writer;
+import zeron.lang.Option;
+import zeron.resource.Disposable;
+import zeron.resource.DisposeFailure;
+import zeron.time.Duration;
+
+/// A scoped handle to a running child process.
+///
+/// Use it in a `using` scope. Disposing the handle closes all owned pipe handles, terminates a
+/// child that is still running, and makes a bounded effort to reap it. Streams returned by
+/// [standardInput], [standardOutput], and [standardError] are receiver-tied views and cannot
+/// outlive the handle scope. Stream reads and writes raise `IoFailure`; lifecycle operations raise
+/// `ProcessFailure`.
+public class Process is Disposable {
+    runtimeValue: Any?;
+    inputValue: &Writer;
+    outputValue: &Reader;
+    errorValue: &Reader;
+
+    private constructor new;
+
+    /// Wraps a process runtime handle. Prefer [Command.start], which launches the child.
+    public constructor from(runtime: Any?) performs ProcessFailure {
+        if (not ProcessSupport.isHandle(runtime)) {
+            perform ProcessFailure.new(ProcessFailureKind.SpawnFailure(),
+                "The process runtime returned an invalid handle.", null);
+        }
+        return Process.new(runtime,
+            ProcessByteWriter.from(ProcessSupport.input(runtime)),
+            ProcessByteReader.from(ProcessSupport.output(runtime)),
+            ProcessByteReader.from(ProcessSupport.error(runtime)));
+    }
+
+    /// Returns the child's standard-input writer as a receiver-tied view.
+    public scoped fn standardInput(): scoped &Writer = this.inputValue;
+
+    /// Returns the child's standard-output reader as a receiver-tied view.
+    public scoped fn standardOutput(): scoped &Reader = this.outputValue;
+
+    /// Returns the child's standard-error reader as a receiver-tied view.
+    public scoped fn standardError(): scoped &Reader = this.errorValue;
+
+    /// Waits for the child to finish and returns its exit code.
+    public waitFor(): Int performs ProcessFailure =
+        ProcessSupport.waitFor(this.runtimeValue);
+
+    /// Waits up to `timeout` and returns the exit code, or `None` when the child is still running.
+    ///
+    /// A timed-out wait does not terminate the child; the caller decides whether to continue
+    /// waiting, close streams, or terminate it.
+    public waitForDuration(timeout: Duration): Option<Int> performs ProcessFailure {
+        let result = ProcessSupport.waitForDuration(this.runtimeValue, timeout.nanoseconds);
+        if (result == null) return Option<Int>.None();
+        return Option.Some(result);
+    }
+
+    /// Whether the child process is still alive.
+    public isAlive(): Boolean = ProcessSupport.isAlive(this.runtimeValue);
+
+    /// Returns the child process identifier.
+    public id(): Long = ProcessSupport.id(this.runtimeValue);
+
+    /// Requests normal child termination.
+    public destroy(): Unit performs ProcessFailure =
+        ProcessSupport.destroy(this.runtimeValue);
+
+    /// Requests immediate forced child termination.
+    public destroyForcibly(): Unit performs ProcessFailure =
+        ProcessSupport.destroyForcibly(this.runtimeValue);
+
+    public scoped mut dispose(): Unit performs DisposeFailure {
+        let failure = ProcessSupport.dispose(this.runtimeValue);
+        if (failure != null) perform DisposeFailure.new(failure, null, []);
+    }
+}
+
+class ProcessByteReader is Reader, Disposable {
+    input: &InputStream;
+
+    private constructor new;
+
+    public constructor from(input: &InputStream) = ProcessByteReader.new(input);
+
+    public scoped mut read(buffer: &ByteArray, offset: Int, length: Int): Option<Int> performs IoFailure {
+        let count = this.input.read(buffer, offset, length);
+        if (count < 0) return Option<Int>.None();
+        return Option.Some(count);
+    }
+
+    public scoped mut dispose(): Unit performs DisposeFailure {
+        handle (this.input.close()) with {
+            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause, null, []);
+        };
+    }
+}
+
+class ProcessByteWriter is Writer, Disposable {
+    output: &OutputStream;
+
+    private constructor new;
+
+    public constructor from(output: &OutputStream) = ProcessByteWriter.new(output);
+
+    public scoped mut write(buffer: ByteArray, offset: Int, length: Int): Unit performs IoFailure {
+        this.output.write(buffer, offset, length);
+    }
+
+    public scoped mut flush(): Unit performs IoFailure {
+        this.output.flush();
+    }
+
+    public scoped mut dispose(): Unit performs DisposeFailure {
+        handle (this.output.close()) with {
+            case IoFailure.cause(cause) -> perform DisposeFailure.new(cause, null, []);
+        };
+    }
+}

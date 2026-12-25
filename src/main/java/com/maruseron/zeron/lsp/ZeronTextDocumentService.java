@@ -3,6 +3,7 @@ package com.maruseron.zeron.lsp;
 import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
+import com.maruseron.zeron.diagnostic.DiagnosticRecord;
 import com.maruseron.zeron.diagnostic.Severity;
 import org.eclipse.lsp4j.CodeAction;
 import org.eclipse.lsp4j.CodeActionParams;
@@ -12,6 +13,7 @@ import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.CompletionParams;
 import org.eclipse.lsp4j.Command;
 import org.eclipse.lsp4j.DefinitionParams;
+import org.eclipse.lsp4j.DiagnosticRelatedInformation;
 import org.eclipse.lsp4j.DidChangeTextDocumentParams;
 import org.eclipse.lsp4j.DidCloseTextDocumentParams;
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
@@ -224,7 +226,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         final var text = snapshot.sourceText().get(path);
         final var actions = new java.util.ArrayList<Either<Command, CodeAction>>();
         for (final var diagnostic : snapshot.diagnostics().getOrDefault(path, List.of())) {
-            final var lspDiagnostic = toLspDiagnostic(diagnostic, text);
+            final var lspDiagnostic = toLspDiagnostic(snapshot, diagnostic, text);
             if (!requestedDiagnostics.stream().anyMatch(requested -> sameDiagnostic(requested, lspDiagnostic))) {
                 continue;
             }
@@ -419,16 +421,19 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             final var text = snapshot.sourceText().get(path);
             if (text == null) continue;
             final var diagnostics = snapshot.diagnostics().getOrDefault(path, List.of()).stream()
-                    .map(diagnostic -> toLspDiagnostic(diagnostic, text))
+                    .map(diagnostic -> toLspDiagnostic(snapshot, diagnostic, text))
                     .toList();
             languageClient.publishDiagnostics(new PublishDiagnosticsParams(
                     analyzed.uri(), diagnostics, analyzed.version()));
         }
     }
 
-    private static org.eclipse.lsp4j.Diagnostic toLspDiagnostic(final Diagnostic diagnostic,
-                                                                 final String text) {
-        final var span = diagnostic.primarySpan();
+    private static org.eclipse.lsp4j.Diagnostic toLspDiagnostic(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Diagnostic diagnostic,
+            final String text) {
+        final var record = DiagnosticRecord.of(diagnostic);
+        final var span = record.primarySpan();
         final var start = span.start().offset();
         final var end = span.end().offset();
         final Range range;
@@ -441,14 +446,28 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
                     new Position(span.end().line() - 1,
                             Math.max(0, Objects.requireNonNullElse(span.end().column(), 1) - 1)));
         }
-        final var result = new org.eclipse.lsp4j.Diagnostic(range, diagnostic.message());
-        result.setCode(diagnostic.code().value());
+        final var result = new org.eclipse.lsp4j.Diagnostic(range, record.message());
+        result.setCode(record.code().value());
         result.setSource("zeron");
-        result.setSeverity(switch (diagnostic.severity()) {
+        result.setSeverity(switch (record.severity()) {
             case ERROR -> org.eclipse.lsp4j.DiagnosticSeverity.Error;
             case WARNING -> org.eclipse.lsp4j.DiagnosticSeverity.Warning;
             case INFO -> org.eclipse.lsp4j.DiagnosticSeverity.Information;
         });
+        final var relatedInformation = new java.util.ArrayList<DiagnosticRelatedInformation>();
+        for (final var related : record.related()) {
+            final var relatedSpan = related.span();
+            final var relatedPath = snapshot.filesByCompilerPath().get(relatedSpan.sourcePath());
+            if (relatedPath == null) continue;
+            final var relatedText = snapshot.sourceText().get(relatedPath);
+            if (relatedText == null) continue;
+            final var relatedRange = DocumentCoordinates.rangeAt(relatedText,
+                    Objects.requireNonNull(relatedSpan.start().offset()),
+                    Objects.requireNonNull(relatedSpan.end().offset()));
+            relatedInformation.add(new DiagnosticRelatedInformation(
+                    new Location(relatedPath.toUri().toString(), relatedRange), related.label()));
+        }
+        if (!relatedInformation.isEmpty()) result.setRelatedInformation(relatedInformation);
         return result;
     }
 

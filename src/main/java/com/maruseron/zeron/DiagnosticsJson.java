@@ -1,6 +1,8 @@
 package com.maruseron.zeron;
 
 import com.maruseron.zeron.diagnostic.Diagnostic;
+import com.maruseron.zeron.diagnostic.DiagnosticRecord;
+import com.maruseron.zeron.diagnostic.SourceSpan;
 
 import java.util.List;
 import java.util.Locale;
@@ -23,38 +25,73 @@ final class DiagnosticsJson {
     }
 
     private static void appendDiagnostic(final StringBuilder document, final Diagnostic diagnostic) {
-        document.append("{\"code\":").append(quote(diagnostic.code().value()))
+        final var record = DiagnosticRecord.of(diagnostic);
+        document.append("{\"code\":").append(quote(record.code().value()))
                 .append(",\"severity\":")
-                .append(quote(diagnostic.severity().name().toLowerCase(Locale.ROOT)))
-                .append(",\"message\":").append(quote(diagnostic.message()));
-        final var span = diagnostic.primarySpan();
+                .append(quote(record.severity().name().toLowerCase(Locale.ROOT)))
+                .append(",\"message\":").append(quote(record.message()));
+        final var span = record.primarySpan();
         final var path = span == null ? null : projectPath(span.sourcePath());
         if (path != null) {
             document.append(",\"path\":").append(quote(path));
-            final var start = span.start();
-            final var end = span.end();
-            if (start.column() != null && start.offset() != null
-                    && end.column() != null && end.offset() != null) {
-                document.append(",\"range\":{\"start\":{\"offset\":").append(start.offset())
-                        .append(",\"line\":").append(start.line() - 1)
-                        .append(",\"column\":").append(start.column() - 1)
-                        .append("},\"end\":{\"offset\":").append(end.offset())
-                        .append(",\"line\":").append(end.line() - 1)
-                        .append(",\"column\":").append(end.column() - 1)
-                        .append("}}");
-            }
+            appendRange(document, span);
         }
-        appendSuggestions(document, diagnostic);
+        appendRelated(document, record);
+        appendExplanation(document, record);
+        appendSuggestions(document, record.suggestions());
         document.append('}');
     }
 
+    private static void appendRelated(final StringBuilder document, final DiagnosticRecord record) {
+        if (record.related().isEmpty()) return;
+        document.append(",\"related\":[");
+        var emitted = 0;
+        for (final var related : record.related()) {
+            final var span = related.span();
+            final var path = projectPath(span.sourcePath());
+            if (path == null || !DiagnosticRecord.hasCompleteRange(span)) continue;
+            if (emitted > 0) document.append(',');
+            document.append("{\"path\":").append(quote(path));
+            appendRange(document, span);
+            document.append(",\"label\":").append(quote(related.label())).append('}');
+            emitted++;
+        }
+        if (emitted == 0) {
+            document.setLength(document.length() - ",\"related\":[".length());
+            return;
+        }
+        document.append(']');
+    }
+
+    private static void appendExplanation(final StringBuilder document, final DiagnosticRecord record) {
+        if (record.explanation().isEmpty()) return;
+        document.append(",\"explanation\":{\"summary\":")
+                .append(quote(record.explanation().get().summary()))
+                .append('}');
+    }
+
+    private static void appendRange(final StringBuilder document, final SourceSpan span) {
+        final var start = span.start();
+        final var end = span.end();
+        if (start.column() != null && start.offset() != null
+                && end.column() != null && end.offset() != null) {
+            document.append(",\"range\":{\"start\":{\"offset\":").append(start.offset())
+                    .append(",\"line\":").append(start.line() - 1)
+                    .append(",\"column\":").append(start.column() - 1)
+                    .append("},\"end\":{\"offset\":").append(end.offset())
+                    .append(",\"line\":").append(end.line() - 1)
+                    .append(",\"column\":").append(end.column() - 1)
+                    .append("}}");
+        }
+    }
+
     private static void appendSuggestions(final StringBuilder document,
-                                          final Diagnostic diagnostic) {
-        if (diagnostic.suggestions().isEmpty()) return;
+                                          final List<com.maruseron.zeron.diagnostic.DiagnosticSuggestion> suggestions) {
+        if (suggestions.isEmpty()) return;
         document.append(",\"suggestions\":[");
-        for (var index = 0; index < diagnostic.suggestions().size(); index++) {
+        for (var index = 0; index < suggestions.size(); index++) {
             if (index > 0) document.append(',');
-            final var suggestion = diagnostic.suggestions().get(index);
+            final var suggestion = suggestions.get(index);
             document.append("{\"title\":").append(quote(suggestion.title()))
                     .append(",\"rationale\":").append(quote(suggestion.rationale()))
                     .append(",\"applicability\":").append(quote(suggestion.applicability().wireName()))
@@ -65,18 +102,7 @@ final class DiagnosticsJson {
                 document.append("{\"newText\":").append(quote(edit.replacement()));
                 final var path = projectPath(edit.span().sourcePath());
                 if (path != null) document.append(",\"path\":").append(quote(path));
-                final var start = edit.span().start();
-                final var end = edit.span().end();
-                if (start.offset() != null && end.offset() != null
-                        && start.column() != null && end.column() != null) {
-                    document.append(",\"range\":{\"start\":{\"offset\":").append(start.offset())
-                            .append(",\"line\":").append(start.line() - 1)
-                            .append(",\"column\":").append(start.column() - 1)
-                            .append("},\"end\":{\"offset\":").append(end.offset())
-                            .append(",\"line\":").append(end.line() - 1)
-                            .append(",\"column\":").append(end.column() - 1)
-                            .append("}}");
-                }
+                appendRange(document, edit.span());
                 document.append('}');
             }
             document.append("]}");

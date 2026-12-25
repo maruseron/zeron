@@ -81,6 +81,16 @@ Build and run the selected test target's generated runner.
 
 Selects a target with kind = "test", or synthesizes an implicit test target when none exists. The generated runner reports each test and exits with its status. Tests marked @CompileFailure run through the host compiler after the runner.
 
+### `check`
+
+```text
+zeron check [--manifest <file>] [--diagnostics json] [--deny-warnings | --no-deny-warnings] [--no-warnings] [<file> | -]
+```
+
+Check one source file or standard input through the compiler front end.
+
+Analyzes the target and its dependency closure without writing bytecode, generated sources, API indexes, or reports. Without --manifest, the nearest zeron.toml is found by walking up from the checked file's directory or, for standard input, the current directory. A named file without a manifest is checked standalone with the standard library and relative imports; standard input requires a project manifest or project root. Human and JSON diagnostics go to standard error, standard output stays empty, and exit status is 0 without errors, 1 with errors or denied warnings, and 2 for invocation, manifest, or I/O errors.
+
 ### `fmt`
 
 ```text
@@ -104,10 +114,12 @@ Does not take a target; analysis and formatting use the project-wide source set.
 ### `explain`
 
 ```text
-zeron explain <ZR0000>
+zeron explain [--json] <ZR0000>
 ```
 
 Print the bundled explanation for a diagnostic code.
+
+With --json, prints an independently versioned JSON document carrying code, title, summary, body, and relatedCodes. Human output is unchanged without the flag.
 
 ### `dump`
 
@@ -141,9 +153,9 @@ are reported as options. `--deny-warnings` and `--no-deny-warnings` cannot be co
 
 Select the project manifest.
 
-Defaults to zeron.toml in the current directory. Paths inside the manifest resolve relative to the manifest file.
+Defaults to zeron.toml in the current directory for build, run, test, and lsp. For check, the nearest zeron.toml is found by walking up from the checked file's directory or, for standard input, the current directory. Paths inside the manifest resolve relative to the manifest file.
 
-Applies to: `build`, `lsp`, `run`, `test`.
+Applies to: `build`, `check`, `lsp`, `run`, `test`.
 
 ### `--debug`
 
@@ -167,7 +179,7 @@ Treat reported warnings as a failed build.
 
 Reports warnings normally, then fails after the stage completes when any warning was produced. Overrides [build].deny-warnings and a target's deny-warnings setting.
 
-Applies to: `build`, `run`, `test`.
+Applies to: `build`, `check`, `run`, `test`.
 
 ### `--no-deny-warnings`
 
@@ -179,7 +191,7 @@ Allow warnings without failing the build.
 
 Overrides [build].deny-warnings and a target's deny-warnings setting. Cannot be combined with --deny-warnings.
 
-Applies to: `build`, `run`, `test`.
+Applies to: `build`, `check`, `run`, `test`.
 
 ### `--no-warnings`
 
@@ -191,7 +203,7 @@ Hide warning diagnostics.
 
 Errors still print, and collected warnings still participate in --deny-warnings. Deny-level lints are errors and remain visible.
 
-Applies to: `build`, `run`, `test`.
+Applies to: `build`, `check`, `run`, `test`.
 
 ### `--lint`
 
@@ -355,9 +367,21 @@ Applies to: `test`.
 
 Emit compiler diagnostics as a versioned JSON document on standard error.
 
-Suppresses human-formatted diagnostics and keeps exit status unchanged. Only 'json' is accepted in this version; the document is emitted on every normal completion, including with an empty diagnostics array.
+Suppresses human-formatted diagnostics and keeps exit status unchanged. Only 'json' is accepted in this version; the document is emitted on every normal completion, including with an empty diagnostics array. For 'zeron check', standard output stays empty and the document's command is 'check'.
 
-Applies to: `build`, `run`, `test`.
+Applies to: `build`, `check`, `run`, `test`.
+
+### `--json`
+
+```text
+--json
+```
+
+Emit a machine-readable explanation document.
+
+Prints an independently versioned JSON document on standard output with schemaVersion, code, title, summary, body, and relatedCodes. Human output is unchanged without the flag.
+
+Applies to: `explain`.
 
 ### `--fail-fast`
 

@@ -169,4 +169,10 @@ public final class CompilationService {
     public CompilationResult compileWithDiagnostics() throws IOException {
         return Compiler.compile(context);
     }
+
+    /// Runs the front-end static checks after resolution without emitting bytecode or other
+    /// generated artifacts. Callers report the returned errors in compiler order.
+    public CompilationResult checkWithDiagnostics() {
+        return Compiler.check(context);
+    }
 }

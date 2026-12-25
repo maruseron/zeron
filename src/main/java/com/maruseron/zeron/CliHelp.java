@@ -16,9 +16,10 @@ final class CliHelp {
               zeron init
               zeron build [<target>] [--manifest <file>] [--debug] [--deny-warnings | --no-deny-warnings] [--no-warnings]
               zeron run [<target>] [--manifest <file>] [--debug] [--deny-warnings | --no-deny-warnings] [--no-warnings]
+              zeron check [--manifest <file>] [--diagnostics json] [--deny-warnings | --no-deny-warnings] [--no-warnings] [<file> | -]
               zeron fmt [--check] [<file-or-directory>...]
               zeron lsp [--manifest <file>] [--stdio]
-              zeron explain <ZR0000>
+              zeron explain [--json] <ZR0000>
               zeron dump <api-index|class-directory|library.jar>
               zeron dump --stdlib [package]
               zeron --build-stdlib <dir> [--jar-output <file>]
@@ -26,7 +27,7 @@ final class CliHelp {
 
             Flags:
               --script <file>         Execute a REPL transcript instead of reading the terminal
-              --manifest <file>       Select a project manifest for build/run
+              --manifest <file>       Select a project manifest for build/run/check
               --debug, -d             Print compiler traces
               --deny-warnings         Fail the build when warnings are reported
               --no-deny-warnings      Do not fail the build when warnings are reported

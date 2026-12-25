@@ -85,4 +85,51 @@ public final class DiagnosticsJsonTest {
         assertTrue(document, document.contains("Tipo inválido — ünïcode"));
         assertTrue(document, document.contains("\"path\":\"src/Ünïcode.zn\""));
     }
+
+    @Test
+    public void emitsRelatedLocationsAndExplanationSummaryInOrderAndSkipsIncompleteEntries() {
+        final var primary = new SourceSpan("root0/src/Main.zn",
+                new SourcePosition(1, 1, 0), new SourcePosition(1, 8, 7));
+        final var related = new com.maruseron.zeron.diagnostic.DiagnosticLabel(
+                new SourceSpan("root0/src/Other.zn",
+                        new SourcePosition(2, 3, 12), new SourcePosition(2, 6, 15)),
+                "first related label");
+        final var second = new com.maruseron.zeron.diagnostic.DiagnosticLabel(
+                new SourceSpan("root0/src/Other.zn",
+                        new SourcePosition(3, 1, 20), new SourcePosition(3, 2, 21)),
+                "second related label");
+        final var incomplete = new com.maruseron.zeron.diagnostic.DiagnosticLabel(
+                com.maruseron.zeron.diagnostic.SourceSpan.line("src/Other.zn", 4), "incomplete");
+        final var blank = new com.maruseron.zeron.diagnostic.DiagnosticLabel(
+                new SourceSpan("root0/src/Other.zn",
+                        new SourcePosition(4, 1, 30), new SourcePosition(4, 2, 31)), "  ");
+        final var diagnostic = new Diagnostic(new DiagnosticCode("ZR2068"), Severity.ERROR,
+                "Immutable class is not deeply immutable.", primary,
+                List.of(related, incomplete, blank, second), List.of(), List.of());
+
+        final var document = DiagnosticsJson.render("check", List.of(diagnostic));
+
+        assertTrue(document, document.contains("\"related\":[{\"path\":\"src/Other.zn\""));
+        assertTrue(document, document.contains("\"label\":\"first related label\""));
+        assertTrue(document, document.contains("\"label\":\"second related label\""));
+        assertFalse(document, document.contains("incomplete"));
+        assertTrue(document, document.indexOf("first related label")
+                < document.indexOf("second related label"));
+        assertTrue(document, document.contains("\"explanation\":{\"summary\":"));
+    }
+
+    @Test
+    public void omitsRelatedWhenOnlyIncompleteLabelsExistAndOmitsUnknownExplanation() {
+        final var span = new SourceSpan("src/Main.zn",
+                new SourcePosition(1, 1, 0), new SourcePosition(1, 2, 1));
+        final var incomplete = new com.maruseron.zeron.diagnostic.DiagnosticLabel(
+                com.maruseron.zeron.diagnostic.SourceSpan.line("src/Other.zn", 2), "line only");
+        final var diagnostic = new Diagnostic(new DiagnosticCode("ZR9999"), Severity.ERROR,
+                "Unknown diagnostic.", span, List.of(incomplete), List.of(), List.of());
+
+        final var document = DiagnosticsJson.render("check", List.of(diagnostic));
+
+        assertFalse(document, document.contains("related"));
+        assertFalse(document, document.contains("explanation"));
+    }
 }

@@ -22,8 +22,23 @@ public final class Compiler {
     }
 
     static CompilationResult compile(final CompilationContext context) throws IOException {
+        final var diagnostics = preEmissionDiagnostics(context);
+        if (!diagnostics.isEmpty()) return new CompilationResult(diagnostics,
+                com.maruseron.zeron.Zeron.warnings());
+        BytecodeEmitter.emit(context);
+        return new CompilationResult(List.of(), com.maruseron.zeron.Zeron.warnings());
+    }
+
+    /// Runs the static checks that precede bytecode emission without writing generated files.
+    /// `zeron check` uses this to report the same front-end diagnostics as a build.
+    static CompilationResult check(final CompilationContext context) {
+        return new CompilationResult(preEmissionDiagnostics(context),
+                com.maruseron.zeron.Zeron.warnings());
+    }
+
+    private static List<Diagnostic> preEmissionDiagnostics(final CompilationContext context) {
         if (context.resolution == null || context.symbols == null) {
-            throw new IllegalStateException("Compilation must be resolved before bytecode emission.");
+            throw new IllegalStateException("Compilation must be resolved before checking or emission.");
         }
         final var diagnostics = new ArrayList<Diagnostic>();
         context.initializationPlan = new InitializationPlanner().plan(context.compilationUnits,
@@ -50,9 +65,6 @@ public final class Compiler {
                                 + declaration.name().lexeme()));
             }
         }
-        if (!diagnostics.isEmpty()) return new CompilationResult(diagnostics,
-                com.maruseron.zeron.Zeron.warnings());
-        BytecodeEmitter.emit(context);
-        return new CompilationResult(List.of(), com.maruseron.zeron.Zeron.warnings());
+        return diagnostics;
     }
 }

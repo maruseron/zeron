@@ -9,7 +9,9 @@ import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.DiagnosticExplanations;
 import com.maruseron.zeron.diagnostic.DiagnosticFormatter;
+import com.maruseron.zeron.diagnostic.DiagnosticRecord;
 import com.maruseron.zeron.diagnostic.ExplanationFormatter;
 import com.maruseron.zeron.diagnostic.LintLevel;
 import com.maruseron.zeron.diagnostic.LintPolicy;
@@ -101,14 +103,19 @@ public class Zeron {
             return exitCode();
         } catch (final IllegalArgumentException exception) {
             System.err.println("error: " + exception.getMessage());
-            return USAGE_ERROR_EXIT_CODE;
+            return isCheckInvocation(args) ? 2 : USAGE_ERROR_EXIT_CODE;
         }
+    }
+
+    private static boolean isCheckInvocation(final String... args) {
+        return args.length > 0 && args[0].equals("check");
     }
 
     private static int runCliInvocation(final String... args) throws IOException {
         final var parseResult = CliParser.parse(args);
         if (parseResult instanceof CliParser.InvalidArguments invalidArguments) {
             System.err.println("error: " + invalidArguments.message());
+            if (isCheckInvocation(args)) return 2;
             return args.length > 0 && args[0].equals("repl")
                     ? Repl.SCRIPT_ERROR_EXIT_CODE : USAGE_ERROR_EXIT_CODE;
         }
@@ -120,11 +127,18 @@ public class Zeron {
             setLintPolicy(compilationCommand.lintPolicy());
         }
         denyWarnings = invocation instanceof CliParser.ProjectCommand project && project.denyWarnings()
-                || invocation instanceof CliParser.Compile compilation && compilation.denyWarnings();
+                || invocation instanceof CliParser.Compile compilation && compilation.denyWarnings()
+                || invocation instanceof CliParser.Check check
+                        && Boolean.TRUE.equals(check.denyWarningsOverride());
         suppressWarnings = invocation instanceof CliParser.ProjectCommand project && project.noWarnings()
-                || invocation instanceof CliParser.Compile compilation && compilation.noWarnings();
+                || invocation instanceof CliParser.Compile compilation && compilation.noWarnings()
+                || invocation instanceof CliParser.Check check && check.noWarnings();
         if (invocation instanceof CliParser.ProjectCommand projectCommand
                 && projectCommand.jsonDiagnostics()) {
+            jsonDiagnostics = true;
+            diagnosticsCommand = args[0];
+        }
+        if (invocation instanceof CliParser.Check check && check.jsonDiagnostics()) {
             jsonDiagnostics = true;
             diagnosticsCommand = args[0];
         }
@@ -135,9 +149,10 @@ public class Zeron {
             }
             case CliParser.Initialize _ -> initializeProject(Paths.get("."));
             case CliParser.ProjectCommand command -> runProjectCommand(command);
+            case CliParser.Check command -> CheckCommand.run(command);
             case CliParser.Format command -> FormatCommandRunner.run(command);
             case CliParser.LspCommand command -> com.maruseron.zeron.lsp.LspServer.run(command.manifest());
-            case CliParser.Explain explain -> explainDiagnostic(explain.code());
+            case CliParser.Explain explain -> explainDiagnostic(explain);
             case CliParser.Help help -> {
                 CliHelp.print(help.topic());
                 yield 0;
@@ -597,10 +612,17 @@ public class Zeron {
         return 0;
     }
 
-    private static int explainDiagnostic(final String diagnosticCode) throws IOException {
-        final var code = new DiagnosticCode(diagnosticCode);
+    private static int explainDiagnostic(final CliParser.Explain explain) throws IOException {
+        final var code = new DiagnosticCode(explain.code());
         final var entry = DiagnosticCatalog.find(code)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown Zeron diagnostic code: " + code));
+        if (explain.json()) {
+            final var explanation = DiagnosticExplanations.find(code)
+                    .orElseThrow(() -> new IOException("Missing bundled explanation for diagnostic "
+                            + code + "."));
+            System.out.print(ExplainJson.render(explanation));
+            return 0;
+        }
         try (final var resource = Zeron.class.getClassLoader()
                 .getResourceAsStream(entry.explanationResource())) {
             if (resource == null) {
@@ -1124,9 +1146,10 @@ public class Zeron {
             emittedDiagnostics.add(diagnostic);
             return;
         }
+        final var record = DiagnosticRecord.of(diagnostic);
         final var colorize = colorEnabled();
-        human(DiagnosticFormatter.format(diagnostic, Zeron::sourceLine, colorize));
-        if (DiagnosticCatalog.find(diagnostic.code()).isPresent()) {
+        human(DiagnosticFormatter.format(record, Zeron::sourceLine, colorize));
+        if (record.explanation().isPresent()) {
             final var help = "  = help: Run 'zeron explain " + diagnostic.code() + "' for more information.";
             human(colorize
                     ? "\u001b[32m  = help:\u001b[0m Run 'zeron explain " + diagnostic.code()
@@ -1148,6 +1171,22 @@ public class Zeron {
         final var document = DiagnosticsJson.render(diagnosticsCommand, emittedDiagnostics);
         System.err.print(document);
         System.err.flush();
+    }
+
+    static void setDenyWarnings(final boolean value) {
+        denyWarnings = value;
+    }
+
+    static void setHumanToStderr(final boolean value) {
+        humanToStderr = value;
+    }
+
+    static boolean warningWasProduced() {
+        return hadWarning;
+    }
+
+    static void cancelJsonDiagnostics() {
+        jsonDiagnostics = false;
     }
 
     private static boolean colorEnabled() {

@@ -48,6 +48,9 @@ final class CliParser {
                 case "build", "run", "test" -> {
                     return parseProjectCommand(args);
                 }
+                case "check" -> {
+                    return parseCheckCommand(args);
+                }
                 case "repl" -> {
                     return parseReplCommand(args);
                 }
@@ -58,15 +61,7 @@ final class CliParser {
                     return parseLspCommand(args);
                 }
                 case "explain" -> {
-                    if (args.length != 2) return invalid("Usage: zeron explain <ZR0000>");
-                    if (!args[1].matches("ZR[0-9]{4}")) {
-                        return invalid("Diagnostic codes must use the form ZR0000.");
-                    }
-                    final var code = new DiagnosticCode(args[1]);
-                    if (DiagnosticCatalog.find(code).isEmpty()) {
-                        return invalid("Unknown Zeron diagnostic code: " + code);
-                    }
-                    return parsed(new Explain(args[1]));
+                    return parseExplainCommand(args);
                 }
                 case "help" -> {
                     if (args.length > 2) return invalid("Usage: zeron help [command|flag]");
@@ -111,6 +106,109 @@ final class CliParser {
             }
         }
         return parseStandalone(args);
+    }
+
+    private static ParseResult parseExplainCommand(final String[] args) {
+        var json = false;
+        String codeValue = null;
+        for (var index = 1; index < args.length; index++) {
+            final var argument = args[index];
+            if (argument.equals("--json")) {
+                if (json) return invalid("The explain --json option may only be specified once.");
+                json = true;
+            } else if (argument.startsWith("-")) {
+                return invalid("Unknown explain option: " + argument);
+            } else if (codeValue != null) {
+                return invalid("Usage: zeron explain [--json] <ZR0000>");
+            } else {
+                codeValue = argument;
+            }
+        }
+        if (codeValue == null) return invalid("Usage: zeron explain [--json] <ZR0000>");
+        if (!codeValue.matches("ZR[0-9]{4}")) {
+            return invalid("Diagnostic codes must use the form ZR0000.");
+        }
+        final var code = new DiagnosticCode(codeValue);
+        if (DiagnosticCatalog.find(code).isEmpty()) {
+            return invalid("Unknown Zeron diagnostic code: " + code);
+        }
+        return parsed(new Explain(codeValue, json));
+    }
+
+    private static ParseResult parseCheckCommand(final String[] args) {
+        Optional<Path> manifest = Optional.empty();
+        Boolean denyWarnings = null;
+        var denyWarningsSpecified = false;
+        var noDenyWarningsSpecified = false;
+        var noWarnings = false;
+        var jsonDiagnostics = false;
+        String input = null;
+        for (var index = 1; index < args.length; index++) {
+            final var argument = args[index];
+            if (argument.equals("--manifest")) {
+                if (++index >= args.length) return invalid("check --manifest requires a TOML file.");
+                manifest = Optional.of(Paths.get(args[index]));
+            } else if (argument.equals("--diagnostics")) {
+                if (++index >= args.length) {
+                    return invalid("--diagnostics requires a format; only 'json' is supported.");
+                }
+                if (!args[index].equals("json")) return invalid("--diagnostics must be 'json'.");
+                if (jsonDiagnostics) return invalid("The --diagnostics option may only be specified once.");
+                jsonDiagnostics = true;
+            } else if (argument.equals("--deny-warnings")) {
+                if (denyWarningsSpecified) {
+                    return invalid("The --deny-warnings option may only be specified once.");
+                }
+                if (noDenyWarningsSpecified) {
+                    return invalid("The --deny-warnings and --no-deny-warnings options cannot be combined.");
+                }
+                denyWarningsSpecified = true;
+                denyWarnings = true;
+            } else if (argument.equals("--no-deny-warnings")) {
+                if (noDenyWarningsSpecified) {
+                    return invalid("The --no-deny-warnings option may only be specified once.");
+                }
+                if (denyWarningsSpecified) {
+                    return invalid("The --deny-warnings and --no-deny-warnings options cannot be combined.");
+                }
+                noDenyWarningsSpecified = true;
+                denyWarnings = false;
+            } else if (argument.equals("--no-warnings")) {
+                if (noWarnings) return invalid("The --no-warnings option may only be specified once.");
+                noWarnings = true;
+            } else if (argument.startsWith("-") && !argument.equals("-")) {
+                return invalid("Unknown check option: " + argument);
+            } else if (input != null) {
+                return invalid("Usage: zeron check [options] [<file> | -]");
+            } else {
+                input = argument;
+            }
+        }
+        if (input != null && !input.equals("-")) {
+            final var sourcePath = Paths.get(input);
+            final var fileError = readableFileError(sourcePath, "Source file");
+            if (fileError.isPresent()) return invalid(fileError.get());
+            if (!sourcePath.getFileName().toString().endsWith(".zn")) {
+                return invalid("Source file must have a .zn extension: " + sourcePath);
+            }
+        }
+        if (manifest.isPresent()) {
+            final var manifestError = readableFileError(manifest.get(), "Project manifest");
+            if (manifestError.isPresent()) return invalid(manifestError.get());
+            if (!manifest.get().getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".toml")) {
+                return invalid("Project manifest must have a .toml extension: " + manifest.get());
+            }
+            try {
+                ProjectManifest.load(manifest.get());
+            } catch (final IOException exception) {
+                return invalid("Unable to read project manifest " + manifest.get() + ": "
+                        + exception.getMessage());
+            } catch (final IllegalArgumentException exception) {
+                return invalid(exception.getMessage());
+            }
+        }
+        return parsed(new Check(Optional.ofNullable(input), manifest, jsonDiagnostics,
+                denyWarnings, noWarnings));
     }
 
     private static ParseResult parseReplCommand(final String[] args) {
@@ -696,7 +794,7 @@ final class CliParser {
     record InvalidArguments(String message) implements ParseResult {}
 
     sealed interface Invocation permits Version, Initialize, ProjectCommand, LspCommand, Explain, Help, Dump,
-            DumpStandardLibrary, BuildStandardLibrary, Repl, Compile, Format {
+            DumpStandardLibrary, BuildStandardLibrary, Repl, Compile, Format, Check {
         boolean debug();
     }
 
@@ -739,7 +837,18 @@ final class CliParser {
         public boolean debug() { return false; }
     }
 
-    record Explain(String code) implements Invocation {
+    record Check(Optional<String> input, Optional<Path> manifest, boolean jsonDiagnostics,
+                 Boolean denyWarningsOverride, boolean noWarnings) implements Invocation {
+        Check {
+            input = input == null ? Optional.empty() : input;
+            manifest = manifest == null ? Optional.empty() : manifest;
+        }
+
+        @Override
+        public boolean debug() { return false; }
+    }
+
+    record Explain(String code, boolean json) implements Invocation {
         @Override
         public boolean debug() { return false; }
     }

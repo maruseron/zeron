@@ -11,11 +11,12 @@
 
 ## Candidates
 
-No candidate is selected; all seventeen remain `Candidate` dispositions. Ten workstream parts
+No candidate is selected; all seventeen remain `Candidate` dispositions. Eleven workstream parts
 (filesystem breadth, process breadth, local Java source compilation, bytecode-quality part 1,
 qualified constructors, receiver-context contract variants, class-level constructor result
-guarantees, the resource-management contract, return refinements, and checked immutable class
-declarations) are `Ready`; the remaining candidates still need implementation before scope freeze.
+guarantees, the resource-management contract, return refinements, checked immutable class
+declarations, and the unified diagnostic record and check path) are `Ready`; the remaining
+candidates still need implementation before scope freeze.
 Model metadata and numeric-surface work are deliberately not nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -30,7 +31,7 @@ Model metadata and numeric-surface work are deliberately not nominated for this 
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Implemented 2026-12-24; resource-management guide, standard-library coverage checklist, deferred boundaries, and acceptance validation landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Implemented 2026-12-25; `where` return refinements and postconditions, static proof and stable-term call-result facts, tooling, and API-index schema 37 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Implemented 2026-12-25; contextual `immutable` modifier for ordinary and data classes, existing-derivation check with ZR2068 related causes, ZR2069 modifier diagnostics, tooling, and API-index schema 38 commitment flag landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
-| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Design accepted 2026-12-23. Implement the unified diagnostic record, related locations, `zeron explain --json`, and the lightweight single-file/stdin `zeron check` path; declare `Ready`. | — |
+| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Implemented 2026-12-25; unified diagnostic record with labeled related locations and explanation summaries, additive JSON fields, `zeron explain --json`, LSP `relatedInformation`, and no-artifact single-file/stdin `zeron check` landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Design accepted 2026-12-23. Implement evidence-indexed type parameters with `T with w` binders and applications, canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | - |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Design accepted 2026-12-23. Implement indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet` adoption, same-witness operations, canonical-default builders, and existential views; declare `Ready`. | - |
 | [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | ZEP-0261 | Design accepted 2026-12-22. After ZEP-0261 lands, implement effect cases in `match`, the typed resume case argument, scrutinee-only protection, abortive result cases, tail-resumptive policy cases, arm-order and dead-case diagnostics; declare `Ready`. | — |
@@ -46,11 +47,11 @@ freeze.
 ## Dependencies and risks
 
 - The plan opens at `Planning` and records nominations only; no candidate is selected yet.
-- ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, ZEP-0214, ZEP-0256, and
-  ZEP-0260 are implemented and their workstream parts are `Ready`; select them at scope freeze once
-  the remaining dependencies and release-engineering tasks are satisfied.
+- ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, ZEP-0214, ZEP-0256,
+  ZEP-0260, and ZEP-0241 are implemented and their workstream parts are `Ready`; select them at
+  scope freeze once the remaining dependencies and release-engineering tasks are satisfied.
 - The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259,
-  ZEP-0214, ZEP-0256, and ZEP-0260, plus accepted ZEP-0251, ZEP-0261, ZEP-0241, ZEP-0246, and
+  ZEP-0214, ZEP-0256, ZEP-0260, and ZEP-0241, plus accepted ZEP-0251, ZEP-0261, ZEP-0246, and
   ZEP-0240. ZEP-0234 is deferred (see below).
 - ZEP-0251 depends on ZEP-0261: match effect cases use the typed resume-token case argument defined
   by ZEP-0261, and ZEP-0251 accepts only tail-resumptive policy arms. ZEP-0261's design was accepted

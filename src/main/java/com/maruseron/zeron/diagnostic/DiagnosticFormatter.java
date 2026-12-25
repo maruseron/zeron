@@ -25,46 +25,63 @@ public final class DiagnosticFormatter {
                                 final boolean colorize,
                                 final boolean verbose) {
         Objects.requireNonNull(diagnostic);
+        return format(DiagnosticRecord.of(diagnostic), sourceText, colorize, verbose);
+    }
+
+    public static String format(final DiagnosticRecord record, final SourceText sourceText) {
+        return format(record, sourceText, false);
+    }
+
+    public static String format(final DiagnosticRecord record,
+                                final SourceText sourceText,
+                                final boolean colorize) {
+        return format(record, sourceText, colorize, false);
+    }
+
+    public static String format(final DiagnosticRecord record,
+                                final SourceText sourceText,
+                                final boolean colorize,
+                                final boolean verbose) {
+        Objects.requireNonNull(record);
         Objects.requireNonNull(sourceText);
 
-        final var span = diagnostic.primarySpan();
+        final var span = record.primarySpan();
         final var location = location(span.sourcePath(), span.start());
-        final var severity = diagnostic.severity().name().toLowerCase(java.util.Locale.ROOT);
-        final var severityColor = switch (diagnostic.severity()) {
+        final var severity = record.severity().name().toLowerCase(java.util.Locale.ROOT);
+        final var severityColor = switch (record.severity()) {
             case ERROR -> "31";
             case WARNING -> "33";
             case INFO -> "36";
         };
         final var output = new StringBuilder(colorize ? AnsiColor.apply(location, "36") : location)
                 .append(": ").append(colorize ? AnsiColor.apply(severity, severityColor) : severity)
-                .append(colorize ? AnsiColor.apply("[" + diagnostic.code() + "]", "35")
-                        : "[" + diagnostic.code() + "]")
+                .append(colorize ? AnsiColor.apply("[" + record.code() + "]", "35")
+                        : "[" + record.code() + "]")
                 .append(": ")
-                .append(diagnostic.message());
+                .append(record.message());
 
         final var sourceLine = span.start().column() == null
                 ? null
                 : sourceText.line(span.sourcePath(), span.start().line());
         if (sourceLine != null) appendExcerpt(output, span, sourceLine, colorize);
 
-        for (final var label : diagnostic.labels()) {
-            if (label.span().equals(span) && label.message().startsWith("at ")) continue;
+        for (final var label : record.related()) {
             output.append(System.lineSeparator()).append("  = ")
                     .append(colorize ? AnsiColor.apply("label", "33") : "label")
-                    .append(": ").append(label.message())
+                    .append(": ").append(label.label())
                     .append(" (").append(location(label.span().sourcePath(), label.span().start())).append(')');
         }
-        for (final var note : diagnostic.notes()) {
+        for (final var note : record.notes()) {
             output.append(System.lineSeparator()).append("  = ")
                     .append(colorize ? AnsiColor.apply("note", "36") : "note")
                     .append(": ").append(note.message());
         }
-        for (final var help : diagnostic.helps()) {
+        for (final var help : record.helps()) {
             output.append(System.lineSeparator()).append("  = ")
                     .append(colorize ? AnsiColor.apply("help", "32") : "help")
                     .append(": ").append(help.message());
         }
-        for (final var suggestion : diagnostic.suggestions()) {
+        for (final var suggestion : record.suggestions()) {
             output.append(System.lineSeparator()).append("  = ")
                     .append(colorize ? AnsiColor.apply("suggestion", "32") : "suggestion")
                     .append(": ").append(suggestion.title());

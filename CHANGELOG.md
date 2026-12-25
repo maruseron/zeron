@@ -4,6 +4,10 @@
 
 ### Compatibility and migration
 
+- ZEP-0241 adds optional `related` and `explanation` fields to version-1 diagnostics JSON without
+  a schema bump; consumers that ignore unknown fields are unaffected. `zeron explain --json`
+  starts a separate version-1 explanation document, and `zeron check` adds a command with exit
+  statuses 0/1/2. No source-language, runtime, or API-index changes are included.
 - The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 38:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
   receiver-context variant metadata for contract and class exports, schema 36 adds class-level
@@ -20,6 +24,24 @@
   The grammar accepts `extension` as a member name; no new token or keyword was added.
 - The bytecode-quality baseline is refreshed for the added standard-library and runtime-support
   classes and for entry argument recording.
+
+### Tooling
+
+- ZEP-0241: completed the unified diagnostic record and machine-readable explanations. Terminal
+  rendering, `--diagnostics json`, and language-server diagnostics now share one record with
+  optional labeled related locations (published as LSP `relatedInformation`) and a minimal
+  catalog explanation summary. Diagnostics schema version 1 adds optional `related` and
+  `explanation` fields additively; incomplete locations and empty labels are omitted and producer
+  order is preserved. Added `zeron explain --json` with its independently versioned schema
+  (`schemaVersion`, `code`, `title`, `summary`, `body`, `relatedCodes`); human output is unchanged
+  and unknown codes remain invocation errors. Added `zeron check` for one file or standard input,
+  running the complete front end over the target and dependency closure without bytecode,
+  generated sources, API indexes, reports, or `dist/` changes. It resolves the nearest manifest by
+  walking up from the file or current directory for stdin, checks standalone files with the
+  standard library and relative imports, honors manifest warning policy and shared warning flags,
+  writes human and JSON diagnostics to standard error, and exits 0/1/2. Updated the command
+  metadata/reference, diagnostics guide, and focused JSON, explanation, check, and LSP tests. No
+  new diagnostic codes or message/repair changes.
 
 ### Standard library
 

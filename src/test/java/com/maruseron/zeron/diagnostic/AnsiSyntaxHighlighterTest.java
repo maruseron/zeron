@@ -329,6 +329,22 @@ public class AnsiSyntaxHighlighterTest {
         assertFalse(highlighted.contains(AnsiColor.apply("canonical", "35") + " ="));
     }
 
+    @Test
+    public void highlightsClassLevelConstructorGuaranteesContextually() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                once class Stream {}
+                scoped class View<T admits scoped> {}
+                scoped once class OnceView<T admits scoped> {}
+                let once = 1;
+                let scoped = 2;
+                """);
+
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("once", "35")));
+        assertEquals(4, occurrences(highlighted, AnsiColor.apply("scoped", "35")));
+        assertFalse(highlighted.contains(AnsiColor.apply("once", "35") + " ="));
+        assertFalse(highlighted.contains(AnsiColor.apply("scoped", "35") + " ="));
+    }
+
     private static int occurrences(final String source, final String value) {
         var count = 0;
         var index = source.indexOf(value);

@@ -32,7 +32,9 @@ public final class ZeronVersions {
     // (ZEP-0250).
     // Version 35: receiver-context variant metadata records operation, receiver context, stable
     // JVM name, required/supported slots, and default dependency slots (ZEP-0253).
-    public static final int API_INDEX_SCHEMA_VERSION = 35;
+    // Version 36: class exports record class-level `once` and `scoped` constructor guarantee flags
+    // alongside effective per-constructor `once` flags (ZEP-0259).
+    public static final int API_INDEX_SCHEMA_VERSION = 36;
     public static final int STANDARD_LIBRARY_API_VERSION = 34;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

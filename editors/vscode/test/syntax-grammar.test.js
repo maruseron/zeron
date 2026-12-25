@@ -31,6 +31,8 @@ test('highlights scoped markers in modifier and type positions', () => {
   assert.ok(matcher.test('public scoped fn size(): Long'));
   assert.ok(matcher.test('public scoped mut fn advance(): Unit'));
   assert.ok(matcher.test('public scoped once fn drain(): Unit'));
+  assert.ok(matcher.test('public scoped class View<T admits scoped> {}'));
+  assert.ok(matcher.test('public scoped once class OnceView<T admits scoped> {}'));
   assert.ok(matcher.test('fn take(body: (scoped &File).() -> Long)'));
   assert.ok(matcher.test('fn view(): scoped Self'));
   assert.ok(!matcher.test('let scoped = 1'));
@@ -43,6 +45,7 @@ test('highlights once and borrow markers in modifier and type positions', () => 
   const borrow = new RegExp(borrowPattern.match);
 
   assert.ok(once.test('public once fn drain(): Unit'));
+  assert.ok(once.test('public once class Stream {}'));
   assert.ok(once.test('fn f(value: once Stream): Unit'));
   assert.ok(once.test('fn f(value: borrow once Box): Unit'));
   assert.ok(borrow.test('public borrow fn isEmpty(): Boolean'));

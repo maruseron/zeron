@@ -11,11 +11,12 @@
 
 ## Candidates
 
-No candidate is selected; all seventeen remain `Candidate` dispositions. Seven workstream parts
+No candidate is selected; all seventeen remain `Candidate` dispositions. Eight workstream parts
 (filesystem breadth, process breadth, local Java source compilation, bytecode-quality part 1,
-qualified constructors, receiver-context contract variants, and the resource-management contract)
-are `Ready`; the remaining candidates still need implementation before scope freeze. Model metadata and numeric-surface work are deliberately not nominated for this
-review.
+qualified constructors, receiver-context contract variants, class-level constructor result
+guarantees, and the resource-management contract) are `Ready`; the remaining candidates still need
+implementation before scope freeze. Model metadata and numeric-surface work are deliberately not
+nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
@@ -25,7 +26,7 @@ review.
 | [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 1 | [ZEP-0095](../zeps/ZEP-0095.md) | Candidate | — | Implemented 2026-12-24; compiled-mode measurement, generated matrix, and remaining stage 3 peepholes landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 21 | [ZEP-0252](../zeps/ZEP-0252.md) | Candidate | Parts 1–3, 10, and 19 (shipped) | Implemented 2026-12-24; `once` constructor qualifier, relative-origin constructor equation, constructor-reference result modes, and API-index schema 34 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 22 | [ZEP-0253](../zeps/ZEP-0253.md) | Candidate | Parts 4, 10, and 18 (shipped) | Implemented 2026-12-24; receiver-context contract variants, exact-first selection, required/supported slot metadata, context-suffixed JVM names, and API-index schema 35 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
-| [Scoped resources](../workstreams/scoped-resources/README.md) | 23 | [ZEP-0259](../zeps/ZEP-0259.md) | Candidate | ZEP-0252 (part 21) | Design accepted 2026-12-22. Implement class-level `once`, `scoped`, and `scoped once` constructor guarantees, effective constructor checking, and API-index class flags; declare `Ready`. | — |
+| [Scoped resources](../workstreams/scoped-resources/README.md) | 23 | [ZEP-0259](../zeps/ZEP-0259.md) | Candidate | ZEP-0252 (part 21) | Implemented 2026-12-24; class-level `once`, `scoped`, and `scoped once` constructor guarantees, effective constructor checking, formatter canonicalization, and API-index schema 36 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Scoped resources](../workstreams/scoped-resources/README.md) | 9 | [ZEP-0214](../zeps/ZEP-0214.md) | Candidate | Parts 1–7 and 15 (shipped) | Implemented 2026-12-24; resource-management guide, standard-library coverage checklist, deferred boundaries, and acceptance validation landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Design accepted 2026-12-23. Implement `where` return refinements and postconditions with static proof and stable-term call-result facts only; declare `Ready`. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Design accepted 2026-12-23. Implement the `immutable` modifier for ordinary and data classes, exact derivation check, diagnostics, and API-index commitment flag; declare `Ready`. | — |
@@ -45,12 +46,12 @@ freeze.
 ## Dependencies and risks
 
 - The plan opens at `Planning` and records nominations only; no candidate is selected yet.
-- ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, and ZEP-0214 are implemented and
-  their workstream parts are `Ready`; select them at scope freeze once the remaining dependencies
+- ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, and ZEP-0214 are implemented
+  and their workstream parts are `Ready`; select them at scope freeze once the remaining dependencies
   and release-engineering tasks are satisfied.
-- The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, and ZEP-0214,
-  plus accepted ZEP-0251, ZEP-0261, ZEP-0256, ZEP-0260, ZEP-0241, ZEP-0246, and ZEP-0240.
-  ZEP-0259 is accepted for implementation; ZEP-0234 is deferred (see below).
+- The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, and
+  ZEP-0214, plus accepted ZEP-0251, ZEP-0261, ZEP-0256, ZEP-0260, ZEP-0241, ZEP-0246, and ZEP-0240.
+  ZEP-0234 is deferred (see below).
 - ZEP-0251 depends on ZEP-0261: match effect cases use the typed resume-token case argument defined
   by ZEP-0261, and ZEP-0251 accepts only tail-resumptive policy arms. ZEP-0261's design was accepted
   on 2026-12-22; ZEP-0251 should not reach `Ready` before ZEP-0261 lands.

@@ -224,7 +224,11 @@ bindingMarkers = [ "borrow" ], [ "scoped" ], [ "once" ] ;
 parameter = { annotationApplication }, IDENTIFIER, ":", bindingMarkers, type, [ "..." ], [ "=", expression ] ;
 plainParameters = [ plainParameter, { ",", plainParameter } ] ;
 plainParameter = { annotationApplication }, IDENTIFIER, ":", type ;
-classDecl = "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
+(* [CHANGED] ZEP-0259: class-level constructor result guarantees. The canonical order is
+   `scoped once`; `once` and `scoped` remain contextual identifiers outside this position. *)
+classConstructorMode = "once" | "scoped" ;
+classConstructorModes = { classConstructorMode } ;
+classDecl = [ classConstructorModes ], "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
               [ derivingClause ], "{", { classMember }, "}" ;
 (* [CHANGED] ZEP-0190: user-declared effect subtyping with `under` is removed. The token remains
    reserved so old source receives a targeted migration diagnostic; `under` is not a grammar

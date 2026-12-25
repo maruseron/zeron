@@ -707,7 +707,11 @@ public final class DeclarationResolver {
                         constructor.typeDescriptor().parameters());
             })) invalidNamedConstructors.add(constructor);
         }
-        if (declaration.constructor() != null) {
+        if (declaration.scopedConstructors()) {
+            Resolver.attemptMember(context, () -> validateScopedClassGuarantee(declaration));
+        }
+        if (declaration.constructor() != null
+                && !(declaration.scopedConstructors() && declaration.constructor().implicit())) {
             Resolver.attemptMember(context, () -> validateConstructorRelativeSources(context, declaration,
                     declaration.constructor().name(), declaration.canonicalConstructorTypes()));
         }
@@ -1452,6 +1456,31 @@ public final class DeclarationResolver {
         }
     }
 
+    private static String classGuaranteeLabel(final Stmt.ClassDecl declaration) {
+        return declaration.scopedConstructors() && declaration.onceConstructors()
+                ? "scoped once class"
+                : declaration.scopedConstructors() ? "scoped class" : "once class";
+    }
+
+    /// ZEP-0259: a `scoped class` (or `scoped once class`) must declare at least one type
+    /// parameter marked `admits scoped` and cannot rely on an implicit canonical constructor.
+    private static void validateScopedClassGuarantee(final Stmt.ClassDecl declaration) {
+        final var label = classGuaranteeLabel(declaration);
+        final var hasAdmittedScoped = declaration.typeParameters().stream()
+                .anyMatch(TypeParameterDescriptor::admitsScopedArguments);
+        if (!hasAdmittedScoped) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, declaration.name(),
+                    "A '" + label + "' must declare at least one type parameter marked 'admits scoped'."));
+        }
+        if (declaration.constructor() != null && declaration.constructor().implicit()) {
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, declaration.name(),
+                    "A '" + label + "' cannot rely on an implicit canonical constructor; "
+                            + "declare explicit constructors with a unique source parameter."));
+        }
+    }
+
     private static void validateConstructorRelativeSources(final ResolutionContext context,
                                                            final Stmt.ClassDecl declaration,
                                                            final Token where,
@@ -1460,7 +1489,9 @@ public final class DeclarationResolver {
         final var resultType = TypeResolver.classType(context, declaration);
         for (final var parameter : declaration.typeParameters()) {
             if (!parameter.admitsScopedArguments() && !parameter.admitsOnceArguments()) continue;
-            final var sourceIndex = ScopedFlow.constructorSourceIndex(parameters, parameter);
+            final var sourceIndex = declaration.scopedConstructors() && parameter.admitsScopedArguments()
+                    ? ScopedFlow.relativeSourceIndex(parameters, parameter)
+                    : ScopedFlow.constructorSourceIndex(parameters, parameter);
             if ((declaration.dataClass() || declaration.isEffect())
                     && (sourceIndex >= 0 || sourceIndex == -2)) {
                 Zeron.resolutionError(new ResolutionError(
@@ -1475,8 +1506,19 @@ public final class DeclarationResolver {
             if (sourceIndex == -2) {
                 Zeron.resolutionError(new ResolutionError(
                         DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, where,
-                        "The constructor result mentions relative type parameter '" + parameter.name()
-                                + "' from more than one parameter; the relationship is ambiguous."));
+                        declaration.scopedConstructors()
+                                ? "A '" + classGuaranteeLabel(declaration)
+                                        + "' constructor mentions relative type parameter '" + parameter.name()
+                                        + "' from more than one parameter; the relationship is ambiguous."
+                                : "The constructor result mentions relative type parameter '" + parameter.name()
+                                        + "' from more than one parameter; the relationship is ambiguous."));
+            } else if (declaration.scopedConstructors() && parameter.admitsScopedArguments()
+                    && sourceIndex == -1) {
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SCOPED_RELATIONSHIP, where,
+                        "A '" + classGuaranteeLabel(declaration)
+                                + "' constructor must declare a unique parameter mentioning relative type parameter '"
+                                + parameter.name() + "'; source-free construction is not allowed."));
             }
         }
     }

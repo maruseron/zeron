@@ -802,4 +802,43 @@ public final class SourceFormatterTest {
                 .formattedSource().orElseThrow());
     }
 
+    @Test
+    public void omitsRedundantOnceConstructorQualifiersInsideOnceClasses() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = """
+                public once class Stream {
+                    public once constructor new;
+                    public once constructor of(value: Int) = Stream.new();
+                    public once fn drain(): Unit = ();
+                }
+                public scoped once class OnceView<T admits scoped> {
+                    source: FrozenList<T>;
+                    private once constructor new;
+                    public once constructor from(source: FrozenList<scoped T>) = OnceView<T>.new(source);
+                }
+                public scoped class MixedView<T admits scoped> {
+                    source: FrozenList<T>;
+                    private constructor new;
+                    public once constructor onceFrom(source: FrozenList<scoped T>) = MixedView<T>.new(source);
+                }
+                """;
+
+        final var result = SourceFormatter.format(source, "ClassGuarantees.zn", style);
+        assertTrue(result.diagnostics().toString(), result.formattedSource().isPresent());
+        final var formatted = result.formattedSource().orElseThrow();
+
+        assertTrue(formatted, formatted.contains("public once class Stream {"));
+        assertTrue(formatted, formatted.contains("    public constructor new;"));
+        assertTrue(formatted, formatted.contains("    public constructor of(value: Int) = Stream.new();"));
+        assertTrue(formatted, formatted.contains("    public once fn drain(): Unit ="));
+        assertTrue(formatted, formatted.contains("public scoped once class OnceView<T admits scoped> {"));
+        assertTrue(formatted, formatted.contains("    private constructor new;"));
+        assertTrue(formatted, formatted.contains(
+                "    public constructor from(source: FrozenList<scoped T>) = OnceView<T>.new(source);"));
+        assertTrue(formatted, formatted.contains(
+                "    public once constructor onceFrom(source: FrozenList<scoped T>) = MixedView<T>.new(source);"));
+        assertEquals(formatted, SourceFormatter.format(formatted, "ClassGuarantees.zn", style)
+                .formattedSource().orElseThrow());
+    }
+
 }

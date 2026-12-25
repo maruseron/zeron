@@ -59,6 +59,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// Schema 35 adds receiver-context variant metadata: operation, receiver context, stable JVM
     /// name, required/supported slots, default flag, and default dependency slots (ZEP-0253).
     private static final int SCHEMA_WITH_RECEIVER_VARIANTS = 35;
+    /// Schema 36 adds class-level `once` and `scoped` constructor guarantee flags (ZEP-0259).
+    private static final int SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES = 36;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -305,7 +307,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                 .toList()))
                                 .toList(),
                         classExport.dataClass(), dataComponents, List.of(),
-                        classExport.canonicalConstructorEffects(), null, classExport.responseType()));
+                        classExport.canonicalConstructorEffects(), null, classExport.responseType(),
+                        classExport.onceConstructors(), classExport.scopedConstructors()));
                 }
                 case ContractExport contract -> {
                     final var contractName = token(contract.qualifiedName());
@@ -833,8 +836,35 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                               TypeDescriptor responseType,
                               List<FieldExport> fields,
                               ImmutabilityFactExport immutability,
-                              boolean canonicalConstructorOnce)
+                              boolean canonicalConstructorOnce,
+                              boolean onceConstructors,
+                              boolean scopedConstructors)
             implements ExportedDeclaration {
+        public ClassExport(String qualifiedName,
+                           List<TypeParameterDescriptor> typeParameters,
+                           List<ContractUseExport> contracts,
+                           List<TypeDescriptor> canonicalConstructorParameters,
+                           List<String> canonicalConstructorParameterNames,
+                           boolean canonicalConstructorPublic,
+                           boolean effect,
+                           List<NamedConstructorExport> namedConstructors,
+                           List<MethodExport> methods,
+                           List<PropertyExport> properties,
+                           List<PatternExport> patterns,
+                           List<LiteralSuffixExport> literalSuffixes,
+                           boolean dataClass,
+                           List<TypeDescriptor> canonicalConstructorEffects,
+                           TypeDescriptor responseType,
+                           List<FieldExport> fields,
+                           ImmutabilityFactExport immutability,
+                           boolean canonicalConstructorOnce) {
+            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
+                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
+                    namedConstructors, methods, properties, patterns, literalSuffixes,
+                    dataClass, canonicalConstructorEffects, responseType, fields, immutability,
+                    canonicalConstructorOnce, false, false);
+        }
+
         public ClassExport(String qualifiedName,
                            List<TypeParameterDescriptor> typeParameters,
                            List<ContractUseExport> contracts,
@@ -855,7 +885,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
                     canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
                     namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, responseType, fields, immutability, false);
+                    dataClass, canonicalConstructorEffects, responseType, fields, immutability,
+                    false, false, false);
         }
 
         public ClassExport {
@@ -1622,7 +1653,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                 field.type(), field.readOnly()))
                                         .toList(),
                                 immutabilityFacts.apply(classQualifiedName),
-                                classDeclaration.canonicalConstructorOnceResult()));
+                                classDeclaration.canonicalConstructorOnceResult(),
+                                classDeclaration.onceConstructors(),
+                                classDeclaration.scopedConstructors()));
                         classDeclaration.methods().stream().filter(Stmt.Method::isPublic)
                                 .forEach(method -> addDocumentationExport(exports, unit,
                                         classQualifiedName + "." + method.name().lexeme(), method.name()));
@@ -2089,6 +2122,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (input.readInt() != MAGIC) throw new IOException("Not a Zeron library index.");
         final var version = input.readInt();
         if (version != VERSION
+                && version != SCHEMA_WITH_RECEIVER_VARIANTS
                 && version != SCHEMA_WITH_CONSTRUCTOR_ONCE
                 && version != SCHEMA_WITH_CANONICAL_BOUNDS
                 && version != SCHEMA_WITH_PARAMETER_REFINEMENTS
@@ -2310,6 +2344,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 output.writeBoolean(classExport.canonicalConstructorPublic());
                 output.writeBoolean(classExport.canonicalConstructorOnce());
+                output.writeBoolean(classExport.onceConstructors());
+                output.writeBoolean(classExport.scopedConstructors());
                 output.writeBoolean(classExport.effect());
                 output.writeInt(classExport.canonicalConstructorParameters().size());
                 for (final var type : classExport.canonicalConstructorParameters()) writeType(output, type, context);
@@ -2654,6 +2690,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var canonicalPublic = input.readBoolean();
                 final var canonicalOnce = version >= SCHEMA_WITH_CONSTRUCTOR_ONCE
                         && input.readBoolean();
+                final var onceConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
+                        && input.readBoolean();
+                final var scopedConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
+                        && input.readBoolean();
                 final var effect = input.readBoolean();
                 final var constructorParameters = new ArrayList<TypeDescriptor>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -2712,10 +2752,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         ? readType(input, context) : null;
                 final var fields = version >= 22 ? readFields(input, context) : List.<FieldExport>of();
                 final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
+                if (onceConstructors && !canonicalOnce) {
+                    throw new IOException("Inconsistent API index: 'once class' '" + name
+                            + "' canonical constructor must be 'once'.");
+                }
+                if (onceConstructors && constructors.stream()
+                        .anyMatch(constructor -> !constructor.signature().onceResult())) {
+                    throw new IOException("Inconsistent API index: 'once class' '" + name
+                            + "' named constructor must be 'once'.");
+                }
                 yield new ClassExport(name, typeParameters, contracts, constructorParameters,
                         constructorParameterNames, canonicalPublic, effect, constructors, methods, properties,
                         patterns, literalSuffixes, dataClass, constructorEffects, responseType,
-                        fields, immutability, canonicalOnce);
+                        fields, immutability, canonicalOnce, onceConstructors, scopedConstructors);
             }
             case 19 -> {
                 final var name = input.readUTF();

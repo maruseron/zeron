@@ -129,6 +129,49 @@ qualifiers are rejected, and `once` constructors are not accepted on data classe
 anonymous objects, or external/host declarations. Constructor references preserve the result mode,
 so `Stream::new` cannot be assigned to an ordinary function type.
 
+## Class-level constructor guarantees
+
+When every constructor of a class should carry the same construction-result guarantee, place
+`once`, `scoped`, or `scoped once` (in that canonical order) before `class`:
+
+```zeron
+public once class Stream {
+    public constructor new;
+    public constructor of(value: Int) = Stream.new();
+    public once fn drain(): Unit = ();
+}
+
+public scoped class FrozenListView<T admits scoped> is ScopedView<T> {
+    source: FrozenList<T>;
+    private constructor new;
+    public constructor from(source: FrozenList<scoped T>) = FrozenListView<T>.new(source);
+    public borrow fn size(): Int = 1;
+}
+
+public scoped once class OnceView<T admits scoped> is ScopedView<T> {
+    source: FrozenList<T>;
+    private constructor new;
+    public constructor from(source: FrozenList<scoped T>) = OnceView<T>.new(source);
+    public borrow fn size(): Int = 1;
+}
+```
+
+These are class-level invariants rather than overridable defaults:
+
+- In a `once class`, every constructor—including an eligible implicit canonical constructor and
+  private constructors—returns a fresh affine value. Omitting `once` on a constructor inherits it;
+  writing `once` redundantly is allowed and removed by the formatter.
+- In a `scoped class`, the class must declare at least one `admits scoped` type parameter, cannot
+  rely on an implicit canonical constructor, and every explicit constructor must have a unique
+  parameter mentioning each admitted scoped parameter in the result. Source-free and ambiguous
+  constructors are rejected; there is no per-constructor `scoped` keyword.
+- `scoped once class` enforces both guarantees together. Classes with mixed construction needs omit
+  the class marker and keep per-constructor `once` where required.
+
+Class-level guarantees apply only to construction results; methods, fields, properties, receivers,
+and contracts are unchanged. Data classes, effect classes, and external/host classes do not accept
+them.
+
 ## Static functions
 
 A class can group a receiver-free helper with its instance API by declaring it `static`. The

@@ -34,7 +34,7 @@ final class SourceFormatter {
             return new Result(Optional.empty(), parse.diagnostics());
         }
 
-        final var tokens = sortImports(scan.tokens());
+        final var tokens = stripRedundantOnceConstructorQualifiers(sortImports(scan.tokens()));
         final var formatter = new TokenFormatter(tokens, style);
         final var formatted = formatter.format();
         final var newline = newlineOf(source);
@@ -119,6 +119,72 @@ final class SourceFormatter {
         output.addAll(tokens.subList(imports.getLast().end() + 1, tokens.size()));
         output.add(input.getLast());
         return List.copyOf(output);
+    }
+
+    /// ZEP-0259: inside a `once class` or `scoped once class`, an explicit `once` qualifier on a
+    /// constructor declaration is redundant and omitted from the canonical formatted output.
+    private static List<Token> stripRedundantOnceConstructorQualifiers(final List<Token> input) {
+        final var dropped = new HashSet<Integer>();
+        var braceDepth = 0;
+        var onceClassBodyDepth = -1;
+        for (var index = 0; index < input.size(); index++) {
+            final var token = input.get(index);
+            final var type = token.type();
+            if (type == TokenType.EOF) break;
+            if (type.isComment()) continue;
+            if (type == TokenType.LEFT_BRACE) {
+                braceDepth++;
+                continue;
+            }
+            if (type == TokenType.RIGHT_BRACE) {
+                if (braceDepth == onceClassBodyDepth) onceClassBodyDepth = -1;
+                braceDepth = Math.max(0, braceDepth - 1);
+                continue;
+            }
+            if (braceDepth == 0 && type == TokenType.CLASS && isOnceClassHeader(input, index)) {
+                var cursor = index + 1;
+                while (cursor < input.size() && input.get(cursor).type() != TokenType.LEFT_BRACE
+                        && input.get(cursor).type() != TokenType.SEMICOLON
+                        && input.get(cursor).type() != TokenType.EOF) {
+                    cursor++;
+                }
+                if (cursor < input.size() && input.get(cursor).type() == TokenType.LEFT_BRACE) {
+                    onceClassBodyDepth = 1;
+                    braceDepth = 1;
+                    index = cursor;
+                }
+                continue;
+            }
+            if (braceDepth == onceClassBodyDepth && (type == TokenType.PUBLIC || type == TokenType.PRIVATE)) {
+                final var onceIndex = TokenFormatter.nextNonCommentIndex(input, index + 1);
+                if (onceIndex < input.size() && input.get(onceIndex).type() == TokenType.IDENTIFIER
+                        && input.get(onceIndex).lexeme().equals("once")) {
+                    final var constructorIndex = TokenFormatter.nextNonCommentIndex(input, onceIndex + 1);
+                    if (constructorIndex < input.size()
+                            && input.get(constructorIndex).type() == TokenType.CONSTRUCTOR) {
+                        dropped.add(onceIndex);
+                    }
+                }
+            }
+        }
+        if (dropped.isEmpty()) return input;
+        final var output = new ArrayList<Token>(input.size() - dropped.size());
+        for (var index = 0; index < input.size(); index++) {
+            if (!dropped.contains(index)) output.add(input.get(index));
+        }
+        return List.copyOf(output);
+    }
+
+    private static boolean isOnceClassHeader(final List<Token> tokens, final int classIndex) {
+        var cursor = TokenFormatter.previousNonCommentIndex(tokens, classIndex - 1);
+        while (cursor >= 0) {
+            final var token = tokens.get(cursor);
+            if (token.type() != TokenType.IDENTIFIER) break;
+            if (token.lexeme().equals("once")) return true;
+            if (!token.lexeme().equals("scoped")) break;
+            cursor = TokenFormatter.previousNonCommentIndex(tokens, cursor - 1);
+        }
+        return false;
     }
 
     private record ImportSegment(int start, int end, String qualifiedName, String localName) {}

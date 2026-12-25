@@ -61,7 +61,7 @@ numbers follow ZEP allocation order, not execution order.
 | 20 | E | [ZEP-0238](../../zeps/ZEP-0238.md) | Read-only views for mutable collections: view contracts, `Iterable`/`Sized`/`List` adoption, the `for` protocol, and `Set`/`Map`/`Pair` | 11–15, 19 | Shipped | `0.12.0` |
 | 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Ready | — |
 | 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Ready | — |
-| 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Accepted | — |
+| 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Ready | — |
 
 ## Milestones
 
@@ -75,7 +75,7 @@ The workstream is grouped into five implementation milestones (A–E), the end c
 | D | Mutation and joins | 13, 14, 19 | Mutable containers, variance and projections, joins and empty origins, and the equation and combinator surface | Shipped in `0.12.0` |
 | E | Selection and adoption | 15, 16, 20 | Standard-library admissibility, the index and snapshot surface, and read-only views for mutable collections | Parts 15 and 20 shipped in `0.12.0`; part 16 remains Draft and is not nominated |
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Shipped in `0.12.0`; intentionally last |
-| G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor guarantees for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are Accepted; implementation pending |
+| G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor guarantees for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are `Ready` |
 | H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Part 22 is Accepted; implementation pending |
 
 Milestones are concern groups, not strictly serial phases. The dependency graph gives the execution
@@ -300,13 +300,15 @@ schema 34 carry the flag, with schema 33 still readable. The part is not on the 
 not part of the `0.12.0` release; standard-library adoption, including `Stream` and view
 constructors, is follow-up work.
 
-Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) accepts the class-level guarantees of part 21. A `once
+Part 23 ([ZEP-0259](../../zeps/ZEP-0259.md)) implements the class-level guarantees of part 21. A `once
 class` makes every constructor and the eligible implicit canonical constructor affine; a `scoped
 class` requires every constructor to satisfy the unique-source equation and rejects source-free
 independent construction; `scoped once class` combines them. These are guarantees with no ordinary
 opt-out, not overridable defaults. The guarantees share the class declaration slot, formatter order,
-and API-index class flags, while the relative relation remains signature-derived. Part 23 depends on
-part 21; standard-library adoption remains follow-up work.
+and API-index class flags, while the relative relation remains signature-derived. It was implemented
+on 2026-12-24 and is `Ready`: the parser, formatter, highlighter, constructor checks, constructor
+references, and API-index schema 36 carry the flags, with schema 35 still readable. Part 23 depends
+on part 21; standard-library adoption remains follow-up work.
 
 ### H. Receiver-context contract variants
 

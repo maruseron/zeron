@@ -4,11 +4,13 @@
 
 ### Compatibility and migration
 
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 35:
-  schema 34 records whether the canonical constructor is a `once` constructor, while schema 35
-  adds receiver-context variant metadata for contract and class exports. Schemas 33 and 34 remain
-  readable; missing flags and variant metadata read as ordinary construction and the single
-  ordinary variant. Rebuild compiled standard libraries and their API indexes.
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 36:
+  schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
+  receiver-context variant metadata for contract and class exports, and schema 36 adds class-level
+  `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags.
+  Schemas 33, 34, and 35 remain readable; missing flags and variant metadata read as ordinary
+  construction, no class-level constructor guarantee, and the single ordinary variant. Rebuild
+  compiled standard libraries and their API indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -41,6 +43,20 @@
   and termination controls. Added `ProcessFailure` with portable kinds and `ProcessOutput`;
   nonzero exits stay ordinary data. Updated the guide, workstream, release candidate records, and
   stdlib runtime suite; added process guide chapter.
+
+### Scoped resources
+
+- ZEP-0259: added class-level constructor result guarantees (`once class`, `scoped class`, and
+  `scoped once class`). A `once class` makes every constructor and the eligible implicit canonical
+  constructor affine (omitted `once` inherits; redundant explicit `once` is formatted away); a
+  `scoped class` requires at least one `admits scoped` type parameter, rejects implicit canonical
+  and source-free explicit constructors, and enforces the ZEP-0237 unique-source equation on every
+  constructor; `scoped once class` combines both in canonical `scoped once` order without
+  per-constructor `scoped` keywords. Updated the grammar, parser, formatter, ANSI/TextMate
+  highlighters, constructor resolution, constructor references, and API-index schema 36 (recording
+  class-level guarantee flags and effective per-constructor `once` flags with consistency checks,
+  while keeping the relative relation signature-derived). Data classes, effect classes, external
+  classes, and standard-library adoption remain out of scope.
 
 ### Project builds
 

@@ -551,7 +551,8 @@ public sealed interface Stmt {
                      boolean dataClass, List<ProductComponent> dataComponents,
                      List<InitializerBlock> initializerBlocks,
                      List<TypeDescriptor> declaredConstructorEffects,
-                     Token closingBrace, TypeDescriptor responseType) implements Stmt, Decl {
+                     Token closingBrace, TypeDescriptor responseType,
+                     boolean onceConstructors, boolean scopedConstructors) implements Stmt, Decl {
         public ClassDecl {
             patterns = List.copyOf(patterns);
             staticFunctions = List.copyOf(staticFunctions);
@@ -566,6 +567,27 @@ public sealed interface Stmt {
             if (!dataClass && (!dataComponents.isEmpty() || !initializerBlocks.isEmpty())) {
                 throw new IllegalArgumentException("Only data classes may have components or initializer blocks.");
             }
+        }
+
+        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
+                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
+                         Constructor constructor, List<NamedConstructor> namedConstructors,
+                         List<Method> methods, List<Stmt.Function> staticFunctions,
+                         List<Pattern> patterns,
+                         boolean isPublic, boolean isEffect,
+                         List<Token> derivedContracts, List<Token> storedStateOrder,
+                         List<ContractUse> higherKindedContractUses,
+                         List<Witness> higherKindedImplementations,
+                         List<LiteralSuffix> literalSuffixes,
+                         boolean dataClass, List<ProductComponent> dataComponents,
+                         List<InitializerBlock> initializerBlocks,
+                         List<TypeDescriptor> declaredConstructorEffects,
+                         Token closingBrace, TypeDescriptor responseType) {
+            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
+                    methods, staticFunctions, patterns, isPublic, isEffect, derivedContracts,
+                    storedStateOrder, higherKindedContractUses, higherKindedImplementations,
+                    literalSuffixes, dataClass, dataComponents, initializerBlocks,
+                    declaredConstructorEffects, closingBrace, responseType, false, false);
         }
 
         public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
@@ -715,7 +737,8 @@ public sealed interface Stmt {
         }
 
         public boolean canonicalConstructorOnceResult() {
-            return !dataClass && constructor != null && constructor.onceResult();
+            return !dataClass && !isEffect
+                    && (onceConstructors || (constructor != null && constructor.onceResult()));
         }
 
         public List<TypeDescriptor> canonicalConstructorTypes() {
@@ -792,9 +815,13 @@ public sealed interface Stmt {
         }
     }
 
-    record Constructor(Token name, boolean isPublic, boolean onceResult) {
+    record Constructor(Token name, boolean isPublic, boolean onceResult, boolean implicit) {
         public Constructor(final Token name, final boolean isPublic) {
-            this(name, isPublic, false);
+            this(name, isPublic, false, false);
+        }
+
+        public Constructor(final Token name, final boolean isPublic, final boolean onceResult) {
+            this(name, isPublic, onceResult, false);
         }
     }
 

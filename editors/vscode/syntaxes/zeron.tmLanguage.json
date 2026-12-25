@@ -282,7 +282,7 @@
           }
         },
         {
-          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|constructor|Self|[A-Z][A-Za-z0-9_]*))",
+          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {
               "name": "storage.modifier.scoped.zeron"
@@ -290,7 +290,7 @@
           }
         },
         {
-          "match": "\\b(once)\\b(?=\\s+(?:fn|mut|&|constructor|Self|[A-Z][A-Za-z0-9_]*))",
+          "match": "\\b(once)\\b(?=\\s+(?:fn|mut|&|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {
               "name": "storage.modifier.once.zeron"

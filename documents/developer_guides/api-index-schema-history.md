@@ -56,6 +56,7 @@ release unless noted.
 | 33 | `488965b1` | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Shipped in `0.12.0` (schema 33, stdlib 33); standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`, and standard-library API 33 adds wall-clock `Timestamp` and `WallClock` (ZEP-0248). |
 | 34 | - | 2026-12-24 | ZEP-0252 class exports record whether the canonical constructor is a `once` constructor. Named-constructor signatures already carry their `once` result flag; the relative-origin relation stays signature-derived. Schema 33 remains readable and reads the missing flag as ordinary. | Pending `0.13.0`; stdlib API stays 34. |
 | 35 | - | 2026-12-24 | ZEP-0253 receiver-context contract variants. Contract and class exports include `ReceiverVariantExport` records naming the operation, receiver context, JVM method name, default flag, and default dependency closure. Schema 34 remains readable and reads missing variant metadata as the single ordinary variant. | Pending `0.13.0`; stdlib API stays 34. |
+| 36 | - | 2026-12-24 | ZEP-0259 class-level constructor result guarantees. Class exports record class-level `once` and `scoped` guarantee flags alongside effective per-constructor `once` flags (with consistency checks); the relative-origin relation stays signature-derived. Schema 35 remains readable with both class flags false. | Pending `0.13.0`; stdlib API stays 34. |
 
 ### Compatibility notes
 
@@ -69,6 +70,8 @@ release unless noted.
   ordinary bounds, so old indexes never implicitly acquire canonical obligations.
 - Schema 34 remains readable by the schema-35 reader; absent receiver-variant metadata reads as the
   single ordinary variant with its unsuffixed JVM name.
+- Schema 35 remains readable by the schema-36 reader; absent class-level constructor guarantee flags
+  read as false (ordinary class).
 - The schema 28 -> 29 transition replaces parallel flag lists with per-parameter mode bytes, and
   schema 25 -> 26 changes a JVM result ABI, so those readers cannot reinterpret old records
   silently.

@@ -480,6 +480,7 @@ public final class Parser {
                 if (match(ANNOTATION)) return annotationDeclaration(true);
                 if (matchSoftKeyword("handler")) return namedHandlerDeclaration(true);
                 if (matchSoftKeyword("model")) return modelDeclaration(true);
+                if (isClassConstructorModeStart()) return qualifiedClassDeclaration(true);
                 if (matchSoftKeyword("data")) {
                     consume(CLASS, "Expect 'class' after 'data'.");
                     return classDeclaration(true, false, true);
@@ -516,6 +517,7 @@ public final class Parser {
                 throw error(previous(), DiagnosticCatalog.INVALID_VISIBILITY,
                         "Only values, functions, classes, contracts, types, and extensions may be public.");
             }
+            if (levelMarker == null && isClassConstructorModeStart()) return qualifiedClassDeclaration(false);
             if (levelMarker == null && matchSoftKeyword("data")) {
                 consume(CLASS, "Expect 'class' after 'data'.");
                 return classDeclaration(false, false, true);
@@ -2084,13 +2086,91 @@ public final class Parser {
         private boolean reified;
     }
 
+    private static final java.util.Set<String> CLASS_CONSTRUCTOR_MODES =
+            java.util.Set.of("once", "scoped");
+
+    private record ClassConstructorModes(boolean scoped, boolean once, Token first) {}
+
+    /// ZEP-0259: whether leading soft `scoped`/`once` modifiers introduce a class declaration
+    /// (including unsupported targets such as `data class`, `effect`, or `external class`, so they
+    /// receive targeted diagnostics instead of falling through).
+    private boolean isClassConstructorModeStart() {
+        var index = current;
+        var seen = false;
+        while (index < tokens.size() && tokens.get(index).type() == IDENTIFIER
+                && CLASS_CONSTRUCTOR_MODES.contains(tokens.get(index).lexeme())) {
+            seen = true;
+            index++;
+        }
+        if (!seen || index >= tokens.size()) return false;
+        final var next = tokens.get(index);
+        if (next.type() == CLASS || next.type() == EFFECT) return true;
+        if (next.type() == EXTERNAL) {
+            return index + 1 < tokens.size() && tokens.get(index + 1).type() == CLASS;
+        }
+        return next.type() == IDENTIFIER && next.lexeme().equals("data")
+                && index + 1 < tokens.size() && tokens.get(index + 1).type() == CLASS;
+    }
+
+    private ClassConstructorModes parseClassConstructorModes() {
+        var scoped = false;
+        var once = false;
+        Token first = null;
+        while (check(IDENTIFIER) && CLASS_CONSTRUCTOR_MODES.contains(peek().lexeme())) {
+            final var mode = advance();
+            if (first == null) first = mode;
+            if (mode.lexeme().equals("scoped")) {
+                if (scoped) {
+                    error(mode, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "Duplicate 'scoped' class constructor guarantee.");
+                } else if (once) {
+                    error(mode, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "The canonical order is 'scoped once'.");
+                }
+                scoped = true;
+            } else {
+                if (once) {
+                    error(mode, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                            "Duplicate 'once' class constructor guarantee.");
+                }
+                once = true;
+            }
+        }
+        return new ClassConstructorModes(scoped, once, first);
+    }
+
+    private Stmt qualifiedClassDeclaration(final boolean isTopLevelPublic) {
+        final var modes = parseClassConstructorModes();
+        final var label = modes.scoped() && modes.once() ? "scoped once"
+                : modes.scoped() ? "scoped" : "once";
+        if (matchSoftKeyword("data")) {
+            error(modes.first(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "Data classes cannot declare class-level '" + label + "' constructor guarantees.");
+            consume(CLASS, "Expect 'class' after 'data'.");
+            return classDeclaration(isTopLevelPublic, false, true, false, false);
+        }
+        if (match(EFFECT)) {
+            error(modes.first(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                    "Effect classes cannot declare class-level '" + label + "' constructor guarantees.");
+            return effectDeclarationOrAlias(isTopLevelPublic);
+        }
+        if (match(EXTERNAL)) {
+            error(modes.first(), DiagnosticCatalog.INVALID_EXTERNAL_FUNCTION_DECLARATION,
+                    "External classes cannot declare class-level '" + label + "' constructor guarantees.");
+            consume(CLASS, "Expect 'class' after 'external'.");
+            return externalClassDeclaration(isTopLevelPublic);
+        }
+        consume(CLASS, "Expect 'class' after class-level constructor guarantee.");
+        return classDeclaration(isTopLevelPublic, false, false, modes.once(), modes.scoped());
+    }
+
     private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic) {
-        return classDeclaration(isTopLevelPublic, false, false);
+        return classDeclaration(isTopLevelPublic, false, false, false, false);
     }
 
     private Stmt effectDeclarationOrAlias(final boolean isPublic) {
         if (matchSoftKeyword("alias")) return effectAliasDeclaration(isPublic);
-        return classDeclaration(isPublic, true, false);
+        return classDeclaration(isPublic, true, false, false, false);
     }
 
     /// A named, closed effect row: `effect alias Name = { First, Second };`. `alias` is a soft
@@ -2114,6 +2194,14 @@ public final class Parser {
     private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic,
                                             final boolean isEffect,
                                             final boolean isDataClass) {
+        return classDeclaration(isTopLevelPublic, isEffect, isDataClass, false, false);
+    }
+
+    private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic,
+                                            final boolean isEffect,
+                                            final boolean isDataClass,
+                                            final boolean onceConstructors,
+                                            final boolean scopedConstructors) {
         final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect class name."));
         rejectSelfDeclarationName(name, "Class");
         final var typeParameters = typeParameterDeclaration(name, true, false, true);
@@ -2280,16 +2368,19 @@ public final class Parser {
                             error(constructorName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                     "Effect classes cannot declare a 'once' constructor.");
                         }
+                        final var effectiveConstructorOnce = constructorOnce || onceConstructors;
                         if (constructorName.lexeme().equals("new")) {
                             if (constructor != null) error(constructorName,
                                     DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
                                     "A class can declare only one canonical constructor.");
                             consume(SEMICOLON, "Expect ';' after canonical constructor declaration.");
-                            constructor = new Stmt.Constructor(constructorName, isPublic, constructorOnce);
+                            constructor = new Stmt.Constructor(constructorName, isPublic,
+                                    effectiveConstructorOnce, false);
                             documentedMemberName = constructorName;
                         } else {
                             final var named = namedConstructor(constructorName, isPublic, name,
-                                    List.copyOf(typeParameters.values()), isTopLevelPublic, constructorOnce);
+                                    List.copyOf(typeParameters.values()), isTopLevelPublic,
+                                    effectiveConstructorOnce);
                             namedConstructors.add(named);
                             documentedMemberName = named.name();
                         }
@@ -2470,7 +2561,7 @@ public final class Parser {
                 }
                 if (constructor == null) {
                 final var canonicalName = new Token(IDENTIFIER, "new", null, name.span());
-                constructor = new Stmt.Constructor(canonicalName, true);
+                constructor = new Stmt.Constructor(canonicalName, true, onceConstructors, true);
                 }
             return new Stmt.ClassDecl(name, List.copyOf(typeParameters.values()), List.copyOf(contractUses),
                     List.copyOf(fields), List.copyOf(properties), constructor,
@@ -2479,7 +2570,7 @@ public final class Parser {
                     derivedContracts, storedStateOrder,
                     higherKindedContractUses, higherKindedImplementations, literalSuffixes,
                     isDataClass, dataComponents, initializerBlocks, List.of(), closingBrace,
-                    responseType);
+                    responseType, onceConstructors, scopedConstructors);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
             activeSelfType = enclosingSelfType;

@@ -66,7 +66,7 @@ final class BytecodeEmitter {
             context.classFile.buildTo(namespacePath.toAbsolutePath(), ClassDesc.of(namespace.getKey()), builder -> {
                 builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
                 builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL);
-                final var nestMembers = validatedNewtypeNestMembers(context, namespace.getKey());
+                final var nestMembers = context.validatedNewtypeNestMembers(namespace.getKey());
                 if (!nestMembers.isEmpty()) {
                     builder.with(NestMembersAttribute.ofSymbols(nestMembers));
                 }
@@ -155,10 +155,12 @@ final class BytecodeEmitter {
         context.classFile.buildTo(holderPath.toAbsolutePath(), ClassDesc.of(holderName), builder -> {
             builder.withVersion(ClassFile.JAVA_25_VERSION, 0);
             builder.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL);
-            final var nestMembers = nestMembersForMainClass(context);
-            if (holderName.equals(context.mainClassName) && !nestMembers.isEmpty()
+            if (holderName.equals(context.mainClassName)
                     && !context.lambdaPlan.lambdaImplementations().isEmpty()) {
-                builder.with(NestMembersAttribute.ofSymbols(nestMembers));
+                final var nestMembers = nestMembersForMainClass(context);
+                if (!nestMembers.isEmpty()) {
+                    builder.with(NestMembersAttribute.ofSymbols(nestMembers));
+                }
             }
             DeclarationEmitter.generateClass(context, builder, unitDeclarations, isEntryHolder);
         });
@@ -4069,38 +4071,9 @@ final class BytecodeEmitter {
                 .map(declaration -> declaration.name().lexeme())
                 .filter(name -> !name.equals(context.mainClassName)
                         && !context.metadata.metadataTypeNames().contains(name)
-                        && !isValidatedNewtype(context, name)
+                        && !context.isValidatedNewtype(name)
                         && isSamePackage(name, context.mainClassName))
                 .map(ClassDesc::of)
-                .toList();
-    }
-
-    private static boolean isValidatedNewtype(final CompilationContext context, final String typeName) {
-        return context.compilationUnits.stream()
-                .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
-                .map(NamespaceMembers.Member::declaration)
-                .filter(Stmt.NewtypeDecl.class::isInstance)
-                .map(Stmt.NewtypeDecl.class::cast)
-                .anyMatch(newtype -> newtype.validator() != null
-                        && newtype.name().lexeme().equals(typeName));
-    }
-
-    private static List<ClassDesc> validatedNewtypeNestMembers(final CompilationContext context,
-                                                               final String namespaceOwner) {
-        return context.compilationUnits.stream()
-                .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream()
-                        .map(NamespaceMembers.Member::declaration)
-                        .filter(Stmt.NewtypeDecl.class::isInstance)
-                        .map(Stmt.NewtypeDecl.class::cast)
-                        .filter(newtype -> newtype.validator() != null)
-                        .filter(newtype -> {
-                            final var namespaceName = newtype.name().lexeme()
-                                    .substring(newtype.name().lexeme().lastIndexOf('.') + 1);
-                            return CompilationMetadata.namespaceOwner(unit.packageName(), namespaceName)
-                                    .equals(namespaceOwner);
-                        })
-                        .map(newtype -> ClassDesc.of(newtype.name().lexeme())))
-                .distinct()
                 .toList();
     }
 

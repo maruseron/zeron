@@ -1,7 +1,11 @@
 package com.maruseron.zeron.ast;
 
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class NamespaceMembers {
     public record Member(String namespaceName, Stmt declaration,
@@ -15,9 +19,60 @@ public final class NamespaceMembers {
         }
     }
 
+    private static final ReferenceQueue<List<Stmt>> FLATTEN_QUEUE = new ReferenceQueue<>();
+    private static final Map<Integer, List<WeakFlattenEntry>> FLATTEN_CACHE = new HashMap<>();
+
     private NamespaceMembers() {}
 
+    /// Flattens namespace, bundle, witness, and class companion members. The result is cached by
+    /// list identity; callers must pass an immutable declaration snapshot, as `CompilationUnit`
+    /// and namespace declarations do.
     public static List<Member> flatten(final List<Stmt> declarations) {
+        final var hash = System.identityHashCode(declarations);
+        synchronized (FLATTEN_CACHE) {
+            purgeClearedEntries();
+            final var cached = cachedMembers(declarations, hash);
+            if (cached != null) return cached;
+        }
+        final var flattened = flattenUncached(declarations);
+        synchronized (FLATTEN_CACHE) {
+            purgeClearedEntries();
+            final var cached = cachedMembers(declarations, hash);
+            if (cached != null) return cached;
+            FLATTEN_CACHE.computeIfAbsent(hash, _ -> new ArrayList<>())
+                    .add(new WeakFlattenEntry(declarations, hash, flattened));
+            return flattened;
+        }
+    }
+
+    static void invalidateCache() {
+        synchronized (FLATTEN_CACHE) {
+            FLATTEN_CACHE.clear();
+        }
+    }
+
+    private static List<Member> cachedMembers(final List<Stmt> declarations, final int hash) {
+        final var entries = FLATTEN_CACHE.get(hash);
+        if (entries == null) return null;
+        for (final var entry : entries) {
+            if (entry.get() == declarations) return entry.members;
+        }
+        return null;
+    }
+
+    private static void purgeClearedEntries() {
+        while (true) {
+            final var cleared = FLATTEN_QUEUE.poll();
+            if (cleared == null) return;
+            final var entry = (WeakFlattenEntry) cleared;
+            final var entries = FLATTEN_CACHE.get(entry.hash);
+            if (entries == null) continue;
+            entries.remove(entry);
+            if (entries.isEmpty()) FLATTEN_CACHE.remove(entry.hash);
+        }
+    }
+
+    private static List<Member> flattenUncached(final List<Stmt> declarations) {
         final var members = new ArrayList<Member>();
         for (final var declaration : declarations) {
             final var annotations = declaration instanceof Stmt.AnnotatedDeclaration annotated
@@ -66,6 +121,17 @@ public final class NamespaceMembers {
                     members.add(new Member(namespaceName, method.implementation()));
                 }
             }
+        }
+    }
+
+    private static final class WeakFlattenEntry extends WeakReference<List<Stmt>> {
+        final int hash;
+        final List<Member> members;
+
+        WeakFlattenEntry(final List<Stmt> declarations, final int hash, final List<Member> members) {
+            super(declarations, FLATTEN_QUEUE);
+            this.hash = hash;
+            this.members = members;
         }
     }
 

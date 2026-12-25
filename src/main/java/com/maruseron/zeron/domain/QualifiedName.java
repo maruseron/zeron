@@ -16,9 +16,9 @@ public record QualifiedName(List<String> packageParts, String simpleName) {
     }
 
     public String binaryName() {
-        return String.join(".", packageParts.isEmpty()
-                ? List.of(simpleName)
-                : java.util.stream.Stream.concat(packageParts.stream(), java.util.stream.Stream.of(simpleName)).toList());
+        return packageParts.isEmpty()
+                ? simpleName
+                : String.join(".", packageParts) + "." + simpleName;
     }
 
     @Override

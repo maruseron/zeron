@@ -4,12 +4,15 @@ import java.util.Objects;
 
 public non-sealed class NominalDescriptor implements TypeDescriptor {
     private QualifiedName qualifiedName;
+    private String binaryName;
+
     public NominalDescriptor(String name) {
         this.qualifiedName = QualifiedName.parse(name);
+        this.binaryName = qualifiedName.binaryName();
     }
 
     public String name() {
-        return qualifiedName.binaryName();
+        return binaryName;
     }
 
     public QualifiedName qualifiedName() {
@@ -19,7 +22,8 @@ public non-sealed class NominalDescriptor implements TypeDescriptor {
     public void resolveName(final String name) {
         if (qualifiedName.packageParts().isEmpty()) {
             qualifiedName = QualifiedName.parse(name);
-        } else if (!qualifiedName.binaryName().equals(name)) {
+            binaryName = qualifiedName.binaryName();
+        } else if (!binaryName.equals(name)) {
             throw new IllegalStateException("A qualified type name cannot be changed.");
         }
     }

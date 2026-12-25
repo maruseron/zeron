@@ -484,10 +484,14 @@ public sealed interface Stmt {
         public Token closingBrace() { return closingBrace; }
         public String bundleName() { return bundleName; }
         public void setBundleName(final String bundleName) { this.bundleName = bundleName; }
-        public void addMethod(final WitnessMethod method) { methods.add(method); }
+        public void addMethod(final WitnessMethod method) {
+            methods.add(method);
+            NamespaceMembers.invalidateCache();
+        }
         public void resetMethodsToDeclarations() {
             methods.clear();
             methods.addAll(declaredMethods);
+            NamespaceMembers.invalidateCache();
         }
     }
 

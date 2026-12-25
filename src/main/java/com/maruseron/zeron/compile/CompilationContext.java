@@ -24,9 +24,11 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 final class CompilationContext {
     /// A `using` scope either holds per-resource locals (`resourceLocals`, static count) or an
@@ -47,6 +49,8 @@ final class CompilationContext {
     final FunctionBindingRegistry functionBindings;
     final CompilationOptions options;
     final Map<Stmt, String> sourcePathsByDeclaration = new IdentityHashMap<>();
+    private final Set<String> validatedNewtypeNames = new java.util.HashSet<>();
+    private final Map<String, Set<ClassDesc>> validatedNewtypeNestsByOwner = new HashMap<>();
     private final Map<ClassDesc, ClassHierarchyResolver.ClassHierarchyInfo> generatedTypes = new HashMap<>();
     private final Map<FunctionShapeKey, Boolean> emittedShapes = new HashMap<>();
 
@@ -103,6 +107,7 @@ final class CompilationContext {
         this.functionBindings = Objects.requireNonNull(functionBindings);
         this.options = Objects.requireNonNull(options);
         metadata = new CompilationMetadata(compilationUnits, this.libraries, mainClassName);
+        indexValidatedNewtypes();
         topLevelDeclarations = compilationUnits.stream().filter(unit -> !unit.metadataOnly())
                 .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
                 .map(NamespaceMembers.Member::declaration).toList();
@@ -112,6 +117,30 @@ final class CompilationContext {
             }
         }
         this.mainClassName = mainClassName;
+    }
+
+    private void indexValidatedNewtypes() {
+        for (final var unit : compilationUnits) {
+            for (final var member : NamespaceMembers.flatten(unit.declarations())) {
+                if (!(member.declaration() instanceof Stmt.NewtypeDecl newtype)
+                        || newtype.validator() == null) continue;
+                final var typeName = newtype.name().lexeme();
+                validatedNewtypeNames.add(typeName);
+                final var namespaceName = typeName.substring(typeName.lastIndexOf('.') + 1);
+                final var owner = CompilationMetadata.namespaceOwner(unit.packageName(), namespaceName);
+                validatedNewtypeNestsByOwner.computeIfAbsent(owner, _ -> new LinkedHashSet<>())
+                        .add(ClassDesc.of(typeName));
+            }
+        }
+    }
+
+    boolean isValidatedNewtype(final String typeName) {
+        return validatedNewtypeNames.contains(typeName);
+    }
+
+    List<ClassDesc> validatedNewtypeNestMembers(final String namespaceOwner) {
+        final var members = validatedNewtypeNestsByOwner.get(namespaceOwner);
+        return members == null ? List.of() : List.copyOf(members);
     }
 
     private static ClassHierarchyResolver sourceTypeResolver(

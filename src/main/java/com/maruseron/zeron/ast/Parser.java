@@ -3078,7 +3078,7 @@ public final class Parser {
                 && CONSTRUCTOR_QUALIFIERS.contains(tokens.get(index).lexeme())) {
             index++;
         }
-        return index < tokens.size() && tokens.get(index).type() == CONSTRUCTOR;
+        return index > current && index < tokens.size() && tokens.get(index).type() == CONSTRUCTOR;
     }
 
     private Stmt.NamedConstructor namedConstructor(final Token constructorName,

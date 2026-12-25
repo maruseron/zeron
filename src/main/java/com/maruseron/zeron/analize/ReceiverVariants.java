@@ -151,6 +151,8 @@ public final class ReceiverVariants {
         final var family = ContractComposition.closure(contracts, root).stream()
                 .flatMap(applied -> applied.declaration().methods().stream())
                 .filter(method -> method.name().lexeme().equals(sourceName))
+                .map(method -> method.typeDescriptor().receiverContext())
+                .distinct()
                 .count() > 1;
         return family ? receiverContext.jvmName(sourceName) : sourceName;
     }
@@ -161,14 +163,17 @@ public final class ReceiverVariants {
                                   final ReceiverContext receiverContext) {
         if (receiverContext.ordinary()) return sourceName;
         final var classFamily = owner.methods().stream()
-                .filter(method -> method.name().lexeme().equals(sourceName)).count() > 1;
-        final var contractFamily = ContractComposition.forClass(contracts, owner).stream()
-                .anyMatch(applied -> applied.declaration().methods().stream()
-                        .anyMatch(method -> method.name().lexeme().equals(sourceName)
-                                && method.typeDescriptor().receiverContext() == receiverContext
-                                && applied.declaration().methods().stream()
-                                        .filter(other -> other.name().lexeme().equals(sourceName))
-                                        .count() > 1));
+                .filter(method -> method.name().lexeme().equals(sourceName))
+                .map(method -> method.typeDescriptor().receiverContext())
+                .distinct()
+                .count() > 1;
+        final var contractClosure = ContractComposition.forClass(contracts, owner);
+        final var contractFamily = contractClosure.stream()
+                .flatMap(applied -> applied.declaration().methods().stream())
+                .filter(method -> method.name().lexeme().equals(sourceName))
+                .map(method -> method.typeDescriptor().receiverContext())
+                .distinct()
+                .count() > 1;
         return classFamily || contractFamily ? receiverContext.jvmName(sourceName) : sourceName;
     }
 

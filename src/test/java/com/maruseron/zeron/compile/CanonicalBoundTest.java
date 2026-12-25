@@ -932,10 +932,12 @@ public final class CanonicalBoundTest {
                 }
             }
             if (matches) {
-                final var older = new byte[bytes.length - 1];
+                // Schema 35 appended a 4-byte receiver-variant count (0 for this synthetic index).
+                final var tailTrim = 4;
+                final var older = new byte[bytes.length - 1 - tailTrim];
                 System.arraycopy(bytes, 0, older, 0, offset + pattern.length - 1);
                 System.arraycopy(bytes, offset + pattern.length, older, offset + pattern.length - 1,
-                        bytes.length - offset - pattern.length);
+                        bytes.length - offset - pattern.length - tailTrim);
                 Files.write(indexPath, older);
                 return;
             }

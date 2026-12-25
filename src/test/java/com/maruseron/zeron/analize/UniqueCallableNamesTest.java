@@ -68,7 +68,7 @@ public final class UniqueCallableNamesTest {
                 """));
         assertTrue(contractResult.errors().toString(),
                 contractResult.errors().stream()
-                        .anyMatch(error -> error.message().contains("Contract method name")));
+                        .anyMatch(error -> error.message().contains("Contract method 'choose' already declares")));
     }
 
     private List<Stmt> parse(final String source) {

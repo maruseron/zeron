@@ -95,7 +95,8 @@ final class BytecodeEmitter {
                 exportedShapes(context),
                 function -> function instanceof Stmt.Function predicateFunction
                         ? context.resolution.predicateEncoding(predicateFunction) : null,
-                context.resolution::parameterRefinementEncodings);
+                context.resolution::parameterRefinementEncodings,
+                context.resolution::returnRefinementEncoding);
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
     }
 

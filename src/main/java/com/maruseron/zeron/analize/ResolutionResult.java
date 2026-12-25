@@ -38,7 +38,9 @@ public record ResolutionResult(
         Map<Token, List<String>> parameterRefinementDetails,
         Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>> parameterRefinementFormulas,
         Map<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
-        Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots) {
+        Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
+        Map<Token, String> returnRefinementDetails,
+        Map<Stmt.FunctionDeclaration, String> returnRefinementEncodings) {
 
     public record EntryPoint(Stmt.FunctionDeclaration main, boolean passArguments,
                              TypeDescriptor valueType, Expr.EvidenceArgument runEvidence,
@@ -72,6 +74,8 @@ public record ResolutionResult(
         parameterRefinementFormulas = immutableIdentityMap(parameterRefinementFormulas);
         parameterRefinementEncodings = immutableIdentityMap(parameterRefinementEncodings);
         requiredContractMethodSlots = immutableIdentityMap(requiredContractMethodSlots);
+        returnRefinementDetails = immutableIdentityMap(returnRefinementDetails);
+        returnRefinementEncodings = immutableIdentityMap(returnRefinementEncodings);
         Objects.requireNonNull(packageName);
         extensions = List.copyOf(extensions);
     }
@@ -206,6 +210,16 @@ public record ResolutionResult(
     public List<String> parameterRefinementEncodings(final Stmt.FunctionDeclaration declaration) {
         final var encodings = parameterRefinementEncodings.get(declaration);
         return encodings == null ? List.of() : encodings;
+    }
+
+    /// Return-refinement detail for hover and signature help, keyed by declaration name.
+    public String returnRefinementDetail(final Token declarationName) {
+        return returnRefinementDetails.get(declarationName);
+    }
+
+    /// Closed return-predicate encoding for library-index export.
+    public String returnRefinementEncoding(final Stmt.FunctionDeclaration declaration) {
+        return returnRefinementEncodings.get(declaration);
     }
 
     public Stmt.Method implementationFor(final Stmt.ClassDecl declaration,

@@ -258,9 +258,17 @@ final class StatementResolver {
                             "Pattern bodies cannot return before assigning their outputs."));
                 }
                 final var expectedReturnType = context.frame.expectedReturnTypes.peek();
-                final var returnType = value == null
-                        ? TypeDescriptor.ofUnit()
-                        : MemberInteropResolver.resolveArgument(context, value, expectedReturnType);
+                final var previousReturnTail = context.frame.returnTailExpression;
+                context.frame.returnTailExpression = value == null ? null
+                        : ReturnRefinementResolver.ifExpression(value);
+                final TypeDescriptor returnType;
+                try {
+                    returnType = value == null
+                            ? TypeDescriptor.ofUnit()
+                            : MemberInteropResolver.resolveArgument(context, value, expectedReturnType);
+                } finally {
+                    context.frame.returnTailExpression = previousReturnTail;
+                }
                 context.scopedFlow.checkReturn(value, location);
                 context.affinityFlow.checkReturn(value, location);
                 if (context.containsEscapingOpeningBinder(returnType)) {
@@ -275,6 +283,9 @@ final class StatementResolver {
                         context.frame.expectedReturnTypes.peek(), returnType))) {
                     Resolver.ensureAssignable(context, context.frame.expectedReturnTypes.peek(),
                             returnType, location);
+                }
+                if (ReturnRefinementResolver.ifExpression(value) == null) {
+                    ReturnRefinementResolver.checkReturn(context, value, location);
                 }
                 context.frame.flowState.markUnreachable();
             }
@@ -382,6 +393,7 @@ final class StatementResolver {
                     + resolvedType + " from initializer");
         }
         context.symbols.define(symbolName);
+        if (globalToken == null) ReturnRefinementResolver.attachCallResultFact(context, var);
         if (var.initializer() != null && RangeLoopFacts.isIntRange(resolvedType)) {
             RangeLoopFacts.recordMetadataFacts(context,
                     context.symbols.getSymbol(symbolName).name(), var.initializer());

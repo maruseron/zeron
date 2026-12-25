@@ -25,7 +25,7 @@ than adding independent ad-hoc checks.
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Shipped | `0.12.0` |
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
 | 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
-| 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Accepted | — |
+| 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Ready | — |
 | 11 | [ZEP-0260](../../zeps/ZEP-0260.md) | Checked immutable class declarations: explicit class-level commitment to the derived deep-immutability property, with a build failure on regression and an exported API fact | 9 | Accepted | — |
 
 ## Sequencing

@@ -78,7 +78,7 @@ public final class AnsiSyntaxHighlighter {
             case "canonical" -> isCanonicalBoundQualifier(tokens, index);
             case "nullable", "mutable", "immutable" ->
                     isGenericAdmissibilityMarker(tokens, index);
-            case "where" -> followsNewtypeRepresentation(tokens, index);
+            case "where" -> followsRefinementType(tokens, index);
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
             case "delegating" -> followsDelegatingDeclaration(tokens, index);
@@ -289,11 +289,11 @@ public final class AnsiSyntaxHighlighter {
         };
     }
 
-    private static boolean followsNewtypeRepresentation(final List<Token> tokens, final int index) {
+    private static boolean followsRefinementType(final List<Token> tokens, final int index) {
         final var previous = previousSignificantIndex(tokens, index);
-        if (previous < 0 || tokens.get(previous).type() != TokenType.IDENTIFIER) return false;
-        return switch (tokens.get(previous).lexeme()) {
-            case "Int", "Float", "Boolean", "String" -> true;
+        if (previous < 0) return false;
+        return switch (tokens.get(previous).type()) {
+            case IDENTIFIER, RIGHT_PAREN, GREATER, HUH -> true;
             default -> false;
         };
     }

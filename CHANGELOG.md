@@ -4,13 +4,15 @@
 
 ### Compatibility and migration
 
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 36:
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 37:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
-  receiver-context variant metadata for contract and class exports, and schema 36 adds class-level
-  `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags.
-  Schemas 33, 34, and 35 remain readable; missing flags and variant metadata read as ordinary
-  construction, no class-level constructor guarantee, and the single ordinary variant. Rebuild
-  compiled standard libraries and their API indexes.
+  receiver-context variant metadata for contract and class exports, schema 36 adds class-level
+  `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags,
+  and schema 37 adds optional return-refinement encodings to function and method exports.
+  Schemas 33, 34, 35, and 36 remain readable; missing flags, variant metadata, and return
+  refinements read as ordinary construction, no class-level constructor guarantee, the single
+  ordinary variant, and no postcondition fact. Rebuild compiled standard libraries and their API
+  indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -73,6 +75,23 @@
   focused manifest, build, test, diagnostics, classpath-precedence, and language-server tests.
 
 ### Compiler and language work
+
+- ZEP-0256: added return type refinements and postconditions. A function, instance method, or
+  static function with a body and explicit return type accepts an optional `where` predicate after
+  the return type and before `performs`, with `it` denoting the result and parameter-only
+  predicates allowed. The compiler proves the predicate at every normal return and expression-body
+  result using scalar facts, parameter-refinement entries, and visible recursive or imported
+  postconditions, rejects provably false or unproven returns with ZR2062/ZR2063, and emits no
+  runtime exit check or new exception path. Observations are limited to immutable scalar results,
+  array or string `.length`, immutable scalar parameters and parameter `.length`, constants, and
+  predicate functions; elements, fields, getters, call results, `this`, type or null tests,
+  `Float`, and newtype result carriers are rejected (ZR2065–ZR2067). Direct calls transfer the
+  postcondition to a fresh immutable local only when every referenced argument term is stable,
+  and function-value use remains allowed without the fact. Public return predicates export through
+  API-index schema 37 with closed positional encodings; older metadata yields no fact. Excluded
+  targets receive ZR2064. Updated the parser, resolver/proof and flow-fact transfer, diagnostics,
+  API index and dump, formatter, ANSI/TextMate highlighters, LSP hover/signature/completion, the
+  grammar, and the functions guide.
 
 - ZEP-0253: added receiver-context contract variants. A contract may declare same-named operation
   variants keyed by the existing receiver qualifications (`ordinary`, `borrow`, `once`, `scoped`,

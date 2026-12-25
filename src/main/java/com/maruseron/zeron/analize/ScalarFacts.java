@@ -147,6 +147,17 @@ final class ScalarFacts {
                 if (arithmetic != null) yield arithmetic;
                 yield pathOrConstant(context, expression);
             }
+            case Expr.Unary unary -> {
+                final var folded = ConstantEvaluator.evaluate(unary);
+                if (folded.known()) yield pathOrConstant(context, unary);
+                if (unary.operator.type() == TokenType.MINUS && unary.operatorCall() == null) {
+                    final var value = term(context, unary.right);
+                    if (value == null) yield null;
+                    if (value.type() != ScalarType.INT && value.type() != ScalarType.LONG) yield null;
+                    yield new Term.Neg(value);
+                }
+                yield pathOrConstant(context, unary);
+            }
             default -> pathOrConstant(context, expression);
         };
     }

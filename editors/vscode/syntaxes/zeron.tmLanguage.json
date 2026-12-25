@@ -361,6 +361,25 @@
           }
         },
         {
+          "match": "\\b(where)\\s+(it)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.zeron"
+            },
+            "2": {
+              "name": "variable.language.zeron"
+            }
+          }
+        },
+        {
+          "match": "(?<=[A-Za-z0-9_>?])\\s+(where)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.zeron"
+            }
+          }
+        },
+        {
           "name": "keyword.control.zeron",
           "match": "\\bmatches\\b(?=\\s+(?:[A-Z_]|[0-9]|-|\"|'|null\\b|true\\b|false\\b))"
         },

@@ -963,6 +963,11 @@ public final class Parser {
                     try {
                         parsed = methodSignature(methodName, false,
                                 List.copyOf(methodTypeParameters.values()));
+                        if (parsed.returnRefinement() != null) {
+                            error(parsed.returnRefinement().where(),
+                                    DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                                    "Witness methods do not support return refinements in version 1.");
+                        }
                     } finally {
                         activeTypeParameters = enclosingMethodTypeParameters;
                     }
@@ -1142,6 +1147,11 @@ public final class Parser {
                 try {
                     final var parsed = methodSignature(methodName, false,
                             List.copyOf(methodTypeParameters.values()), isScoped, isOnce, isBorrow);
+                    if (parsed.returnRefinement() != null) {
+                        error(parsed.returnRefinement().where(),
+                                DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                                "Extension methods do not support return refinements in version 1.");
+                    }
                     if (parsed.receiverParameter()) {
                         error(methodName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                                 "Extension methods already have an implicit receiver.");
@@ -1385,6 +1395,10 @@ public final class Parser {
         consume(RIGHT_PAREN, "Expect ')' after parameters.");
         consume(COLON, "External JVM functions require an explicit return type.");
         final var returnType = collectHostType();
+        if (matchSoftKeyword("where")) {
+            error(previous(), DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                    "External functions do not support return refinements in version 1.");
+        }
         final var exceptionMappings = parseExternalExceptionMappings();
         consume(SEMICOLON, "Expect ';' after external function declaration.");
         final var raisedEffects = exceptionMappings.stream()
@@ -1669,6 +1683,25 @@ public final class Parser {
                 error(name, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                         "Generic functions require an explicit return type.");
             }
+            Stmt.ReturnRefinement returnRefinement = null;
+            if (matchSoftKeyword("where")) {
+                final var whereToken = previous();
+                if (!hasExplicitReturnType) {
+                    error(whereToken, DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                            "A return refinement requires an explicit return type on an eligible declaration.");
+                }
+                if (predicate) {
+                    error(whereToken, DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                            "Predicate functions do not support return refinements in version 1.");
+                }
+                final var previousTrailingLambda = suppressTrailingLambda;
+                suppressTrailingLambda = true;
+                try {
+                    returnRefinement = new Stmt.ReturnRefinement(whereToken, or(), null);
+                } finally {
+                    suppressTrailingLambda = previousTrailingLambda;
+                }
+            }
             final var raisedEffects = parseRaisedEffects();
             if (predicate && !raisedEffects.isEmpty()) {
                 throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
@@ -1706,7 +1739,7 @@ public final class Parser {
             final var function = new Stmt.Function(name, parameterNames, descriptor, body, isPublic,
                     List.copyOf(defaultValues),
                     parameterNames.size() - (variadic ? 1 : 0) - defaultValues.size(), variadic,
-                    predicate, null, Stmt.alignedList(parameterRefinements));
+                    predicate, null, Stmt.alignedList(parameterRefinements), returnRefinement);
             function.typeDescriptor().withScopedSignature(scopedParameters, false, false);
             return function;
         } finally {
@@ -2634,6 +2667,11 @@ public final class Parser {
             final ParsedMethod parsed;
             try {
                 parsed = methodSignature(methodName, false, List.copyOf(methodTypeParameters.values()));
+                if (parsed.returnRefinement() != null) {
+                    error(parsed.returnRefinement().where(),
+                            DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                            "Witness methods do not support return refinements in version 1.");
+                }
             } finally {
                 activeTypeParameters = enclosingMethodTypeParameters;
             }
@@ -2931,7 +2969,7 @@ public final class Parser {
                     isPublic, isMutating, signature.body(), signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
                             - signature.defaultValues().size(), signature.variadic(),
-                    signature.parameterRefinements());
+                    signature.parameterRefinements(), signature.returnRefinement());
             // Read the parsed flags before the affinity setter resets the mode representation.
             final var onceFlags = signature.typeDescriptor().onceParameterFlags();
             final var onceResult = signature.typeDescriptor().onceResult();
@@ -2980,7 +3018,7 @@ public final class Parser {
                     signature.body(), isPublic, signature.defaultValues(),
                     signature.parameters().size() - (signature.variadic() ? 1 : 0)
                             - signature.defaultValues().size(), signature.variadic(), false, null,
-                    signature.parameterRefinements());
+                    signature.parameterRefinements(), signature.returnRefinement());
         } finally {
             parsingStaticFunction = enclosingStaticFunction;
             activeTypeParameters = enclosingTypeParameters;
@@ -3138,6 +3176,10 @@ public final class Parser {
 
         final var ownerType = classType(className, classTypeParameters);
         final TypeDescriptor returnType = new ReferenceDescriptor(ownerType);
+        if (matchSoftKeyword("where")) {
+            error(previous(), DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                    "Named constructors do not support return refinements in version 1.");
+        }
         final var raisedEffects = parseRaisedEffects();
         final var descriptor = TypeDescriptor.functionWithEffectsOf(constructorName.lexeme(), returnType,
                 parameterTypes, List.of(), raisedEffects)
@@ -3340,7 +3382,8 @@ public final class Parser {
                                 boolean receiverParameter,
                                 List<List<Stmt.AnnotationApplication>> parameterAnnotations,
                                 List<Boolean> scopedParameters, boolean scopedResult,
-                                List<Stmt.ParameterRefinement> parameterRefinements) {}
+                                List<Stmt.ParameterRefinement> parameterRefinements,
+                                Stmt.ReturnRefinement returnRefinement) {}
 
     private ParsedMethod methodSignature(final Token name,
                                          final boolean isContract,
@@ -3495,6 +3538,25 @@ public final class Parser {
         final var onceResult = resultMarkers.once();
         final var returnType = hasReturnType ? collectType() : TypeDescriptor.ofUnit();
         if (onceResult) validateAffineType(returnType, name);
+        Stmt.ReturnRefinement returnRefinement = null;
+        if (matchSoftKeyword("where")) {
+            final var whereToken = previous();
+            if (!hasReturnType) {
+                error(whereToken, DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                        "A return refinement requires an explicit return type on an eligible declaration.");
+            }
+            if (isContract) {
+                error(whereToken, DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+                        "Contract methods do not support return refinements in version 1.");
+            }
+            final var previousTrailingLambda = suppressTrailingLambda;
+            suppressTrailingLambda = true;
+            try {
+                returnRefinement = new Stmt.ReturnRefinement(whereToken, or(), null);
+            } finally {
+                suppressTrailingLambda = previousTrailingLambda;
+            }
+        }
         final var raisedEffects = parseRaisedEffects();
         if (!hasReturnType) error(name, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                 "Class and contract methods require an explicit return type.");
@@ -3515,7 +3577,7 @@ public final class Parser {
             return new ParsedMethod(List.copyOf(parameterNames), descriptor, List.of(),
                     List.copyOf(defaultValues), variadic, receiverParameter,
                     List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
-                    Stmt.alignedList(parameterRefinements));
+                    Stmt.alignedList(parameterRefinements), returnRefinement);
         }
 
         levelMarker = new LevelMarker(levelMarker);
@@ -3534,7 +3596,7 @@ public final class Parser {
                             .withParameterModes(parameterModes, borrowOnceParameters),
                     body, List.copyOf(defaultValues), variadic, receiverParameter,
                     List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
-                    Stmt.alignedList(parameterRefinements));
+                    Stmt.alignedList(parameterRefinements), returnRefinement);
         }
 
         consume(LEFT_BRACE, "Expect '{' before method body.");
@@ -3543,7 +3605,7 @@ public final class Parser {
         return new ParsedMethod(List.copyOf(parameterNames), descriptor, body,
                 List.copyOf(defaultValues), variadic, receiverParameter,
                 List.copyOf(parameterAnnotations), List.copyOf(scopedParameters), scopedResult,
-                Stmt.alignedList(parameterRefinements));
+                Stmt.alignedList(parameterRefinements), returnRefinement);
     }
 
     private TypeDescriptor collectType() {
@@ -4567,6 +4629,11 @@ public final class Parser {
     /// nested pipe saves and restores the flag, so its placeholders belong to its own stage.
     private boolean pipePlaceholderSeen;
 
+    /// Suppresses trailing-lambda call syntax while parsing a return predicate, so a block
+    /// function body after the predicate is never consumed as a lambda argument to the last
+    /// predicate operand.
+    private boolean suppressTrailingLambda;
+
     private Expr coalesce() {
         final var expr = pipeline();
         if (match(HUH_HUH)) {
@@ -4888,7 +4955,7 @@ public final class Parser {
                 final var calleeEnd = current >= 3 ? tokens.get(current - 2) : previous();
                 advance();
                 expr = finishInvoke(expr, calleeEnd, true);
-            } else if (check(LEFT_BRACE)
+            } else if (!suppressTrailingLambda && check(LEFT_BRACE)
                     && (expr instanceof Expr.Variable || expr instanceof Expr.Property
                     || expr instanceof Expr.Call || expr instanceof Expr.MemberCall
                     || expr instanceof Expr.Invoke)) {

@@ -187,6 +187,18 @@ public final class DiagnosticCatalog {
             entry("ZR2060", "Invalid parameter refinement");
     public static final Entry INVALID_AGGREGATE_LITERAL =
             entry("ZR2061", "Invalid aggregate literal");
+    public static final Entry RETURN_REFINEMENT_NOT_PROVABLE =
+            entry("ZR2062", "Return refinement is not provable");
+    public static final Entry RETURN_REFINEMENT_FALSE =
+            entry("ZR2063", "Return refinement is false");
+    public static final Entry UNSUPPORTED_RETURN_REFINEMENT_TARGET =
+            entry("ZR2064", "Unsupported return refinement target");
+    public static final Entry INVALID_RETURN_REFINEMENT =
+            entry("ZR2065", "Invalid return refinement");
+    public static final Entry RETURN_REFINEMENT_OBSERVATION =
+            entry("ZR2066", "Return refinement observes mutable state");
+    public static final Entry RETURN_REFINEMENT_THIS =
+            entry("ZR2067", "Return refinement references this");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -385,6 +397,12 @@ public final class DiagnosticCatalog {
             REFINED_FUNCTION_AS_VALUE,
             UNSUPPORTED_PARAMETER_REFINEMENT_TARGET,
             INVALID_PARAMETER_REFINEMENT,
+            RETURN_REFINEMENT_NOT_PROVABLE,
+            RETURN_REFINEMENT_FALSE,
+            UNSUPPORTED_RETURN_REFINEMENT_TARGET,
+            INVALID_RETURN_REFINEMENT,
+            RETURN_REFINEMENT_OBSERVATION,
+            RETURN_REFINEMENT_THIS,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

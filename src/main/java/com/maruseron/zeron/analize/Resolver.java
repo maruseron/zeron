@@ -370,6 +370,7 @@ public final class Resolver {
         }
         PredicateResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         ParameterRefinementResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
+        ReturnRefinementResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         for (final var unit : units) {
             context.packageName = unit.packageName();
             context.currentSourcePath = unit.sourcePath();
@@ -433,7 +434,9 @@ public final class Resolver {
                 new IdentityHashMap<>(context.parameterRefinementDetails),
                 parameterRefinementFormulas(context),
                 parameterRefinementEncodings(context),
-                context.requiredContractMethodSlots);
+                context.requiredContractMethodSlots,
+                new IdentityHashMap<>(context.returnRefinementDetails),
+                returnRefinementEncodings(context));
     }
 
     private static ResolutionResult.EntryPoint resolveEntryPoint(
@@ -552,6 +555,15 @@ public final class Resolver {
             if (info.metadataKnown() && info.formulas().stream().anyMatch(java.util.Objects::nonNull)) {
                 encodings.put(declaration, info.encodings());
             }
+        });
+        return encodings;
+    }
+
+    private static Map<Stmt.FunctionDeclaration, String> returnRefinementEncodings(
+            final ResolutionContext context) {
+        final var encodings = new IdentityHashMap<Stmt.FunctionDeclaration, String>();
+        context.returnRefinements.forEach((declaration, info) -> {
+            if (info.encoding() != null) encodings.put(declaration, info.encoding());
         });
         return encodings;
     }

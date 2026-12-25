@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
@@ -59,6 +60,11 @@ final class FunctionResolutionFrame {
     boolean resolvingConstructorBody;
     /// ZEP-0253: the default contract method and owner currently being checked.
     Stmt.ContractMethod resolvingContractDefault;
+    /// ZEP-0256: the return refinement active for the current callable body.
+    Stmt.FunctionDeclaration returnRefinementDeclaration;
+    ReturnRefinementResolver.ReturnRefinementInfo returnRefinement;
+    /// ZEP-0256: the `if` expression directly returned by the active return refinement.
+    Expr returnTailExpression;
     Stmt.ContractDecl resolvingContractDefaultOwner;
     /// ZEP-0237 stage 5: true while checking a `concat`/`zip` body, which may construct the
     /// combined container from the receiver and its one container argument.

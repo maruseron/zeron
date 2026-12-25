@@ -333,7 +333,7 @@ final class PredicateResolver {
     }
 
     static Formula lowerFormula(final ResolutionContext context,
-                                        final Stmt.Function function,
+                                        final Stmt.FunctionDeclaration function,
                                         final Map<String, ParamInfo> parameters,
                                         final Expr expression,
                                         final Token where,
@@ -395,7 +395,7 @@ final class PredicateResolver {
     }
 
     private static Formula lowerPredicateCall(final ResolutionContext context,
-                                              final Stmt.Function function,
+                                              final Stmt.FunctionDeclaration function,
                                               final Map<String, ParamInfo> parameters,
                                               final Expr.Call call,
                                               final List<Stmt.Function> stack) {
@@ -460,7 +460,7 @@ final class PredicateResolver {
     }
 
     private static Term lowerArrayArgument(final ResolutionContext context,
-                                           final Stmt.Function function,
+                                           final Stmt.FunctionDeclaration function,
                                            final Map<String, ParamInfo> parameters,
                                            final ParamInfo target,
                                            final Expr expression,
@@ -485,7 +485,7 @@ final class PredicateResolver {
     }
 
     private static Term lowerTerm(final ResolutionContext context,
-                                  final Stmt.Function function,
+                                  final Stmt.FunctionDeclaration function,
                                   final Map<String, ParamInfo> parameters,
                                   final Expr expression,
                                   final Token where,
@@ -634,7 +634,7 @@ final class PredicateResolver {
     }
 
     private static Constant topLevelConstant(final ResolutionContext context,
-                                              final Stmt.Function function,
+                                              final Stmt.FunctionDeclaration function,
                                               final Map<String, ParamInfo> parameters,
                                               final Token name,
                                               final Token where) {

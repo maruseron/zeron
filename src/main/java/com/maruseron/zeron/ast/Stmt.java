@@ -139,11 +139,21 @@ public sealed interface Stmt {
         default List<ParameterRefinement> parameterRefinements() {
             return List.of();
         }
+
+        /// ZEP-0256: an optional result postcondition declared after an explicit return type. Source
+        /// declarations carry the parsed expression; imported declarations carry only the closed
+        /// normalized encoding.
+        default ReturnRefinement returnRefinement() {
+            return null;
+        }
     }
 
     /// ZEP-0144: a single-expression parameter precondition. Source declarations carry the parsed
     /// expression; imported declarations carry only the closed normalized encoding.
     record ParameterRefinement(Token where, Expr predicate, String encoding) {}
+
+    /// ZEP-0256: a single-expression result postcondition proved at every normal return.
+    record ReturnRefinement(Token where, Expr predicate, String encoding) {}
 
     static <T> List<T> alignedList(final List<T> values) {
         return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
@@ -849,7 +859,8 @@ public sealed interface Stmt {
                   FunctionDescriptor typeDescriptor, boolean isPublic,
                   boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
                   int minimumArity, boolean variadic,
-                  List<ParameterRefinement> parameterRefinements) implements FunctionDeclaration {
+                  List<ParameterRefinement> parameterRefinements,
+                  ReturnRefinement returnRefinement) implements FunctionDeclaration {
         public Method {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
@@ -861,6 +872,15 @@ public sealed interface Stmt {
                     || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid method minimum arity.");
             }
+        }
+
+        public Method(Token name, List<Token> parameters,
+                      FunctionDescriptor typeDescriptor, boolean isPublic,
+                      boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
+                      int minimumArity, boolean variadic,
+                      List<ParameterRefinement> parameterRefinements) {
+            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
+                    minimumArity, variadic, parameterRefinements, null);
         }
 
         public Method(Token name, List<Token> parameters,
@@ -1035,7 +1055,8 @@ public sealed interface Stmt {
                     boolean isPublic, List<Expr> defaultValues,
                     int minimumArity, boolean variadic,
                     boolean predicate, String predicateEncoding,
-                    List<ParameterRefinement> parameterRefinements) implements FunctionDeclaration {
+                    List<ParameterRefinement> parameterRefinements,
+                    ReturnRefinement returnRefinement) implements FunctionDeclaration {
         public Function {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
@@ -1050,6 +1071,16 @@ public sealed interface Stmt {
             if (predicate && predicateEncoding != null && predicateEncoding.isBlank()) {
                 throw new IllegalArgumentException("Predicate encoding must not be blank.");
             }
+        }
+
+        public Function(Token name, List<Token> parameters,
+                        FunctionDescriptor typeDescriptor, List<Stmt> body,
+                        boolean isPublic, List<Expr> defaultValues,
+                        int minimumArity, boolean variadic,
+                        boolean predicate, String predicateEncoding,
+                        List<ParameterRefinement> parameterRefinements) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity,
+                    variadic, predicate, predicateEncoding, parameterRefinements, null);
         }
 
         public Function(Token name, List<Token> parameters,

@@ -109,7 +109,7 @@ final class LambdaCaptureValidator {
             }
             case Stmt.Function(Token _, List<Token> parameters, FunctionDescriptor _, List<Stmt> body,
                                boolean _, List<Expr> _, int _, boolean _, boolean _, String _,
-                               List<Stmt.ParameterRefinement> _) -> {
+                               List<Stmt.ParameterRefinement> _, Stmt.ReturnRefinement _) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 for (final var parameter : parameters) {
                     nestedNames.add(parameter.lexeme());

@@ -197,9 +197,68 @@ was lost. A refined function cannot be used as a function value in version 1; wr
 guarded wrapper for callbacks instead.
 
 Version 1 defers block predicates, explicit checked-call syntax, deep frozen or immutable
-content views, default-argument integration, identity representation accessors, refinements on
-newtype-typed parameters, and return refinements. Return refinements and postconditions belong to
-a separate proposal.
+content views, default-argument integration, identity representation accessors, and refinements on
+newtype-typed parameters. Return refinements and postconditions are described next.
+
+## Return refinements and postconditions
+
+A function, instance method, or static function with an explicit return type and a body can refine
+its result with a `where` predicate between the return type and an optional `performs` clause. The
+contextual binder `it` denotes the returned value, and ordinary parameters remain in scope:
+
+```zeron
+fn clamp(value: Int, low: Int, high: Int where low <= high): Int
+    where low <= it and it <= high
+{
+    if (value < low) return low;
+    if (value > high) return high;
+    return value;
+}
+```
+
+A return refinement is a guarantee on normal return, not a caller obligation. The compiler proves
+it at every normal return path and expression-body result using the same facts as parameter
+preconditions: constants, comparison guards, intervals, difference bounds, range-loop facts, and
+entries established by parameter refinements. Recursive and mutually recursive calls may use
+declared postconditions under partial correctness. Unreachable or abortive paths, including an
+unhandled effect raise, carry no result obligation. No runtime exit check or `ValidationException`
+path is emitted; the compiled body is checked when it is built.
+
+A return predicate may observe `it` when the result is an immutable scalar (`Int`, `Long`,
+`Boolean`, or `String`) or use `it.length` for an array or string result. It may also observe
+immutable scalar parameters, `param.length` for array or string parameters, literal constants, and
+predicate functions, which are expanded to closed formulas. It may not observe elements, fields,
+getters, call results, `this`, type or null tests, `Float`, or a newtype-typed result through its
+carrier; snapshot a mutable observation into an immutable local before returning. `it` may shadow
+a parameter named `it`, and a parameter-only predicate that never mentions `it` is allowed. If the
+predicate is provably false at a return, the compiler reports `ZR2063`; an unproven return reports
+`ZR2062` with the required predicate and available facts.
+
+When a direct call to a declared function or method has visible return metadata, the compiler can
+transfer its postcondition as a call-result fact. The result must be materialized into a fresh
+immutable local, and every argument term referenced by the predicate must be a stable path
+(immutable local or parameter, constant, or fixed `.length` observation):
+
+```zeron
+fn nonNegative(value: Int): Int where it >= 0 =
+    if (value < 0) then 0 else value;
+
+fn relay(value: Int): Int where it >= 0 {
+    let result = nonNegative(value); // result >= 0 is available
+    return result;
+}
+```
+
+An unstable argument such as a mutable local suppresses the transferred fact, and using a refined
+declaration as a function value loses the static fact without being rejected. Generic type
+parameters, contract bounds, and `performs` inference are unchanged. Generic scalar and structural
+results follow the same observation rules; for example, a generic `Array<T>` result can refine
+`it.length` but not its elements. Public declarations export their normalized return predicate in
+the API index (schema 37); older metadata without the record yields no fact and no error, and
+removing or weakening an exported predicate is a behavioral API change. Return refinements are
+not accepted on lambdas, function types, named constructors, external functions, extension
+methods, contract methods, predicate functions, pattern declarations, property accessors, or
+declarations without an explicit return type.
 
 ## Borrowed parameters
 

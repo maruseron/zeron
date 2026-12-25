@@ -269,7 +269,7 @@ final class ParameterRefinementResolver {
         }
     }
 
-    private static List<PredicateResolver.ParamInfo> parameterInfos(
+    static List<PredicateResolver.ParamInfo> parameterInfos(
             final ResolutionContext context,
             final Stmt.FunctionDeclaration declaration) {
         final var params = new ArrayList<PredicateResolver.ParamInfo>();

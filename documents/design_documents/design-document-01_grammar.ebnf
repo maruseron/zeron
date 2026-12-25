@@ -158,8 +158,14 @@ declaration = varDecl | funDecl | predicateFnDecl | handlerDecl | statement ;
 predicateFnDecl = [ "public" ], "predicate", "fn", IDENTIFIER, "(", parameters, ")",
                    [ ":", "Boolean" ], "=", expression, ";" ;
 varDecl = "let", [ "mut" ], IDENTIFIER, [ ":", type ], [ "=", expression ], ";" ;
-funDecl = "fn", IDENTIFIER, [ typeParameters ], "(", parameters, ")", [ ":", type ],
+funDecl = "fn", IDENTIFIER, [ typeParameters ], "(", parameters, ")",
+            [ ":", type, [ 'where', expression ] ],
             [ performsClause ], ( "=", expression, ";" | block ) ;
+(* [CHANGED] ZEP-0256: eligible callable declarations accept an optional return `where`
+   predicate after an explicit return type and before `performs`. A top-level function,
+   instance method, or static function with a body is eligible; other targets receive a
+   targeted parser diagnostic. *)
+returnRefinementClause = 'where', expression ;
 performsClause = "performs", type, { ",", type } ;
 
 (* [CHANGED] design-document-13: checked Java exceptions are mapped to effects with throws clauses. *)
@@ -265,7 +271,8 @@ classMember = { annotationApplication },
    function has no receiver or `this`, cannot capture the class's type parameters, and may
    declare its own type parameters. Effects, data classes, and contracts are not covered. *)
 staticFunctionDecl = [ visibility ], "static", "fn", memberName, [ typeParameters ],
-                       "(", staticFunctionParameters, ")", ":", type, [ performsClause ],
+                       "(", staticFunctionParameters, ")", ":", type,
+                       [ returnRefinementClause ], [ performsClause ],
                        ( "=", expression, ";" | block ) ;
 staticFunctionParameters = [ parameter, { ",", parameter } ] ;
 hktImplementationDecl = [ 'delegating' ], 'implementation', contractUse, "{",
@@ -304,7 +311,8 @@ namedConstructorParameter = { annotationApplication }, IDENTIFIER, ":", type, [ 
    before the optional `mut` and method name. A generic class may declare a scoped method. *)
 methodMarker = "scoped", [ "once" ] | "once" | "borrow" ;
 methodDecl = [ visibility ], [ methodMarker ], [ "mut" ], memberName, [ typeParameters ], "(", methodParameters, ")",
-               ":", type, [ performsClause ], ( "=", expression, ";" | block ) ;
+               ":", type, [ returnRefinementClause ], [ performsClause ],
+               ( "=", expression, ";" | block ) ;
 patternDecl = visibility, "pattern", IDENTIFIER, "(", [ patternOutput, { ",", patternOutput } ],
                 ")", [ 'when', expression ], block ;
 patternOutput = IDENTIFIER, ":", type ;

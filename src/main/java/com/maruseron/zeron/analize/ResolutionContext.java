@@ -50,6 +50,10 @@ final class ResolutionContext {
     final Map<Stmt.FunctionDeclaration, ParameterRefinementResolver.ParameterRefinementInfo>
             parameterRefinements = new IdentityHashMap<>();
     final Map<Token, List<String>> parameterRefinementDetails = new IdentityHashMap<>();
+    /// ZEP-0256 return refinement formulas, displays, and API-index encodings.
+    final Map<Stmt.FunctionDeclaration, ReturnRefinementResolver.ReturnRefinementInfo>
+            returnRefinements = new IdentityHashMap<>();
+    final Map<Token, String> returnRefinementDetails = new IdentityHashMap<>();
     final Set<Expr> checkedRefinementCalls =
             Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<Stmt.Function, PredicateResolver.PredicateLocation> predicateLocations =

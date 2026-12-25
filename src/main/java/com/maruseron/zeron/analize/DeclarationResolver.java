@@ -1345,9 +1345,16 @@ public final class DeclarationResolver {
         final var enclosingScopedReceiverOrigin = context.frame.scopedReceiverOrigin;
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
+        final var enclosingReturnRefinementDeclaration = context.frame.returnRefinementDeclaration;
+        final var enclosingReturnRefinement = context.frame.returnRefinement;
+        final var enclosingReturnTailExpression = context.frame.returnTailExpression;
         context.frame.currentMethodOwner = owner;
         context.frame.currentMethodName = method.name().lexeme();
         context.frame.flowState = new FlowState();
+        final var returnRefinement = ReturnRefinementResolver.info(context, method);
+        context.frame.returnRefinementDeclaration = returnRefinement == null ? null : method;
+        context.frame.returnRefinement = returnRefinement;
+        context.frame.returnTailExpression = null;
         // ZEP-0237 stage 5: a combinator body constructs the combined container from the receiver
         // and its one container argument, so the return check must accept that construction.
         context.frame.combinationBodyAllowed = AdmittedContainerRules.isCombinationMember(
@@ -1432,6 +1439,9 @@ public final class DeclarationResolver {
             context.frame.scopedReceiverOrigin = enclosingScopedReceiverOrigin;
             context.frame.scopedReturnAllowed = enclosingScopedReturnAllowed;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
+            context.frame.returnRefinementDeclaration = enclosingReturnRefinementDeclaration;
+            context.frame.returnRefinement = enclosingReturnRefinement;
+            context.frame.returnTailExpression = enclosingReturnTailExpression;
             context.exitInferableReifiedScope(exported, typeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }

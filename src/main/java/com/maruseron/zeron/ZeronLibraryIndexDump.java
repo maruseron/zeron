@@ -137,6 +137,7 @@ public final class ZeronLibraryIndexDump {
                     if (!compact) System.out.println("  JVM owner: " + function.jvmOwner());
                     printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                     printVariadic(function.variadic());
+                    printReturnRefinement(function.returnEncoding());
                     printDocumentation(documentation, printedDocumentation,
                             function.qualifiedName(), "  ");
                 }
@@ -249,6 +250,7 @@ public final class ZeronLibraryIndexDump {
                                 + formatType(method.signature().returnType()));
                         printMinimumArity(method.signature(), method.minimumArity(), method.variadic());
                         printVariadic(method.variadic());
+                        printReturnRefinement(method.returnEncoding());
                         printDocumentation(documentation, printedDocumentation,
                                 classExport.qualifiedName() + "." + method.name(), "  ");
                     }
@@ -280,6 +282,7 @@ public final class ZeronLibraryIndexDump {
                                 + formatType(method.signature().returnType()));
                         printMinimumArity(method.signature(), method.minimumArity(), method.variadic());
                         printVariadic(method.variadic());
+                        printReturnRefinement(method.returnEncoding());
                         printDocumentation(documentation, printedDocumentation,
                                 contract.qualifiedName() + "." + method.name(), "  ");
                     }
@@ -455,6 +458,7 @@ public final class ZeronLibraryIndexDump {
                         // System.out.println("  JVM owner: " + function.jvmOwner());
                         printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                         printVariadic(function.variadic());
+                        printReturnRefinement(function.returnEncoding());
                         printDocumentation(documentation, printedDocumentation,
                                 function.qualifiedName(), "  ");
                     }
@@ -502,6 +506,10 @@ public final class ZeronLibraryIndexDump {
 
     private static void printVariadic(final boolean variadic) {
         if (variadic) System.out.println("    Variadic: yes");
+    }
+
+    private static void printReturnRefinement(final String encoding) {
+        if (encoding != null) System.out.println("    Return refinement: " + encoding);
     }
 
     private static String formatAnnotationConstant(

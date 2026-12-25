@@ -34,7 +34,9 @@ public final class ZeronVersions {
     // JVM name, required/supported slots, and default dependency slots (ZEP-0253).
     // Version 36: class exports record class-level `once` and `scoped` constructor guarantee flags
     // alongside effective per-constructor `once` flags (ZEP-0259).
-    public static final int API_INDEX_SCHEMA_VERSION = 36;
+    // Version 37: function and method exports record optional return-refinement encodings
+    // (ZEP-0256); older indexes read with no postcondition metadata.
+    public static final int API_INDEX_SCHEMA_VERSION = 37;
     public static final int STANDARD_LIBRARY_API_VERSION = 34;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an

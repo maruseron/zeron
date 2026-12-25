@@ -61,6 +61,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     private static final int SCHEMA_WITH_RECEIVER_VARIANTS = 35;
     /// Schema 36 adds class-level `once` and `scoped` constructor guarantee flags (ZEP-0259).
     private static final int SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES = 36;
+    /// Schema 37 adds optional return-refinement encodings to function and method exports
+    /// (ZEP-0256). Older indexes stay readable with no return-predicate facts.
+    private static final int SCHEMA_WITH_RETURN_REFINEMENTS = 37;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -175,7 +178,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         function.signature(), List.of(), true, List.of(), function.minimumArity(),
                         function.variadic(), function.predicateEncoding() != null,
                         function.predicateEncoding(),
-                        reconstructedRefinements(function.parameterEncodings()));
+                        reconstructedRefinements(function.parameterEncodings()),
+                        reconstructedReturnRefinement(function.returnEncoding()));
                     if (function.namespaceName() == null) {
                         statements.add(declaration);
                     } else {
@@ -276,7 +280,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                             namedParameters(method.parameterNames(), method.signature().arity(), className.line()),
                             method.signature(), true,
                             method.mutating(), List.of(), List.of(), method.minimumArity(), method.variadic(),
-                            reconstructedRefinements(method.parameterEncodings())))
+                            reconstructedRefinements(method.parameterEncodings()),
+                            reconstructedReturnRefinement(method.returnEncoding())))
                         .toList();
                     final var properties = classExport.properties().stream()
                         .map(property -> new Stmt.Property(token(property.name()), property.type(), null,
@@ -712,7 +717,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                  boolean variadic,
                                  List<String> parameterNames,
                                  String predicateEncoding,
-                                 List<String> parameterEncodings) implements NamespacedDeclaration {
+                                 List<String> parameterEncodings,
+                                 String returnEncoding) implements NamespacedDeclaration {
         public FunctionExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(jvmOwner);
@@ -728,7 +734,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 throw new IllegalArgumentException("Function parameter names must match its signature.");
             }
             if (predicateEncoding != null && predicateEncoding.isBlank()) predicateEncoding = null;
+            if (returnEncoding != null && returnEncoding.isBlank()) returnEncoding = null;
             validateMinimumArity(signature, minimumArity, variadic);
+        }
+
+        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
+                              FunctionDescriptor signature, int minimumArity, boolean variadic,
+                              List<String> parameterNames, String predicateEncoding,
+                              List<String> parameterEncodings) {
+            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic,
+                    parameterNames, predicateEncoding, parameterEncodings, null);
         }
 
         public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
@@ -1377,7 +1392,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     public record MethodExport(String name, FunctionDescriptor signature,
                                boolean mutating, boolean defaultMethod, int minimumArity,
                                boolean variadic, List<String> parameterNames, boolean isStatic,
-                               List<String> parameterEncodings) {
+                               List<String> parameterEncodings, String returnEncoding) {
         public MethodExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(signature);
@@ -1391,7 +1406,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             if (!parameterNames.isEmpty() && parameterNames.size() != signature.arity()) {
                 throw new IllegalArgumentException("Method parameter names must match its signature.");
             }
+            if (returnEncoding != null && returnEncoding.isBlank()) returnEncoding = null;
             validateMinimumArity(signature, minimumArity, variadic);
+        }
+
+        public MethodExport(String name, FunctionDescriptor signature,
+                            boolean mutating, boolean defaultMethod, int minimumArity,
+                            boolean variadic, List<String> parameterNames, boolean isStatic,
+                            List<String> parameterEncodings) {
+            this(name, signature, mutating, defaultMethod, minimumArity, variadic,
+                    parameterNames, isStatic, parameterEncodings, null);
         }
 
         public MethodExport(String name, FunctionDescriptor signature,
@@ -1536,6 +1560,23 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                     final List<FunctionShapeExport> shapes,
                                                     final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
                                                     final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
+        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
+                initializationOwner, includeBundledSources, immutabilityFacts, shapes,
+                predicateEncodings, parameterRefinementEncodings, _ -> null);
+    }
+
+    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
+                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
+                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
+                                                    final Function<Stmt.Var, String> valueOwners,
+                                                    final String initializationOwner,
+                                                    final boolean includeBundledSources,
+                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
+                                                    final List<FunctionShapeExport> shapes,
+                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
+                                                    final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
+                                                    final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings) {
         final var exports = new ArrayList<ExportedDeclaration>();
         final var receiverVariants = new ArrayList<ReceiverVariantExport>();
         var witnessIndex = 0;
@@ -1573,7 +1614,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         exports.add(new FunctionExport(name, owner, member.namespaceName(), signature,
                                 function.minimumArity(), function.variadic(),
                                 function.parameters().stream().map(Token::lexeme).toList(),
-                                predicateEncoding, parameterRefinementEncodings.apply(function)));
+                                predicateEncoding, parameterRefinementEncodings.apply(function),
+                                returnRefinementEncodings.apply(function)));
                     }
                     case Stmt.Var variable when variable.isPublic() -> {
                         final var name = member.namespaceName() == null
@@ -1619,7 +1661,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                 method.typeDescriptor(), method.isMutating(), false,
                                                 method.minimumArity(), method.variadic(),
                                                 method.parameters().stream().map(Token::lexeme).toList(),
-                                                false, parameterRefinementEncodings.apply(method)))
+                                                false, parameterRefinementEncodings.apply(method),
+                                                returnRefinementEncodings.apply(method)))
                                         .toList(),
                                 classDeclaration.properties().stream()
                                         .filter(Stmt.Property::isPublic)
@@ -2122,6 +2165,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (input.readInt() != MAGIC) throw new IOException("Not a Zeron library index.");
         final var version = input.readInt();
         if (version != VERSION
+                && version != SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
                 && version != SCHEMA_WITH_RECEIVER_VARIANTS
                 && version != SCHEMA_WITH_CONSTRUCTOR_ONCE
                 && version != SCHEMA_WITH_CANONICAL_BOUNDS
@@ -2277,6 +2321,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 writeStrings(output, function.parameterNames());
                 writeOptionalString(output, function.predicateEncoding());
                 writeParameterEncodings(output, function.parameterEncodings());
+                writeOptionalString(output, function.returnEncoding());
             }
             case ExtensionExport extension -> {
                 output.writeByte(5);
@@ -2576,8 +2621,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         ? readOptionalString(input) : null;
                 final var parameterEncodings = version >= SCHEMA_WITH_PARAMETER_REFINEMENTS
                         ? readParameterEncodings(input) : null;
+                final var returnEncoding = version >= SCHEMA_WITH_RETURN_REFINEMENTS
+                        ? readOptionalString(input) : null;
                 yield new FunctionExport(qualifiedName, jvmOwner, namespaceName, signature,
-                        minimumArity, variadic, parameterNames, predicateEncoding, parameterEncodings);
+                        minimumArity, variadic, parameterNames, predicateEncoding,
+                        parameterEncodings, returnEncoding);
             }
             case 15 -> new DocumentationExport(input.readUTF(), input.readUTF());
             case 16 -> {
@@ -3037,6 +3085,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             writeStrings(output, method.parameterNames());
             writeFunction(output, method.signature(), context);
             writeParameterEncodings(output, method.parameterEncodings());
+            writeOptionalString(output, method.returnEncoding());
         }
     }
 
@@ -3054,9 +3103,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             final var signature = readFunction(input, context);
             final var parameterEncodings = READ_VERSION.get() >= SCHEMA_WITH_PARAMETER_REFINEMENTS
                     ? readParameterEncodings(input) : null;
+            final var returnEncoding = READ_VERSION.get() >= SCHEMA_WITH_RETURN_REFINEMENTS
+                    ? readOptionalString(input) : null;
             methods.add(new MethodExport(name, signature,
                     mutating, defaultMethod, minimumArity, variadic, parameterNames, isStatic,
-                    parameterEncodings));
+                    parameterEncodings, returnEncoding));
         }
         return methods;
     }
@@ -3619,6 +3670,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             values.add(readOptionalString(input));
         }
         return values;
+    }
+
+    private static Stmt.ReturnRefinement reconstructedReturnRefinement(final String encoding) {
+        if (encoding == null || encoding.isBlank()) return null;
+        return new Stmt.ReturnRefinement(null, null, encoding);
     }
 
     private static List<Stmt.ParameterRefinement> reconstructedRefinements(

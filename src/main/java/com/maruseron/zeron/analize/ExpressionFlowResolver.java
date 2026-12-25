@@ -202,31 +202,45 @@ final class ExpressionFlowResolver {
                                                       final TypeDescriptor expectedType) {
         final var incoming = context.frame.flowState.copy();
         final var conditionFlows = resolveCondition(context, iff.condition, incoming, iff.paren);
+        final var returnTail = context.frame.returnTailExpression == iff;
+        final var previousTail = context.frame.returnTailExpression;
         context.frame.flowState = conditionFlows.whenTrue().copy();
         final var matchBindings = beginSuccessfulSumCaseTestScope(context, iff.condition, true);
         beginOpeningPatternScope(context, iff.condition, true);
         final TypeDescriptor thenType;
         final FlowState thenFlow;
+        context.frame.returnTailExpression = returnTail
+                ? ReturnRefinementResolver.ifExpression(iff.thenExpr) : null;
         try {
             thenType = expectedType == null
                     ? resolve(context, iff.thenExpr)
                     : MemberInteropResolver.resolveArgument(context, iff.thenExpr, expectedType);
         } finally {
+            context.frame.returnTailExpression = previousTail;
             discardOpeningPatternRefinement(context, iff.condition, context.frame.flowState);
             endOpeningPatternScope(context, iff.condition, true);
             endSuccessfulSumCaseTestScope(context, matchBindings);
+        }
+        if (returnTail && ReturnRefinementResolver.ifExpression(iff.thenExpr) == null) {
+            ReturnRefinementResolver.checkReturn(context, iff.thenExpr, iff.paren);
         }
         thenFlow = context.frame.flowState.copy();
         final var thenOrigin = context.scopedFlow.originOf(iff.thenExpr);
         context.frame.flowState = conditionFlows.whenFalse().copy();
         final var elseBindings = beginSuccessfulSumCaseTestScope(context, iff.condition, false);
         final TypeDescriptor elseType;
+        context.frame.returnTailExpression = returnTail
+                ? ReturnRefinementResolver.ifExpression(iff.elseExpr) : null;
         try {
             elseType = expectedType == null
                     ? resolve(context, iff.elseExpr)
                     : MemberInteropResolver.resolveArgument(context, iff.elseExpr, expectedType);
         } finally {
+            context.frame.returnTailExpression = previousTail;
             endSuccessfulSumCaseTestScope(context, elseBindings);
+        }
+        if (returnTail && ReturnRefinementResolver.ifExpression(iff.elseExpr) == null) {
+            ReturnRefinementResolver.checkReturn(context, iff.elseExpr, iff.paren);
         }
         final var elseFlow = context.frame.flowState.copy();
         final var elseOrigin = context.scopedFlow.originOf(iff.elseExpr);

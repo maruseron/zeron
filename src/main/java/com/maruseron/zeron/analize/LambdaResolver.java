@@ -728,6 +728,9 @@ final class LambdaResolver {
         final var enclosingScopedReturnAllowed = context.frame.scopedReturnAllowed;
         final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
+        final var enclosingReturnRefinementDeclaration = context.frame.returnRefinementDeclaration;
+        final var enclosingReturnRefinement = context.frame.returnRefinement;
+        final var enclosingReturnTailExpression = context.frame.returnTailExpression;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         TypeResolver.validateType(context, expectedType, lambda.arrow);
         final var expectedBinders = expectedType.typeParameters();
@@ -753,6 +756,9 @@ final class LambdaResolver {
         context.frame.combinationBodyAllowed = false;
         context.frame.onceReturnAllowed = false;
         context.frame.scopedBlockReceiver = false;
+        context.frame.returnRefinementDeclaration = null;
+        context.frame.returnRefinement = null;
+        context.frame.returnTailExpression = null;
         // A nested lambda inherits the enclosing block receiver token but declares no receiver of
         // its own, which is exactly the capture the resolver reports.
         var receiverToken = (Token) null;
@@ -760,6 +766,9 @@ final class LambdaResolver {
         context.frame.loopDepth = 0;
         context.frame.flowState = new FlowState();
         context.frame.unsafeDepth = 0;
+        context.frame.returnRefinementDeclaration = null;
+        context.frame.returnRefinement = null;
+        context.frame.returnTailExpression = null;
         beginScope(context);
         try {
             if (expectedType.receiverType() != null) {
@@ -885,6 +894,9 @@ final class LambdaResolver {
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
             context.frame.scopedBlockReceiver = enclosingScopedBlockReceiver;
             context.frame.scopedBlockReceiverToken = enclosingScopedBlockReceiverToken;
+            context.frame.returnRefinementDeclaration = enclosingReturnRefinementDeclaration;
+            context.frame.returnRefinement = enclosingReturnRefinement;
+            context.frame.returnTailExpression = enclosingReturnTailExpression;
             context.exitInferableReifiedScope(false, lambdaTypeParameters);
             RaisedEffectFlow.endCallable(context, enclosingEffects);
         }
@@ -1109,6 +1121,9 @@ final class LambdaResolver {
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
         final var enclosingRelativeReturnParameter = context.frame.relativeReturnParameter;
+        final var enclosingReturnRefinementDeclaration = context.frame.returnRefinementDeclaration;
+        final var enclosingReturnRefinement = context.frame.returnRefinement;
+        final var enclosingReturnTailExpression = context.frame.returnTailExpression;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var enclosingRepresentationContext = context.representationContext;
         final var exported = function.isPublic();
@@ -1150,6 +1165,10 @@ final class LambdaResolver {
         context.frame.loopDepth = 0;
         context.frame.flowState = new FlowState();
         context.frame.unsafeDepth = 0;
+        final var returnRefinement = ReturnRefinementResolver.info(context, function);
+        context.frame.returnRefinementDeclaration = returnRefinement == null ? null : function;
+        context.frame.returnRefinement = returnRefinement;
+        context.frame.returnTailExpression = null;
         beginScope(context);
         context.frame.expectedReturnTypes.push(context.representationContext
                 ? NewtypeRepresentations.resolve(function.typeDescriptor().returnType())
@@ -1198,6 +1217,9 @@ final class LambdaResolver {
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.relativeReturnParameter = enclosingRelativeReturnParameter;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
+            context.frame.returnRefinementDeclaration = enclosingReturnRefinementDeclaration;
+            context.frame.returnRefinement = enclosingReturnRefinement;
+            context.frame.returnTailExpression = enclosingReturnTailExpression;
             context.exitInferableReifiedScope(exported, typeParameters);
             context.representationContext = enclosingRepresentationContext;
             RaisedEffectFlow.endCallable(context, enclosingEffects);
@@ -1221,6 +1243,9 @@ final class LambdaResolver {
         final var enclosingExtensionScopedResult = context.frame.extensionScopedResult;
         final var enclosingCombinationBodyAllowed = context.frame.combinationBodyAllowed;
         final var enclosingOnceReturnAllowed = context.frame.onceReturnAllowed;
+        final var enclosingReturnRefinementDeclaration = context.frame.returnRefinementDeclaration;
+        final var enclosingReturnRefinement = context.frame.returnRefinement;
+        final var enclosingReturnTailExpression = context.frame.returnTailExpression;
         final var enclosingEffects = RaisedEffectFlow.beginCallable(context);
         final var exported = extension.isPublic();
         context.frame.scopedReceiverOrigin = null;
@@ -1238,6 +1263,9 @@ final class LambdaResolver {
         context.frame.loopDepth = 0;
         context.frame.flowState = new FlowState();
         context.frame.unsafeDepth = 0;
+        context.frame.returnRefinementDeclaration = null;
+        context.frame.returnRefinement = null;
+        context.frame.returnTailExpression = null;
         beginScope(context);
         context.frame.expectedReturnTypes.push(context.representationContext
                 ? NewtypeRepresentations.resolve(extension.typeDescriptor().returnType())
@@ -1276,6 +1304,9 @@ final class LambdaResolver {
             context.frame.extensionScopedResult = enclosingExtensionScopedResult;
             context.frame.combinationBodyAllowed = enclosingCombinationBodyAllowed;
             context.frame.onceReturnAllowed = enclosingOnceReturnAllowed;
+            context.frame.returnRefinementDeclaration = enclosingReturnRefinementDeclaration;
+            context.frame.returnRefinement = enclosingReturnRefinement;
+            context.frame.returnTailExpression = enclosingReturnTailExpression;
             context.exitInferableReifiedScope(exported, typeParameters);
             context.representationContext = enclosingRepresentationContext;
             RaisedEffectFlow.endCallable(context, enclosingEffects);

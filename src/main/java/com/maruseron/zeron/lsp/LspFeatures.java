@@ -108,6 +108,13 @@ final class LspFeatures {
                 unique.putIfAbsent("keyword:" + keyword, item);
             }
         }
+        if ("where".startsWith(prefix) && afterRefinableType(beforeCursor)) {
+            final var item = new CompletionItem("where");
+            item.setKind(CompletionItemKind.Keyword);
+            item.setDetail("Value refinement clause");
+            item.setSortText("0where");
+            unique.putIfAbsent("contextual:where", item);
+        }
         for (final var type : BuiltinTypes.COMPLETION_CANDIDATES) {
             if (type.startsWith(prefix)) {
                 final var item = new CompletionItem(type);
@@ -854,6 +861,16 @@ final class LspFeatures {
                         details.add("entry fact: " + entry);
                     }
                 }
+                final var returnRefinement = resolution.returnRefinementDetail(refinementKey);
+                if (returnRefinement != null
+                        && details.stream().noneMatch(detail -> detail.endsWith(returnRefinement))) {
+                    details.add("return refinement: " + returnRefinement);
+                    final var guarantee = returnRefinement.startsWith("where ")
+                            ? returnRefinement.substring("where ".length()) : returnRefinement;
+                    details.add("call-result fact: " + guarantee
+                            + " (when the result is materialized into a stable local and every "
+                            + "referenced argument is stable)");
+                }
             }
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
@@ -965,6 +982,9 @@ final class LspFeatures {
         final var refinements = declarationToken == null ? List.<String>of()
                 : resolution.parameterRefinementDetails(declarationToken);
         if (!refinements.isEmpty()) label += " " + String.join(" ", refinements);
+        final var returnRefinement = declarationToken == null ? null
+                : resolution.returnRefinementDetail(declarationToken);
+        if (returnRefinement != null) label += " " + returnRefinement;
         final var signature = new SignatureInformation(label);
         final var parameters = new ArrayList<ParameterInformation>();
         for (final var parameter : functionType.parameters()) {
@@ -1786,6 +1806,22 @@ final class LspFeatures {
         return members;
     }
 
+    private static boolean afterRefinableType(final List<Token> beforeCursor) {
+        if (beforeCursor.size() < 2) return false;
+        final var last = beforeCursor.getLast();
+        if (last.type() != TokenType.IDENTIFIER && last.type() != TokenType.GREATER
+                && last.type() != TokenType.RIGHT_BRACKET && last.type() != TokenType.HUH) {
+            return false;
+        }
+        for (var index = beforeCursor.size() - 2; index >= 0; index--) {
+            final var token = beforeCursor.get(index);
+            if (token.type() == TokenType.COLON || token.type() == TokenType.EQUAL) return true;
+            if (token.type() == TokenType.SEMICOLON || token.type() == TokenType.LEFT_BRACE
+                    || token.type() == TokenType.RIGHT_BRACE) return false;
+        }
+        return false;
+    }
+
     private static String extensionName(final PublicMemberCatalog.Member member,
                                         final CompilationUnit unit) {
         if (member.origin() != PublicMemberCatalog.MemberOrigin.EXTENSION || unit == null) return member.name();
@@ -1809,6 +1845,11 @@ final class LspFeatures {
                 final var summary = String.join(" ", refinements);
                 item.setLabel(item.getLabel() + " " + summary);
                 item.setDetail(item.getDetail() + "\n" + summary);
+            }
+            final var returnRefinement = resolution.returnRefinementDetail(symbol.token());
+            if (returnRefinement != null) {
+                item.setLabel(item.getLabel() + " " + returnRefinement);
+                item.setDetail(item.getDetail() + "\n" + returnRefinement);
             }
         }
         return item;

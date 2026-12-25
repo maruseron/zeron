@@ -345,6 +345,33 @@ public class AnsiSyntaxHighlighterTest {
         assertFalse(highlighted.contains(AnsiColor.apply("scoped", "35") + " ="));
     }
 
+    @Test
+    public void highlightsConstructorGuaranteesBeforeMisplacedImmutableModifier() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                once immutable class Stream {}
+                scoped immutable class View {}
+                scoped once immutable class Both {}
+                """);
+
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("once", "35")));
+        assertEquals(2, occurrences(highlighted, AnsiColor.apply("scoped", "35")));
+        assertEquals(3, occurrences(highlighted, AnsiColor.apply("immutable", "35")));
+    }
+
+    @Test
+    public void highlightsImmutableClassModifierAndAdmissibilityMarkerContextually() {
+        final var highlighted = AnsiSyntaxHighlighter.highlight("""
+                public immutable class Point {}
+                public immutable once class Stream {}
+                public immutable data class Coordinate(x: Int) {}
+                fn freeze<T admits immutable>(value: T): T = value;
+                let immutable = 1;
+                """);
+
+        assertEquals(4, occurrences(highlighted, AnsiColor.apply("immutable", "35")));
+        assertFalse(highlighted.contains(AnsiColor.apply("immutable", "35") + " ="));
+    }
+
     private static int occurrences(final String source, final String value) {
         var count = 0;
         var index = source.indexOf(value);

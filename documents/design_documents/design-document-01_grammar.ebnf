@@ -113,7 +113,7 @@ annotationArgument = [ IDENTIFIER, "=" ], expression ;
 
 (* [CHANGED] ZEP-0069: a data class has a component header instead of reusing classDecl; no constructors, no inheritance. *)
 
-dataClassDecl = 'data', "class", IDENTIFIER, [ typeParameters ], "(", dataComponent,
+dataClassDecl = [ "immutable" ], 'data', "class", IDENTIFIER, [ typeParameters ], "(", dataComponent,
                   { ",", dataComponent }, ")", [ "is", contractUse, { ",", contractUse } ],
                   [ derivingClause ], "{", { dataClassMember }, "}" ;
 
@@ -231,10 +231,14 @@ parameter = { annotationApplication }, IDENTIFIER, ":", bindingMarkers, type, [ 
 plainParameters = [ plainParameter, { ",", plainParameter } ] ;
 plainParameter = { annotationApplication }, IDENTIFIER, ":", type ;
 (* [CHANGED] ZEP-0259: class-level constructor result guarantees. The canonical order is
-   `scoped once`; `once` and `scoped` remain contextual identifiers outside this position. *)
+   `scoped once`; `once` and `scoped` remain contextual identifiers outside this position.
+   [CHANGED] ZEP-0260: an `immutable` class modifier follows visibility and precedes the
+   constructor modes and `data`/`class`: visibility, `immutable`, `scoped once`, `data`/`class`.
+   Duplicate `immutable` and placement after `once`/`scoped` are rejected, and the modifier is
+   accepted only on ordinary and data classes; `immutable` remains contextual elsewhere. *)
 classConstructorMode = "once" | "scoped" ;
 classConstructorModes = { classConstructorMode } ;
-classDecl = [ classConstructorModes ], "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
+classDecl = [ "immutable" ], classConstructorModes, "class", IDENTIFIER, [ typeParameters ], [ "is", contractUse, { ",", contractUse } ],
               [ derivingClause ], "{", { classMember }, "}" ;
 (* [CHANGED] ZEP-0190: user-declared effect subtyping with `under` is removed. The token remains
    reserved so old source receives a targeted migration diagnostic; `under` is not a grammar

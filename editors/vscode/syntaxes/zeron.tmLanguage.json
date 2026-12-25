@@ -282,7 +282,7 @@
           }
         },
         {
-          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
+          "match": "\\b(scoped)\\b(?=\\s+(?:fn|mut|&|once|immutable|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {
               "name": "storage.modifier.scoped.zeron"
@@ -290,7 +290,7 @@
           }
         },
         {
-          "match": "\\b(once)\\b(?=\\s+(?:fn|mut|&|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
+          "match": "\\b(once)\\b(?=\\s+(?:fn|mut|&|immutable|constructor|class|Self|[A-Z][A-Za-z0-9_]*))",
           "captures": {
             "1": {
               "name": "storage.modifier.once.zeron"
@@ -322,6 +322,14 @@
           "captures": {
             "1": {
               "name": "keyword.control.zeron"
+            }
+          }
+        },
+        {
+          "match": "\\b(immutable)\\b(?=\\s+(?:once|scoped|data|class|effect|external|newtype|model|handler|contract|sealed)\\b)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.immutable.zeron"
             }
           }
         },

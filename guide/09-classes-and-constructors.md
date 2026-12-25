@@ -172,6 +172,43 @@ Class-level guarantees apply only to construction results; methods, fields, prop
 and contracts are unchanged. Data classes, effect classes, and external/host classes do not accept
 them.
 
+## Checked immutable classes
+
+An ordinary or data class can declare a checked commitment to deep immutability with the
+contextual `immutable` modifier. Write it after visibility and before `once`, `scoped`, `data`, or
+`class`: visibility, `immutable`, constructor guarantees, then `data`/`class`:
+
+```zeron
+public immutable class Point {
+    x: Int;
+    y: Int;
+    public constructor new;
+}
+
+public immutable data class Coordinate(x: Int, y: Int) {}
+
+public immutable scoped once class View<T admits scoped> {
+    value: T;
+    private constructor new;
+}
+```
+
+`immutable class C` reuses the deep-immutability derivation from `admits immutable` exactly. The
+compiler accepts the declaration when the class is unconditionally or conditionally deeply
+immutable through its type parameters. A generic `immutable class Box<T>` is still immutable only
+when `T` is immutable, so `Box<Int>` is deeply immutable and `Box<&Widget>` is not. A mutable
+field, a `mut` member, a writable property, or a member exposing `&` fails compilation with ZR2068
+at the `immutable` modifier and related labels at the offending field or member. Static members and
+fresh computed mutable results do not by themselves disqualify a class, matching the existing
+derivation.
+
+A class with an open contract surface can still be marked `immutable`; the concrete class keeps the
+fact, and an upcast to the open contract loses it. Duplicate `immutable` modifiers and placement
+after `once` or `scoped` are rejected with ZR2069. Effect classes, external/host classes, newtypes,
+contracts, products, and sums do not accept the modifier. Adding or removing `immutable` does not
+change the derived deep-immutability fact or runtime representation when the class still satisfies
+the derivation; it changes the build-time regression check and the API-index commitment flag.
+
 ## Static functions
 
 A class can group a receiver-free helper with its instance API by declaring it `static`. The

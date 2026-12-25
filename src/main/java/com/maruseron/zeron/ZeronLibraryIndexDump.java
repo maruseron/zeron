@@ -215,7 +215,8 @@ public final class ZeronLibraryIndexDump {
                     }
                 }
                 case ZeronLibraryIndex.ClassExport classExport -> {
-                    System.out.println("class " + classExport.qualifiedName()
+                    System.out.println((classExport.immutable() ? "immutable " : "")
+                            + "class " + classExport.qualifiedName()
                             + formatTypeParameters(classExport.typeParameters()));
                     printDocumentation(documentation, printedDocumentation,
                             classExport.qualifiedName(), "  ");

@@ -4,15 +4,16 @@
 
 ### Compatibility and migration
 
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 37:
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 38:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
   receiver-context variant metadata for contract and class exports, schema 36 adds class-level
   `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags,
-  and schema 37 adds optional return-refinement encodings to function and method exports.
-  Schemas 33, 34, 35, and 36 remain readable; missing flags, variant metadata, and return
-  refinements read as ordinary construction, no class-level constructor guarantee, the single
-  ordinary variant, and no postcondition fact. Rebuild compiled standard libraries and their API
-  indexes.
+  schema 37 adds optional return-refinement encodings to function and method exports, and schema 38
+  adds the checked `immutable` class declaration commitment flag. Schemas 33, 34, 35, 36, and 37
+  remain readable; missing flags, variant metadata, return refinements, and the commitment flag
+  read as ordinary construction, no class-level constructor guarantee, the single ordinary
+  variant, no postcondition fact, and no immutable-class commitment. Rebuild compiled standard
+  libraries and their API indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -76,6 +77,17 @@
 
 ### Compiler and language work
 
+- ZEP-0260: added checked immutable class declarations. The contextual `immutable` modifier is
+  valid after visibility and before constructor guarantees and `data`/`class` on ordinary and data
+  classes, with canonical order `immutable` before `once`/`scoped` and ZR2069 for duplicate,
+  misplaced, or unsupported-target modifiers. The declaration is checked against the existing
+  ZEP-0196 deep-immutability derivation with no extra rules; ZR2068 reports a non-parameter
+  structural refutation at the modifier with related labels at the offending field, member,
+  property, or component. Conditional generic declarations and classes with open contract
+  surfaces are accepted while `admits immutable` behavior, derived facts, descriptors, runtime
+  behavior, and effect rows are unchanged. The API index adds only the class-level commitment flag
+  in schema 38. Updated the parser, AST, formatter and highlighter coverage, LSP/class display,
+  API-index dump, grammar, and classes guide. Standard-library adoption remains follow-up work.
 - ZEP-0256: added return type refinements and postconditions. A function, instance method, or
   static function with a body and explicit return type accepts an optional `where` predicate after
   the return type and before `performs`, with `it` denoting the result and parameter-only

@@ -282,7 +282,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0257](./ZEP-0257.md) | Lexical-First Language Evolution Policy | Draft | Unscheduled | - |
 | [ZEP-0258](./ZEP-0258.md) | Scope Degradation and Machine Reanalysis Migrations | Draft | Unscheduled | - |
 | [ZEP-0259](./ZEP-0259.md) | Class-Level Constructor Result Guarantees | Implemented | Unscheduled | - |
-| [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Accepted | Unscheduled | - |
+| [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Implemented | Unscheduled | - |
 | [ZEP-0261](./ZEP-0261.md) | Typed Resume-Token Case Arguments | Accepted | Unscheduled | - |
 | [ZEP-0262](./ZEP-0262.md) | Shared Runtime Panic Channel | Draft | Unscheduled | - |
 | [ZEP-0263](./ZEP-0263.md) | Generic Effect Handler Declarations and Handler Factories | Draft | Unscheduled | - |

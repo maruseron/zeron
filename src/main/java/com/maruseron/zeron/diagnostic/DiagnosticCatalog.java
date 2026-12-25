@@ -199,6 +199,10 @@ public final class DiagnosticCatalog {
             entry("ZR2066", "Return refinement observes mutable state");
     public static final Entry RETURN_REFINEMENT_THIS =
             entry("ZR2067", "Return refinement references this");
+    public static final Entry CHECKED_IMMUTABILITY_NOT_SATISFIED =
+            entry("ZR2068", "Checked immutable class does not satisfy deep immutability");
+    public static final Entry INVALID_IMMUTABLE_DECLARATION =
+            entry("ZR2069", "Invalid immutable class declaration");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -403,6 +407,8 @@ public final class DiagnosticCatalog {
             INVALID_RETURN_REFINEMENT,
             RETURN_REFINEMENT_OBSERVATION,
             RETURN_REFINEMENT_THIS,
+            CHECKED_IMMUTABILITY_NOT_SATISFIED,
+            INVALID_IMMUTABLE_DECLARATION,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,

@@ -2397,7 +2397,8 @@ final class LspFeatures {
             final var name = simpleTypeName(declaration.qualifiedName());
             final var typeParameters = formatCatalogTypeParameters(declaration.typeParameters());
             return switch (declaration.kind()) {
-                case CLASS -> "class " + name + typeParameters;
+                case CLASS -> (declaration.immutable() ? "immutable " : "") + "class "
+                        + name + typeParameters;
                 case CONTRACT -> "contract " + name + typeParameters;
                 case SUM, PRODUCT -> "type " + name + typeParameters;
                 case NEWTYPE -> "newtype " + name + typeParameters;
@@ -2756,7 +2757,8 @@ final class LspFeatures {
                                                 + TypeFormatter.format(component.type()))
                                         .collect(java.util.stream.Collectors.joining(", ", "(", ")"))
                                 : "";
-                        final var declarationKind = value.dataClass() ? "data class " : "class ";
+                        final var declarationKind = (value.immutable() ? "immutable " : "")
+                                + (value.dataClass() ? "data class " : "class ");
                         addType(value.name(), unit.packageName(), value.isPublic(), path,
                                 value.dataClass() ? "data class" : "class", typeParameters,
                                 declarationKind + simpleTypeName(value.name().lexeme())

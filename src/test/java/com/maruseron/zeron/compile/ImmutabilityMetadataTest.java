@@ -200,6 +200,140 @@ public final class ImmutabilityMetadataTest {
         }
     }
 
+    @Test
+    public void checkedImmutableCommitmentRoundTripsAndKeepsDerivedFacts() throws Exception {
+        final var providerOutput = outputDirectory("checked-provider");
+        final var clientOutput = outputDirectory("checked-client");
+        final var rejectedOutput = outputDirectory("checked-rejected");
+        try {
+            final var provider = parse("Provider.zn", """
+                    package immutability.checkedprovider;
+                    public class Plain {
+                        x: Int;
+                        public constructor new;
+                    }
+                    public immutable class Checked {
+                        x: Int;
+                        public constructor new;
+                    }
+                    public class PlainBox<T> {
+                        value: T;
+                        public constructor new;
+                    }
+                    public immutable class Box<T> {
+                        value: T;
+                        public constructor new;
+                    }
+                    public class Mutable {
+                        public constructor new;
+                        public mut bump(): Unit = ();
+                    }
+                    """);
+            compile(List.of(provider), "immutability.checkedprovider.Provider",
+                    "immutability.checkedprovider", List.of(), providerOutput);
+            final var index = ZeronLibraryIndex.readFromDirectory(providerOutput);
+
+            final var plain = classExport(index, "immutability.checkedprovider.Plain");
+            final var checked = classExport(index, "immutability.checkedprovider.Checked");
+            assertFalse(plain.immutable());
+            assertTrue(checked.immutable());
+            assertEquals(plain.immutability(), checked.immutability());
+            assertEquals(ZeronLibraryIndex.ImmutabilityState.IMMUTABLE,
+                    checked.immutability().state());
+
+            final var plainBox = classExport(index, "immutability.checkedprovider.PlainBox");
+            final var box = classExport(index, "immutability.checkedprovider.Box");
+            assertFalse(plainBox.immutable());
+            assertTrue(box.immutable());
+            assertEquals(plainBox.immutability(), box.immutability());
+            assertEquals(ZeronLibraryIndex.ImmutabilityState.CONDITIONAL,
+                    box.immutability().state());
+            assertEquals(1, box.immutability().requirements().size());
+
+            final var accepted = parse("Client.zn", """
+                    package immutability.checkedclient;
+                    import immutability.checkedprovider.*;
+                    fn freeze<T admits immutable>(value: T): T = value;
+                    fn accepted(checked: Checked, plain: Plain): Unit {
+                        let a = freeze(checked);
+                        let b = freeze(plain);
+                        let c = freeze(Box<Int>.new(1));
+                        let d = freeze(PlainBox<Int>.new(1));
+                    }
+                    """);
+            final var acceptedCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(accepted), "immutability.checkedclient.Client", "immutability.checkedclient",
+                    List.of(index), false, List.of(), clientOutput);
+            final var acceptedResult = acceptedCompiler.resolveWithDiagnostics();
+            assertTrue(acceptedResult.errors().toString(), acceptedResult.errors().isEmpty());
+
+            final var rejected = parse("Rejected.zn", """
+                    package immutability.checkedrejected;
+                    import immutability.checkedprovider.*;
+                    fn freeze<T admits immutable>(value: T): T = value;
+                    fn bad(box: Box<Mutable>): Box<Mutable> = freeze(box);
+                    """);
+            final var rejectedCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(rejected), "immutability.checkedrejected.Rejected",
+                    "immutability.checkedrejected", List.of(index), false, List.of(), rejectedOutput);
+            final var rejectedResult = rejectedCompiler.resolveWithDiagnostics();
+            assertFalse("Expected the conditional derived fact to reject Box<Mutable>.",
+                    rejectedResult.errors().isEmpty());
+        } finally {
+            deleteTree(providerOutput);
+            deleteTree(clientOutput);
+            deleteTree(rejectedOutput);
+        }
+    }
+
+    @Test
+    public void addingImmutableModifierDoesNotChangeGeneratedClassBytes() throws Exception {
+        final var plainOutput = outputDirectory("descriptor-plain");
+        final var checkedOutput = outputDirectory("descriptor-checked");
+        try {
+            final var plain = parse("Point.zn", """
+                    package immutability.descriptor;
+                    public class Point {
+                        x: Int;
+                        public constructor new;
+                    }
+                    """);
+            final var checked = parse("Point.zn", """
+                    package immutability.descriptor;
+                    public immutable class Point {
+                        x: Int;
+                        public constructor new;
+                    }
+                    """);
+            compile(List.of(plain), "immutability.descriptor.DescriptorApp",
+                    "immutability.descriptor", List.of(), plainOutput);
+            compile(List.of(checked), "immutability.descriptor.DescriptorApp",
+                    "immutability.descriptor", List.of(), checkedOutput);
+
+            final var plainClasses = classBytes(plainOutput);
+            final var checkedClasses = classBytes(checkedOutput);
+            assertEquals(plainClasses.keySet(), checkedClasses.keySet());
+            for (final var entry : plainClasses.entrySet()) {
+                assertTrue("Generated class bytes changed for " + entry.getKey(),
+                        java.util.Arrays.equals(entry.getValue(), checkedClasses.get(entry.getKey())));
+            }
+        } finally {
+            deleteTree(plainOutput);
+            deleteTree(checkedOutput);
+        }
+    }
+
+    private static java.util.Map<String, byte[]> classBytes(final Path root) throws IOException {
+        final var classes = new java.util.TreeMap<String, byte[]>();
+        try (final var paths = Files.walk(root)) {
+            for (final var path : paths.filter(Files::isRegularFile).toList()) {
+                final var name = root.relativize(path).toString().replace('\\', '/');
+                if (name.endsWith(".class")) classes.put(name, Files.readAllBytes(path));
+            }
+        }
+        return classes;
+    }
+
     private static void compile(final List<CompilationUnit> units, final String mainClassName,
                                 final String packageName,
                                 final List<ZeronLibraryIndex> libraries,

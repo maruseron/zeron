@@ -371,6 +371,7 @@ public final class Resolver {
         PredicateResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         ParameterRefinementResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
         ReturnRefinementResolver.resolveAll(context, units, importsByUnit, invalidAliasesByUnit);
+        CheckedImmutability.validateAll(context, units);
         for (final var unit : units) {
             context.packageName = unit.packageName();
             context.currentSourcePath = unit.sourcePath();

@@ -841,4 +841,19 @@ public final class SourceFormatterTest {
                 .formattedSource().orElseThrow());
     }
 
+    @Test
+    public void formatsImmutableClassModifierInCanonicalOrder() throws Exception {
+        final var style = CanonicalStyle.load();
+        final var source = "public immutable once class Stream { public constructor new; }\n"
+                + "public immutable data class Point(x: Int, y: Int) {}\n";
+
+        final var result = SourceFormatter.format(source, "ImmutableClasses.zn", style);
+        assertTrue(result.diagnostics().toString(), result.formattedSource().isPresent());
+        final var formatted = result.formattedSource().orElseThrow();
+        assertTrue(formatted, formatted.contains("public immutable once class Stream {"));
+        assertTrue(formatted, formatted.contains("public immutable data class Point(x: Int, y: Int) {"));
+        assertEquals(formatted, SourceFormatter.format(formatted, "ImmutableClasses.zn", style)
+                .formattedSource().orElseThrow());
+    }
+
 }

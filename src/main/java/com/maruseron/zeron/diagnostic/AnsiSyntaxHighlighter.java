@@ -76,8 +76,9 @@ public final class AnsiSyntaxHighlighter {
             case "alias" -> followsEffectAliasDeclaration(tokens, index);
             case "reified" -> isLeadingReifiedCapability(tokens, index);
             case "canonical" -> isCanonicalBoundQualifier(tokens, index);
-            case "nullable", "mutable", "immutable" ->
-                    isGenericAdmissibilityMarker(tokens, index);
+            case "immutable" -> isGenericAdmissibilityMarker(tokens, index)
+                    || followsImmutableClassModifier(tokens, index);
+            case "nullable", "mutable" -> isGenericAdmissibilityMarker(tokens, index);
             case "where" -> followsRefinementType(tokens, index);
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
@@ -94,13 +95,29 @@ public final class AnsiSyntaxHighlighter {
     /// `scoped` is a soft keyword: a method modifier (`scoped fn`, `scoped mut fn`), a parameter or
     /// receiver marker in a function type (`(scoped &File) -> T`, `(scoped &File).() -> T`), or a
     /// scoped result (`scoped Self`). A binding or call that happens to be named `scoped` is not.
+    /// ZEP-0260: contextual `immutable` before a class declaration or its canonical class
+    /// modifiers. A binding or call named `immutable` is not highlighted as a modifier.
+    private static boolean followsImmutableClassModifier(final List<Token> tokens, final int index) {
+        final var next = nextSignificantIndex(tokens, index);
+        if (next < 0) return false;
+        final var nextType = tokens.get(next).type();
+        if (nextType == TokenType.CLASS || nextType == TokenType.EFFECT
+                || nextType == TokenType.EXTERNAL || nextType == TokenType.CONTRACT
+                || nextType == TokenType.TYPE || nextType == TokenType.SEALED) return true;
+        return nextType == TokenType.IDENTIFIER && switch (tokens.get(next).lexeme()) {
+            case "once", "scoped", "data", "newtype", "model", "handler" -> true;
+            default -> false;
+        };
+    }
+
     private static boolean followsScopedMarker(final List<Token> tokens, final int index) {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
             case FN, MUT, AMPERSAND, CONSTRUCTOR, CLASS -> true;
             case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme())
-                    || tokens.get(next).lexeme().equals("once");
+                    || tokens.get(next).lexeme().equals("once")
+                    || tokens.get(next).lexeme().equals("immutable");
             default -> false;
         };
     }
@@ -119,7 +136,9 @@ public final class AnsiSyntaxHighlighter {
         return switch (tokens.get(next).type()) {
             case FN, MUT, CONSTRUCTOR, CLASS -> true;
             case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme())
-                    || bindingMarker && tokens.get(next).lexeme().equals("scoped");
+                    || bindingMarker && tokens.get(next).lexeme().equals("scoped")
+                    || bindingMarker && !tokens.get(index).lexeme().equals("borrow")
+                            && tokens.get(next).lexeme().equals("immutable");
             default -> false;
         };
     }

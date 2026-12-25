@@ -302,7 +302,12 @@ public final class PublicMemberCatalog {
 
     /** The declaration shape of a public type, without computing its members or extensions. */
     public record TypeDeclaration(String qualifiedName, TypeKind kind,
-                                  List<TypeParameter> typeParameters) {
+                                  List<TypeParameter> typeParameters, boolean immutable) {
+        public TypeDeclaration(String qualifiedName, TypeKind kind,
+                               List<TypeParameter> typeParameters) {
+            this(qualifiedName, kind, typeParameters, false);
+        }
+
         public TypeDeclaration {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(kind);
@@ -378,7 +383,7 @@ public final class PublicMemberCatalog {
             final var uses = declaration.contractUses().stream()
                     .map(use -> new UseSpec(use.name().lexeme(), use.typeArguments())).toList();
             types.put(name, new TypeSpec(name, TypeKind.CLASS, declaration.typeParameters(), uses,
-                    members, provenance(declaration.name())));
+                    members, provenance(declaration.name()), declaration.immutable()));
         }
         for (final var entry : resolution.contracts().entrySet()) {
             final var declaration = entry.getValue();
@@ -501,7 +506,8 @@ public final class PublicMemberCatalog {
                     final var uses = declaration.contracts().stream()
                             .map(use -> new UseSpec(use.qualifiedName(), use.typeArguments())).toList();
                     types.put(declaration.qualifiedName(), new TypeSpec(declaration.qualifiedName(),
-                            TypeKind.CLASS, declaration.typeParameters(), uses, members, Optional.empty()));
+                            TypeKind.CLASS, declaration.typeParameters(), uses, members, Optional.empty(),
+                            declaration.immutable()));
                 }
                 case ZeronLibraryIndex.ContractExport declaration -> {
                     final var members = new ArrayList<MemberSpec>();
@@ -594,9 +600,10 @@ public final class PublicMemberCatalog {
     public Optional<TypeDeclaration> findTypeDeclaration(final String qualifiedName) {
         Objects.requireNonNull(qualifiedName);
         final var spec = lookupType(qualifiedName);
-        return spec == null ? Optional.empty() : Optional.of(new TypeDeclaration(
+                    return spec == null ? Optional.empty() : Optional.of(new TypeDeclaration(
                 spec.qualifiedName(), spec.kind(),
-                spec.typeParameters().stream().map(TypeParameter::from).toList()));
+                spec.typeParameters().stream().map(TypeParameter::from).toList(),
+                spec.immutable()));
     }
 
     /**
@@ -1179,12 +1186,21 @@ public final class PublicMemberCatalog {
 
     private record TypeSpec(String qualifiedName, TypeKind kind, List<TypeParameterDescriptor> typeParameters,
                             List<UseSpec> contracts, List<MemberSpec> members,
-                            Optional<Provenance> provenance, List<EvidenceSpec> evidence) {
+                            Optional<Provenance> provenance, List<EvidenceSpec> evidence,
+                            boolean immutable) {
         private TypeSpec(final String qualifiedName, final TypeKind kind,
                          final List<TypeParameterDescriptor> typeParameters,
                          final List<UseSpec> contracts, final List<MemberSpec> members,
                          final Optional<Provenance> provenance) {
-            this(qualifiedName, kind, typeParameters, contracts, members, provenance, List.of());
+            this(qualifiedName, kind, typeParameters, contracts, members, provenance, List.of(), false);
+        }
+
+        private TypeSpec(final String qualifiedName, final TypeKind kind,
+                         final List<TypeParameterDescriptor> typeParameters,
+                         final List<UseSpec> contracts, final List<MemberSpec> members,
+                         final Optional<Provenance> provenance, final boolean immutable) {
+            this(qualifiedName, kind, typeParameters, contracts, members, provenance, List.of(),
+                    immutable);
         }
 
         private TypeSpec {
@@ -1198,7 +1214,7 @@ public final class PublicMemberCatalog {
 
         private TypeSpec withEvidence(final List<EvidenceSpec> evidence) {
             return new TypeSpec(qualifiedName, kind, typeParameters, contracts, members,
-                    provenance, evidence);
+                    provenance, evidence, immutable);
         }
     }
 

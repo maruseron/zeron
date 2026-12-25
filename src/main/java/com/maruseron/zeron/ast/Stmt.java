@@ -566,7 +566,8 @@ public sealed interface Stmt {
                      List<InitializerBlock> initializerBlocks,
                      List<TypeDescriptor> declaredConstructorEffects,
                      Token closingBrace, TypeDescriptor responseType,
-                     boolean onceConstructors, boolean scopedConstructors) implements Stmt, Decl {
+                     boolean onceConstructors, boolean scopedConstructors,
+                     Token immutableModifier) implements Stmt, Decl {
         public ClassDecl {
             patterns = List.copyOf(patterns);
             staticFunctions = List.copyOf(staticFunctions);
@@ -601,7 +602,7 @@ public sealed interface Stmt {
                     methods, staticFunctions, patterns, isPublic, isEffect, derivedContracts,
                     storedStateOrder, higherKindedContractUses, higherKindedImplementations,
                     literalSuffixes, dataClass, dataComponents, initializerBlocks,
-                    declaredConstructorEffects, closingBrace, responseType, false, false);
+                    declaredConstructorEffects, closingBrace, responseType, false, false, null);
         }
 
         public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
@@ -748,6 +749,10 @@ public sealed interface Stmt {
         public List<Token> contractNames() {
             return java.util.stream.Stream.concat(contractUses.stream(), higherKindedContractUses.stream())
                     .map(ContractUse::name).toList();
+        }
+
+        public boolean immutable() {
+            return immutableModifier != null;
         }
 
         public boolean canonicalConstructorOnceResult() {

@@ -468,6 +468,9 @@ public final class Parser {
             if (levelMarker == null && matchSoftKeyword("handler")) return namedHandlerDeclaration(false);
             if (levelMarker == null && matchSoftKeyword("model")) return modelDeclaration(false);
             if (match(NAMESPACE)) return namespaceDeclaration();
+            if (levelMarker == null && isImmutableClassModifierStart()) {
+                return immutableClassDeclaration(advance(), false);
+            }
             if (match(EFFECT)) return effectDeclarationOrAlias(false);
             if (match(EXTENSION)) return extensionDeclaration(false);
             if (match(EXTERNAL)) {
@@ -480,6 +483,7 @@ public final class Parser {
                 if (match(ANNOTATION)) return annotationDeclaration(true);
                 if (matchSoftKeyword("handler")) return namedHandlerDeclaration(true);
                 if (matchSoftKeyword("model")) return modelDeclaration(true);
+                if (isImmutableClassModifierStart()) return immutableClassDeclaration(advance(), true);
                 if (isClassConstructorModeStart()) return qualifiedClassDeclaration(true);
                 if (matchSoftKeyword("data")) {
                     consume(CLASS, "Expect 'class' after 'data'.");
@@ -2141,8 +2145,95 @@ public final class Parser {
         if (next.type() == EXTERNAL) {
             return index + 1 < tokens.size() && tokens.get(index + 1).type() == CLASS;
         }
+        if (next.type() == IDENTIFIER && next.lexeme().equals("immutable")) return true;
         return next.type() == IDENTIFIER && next.lexeme().equals("data")
                 && index + 1 < tokens.size() && tokens.get(index + 1).type() == CLASS;
+    }
+
+    /// ZEP-0260: whether a leading contextual `immutable` token introduces a declaration
+    /// modifier. `immutable` remains an ordinary identifier outside this position.
+    private boolean isImmutableClassModifierStart() {
+        if (!(check(IDENTIFIER) && peek().lexeme().equals("immutable"))) return false;
+        if (current + 1 >= tokens.size()) return false;
+        final var next = tokens.get(current + 1);
+        if (next.type() == CLASS || next.type() == EFFECT || next.type() == EXTERNAL
+                || next.type() == CONTRACT || next.type() == TYPE || next.type() == SEALED
+                || next.type() == LET || next.type() == FN || next.type() == WITNESS
+                || next.type() == NAMESPACE || next.type() == EXTENSION) return true;
+        return next.type() == IDENTIFIER && switch (next.lexeme()) {
+            case "data", "once", "scoped", "newtype", "model", "handler", "alias",
+                    "delegating" -> true;
+            default -> false;
+        };
+    }
+
+    private Stmt immutableClassDeclaration(final Token modifier, final boolean isTopLevelPublic) {
+        while (check(IDENTIFIER) && peek().lexeme().equals("immutable")) {
+            final var duplicate = advance();
+            error(duplicate, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Duplicate 'immutable' class modifier.");
+        }
+        final var modes = parseClassConstructorModes();
+        while (check(IDENTIFIER) && peek().lexeme().equals("immutable")) {
+            final var misplaced = advance();
+            error(misplaced, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "'immutable' must precede 'once' and 'scoped' class constructor guarantees.");
+        }
+        final var label = modes.scoped() && modes.once() ? "scoped once"
+                : modes.scoped() ? "scoped" : "once";
+        if (matchSoftKeyword("data")) {
+            if (modes.first() != null) {
+                error(modes.first(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
+                        "Data classes cannot declare class-level '" + label + "' constructor guarantees.");
+            }
+            consume(CLASS, "Expect 'class' after 'data'.");
+            return classDeclaration(isTopLevelPublic, false, true, false, false, modifier);
+        }
+        if (match(EFFECT)) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Effect classes cannot be marked 'immutable'; immutability remains componentwise derivation.");
+            return effectDeclarationOrAlias(isTopLevelPublic);
+        }
+        if (match(EXTERNAL)) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "External classes cannot be marked 'immutable'.");
+            consume(CLASS, "Expect 'class' after 'external'.");
+            return externalClassDeclaration(isTopLevelPublic);
+        }
+        if (match(CONTRACT)) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Contracts cannot be marked 'immutable'.");
+            return contractDeclaration(isTopLevelPublic);
+        }
+        if (match(TYPE)) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Products and sums cannot be marked 'immutable'.");
+            return typeDeclaration(isTopLevelPublic);
+        }
+        if (matchSoftKeyword("newtype")) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Newtypes cannot be marked 'immutable'.");
+            return newtypeDeclaration(isTopLevelPublic);
+        }
+        if (match(SEALED)) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Contracts cannot be marked 'immutable'.");
+            consume(CONTRACT, DiagnosticCatalog.INVALID_SEALED_CONTRACT_DECLARATION,
+                    "Only contracts can be sealed.");
+            return contractDeclaration(isTopLevelPublic, true);
+        }
+        if (matchSoftKeyword("model")) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Only ordinary and data class declarations may be marked 'immutable'.");
+            return modelDeclaration(isTopLevelPublic);
+        }
+        if (matchSoftKeyword("handler")) {
+            error(modifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "Only ordinary and data class declarations may be marked 'immutable'.");
+            return namedHandlerDeclaration(isTopLevelPublic);
+        }
+        consume(CLASS, "Expect 'class' after 'immutable' class modifier.");
+        return classDeclaration(isTopLevelPublic, false, false, modes.once(), modes.scoped(), modifier);
     }
 
     private ClassConstructorModes parseClassConstructorModes() {
@@ -2174,13 +2265,19 @@ public final class Parser {
 
     private Stmt qualifiedClassDeclaration(final boolean isTopLevelPublic) {
         final var modes = parseClassConstructorModes();
+        Token immutableModifier = null;
+        if (check(IDENTIFIER) && peek().lexeme().equals("immutable")) {
+            immutableModifier = advance();
+            error(immutableModifier, DiagnosticCatalog.INVALID_IMMUTABLE_DECLARATION,
+                    "'immutable' must precede 'once' and 'scoped' class constructor guarantees.");
+        }
         final var label = modes.scoped() && modes.once() ? "scoped once"
                 : modes.scoped() ? "scoped" : "once";
         if (matchSoftKeyword("data")) {
             error(modes.first(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
                     "Data classes cannot declare class-level '" + label + "' constructor guarantees.");
             consume(CLASS, "Expect 'class' after 'data'.");
-            return classDeclaration(isTopLevelPublic, false, true, false, false);
+            return classDeclaration(isTopLevelPublic, false, true, false, false, immutableModifier);
         }
         if (match(EFFECT)) {
             error(modes.first(), DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
@@ -2194,7 +2291,8 @@ public final class Parser {
             return externalClassDeclaration(isTopLevelPublic);
         }
         consume(CLASS, "Expect 'class' after class-level constructor guarantee.");
-        return classDeclaration(isTopLevelPublic, false, false, modes.once(), modes.scoped());
+        return classDeclaration(isTopLevelPublic, false, false, modes.once(), modes.scoped(),
+                immutableModifier);
     }
 
     private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic) {
@@ -2235,6 +2333,16 @@ public final class Parser {
                                             final boolean isDataClass,
                                             final boolean onceConstructors,
                                             final boolean scopedConstructors) {
+        return classDeclaration(isTopLevelPublic, isEffect, isDataClass, onceConstructors,
+                scopedConstructors, null);
+    }
+
+    private Stmt.ClassDecl classDeclaration(final boolean isTopLevelPublic,
+                                            final boolean isEffect,
+                                            final boolean isDataClass,
+                                            final boolean onceConstructors,
+                                            final boolean scopedConstructors,
+                                            final Token immutableModifier) {
         final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect class name."));
         rejectSelfDeclarationName(name, "Class");
         final var typeParameters = typeParameterDeclaration(name, true, false, true);
@@ -2603,7 +2711,7 @@ public final class Parser {
                     derivedContracts, storedStateOrder,
                     higherKindedContractUses, higherKindedImplementations, literalSuffixes,
                     isDataClass, dataComponents, initializerBlocks, List.of(), closingBrace,
-                    responseType, onceConstructors, scopedConstructors);
+                    responseType, onceConstructors, scopedConstructors, immutableModifier);
         } finally {
             activeTypeParameters = enclosingTypeParameters;
             activeSelfType = enclosingSelfType;

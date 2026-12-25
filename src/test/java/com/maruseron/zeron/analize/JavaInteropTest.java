@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ZeronLibraryIndexDump;
 import com.maruseron.zeron.StandardLibrary;
@@ -74,7 +75,7 @@ public final class JavaInteropTest {
                 fn unbounded(): List<out Any?>? = unsafe Fixture.unbounded;
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), "java.generic.projection.WildcardSignatures",
                     "java.generic.projection", List.of(), false, List.of(JAVA_FIXTURE_ROOT), output);
             compiler.resolve();
@@ -115,12 +116,12 @@ public final class JavaInteropTest {
                 fn write(values: &List<in String?>, value: String?): Boolean = unsafe values.add(value);
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), "interop.generic.projection.Client", "interop.generic.projection",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var client = loader.loadClass("interop.generic.projection.Client");
                 assertEquals("hello", client.getMethod("read", List.class)
@@ -160,12 +161,12 @@ public final class JavaInteropTest {
                 fn inferBoxArguments(): &Box<String> = unsafe Box.new("value", 42);
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), "interop.generics.JavaGenericCallables", "interop.generics",
                     List.of(), false, List.of(JAVA_FIXTURE_ROOT), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var client = loader.loadClass("interop.generics.JavaGenericCallables");
                 assertEquals(42, client.getMethod("identityInt").invoke(null));
@@ -202,7 +203,7 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.fixtures.JavaGenericCallableFixture as Host;
                 """ + declarations);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), "interop.generics.invalid.InvalidJavaGenericCall",
                     "interop.generics.invalid", List.of(), false, List.of(JAVA_FIXTURE_ROOT), output);
             assertThrows(ResolutionError.class, compiler::resolve);
@@ -245,13 +246,13 @@ public final class JavaInteropTest {
                 fn name(path: String): String? = File.new(path).getName();
                 fn delete(path: String): Boolean = File.new(path).delete();
                 """.formatted(clientPackage));
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(source), programName, clientPackage);
         final var file = Files.createTempFile("zeron-file-facade-", ".tmp");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("exists", java.io.File.class)
@@ -276,7 +277,7 @@ public final class JavaInteropTest {
                 import java.io.File;
                 fn invalid(file: File): String? = file.getCanonicalPath();
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(source), "fileinterop.UndeclaredFileMethod", "fileinterop");
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -297,11 +298,11 @@ public final class JavaInteropTest {
                 fn readArray(): Array<Int> = unsafe Fixture.nullableIntArray();
                 """);
         final var className = "interop.NonNullFacadeResult" + UUID.randomUUID().toString().replace("-", "");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(client, facade), className, "interop", List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         compiler.resolve();
         compiler.compile();
-        try (final var loader = new URLClassLoader(new java.net.URL[]{Path.of("dist").toUri().toURL(),
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{Path.of("dist").toUri().toURL(),
                 JAVA_FIXTURE_ROOT.toUri().toURL()}, getClass().getClassLoader())) {
             final var program = loader.loadClass(className);
             final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
@@ -389,7 +390,7 @@ public final class JavaInteropTest {
                                 "checkedStatic",
                                 MethodTypeDesc.of(ClassDesc.of("java.io.IOException")))));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), programName, packageName, List.of(), true,
                     List.of(JAVA_FIXTURE_ROOT), functionBindings, output);
             compiler.resolve();
@@ -436,7 +437,7 @@ public final class JavaInteropTest {
                     + packageName + ".FileFailure::fromIOException"));
             assertTrue(dumpedIndex.contains("  public constructor new(Boolean)\n"
                     + "    throws java.io.IOException -> " + packageName + ".FileFailure::fromIOException"));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var host = new CheckedExceptionHost();
@@ -485,12 +486,12 @@ public final class JavaInteropTest {
                             case FileFailure.cause(cause) -> cause;
                         };
                     """.formatted(clientPackage, packageName, packageName, packageName));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientName, clientPackage, List.of(libraryIndex), false,
                     List.of(JAVA_FIXTURE_ROOT), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var clientProgram = loader.loadClass(clientName);
                 assertEquals("mapped from library",
@@ -530,7 +531,7 @@ public final class JavaInteropTest {
                 fn invalid(): Int = Fixture.publicStaticValue;
                 """)) {
             final var source = parse("UnsafeRequired.zn", sourceText);
-            final var compiler = CompilationService.forCompilationUnits(List.of(source),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                     "interop.UnsafeRequired", "interop",
                     List.of(), true, List.of(JAVA_FIXTURE_ROOT));
             final var failure = assertThrows(ResolutionError.class, compiler::resolve);
@@ -545,7 +546,7 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.fixtures.JavaInteropFixture as Fixture;
                 fn constant(): Int = Fixture.finalStaticValue;
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                 "interop.ConstantField", "interop", List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         compiler.resolve();
     }
@@ -559,12 +560,12 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.analize.CheckedExceptionHost;
                 fn checked(host: &CheckedExceptionHost): String? = unsafe host.checked();
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className,
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className,
                 packageName, List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
@@ -591,7 +592,7 @@ public final class JavaInteropTest {
                 fn boom(): Int performs Boom = perform Boom.fromCause("boom");
                 fn call(): Int performs Boom = unsafe boom();
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(List.of(source),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                 packageName + ".UnsafeEffect", packageName);
         compiler.resolve();
     }
@@ -604,7 +605,7 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.analize.CheckedExceptionHost as Host;
                 fn invalid(): String? = Host.genericThrows(null);
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(source), packageName + ".GenericJavaThrows", packageName,
                 List.of(), false, List.of(JAVA_FIXTURE_ROOT));
         assertThrows(ResolutionError.class, compiler::resolve);
@@ -621,7 +622,7 @@ public final class JavaInteropTest {
                 }
                 fn invalid(host: &CheckedExceptionHost): String? = host.checked();
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(source), packageName + ".UnmappedCheckedFacade", packageName,
                 List.of(), false, List.of(JAVA_FIXTURE_ROOT));
         assertThrows(ResolutionError.class, compiler::resolve);
@@ -634,7 +635,7 @@ public final class JavaInteropTest {
                 import java.io.File;
                 fn invalid(path: String, child: String): File = File.new(path, child);
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(source), "fileinterop.UndeclaredFileConstructor", "fileinterop");
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -665,7 +666,7 @@ public final class JavaInteropTest {
             assertTrue(fileFacade.methods().stream()
                     .anyMatch(method -> method.signature().name().equals("exists")));
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(source), clientPackage + ".FileFacadeClient", clientPackage,
                     List.of(library), false, List.of(), clientOutput);
             clientCompiler.resolve();
@@ -676,7 +677,7 @@ public final class JavaInteropTest {
                     import java.io.File;
                     fn invalid(file: &File): String? = file.getCanonicalPath();
                     """.formatted(clientPackage));
-            final var invalidCompiler = CompilationService.forCompilationUnits(
+            final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(undeclaredMethod), clientPackage + ".UndeclaredFileMethod", clientPackage,
                     List.of(library), false, List.of(), clientOutput);
             assertThrows(ResolutionError.class, invalidCompiler::resolve);
@@ -695,7 +696,7 @@ public final class JavaInteropTest {
                     System.out = null;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                 "externalClient.WriteSystemOut", "externalClient");
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -715,14 +716,14 @@ public final class JavaInteropTest {
                 import %s.add as sum;
                 fn result(): Int = sum(19, 23);
                 """.formatted(clientPackage, facadePackage));
-        final var compiler = CompilationService.forCompilationUnits(List.of(clientSource, facadeSource),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientSource, facadeSource),
             className, clientPackage, List.of(), true, List.of(JAVA_FIXTURE_ROOT),
             fixtureAddBinding(facadePackage + ".add"));
 
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
@@ -739,7 +740,7 @@ public final class JavaInteropTest {
                 package externalFacade;
             external fn add(left: Int, right: Int): String;
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                 "externalFacade.InvalidExternalFacade", "externalFacade",
             List.of(), true, List.of(JAVA_FIXTURE_ROOT), fixtureAddBinding("externalFacade.add"));
         assertThrows(ResolutionError.class, compiler::resolve);
@@ -807,13 +808,13 @@ public final class JavaInteropTest {
                     return ();
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "interop",
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "interop",
                 List.of(), true, List.of(JAVA_FIXTURE_ROOT));
 
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL(),
                             JAVA_FIXTURE_ROOT.toUri().toURL()}, getClass().getClassLoader())) {
                 final var client = loader.loadClass(className);
@@ -876,7 +877,7 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.fixtures.JavaInteropFixture as Fixture;
                 fn supported(): Array<Int>? = unsafe Fixture.echoInts([1, 2]);
                 """);
-        final var supportedCompiler = CompilationService.forCompilationUnits(List.of(supported),
+        final var supportedCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(supported),
                 "interop.SupportedIntArray", "interop", List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         supportedCompiler.resolve();
         for (final var source : List.of(
@@ -901,7 +902,7 @@ public final class JavaInteropTest {
                 }
                 """)) {
             final var unit = parse("UnsupportedJavaArray.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     "interop.UnsupportedJavaArray", "interop", List.of(), true, List.of(JAVA_FIXTURE_ROOT));
             assertThrows(ResolutionError.class, compiler::resolve);
         }
@@ -917,11 +918,11 @@ public final class JavaInteropTest {
                 fn toValues(bytes: ByteArray): &Array<Byte> = byteArrayToArray(bytes);
                 fn toBytes(values: Array<Byte>): ByteArray = arrayToByteArray(values);
                 """);
-        final var units = StandardLibrary.withBundledUnits(List.of(source));
-        final var compiler = CompilationService.forCompilationUnits(units, className, "interop");
+        final var units = List.of(source);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, className, "interop");
         compiler.resolve();
         compiler.compile();
-        try (final var loader = new URLClassLoader(
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
             final var program = loader.loadClass(className);
             final byte[] sourceBytes = {1, 2};
@@ -961,11 +962,11 @@ public final class JavaInteropTest {
                         TypeDescriptor.functionOf("floatResult", TypeDescriptor.ofFloat()),
                         new FunctionBindingRegistry.StaticMethod(owner, "floatResult",
                                 MethodTypeDesc.of(ClassDesc.ofDescriptor("F")))));
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "interop",
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "interop",
                 List.of(), true, List.of(JAVA_FIXTURE_ROOT), bindings);
         compiler.resolve();
         compiler.compile();
-        try (final var loader = new URLClassLoader(
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{Path.of("dist").toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                 getClass().getClassLoader())) {
             final var program = loader.loadClass(className);
@@ -1002,12 +1003,12 @@ public final class JavaInteropTest {
                     return assigned * 10 + unsafe fixture.publicValue;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "interop",
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "interop",
                 List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(className);
@@ -1036,7 +1037,7 @@ public final class JavaInteropTest {
                         %s
                     }
                     """.formatted(assignment));
-            final var compiler = CompilationService.forCompilationUnits(List.of(source),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                     "interop.JavaFieldWrite", "interop",
                     List.of(), true, List.of(JAVA_FIXTURE_ROOT));
             assertThrows(ResolutionError.class, compiler::resolve);
@@ -1068,7 +1069,7 @@ public final class JavaInteropTest {
                 }
                 """)) {
             final var source = parse("InvalidJavaField.zn", sourceText);
-            final var compiler = CompilationService.forCompilationUnits(List.of(source),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                     "interop.InvalidJavaField", "interop",
                     List.of(), true, List.of(JAVA_FIXTURE_ROOT));
             assertThrows(ResolutionError.class, compiler::resolve);
@@ -1094,11 +1095,11 @@ public final class JavaInteropTest {
                 out.write(new byte[0]);
                 out.closeEntry();
             }
-            final var compiler = CompilationService.forCompilationUnits(List.of(source),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                     className, packageName, List.of(), true, List.of(emptyJar, jar), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     output.toUri().toURL(), jar.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
@@ -1165,11 +1166,11 @@ public final class JavaInteropTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(source),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
                     className, packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var client = loader.loadClass(className);
                 assertTrue(client.getMethod("importedType").invoke(null) instanceof String);
@@ -1248,7 +1249,7 @@ public final class JavaInteropTest {
                 import com.maruseron.zeron.fixtures.JavaInteropFixture as Fixture;
                 fn invalid(value: Fixture): Int = value.current();
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), "interop.JavaReadonlyClient", "interop",
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "interop.JavaReadonlyClient", "interop",
                 List.of(), true, List.of(JAVA_FIXTURE_ROOT));
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -1261,7 +1262,7 @@ public final class JavaInteropTest {
                 "import com.maruseron.zeron.fixtures.JavaInteropFixture as Fixture; "
                     + "fn invalid(): String? = unsafe Fixture.ambiguous(null);")) {
             final var unit = parse("JavaInvalidClient.zn", "package interop; " + source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit), "interop.JavaInvalidClient", "interop",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), "interop.JavaInvalidClient", "interop",
                     List.of(), true, List.of(JAVA_FIXTURE_ROOT));
             assertThrows(ResolutionError.class, compiler::resolve);
         }

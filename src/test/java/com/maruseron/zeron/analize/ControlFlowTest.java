@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
@@ -61,11 +63,11 @@ public final class ControlFlowTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
@@ -184,11 +186,11 @@ public final class ControlFlowTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(10, generated.getMethod("arraySum").invoke(null));
@@ -254,7 +256,7 @@ public final class ControlFlowTest {
                 }
                 """);
 
-        new ResolutionService().resolveUnits(StandardLibrary.withBundledUnits(List.of(source)));
+        CompiledStandardLibraryFixture.resolveUnits(List.of(source));
     }
 
     @Test
@@ -342,12 +344,12 @@ public final class ControlFlowTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(declarations)), className, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(declarations), className, "");
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("sum").invoke(null));
@@ -397,11 +399,11 @@ public final class ControlFlowTest {
                 """.formatted(unitReturnerName, unitReturnerName));
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("void", generated.getMethod("earlyReturn").getReturnType().getName());
@@ -545,11 +547,11 @@ public final class ControlFlowTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(12, generated.getMethod("whileContinue").invoke(null));

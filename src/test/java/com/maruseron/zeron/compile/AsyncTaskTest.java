@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -139,6 +141,7 @@ public final class AsyncTaskTest {
                     System.getProperty("os.name").toLowerCase().contains("win")
                             ? "java.exe" : "java");
             final var classPath = output.toAbsolutePath().normalize()
+                    + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory()
                     + File.pathSeparator + System.getProperty("java.class.path");
             final var process = new ProcessBuilder(java.toString(), "-cp", classPath,
                     packageName + ".Main").redirectErrorStream(true).start();
@@ -181,7 +184,7 @@ public final class AsyncTaskTest {
                 ): T performs Await, E = join(task);
                 """.formatted(clientPackage, libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             final var libraryErrors = libraryCompiler.resolveWithDiagnostics().errors();
@@ -208,7 +211,7 @@ public final class AsyncTaskTest {
             assertFalse(index.declarations().stream()
                     .anyMatch(declaration -> declaration.qualifiedName().contains("Future")));
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(index), true, List.of(), clientOutput);
             final var clientErrors = clientCompiler.resolveWithDiagnostics().errors();
@@ -385,13 +388,13 @@ public final class AsyncTaskTest {
 
     private static CompilationService compiler(final CompilationUnit unit, final String packageName,
                                                final Path output) {
-        return CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 AsyncTaskTest.class.getClassLoader());
     }
 

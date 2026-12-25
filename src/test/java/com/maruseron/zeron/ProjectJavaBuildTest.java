@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import org.junit.Test;
 
 import javax.tools.ToolProvider;
@@ -14,8 +16,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 public final class ProjectJavaBuildTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     private record CliResult(int status, String output, String error) {
         String combined() {
             return output + error;
@@ -171,9 +179,6 @@ public final class ProjectJavaBuildTest {
                     test-roots = ["tests"]
                     output = "dist"
 
-                    [platform]
-                    stdlib = "source"
-
                     [dependencies]
                     java-build-sources = ["java-src"]
                     java-sources = ["vendor-sources"]
@@ -241,9 +246,6 @@ public final class ProjectJavaBuildTest {
                     output = "dist"
                     default-target = "app"
 
-                    [platform]
-                    stdlib = "source"
-
                     [dependencies]
                     java-build-sources = ["java-src"]
 
@@ -288,9 +290,6 @@ public final class ProjectJavaBuildTest {
                     entry = "src/app/Main.zn"
                     source-roots = ["src"]
                     output = "dist"
-
-                    [platform]
-                    stdlib = "source"
 
                     [dependencies]
                     java-build-sources = ["java-src"]
@@ -351,9 +350,6 @@ public final class ProjectJavaBuildTest {
                     entry = "src/app/Main.zn"
                     source-roots = ["src"]
                     output = "dist"
-
-                    [platform]
-                    stdlib = "source"
 
                     [dependencies]
                     java-classpath = ["prebuilt"]

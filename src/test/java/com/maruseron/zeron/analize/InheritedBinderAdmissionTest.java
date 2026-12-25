@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -59,7 +61,7 @@ public final class InheritedBinderAdmissionTest {
     }
 
     private static ResolutionResult resolve(final String source) {
-        final var service = CompilationService.forCompilationUnits(List.of(parse(source)),
+        final var service = CompiledStandardLibraryFixture.forCompilationUnits(List.of(parse(source)),
                 "Main", "", List.of(), true, List.of());
         return service.resolveWithDiagnostics();
     }

@@ -1,5 +1,6 @@
 package com.maruseron.zeron.lsp;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
@@ -20,6 +21,7 @@ import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SignatureHelpParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
+import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -37,6 +39,11 @@ import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 
 public class LspWorkspaceTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Rule
     public final TemporaryFolder temporaryFolder = new TemporaryFolder();
 
@@ -177,7 +184,7 @@ public class LspWorkspaceTest {
                 import witness zeron.collections.ArrayFoldable;
                 fn inspect(values: &Array<Int>): Int = values.length;
                 """;
-        final var project = project(source);
+        final var project = sourceLibraryProject(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "&Array<Int>", 1);
 
@@ -844,7 +851,7 @@ public class LspWorkspaceTest {
                 import zeron.lang.Option;
                 fn inspect(value: Option<Int>): Option<Int> = value.map((item) -> item);
                 """;
-        final var project = project(source);
+        final var project = sourceLibraryProject(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var offset = source.indexOf("map(");
         final var definition = LspFeatures.definition(snapshot, project.entry(),
@@ -870,7 +877,7 @@ public class LspWorkspaceTest {
                 import zeron.lang.Option;
                 fn inspect(value: Option<Int>): Int = 0;
                 """;
-        final var project = project(source);
+        final var project = sourceLibraryProject(source);
         final var workspace = ProjectAnalysisWorkspace.open(project.manifest());
         final var snapshot = workspace.analyze(Map.of());
         final var typeOffset = source.indexOf("Option<Int>");
@@ -2525,7 +2532,7 @@ public class LspWorkspaceTest {
                 fn elapsed(): Long = System.nanoTime();
                 fn sizeOf(values: &java.util.List<String>): Int = values.size();
                 """;
-        final var project = project("app/Main.zn", source);
+        final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var listHover = hoverAt(snapshot, project.entry(), source,
@@ -2587,7 +2594,7 @@ public class LspWorkspaceTest {
                 fn stream(): &java.io.PrintStream? = System.out;
                 fn sizeOf(values: &java.util.List<String>): Int = values.size();
                 """;
-        final var project = project("app/Main.zn", source);
+        final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var constructorCompletion = completionAt(snapshot, project.entry(), source,
@@ -2629,7 +2636,7 @@ public class LspWorkspaceTest {
                 fn pathOf(file: File): String? = file.getPath();
                 fn sizeOf(values: &java.util.List<String>): Int = values.size();
                 """;
-        final var project = project("app/Main.zn", source);
+        final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var facadeDefinition = definitionAt(snapshot, project.entry(), source,
@@ -2931,7 +2938,7 @@ public class LspWorkspaceTest {
 
     private ProjectFiles projectWithJavaSources(final String source,
                                                 final Map<String, String> javaSources) throws Exception {
-        final var project = project("app/Main.zn", source);
+        final var project = sourceLibraryProject("app/Main.zn", source);
         final var sourceRoot = Files.createDirectories(project.root().resolve("java-src"));
         for (final var entry : javaSources.entrySet()) {
             final var file = sourceRoot.resolve(entry.getKey());
@@ -2961,6 +2968,20 @@ public class LspWorkspaceTest {
         return definition.isLeft() ? definition.getLeft() : List.of();
     }
 
+    private ProjectFiles sourceLibraryProject(final String source) throws Exception {
+        return sourceLibraryProject("main.zn", source);
+    }
+
+    private ProjectFiles sourceLibraryProject(final String relativePath, final String source)
+            throws Exception {
+        final var project = project(relativePath, source);
+        Files.writeString(project.manifest(), Files.readString(project.manifest()) + """
+                [platform]
+                stdlib = "source"
+                """);
+        return project;
+    }
+
     private ProjectFiles project(final String source) throws Exception {
         return project("main.zn", source);
     }
@@ -2977,9 +2998,6 @@ public class LspWorkspaceTest {
                 entry = "src/%s"
                 source-roots = ["src"]
                 output = "dist"
-
-                [platform]
-                stdlib = "source"
                 """.formatted(relativePath.replace('\\', '/')));
         return new ProjectFiles(root, entry, manifest);
     }

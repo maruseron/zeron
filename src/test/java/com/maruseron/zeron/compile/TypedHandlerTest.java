@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -73,7 +75,7 @@ public final class TypedHandlerTest {
                 };
                 """.formatted(clientPackage, libraryPackage, libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -87,12 +89,12 @@ public final class TypedHandlerTest {
             assertEquals("String ~> {" + libraryPackage + ".Failure}",
                     TypeFormatter.format(exportedHandler.type()));
 
-            final var clientCompiler = CompilationService.forCompilationUnits(List.of(clientUnit),
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
                     clientPackage + ".Main", clientPackage, List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(clientPackage + ".Main");

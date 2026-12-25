@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -13,8 +15,14 @@ import java.nio.file.Path;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 public final class TestCommandTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Rule
     public final TemporaryFolder temporaryFolder = new TemporaryFolder();
 
@@ -68,9 +76,6 @@ public final class TestCommandTest {
                 source-roots = ["src"]
                 test-roots = ["tests"]
                 output = "dist"
-
-                [platform]
-                stdlib = "source"
 
                 [targets.app]
                 entry = "src/app/Main.zn"

@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -439,12 +440,12 @@ public final class OpeningPatternsTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0105-");
         final var unit = parse("Main.zn", source.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, OpeningPatternsTest.class.getClassLoader())) {
                 assertEquals(expected, loader.loadClass(packageName + ".Main")
                         .getMethod(method).invoke(null));
@@ -459,9 +460,9 @@ public final class OpeningPatternsTest {
         try {
             final var unit = parse("Main.zn",
                     "package " + packageName + ";\n" + source);
-            CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(),
+            CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(),
                     Path.of("target", "zeron-zep0105-rejected-" + suffix())).resolve();
         } catch (RuntimeException expected) {
             return;

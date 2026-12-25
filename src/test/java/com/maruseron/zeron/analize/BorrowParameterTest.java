@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -283,11 +285,11 @@ public final class BorrowParameterTest {
                 """.formatted(container, container, container, container, container,
                 container, container, container, container, container);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(1, generated.getMethod("keptSize").invoke(null));
@@ -322,7 +324,7 @@ public final class BorrowParameterTest {
                 """.formatted(libraryPackage)).scanTokens())
                 .parseCompilationUnitWithDiagnostics("Library.zn");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library.compilationUnit()), libraryPackage + ".Api", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             compiler.resolve();

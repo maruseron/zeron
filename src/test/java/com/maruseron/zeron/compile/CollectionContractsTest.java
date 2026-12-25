@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -52,11 +54,11 @@ public final class CollectionContractsTest {
     public void contractsAcceptTheConcreteImplementations() throws Exception {
         final var output = Files.createTempDirectory("zeron-collection-contracts-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(SOURCE)), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(126,
                         loader.loadClass("app.Main").getMethod("result").invoke(null));
@@ -79,11 +81,11 @@ public final class CollectionContractsTest {
                     fn lookup(): Int = HashMap.of(Pair.new("a", 7), Pair.new("b", 8))["b"];
                     fn count(): Int = HashMap.of(Pair.new(1, "one")).size;
                     """;
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), "app.Pairs", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.Pairs");
                 assertEquals(8, generated.getMethod("lookup").invoke(null));
@@ -110,7 +112,7 @@ public final class CollectionContractsTest {
                         let map: HashMap<Int, String> = HashMap.of(Pair.new("k", 7));
                     }
                     """;
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), "app.Mismatch", "app", List.of(), false, List.of(), output);
             final var errors = compiler.resolveWithDiagnostics().errors();
             assertEquals(errors.toString(), 2, errors.size());
@@ -145,11 +147,11 @@ public final class CollectionContractsTest {
                         return text;
                     }
                     """;
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), "app.Ordered", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.Ordered");
                 assertEquals(true, generated.getMethod("paired").invoke(null));
@@ -196,11 +198,11 @@ public final class CollectionContractsTest {
                         };
                     }
                     """;
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), "app.OrderedPrimitives", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.OrderedPrimitives");
                 assertEquals(true, generated.getMethod("floats").invoke(null));

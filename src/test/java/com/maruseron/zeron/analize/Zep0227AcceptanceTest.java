@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Test;
@@ -118,7 +120,7 @@ public final class Zep0227AcceptanceTest {
                 fn folded(option: Option<scoped File>): Long =
                     option.fold(file -> file.size(), () -> 0L);
                 """;
-        new CompilationService(parse(source),
+        CompiledStandardLibraryFixture.compilationService(parse(source),
                 "Zep0227Option" + UUID.randomUUID().toString().replace("-", "")).resolve();
     }
 

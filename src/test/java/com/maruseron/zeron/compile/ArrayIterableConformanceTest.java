@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.ResolutionError;
@@ -37,7 +39,7 @@ public final class ArrayIterableConformanceTest {
             urls.add(library.toUri().toURL());
         }
 
-        return new URLClassLoader(urls.toArray(URL[]::new), getClass().getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(urls.toArray(URL[]::new), getClass().getClassLoader());
     }
 
     @Test
@@ -177,7 +179,7 @@ public final class ArrayIterableConformanceTest {
                         return 17;
                     }
                     """.formatted(libraryPackage));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(libraryUnit), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -190,12 +192,12 @@ public final class ArrayIterableConformanceTest {
                     import %s.consume;
                     public fn fromArray(values: Array<Int>): Int = consume(values);
                     """.formatted(clientPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(clientUnit), clientPackage + ".Client", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(clientPackage + ".Client");
@@ -210,7 +212,7 @@ public final class ArrayIterableConformanceTest {
 
     private static void resolve(final String source) {
         final var unit = parse("ArrayIterableConformance.zn", source);
-        new ResolutionService().resolveUnits(StandardLibrary.withBundledUnits(List.of(unit)));
+        CompiledStandardLibraryFixture.resolveUnits(List.of(unit));
     }
 
     private static CompilationUnit parse(final String path, final String source) {

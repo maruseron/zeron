@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -208,7 +209,7 @@ public final class ExistentialGenericsTest {
                 public fn isIntBox(box: Box<reified _:>): Boolean = box is Box<Int>;
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), packageName + ".Library", packageName, List.of(), true,
                     List.of(), output);
             compiler.resolve();
@@ -399,7 +400,7 @@ public final class ExistentialGenericsTest {
                 }
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(libraryUnit), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -416,13 +417,13 @@ public final class ExistentialGenericsTest {
                         return holder.box.value.render();
                     }
                     """.formatted(clientPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(clientUnit), clientPackage + ".Client", clientPackage,
                     List.of(index), false, List.of(libraryOutput), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     ExistentialGenericsTest.class.getClassLoader())) {
                 assertEquals("text", loader.loadClass(clientPackage + ".Client")
@@ -580,7 +581,7 @@ public final class ExistentialGenericsTest {
                 public fn make(): Store = Store.new(ArrayList.of(Box.new(Text.new())));
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(libraryUnit), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -593,13 +594,13 @@ public final class ExistentialGenericsTest {
                     import %s.*;
                     fn use(): String = make().first();
                     """.formatted(clientPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(clientUnit), clientPackage + ".Client", clientPackage,
                     List.of(index), false, List.of(libraryOutput), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     ExistentialGenericsTest.class.getClassLoader())) {
                 assertEquals("text", loader.loadClass(clientPackage + ".Client")
@@ -650,7 +651,7 @@ public final class ExistentialGenericsTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), packageName + ".Library", packageName, List.of(), true,
                     List.of(), output);
             compiler.resolve();
@@ -795,13 +796,13 @@ public final class ExistentialGenericsTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0104-");
         final var unit = parse("Main.zn", source.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, ExistentialGenericsTest.class.getClassLoader())) {
                 assertEquals(expected, loader.loadClass(packageName + ".Main")
                         .getMethod(method).invoke(null));
@@ -815,9 +816,9 @@ public final class ExistentialGenericsTest {
         final var unit = parse("Main.zn", "package zep0104Rejected%s;\n".formatted(suffix())
                 + source);
         final var packageName = unit.packageName();
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
-                packageName + ".Main", packageName, List.of(), false, List.of(),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
+                packageName + ".Main", packageName, List.of(), true, List.of(),
                 Path.of("target", "zeron-zep0104-rejected-" + suffix()));
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -828,9 +829,9 @@ public final class ExistentialGenericsTest {
                 "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
         if (!result.diagnostics().isEmpty()) return;
         try {
-            CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(result.compilationUnit())),
-                    packageName + ".Main", packageName, List.of(), false, List.of(),
+            CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(result.compilationUnit()),
+                    packageName + ".Main", packageName, List.of(), true, List.of(),
                     Path.of("target", "zeron-zep0104-invalid-" + suffix())).resolve();
         } catch (RuntimeException expected) {
             return;

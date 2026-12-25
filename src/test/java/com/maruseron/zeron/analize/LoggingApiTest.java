@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -115,13 +117,13 @@ public final class LoggingApiTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), className, "loggingfixture",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), className, "loggingfixture",
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertTrue((Boolean) generated.getMethod("filteringStopsBelowMinimum").invoke(null));

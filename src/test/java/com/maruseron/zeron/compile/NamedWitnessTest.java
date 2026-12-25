@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
@@ -522,7 +523,7 @@ public final class NamedWitnessTest {
         if (messages.isEmpty()) {
             final var output = newTempDirectory();
             try {
-                final var compiler = CompilationService.forCompilationUnits(
+                final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                         List.of(parsed.compilationUnit()), "Main", "", List.of(), true, List.of(), output);
                 compiler.resolveWithDiagnostics().errors()
                         .forEach(error -> messages.add(error.message()));
@@ -562,7 +563,7 @@ public final class NamedWitnessTest {
                 """.formatted(packageName));
         final var output = newTempDirectory();
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), packageName + ".Library", packageName,
                     List.of(), true, List.of(), output);
             compiler.resolve();
@@ -594,7 +595,7 @@ public final class NamedWitnessTest {
         final var output = newTempDirectory();
         try {
             final var messages = new ArrayList<String>();
-            final var compiler = CompilationService.forCompilationUnits(units, "Main", "",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, "Main", "",
                     List.of(), true, List.of(), output);
             compiler.resolveWithDiagnostics().errors()
                     .forEach(error -> messages.add(error.message()));
@@ -610,7 +611,7 @@ public final class NamedWitnessTest {
         final var packageName = mainClassName.contains(".")
                 ? mainClassName.substring(0, mainClassName.lastIndexOf('.')) : "";
         try {
-            final var compiler = CompilationService.forCompilationUnits(units, mainClassName, packageName,
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName, packageName,
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -625,7 +626,7 @@ public final class NamedWitnessTest {
         final var packageName = mainClassName.contains(".")
                 ? mainClassName.substring(0, mainClassName.lastIndexOf('.')) : "";
         try {
-            final var compiler = CompilationService.forCompilationUnits(units, mainClassName, packageName,
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName, packageName,
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -633,7 +634,8 @@ public final class NamedWitnessTest {
             deleteTree(output);
             throw exception;
         }
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL(),
+                CompiledStandardLibraryFixture.classDirectory().toUri().toURL()},
                 NamedWitnessTest.class.getClassLoader()) {
             @Override
             public void close() throws java.io.IOException {

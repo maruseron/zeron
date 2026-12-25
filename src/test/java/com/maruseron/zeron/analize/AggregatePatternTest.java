@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -404,7 +405,7 @@ public final class AggregatePatternTest {
                     public type Pair<A, B> = (left: A, right: B);
                     public data class Point(x: Int, y: Int) {}
                     """.formatted(libraryPackage);
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("library/Library.zn", librarySource)),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -424,12 +425,12 @@ public final class AggregatePatternTest {
                     };
                     public fn run(): Int = sumPair(makePair()) + pointX([7, 9]);
                     """.formatted(clientPackage, libraryPackage, libraryPackage);
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("client/Main.zn", clientSource)),
                     clientPackage + ".Main", clientPackage, List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(10, loader.loadClass(clientPackage + ".Main")
@@ -458,7 +459,7 @@ public final class AggregatePatternTest {
     }
 
     private static CompilationService compileUnit(final String source, final String programName) {
-        return CompilationService.forCompilationUnits(
+        return CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), programName, "", List.of(), true, List.of());
     }
 
@@ -472,7 +473,7 @@ public final class AggregatePatternTest {
     }
 
     private static URLClassLoader loader() throws Exception {
-        return new URLClassLoader(new java.net.URL[]{Path.of("dist").toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{Path.of("dist").toUri().toURL()},
                 AggregatePatternTest.class.getClassLoader());
     }
 

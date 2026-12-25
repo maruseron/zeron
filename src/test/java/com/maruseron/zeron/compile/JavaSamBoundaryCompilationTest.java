@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -33,8 +35,8 @@ public final class JavaSamBoundaryCompilationTest {
                     unsafe JavaSamFixture.applyFunction((text) -> text!!.trim(), value);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
                     packageName + ".Main", packageName, List.of(), true,
                     List.of(JAVA_FIXTURE_ROOT), output);
             final var resolution = compiler.resolveWithDiagnostics();
@@ -49,7 +51,7 @@ public final class JavaSamBoundaryCompilationTest {
             assertTrue(bytecode, bytecode.contains("SuspensionGuard"));
             assertTrue(bytecode, bytecode.contains("host callback"));
 
-            try (final var loader = new java.net.URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     output.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");

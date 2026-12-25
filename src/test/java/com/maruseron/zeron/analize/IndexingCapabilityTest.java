@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -63,14 +65,14 @@ public final class IndexingCapabilityTest {
                 }
                 """;
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-indexing-");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit(source)), className, "", List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue("compile: " + compilation.errors() + " warnings: " + compilation.warnings(),
                 compilation.successful());
-        try (final var loader = new URLClassLoader(
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
             final var generated = loader.loadClass(className);
             assertEquals(3, generated.getMethod("read").invoke(null));
@@ -89,11 +91,11 @@ public final class IndexingCapabilityTest {
                 }
                 """;
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-indexing-");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit(source)), className, "", List.of(), true, List.of(), output);
         compiler.resolve();
         compiler.compile();
-        try (final var loader = new URLClassLoader(
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
             final var generated = loader.loadClass(className);
             final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
@@ -151,7 +153,7 @@ public final class IndexingCapabilityTest {
     }
 
     private static void resolve(final String source) {
-        CompilationService.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
     }
 
     private static CompilationUnit unit(final String source) {

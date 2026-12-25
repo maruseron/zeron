@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -53,12 +55,12 @@ public final class FunctionLibraryAdapterTest {
         final var className = "FunctionAdapterVerification"
                 + UUID.randomUUID().toString().replace("-", "");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     units, className, "", List.of(), false, List.of(), outputDirectory);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{outputDirectory.toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(className).getMethod("verify").invoke(null));
             }

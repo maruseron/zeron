@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -42,11 +44,11 @@ public final class HashableTest {
                 """;
 
         try {
-            final var compiler = new CompilationService(parse(source), className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42L, generated.getMethod("hashInt").invoke(null));
@@ -82,7 +84,7 @@ public final class HashableTest {
 
     @Test
     public void rejectsIntHashImplementationsWithADedicatedDiagnostic() {
-        final var compiler = new CompilationService(parse("""
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse("""
                 import zeron.lang.Eq;
                 import zeron.lang.Hashable;
                 class Bad is Eq<Bad> {

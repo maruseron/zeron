@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -15,8 +17,14 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 public final class ReplTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Before
     public void forcePromptsForTranscriptTests() {
         System.setProperty("zeron.repl.prompt", "true");

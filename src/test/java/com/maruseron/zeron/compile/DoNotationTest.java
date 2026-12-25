@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -574,7 +575,7 @@ public final class DoNotationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-warning-");
         try {
             com.maruseron.zeron.Zeron.clearWarnings();
-            final var service = CompilationService.forCompilationUnits(
+            final var service = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse("Main.zn", source)), "Main", "", List.of(), true,
                     List.of(), output);
             return service.resolveWithDiagnostics().warnings().stream()
@@ -592,7 +593,7 @@ public final class DoNotationTest {
         if (messages.isEmpty()) {
             try {
                 final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-diag-");
-                final var service = CompilationService.forCompilationUnits(
+                final var service = CompiledStandardLibraryFixture.forCompilationUnits(
                         List.of(parsed.compilationUnit()), "Main", "", List.of(), true,
                         List.of(), output);
                 service.resolveWithDiagnostics().errors()
@@ -612,7 +613,7 @@ public final class DoNotationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-");
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -620,7 +621,8 @@ public final class DoNotationTest {
             deleteTree(output);
             throw exception;
         }
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL(),
+                CompiledStandardLibraryFixture.classDirectory().toUri().toURL()},
                 DoNotationTest.class.getClassLoader()) {
             @Override
             public void close() throws java.io.IOException {

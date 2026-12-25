@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -103,8 +105,8 @@ public final class AnnotationTest {
                 public fn where(predicate: CodeModel<(Int) -> Boolean>): Unit {}
                 """).scanTokens()).parseCompilationUnit("src/query.zn");
 
-        final var units = StandardLibrary.withBundledUnits(List.of(usage));
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(units);
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(usage));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }

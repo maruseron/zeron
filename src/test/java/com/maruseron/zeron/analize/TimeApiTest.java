@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -88,13 +90,13 @@ public final class TimeApiTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), className, "timefixture",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), className, "timefixture",
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertFalse((Boolean) generated.getMethod("additionIsRepresentable").invoke(null));
@@ -242,13 +244,13 @@ public final class TimeApiTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), className, "timefixture",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), className, "timefixture",
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertTrue((Boolean) generated.getMethod("epochFactories").invoke(null));
@@ -337,12 +339,12 @@ public final class TimeApiTest {
                         return later.elapsedSince(earlier).getOrElse(Duration.zero()).nanoseconds;
                     }
                     """);
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), programName, "timeclient", List.of(roundTrip), false,
                     List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     ClassLoader.getPlatformClassLoader())) {
                 final var generated = loader.loadClass(programName);

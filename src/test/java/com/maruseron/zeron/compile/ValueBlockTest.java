@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -17,7 +19,7 @@ public final class ValueBlockTest {
     public void valueBlocksProduceTheirFinalYieldAndKeepStatementBlocksUnchanged() throws Exception {
         final var output = Files.createTempDirectory("zeron-value-block-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse("""
                             package app;
 
@@ -41,7 +43,7 @@ public final class ValueBlockTest {
                             """)), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(9, main.getMethod("calculate", int.class).invoke(null, 4));

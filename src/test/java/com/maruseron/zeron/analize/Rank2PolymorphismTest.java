@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -115,12 +117,12 @@ public final class Rank2PolymorphismTest {
                 fn inferredNumber(): Int = inferredIdentity(11);
                 fn etaNumber(): Long = etaIdentity(9L);
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("appliedNumber").invoke(null));
@@ -152,12 +154,12 @@ public final class Rank2PolymorphismTest {
                     <reified T> (value: T) -> "typed";
                 fn reifiedValue(): String = describe(1);
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("typed", generated.getMethod("reifiedValue").invoke(null));
@@ -181,12 +183,12 @@ public final class Rank2PolymorphismTest {
                     <T: Render> (value: T) -> renderNamed(value);
                 fn bounded(): String = renderer(Item.new());
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("item", generated.getMethod("bounded").invoke(null));
@@ -213,12 +215,12 @@ public final class Rank2PolymorphismTest {
                     <reified R: Monoid<R>> (a: R, b: R) -> a.combine(b);
                 fn result(): Int = applyBoth(both, 2, 3);
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("result").invoke(null));
@@ -286,7 +288,7 @@ public final class Rank2PolymorphismTest {
                         libraryPackage));
 
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -308,12 +310,12 @@ public final class Rank2PolymorphismTest {
                     .findFirst().orElseThrow();
             org.junit.Assert.assertTrue(reifiedCallback.typeParameters().getFirst().isReified());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(clientPackage + ".Main");

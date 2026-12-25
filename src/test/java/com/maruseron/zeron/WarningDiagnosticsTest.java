@@ -84,7 +84,7 @@ public final class WarningDiagnosticsTest {
                     case Option.None() -> false;
                 };
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 "TryNewWarning" + java.util.UUID.randomUUID().toString().replace("-", ""),
                 "warnings", List.of(), true, List.of(), output);
         try {

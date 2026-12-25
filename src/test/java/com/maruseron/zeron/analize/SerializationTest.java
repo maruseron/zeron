@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
@@ -28,7 +30,7 @@ public final class SerializationTest {
                     requireCodec(Box<Int>.new(1));
                 }
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "SerializationEvidence", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -48,7 +50,7 @@ public final class SerializationTest {
                 fn requireEncode<T: Encode<T, {}> admits mutable>(value: T): Unit = ();
                 fn check(): Unit = requireEncode(Payload.new("value", 2));
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "ExplicitEncodeWitness", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -61,7 +63,7 @@ public final class SerializationTest {
                 fn requireEncode<T: Encode<T, {}> admits mutable>(value: T): Unit = ();
                 fn check(): Unit = requireEncode(UserId.new(1));
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "DataClassEncode", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -78,7 +80,7 @@ public final class SerializationTest {
                     requireCodec(1.5);
                 }
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "BuiltinCompositeCodec", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -90,7 +92,7 @@ public final class SerializationTest {
                 fn requireEncode<T: Encode<T, {}> admits mutable>(value: T): Unit = ();
                 fn check(): Unit = requireEncode("value");
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "BuiltinStringEncode", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -103,7 +105,7 @@ public final class SerializationTest {
                 fn requireEncode<T: Encode<T, {}> admits mutable>(value: T): Unit = ();
                 fn check(): Unit = requireEncode(Pair.new(1, 2));
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "IntegerPairEncode", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -116,7 +118,7 @@ public final class SerializationTest {
                 fn requireEncode<T: Encode<T, {}> admits mutable>(value: T): Unit = ();
                 fn check(): Unit = requireEncode(Named.new("value"));
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "StringComponentEncode", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -135,7 +137,7 @@ public final class SerializationTest {
                 fn decodeCheck(): Unit = requireDecode(TextPayload.new("value", 2));
                 fn shapeCheck(): Unit = requireShape(TextPayload.new("value", 2));
                 """;
-        CompilationService.forCompilationUnits(
+        CompiledStandardLibraryFixture.forCompilationUnits(
                 java.util.List.of(parseUnit(source)), "SerializationCapabilities", "", java.util.List.of(),
                 true, java.util.List.of()).resolve();
     }
@@ -148,7 +150,7 @@ public final class SerializationTest {
                 }
                 """;
         assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(source), "InvalidSerializationDerivation").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(source), "InvalidSerializationDerivation").resolve());
     }
 
     @Test
@@ -163,7 +165,7 @@ public final class SerializationTest {
                 fn check(): Unit = requireCodec(OpaquePayload.new(Opaque.new(), 1));
                 """;
         assertThrows(ResolutionError.class,
-                () -> CompilationService.forCompilationUnits(
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(
                         java.util.List.of(parseUnit(source)), "UnsupportedSerializationComponent", "",
                         java.util.List.of(), true, java.util.List.of()).resolve());
     }

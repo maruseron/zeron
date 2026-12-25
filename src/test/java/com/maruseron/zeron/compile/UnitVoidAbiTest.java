@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -105,8 +107,8 @@ public final class UnitVoidAbiTest {
                 fn resetProbe(): Unit = unsafe VoidSamProbe.reset();
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), packageName + ".Main",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main",
                     packageName, List.of(), true, List.of(JAVA_FIXTURE_ROOT), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
@@ -126,7 +128,7 @@ public final class UnitVoidAbiTest {
                     0, count(bridgeCode, StackInstruction.class, Opcode.POP));
 
             VoidSamProbe.reset();
-            try (final var loader = new URLClassLoader(new URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
                     output.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
@@ -206,7 +208,7 @@ public final class UnitVoidAbiTest {
 
             // The emitted `main` descriptor and the generated runner's invocation read the same
             // policy, so the runner must link and execute.
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var entry = loader.loadClass(packageName + ".Main");
                 entry.getMethod("main", String[].class).invoke(null, (Object) new String[0]);
@@ -249,7 +251,7 @@ public final class UnitVoidAbiTest {
                 """.formatted(packageName);
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), false, List.of(),
                     FunctionBindingRegistry.standard(), output, CompilationOptions.DEFAULT);
             final var resolution = compiler.resolveWithDiagnostics();
@@ -298,7 +300,7 @@ public final class UnitVoidAbiTest {
                                     && invoke.opcode() == Opcode.INVOKEVIRTUAL
                                     && invoke.method().name().equalsString("bump")));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var entry = loader.loadClass(packageName + ".Main");
                 assertEquals("The lowered calls link and run; `clear` resets the value.",
@@ -343,7 +345,7 @@ public final class UnitVoidAbiTest {
                 """.formatted(packageName);
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), false, List.of(),
                     FunctionBindingRegistry.standard(), output, CompilationOptions.DEFAULT);
             final var resolution = compiler.resolveWithDiagnostics();
@@ -394,7 +396,7 @@ public final class UnitVoidAbiTest {
                                     && invoke.method().name().equalsString("reset")
                                     && invoke.method().type().stringValue().equals("()V")));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var entry = loader.loadClass(packageName + ".Main");
                 assertEquals("The lowered contract dispatch links and runs.",
@@ -436,7 +438,7 @@ public final class UnitVoidAbiTest {
                 """.formatted(packageName);
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), false, List.of(),
                     FunctionBindingRegistry.standard(), output, CompilationOptions.DEFAULT);
             final var resolution = compiler.resolveWithDiagnostics();
@@ -488,7 +490,7 @@ public final class UnitVoidAbiTest {
                                     && invoke.method().name().equalsString("invoke")
                                     && invoke.method().type().stringValue().equals("()V")));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("The lowered lambda shape links and runs.",
                         0, loader.loadClass(packageName + ".Main").getMethod("run").invoke(null));
@@ -532,7 +534,7 @@ public final class UnitVoidAbiTest {
                                         ConstantDescs.CD_int))));
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true,
                     List.of(JAVA_FIXTURE_ROOT), bindings, output, CompilationOptions.DEFAULT);
             final var resolution = compiler.resolveWithDiagnostics();
@@ -565,7 +567,7 @@ public final class UnitVoidAbiTest {
                                     && invoke.method().name().equalsString("overwriteSharedInt")
                                     && invoke.method().type().stringValue().equals("()V")));
 
-            try (final var loader = new URLClassLoader(new URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
                     output.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals("The lowered host call links and runs.",
@@ -579,7 +581,7 @@ public final class UnitVoidAbiTest {
 
     private static void compile(final String packageName, final Path output) throws Exception {
         final var unit = parse("Main.zn", SOURCE.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), false, List.of(),
                 FunctionBindingRegistry.standard(), output, CompilationOptions.DEFAULT);
         final var resolution = compiler.resolveWithDiagnostics();

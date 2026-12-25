@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -564,12 +565,12 @@ public final class CodeModelCompilationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-code-model-");
         final var unit = parse(SOURCE_PATH, FIXTURE);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    "codemodelfixture.Main", "codemodelfixture", List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    "codemodelfixture.Main", "codemodelfixture", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, CodeModelCompilationTest.class.getClassLoader())) {
                 check.run(loader.loadClass("codemodelfixture.Main"), loader);
             }
@@ -612,9 +613,9 @@ public final class CodeModelCompilationTest {
     private static CompilationService compilerFor(final String packageName,
                                                   final String source,
                                                   final Path output) {
-        return CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(parse(SOURCE_PATH, source))),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(parse(SOURCE_PATH, source)),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {

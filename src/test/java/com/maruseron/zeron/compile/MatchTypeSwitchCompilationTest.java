@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -90,7 +91,7 @@ public final class MatchTypeSwitchCompilationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-match-switch-");
         try {
             compile(packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(5, main.getMethod("circlePositive").invoke(null));
@@ -150,7 +151,7 @@ public final class MatchTypeSwitchCompilationTest {
             assertTrue(countTypeChecks(measure, Opcode.INSTANCEOF) >= 4);
 
             // A/B: the chain must produce exactly the results the bootstrapped path produces.
-            try (final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(5, main.getMethod("circlePositive").invoke(null));
@@ -201,7 +202,7 @@ public final class MatchTypeSwitchCompilationTest {
             final var classify = codeOf(output, packageName, "classify");
             assertEquals(1, count(classify, InvokeDynamicInstruction.class, "typeSwitch"));
             assertEquals(1, count(classify, TableSwitchInstruction.class, null));
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("intResult").invoke(null));
@@ -308,7 +309,7 @@ public final class MatchTypeSwitchCompilationTest {
             assertTrue("The restart form must keep its loop back to the call site.",
                     backwardBranches(restart) > 0);
 
-            try (final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(1, main.getMethod("directCircle").invoke(null));
@@ -396,7 +397,7 @@ public final class MatchTypeSwitchCompilationTest {
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var evaluate = java.util.Arrays.stream(main.getDeclaredMethods())
@@ -466,7 +467,7 @@ public final class MatchTypeSwitchCompilationTest {
                         public constructor new;
                     }
                     """.formatted(packageName));
-            final var providerCompiler = CompilationService.forCompilationUnits(List.of(provider),
+            final var providerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(provider),
                     packageName + ".Shapes", packageName, List.of(), false, List.of(),
                     com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), providerOutput,
                     new CompilationOptions(CompilationOptions.MatchDispatchMode.TYPE_SWITCH));
@@ -486,7 +487,7 @@ public final class MatchTypeSwitchCompilationTest {
                         case Dot -> -1;
                     };
                     """.formatted(packageName));
-            final var consumerCompiler = CompilationService.forCompilationUnits(List.of(consumer),
+            final var consumerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(consumer),
                     packageName + ".Main", packageName, List.of(index), false, List.of(),
                     com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), consumerOutput,
                     new CompilationOptions(CompilationOptions.MatchDispatchMode.TYPE_SWITCH));
@@ -557,7 +558,7 @@ public final class MatchTypeSwitchCompilationTest {
             assertTrue("A refutable named pattern keeps the restart form.",
                     backwardBranches(refutable) > 0);
 
-            try (final var loader = new URLClassLoader(new URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var circle = main.getMethod("circle", int.class);
@@ -609,7 +610,7 @@ public final class MatchTypeSwitchCompilationTest {
                                                final String packageName,
                                                final Path output,
                                                final CompilationOptions.MatchDispatchMode mode) {
-        return CompilationService.forCompilationUnits(List.of(unit),
+        return CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(),
                 com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), output,
                 new CompilationOptions(mode));

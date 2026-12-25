@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -45,11 +47,11 @@ public final class WitnessBundleTest {
                 fn selectedCall(): Int = combineAll(3, 4) with witness (Multiplication);
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), "app.Main", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(12, main.getMethod("selected").invoke(null));
@@ -73,11 +75,11 @@ public final class WitnessBundleTest {
                 fn ambient(): Int = combineAll(3, 4);
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), "app.Main", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(7, main.getMethod("ambient").invoke(null));
@@ -130,11 +132,11 @@ public final class WitnessBundleTest {
                 }
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), "app.Main", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(7, main.getMethod("additive").invoke(null));
@@ -191,7 +193,7 @@ public final class WitnessBundleTest {
                 }
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library, alternative, application), "app.Main", "app",
                     List.of(), false, List.of(), output);
             compiler.resolve();
@@ -213,7 +215,7 @@ public final class WitnessBundleTest {
                 fn outside(): Int = combineAll(3, 4);
                 """);
         final var output = Path.of("target", "zeron-bundle-invalid");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), "app.Main", "app", List.of(), false, List.of(), output);
         assertThrows(ResolutionError.class, compiler::resolve);
     }

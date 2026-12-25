@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -112,13 +114,13 @@ public final class ClassPatternStabilizationTest {
                 };
                 fn run(): Int = classify(PatternBox.new(42));
                 """.formatted(packageName), "Main.zn").scanTokens()).parseCompilationUnit("Main.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 getClass().getClassLoader())) {
             final var main = loader.loadClass(packageName + ".Main");
             assertEquals(42, main.getMethod("run").invoke(null));

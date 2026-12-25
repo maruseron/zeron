@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
@@ -213,11 +215,11 @@ public final class ArrayViewTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var method = loader.loadClass(className).getMethod("arrayRead", int.class);
@@ -259,11 +261,11 @@ public final class ArrayViewTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
@@ -295,11 +297,11 @@ public final class ArrayViewTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
@@ -346,10 +348,10 @@ public final class ArrayViewTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("Paris", generated.getMethod("personCity").invoke(null));

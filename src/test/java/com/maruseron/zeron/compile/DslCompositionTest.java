@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -167,12 +169,12 @@ public final class DslCompositionTest {
     public void composesModelsCodeModelsAndReceiverLambdas() throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-dsl-composition-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse(SOURCE))),
-                    "dslcomposition.Main", "dslcomposition", List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse(SOURCE)),
+                    "dslcomposition.Main", "dslcomposition", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("dslcomposition.Main");
                 assertEquals("user_age >= 18|user_name", main.getMethod("composed").invoke(null));

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -33,11 +35,11 @@ public final class ProductTypeTest {
                 fn unequal(): Boolean =
                     same(Pair<Int, String>.new(42, "answer"), Pair<Int, String>.new(7, "answer"));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var pair = loader.loadClass("Pair");
@@ -79,11 +81,11 @@ public final class ProductTypeTest {
                 };
                 """.formatted(productName, productName, productName, productName, productName,
                 productName, productName, productName);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var product = loader.loadClass(productName);
@@ -155,11 +157,11 @@ public final class ProductTypeTest {
                         fn other(): %s = %s.new(42);
                         """.formatted(className, className, className, className,
                         className, className, className, className);
-                final var compiler = new CompilationService(parse(source), programName);
+                final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
                 try {
                     compiler.resolve();
                     compiler.compile();
-                    try (final var loader = new URLClassLoader(
+                    try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                             new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                         final var program = loader.loadClass(programName);
                         final var box = loader.loadClass(className);
@@ -176,16 +178,16 @@ public final class ProductTypeTest {
 
     @Test
     public void acceptsAndChecksProductTypeParameterBounds() {
-        new CompilationService(parse("""
+        CompiledStandardLibraryFixture.compilationService(parse("""
                 import zeron.lang.Eq;
                 type Pair<T: Eq<T>> = (left: T, right: T);
                 fn same<T: Eq<T>>(left: Pair<T>, right: Pair<T>): Boolean = left == right;
                 """), "ProductBoundsProgram").resolve();
-        final var invalid = assertThrows(ResolutionError.class, () -> new CompilationService(parse("""
+        final var invalid = assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 type Pair<T: MissingBound> = (left: T, right: T);
                 """), "InvalidProductBoundsProgram").resolve());
         assertTrue(invalid.getMessage(), invalid.getMessage().contains("MissingBound"));
-        final var notContract = assertThrows(ResolutionError.class, () -> new CompilationService(parse("""
+        final var notContract = assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 type Pair<T: Int> = (left: T, right: T);
                 """), "NonContractProductBoundsProgram").resolve());
         assertTrue(notContract.getMessage(), notContract.getMessage().contains("must be a contract type"));

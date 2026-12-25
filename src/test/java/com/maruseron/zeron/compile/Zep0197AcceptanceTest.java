@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -489,13 +491,13 @@ public final class Zep0197AcceptanceTest {
 
     private static Class<?> compileAndLoad(final String packageName, final String source,
                                            final Path output) throws Exception {
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parse(source)), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        final var loader = new URLClassLoader(
+        final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new URL[]{output.toUri().toURL()}, Zep0197AcceptanceTest.class.getClassLoader());
         return Class.forName(packageName + ".Main", true, loader);
     }
@@ -504,7 +506,7 @@ public final class Zep0197AcceptanceTest {
             throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0197-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             return compiler.resolveWithDiagnostics().errors().stream().map(error -> error.message()).toList();
         } finally {

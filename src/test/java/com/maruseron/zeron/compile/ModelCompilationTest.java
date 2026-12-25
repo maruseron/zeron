@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -390,12 +392,12 @@ public final class ModelCompilationTest {
     public void modelsExposeMappingsAndContractValues() throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-model-test-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse(SOURCE))),
-                    "modeltest.Main", "modeltest", List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse(SOURCE)),
+                    "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("modeltest.Main");
                 assertEquals("user_name", main.getMethod("externalNameOfName").invoke(null));
@@ -436,10 +438,10 @@ public final class ModelCompilationTest {
         final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-model-library-");
         final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-model-client-");
         try {
-            final var library = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse(LIBRARY_SOURCE))),
+            final var library = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse(LIBRARY_SOURCE)),
                     "modellib.Library", "modellib",
-                    List.of(), false, List.of(), libraryOutput);
+                    List.of(), true, List.of(), libraryOutput);
             library.resolve();
             library.compile();
 
@@ -468,13 +470,13 @@ public final class ModelCompilationTest {
                     export instanceof ZeronLibraryIndex.ClassExport classExport
                             && classExport.qualifiedName().equals("modellib.UserSql$model")));
 
-            final var client = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse(CLIENT_SOURCE))),
+            final var client = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse(CLIENT_SOURCE)),
                     "modelapp.Main", "modelapp",
-                    List.of(index), false, List.of(), clientOutput);
+                    List.of(index), true, List.of(), clientOutput);
             client.resolve();
             client.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass("modelapp.Main");
@@ -496,16 +498,16 @@ public final class ModelCompilationTest {
         final var modelOutput = Files.createTempDirectory(Path.of("target"), "zeron-foreign-model-");
         final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-foreign-client-");
         try {
-            final var target = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse("Target.zn", FOREIGN_TARGET_SOURCE))),
+            final var target = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse("Target.zn", FOREIGN_TARGET_SOURCE)),
                     "forgeintarget.Target", "forgeintarget",
                     List.of(), true, List.of(), targetOutput);
             target.resolve();
             target.compile();
             final var targetIndex = ZeronLibraryIndex.readFromDirectory(targetOutput);
 
-            final var model = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse("Model.zn", FOREIGN_MODEL_SOURCE))),
+            final var model = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse("Model.zn", FOREIGN_MODEL_SOURCE)),
                     "foreignmodel.Model", "foreignmodel",
                     List.of(targetIndex), true, List.of(), modelOutput);
             model.resolve();
@@ -518,13 +520,13 @@ public final class ModelCompilationTest {
             assertEquals("foreignmodel.PersonSql", export.qualifiedName());
             assertEquals("forgeintarget.Person", export.targetType().name());
 
-            final var client = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse("Client.zn", FOREIGN_CLIENT_SOURCE))),
+            final var client = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse("Client.zn", FOREIGN_CLIENT_SOURCE)),
                     "foreignclient.Main", "foreignclient",
-                    List.of(targetIndex, modelIndex), false, List.of(), clientOutput);
+                    List.of(targetIndex, modelIndex), true, List.of(), clientOutput);
             client.resolve();
             client.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), modelOutput.toUri().toURL(),
                     targetOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("foreignclient.Main");
@@ -596,9 +598,9 @@ public final class ModelCompilationTest {
     private static void assertRejected(final String source) throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-model-rejected-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(parse(source))),
-                    "modeltest.Main", "modeltest", List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(parse(source)),
+                    "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
             assertThrows(ResolutionError.class, compiler::resolve);
         } finally {
             deleteTree(output);

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -52,7 +54,7 @@ public final class ReceiverContextContractTest {
                 """.formatted(contractName, className, contractName, className, className, className);
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-variants-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit(source)), programName, "", List.of(), false, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
@@ -66,7 +68,7 @@ public final class ReceiverContextContractTest {
             assertTrue(contractFile.methods().stream().anyMatch(m -> m.methodName().equalsString("label$once")));
             assertTrue(classFile.methods().stream().anyMatch(m -> m.methodName().equalsString("read$borrow")));
             assertTrue(classFile.methods().stream().anyMatch(m -> m.methodName().equalsString("read$once")));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(112, loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -158,7 +160,7 @@ public final class ReceiverContextContractTest {
                 """.formatted(contractName, className, contractName, contractName, contractName, className);
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-variants-generic-");
         try {
-            final var ok = CompilationService.forCompilationUnits(
+            final var ok = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit(source)), programName, "", List.of(), false, List.of(), output);
             final var okResolution = ok.resolveWithDiagnostics();
             assertTrue(okResolution.errors().toString(), okResolution.errors().isEmpty());
@@ -166,7 +168,7 @@ public final class ReceiverContextContractTest {
             final var badSource = source + """
                     fn missing(): Int = affine(%s.new());
                     """.formatted(className);
-            final var bad = CompilationService.forCompilationUnits(
+            final var bad = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit(badSource)), programName + "Bad", "", List.of(), false, List.of(), output);
             final var badResolution = bad.resolveWithDiagnostics();
             assertTrue(badResolution.errors().toString(), badResolution.errors().stream()

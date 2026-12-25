@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -71,14 +73,14 @@ public final class GenericEffectCompilationTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("handledInt").invoke(null));
@@ -126,13 +128,13 @@ public final class GenericEffectCompilationTest {
                 });
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass(packageName + ".Main")
                         .getMethod("handled").invoke(null));
@@ -157,7 +159,7 @@ public final class GenericEffectCompilationTest {
                 public fn fail(): Int performs Failure<Int> = perform Failure<Int>(21);
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(),
                     libraryOutput);
             final var libraryResolution = libraryCompiler.resolveWithDiagnostics();
@@ -174,14 +176,14 @@ public final class GenericEffectCompilationTest {
                         case Failure<Int> as failure -> failure.value;
                     };
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(List.of(clientUnit),
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
                     clientPackage + ".Client", clientPackage, List.of(index), true, List.of(),
                     clientOutput);
             final var clientResolution = clientCompiler.resolveWithDiagnostics();
             assertTrue(clientResolution.errors().toString(), clientResolution.errors().isEmpty());
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(21, loader.loadClass(clientPackage + ".Client")
@@ -209,7 +211,7 @@ public final class GenericEffectCompilationTest {
                         performs Failure<T> = body();
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(),
                     libraryOutput);
             final var libraryResolution = libraryCompiler.resolveWithDiagnostics();
@@ -240,7 +242,7 @@ public final class GenericEffectCompilationTest {
                         perform Failure<Int>(44);
                     });
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(List.of(clientUnit),
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
                     clientPackage + ".Client", clientPackage, List.of(index), true, List.of(),
                     clientOutput);
             final var clientResolution = clientCompiler.resolveWithDiagnostics();

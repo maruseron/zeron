@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -259,7 +261,7 @@ public final class BytecodePeepholeEmissionTest {
                 assertTrue("A Java field compound expression still keeps its result.",
                         hasStackOpcode(method(mainClass(javaOutput, javaPackage), "value"),
                                 Opcode.DUP_X1));
-                try (final var loader = new URLClassLoader(new URL[]{
+                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
                         javaOutput.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
                         getClass().getClassLoader())) {
                     final var holder = loader.loadClass(javaPackage + ".Main");
@@ -277,7 +279,7 @@ public final class BytecodePeepholeEmissionTest {
     private static void compile(final CompilationUnit unit, final String packageName,
                                 final Path output, final boolean bundleStandardLibrarySources,
                                 final List<Path> javaRoots) throws Exception {
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), bundleStandardLibrarySources,
                 javaRoots, output);
         compiler.resolve();
@@ -334,7 +336,7 @@ public final class BytecodePeepholeEmissionTest {
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return new URLClassLoader(new URL[]{output.toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
                 BytecodePeepholeEmissionTest.class.getClassLoader());
     }
 

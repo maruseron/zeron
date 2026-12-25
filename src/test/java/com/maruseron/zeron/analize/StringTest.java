@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -45,12 +47,12 @@ public final class StringTest {
                 fn acceptsEmptySubstring(): Boolean =
                     "abc".substring(2, 2).isSome();
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(4, program.getMethod("length").invoke(null));
@@ -81,12 +83,12 @@ public final class StringTest {
                 fn continued(): String = "first\\
                 second";
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("line\ncolumn\ttab:\tquote:\"slash:\\scalar:😀",
@@ -119,11 +121,11 @@ public final class StringTest {
                         and 'x'.toInt() == 120
                         and '😀'.toString() == "😀";
                     """);
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), programName, "", List.of(index), false, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     ClassLoader.getPlatformClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(programName).getMethod("result").invoke(null));
@@ -194,11 +196,11 @@ public final class StringTest {
                             value.substringByCodePoints(0, value.codePointLength()).getOrElse("");
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                             List.of(unit), programName, "", List.of(), true, List.of(), output);
                     compiler.resolve();
                     compiler.compile();
-                    try (final var loader = new URLClassLoader(
+                    try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                             new java.net.URL[]{output.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
                         final var program = loader.loadClass(programName);
                         assertTrue((Boolean) program.getMethod("literalEscapes").invoke(null));

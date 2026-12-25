@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
 import org.junit.Test;
@@ -47,12 +49,12 @@ public final class JsonApiTest {
         final var parsed = Parser.of(Scanner.from(source, "JsonApiTest.zn").scanTokens())
                 .parseCompilationUnit("JsonApiTest.zn");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     java.util.List.of(parsed), "json.client.Main", "json.client",
                     java.util.List.of(), true, java.util.List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass("json.client.Main");
                 assertEquals("array", program.getMethod("kind").invoke(null));
@@ -128,12 +130,12 @@ public final class JsonApiTest {
         final var parsed = Parser.of(Scanner.from(source, "JsonTypedApiTest.zn").scanTokens())
                 .parseCompilationUnit("JsonTypedApiTest.zn");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     java.util.List.of(parsed), "json.typed.Main", "json.typed",
                     java.util.List.of(), true, java.util.List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass("json.typed.Main");
                 assertEquals("{\"x\":1,\"y\":2}", program.getMethod("pointText").invoke(null));
@@ -213,12 +215,12 @@ public final class JsonApiTest {
         final var parsed = Parser.of(Scanner.from(source, "JsonConfigApiTest.zn").scanTokens())
                 .parseCompilationUnit("JsonConfigApiTest.zn");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     java.util.List.of(parsed), "json.config.Main", "json.config",
                     java.util.List.of(), true, java.util.List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass("json.config.Main");
                 assertEquals("{\"x\":1,\"y\":2}",

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -322,13 +324,13 @@ public final class StructuredConcurrencyTest {
 
     private static CompilationService compiler(final CompilationUnit unit, final String packageName,
                                                final Path output) {
-        return CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 StructuredConcurrencyTest.class.getClassLoader());
     }
 

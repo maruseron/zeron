@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -44,7 +46,7 @@ public final class TypedRaisedEffectsTest {
                 """.formatted(libraryPackage));
 
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -115,12 +117,12 @@ public final class TypedRaisedEffectsTest {
                     };
                     """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage,
                     libraryPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(List.of(appUnit),
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(appUnit),
                     appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(appPackage + ".Main");
@@ -207,14 +209,14 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(30, main.getMethod("asked").invoke(null));
@@ -248,13 +250,13 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(packageName + ".Main").getMethod("asked").invoke(null));
             }
@@ -275,7 +277,7 @@ public final class TypedRaisedEffectsTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -365,12 +367,12 @@ public final class TypedRaisedEffectsTest {
                 fn main(): Unit performs Startup = perform Startup.new();
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 try {
                     loader.loadClass(packageName + ".Main").getMethod("main").invoke(null);
@@ -401,12 +403,12 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(7, main.getMethod("handled").invoke(null));
@@ -464,14 +466,14 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(packageName + ".Main")
                         .getMethod("result").invoke(null));

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -56,11 +58,11 @@ public final class InvocationExpressionTest {
                     public constructor new;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42, generated.getMethod("threeLevels").invoke(null));
@@ -98,11 +100,11 @@ public final class InvocationExpressionTest {
                     if (flag) then makeIdentity() else null;
                 fn safeGeneric(flag: Boolean): Int? = maybeIdentity(flag)?.(42);
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42, generated.getMethod("genericResult").invoke(null));
@@ -140,11 +142,11 @@ public final class InvocationExpressionTest {
                 fn calleeEffect(): Int performs Failure = (if (true) then failing else () -> 0)();
                 fn invocationEffect(): Int performs Failure = (failing)();
                 """);
-        final var compiler = CompilationService.forCompilationUnits(List.of(source), className, "");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, "");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(1, generated.getMethod("invoked").invoke(null));

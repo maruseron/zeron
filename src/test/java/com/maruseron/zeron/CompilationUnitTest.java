@@ -31,11 +31,11 @@ public final class CompilationUnitTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit), className, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), className, "");
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(1_026, generated.getMethod("intResult").invoke(null));
@@ -95,13 +95,13 @@ public final class CompilationUnitTest {
         final var units = List.of(firstUnit, secondUnit);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(units, mainName, "fixture");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainName, "fixture");
             compiler.resolve();
             compiler.compile();
 
             assertTrue(Files.exists(itemPath));
             assertTrue(Files.exists(boxPath));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(41, loader.loadClass(mainName).getMethod("result").invoke(null));
             }
@@ -132,12 +132,12 @@ public final class CompilationUnitTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(consumer, provider), className, "app");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(consumer, provider), className, "app");
             compiler.resolve();
             compiler.compile();
 
             assertTrue(Files.exists(pointPath));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
@@ -181,11 +181,11 @@ public final class CompilationUnitTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(consumer, first, second), className, appPackage);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
@@ -234,12 +234,11 @@ public final class CompilationUnitTest {
                 }
                 """);
 
-        final var service = new ResolutionService();
-        final var defaultImports = service.resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(List.of(consumer, languageApi)));
+        final var defaultImports = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(consumer, languageApi));
         assertTrue(defaultImports.errors().toString(), defaultImports.errors().isEmpty());
-        final var explicitImports = service.resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(List.of(explicitStarImport, languageApi)));
+        final var explicitImports = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(explicitStarImport, languageApi));
         assertTrue(explicitImports.errors().toString(), explicitImports.errors().isEmpty());
     }
 

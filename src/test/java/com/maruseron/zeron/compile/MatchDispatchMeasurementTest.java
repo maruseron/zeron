@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -313,7 +315,7 @@ public final class MatchDispatchMeasurementTest {
                                 final boolean withBench) throws Exception {
         final var unit = parse("Main.zn", withBench
                 ? benchSource(packageName, fixture) : source(packageName, fixture));
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), false, List.of(),
                 com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), output,
                 new CompilationOptions(mode));

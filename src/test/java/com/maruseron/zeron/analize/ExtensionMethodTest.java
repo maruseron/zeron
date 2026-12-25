@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -34,11 +36,11 @@ public final class ExtensionMethodTest {
                     fn integerSum(): Int = ArrayList<Int>.of(1, 2, 3).sum();
                     fn stringSum(): String = ArrayList<String>.of("a", "b", "c").sum();
                     """, "Main.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.Main");
                 assertEquals(6, generated.getMethod("integerSum").invoke(null));
@@ -114,11 +116,11 @@ public final class ExtensionMethodTest {
                     }
                     fn result(): Int = ArrayList<Int>.of(1, 2, 3).sum();
                     """, "Main.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(6, loader.loadClass("app.Main").getMethod("result").invoke(null));
             }
@@ -138,11 +140,11 @@ public final class ExtensionMethodTest {
                         ArrayList.of(1, 2, 3).forEach(println);
                     }
                     """, "Main.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 loader.loadClass("app.Main").getMethod("main").invoke(null);
             }
@@ -163,11 +165,11 @@ public final class ExtensionMethodTest {
                         return values.indexOf(null);
                     }
                     """, "Main.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(3, loader.loadClass("app.Main").getMethod("indexOfNull").invoke(null));
             }
@@ -215,7 +217,7 @@ public final class ExtensionMethodTest {
                     }
                     fn namespaceResult(): Int = fromArray([3, 4]);
                     """, "Main.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, firstExtension, secondExtension, model),
                     "app.SharedExtensionNamespace", "app", List.of(), false, List.of(), output);
             compiler.resolve();
@@ -223,7 +225,7 @@ public final class ExtensionMethodTest {
 
             final var sharedOwner = output.resolve("extras").resolve("$zeron$Namespace$Box.class");
             assertTrue(Files.exists(sharedOwner));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.SharedExtensionNamespace");
                 assertEquals(3, generated.getMethod("extensionResults").invoke(null));
@@ -287,12 +289,12 @@ public final class ExtensionMethodTest {
                         public fn twice(): Int = this * 2;
                     }
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.FileLocalExtension", "app", List.of(), false,
                     List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(8, loader.loadClass("app.FileLocalExtension")
                         .getMethod("result").invoke(null));
@@ -352,12 +354,12 @@ public final class ExtensionMethodTest {
                         return box.origin() + ":" + box.availableFromStar();
                     }
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, starExtensions, explicitExtensions, model),
                     "app.ExtensionStarImport", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals("explicit:available", loader.loadClass("app.ExtensionStarImport")
                         .getMethod("result").invoke(null));
@@ -414,12 +416,12 @@ public final class ExtensionMethodTest {
                                 + namespaceValue() + namespaceConstant + importedConstant;
                     }
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, extensions, model), "app.NamespaceWildcardImport", "app",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(23, loader.loadClass("app.NamespaceWildcardImport")
                         .getMethod("result").invoke(null));
@@ -620,12 +622,12 @@ public final class ExtensionMethodTest {
                     fn projected(value: Cell<Int>): Int = value.readExtended();
                     fn contractResult(value: Cell<Int>): String = value.contractDescribe();
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, concreteExtensions, contractExtensions, model),
                     "app.ContractExtensionProjection", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.ContractExtensionProjection");
                 assertEquals("concrete", generated.getMethod("concrete").invoke(null));
@@ -792,11 +794,11 @@ public final class ExtensionMethodTest {
                     fn fallback(): String = Box.new(1).extensionSelected();
                     fn instanceWins(): String = Box.new(1).priority();
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(List.of(app, extensions, model),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(app, extensions, model),
                     "app.ExtensionApp", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.ExtensionApp");
                 assertEquals(8, generated.getMethod("value").invoke(null));
@@ -903,12 +905,12 @@ public final class ExtensionMethodTest {
                                 + [7].first();
                     }
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, extensions), "app.BuiltinExtensions", "app",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(12, loader.loadClass("app.BuiltinExtensions").getMethod("result").invoke(null));
             }
@@ -928,12 +930,12 @@ public final class ExtensionMethodTest {
                     fn converted(value: Float): Int = value.toInt().getOrElse(0);
                     fn hasValue(value: Float): Boolean = value.toInt().isSome();
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.IntToFloat", "app", List.of(), true,
                     List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.IntToFloat");
                 assertEquals(2147483647.0, generated.getMethod("positive").invoke(null));
@@ -982,12 +984,12 @@ public final class ExtensionMethodTest {
                     fn sameValues(): Boolean = equal("value", "value") and notEqual(1, 2);
                     fn differentValues(): Boolean = notEqual("left", "right") and equal(3, 3);
                     """, "GenericEquality.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.GenericEquality", "app", List.of(), true,
                     List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.GenericEquality");
                 assertEquals(true, generated.getMethod("sameValues").invoke(null));
@@ -1040,12 +1042,12 @@ public final class ExtensionMethodTest {
                     fn safeCall(value: Int?): Int? = value?.doubled();
                     fn safeProperty(value: Int?): Int? = value?.sign;
                     """, "App.zn");
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, extensions), "app.NullableExtensions", "app",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.NullableExtensions");
                 assertEquals(0, generated.getMethod("narrowed", Integer.class).invoke(null, new Object[]{null}));
@@ -1101,7 +1103,7 @@ public final class ExtensionMethodTest {
                         public fn sum(): String = "strings";
                     }
                     """, "BoxExtensions.zn");
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(extensions, model), "library.Provider", "extras",
                     List.of(), false, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -1136,12 +1138,12 @@ public final class ExtensionMethodTest {
                     fn integerSum(): Int = Container<Int>.new(3).sum();
                     fn stringSum(): String = Container<String>.new("abc").sum();
                     """, "Consumer.zn");
-            final var consumerCompiler = CompilationService.forCompilationUnits(
+            final var consumerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), "app.ExtensionConsumer", "app",
                     List.of(index), false, List.of(), appOutput);
             consumerCompiler.resolve();
             consumerCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass("app.ExtensionConsumer")
                         .getMethod("result").invoke(null));

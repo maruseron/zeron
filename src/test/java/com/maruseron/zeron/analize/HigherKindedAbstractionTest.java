@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
@@ -52,13 +53,13 @@ public final class HigherKindedAbstractionTest {
                 }
                 """.formatted(boxClass, boxClass, boxClass, boxClass, boxClass, boxClass,
                 boxClass, boxClass, boxClass);
-        final var program = new CompilationService(parse(source), mainClass);
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), mainClass);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(126, loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -83,14 +84,14 @@ public final class HigherKindedAbstractionTest {
                 fn run(): Int =
                     Box<Int>.new(41).map(value -> value + 1).value;
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "DelegatingBroaderTypeArguments", "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("DelegatingBroaderTypeArguments")
                         .getMethod("run").invoke(null));
@@ -124,14 +125,14 @@ public final class HigherKindedAbstractionTest {
                     mapValue<%2$s<_>, Int, Int>(%2$s<Int>.new(41), value -> value + 1).value;
                 """.formatted(contractName, boxClass);
         final var unit = Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null);
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), mainClass, "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -157,14 +158,14 @@ public final class HigherKindedAbstractionTest {
                 fn run(): Int =
                     replaceValue<Box<_>, Int>(Box<Int>.new(42), 0).value;
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "DelegatingCompatibleHktMain", "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("DelegatingCompatibleHktMain")
                         .getMethod("run").invoke(null));
@@ -199,14 +200,14 @@ public final class HigherKindedAbstractionTest {
                 fn run(): Int =
                     mapValue<Box<_>, Int, Int>(Box<Int>.new(40), value -> value + 2).value;
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "DelegatingInheritedHktMain", "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("DelegatingInheritedHktMain")
                         .getMethod("run").invoke(null));
@@ -255,14 +256,14 @@ public final class HigherKindedAbstractionTest {
                 }
                 fn run(): Int = Box<Int>.new(42).value;
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "DelegatingSharedHktMain", "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("DelegatingSharedHktMain")
                         .getMethod("run").invoke(null));
@@ -305,14 +306,14 @@ public final class HigherKindedAbstractionTest {
                 fn pureValue<M<_>: Monad<M>, A admits mutable>(value: A): M<A> = M.pure(value);
                 fn run(): Int = pureValue<Box<_>, Int>(42).value;
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "HktConstructorArgumentMain", "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("HktConstructorArgumentMain")
                         .getMethod("run").invoke(null));
@@ -350,14 +351,14 @@ public final class HigherKindedAbstractionTest {
                 }
                 """.formatted(contractName, bagClass);
         final var unit = Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null);
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), mainClass, "", List.of(), false);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(1, loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -419,13 +420,13 @@ public final class HigherKindedAbstractionTest {
                 """.formatted(boxClass, boxClass, boxClass, boxClass, boxClass, boxClass,
                 boxClass, boxClass, boxClass);
         final var statements = parse(source);
-        final var program = new CompilationService(statements, mainClass);
+        final var program = CompiledStandardLibraryFixture.compilationService(statements, mainClass);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(85, loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -460,13 +461,13 @@ public final class HigherKindedAbstractionTest {
                 }
                 """.formatted(boxClass, boxClass, boxClass, boxClass, boxClass, boxClass,
                 boxClass, boxClass);
-        final var program = new CompilationService(parse(source), mainClass);
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), mainClass);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -514,14 +515,14 @@ public final class HigherKindedAbstractionTest {
                     return values.read();
                 }
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "CollectorMain", "", List.of(), true, List.of());
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass("CollectorMain").getMethod("run").invoke(null));
             }
@@ -535,7 +536,7 @@ public final class HigherKindedAbstractionTest {
                     values.add(value);
                 """;
         assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(immutableCall), "ImmutableCollectorMain").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(immutableCall), "ImmutableCollectorMain").resolve());
 
         final var immutableBehavioralCall = """
                 import zeron.collections.CollectionBuilder;
@@ -545,7 +546,7 @@ public final class HigherKindedAbstractionTest {
                 ): Boolean = values.add(value);
                 """;
         final var error = assertThrows(ResolutionError.class,
-                () -> CompilationService.forCompilationUnits(
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(
                         List.of(parseUnit(immutableBehavioralCall)), "ImmutableSinkMain", "", List.of(),
                         true, List.of()).resolve());
         assertTrue(error.getMessage().contains("Mutating methods require"));
@@ -557,7 +558,7 @@ public final class HigherKindedAbstractionTest {
                 ): Boolean = C.add(values, value);
                 """;
         assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(immutableStaticCall), "ImmutableStaticMain").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(immutableStaticCall), "ImmutableStaticMain").resolve());
     }
 
     @Test
@@ -586,13 +587,13 @@ public final class HigherKindedAbstractionTest {
                 }
                 """.formatted(boxClass, boxClass, boxClass, boxClass, boxClass, boxClass,
                 boxClass, boxClass);
-        final var program = new CompilationService(parse(source), mainClass);
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), mainClass);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("e", loader.loadClass(mainClass).getMethod("run").invoke(null));
             }
@@ -626,7 +627,7 @@ public final class HigherKindedAbstractionTest {
                 fn apply<F<_>: First<F> + Second<F>, A>(value: F<A>): F<A> = value.map();
                 """;
         final var error = assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(source), "AmbiguousHktMain").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(source), "AmbiguousHktMain").resolve());
         assertTrue(error.getMessage().contains("ambiguous"));
     }
 
@@ -638,7 +639,7 @@ public final class HigherKindedAbstractionTest {
                     source: F<A>, transform: (A) -> A
                 ): F<A> = F.map(source, transform);
                 """;
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "HktCompositionMain", "", List.of(), true, List.of());
 
         program.resolve();
@@ -673,13 +674,13 @@ public final class HigherKindedAbstractionTest {
                     mapValue<Box<_>, Int, Int>(Box<Int>.new(40), value -> value + 1).value
                         + pureValue<Box<_>, Int>(1).value;
                 """;
-        final var program = new CompilationService(parse(source), "ChildWitnessMain");
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), "ChildWitnessMain");
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("ChildWitnessMain")
                         .getMethod("run").invoke(null));
@@ -711,7 +712,7 @@ public final class HigherKindedAbstractionTest {
                 """;
 
         final var error = assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(source), "InheritedWitnessMain").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(source), "InheritedWitnessMain").resolve());
         assertTrue(error.getMessage().contains(
                 "Witness method 'map' is inherited from contract 'Functor'"));
     }
@@ -739,13 +740,13 @@ public final class HigherKindedAbstractionTest {
                     source.count();
                 fn run(): Int = countItems<Box<_>, Int>(Box<Int>.new(42));
                 """;
-        final var program = new CompilationService(parse(source), "HktDefaultCountMain");
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), "HktDefaultCountMain");
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(1, loader.loadClass("HktDefaultCountMain")
                         .getMethod("run").invoke(null));
@@ -772,13 +773,13 @@ public final class HigherKindedAbstractionTest {
                 fn create<F<_>: Factory<F>, A admits mutable>(value: A): F<A> = F.create(value);
                 fn run(): Int = create<Box<_>, Int>(42).value;
                 """;
-        final var program = new CompilationService(parse(source), "HktDefaultCreateMain");
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), "HktDefaultCreateMain");
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("HktDefaultCreateMain")
                         .getMethod("run").invoke(null));
@@ -825,13 +826,13 @@ public final class HigherKindedAbstractionTest {
                         Box<Int>.new(20), Box<Int>.new(22), (a, b) -> a + b
                     ).value;
                 """;
-        final var program = new CompilationService(parse(source), "HktDefaultMap2Main");
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), "HktDefaultMap2Main");
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("HktDefaultMap2Main")
                         .getMethod("run").invoke(null));
@@ -855,7 +856,7 @@ public final class HigherKindedAbstractionTest {
                     implementation Combined<Box<_>> {}
                 }
                 """;
-        new CompilationService(parse(source), "HktDefaultConflictMain").resolve();
+        CompiledStandardLibraryFixture.compilationService(parse(source), "HktDefaultConflictMain").resolve();
     }
 
     @Test
@@ -881,13 +882,13 @@ public final class HigherKindedAbstractionTest {
                         + make<Box<_>, Int>(1).value;
                 """;
 
-        final var program = CompilationService.forCompilationUnits(
+        final var program = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), "OmittedHktBlockMain", "", List.of(), false);
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("OmittedHktBlockMain")
                         .getMethod("run").invoke(null));

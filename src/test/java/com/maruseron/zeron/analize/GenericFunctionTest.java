@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -179,12 +180,12 @@ public final class GenericFunctionTest {
                     return value.echo<String>("contract");
                 }
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("inferredCall").invoke(null));
@@ -287,12 +288,12 @@ public final class GenericFunctionTest {
                 fn passesBound<T: Named admits mutable>(value: T): String = readName(value);
                 fn passThrough(): String = passesBound(Person.new("Lin"));
                 """);
-        final var compiler = new CompilationService(source, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(source, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("Ada", generated.getMethod("inferred").invoke(null));
@@ -349,12 +350,12 @@ public final class GenericFunctionTest {
                     return formatter.format(MultiBoundItem.new("D"));
                 }
                 """);
-        final var compiler = new CompilationService(source, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(source, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("A[A]", generated.getMethod("inferredFunctionCall").invoke(null));
@@ -507,12 +508,12 @@ public final class GenericFunctionTest {
                 }
                 fn localShadowTest(): Int = localShadow(identity::<Int>);
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(41, program.getMethod("explicitBinding").invoke(null));
@@ -578,12 +579,12 @@ public final class GenericFunctionTest {
                     return constant("unused");
                 }
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("poly", program.getMethod("polymorphicIdentity").invoke(null));
@@ -650,12 +651,12 @@ public final class GenericFunctionTest {
                     return describe(Person.new("Zeron"));
                 }
                 """);
-        final var compiler = new CompilationService(source, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(source, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("AdaParis", generated.getMethod("directMembers").invoke(null));
@@ -723,12 +724,12 @@ public final class GenericFunctionTest {
                     return increment(9);
                 }
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 final var identity = program.getMethod("identity", Object.class);
@@ -772,12 +773,12 @@ public final class GenericFunctionTest {
                 fn booleanToFloat(): Float = apply(true, value -> if (value) then 1.5 else 0.5);
                 fn booleanToBoolean(): Boolean = apply(true, value -> value == false);
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("seven", program.getMethod("intToString").invoke(null));
@@ -830,17 +831,17 @@ public final class GenericFunctionTest {
                 """;
 
         try {
-            final var firstCompiler = new CompilationService(parse(source), className);
+            final var firstCompiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
             firstCompiler.resolve();
             firstCompiler.compile();
             final var firstMainClass = Files.readAllBytes(classFile);
             final var firstLambdaClasses = generatedLambdaClasses();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertCapturedCallbackResults(loader, className);
             }
 
-            final var secondCompiler = new CompilationService(parse(source), className);
+            final var secondCompiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
             secondCompiler.resolve();
             secondCompiler.compile();
             assertArrayEquals(firstMainClass, Files.readAllBytes(classFile));
@@ -850,7 +851,7 @@ public final class GenericFunctionTest {
                 assertArrayEquals("recompiled lambda interface " + entry.getKey(),
                         entry.getValue(), secondLambdaClasses.get(entry.getKey()));
             }
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertCapturedCallbackResults(loader, className);
             }
@@ -874,12 +875,12 @@ public final class GenericFunctionTest {
                     return callback("returned");
                 }
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("first", program.getMethod("firstString").invoke(null));
@@ -928,12 +929,12 @@ public final class GenericFunctionTest {
                     return echoed(5);
                 }
                 """);
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(6, program.getMethod("nestedCallback").invoke(null));
@@ -1039,7 +1040,7 @@ public final class GenericFunctionTest {
                 """.formatted(boxName, contractName, sourceName, contractName,
                 boxName, boxName, boxName, boxName, contractName, sourceName,
                 contractName, sourceName, contractName, sourceName, contractName, sourceName));
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             try {
                 compiler.resolve();
             } catch (final ResolutionError error) {
@@ -1049,7 +1050,7 @@ public final class GenericFunctionTest {
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(41, program.getMethod("constructorPath").invoke(null));
@@ -1173,12 +1174,12 @@ public final class GenericFunctionTest {
                 }
                 """.formatted(nullableBoxName, nestedBoxName, referenceBoxName,
                 nullableBoxName, nullableBoxName, nestedBoxName, referenceBoxName));
-        final var compiler = new CompilationService(statements, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 final var nullableCallback = program.getMethod("nullableCallbackPath").invoke(null);

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -58,13 +60,13 @@ public final class LongSemanticsTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    com.maruseron.zeron.StandardLibrary.withBundledUnits(List.of(unit)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
                     className, "", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(Long.MIN_VALUE, generated.getMethod("minimum").invoke(null));
@@ -114,8 +116,8 @@ public final class LongSemanticsTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    com.maruseron.zeron.StandardLibrary.withBundledUnits(List.of(unit)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
                     className, "", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -123,7 +125,9 @@ public final class LongSemanticsTest {
             final var javaCommand = Path.of(System.getProperty("java.home"), "bin",
                     System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
             final var process = new ProcessBuilder(javaCommand.toString(), "-cp",
-                    output.toAbsolutePath().toString(), className, "first", "second")
+                    output.toAbsolutePath() + java.io.File.pathSeparator
+                            + CompiledStandardLibraryFixture.classDirectory(),
+                    className, "first", "second")
                     .redirectErrorStream(true)
                     .start();
             final var outputText = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -152,7 +156,7 @@ public final class LongSemanticsTest {
                 """.formatted(clientPackage, libraryPackage));
 
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -166,12 +170,12 @@ public final class LongSemanticsTest {
             assertTrue(exported.signature().parameters().getFirst() instanceof LongDescriptor);
             assertTrue(exported.signature().returnType() instanceof LongDescriptor);
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(libraryIndex), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new java.net.URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(42L, loader.loadClass(clientPackage + ".Main")

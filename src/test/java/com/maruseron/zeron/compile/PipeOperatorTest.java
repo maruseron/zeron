@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -107,7 +109,7 @@ public final class PipeOperatorTest {
     }
 
     private static com.maruseron.zeron.analize.ResolutionResult resolve(final String source) {
-        final var service = CompilationService.forCompilationUnits(List.of(parse(source)),
+        final var service = CompiledStandardLibraryFixture.forCompilationUnits(List.of(parse(source)),
                 "Main", "", List.of(), true, List.of());
         return service.resolveWithDiagnostics();
     }

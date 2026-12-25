@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.compile.CompilationOptions;
 import org.junit.Test;
 
@@ -12,8 +14,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 public final class ProjectManifestTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Test
     public void buildCommandCompilesUsingManifestRelativePaths() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-manifest-")
@@ -33,8 +41,6 @@ public final class ProjectManifestTest {
                 source-roots = ["src"]
                 output = "build-output"
 
-                [platform]
-                stdlib = "source"
                 """);
         Files.createDirectories(output.resolve("app"));
         Files.writeString(output.resolve("app").resolve("Stale.class"), "stale");
@@ -399,9 +405,6 @@ public final class ProjectManifestTest {
                     output = "dist"
                     default-target = "app"
 
-                    [platform]
-                    stdlib = "source"
-
                     [targets.app]
                     entry = "src/app/App.zn"
 
@@ -433,9 +436,6 @@ public final class ProjectManifestTest {
                     [project]
                     entry = "src/Main.zn"
                     source-roots = ["src"]
-
-                    [platform]
-                    stdlib = "source"
 
                     [build]
                     deny-warnings = true

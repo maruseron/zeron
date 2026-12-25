@@ -1,5 +1,6 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.analize.ResolutionError;
@@ -16,7 +17,6 @@ import org.junit.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.net.URLClassLoader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -50,7 +50,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             compiler.resolve();
@@ -115,7 +115,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -148,7 +148,7 @@ public final class ZeronLibraryIndexTest {
                             && site.targetName().endsWith(".Entity.run")));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
@@ -205,7 +205,7 @@ public final class ZeronLibraryIndexTest {
             assertEquals("Public API summary.\nAdditional details.",
                     unit.documentation().get(unit.declarations().getFirst() instanceof Stmt.Function function
                             ? function.name() : null));
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -250,7 +250,7 @@ public final class ZeronLibraryIndexTest {
                 public fn mutable<T admits mutable>(value: T): T = value;
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -301,7 +301,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -310,13 +310,11 @@ public final class ZeronLibraryIndexTest {
             assertTrue(libraryIndex.declarations().stream().anyMatch(ZeronLibraryIndex.SumExport.class::isInstance));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(42, loader.loadClass(clientPackage + ".Main").getMethod("run").invoke(null));
             }
         } finally {
@@ -359,7 +357,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage, libraryPackage));
 
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), false, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -373,14 +371,12 @@ public final class ZeronLibraryIndexTest {
             assertEquals("m", exported.literalSuffixes().getFirst().name());
             assertEquals("ofFloat", exported.literalSuffixes().getFirst().factories().getFirst().constructorName());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(libraryIndex), false, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(clientOutput, libraryOutput)) {
                 assertEquals(6.7, loader.loadClass(clientPackage + ".Main")
                         .getMethod("value").invoke(null));
                 final var program = loader.loadClass(clientPackage + ".Main");
@@ -412,7 +408,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -426,13 +422,11 @@ public final class ZeronLibraryIndexTest {
                     product.components().stream().map(ZeronLibraryIndex.ProductComponentExport::name).toList());
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 final var program = loader.loadClass(clientPackage + ".Main");
                 assertEquals("answer", program.getMethod("right").invoke(null));
                 assertEquals(true, program.getMethod("equal").invoke(null));
@@ -468,7 +462,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage, List.of(), false);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -482,13 +476,11 @@ public final class ZeronLibraryIndexTest {
             assertTrue(witness.methods().getFirst().helperJvmOwner().contains(libraryPackage));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex), false);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals("from library", loader.loadClass(clientPackage + ".Main")
                         .getMethod("run").invoke(null));
             }
@@ -543,7 +535,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -555,13 +547,11 @@ public final class ZeronLibraryIndexTest {
                     .anyMatch(witness -> witness.contractType().name().equals("zeron.numeric.Numeric")));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(3, loader.loadClass(clientPackage + ".Main").getMethod("run").invoke(null));
             }
         } finally {
@@ -598,7 +588,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -606,13 +596,11 @@ public final class ZeronLibraryIndexTest {
             final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryRoot);
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals("box", loader.loadClass(clientPackage + ".Main")
                         .getMethod("run").invoke(null));
             }
@@ -653,7 +641,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -671,13 +659,11 @@ public final class ZeronLibraryIndexTest {
             assertEquals(libraryPackage + ".Box", hktWitness.methods().getFirst().helperJvmOwner());
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(42, loader.loadClass(clientPackage + ".Main").getMethod("run").invoke(null));
             }
         } finally {
@@ -712,7 +698,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -720,13 +706,11 @@ public final class ZeronLibraryIndexTest {
             final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryRoot);
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(42, loader.loadClass(clientPackage + ".Main")
                         .getMethod("run").invoke(null));
             }
@@ -771,7 +755,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -779,13 +763,11 @@ public final class ZeronLibraryIndexTest {
             final var libraryIndex = ZeronLibraryIndex.readFromDirectory(libraryRoot);
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(1, loader.loadClass(clientPackage + ".Main")
                         .getMethod("run").invoke(null));
             }
@@ -827,7 +809,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -841,13 +823,11 @@ public final class ZeronLibraryIndexTest {
                     witness.typeParameters().getFirst().bounds().stream().map(TypeDescriptor::name).toList());
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals("value=library", loader.loadClass(clientPackage + ".Main")
                         .getMethod("run").invoke(null));
             }
@@ -885,7 +865,7 @@ public final class ZeronLibraryIndexTest {
         final var indexPath = Path.of("dist").resolve(ZeronVersions.API_INDEX_RELATIVE_PATH);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(entry, library), "app." + entryName, "app");
             compiler.resolve();
             compiler.compile();
@@ -938,7 +918,7 @@ public final class ZeronLibraryIndexTest {
         final var indexPath = Path.of("dist").resolve(ZeronVersions.API_INDEX_RELATIVE_PATH);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(entry, library), "app.ComposedLibraryMain" + suffix, "app");
             compiler.resolve();
             compiler.compile();
@@ -1016,7 +996,7 @@ public final class ZeronLibraryIndexTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".LibraryBuilder", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -1036,13 +1016,11 @@ public final class ZeronLibraryIndexTest {
 
             final var compiledLibrary = ZeronLibraryIndex.readFromDirectory(libraryRoot);
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), appPackage + ".Main", appPackage, List.of(compiledLibrary));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(42, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
             }
 
@@ -1060,14 +1038,12 @@ public final class ZeronLibraryIndexTest {
                         };
                     }
                     """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage));
-            final var matchCompiler = CompilationService.forCompilationUnits(
+            final var matchCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(matchClient), appPackage + ".Match", appPackage,
                     List.of(compiledLibrary));
             matchCompiler.resolve();
             matchCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 assertEquals(42, loader.loadClass(appPackage + ".Match").getMethod("result").invoke(null));
             }
 
@@ -1079,7 +1055,7 @@ public final class ZeronLibraryIndexTest {
                         case Success<Int> -> 42;
                     };
                     """.formatted(appPackage, libraryPackage, libraryPackage));
-            final var incompleteCompiler = CompilationService.forCompilationUnits(
+            final var incompleteCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(incompleteClient), appPackage + ".Incomplete", appPackage,
                     List.of(compiledLibrary));
             assertThrows(ResolutionError.class, incompleteCompiler::resolve);
@@ -1092,7 +1068,7 @@ public final class ZeronLibraryIndexTest {
                         public read(): T = this.payload;
                     }
                     """.formatted(libraryPackage));
-            final var invalidCompiler = CompilationService.forCompilationUnits(
+            final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(intruder), libraryPackage + ".IntruderMain", libraryPackage,
                     List.of(compiledLibrary));
             assertThrows(ResolutionError.class, invalidCompiler::resolve);
@@ -1147,7 +1123,7 @@ public final class ZeronLibraryIndexTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var contractCompiler = CompilationService.forCompilationUnits(
+            final var contractCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(contract), contractPackage + ".Builder", contractPackage);
             contractCompiler.resolve();
             contractCompiler.compile();
@@ -1166,7 +1142,7 @@ public final class ZeronLibraryIndexTest {
             assertTrue(exportedMetric.methods().getFirst().variadic());
             deleteTree(Path.of("dist"));
 
-            final var implementationCompiler = CompilationService.forCompilationUnits(
+            final var implementationCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(implementation), implementationPackage + ".Builder", implementationPackage,
                     List.of(contractIndex));
             implementationCompiler.resolve();
@@ -1195,14 +1171,13 @@ public final class ZeronLibraryIndexTest {
                     .allMatch(ZeronLibraryIndex.NamedConstructorExport::variadic));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app), appPackage + ".Main", appPackage,
                     List.of(contractIndex, implementationIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), contractRoot.toUri().toURL(),
-                    implementationRoot.toUri().toURL()}, getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), contractRoot,
+                    implementationRoot)) {
                 final var main = loader.loadClass(appPackage + ".Main");
                 assertEquals(5, main.getMethod("fromFunction").invoke(null));
                 assertEquals(10, main.getMethod("fromFunctionMany").invoke(null));
@@ -1309,7 +1284,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(libraryPackage));
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(entry, library), appPackage + "." + entryName, appPackage);
             compiler.resolve();
             compiler.compile();
@@ -1450,7 +1425,7 @@ public final class ZeronLibraryIndexTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Builder", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -1484,12 +1459,11 @@ public final class ZeronLibraryIndexTest {
                     libraryRenderer.methods().getFirst().signature().typeParameters().getFirst().bounds().stream()
                             .map(bound -> bound.name()).toList());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), appPackage + ".Client", appPackage, List.of(index));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"))) {
                 assertEquals("library[library]library[library]",
                         loader.loadClass(appPackage + ".Client").getMethod("result").invoke(null));
             }
@@ -1521,7 +1495,7 @@ public final class ZeronLibraryIndexTest {
                                             package %s;
                                             public fn selectString(value: String): String = "string";
                                             """.formatted(libraryPackage));
-                            final var libraryCompiler = CompilationService.forCompilationUnits(
+                            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                                     List.of(functionUnit), libraryEntry, libraryPackage);
                             libraryCompiler.resolve();
                             libraryCompiler.compile();
@@ -1543,13 +1517,12 @@ public final class ZeronLibraryIndexTest {
                             fn intResult(): String = selectInt(1);
                             fn stringResult(): String = selectString("text");
                             """.formatted(appPackage, libraryPackage, libraryPackage));
-                    final var consumer = CompilationService.forCompilationUnits(
+                    final var consumer = CompiledStandardLibraryFixture.forCompilationUnits(
                             List.of(client), clientMainName, appPackage, List.of(firstIndex, secondIndex));
                     consumer.resolve();
                     consumer.compile();
-                    try (final var loader = new URLClassLoader(new java.net.URL[]{
-                            Path.of("dist").toUri().toURL(), libraryOneRoot.toUri().toURL(),
-                            libraryTwoRoot.toUri().toURL()}, getClass().getClassLoader())) {
+                    try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryOneRoot,
+                            libraryTwoRoot)) {
                             final var generated = loader.loadClass(clientMainName);
                             assertEquals("integer", generated.getMethod("intResult").invoke(null));
                             assertEquals("string", generated.getMethod("stringResult").invoke(null));
@@ -1581,7 +1554,7 @@ public final class ZeronLibraryIndexTest {
                                         iterator(): T;
                                 }
                                 """);
-                final var compiler = CompilationService.forCompilationUnits(List.of(override), "Override", "zeron.collections");
+                final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(override), "Override", "zeron.collections");
                 assertThrows(ResolutionError.class, compiler::resolve);
         }
 
@@ -1627,7 +1600,7 @@ public final class ZeronLibraryIndexTest {
 
                 try {
                         deleteTree(Path.of("dist"));
-                        final var libraryCompiler = CompilationService.forCompilationUnits(
+                        final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                                         List.of(libraryUnit), libraryMainName, libraryPackage);
                         libraryCompiler.resolve();
                         libraryCompiler.compile();
@@ -1669,13 +1642,12 @@ public final class ZeronLibraryIndexTest {
                                         }
                                                 """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage,
                                         libraryPackage, libraryPackage, libraryPackage));
-                        final var clientCompiler = CompilationService.forCompilationUnits(
+                        final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                                         List.of(client), clientMainName, appPackage, List.of(library));
                         clientCompiler.resolve();
                         clientCompiler.compile();
 
-                        try (final var loader = new URLClassLoader(new java.net.URL[]{
-                                        Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()}, getClass().getClassLoader())) {
+                        try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                                 assertEquals(55, loader.loadClass(clientMainName).getMethod("result").invoke(null));
                                 assertEquals(7,
                                         loader.loadClass(clientMainName).getMethod("propertyResult").invoke(null));
@@ -1725,7 +1697,7 @@ public final class ZeronLibraryIndexTest {
 
                 try {
                         deleteTree(Path.of("dist"));
-                        final var libraryCompiler = CompilationService.forCompilationUnits(
+                        final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                                         List.of(entry, values), libraryMainName, libraryPackage);
                         libraryCompiler.resolve();
                         libraryCompiler.compile();
@@ -1753,7 +1725,7 @@ public final class ZeronLibraryIndexTest {
                                         fn result(): Int = importedAnswer;
                                         fn starResult(): Int = answer;
                                         """.formatted(appPackage, libraryPackage, libraryPackage));
-                        final var clientCompiler = CompilationService.forCompilationUnits(
+                        final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                                         List.of(client), clientMainName, appPackage, List.of(jarIndex));
                         clientCompiler.resolve();
                         clientCompiler.compile();
@@ -1762,9 +1734,7 @@ public final class ZeronLibraryIndexTest {
                         final var capturedOutput = new ByteArrayOutputStream();
                         try (final var redirectedOutput = new PrintStream(capturedOutput)) {
                                 System.setOut(redirectedOutput);
-                                try (final var loader = new URLClassLoader(new java.net.URL[]{
-                                        Path.of("dist").toUri().toURL(), libraryJar.toUri().toURL()},
-                                                getClass().getClassLoader())) {
+                                try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryJar)) {
                                         final var consumer = loader.loadClass(clientMainName);
                                         assertEquals(7, consumer.getMethod("untouched").invoke(null));
                                         assertEquals("", capturedOutput.toString());
@@ -1824,7 +1794,7 @@ public final class ZeronLibraryIndexTest {
                 """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -1855,13 +1825,11 @@ public final class ZeronLibraryIndexTest {
                     .anyMatch(use -> use.name().lexeme().equals(libraryPackage + ".Retryable")));
 
             deleteTree(Path.of("dist"));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
                 final var program = loader.loadClass(clientPackage + ".Main");
                 assertEquals(2, program.getMethod("delay").invoke(null));
                 assertEquals(2, program.getMethod("delayThroughBound").invoke(null));
@@ -1874,7 +1842,7 @@ public final class ZeronLibraryIndexTest {
                     import %s.fail;
                     fn invalid(): Unit performs Retryable = fail();
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
-            final var invalidRaisesCompiler = CompilationService.forCompilationUnits(
+            final var invalidRaisesCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(contractRaised), clientPackage + ".InvalidRaises", clientPackage,
                     List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidRaisesCompiler::resolve);
@@ -1887,7 +1855,7 @@ public final class ZeronLibraryIndexTest {
                         case Retryable -> 1;
                     };
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
-            final var invalidHandlerCompiler = CompilationService.forCompilationUnits(
+            final var invalidHandlerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(contractHandled), clientPackage + ".InvalidHandler", clientPackage,
                     List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidHandlerCompiler::resolve);

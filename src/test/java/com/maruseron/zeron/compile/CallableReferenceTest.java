@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -74,13 +76,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(packageName + ".Counter#method#value",
@@ -132,13 +134,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(packageName + ".User#constructor#new",
@@ -178,13 +180,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(6, main.getMethod("mapped").invoke(null));
@@ -221,13 +223,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(6, main.getMethod("inferredMethod").invoke(null));
@@ -267,13 +269,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(5, main.getMethod("loadThroughReference", int.class).invoke(null, 5));
@@ -306,13 +308,13 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(packageName + ".Sized#method#size",
@@ -409,7 +411,7 @@ public final class CallableReferenceTest {
                 }
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(library),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(library),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -426,13 +428,13 @@ public final class CallableReferenceTest {
                         return make("Ada").label();
                     }
                     """.formatted(appPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(app)),
-                    appPackage + ".Main", appPackage, List.of(index), false, List.of(), appOutput);
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(app),
+                    appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(appPackage + ".Main");
@@ -452,10 +454,10 @@ public final class CallableReferenceTest {
                                                         final String expectedMessage) {
         final var packageName = "callableInvalid" + suffix();
         final var output = Path.of("target", "zeron-callable-invalid-" + packageName);
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(parse("Main.zn",
-                        "package " + packageName + ";\n" + body))),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(parse("Main.zn",
+                        "package " + packageName + ";\n" + body)),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var error = org.junit.Assert.assertThrows(
                 com.maruseron.zeron.analize.ResolutionError.class, compiler::resolve);
         assertTrue("Expected '" + expectedMessage + "' in: " + error.getMessage(),

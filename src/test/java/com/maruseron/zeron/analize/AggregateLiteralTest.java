@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -92,7 +94,7 @@ import zeron.collections.ArrayList;
         final var compiler = compileUnit(source, programName);
         compiler.resolve();
         compiler.compile();
-        try (final var loader = new URLClassLoader(
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
             final var program = loader.loadClass(programName);
             assertEquals(42, program.getMethod("productLiteral").invoke(null));
@@ -171,7 +173,7 @@ public type Pair<A, B> = (left: A, right: B);
                         public amount(): Int = this.values.length;
                     }
                     """.formatted(libraryPackage);
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("library/Shelf.zn", librarySource)),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -184,12 +186,12 @@ public type Pair<A, B> = (left: A, right: B);
                     public fn make(): Shelf = [1, 2, 3];
                     public fn run(): Int = make().amount();
                     """.formatted(clientPackage, libraryPackage);
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("client/Main.zn", clientSource)),
                     clientPackage + ".Main", clientPackage, List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(3, loader.loadClass(clientPackage + ".Main")
@@ -225,7 +227,7 @@ public type Pair<A, B> = (left: A, right: B);
     }
 
     private static CompilationService compileUnit(final String source, final String programName) {
-        return CompilationService.forCompilationUnits(
+        return CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit(source)), programName, "", List.of(), true, List.of());
     }
 

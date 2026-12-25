@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.scan.Scanner;
@@ -92,13 +94,13 @@ public final class NumericLiteralStabilizationTest {
                 fn classifyNegative(): Int = classify(-1);
                 fn classifyMinimum(): Int = classify(-2147483648);
                 """.formatted(packageName), "Main.zn").scanTokens()).parseCompilationUnit("Main.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 getClass().getClassLoader())) {
             final var main = loader.loadClass(packageName + ".Main");
             assertEquals(Integer.MIN_VALUE, main.getMethod("minInt").invoke(null));
@@ -148,8 +150,8 @@ public final class NumericLiteralStabilizationTest {
         final var unit = Parser.of(Scanner.from(source, "NumericLiteralProgram.zn")
                         .scanWithDiagnostics())
                 .parseCompilationUnit("NumericLiteralProgram.zn");
-        return CompilationService.forCompilationUnits(
-                        com.maruseron.zeron.StandardLibrary.withBundledUnits(List.of(unit)),
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                        List.of(unit),
                         "NumericLiteralProgram", "")
                 .resolveWithDiagnostics();
     }

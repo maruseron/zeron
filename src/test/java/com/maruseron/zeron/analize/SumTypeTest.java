@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
@@ -37,11 +38,11 @@ public final class SumTypeTest {
                 fn empty(): Choice<Int> = Choice.Empty();
                 fn sameEmpty(): Boolean = Choice<Int>.Empty() === Choice<Int>.Empty();
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("payload").invoke(null));
@@ -84,11 +85,11 @@ public final class SumTypeTest {
                 """.formatted(sumName, productName, sumName, sumName, productName, productName,
                 productName, sumName, sumName, sumName, sumName, sumName, productName, sumName,
                 productName, sumName, productName, sumName, productName);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var maybe = loader.loadClass(sumName);
@@ -124,11 +125,11 @@ public final class SumTypeTest {
                 fn differentCases(): Boolean = same(empty(), branch(1, null));
                 fn equalNullTails(): Boolean = same(branch(1, null), branch(1, null));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("equalTrees").invoke(null));
@@ -157,11 +158,11 @@ public final class SumTypeTest {
                 fn equalLists(): Boolean = same(cons(1, nil()), cons(1, nil()));
                 fn differentTails(): Boolean = same(cons(1, nil()), cons(1, cons(2, nil())));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("equalLists").invoke(null));
@@ -185,11 +186,11 @@ public final class SumTypeTest {
                 fn isSecond(kind: Kind): Boolean = kind == Kind.Second();
                 fn differentCases(): Boolean = Kind.First() == Kind.Second();
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var kind = loader.loadClass("Kind");
@@ -222,11 +223,11 @@ public final class SumTypeTest {
                     if (token matches %s.Octet(b)) then b.toInt() else -1;
                 """.formatted(tokenType, tokenType, tokenType, tokenType, tokenType,
                 tokenType, tokenType, tokenType, tokenType);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var token = loader.loadClass(tokenType);
@@ -256,7 +257,7 @@ public final class SumTypeTest {
                 public type Maybe<T> = Value(value: T) | Empty;
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -270,11 +271,11 @@ public final class SumTypeTest {
                     fn value(value: Int): Maybe<Int> = Maybe.Value(value);
                     fn equal(): Boolean = same(value(7), value(7));
                     """.formatted(appPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(List.of(appUnit),
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(appUnit),
                     appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(appPackage + ".Main")
                         .getMethod("equal").invoke(null));
@@ -287,11 +288,11 @@ public final class SumTypeTest {
 
     @Test
     public void requiresPayloadEvidenceAndRejectsSumEqualityWitnesses() {
-        assertThrows(ResolutionError.class, () -> new CompilationService(parse("""
+        assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 type Box<T> = Boxed(value: T);
                 fn invalid<T>(left: Box<T>, right: Box<T>): Boolean = left == right;
                 """), "MissingSumEq").resolve());
-        assertThrows(ResolutionError.class, () -> new CompilationService(parse("""
+        assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 import zeron.lang.Eq;
                 type Marker = Red | Blue;
                 witness Eq<Marker> for Marker {
@@ -312,11 +313,11 @@ public final class SumTypeTest {
                 fn makeChoice(): Choice<Int> = Choice.Some(42);
                 fn makeEmpty(): Choice<Int> = Choice<Int>.Empty();
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var choice = program.getMethod("makeChoice").invoke(null);
@@ -346,11 +347,11 @@ public final class SumTypeTest {
                     case Empty() -> 0;
                 };
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -414,11 +415,11 @@ public final class SumTypeTest {
                     return 0;
                 }
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var choice = program.getMethod("makeChoice").invoke(null);
@@ -470,11 +471,11 @@ public final class SumTypeTest {
                 optionType, optionType, optionType, optionType,
                 optionType, optionType, optionType, optionType,
                 choiceType, choiceType, choiceType);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var option = program.getMethod("some").invoke(null);
@@ -556,11 +557,11 @@ public final class SumTypeTest {
                     then value else 0;
                 """.formatted(choiceType, choiceType, choiceType, choiceType, choiceType,
                 choiceType, choiceType, choiceType, choiceType, choiceType, choiceType, choiceType);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var choice = loader.loadClass(choiceType);
@@ -617,11 +618,11 @@ public final class SumTypeTest {
                 """.formatted(treeType, treeType, holderType, treeType, treeType,
                 treeType, holderType, holderType, treeType, treeType,
                 holderType, treeType, holderType, treeType, holderType);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var holder = loader.loadClass(holderType);
@@ -708,11 +709,11 @@ public final class SumTypeTest {
                 """;
         final var unit = Parser.of(Scanner.from(source, programName + ".zn").scanTokens())
                 .parseCompilationUnit(programName + ".zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit), programName, "");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), programName, "");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("just", program.getMethod("run").invoke(null));
@@ -765,7 +766,7 @@ public final class SumTypeTest {
                 public type Sorted<A: Comparable<A>> = Empty | Cons(head: A, tail: Sorted<A>);
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -798,11 +799,11 @@ public final class SumTypeTest {
                     fn result(): Int = read(make());
                     fn sorted(): Sorted<Int> = Sorted.Cons(1, Sorted.Empty());
                     """.formatted(appPackage, libraryPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(List.of(appUnit),
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(appUnit),
                     appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(1, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
             }
@@ -824,7 +825,7 @@ public final class SumTypeTest {
                 public type Box = Full | Empty;
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -835,11 +836,11 @@ public final class SumTypeTest {
                     fn make(): Box = Box.Full();
                     fn result(): Boolean = make() is Box.Full;
                     """.formatted(appPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(List.of(appUnit),
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(appUnit),
                     appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(true, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
             }
@@ -885,11 +886,11 @@ public final class SumTypeTest {
                 };
                 fn ioResult(): Int = readIO(bind());
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(1, loader.loadClass(programName).getMethod("result").invoke(null));
                 assertEquals(1, loader.loadClass(programName).getMethod("ioResult").invoke(null));
@@ -940,11 +941,11 @@ public final class SumTypeTest {
                 };
                 fn result(): Int = read(shift(Choice.Some(41)));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(programName).getMethod("result").invoke(null));
             }

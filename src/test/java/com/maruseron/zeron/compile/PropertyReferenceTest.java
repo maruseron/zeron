@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -64,13 +66,13 @@ public final class PropertyReferenceTest {
                 public fn labelled(): String = label(User.new("Dorothy", "D", 40), User::name);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertTrue((Boolean) main.getMethod("sameReference").invoke(null));
@@ -148,13 +150,13 @@ public final class PropertyReferenceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(packageName + ".User#name", main.getMethod("classIdentity").invoke(null));
@@ -216,20 +218,20 @@ public final class PropertyReferenceTest {
                 public fn clientIdentity(): String = (User::name).identity;
                 """.formatted(clientPackage, libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
             final var index = com.maruseron.zeron.domain.ZeronLibraryIndex.readFromDirectory(libraryOutput);
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var libraryClass = loader.loadClass(libraryPackage + ".Library");
@@ -278,13 +280,13 @@ public final class PropertyReferenceTest {
                 public fn picked(): String = pick(User.new("Grace"), User::name);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals("Ada", main.getMethod("optionalName").invoke(null));
@@ -298,10 +300,10 @@ public final class PropertyReferenceTest {
 
     private static void assertResolutionFails(final String packageName, final String body) {
         final var output = Path.of("target", "zeron-property-reference-invalid-" + packageName);
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(parse(
-                        "package " + packageName + ";\n" + body))),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(parse(
+                        "package " + packageName + ";\n" + body)),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 

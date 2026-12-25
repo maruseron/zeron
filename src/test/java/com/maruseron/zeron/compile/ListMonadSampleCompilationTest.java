@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -23,7 +25,7 @@ public final class ListMonadSampleCompilationTest {
         final var mainClassName = "ListMonadSample" + UUID.randomUUID().toString().replace("-", "");
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     units, mainClassName, "", List.of(), true, List.of(), outputDirectory);
             compiler.resolve();
             compiler.compile();

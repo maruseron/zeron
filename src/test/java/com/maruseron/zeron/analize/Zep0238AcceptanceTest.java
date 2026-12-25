@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -431,12 +432,11 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService
-                    .forCompilationUnits(StandardLibrary.withBundledUnits(
-                            java.util.List.of(parseUnit(source))), program, "");
+            final var compiler = CompiledStandardLibraryFixture
+                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
@@ -468,12 +468,11 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService
-                    .forCompilationUnits(StandardLibrary.withBundledUnits(
-                            java.util.List.of(parseUnit(source))), program, "");
+            final var compiler = CompiledStandardLibraryFixture
+                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
@@ -607,12 +606,11 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService
-                    .forCompilationUnits(StandardLibrary.withBundledUnits(
-                            java.util.List.of(parseUnit(source))), program, "");
+            final var compiler = CompiledStandardLibraryFixture
+                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
@@ -654,14 +652,14 @@ public final class Zep0238AcceptanceTest {
     }
 
     private static void assertNoResolutionErrors(final String source) {
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(java.util.List.of(parseUnit(source))));
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(java.util.List.of(parseUnit(source))));
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
         final var messages = result.errors().toString();
         assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
         assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,

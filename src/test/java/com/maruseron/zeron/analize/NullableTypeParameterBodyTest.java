@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -148,10 +150,10 @@ public final class NullableTypeParameterBodyTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(source, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(source, className);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertNull(generated.getMethod("describeNull").invoke(null));

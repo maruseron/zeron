@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -172,10 +174,10 @@ public final class SelfTypeTest {
                 readableName, className, readableClass);
         try {
             deleteTree(Path.of("dist"));
-            final var program = new CompilationService(parse(source), programName);
+            final var program = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(programName).getMethod("run").invoke(null));
                 assertEquals("ok", loader.loadClass(programName).getMethod("describe").invoke(null));

@@ -93,8 +93,8 @@ public final class MathApiTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), className, "",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), className, "",
                     List.of(), true, List.of(), output);
             compiler.resolve();
             assertNull(numericLiteralIn(unit, "intFromLiteral").numericConversionCall());
@@ -102,7 +102,7 @@ public final class MathApiTest {
             assertNotNull(numericLiteralIn(unit, "genericOne").numericConversionCall());
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("123456789012345678901234567890",
@@ -144,8 +144,8 @@ public final class MathApiTest {
         final var unit = parse("OutOfRange.zn", """
                 fn outOfRange(): Int = 2147483648;
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)), "OutOfRange", "",
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit), "OutOfRange", "",
                 List.of(), true, List.of(), Path.of("target", "zeron-out-of-range"));
 
         assertThrows(ResolutionError.class, compiler::resolve);
@@ -196,13 +196,13 @@ public final class MathApiTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)), className, "",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), className, "",
                     List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(Integer.MIN_VALUE, invoke(generated, "intAbs",
@@ -322,7 +322,7 @@ public final class MathApiTest {
             assertEquals(0, Zeron.runCli(sourceFile.toString(), "--stdlib", "compiled",
                     "--library", libraryOutput.toString()));
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(packageName + ".MathLibraryClient");

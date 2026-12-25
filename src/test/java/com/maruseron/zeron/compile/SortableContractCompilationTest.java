@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import org.junit.Test;
 
@@ -14,7 +16,7 @@ public final class SortableContractCompilationTest {
         final var units = StandardLibrary.bundledUnits();
         final var outputDirectory = Files.createTempDirectory("zeron-sortable-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     units, "SortableCompilation", "", List.of(), false, List.of(), outputDirectory);
             compiler.resolve();
             compiler.compile();

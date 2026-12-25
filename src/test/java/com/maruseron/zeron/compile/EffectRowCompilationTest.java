@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.FunctionDescriptor;
@@ -42,12 +44,12 @@ public final class EffectRowCompilationTest {
                 fn propagated(): Int performs Failure = apply(1, value -> perform Failure.new(9));
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(2, main.getMethod("pure").invoke(null));
@@ -86,7 +88,7 @@ public final class EffectRowCompilationTest {
                 ): R performs E = transform(value);
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(),
                     libraryOutput);
             libraryCompiler.resolve();
@@ -120,13 +122,13 @@ public final class EffectRowCompilationTest {
                     fn pure(): Int = apply(1, value -> value + 1);
                     fn effectful(): Int performs Failure = apply(1, value -> perform Failure.new(11));
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(List.of(clientUnit),
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
                     clientPackage + ".Client", clientPackage, List.of(index), true, List.of(),
                     clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(clientPackage + ".Client");

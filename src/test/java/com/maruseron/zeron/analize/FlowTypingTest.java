@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -38,11 +40,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("incrementNullable", Integer.class).invoke(null, 4));
@@ -106,11 +108,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(0, generated.getMethod("increment", Integer.class).invoke(null, new Object[]{null}));
@@ -163,11 +165,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(true, generated.getMethod("isNull", Integer.class).invoke(null, new Object[]{null}));
@@ -256,11 +258,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("whileExit", Integer.class).invoke(null, 6));
@@ -303,10 +305,10 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(2, generated.getMethod("increment", Integer.class).invoke(null, new Object[]{null}));
@@ -348,11 +350,11 @@ public final class FlowTypingTest {
                 """.formatted(suffix, suffix, suffix, suffix, suffix, suffix, suffix));
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var first = loader.loadClass("FirstNamed" + suffix)
@@ -409,11 +411,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var unitClass = loader.loadClass("zeron.lang.Unit");
@@ -515,11 +517,11 @@ public final class FlowTypingTest {
                 suffix, suffix, suffix, suffix, suffix, suffix, suffix));
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var implementation = loader.loadClass("Implementation" + suffix)
@@ -603,11 +605,11 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var person = generated.getMethod("makePerson").invoke(null);
@@ -655,10 +657,10 @@ public final class FlowTypingTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(0, loader.loadClass(className).getMethod("test").invoke(null));
             }

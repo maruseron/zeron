@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -75,11 +77,11 @@ public final class SafeNavigationTest {
         final var boxOutput = Path.of("dist", boxName + ".class");
 
         try {
-            final var compiler = new CompilationService(parse(source), className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var boxType = loader.loadClass(boxName);

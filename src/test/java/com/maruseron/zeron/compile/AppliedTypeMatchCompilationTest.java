@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -60,14 +62,14 @@ public final class AppliedTypeMatchCompilationTest {
                 fn guardedOther(): Int = guarded<String>(Box<String>.new("value"));
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("intResult").invoke(null));
@@ -102,14 +104,14 @@ public final class AppliedTypeMatchCompilationTest {
                 fn productOther(): Int = leftOfIntPair<Boolean>(Pair<Boolean, String>.new(true, "value"));
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(7, main.getMethod("productInt").invoke(null));
@@ -140,14 +142,14 @@ public final class AppliedTypeMatchCompilationTest {
                 fn stringResult(): Int = classify(Box<String>.new("abc"));
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(9, main.getMethod("intResult").invoke(null));
@@ -179,13 +181,13 @@ public final class AppliedTypeMatchCompilationTest {
                 fn sameResult(): Int = same<Int>(Box<Int>.new(8));
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass(packageName + ".Main")
                         .getMethod("exactResult").invoke(null));
@@ -207,7 +209,7 @@ public final class AppliedTypeMatchCompilationTest {
                     case _ -> 0;
                 };
                 """);
-        final var impossibleCompiler = CompilationService.forCompilationUnits(List.of(impossible),
+        final var impossibleCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(impossible),
                 "badStatic.Main", "badStatic", List.of(), true, List.of(),
                 Path.of("target", "zeron-static-applied-invalid"));
         final var impossibleErrors = impossibleCompiler.resolveWithDiagnostics().errors();
@@ -230,7 +232,7 @@ public final class AppliedTypeMatchCompilationTest {
                 }
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(),
                     libraryOutput);
             final var libraryResolution = libraryCompiler.resolveWithDiagnostics();
@@ -249,14 +251,14 @@ public final class AppliedTypeMatchCompilationTest {
                     fn intResult(): Int = classify<Int>(Box<Int>.new(21));
                     fn stringResult(): Int = classify<String>(Box<String>.new("value"));
                     """.formatted(clientPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(List.of(clientUnit),
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
                     clientPackage + ".Client", clientPackage, List.of(index), true, List.of(),
                     clientOutput);
             final var clientResolution = clientCompiler.resolveWithDiagnostics();
             assertTrue(clientResolution.errors().toString(), clientResolution.errors().isEmpty());
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(clientPackage + ".Client");
@@ -311,7 +313,7 @@ public final class AppliedTypeMatchCompilationTest {
 
     private static List<com.maruseron.zeron.diagnostic.Diagnostic> resolveErrors(final String source) {
         final var unit = parse("Bad.zn", "package badApplied;\n" + source);
-        return CompilationService.forCompilationUnits(List.of(unit),
+        return CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                 "badApplied.Main", "badApplied", List.of(), true, List.of(),
                 Path.of("target", "zeron-applied-invalid")).resolveWithDiagnostics().errors();
     }

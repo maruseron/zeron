@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -35,8 +37,8 @@ public final class GenericVarianceTest {
                 fn widenNullable(source: CovariantSum<Dog>?): CovariantSum<Animal>? = source;
                 """);
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                com.maruseron.zeron.StandardLibrary.withBundledUnits(List.of(unit)));
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
@@ -54,8 +56,8 @@ public final class GenericVarianceTest {
                 fn widenResult(source: Result<Dog, String>): Result<Animal, String> = source;
                 """);
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                com.maruseron.zeron.StandardLibrary.withBundledUnits(List.of(unit)));
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
@@ -123,12 +125,12 @@ public final class GenericVarianceTest {
                 }
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), "variance.Program", "variance",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass("variance.Program").getMethod("run").invoke(null));
             }
@@ -323,7 +325,7 @@ public final class GenericVarianceTest {
                 fn widenDuo(value: Duo<Dog, Dog>): Duo<Animal, Animal> = value;
                 """);
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), "variance.adtlibrary.Library", "variance.adtlibrary",
                     List.of(), false, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -345,7 +347,7 @@ public final class GenericVarianceTest {
             assertEquals(TypeParameterDescriptor.Variance.COVARIANT,
                     duo.typeParameters().getFirst().variance());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "variance.adtclient.Client", "variance.adtclient",
                     List.of(index), false, List.of(), clientOutput);
             clientCompiler.resolve();
@@ -384,7 +386,7 @@ public final class GenericVarianceTest {
                 fn widenClass(value: Empty<Dog>): Empty<Animal> = value;
                 """);
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), "variance.library.Library", "variance.library",
                     List.of(), false, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -420,7 +422,7 @@ public final class GenericVarianceTest {
                     ((com.maruseron.zeron.domain.TypeProjectionDescriptor)
                             projectedReturn.typeParameters().getFirst()).kind());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "variance.client.Client", "variance.client",
                     List.of(index), false, List.of(), clientOutput);
             clientCompiler.resolve();

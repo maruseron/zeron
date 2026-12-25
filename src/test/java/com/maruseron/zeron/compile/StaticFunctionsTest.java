@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -37,12 +39,12 @@ public final class StaticFunctionsTest {
                 fn arithmetic(): Int = Box.twice(4) + Box.triple(2);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals("x", main.getMethod("boxed").invoke(null));
@@ -69,7 +71,7 @@ public final class StaticFunctionsTest {
                 }
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(List.of(library),
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(library),
                     libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -80,12 +82,12 @@ public final class StaticFunctionsTest {
                     import %s.Tool;
                     fn label(): String = Tool.named("tool").label;
                     """.formatted(appPackage, libraryPackage));
-            final var appCompiler = CompilationService.forCompilationUnits(List.of(app),
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(app),
                     appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     appOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals("tool", loader.loadClass(appPackage + ".Main")

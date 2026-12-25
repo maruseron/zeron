@@ -51,7 +51,7 @@ public final class NamespaceTest {
                     public fn plusOne(value: Int): Int = scale(value) + 1;
                 }
                 """.formatted(libraryPackage));
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(main, firstFragment, secondFragment), mainClass, clientPackage);
 
         try {
@@ -60,7 +60,7 @@ public final class NamespaceTest {
             }
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(17, loader.loadClass(mainClass).getMethod("result").invoke(null));
             }
@@ -95,7 +95,7 @@ public final class NamespaceTest {
 
         try {
             if (Files.exists(Path.of("dist"))) deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".LibraryEntry", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -133,11 +133,11 @@ public final class NamespaceTest {
             assertTrue(normalizedDump, normalizedDump.contains(
                     "  function compute(): Int\n  documentation:\n    Computes the answer."));
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientMain, clientPackage, List.of(index));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(84, loader.loadClass(clientMain).getMethod("result").invoke(null));
             }
@@ -198,7 +198,7 @@ public final class NamespaceTest {
 
     private static void assertResolutionFails(
             final List<CompilationUnit> units, final String mainClass, final String packageName) {
-        final var compiler = CompilationService.forCompilationUnits(units, mainClass, packageName);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClass, packageName);
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 

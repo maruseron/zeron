@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -85,7 +87,7 @@ public final class OperatorCapabilityTest {
     }
 
     private static void resolves(final String source) {
-        CompilationService.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
     }
 
     private static ResolutionError rejected(final String source) {

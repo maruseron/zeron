@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -34,13 +36,13 @@ public final class RuntimeReificationTest {
                 fn callString(): String = identity("reified");
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("callInt").invoke(null));
@@ -70,13 +72,13 @@ public final class RuntimeReificationTest {
                 fn use(): Int = relay([5])[0];
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass(packageName + ".Main")
                         .getMethod("use").invoke(null));
@@ -103,13 +105,13 @@ public final class RuntimeReificationTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(12, main.getMethod("callExplicit").invoke(null));
@@ -134,13 +136,13 @@ public final class RuntimeReificationTest {
                 fn callMethod(): Int = Box.new(0).echo(9);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var box = loader.loadClass(packageName + ".Box");
@@ -167,13 +169,13 @@ public final class RuntimeReificationTest {
                 fn use(): Int = outer(21);
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(21, main.getMethod("use").invoke(null));
@@ -204,7 +206,7 @@ public final class RuntimeReificationTest {
                 fn use(): Int = identity(5);
                 """.formatted(clientPackage, libraryPackage));
         try {
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -219,13 +221,13 @@ public final class RuntimeReificationTest {
             final TypeParameterDescriptor parameter = function.signature().typeParameters().getFirst();
             assertTrue(parameter.isReified());
 
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientPackage + ".Main", clientPackage,
                     List.of(index), false, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(5, loader.loadClass(clientPackage + ".Main")
@@ -253,13 +255,13 @@ public final class RuntimeReificationTest {
                 fn use(): String = Box.new().echo("contract");
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
-                    packageName + ".Main", packageName, List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("contract", loader.loadClass(packageName + ".Main")
                         .getMethod("use").invoke(null));
@@ -287,9 +289,9 @@ public final class RuntimeReificationTest {
                     public echo<T>(value: T): T = value;
                 }
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 
@@ -302,9 +304,9 @@ public final class RuntimeReificationTest {
                 public fn identity<reified T>(value: T): T = value;
                 public fn relay<T>(value: T): T = identity(value);
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var error = assertThrows(ResolutionError.class, compiler::resolve);
         assertTrue(error.getMessage().contains("mark it 'reified'"));
     }
@@ -320,9 +322,9 @@ public final class RuntimeReificationTest {
                     public constructor new;
                 }
                 """.formatted(packageName));
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
-                packageName + ".Main", packageName, List.of(), false, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
+                packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var error = assertThrows(ResolutionError.class, compiler::resolve);
         assertTrue(error.getMessage().contains("cannot be reified"));
     }

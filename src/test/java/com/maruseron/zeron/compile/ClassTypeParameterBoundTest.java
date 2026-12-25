@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -26,7 +28,7 @@ public final class ClassTypeParameterBoundTest {
                 fn same<T: Same<T>>(left: T, right: T): Boolean = left.eq(right);
                 fn result(): Boolean = same(1, 1);
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), "AliasedBoundProgram", "aliasedbound");
 
         compiler.resolve();
@@ -72,7 +74,7 @@ public final class ClassTypeParameterBoundTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(libraryUnit), libraryPackage + ".Library", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
@@ -115,12 +117,12 @@ public final class ClassTypeParameterBoundTest {
                     public fn genericHashCarrierResult(): Long = genericHashCarrier<Int>(31);
                     """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage,
                             libraryPackage, libraryPackage, libraryPackage));
-            final var validCompiler = CompilationService.forCompilationUnits(
+            final var validCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(validClient), clientPackage + ".Client", clientPackage, List.of(libraryIndex));
             validCompiler.resolve();
             validCompiler.compile();
 
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(clientPackage + ".Client");
@@ -148,7 +150,7 @@ public final class ClassTypeParameterBoundTest {
                     import %s.HashKey;
                     fn reject(): &HashKey<Any> = HashKey<Any>.new();
                     """.formatted(clientPackage, libraryPackage));
-            final var invalidCompiler = CompilationService.forCompilationUnits(
+            final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(invalidClient), clientPackage + ".InvalidClient", clientPackage,
                     List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidCompiler::resolve);
@@ -158,7 +160,7 @@ public final class ClassTypeParameterBoundTest {
                     import %s.HashCarrier;
                     fn reject(value: HashCarrier<Any>): Unit = ();
                     """.formatted(clientPackage, libraryPackage));
-            final var invalidContractCompiler = CompilationService.forCompilationUnits(
+            final var invalidContractCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(invalidContractClient), clientPackage + ".InvalidContractClient", clientPackage,
                     List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidContractCompiler::resolve);

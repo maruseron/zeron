@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -65,13 +67,13 @@ public final class NumericSuffixProviderTest {
                     public exact(): String = (9223372036854775808exactm).text;
                 }
                 """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage));
-        final var compiler = CompilationService.forCompilationUnits(List.of(library, client),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(library, client),
                 clientPackage + ".Main", clientPackage, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 getClass().getClassLoader())) {
             final var checks = loader.loadClass(clientPackage + ".Checks")
                     .getConstructor().newInstance();
@@ -101,7 +103,7 @@ public final class NumericSuffixProviderTest {
                     import suffix %s.Measure.wide;
                     fn bad(): Int = %s.text.length();
                     """.formatted(clientPackage, libraryPackage, libraryPackage, expression));
-            final var resolution = CompilationService.forCompilationUnits(
+            final var resolution = CompiledStandardLibraryFixture.forCompilationUnits(
                             List.of(library, client), clientPackage + ".Main", clientPackage)
                     .resolveWithDiagnostics();
             assertFalse(expression, resolution.errors().isEmpty());

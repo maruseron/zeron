@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -223,7 +225,7 @@ public final class ResolutionDiagnosticsTest {
                 fn stringify(value: Box<Int>): String = "value=" + value;
                 fn equal(left: Box<Int>, right: Box<Int>): Boolean = left == right;
                 """).scanTokens()).parseCompilationUnit("witness-diagnostics.zn");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), "WitnessDiagnostics", "");
 
         final var messages = compiler.resolveWithDiagnostics().errors().stream()

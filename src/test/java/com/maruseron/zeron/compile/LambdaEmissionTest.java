@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ZeronVersions;
@@ -83,7 +85,7 @@ public final class LambdaEmissionTest {
                     holder.methods().stream().anyMatch(method ->
                             method.methodName().equalsString("$lambda$0")));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var mainClass = loader.loadClass(packageName + ".Main");
                 assertEquals("The captured property is readable through the lambda.",
@@ -127,7 +129,7 @@ public final class LambdaEmissionTest {
             assertEquals("The entry holder does not absorb the class helper.",
                     0, functionReferenceMethods(main));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("The owner-local helper links and runs.",
                         8, loader.loadClass(packageName + ".Main")
@@ -283,7 +285,7 @@ public final class LambdaEmissionTest {
                     shapes.stream().anyMatch(emitted -> hasConcreteInvoke(emitted.model(),
                             "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("The bridge crosses the erased boundary and runs.",
                         2, loader.loadClass(packageName + ".Main")
@@ -354,7 +356,7 @@ public final class LambdaEmissionTest {
                     shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(),
                             "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
-            try (final var loader = new URLClassLoader(new URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals("The local adapter crosses into the provider shape.",
@@ -439,7 +441,7 @@ public final class LambdaEmissionTest {
                     shapes.stream().anyMatch(emitted -> hasConcreteInvoke(emitted.model(),
                             "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
-            try (final var loader = new URLClassLoader(new URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals("The upcast path crosses into the provider shape.",
@@ -521,7 +523,7 @@ public final class LambdaEmissionTest {
                                 final String packageName,
                                 final List<ZeronLibraryIndex> libraries,
                                 final Path output) throws Exception {
-        final var compiler = CompilationService.forCompilationUnits(units, mainClassName,
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName,
                 packageName, libraries, false, List.of(), FunctionBindingRegistry.standard(),
                 output, CompilationOptions.DEFAULT);
         final var resolution = compiler.resolveWithDiagnostics();

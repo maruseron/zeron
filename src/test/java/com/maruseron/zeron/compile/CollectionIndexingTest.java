@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -168,8 +170,8 @@ public final class CollectionIndexingTest {
                 .parseCompilationUnitWithDiagnostics("Main.zn");
         if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
         final var unit = (CompilationUnit) parsed.compilationUnit();
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)), "app.Main", "app", List.of(), false);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit), "app.Main", "app", List.of(), true);
         return compiler.resolveWithDiagnostics().errors();
     }
 
@@ -178,13 +180,13 @@ public final class CollectionIndexingTest {
                 .parseCompilationUnitWithDiagnostics("Main.zn");
         if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
         final var unit = (CompilationUnit) parsed.compilationUnit();
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)), className, "app", List.of(), false);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit), className, "app", List.of(), true);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue("compile: " + compilation.errors(), compilation.successful());
-        final var loader = new URLClassLoader(
+        final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{Path.of("dist").toUri().toURL()},
                 CollectionIndexingTest.class.getClassLoader());
         return loader.loadClass(className);

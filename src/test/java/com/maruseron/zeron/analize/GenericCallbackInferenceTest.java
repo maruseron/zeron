@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -48,12 +50,12 @@ public final class GenericCallbackInferenceTest {
     public void genericMethodsAcceptBroadlyAcceptingCallbacks() throws Exception {
         final var output = Files.createTempDirectory("zeron-generic-callback-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(BROAD_CALLBACK)), "app.Main", "app", List.of(), true,
                     List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass("app.Main").getMethod("result").invoke(null));
             }
@@ -66,7 +68,7 @@ public final class GenericCallbackInferenceTest {
     public void rejectsCallbacksThatCannotAcceptTheExpectedArgument() throws Exception {
         final var output = Files.createTempDirectory("zeron-generic-callback-reject-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(NARROW_CALLBACK)), "app.Main", "app", List.of(), true,
                     List.of(), output);
             assertThrows(ResolutionError.class, compiler::resolve);

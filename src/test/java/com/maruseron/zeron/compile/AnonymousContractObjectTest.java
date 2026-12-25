@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.analize.ResolutionError;
@@ -87,12 +89,12 @@ public final class AnonymousContractObjectTest {
                 """);
         deleteTree(Path.of("dist"));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), "anonymousfixture.AnonymousContractObjectMain", "anonymousfixture");
             compiler.resolve();
             compiler.compile();
 
-            try (var loader = new URLClassLoader(
+            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass("anonymousfixture.AnonymousContractObjectMain");
@@ -118,7 +120,7 @@ public final class AnonymousContractObjectTest {
                 }
                 """);
         final var captureError = assertThrows(ResolutionError.class,
-                () -> CompilationService.forCompilationUnits(List.of(mutableCapture), "CaptureMain", "")
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(mutableCapture), "CaptureMain", "")
                         .resolve());
         assertTrue(captureError.getMessage().contains("Cannot capture mutable binding"));
 
@@ -128,7 +130,7 @@ public final class AnonymousContractObjectTest {
                     public create(): Int = 1;
                 };
                 """);
-        CompilationService.forCompilationUnits(List.of(behavioralContract), "FactoryMain", "").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(behavioralContract), "FactoryMain", "").resolve();
     }
 
     private static CompilationUnit parse(final String source) {

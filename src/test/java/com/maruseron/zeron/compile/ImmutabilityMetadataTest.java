@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
@@ -119,7 +121,7 @@ public final class ImmutabilityMetadataTest {
                     fn frozen(): Frozen = freeze(Frozen.new());
                     fn boxed(): Box<Int> = freeze(Box.new(1));
                     """);
-            final var acceptedCompiler = CompilationService.forCompilationUnits(
+            final var acceptedCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(accepted), "immutability.client.Client", "immutability.client",
                     List.of(index), false, List.of(), clientOutput);
             final var acceptedResult = acceptedCompiler.resolveWithDiagnostics();
@@ -132,7 +134,7 @@ public final class ImmutabilityMetadataTest {
                     fn bad(value: Bad): Bad = freeze(value);
                     fn badBox(value: Box<Bad>): Box<Bad> = freeze(value);
                     """);
-            final var rejectedCompiler = CompilationService.forCompilationUnits(
+            final var rejectedCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(rejected), "immutability.rejected.Rejected", "immutability.rejected",
                     List.of(index), false, List.of(), rejectedOutput);
             final var rejectedResult = rejectedCompiler.resolveWithDiagnostics();
@@ -186,7 +188,7 @@ public final class ImmutabilityMetadataTest {
                     fn freeze<T admits immutable>(value: T): T = value;
                     fn holder(value: Holder): Holder = freeze(value);
                     """);
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "immutability.edgeclient.Client", "immutability.edgeclient",
                     List.of(holderIndex, providerIndex), false, List.of(), clientOutput);
             final var result = compiler.resolveWithDiagnostics();
@@ -202,7 +204,7 @@ public final class ImmutabilityMetadataTest {
                                 final String packageName,
                                 final List<ZeronLibraryIndex> libraries,
                                 final Path output) throws IOException {
-        final var compiler = CompilationService.forCompilationUnits(units, mainClassName, packageName,
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName, packageName,
                 libraries, false, List.of(), output);
         compiler.resolve();
         compiler.compile();

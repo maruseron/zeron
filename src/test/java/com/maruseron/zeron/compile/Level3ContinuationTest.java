@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -147,8 +149,8 @@ public final class Level3ContinuationTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
@@ -200,8 +202,8 @@ public final class Level3ContinuationTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(unit)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
                     packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             final var errors = resolution.errors().toString();
@@ -225,7 +227,8 @@ public final class Level3ContinuationTest {
         command.addAll(ContinuationProviderLoader.launcherArguments());
         command.add("-D" + ContinuationProviderLoader.BACKEND_PROPERTY + "=a");
         command.add("-cp");
-        command.add(System.getProperty("java.class.path") + File.pathSeparator + output);
+        command.add(System.getProperty("java.class.path") + File.pathSeparator + output
+                + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory());
         command.add(Program.class.getName());
         command.add(mainClass);
 

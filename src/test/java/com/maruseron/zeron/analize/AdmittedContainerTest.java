@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -1241,7 +1243,7 @@ public final class AdmittedContainerTest {
         final var source = "import zeron.lang.Eq;\n" + FROZEN_LIST + """
                 fn same(first: FrozenList<Int>): Boolean = first == first;
                 """;
-        new com.maruseron.zeron.compile.CompilationService(parse(source),
+        CompiledStandardLibraryFixture.compilationService(parse(source),
                 "AdmittedEq" + UUID.randomUUID().toString().replace("-", "")).resolve();
     }
 
@@ -1386,11 +1388,11 @@ public final class AdmittedContainerTest {
                 """.formatted(container, container, container, container,
                 container, container, container, container);
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+            final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(40, generated.getMethod("mapped").invoke(null));
@@ -1471,11 +1473,11 @@ public final class AdmittedContainerTest {
                 """.formatted(container, container, container, container, container,
                 container, container, container, container, container, container);
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+            final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals("ada!", generated.getMethod("mappedHead").invoke(null));
@@ -1516,11 +1518,11 @@ public final class AdmittedContainerTest {
                 }
                 """.formatted(container, container, container, container);
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+            final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(2, generated.getMethod("write", String.class).invoke(null, "ada"));
@@ -1567,11 +1569,11 @@ public final class AdmittedContainerTest {
                 }
                 """.formatted(container, container, container, container, container, container);
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+            final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(0, generated.getMethod("clearThenCount", String.class).invoke(null, "ada"));
@@ -2214,11 +2216,11 @@ public final class AdmittedContainerTest {
                 container, container, container, container,
                 container, container);
         try {
-            final var compiler = com.maruseron.zeron.compile.CompilationService.forCompilationUnits(
+            final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new java.net.URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(Boolean.TRUE, generated.getMethod("same").invoke(null));

@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -36,11 +37,11 @@ public final class NewtypeTest {
                 fn value(): Int = IO.new(() -> 41).map(item -> item + 1).run();
                 """);
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), programName, "", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(programName).getMethod("value").invoke(null));
             }
@@ -78,17 +79,17 @@ public final class NewtypeTest {
                 };
                 """);
         try {
-            final var firstCompiler = CompilationService.forCompilationUnits(
+            final var firstCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(first), "First" + suffix, "", List.of(), true, List.of(), firstOutput);
             firstCompiler.resolve();
             firstCompiler.compile();
 
             final var programName = "Second" + suffix;
-            final var secondCompiler = CompilationService.forCompilationUnits(
+            final var secondCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(second), programName, "", List.of(), true, List.of(), secondOutput);
             secondCompiler.resolve();
             secondCompiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{secondOutput.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(1, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -110,7 +111,7 @@ public final class NewtypeTest {
                     public fn run(): A = this();
                 }
                 """.formatted(libraryPackage));
-        final var libraryCompiler = CompilationService.forCompilationUnits(
+        final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(library), libraryPackage + ".Library", libraryPackage,
                 List.of(), true, List.of(), libraryOutput);
         try {
@@ -131,12 +132,12 @@ public final class NewtypeTest {
                     import %s.IO;
                     fn reads(): Int = IO.new(() -> 42).run();
                     """.formatted(libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "client.Main", "client",
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("client.Main")
@@ -168,12 +169,12 @@ public final class NewtypeTest {
                 fn chained(): Int =
                     IO.new(() -> 40).flatMap(value -> IO.new(() -> value + 2)).run();
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("mapped").invoke(null));
@@ -201,12 +202,12 @@ public final class NewtypeTest {
                 fn throughField(): Int =
                     Calculator.of(Doubler.new(value -> value + 1)).apply(41);
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("direct").invoke(null));
@@ -241,12 +242,12 @@ public final class NewtypeTest {
                 };
                 fn unvalidatedValue(): Float = Meters.raw(Meters.new(2.5));
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("accepted").invoke(null));
@@ -305,12 +306,12 @@ public final class NewtypeTest {
                     case Option.None() -> false;
                 };
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(5, program.getMethod("literal").invoke(null));
@@ -351,12 +352,12 @@ public final class NewtypeTest {
                     return box.value == 1 and positive == 1;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(programName).getMethod("counted").invoke(null));
             }
@@ -387,7 +388,7 @@ public final class NewtypeTest {
         final var output = Files.createTempDirectory("zeron-newtype-reject-");
         try {
             final var unit = parse(sourcePath, source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     "Rejected" + UUID.randomUUID().toString().replace("-", ""), "",
                     List.of(), true, List.of(), output);
             return assertThrows(ResolutionError.class, compiler::resolve);
@@ -411,12 +412,12 @@ public final class NewtypeTest {
                     return 0;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), output);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
                         () -> loader.loadClass(programName)
@@ -452,11 +453,11 @@ public final class NewtypeTest {
                 fn generic(): Int = Sum.getInt(Sum<Int>.new(41)) + 1;
                 fn nominal(): Int = PointView.point(PointView.new(Point.new(3, 4))).x;
                 """);
-        final var compiler = new CompilationService(unit.declarations(), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(unit.declarations(), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("generic").invoke(null));
@@ -487,11 +488,11 @@ public final class NewtypeTest {
                 extension UserId { fn text(): String = this + "!"; }
                 fn read(): String = UserId.new("alice").text();
                 """);
-        final var compiler = new CompilationService(unit.declarations(), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(unit.declarations(), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("alice!", loader.loadClass(programName).getMethod("read").invoke(null));
             }
@@ -509,7 +510,7 @@ public final class NewtypeTest {
                 package %s;
                 public newtype UserId = String where value != "";
                 """.formatted(libraryPackage));
-        final var libraryCompiler = CompilationService.forCompilationUnits(
+        final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(library), libraryPackage + ".Library", libraryPackage,
                 List.of(), true, List.of(), libraryOutput);
         try {
@@ -539,12 +540,12 @@ public final class NewtypeTest {
                     fn createsDirect(): String = UserId.new("alice");
                     fn createsDynamic(value: String): String = UserId.new(value);
                     """.formatted(libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "client.Main", "client",
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var program = loader.loadClass("client.Main");
@@ -580,11 +581,11 @@ public final class NewtypeTest {
                 fn constructedEquality(): Boolean = TableId.new("users") == "users";
                 fn constructedInequality(): Boolean = TableId.new("guest") == "users";
                 """);
-        final var compiler = new CompilationService(unit.declarations(), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(unit.declarations(), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("constructedEquality").invoke(null));

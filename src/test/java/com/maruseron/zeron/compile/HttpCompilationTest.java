@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.sun.net.httpserver.HttpServer;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -27,7 +29,7 @@ public final class HttpCompilationTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     packageName + ".HttpProbe", packageName, List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -41,7 +43,7 @@ public final class HttpCompilationTest {
                 exchange.close();
             });
             server.start();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                     ClassLoader.getPlatformClassLoader())) {
                 final var probe = loader.loadClass(packageName + ".HttpProbe");
                 assertEquals(0, probe.getMethod("validate", String.class)

@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -46,7 +47,7 @@ public final class ClassContractTest {
                 public fn make(): &LocalContract = object: LocalContract {};
                 """).scanTokens()).parseCompilationUnit("zeron/numeric/anonymous_object.zn");
 
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(hashable, numeric, localContract, anonymousObject),
                 "zeron.numeric.Test", "zeron.numeric", List.of(), false, List.of());
         final var resolution = compiler.resolveWithDiagnostics();
@@ -69,7 +70,7 @@ public final class ClassContractTest {
                 }
                 """).scanTokens()).parseCompilationUnit("test/contracts/StrictSource.zn");
 
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(base, refined), "test.contracts.Test", "test.contracts",
                 List.of(), false, List.of());
         final var resolution = compiler.resolveWithDiagnostics();
@@ -92,7 +93,7 @@ public final class ClassContractTest {
                 }
                 """).scanTokens()).parseCompilationUnit("test/contracts/LooseSource.zn");
 
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(base, widened), "test.contracts.Test", "test.contracts",
                 List.of(), false, List.of());
         final var resolution = compiler.resolveWithDiagnostics();
@@ -130,10 +131,10 @@ public final class ClassContractTest {
         final var programFile = Path.of("dist", programName + ".class");
         final var typeFile = Path.of("dist", typeName + ".class");
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(3, loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -162,10 +163,10 @@ public final class ClassContractTest {
         assertTrue(!declaration.properties().getFirst().isPublic());
 
         try {
-            final var compiler = new CompilationService(statements, programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertEquals(13, loader.loadClass(programName).getMethod("run").invoke(null));
@@ -277,13 +278,13 @@ public final class ClassContractTest {
                 fn makeMutable<T: Factory<T>>(value: Int): &T = T.createMutable(value);
                 fn run(): Int = makeReadonly<Box>(40).value + makeMutable<Box>(2).value;
                 """;
-        final var program = new CompilationService(parse(source), "ConstructorStaticFactory");
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), "ConstructorStaticFactory");
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass("ConstructorStaticFactory")
                         .getMethod("run").invoke(null));
@@ -309,13 +310,13 @@ public final class ClassContractTest {
                 fn make<T: Factory<T>>(value: Int): T = T.create(value);
                 fn run(): Int = make<Box>(7).value;
                 """;
-        final var program = new CompilationService(parse(source), programName);
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(programName)
                         .getMethod("run").invoke(null));
@@ -341,13 +342,13 @@ public final class ClassContractTest {
                 fn make<T: Factory<T>>(value: Int): T = T.create(value);
                 fn run(): Int = make<Box>(7).value;
                 """;
-        final var program = new CompilationService(parse(source), programName);
+        final var program = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
 
         try {
             deleteTree(Path.of("dist"));
             program.resolve();
             program.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(programName)
                         .getMethod("run").invoke(null));
@@ -442,14 +443,14 @@ public final class ClassContractTest {
                 }
                 """.formatted(suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix,
                 suffix, suffix);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null)),
                 programName, "", List.of(), false);
         final var names = List.of("Base" + suffix, "Derived" + suffix, "Implementation" + suffix);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(28, loader.loadClass(programName).getMethod("run").invoke(null));
                 final var derived = loader.loadClass("Derived" + suffix);
@@ -503,10 +504,10 @@ public final class ClassContractTest {
         final var generatedNames = List.of(programName, rootName, leftName, rightName, diamondName,
                 implementationName, rootLabelName, childLabelName, labelName);
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("diamond:child", program.getMethod("run").invoke(null));
@@ -556,11 +557,11 @@ public final class ClassContractTest {
                 }
                 fn run(): String = Box.new().toString();
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("box", loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -604,13 +605,13 @@ public final class ClassContractTest {
                         suffix, suffix, suffix,
                         suffix, suffix, suffix, suffix,
                         suffix, suffix, suffix, suffix);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null)),
                 programName, "", List.of(), false);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(47, loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -680,13 +681,13 @@ public final class ClassContractTest {
                         contractName, explicitClassName, explicitClassName,
                         explicitClassName, explicitClassName, explicitClassName, explicitClassName,
                         className, className, explicitClassName, explicitClassName);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null)),
                 programName, "", List.of(), false);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(6, loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -767,13 +768,13 @@ public final class ClassContractTest {
                 delegating witness %s<%s> for %s {}
                 fn run(): String = %s.new().label();
                 """.formatted(contractName, className, contractName, className, className, className);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(null)),
                 programName, "", List.of(), false);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("box", loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -828,11 +829,11 @@ public final class ClassContractTest {
                 fn genericBoundedRun(): String =
                     genericBounded(BoundedBox<Label>.new(Label.new("generic label")));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("value=box", program.getMethod("run").invoke(null));
@@ -866,11 +867,11 @@ public final class ClassContractTest {
                 }
                 fn run(): String = Box.new().label();
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("box", loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -945,10 +946,10 @@ public final class ClassContractTest {
         final var autoFile = Path.of("dist", "AutoValues.class");
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("customResult").invoke(null));
@@ -1040,10 +1041,10 @@ public final class ClassContractTest {
         final var programFile = Path.of("dist", programName + ".class");
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var contract = loader.loadClass(contractName);
                 assertTrue(contract.isSealed());
@@ -1124,10 +1125,10 @@ public final class ClassContractTest {
                 """.formatted(className, className);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generatedClass = loader.loadClass(className);
                 final var instance = generatedClass.getConstructor(int.class).newInstance(7);
@@ -1224,11 +1225,11 @@ public final class ClassContractTest {
                 className, contractName, className, className);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(38, program.getMethod("test").invoke(null));
@@ -1398,10 +1399,10 @@ public final class ClassContractTest {
                 """.formatted(className, className);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(209, loader.loadClass(programName).getMethod("run").invoke(null));
             }
@@ -1470,11 +1471,11 @@ public final class ClassContractTest {
                 """).scanTokens()).parseCompilationUnit("ImplicitThisPackageMain.zn");
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(appUnit, boxUnit), programName, "app");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(16, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -1584,11 +1585,11 @@ public final class ClassContractTest {
                 thirdContract);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generatedClass = loader.loadClass(className);
                 final var value = generatedClass.getConstructor(String.class, String.class)
@@ -1639,11 +1640,11 @@ public final class ClassContractTest {
                 """.formatted(className, className, className);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generatedClass = loader.loadClass(className);
                 assertEquals(Object.class, generatedClass.getDeclaredField("value").getType());
@@ -1731,11 +1732,11 @@ public final class ClassContractTest {
                 personName, personName, pointName, boxName);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("Ada", program.getMethod("expressionFactory").invoke(null));
@@ -1843,11 +1844,11 @@ public final class ClassContractTest {
                 genericClassName, intClassName, stringClassName, genericClassName);
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var intClass = loader.loadClass(intClassName);
                 final var bridge = java.util.Arrays.stream(intClass.getDeclaredMethods())
@@ -1927,11 +1928,11 @@ public final class ClassContractTest {
         final var implementationFile = Path.of("dist", implementationName + ".class");
 
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var implementation = loader.loadClass(implementationName);
                 final var entityClass = loader.loadClass(entityName);
@@ -2065,10 +2066,10 @@ public final class ClassContractTest {
         final var generatedNames = List.of(programName, namedName, personName, overrideName, productName,
                 fancyProductName, makerName, productMakerName, bothMakerName, counterViewName, counterName);
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals("Ada", program.getMethod("defaultTest").invoke(null));
@@ -2105,10 +2106,10 @@ public final class ClassContractTest {
                 fn result(): Int = %s.new(42).read();
                 """.formatted(viewName, implName, viewName, implName);
         try {
-            final var compiler = new CompilationService(parse(source), programName);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -2236,7 +2237,7 @@ public final class ClassContractTest {
                 }
                 """;
         final var unit = Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit("test.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(unit), "test", "");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), "test", "");
         compiler.resolve();
         compiler.compile();
     }

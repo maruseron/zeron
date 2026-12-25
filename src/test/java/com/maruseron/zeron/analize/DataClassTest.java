@@ -1,5 +1,6 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -53,11 +54,11 @@ public final class DataClassTest {
                 fn hashed(): Long = hash(%s.new(3, 4));
                 """.formatted(className, className, className, className, className,
                 className, className, className, className, className);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(25, program.getMethod("components").invoke(null));
@@ -91,11 +92,11 @@ public final class DataClassTest {
                 }
                 fn result(): Int = %s.new(9).getDoubled();
                 """.formatted(className, className, className);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(18, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -119,11 +120,11 @@ public final class DataClassTest {
                 }
                 fn result(): Int = %s.new(4).result();
                 """.formatted(className, className);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -154,11 +155,11 @@ public final class DataClassTest {
                 public data class %s<T>(value: T) {}
                 fn result(): Boolean = %s<Int>.new(12) == %s<Int>.new(12);
                 """.formatted(className, className, className);
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(programName).getMethod("result").invoke(null));
             }
@@ -191,11 +192,11 @@ public final class DataClassTest {
                 .filter(Stmt.ClassDecl.class::isInstance).map(Stmt.ClassDecl.class::cast)
                 .filter(classDeclaration -> !classDeclaration.isEffect()).findFirst().orElseThrow();
         assertEquals(1, declaration.constructorEffects().size());
-        final var effectfulCompiler = new CompilationService(effectful, programName);
+        final var effectfulCompiler = CompiledStandardLibraryFixture.compilationService(effectful, programName);
         try {
             effectfulCompiler.resolve();
             effectfulCompiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass(programName).getMethod("handled").invoke(null));
             }
@@ -217,7 +218,7 @@ public final class DataClassTest {
                 fn create(): %s = %s.new(1);
                 """.formatted(effectName, className, className, effectName, className, className));
         org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new CompilationService(unhandled, "UnhandledDataConstruction" + suffix).resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(unhandled, "UnhandledDataConstruction" + suffix).resolve());
     }
 
     @Test
@@ -234,7 +235,7 @@ public final class DataClassTest {
                         Source performs InitializationFailure {}
                     }
                     """.formatted(libraryPackage));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -258,11 +259,11 @@ public final class DataClassTest {
                     fn equal(): Boolean performs InitializationFailure =
                         Source.new(1) == Source.new(1);
                     """.formatted(libraryPackage, libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "client.Main", "client", List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass("client.Main").getMethod("equal").invoke(null));
@@ -273,7 +274,7 @@ public final class DataClassTest {
                     import %s.Source;
                     fn create(): Source = Source.new(1);
                     """.formatted(libraryPackage));
-            final var invalidCompiler = CompilationService.forCompilationUnits(
+            final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(invalidClient), "client.Invalid", "client", List.of(index), true, List.of(), clientOutput);
             org.junit.Assert.assertThrows(ResolutionError.class, invalidCompiler::resolve);
         } finally {
@@ -310,11 +311,11 @@ public final class DataClassTest {
                     segmentLengthSquared(Segment.new(Point.new(1, 1), Point.new(4, 5)));
                 """;
         final var programName = "DataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(25, program.getMethod("length").invoke(null));
@@ -356,11 +357,11 @@ public final class DataClassTest {
                 fn auxiliaryValue(): Int = auxiliary(Box<Int>.new(11));
                 """;
         final var programName = "GenericDataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(7, program.getMethod("inferredValue").invoke(null));
@@ -383,7 +384,7 @@ public final class DataClassTest {
                 };
                 """;
         final var arityError = org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(arity), "BadDataArity").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(arity), "BadDataArity").resolve());
         assertTrue(arityError.getMessage().contains("expects 2 component patterns"));
 
         final var componentType = """
@@ -393,7 +394,7 @@ public final class DataClassTest {
                 };
                 """;
         org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new CompilationService(parse(componentType), "BadDataComponent").resolve());
+                () -> CompiledStandardLibraryFixture.compilationService(parse(componentType), "BadDataComponent").resolve());
     }
 
     private static List<com.maruseron.zeron.ast.Stmt> parse(final String source) {

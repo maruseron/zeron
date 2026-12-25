@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -519,6 +521,7 @@ public final class Zep0214AcceptanceTest {
                     System.getProperty("os.name").toLowerCase().contains("win")
                             ? "java.exe" : "java");
             final var classPath = output.toAbsolutePath().normalize()
+                    + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory()
                     + File.pathSeparator + System.getProperty("java.class.path");
             final var process = new ProcessBuilder(java.toString(), "-cp", classPath,
                     packageName + ".Main").redirectErrorStream(true).start();
@@ -616,13 +619,13 @@ public final class Zep0214AcceptanceTest {
 
     private static CompilationService compiler(final CompilationUnit unit, final String packageName,
                                                final Path output) {
-        return CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)),
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
                 packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 Zep0214AcceptanceTest.class.getClassLoader());
     }
 

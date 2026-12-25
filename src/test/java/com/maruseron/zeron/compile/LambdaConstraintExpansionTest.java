@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -146,22 +148,22 @@ public final class LambdaConstraintExpansionTest {
     private static Class<?> compileAndLoad(final String source, final String className) throws Exception {
         final var unit = unit(source);
         // The default output directory also receives the generated function-shape interfaces.
-        final var compiler = CompilationService.forCompilationUnits(
-                StandardLibrary.withBundledUnits(List.of(unit)), className, "app",
-                List.of(), false);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit), className, "app",
+                List.of(), true);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue("compile: " + compilation.errors(), compilation.successful());
-        final var loader = new URLClassLoader(
+        final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                 new java.net.URL[]{Path.of("dist").toUri().toURL()},
                 LambdaConstraintExpansionTest.class.getClassLoader());
         return loader.loadClass(className);
     }
 
     private static void resolve(final String source) {
-        CompilationService.forCompilationUnits(StandardLibrary.withBundledUnits(List.of(unit(source))),
-                "app.Main", "app", List.of(), false).resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)),
+                "app.Main", "app", List.of(), true).resolve();
     }
 
     private static CompilationUnit unit(final String source) {

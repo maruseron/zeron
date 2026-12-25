@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
@@ -88,7 +90,7 @@ public final class RangeLoopFactsTest {
                     return total;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), Path.of("dist"));
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
@@ -106,7 +108,7 @@ public final class RangeLoopFactsTest {
             final var localLoop = loopBind(unit, "localReassigned");
             assertTrue(resolution.loopRangeDetail(localLoop),
                     resolution.loopRangeDetail(localLoop).contains("range.start <= i < range.end"));
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(programName);
@@ -152,7 +154,7 @@ public final class RangeLoopFactsTest {
                     return total;
                 }
                 """);
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit), programName, "", List.of(), true, List.of(), Path.of("dist"));
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());

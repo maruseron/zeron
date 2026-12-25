@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.compile.CompilationService;
@@ -61,11 +63,11 @@ public final class ContractDerivationTest {
                 fn sumCaseSeeds(): Boolean =
                     hash(CasePayload.Left(7)) != hash(CasePayload.Right(7));
                 """;
-        final var compiler = new CompilationService(parse(source), programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("equalRecords").invoke(null));
@@ -121,7 +123,7 @@ public final class ContractDerivationTest {
                     import zeron.lang.Eq as DerivableEq;
                     public newtype Box<T> deriving DerivableEq = T;
                     """.formatted(libraryPackage));
-            final var libraryCompiler = CompilationService.forCompilationUnits(
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(library), libraryPackage + ".Library", libraryPackage,
                     List.of(), true, List.of(), libraryOutput);
             libraryCompiler.resolve();
@@ -145,12 +147,12 @@ public final class ContractDerivationTest {
                     fn same<T: Eq<T> admits mutable>(left: T, right: T): Boolean = left.eq(right);
                     fn result(): Boolean = same(Box<Int>.new(7), Box<Int>.new(7));
                     """.formatted(libraryPackage));
-            final var clientCompiler = CompilationService.forCompilationUnits(
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), "client.Main", "client",
                     List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = new URLClassLoader(new java.net.URL[]{
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                     clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                     getClass().getClassLoader())) {
                 assertTrue((Boolean) loader.loadClass("client.Main").getMethod("result").invoke(null));
@@ -173,12 +175,12 @@ public final class ContractDerivationTest {
                 fn idsEqual(): Boolean = UserId.new(7) == UserId.new(7);
                 fn metersEqual(): Boolean = Meter.new(1) == Meter.new(1);
                 """;
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parseUnit("ContractDerivationTest.zn", source)), programName, "");
         try {
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("idsEqual").invoke(null));
@@ -207,7 +209,7 @@ public final class ContractDerivationTest {
                             value: T;
                         }
                         """.formatted(libraryPackage));
-                final var libraryCompiler = CompilationService.forCompilationUnits(
+                final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                         List.of(library), libraryPackage + ".Library", libraryPackage,
                         List.of(), true, List.of(), libraryOutput);
                 libraryCompiler.resolve();
@@ -230,12 +232,12 @@ public final class ContractDerivationTest {
                         fn hashBox<T: Hashable<T> admits mutable>(value: T): Long = value.hash();
                         fn result(): Long = hashBox(Box<Int>.new(17));
                         """.formatted(libraryPackage));
-                final var clientCompiler = CompilationService.forCompilationUnits(
+                final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                         List.of(client), "client.Main", "client",
                         List.of(index), true, List.of(), clientOutput);
                 clientCompiler.resolve();
                 clientCompiler.compile();
-                try (final var loader = new URLClassLoader(new java.net.URL[]{
+                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
                         clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
                         getClass().getClassLoader())) {
                     assertTrue((Long) loader.loadClass("client.Main").getMethod("result").invoke(null) != 0L);

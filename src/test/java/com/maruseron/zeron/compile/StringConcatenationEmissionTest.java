@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -40,7 +42,7 @@ public final class StringConcatenationEmissionTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-string-concat-");
         try {
             final var unit = parse("src/main.zn", source);
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit), "Main", "",
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), "Main", "",
                     List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
@@ -52,7 +54,7 @@ public final class StringConcatenationEmissionTest {
                     + "Ljava/lang/String;)Ljava/lang/String;", concatenations.getFirst());
             assertEquals(1, concatenations(method(model, "combined").orElseThrow()).size());
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("Main");
                 assertEquals("abcd", main.getMethod("chain", String.class, String.class,

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
@@ -32,11 +34,11 @@ public final class OperatorTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(-7, generated.getMethod("negateInt", int.class).invoke(null, 7));
@@ -119,12 +121,12 @@ public final class OperatorTest {
         final var classFile = Path.of("dist", className + ".class");
         final var vectorFile = Path.of("dist", "Vector.class");
         try {
-            final var compiler = CompilationService.forCompilationUnits(
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit(source)), className, "", List.of(), true, List.of());
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("builtinAdd").invoke(null));
@@ -201,11 +203,11 @@ public final class OperatorTest {
                 """);
 
         try {
-            final var compiler = new CompilationService(statements, className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(2, generated.getMethod("integerRemainder").invoke(null));
@@ -283,10 +285,10 @@ public final class OperatorTest {
                 """;
         final var classFile = Path.of("dist", className + ".class");
         try {
-            final var compiler = new CompilationService(parse(source), className);
+            final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(true, generated.getMethod("less").invoke(null));

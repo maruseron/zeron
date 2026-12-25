@@ -1,5 +1,7 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -12,8 +14,14 @@ import java.util.Comparator;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 public final class ReplScriptTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Test
     public void executesATranscriptAndMatchesItsExpectedOutput() throws Exception {
         final var transcript = fixture("accepted.script");

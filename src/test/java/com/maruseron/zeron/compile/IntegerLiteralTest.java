@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -33,14 +35,14 @@ public final class IntegerLiteralTest {
                 """);
 
         try {
-            final var compiler = CompilationService.forCompilationUnits(
-                    StandardLibrary.withBundledUnits(List.of(client)),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(client),
                     "bigintconsumer.Main", "bigintconsumer",
-                    List.of(), false, List.of(), output);
+                    List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass("bigintconsumer.IntegerCases")
                         .getConstructor().newInstance();

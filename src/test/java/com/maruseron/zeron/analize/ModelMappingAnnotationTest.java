@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -35,8 +37,8 @@ public final class ModelMappingAnnotationTest {
     }
 
     private static List<Diagnostic> errors(final String source) {
-        return new ResolutionService().resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(List.of(parse(source)))).errors();
+        return CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(parse(source))).errors();
     }
 
     @Test
@@ -52,8 +54,8 @@ public final class ModelMappingAnnotationTest {
                     name -> "user_name";
                 }
                 """);
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                StandardLibrary.withBundledUnits(List.of(unit)));
+        final var result = CompiledStandardLibraryFixture
+                .resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
         final var site = unit.annotationSites().stream()

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.scan.Scanner;
@@ -35,10 +37,10 @@ public final class LambdaSyntaxTest {
         try {
             final var unit = Parser.of(Scanner.from(source, className + ".zn").scanTokens())
                     .parseCompilationUnit(className + ".zn");
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit), className, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), className, "");
             compiler.resolve();
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("withTrailingLambda").invoke(null));

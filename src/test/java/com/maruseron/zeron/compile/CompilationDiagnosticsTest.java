@@ -1,5 +1,7 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
@@ -185,7 +187,7 @@ public final class CompilationDiagnosticsTest {
     private static CompilationService compiler(final List<CompilationUnit> units,
                                                final String mainClassName,
                                                final Path output) {
-        return CompilationService.forCompilationUnits(units, mainClassName, "",
+        return CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName, "",
                 List.of(), false, List.of(), output);
     }
 

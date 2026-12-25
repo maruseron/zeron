@@ -1,12 +1,12 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.Zeron;
 import org.junit.Test;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.instruction.InvokeInstruction;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -15,10 +15,16 @@ import java.util.UUID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import org.junit.BeforeClass;
 
 /// ZEP-0095 stage 3: array access relies on the JVM bounds check instead of an explicit
 /// `Objects.checkIndex`, while keeping the source-level `IndexOutOfBoundsException` contract.
 public final class ArrayBoundsEmissionTest {
+
+    @BeforeClass
+    public static void useCompiledStandardLibraryHome() {
+        CompiledStandardLibraryFixture.homeDirectory();
+    }
     @Test
     public void emitsNoExplicitBoundsCheckAndKeepsTheIndexContract() throws Exception {
         final var packageName = "arraybounds" + UUID.randomUUID().toString().replace("-", "");
@@ -49,9 +55,8 @@ public final class ArrayBoundsEmissionTest {
                 .noneMatch(invoke -> invoke.owner().asInternalName().equals("java/util/Objects")
                         && invoke.name().equalsString("checkIndex")));
 
-        final var urls = new URL[]{Path.of("dist").toUri().toURL(),
-                Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()};
-        try (final var loader = new URLClassLoader(urls, getClass().getClassLoader())) {
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
             final var main = loader.loadClass(packageName + ".Main");
             final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
                     () -> main.getMethod("read", Object[].class, int.class)

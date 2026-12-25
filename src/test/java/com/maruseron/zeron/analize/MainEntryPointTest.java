@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
@@ -125,7 +127,7 @@ public final class MainEntryPointTest {
                 """.formatted(pkg), "Main.zn");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-main-missing-");
         try {
-            final var compiler = CompilationService.forCompilationUnits(List.of(unit),
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
                     pkg + ".Main", pkg, List.of(), true, List.of(), output);
             compiler.resolve();
             fail("Expected missing Main evidence to be diagnosed");
@@ -139,7 +141,7 @@ public final class MainEntryPointTest {
     private static Compiled compile(final String source, final String name) throws Exception {
         final var pkg = packageName(name);
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-main-" + name + "-");
-        final var compiler = CompilationService.forCompilationUnits(
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parse(source.formatted(pkg), "Main.zn")),
                 pkg + ".Main", pkg, List.of(), true, List.of(), output);
         compiler.resolve();
@@ -150,7 +152,7 @@ public final class MainEntryPointTest {
     private record Compiled(Path output, String packageName) {}
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL()},
+        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
                 MainEntryPointTest.class.getClassLoader());
     }
 

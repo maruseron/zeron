@@ -1,5 +1,7 @@
 package com.maruseron.zeron.analize;
 
+import com.maruseron.zeron.CompiledStandardLibraryFixture;
+
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationService;
@@ -25,12 +27,12 @@ public final class UniqueCallableNamesTest {
                 fn append(value: String, suffix: String = "!"): String = value + suffix;
                 fn call() = append(identity("ok"));
                 """);
-        final var compiler = new CompilationService(statements, programName);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(statements, programName);
         compiler.resolve();
 
         try {
             compiler.compile();
-            try (final var loader = new URLClassLoader(
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals("ok!", loader.loadClass(programName).getMethod("call").invoke(null));
             }

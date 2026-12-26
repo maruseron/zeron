@@ -274,8 +274,8 @@ public class LinkedList<T admits mutable>
 
 /// A read-only view of a `LinkedList`.
 public class LinkedListView<T admits mutable + scoped>
-    is ScopedList<T>,
-       ScopedSequenced<T> {
+    is List<T>,
+       Sequenced<T> {
     source: LinkedList<T>;
 
     private constructor new;

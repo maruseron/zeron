@@ -37,7 +37,7 @@ class FormatState {
         this.output = this.output + text;
     }
 
-    public isUsed(index: Int): Boolean = this.used.at(index).getOrElse(false);
+    public isUsed(index: Int): Boolean = this.used.at(index).getOr(false);
 
     public result(): String = this.output;
 
@@ -62,7 +62,7 @@ class FormatState {
         let mut alignment = 'l';
         let mut cursor = 0;
         if (specification.length() > 0) {
-            let first = specification.at(0).getOrElse('?');
+            let first = specification.at(0).getOr('?');
             if (first == '<') {
                 alignment = 'l';
                 cursor = 1;
@@ -76,7 +76,7 @@ class FormatState {
         }
         let mut width = 0;
         while (cursor < specification.length()) {
-            let value = specification.at(cursor).getOrElse('?');
+            let value = specification.at(cursor).getOr('?');
             if (value == '.') break;
             let digit = value.toInt();
             if (digit < 48 or digit > 57) {
@@ -87,12 +87,12 @@ class FormatState {
             cursor = cursor + 1;
         }
         let mut truncation = -1;
-        if (cursor < specification.length() and specification.at(cursor).getOrElse('?') == '.') {
+        if (cursor < specification.length() and specification.at(cursor).getOr('?') == '.') {
             cursor = cursor + 1;
             truncation = 0;
             let start = cursor;
             while (cursor < specification.length()) {
-                let digit = specification.at(cursor).getOrElse('?').toInt();
+                let digit = specification.at(cursor).getOr('?').toInt();
                 if (digit < 48 or digit > 57) {
                     this.malformed(cursor, "Expected a truncation length.");
                     return "";
@@ -111,7 +111,7 @@ class FormatState {
         }
         let mut value = text;
         if (truncation >= 0 and value.length() > truncation) {
-            value = value.substring(0, truncation).getOrElse(value);
+            value = text.substring(0, truncation).getOr(text);
         }
         if (width <= value.length()) return value;
         let padding = width - value.length();
@@ -129,9 +129,9 @@ class FormatState {
     public mut field(body: String, offset: Int): Boolean {
         let colon = body.indexOf(":");
         let head = if (colon < 0) then body
-                   else body.substring(0, colon).getOrElse("");
+                   else body.substring(0, colon).getOr("");
         let specification = if (colon < 0) then ""
-                            else body.substring(colon + 1, body.length()).getOrElse("");
+                            else body.substring(colon + 1, body.length()).getOr("");
         let mut argumentIndex = 0;
         let sequential = head == "";
         if (sequential) {
@@ -142,7 +142,7 @@ class FormatState {
             if (parsed matches Option.None()) {
                 return this.malformed(offset, "Expected an argument index.");
             }
-            argumentIndex = parsed.getOrElse(0);
+            argumentIndex = parsed.getOr(0);
         }
         if (argumentIndex < 0 or argumentIndex >= this.arguments.length) {
             this.error = Option.Some(if (sequential)
@@ -168,21 +168,21 @@ namespace Formatter {
         let state = FormatState.of(arguments);
         let mut index = 0;
         while (index < template.length()) {
-            let character = template.at(index).getOrElse('?');
+            let character = template.at(index).getOr('?');
             if (character == '{') {
                 if (index + 1 < template.length()
-                        and template.at(index + 1).getOrElse('?') == '{') {
+                        and template.at(index + 1).getOr('?') == '{') {
                     state.append("{");
                     index = index + 2;
                 } else {
-                    let remainder = template.substring(index, template.length()).getOrElse("");
+                    let remainder = template.substring(index, template.length()).getOr("");
                     let relative = remainder.indexOf("}");
                     if (relative < 0) {
                         return Result<String, FormatError>.Err(
                             FormatError.MalformedField(index, "Missing closing brace."));
                     }
                     let close = index + relative;
-                    let body = template.substring(index + 1, close).getOrElse("");
+                    let body = template.substring(index + 1, close).getOr("");
                     if (not state.field(body, index)) {
                         return Result<String, FormatError>.Err(unwrapSome(state.failure()));
                     }
@@ -190,7 +190,7 @@ namespace Formatter {
                 }
             } else if (character == '}') {
                 if (index + 1 < template.length()
-                        and template.at(index + 1).getOrElse('?') == '}') {
+                        and template.at(index + 1).getOr('?') == '}') {
                     state.append("}");
                     index = index + 2;
                 } else {

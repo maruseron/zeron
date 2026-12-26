@@ -60,7 +60,7 @@ locale, `trim`, `trimStart`, and `trimEnd` remove surrounding whitespace, `isBla
 that is empty or only whitespace, and `replace` replaces literal text:
 
 ```zeron
-let initial = title.at(0).getOrElse('?');
+let initial = title.at(0).getOr('?');
 let normalized = "  Zeron Guide  ".trim().toLowerCase();
 let noSpaces = "a b c".replace(" ", "");
 ```
@@ -69,7 +69,7 @@ let noSpaces = "a b c".replace(" ", "");
 is `None`:
 
 ```zeron
-let limit = "42".toInt().getOrElse(0);
+let limit = "42".toInt().getOr(0);
 ```
 
 ## Splitting, lines, and joining
@@ -105,7 +105,7 @@ match (text.splitRegex("[0-9]+")) {
 }
 ```
 
-`String.join` puts values back together, and `StringJoiner` is the reusable collector behind it:
+`String.join` puts values back together, and `StringJoiner` is the dedicated collector behind it:
 
 ```zeron
 let csv = String.join(", ", headers);

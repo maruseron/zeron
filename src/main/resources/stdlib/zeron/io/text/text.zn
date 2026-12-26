@@ -80,7 +80,7 @@ public class TextReader is Disposable {
         while (not complete) {
             let chunk = this.reader.read(buffer, 0, buffer.length);
             if (chunk.isSome()) {
-                output.write(buffer, 0, chunk.getOrElse(0));
+                output.write(buffer, 0, chunk.getOr(0));
             } else {
                 complete = true;
             }

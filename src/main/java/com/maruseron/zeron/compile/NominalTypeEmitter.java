@@ -2487,7 +2487,8 @@ final class NominalTypeEmitter {
         final var descriptor = BytecodeEmitter.withHiddenParameters(
                 toJavaMethodDescriptor(helperType), witnessSlots.size(), reifiedSlots.size());
         builder.withMethod(SyntheticNames.hktDefaultMethod(
-                        owner.name().lexeme(), method.name().lexeme()),
+                        owner.name().lexeme(), method.name().lexeme(),
+                        helperType.receiverContext()),
                 descriptor, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
                 methodBuilder -> methodBuilder.withCode(code -> {
                     final var previousReturnType = context.currentReturnType;

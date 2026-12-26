@@ -66,7 +66,7 @@ import zeron.fs.Path;
 import zeron.io.IoFailure;
 
 fn report(path: Path): String performs IoFailure {
-    let extension = path.extension().getOrElse("none");
+    let extension = path.extension().getOr("none");
     return path.realPath().toString() + ":" + extension;
 }
 ```

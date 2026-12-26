@@ -9,11 +9,11 @@ class HashTableEntry<K, V admits mutable> {
     keyValue: K;
     cachedHash: Long;
     storedValue: V;
-    nextEntry: HashTableEntry<K, V>?;
+    nextEntry: &HashTableEntry<K, V>?;
 
     private constructor new;
 
-    public constructor of(key: K, value: V, hash: Long, next: HashTableEntry<K, V>?) =
+    public constructor of(key: K, value: V, hash: Long, next: &HashTableEntry<K, V>?) =
         HashTableEntry<K, V>.new(key, hash, value, next);
 
     public key(): K = this.keyValue;
@@ -22,20 +22,28 @@ class HashTableEntry<K, V admits mutable> {
 
     public value(): V = this.storedValue;
 
-    public next(): HashTableEntry<K, V>? = this.nextEntry;
+    public next(): &HashTableEntry<K, V>? = this.nextEntry;
+
+    public mut store(value: V): Unit {
+        this.storedValue = value;
+    }
+
+    public mut link(next: &HashTableEntry<K, V>?): Unit {
+        this.nextEntry = next;
+    }
 }
 
 class HashTableIterator<K, V admits mutable> is Iterator<Pair<K, V>> {
-    buckets: &Array<HashTableEntry<K, V>?>;
+    buckets: &Array<&HashTableEntry<K, V>?>;
     bucketIndex: Int;
-    current: HashTableEntry<K, V>?;
+    current: &HashTableEntry<K, V>?;
     modifications: &Array<Int>;
     expectedModifications: Int;
 
     private constructor new;
 
     public constructor from(
-        buckets: &Array<HashTableEntry<K, V>?>,
+        buckets: &Array<&HashTableEntry<K, V>?>,
         modifications: &Array<Int>
     ) = HashTableIterator<K, V>.new(buckets, 0, null, modifications, modifications[0]);
 
@@ -62,16 +70,16 @@ class HashTableIterator<K, V admits mutable> is Iterator<Pair<K, V>> {
 }
 
 class HashTableKeyIterator<K admits scoped, V admits mutable> is Iterator<K> {
-    buckets: &Array<HashTableEntry<K, V>?>;
+    buckets: &Array<&HashTableEntry<K, V>?>;
     bucketIndex: Int;
-    current: HashTableEntry<K, V>?;
+    current: &HashTableEntry<K, V>?;
     modifications: &Array<Int>;
     expectedModifications: Int;
 
     private constructor new;
 
     public constructor from(
-        buckets: &Array<HashTableEntry<K, V>?>,
+        buckets: &Array<&HashTableEntry<K, V>?>,
         modifications: &Array<Int>
     ) = HashTableKeyIterator<K, V>.new(buckets, 0, null, modifications, modifications[0]);
 
@@ -103,7 +111,7 @@ class HashTableKeyIterator<K admits scoped, V admits mutable> is Iterator<K> {
 /// functions must agree: keys that `equalityFunction` considers equal must produce the same hash
 /// from `hashFunction`.
 class HashTable<K, V admits mutable> {
-    buckets: &Array<HashTableEntry<K, V>?>;
+    buckets: &Array<&HashTableEntry<K, V>?>;
     elementCount: Int;
     hashFunction: (K) -> Long;
     equalityFunction: (K, K) -> Boolean;
@@ -120,7 +128,7 @@ class HashTable<K, V admits mutable> {
         equalityFunction: (K, K) -> Boolean
     ) =
         HashTable<K, V>.new(
-            generateArray<HashTableEntry<K, V>?>(8, (_) -> null),
+            generateArray<&HashTableEntry<K, V>?>(8, (_) -> null),
             0,
             hashFunction,
             equalityFunction,
@@ -135,10 +143,10 @@ class HashTable<K, V admits mutable> {
             size = size / 2;
             shift = shift - 1;
         }
-        return ((hash * -7046029254386353131L) >>> shift).toInt().getOrElse(0);
+        return ((hash * -7046029254386353131L) >>> shift).toInt().getOr(0);
     }
 
-    private findEntry(key: K, hash: Long): HashTableEntry<K, V>? {
+    private findEntry(key: K, hash: Long): &HashTableEntry<K, V>? {
         let equalityFunction = this.equalityFunction;
         let mut entry = this.buckets[this.bucketIndex(hash, this.buckets.length)];
         until (entry is null) {
@@ -150,29 +158,13 @@ class HashTable<K, V admits mutable> {
 
     private mut replaceEntry(index: Int, key: K, value: V, hash: Long): Option<V> {
         let equalityFunction = this.equalityFunction;
-        let mut prefix: HashTableEntry<K, V>? = null;
         let mut entry = this.buckets[index];
         until (entry is null) {
             if (entry.hash() == hash and equalityFunction(entry.key(), key)) {
                 let previousValue = entry.value();
-                let mut rebuilt =
-                    HashTableEntry<K, V>.of(entry.key(), value, hash, entry.next());
-                until (prefix is null) {
-                    let previous = prefix;
-                    rebuilt =
-                        HashTableEntry<K, V>.of(
-                            previous.key(),
-                            previous.value(),
-                            previous.hash(),
-                            rebuilt
-                        );
-                    prefix = previous.next();
-                }
-                this.buckets[index] = rebuilt;
+                entry.store(value);
                 return Option.Some(previousValue);
             }
-            prefix =
-                HashTableEntry<K, V>.of(entry.key(), entry.value(), entry.hash(), prefix);
             entry = entry.next();
         }
         return Option<V>.None();
@@ -180,28 +172,21 @@ class HashTable<K, V admits mutable> {
 
     private mut removeEntry(index: Int, key: K, hash: Long): Option<V> {
         let equalityFunction = this.equalityFunction;
-        let mut prefix: HashTableEntry<K, V>? = null;
+        let mut previous: &HashTableEntry<K, V>? = null;
         let mut entry = this.buckets[index];
         until (entry is null) {
             if (entry.hash() == hash and equalityFunction(entry.key(), key)) {
                 let removedValue = entry.value();
-                let mut rebuilt = entry.next();
-                until (prefix is null) {
-                    let previous = prefix;
-                    rebuilt =
-                        HashTableEntry<K, V>.of(
-                            previous.key(),
-                            previous.value(),
-                            previous.hash(),
-                            rebuilt
-                        );
-                    prefix = previous.next();
+                let next = entry.next();
+                if (previous is null) {
+                    this.buckets[index] = next;
+                } else {
+                    let prior = previous;
+                    prior.link(next);
                 }
-                this.buckets[index] = rebuilt;
                 return Option.Some(removedValue);
             }
-            prefix =
-                HashTableEntry<K, V>.of(entry.key(), entry.value(), entry.hash(), prefix);
+            previous = entry;
             entry = entry.next();
         }
         return Option<V>.None();
@@ -209,7 +194,7 @@ class HashTable<K, V admits mutable> {
 
     private mut resize(): Unit {
         let capacity = this.buckets.length * 2;
-        let expanded = generateArray<HashTableEntry<K, V>?>(capacity, (_) -> null);
+        let expanded = generateArray<&HashTableEntry<K, V>?>(capacity, (_) -> null);
         let mut bucket = 0;
         while (bucket < this.buckets.length) {
             let mut entry = this.buckets[bucket];

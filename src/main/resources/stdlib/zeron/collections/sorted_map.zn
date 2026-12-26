@@ -202,9 +202,9 @@ public class SortedMap<K: canonical Comparable<K>, V admits mutable>
 
 /// A read-only view of a `SortedMap`.
 public class SortedMapView<K: canonical Comparable<K> admits scoped, V admits mutable + scoped>
-    is ScopedMap<K, V>,
-       ScopedSized<Pair<K, V>>,
-       ScopedSequenced<Pair<K, V>> {
+    is Map<K, V>,
+       Sized<Pair<K, V>>,
+       Sequenced<Pair<K, V>> {
     source: SortedMap<K, V>;
 
     private constructor new;

@@ -15,13 +15,7 @@ fn reversedConsList<T admits mutable>(values: ConsList<T>): ConsList<T> {
 /// A collection whose elements are addressed by position in constant time.
 ///
 /// Implementations must guarantee `O(1)` access for `at`.
-public contract RandomAccess<T admits mutable> {
-    /// Returns the element at `index`, or `None` when the index is out of range.
-    at(index: Int): Option<T>;
-}
-
-/// A scoped view whose elements are addressed by position in constant time.
-public contract ScopedRandomAccess<T admits mutable + scoped> {
+public contract RandomAccess<T admits mutable + scoped> {
     /// Returns the element at `index`, or `None` when the index is out of range.
     at(index: Int): Option<T>;
 }
@@ -30,32 +24,18 @@ public contract ScopedRandomAccess<T admits mutable + scoped> {
 ///
 /// Finiteness is anchored in the signature: `size` can only be answered by a collection that ends.
 /// A value that can only be counted by traversal is an `Iterable`, not a `Sized` collection.
-public contract Sized<T admits mutable> requires Iterable<T> {
-    /// The number of elements the collection holds.
-    property size: Int;
-}
-
-/// A scoped view with a known, constant-time element count.
-public contract ScopedSized<T admits mutable + scoped> requires ScopedIterable<T> {
+public contract Sized<T admits mutable + scoped> requires Iterable<T> {
     /// The number of elements the collection holds.
     property size: Int;
 }
 
 /// A collection with a defined first and last element.
-public contract Sequenced<T admits mutable> {
+public contract Sequenced<T admits mutable + scoped> {
     /// Returns the first element, or `None` when the collection is empty.
     first(): Option<T>;
     /// Returns the last element, or `None` when the collection is empty.
     ///
     /// Implementations are not required to find the last element in constant time.
-    last(): Option<T>;
-}
-
-/// A scoped view with a defined first and last element.
-public contract ScopedSequenced<T admits mutable + scoped> {
-    /// Returns the first element, or `None` when the collection is empty.
-    first(): Option<T>;
-    /// Returns the last element, or `None` when the collection is empty.
     last(): Option<T>;
 }
 
@@ -189,16 +169,19 @@ public contract CollectionBuilder<C<_>> {
 ///
 /// A collector adds one item at a time with `add` and returns the final value from `finish`. How an
 /// implementation accumulates is its own business: a joiner appends text, a list builder appends
-/// elements, and a summary computes along the way. `add` returns the updated collector, so a
-/// collector is an ordinary value and one instance can start many accumulations. Use
-/// `Collector.of` when no dedicated implementation exists.
+/// elements, and a summary computes along the way. A collector is one-shot: calling `finish`
+/// consumes it, and a later `add` or `finish` on the same collector is a programming error. Use a
+/// fresh collector for each accumulation, and use `Collector.of` when no dedicated implementation
+/// exists.
 public contract Collector<T admits mutable, R admits mutable> {
-    /// Returns a collector that holds `value` after the items already collected.
+    /// Adds `value` to the accumulator, returning `true` when it was accepted.
     mut add(value: T): Boolean;
 
-    /// Returns the collected result.
-    finish(): R;
+    /// Consumes this collector and returns the collected result.
+    mut finish(): R;
 }
+
+external fn raiseCollectorFinished(): Boolean;
 
 /// Builders for collectors that have no dedicated implementation.
 namespace Collector {
@@ -278,23 +261,35 @@ namespace Collector {
         );
 }
 
-/// The canonical collector returned by `Collector.of`.
+/// The canonical one-shot collector returned by `Collector.of`.
 class CollectorImpl<T admits mutable, S admits mutable, R admits mutable> is Collector<T, R> {
     state: S;
     step: (S, T) -> S;
     conversion: (S) -> R;
+    finished: Boolean;
 
     private constructor new;
 
     public constructor of(initial: S, add: (S, T) -> S, finish: (S) -> R) =
-        CollectorImpl<T, S, R>.new(initial, add, finish);
+        CollectorImpl<T, S, R>.new(initial, add, finish, false);
+
+    private checkUnused(): Unit {
+        if (this.finished) {
+            if (raiseCollectorFinished()) { }
+        }
+    }
 
     public mut add(value: T): Boolean {
+        this.checkUnused();
         this.state = this.step(this.state, value);
         return true;
     }
 
-    public finish(): R = this.conversion(this.state);
+    public mut finish(): R {
+        this.checkUnused();
+        this.finished = true;
+        return this.conversion(this.state);
+    }
 }
 
 /// Sorts `values` in place with `compare`.

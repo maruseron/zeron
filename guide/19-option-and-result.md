@@ -36,9 +36,11 @@ let label = match (findName(1)) {
 payload-less generic case such as `None` may need explicit type arguments or an expected type so
 Zeron can determine the contained type.
 
-The standard `Option` extensions include `getOrElse(other)`, `map`, `filter`, and `fold`. For
-example, `getOrElse` supplies a fallback when the option is `None`, while `map` transforms the
-contained value when it is `Some` and leaves absence unchanged. These extensions are available
+The standard `Option` extensions include `getOr(other)`, `getOrCompute(other)`, `map`, `filter`,
+and `fold`. For example, `getOr` supplies an eager fallback when the option is `None`,
+`getOrCompute` calls a fallback thunk only when the option is `None`, while `map` transforms the
+contained value when it is `Some` and leaves absence unchanged. `Result` offers the same `getOr`
+and `getOrCompute` fallbacks for its failure case. These extensions are available
 from `zeron.lang.Option`. They accept a scoped option and follow its origin, so a scoped payload
 stays confined to the receiver's scope.
 
@@ -100,7 +102,9 @@ fn total(first: Int, second: Int): Result<Int, String> = do {
 `let name <- expression` binds the value of a successful step. If a step is `None` or `Err`, the
 rest of the block is skipped and that value becomes the block's result, so a later step never runs
 on a missing value. The final `yield` produces the success value. The same shape works for
-`Option`, `Result<_, E>`, `Stream`, and any library constructor with a `Monad` implementation.
+`Option`, `Result<_, E>`, and any library constructor with a `Monad` implementation. `Stream` is
+currently a `once class` without `Applicative`/`Monad` conformance, so use a for-expression or the
+stream `flatMap` extension instead of `do<Stream<_>>`.
 
 When the last step already produces the monadic value, write it as the final expression instead of
 yielding it. This avoids a `Monad<Monad<T>>` result and keeps the block's result type unchanged:
@@ -173,8 +177,7 @@ fn scaled(values: Array<Int>, index: Int): Option<Int> = do {
 A guard lowers to a witness-dispatched `filter` call on the preceding generator, so a block with a
 guard requires `Filterable<F>` in addition to `Monad<F>`. `Option` and `Stream` supply standard
 `Filterable` witnesses; `Result<_, E>` does not, because filtering out an `Ok` has no canonical error
-value. Guards keep their left-to-right order, run only after the preceding guards pass, and preserve
-`Stream` laziness. Write the guard before the bind group's plain `let` locals, and require a bind
+value. Guards keep their left-to-right order, and run only after the preceding guards pass. Write the guard before the bind group's plain `let` locals, and require a bind
 first; guards in a bind-free `do<C<_>>` block and guards before the first bind are rejected. The
 condition must be an effect-free `Boolean`.
 

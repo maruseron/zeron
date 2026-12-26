@@ -290,7 +290,7 @@ final class ScopedFlow {
         }
         if (context.frame.resolvingConstructorBody && isOwnerContainerConstruction(value)) return;
         if (context.frame.scopedReturnAllowed && isReceiverDerived(value)) return;
-        // ZEP-0227: an extension result may return its scoped parameter (for example getOrElse);
+        // ZEP-0227: an extension result may return its scoped parameter (for example `getOr`);
         // the call site joins the receiver and argument origins.
         if (context.frame.scopedReturnAllowed && context.frame.extensionScopedResult
                 && origin.description().startsWith("parameter ")) return;
@@ -392,7 +392,7 @@ final class ScopedFlow {
     private boolean isReceiverDerivedConstruction(final Expr value) {
         if (!(value instanceof Expr.MemberCall call) || call.resolvedClassName() == null) return false;
         final var declaration = context.classes.get(call.resolvedClassName());
-        if (declaration != null && AdmittedContainerRules.isScopedView(declaration)) return true;
+        if (declaration != null && AdmittedContainerRules.isScopedView(context, declaration)) return true;
         if (call.arguments.isEmpty()) return false;
         for (final var argument : call.arguments) {
             if (!isReceiver(argument) && !isReceiverMemberRead(argument)) return false;
@@ -1111,7 +1111,7 @@ final class ScopedFlow {
         final var applied = ContainerQualifiers.applied(type);
         if (applied == null) return false;
         final var declaration = context.classes.get(applied.baseType().name());
-        return declaration != null && AdmittedContainerRules.isScopedView(declaration);
+        return declaration != null && AdmittedContainerRules.isScopedView(context, declaration);
     }
 
     private boolean isProductComponent(final Expr.Property property) {

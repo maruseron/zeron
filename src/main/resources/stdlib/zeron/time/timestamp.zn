@@ -35,9 +35,9 @@ public class Timestamp is Comparable<Timestamp>, Display deriving Eq, Hashable {
         let remainder = epochMilliseconds % 1000L;
         if (remainder < 0L) {
             return Timestamp.new(seconds - 1L,
-                ((remainder + 1000L) * 1000000L).toInt().getOrElse(0));
+                ((remainder + 1000L) * 1000000L).toInt().getOr(0));
         }
-        return Timestamp.new(seconds, (remainder * 1000000L).toInt().getOrElse(0));
+        return Timestamp.new(seconds, (remainder * 1000000L).toInt().getOr(0));
     }
 
     /// Returns the whole seconds since the Unix epoch.
@@ -90,7 +90,7 @@ public class Timestamp is Comparable<Timestamp>, Display deriving Eq, Hashable {
         let base = this.seconds + deltaSeconds;
         if (carry > 0L and base == 9223372036854775807L) return Option<Timestamp>.None();
         if (carry < 0L and base == -9223372036854775808L) return Option<Timestamp>.None();
-        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOrElse(0)));
+        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOr(0)));
     }
 
     /// Subtracts `duration`, or returns `None` when the result is outside the timestamp range.
@@ -116,7 +116,7 @@ public class Timestamp is Comparable<Timestamp>, Display deriving Eq, Hashable {
         let base = this.seconds - deltaSeconds;
         if (carry > 0L and base == 9223372036854775807L) return Option<Timestamp>.None();
         if (carry < 0L and base == -9223372036854775808L) return Option<Timestamp>.None();
-        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOrElse(0)));
+        return Option.Some(Timestamp.new(base + carry, adjustedNanos.toInt().getOr(0)));
     }
 
     /// Returns the signed duration from `earlier` to this timestamp.

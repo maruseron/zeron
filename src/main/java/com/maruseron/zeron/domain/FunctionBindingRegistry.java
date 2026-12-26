@@ -139,6 +139,8 @@ public final class FunctionBindingRegistry {
                 TypeDescriptor.ofBoolean(), TypeDescriptor.ofString());
         final var collectionModified = TypeDescriptor.functionOf("raiseCollectionModified",
                 TypeDescriptor.ofBoolean());
+        final var collectorFinished = TypeDescriptor.functionOf("raiseCollectorFinished",
+                TypeDescriptor.ofBoolean());
         final var checkedNumericConversion = TypeDescriptor.functionOf("floatToInt",
                 TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.lang.Option"), TypeDescriptor.ofInt()),
                 TypeDescriptor.ofFloat());
@@ -317,6 +319,14 @@ public final class FunctionBindingRegistry {
                 Map.entry("zeron.collections.raiseCollectionModified",
                         new Binding(collectionModified, new StaticMethod(
                                 ClassDesc.of("com.maruseron.zeron.runtime.CollectionSupport"),
+                                "fail", MethodTypeDesc.of(ConstantDescs.CD_boolean)))),
+                Map.entry("zeron.collections.raiseCollectorFinished",
+                        new Binding(collectorFinished, new StaticMethod(
+                                ClassDesc.of("com.maruseron.zeron.runtime.CollectorSupport"),
+                                "fail", MethodTypeDesc.of(ConstantDescs.CD_boolean)))),
+                Map.entry("zeron.lang.raiseCollectorFinished",
+                        new Binding(collectorFinished, new StaticMethod(
+                                ClassDesc.of("com.maruseron.zeron.runtime.CollectorSupport"),
                                 "fail", MethodTypeDesc.of(ConstantDescs.CD_boolean)))),
                 Map.entry("zeron.lang.floatToInt",
                         new Binding(checkedNumericConversion,

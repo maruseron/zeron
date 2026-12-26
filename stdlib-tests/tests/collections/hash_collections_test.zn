@@ -28,10 +28,10 @@ public fn hashMapInsertsReplacesRemovesAndIterates(): Unit performs TestFailure 
     values.put(6, "six");
     assertEquals(7, values.size);
     let replaced = values.put(1, "updated");
-    assertEquals("one", replaced.getOrElse("missing"));
-    assertEquals("updated", values.get(1).getOrElse("missing"));
+    assertEquals("one", replaced.getOr("missing"));
+    assertEquals("updated", values.get(1).getOr("missing"));
     let removed = values.remove(9);
-    assertEquals("nine", removed.getOrElse("missing"));
+    assertEquals("nine", removed.getOr("missing"));
     assertTrue(not values.containsKey(9));
     assertTrue(not values.get(100).isSome());
     let mut keySum = 0;
@@ -47,7 +47,7 @@ public fn hashMapInsertsReplacesRemovesAndIterates(): Unit performs TestFailure 
         Pair<Int, String>.new(12, "twelve"),
         Pair<Int, String>.new(13, "thirteen"));
     assertEquals(2, initialized.size);
-    assertEquals("thirteen", initialized.get(13).getOrElse(""));
+    assertEquals("thirteen", initialized.get(13).getOr(""));
     initialized.clear();
     assertTrue(initialized.isEmpty());
 }
@@ -102,8 +102,8 @@ public fn longKeysThatShareBitsStayDistinct(): Unit performs TestFailure {
     values.put(high, "high");
     values.put(low, "low");
     assertEquals(2, values.size);
-    assertEquals("high", values.get(high).getOrElse(""));
-    assertEquals("low", values.get(low).getOrElse(""));
+    assertEquals("high", values.get(high).getOr(""));
+    assertEquals("low", values.get(low).getOr(""));
     values.remove(high);
     assertEquals(1, values.size);
     assertTrue(values.containsKey(low));
@@ -121,7 +121,7 @@ public fn smallIntKeysSurviveCollisions(): Unit performs TestFailure {
     assertEquals(64, values.size);
     key = -32;
     while (key < 32) {
-        assertEquals(key, values.get(key).getOrElse(9999));
+        assertEquals(key, values.get(key).getOr(9999));
         key = key + 1;
     }
 }

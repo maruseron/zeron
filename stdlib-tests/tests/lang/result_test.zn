@@ -1,5 +1,6 @@
 package lang;
 
+import zeron.lang.Cell;
 import zeron.lang.Result;
 import zeron.test.Test;
 import zeron.test.TestFailure;
@@ -53,3 +54,18 @@ public fn flatMapShortCircuitsAfterAnError(): Unit performs TestFailure =
     assertEquals(true, failure()
         .flatMap(value -> increment(value + 1))
         .fold(value -> false, error -> error == "bad"));
+
+@Test
+public fn getOrAndGetOrComputeSelectTheFallbackOnlyOnFailure(): Unit performs TestFailure {
+    assertEquals(44, success().getOr(-1));
+    assertEquals(-1, failure().getOr(-1));
+    let calls = Cell<Int>.new(0);
+    let fallback = () -> {
+        calls.set(calls.get() + 1);
+        return -1;
+    };
+    assertEquals(44, success().getOrCompute(fallback));
+    assertEquals(0, calls.get());
+    assertEquals(-1, failure().getOrCompute(fallback));
+    assertEquals(1, calls.get());
+}

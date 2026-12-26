@@ -43,7 +43,7 @@ public final class JsonApiTest {
                 fn syntaxOffset(): Int =
                     Json.parse("[1,]").fold(
                         (_) -> -1,
-                        (error) -> getErrorOffset(error).getOrElse(-1)
+                        (error) -> getErrorOffset(error).getOr(-1)
                     );
                 """;
         final var parsed = Parser.of(Scanner.from(source, "JsonApiTest.zn").scanTokens())

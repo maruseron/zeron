@@ -1,5 +1,6 @@
 package lang;
 
+import zeron.lang.Cell;
 import zeron.lang.Option;
 import zeron.test.Test;
 import zeron.test.TestFailure;
@@ -15,15 +16,15 @@ public fn noneFoldUsesTheEmptyBranch(): Unit performs TestFailure =
 
 @Test
 public fn mapTransformsAPresentValue(): Unit performs TestFailure =
-    assertEquals(42, Option.Some(41).map(value -> value + 1).getOrElse(0));
+    assertEquals(42, Option.Some(41).map(value -> value + 1).getOr(0));
 
 @Test
 public fn filterKeepsMatchingValues(): Unit performs TestFailure =
-    assertEquals(42, Option.Some(42).filter(value -> value > 0).getOrElse(0));
+    assertEquals(42, Option.Some(42).filter(value -> value > 0).getOr(0));
 
 @Test
 public fn filterDropsRejectedValues(): Unit performs TestFailure =
-    assertEquals(-1, Option.Some(42).filter(value -> false).getOrElse(-1));
+    assertEquals(-1, Option.Some(42).filter(value -> false).getOr(-1));
 
 @Test
 public fn someNullIsPresent(): Unit performs TestFailure {
@@ -35,3 +36,22 @@ public fn someNullIsPresent(): Unit performs TestFailure {
 @Test
 public fn noneIsAbsent(): Unit performs TestFailure =
     assertEquals(false, Option<String?>.None().isSome());
+
+@Test
+public fn getOrReturnsAnEagerFallback(): Unit performs TestFailure {
+    assertEquals(41, Option.Some(41).getOr(-1));
+    assertEquals(-1, Option<Int>.None().getOr(-1));
+}
+
+@Test
+public fn getOrComputeDefersTheFallbackUntilNone(): Unit performs TestFailure {
+    let calls = Cell<Int>.new(0);
+    let fallback = () -> {
+        calls.set(calls.get() + 1);
+        return -1;
+    };
+    assertEquals(41, Option.Some(41).getOrCompute(fallback));
+    assertEquals(0, calls.get());
+    assertEquals(-1, Option<Int>.None().getOrCompute(fallback));
+    assertEquals(1, calls.get());
+}

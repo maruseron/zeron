@@ -289,6 +289,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0264](./ZEP-0264.md) | Effects as Active Failure and Passive Result Reification | Draft | Unscheduled | - |
 | [ZEP-0265](./ZEP-0265.md) | Standard Library Failure-Form Migration | Draft | Unscheduled | - |
 | [ZEP-0266](./ZEP-0266.md) | Hard Removal of Monadic Pipe Operators | Draft | Unscheduled | - |
+| [ZEP-0267](./ZEP-0267.md) | Affine `Applicative` and Receiverless Constructor Variants | Draft | Unscheduled | - |
 
 ## Release history
 

@@ -15,11 +15,8 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class Resolver {
-    /// ZEP-0238: the scoped refinement contract whose `for` lowering uses a receiver-tied cursor
-    /// and binds the payload at the iterable's origin.
-    static final String SCOPED_ITERABLE = "zeron.collections.ScopedIterable";
-
-    public record IterationProtocol(String iterableName, String iteratorName) {}
+    public record IterationProtocol(String iterableName, String iteratorName, boolean scoped,
+                                    String iteratorMethodName) {}
     public record SinkProtocol(String sinkName, String addName) {}
 
     public record DefaultMethodSelection(String ownerName, Stmt.ContractMethod method,
@@ -878,6 +875,11 @@ public final class Resolver {
     }
 
     static TypeDescriptor ensureIterable(final ResolutionContext context, final TypeDescriptor type, final Token where) {
+        return ensureIterable(context, type, where, ContainerQualifiers.isScoped(type));
+    }
+
+    static TypeDescriptor ensureIterable(final ResolutionContext context, final TypeDescriptor type,
+                                         final Token where, final boolean scoped) {
         final var arrayType = type instanceof ReferenceDescriptor reference
                 ? reference.baseType()
                 : type;
@@ -890,24 +892,24 @@ public final class Resolver {
         if (arrayType instanceof ArrayDescriptor array) return array.elementType();
         final var baseName = className(context, arrayType);
         final var iterableName = "zeron.collections.Iterable";
-        if ((baseName.equals(iterableName) || baseName.equals(SCOPED_ITERABLE))
+        if (baseName.equals(iterableName)
                 && arrayType instanceof GenericDescriptor generic
                 && generic.typeParameters().size() == 1) {
-            recordIterationProtocol(context, where, baseName);
+            recordIterationProtocol(context, where, baseName, scoped);
             return generic.typeParameters().getFirst();
         }
         final var declaration = context.classes.get(baseName);
         if (declaration != null) {
             final var substitutions = substitutionsFor(context, declaration.typeParameters(), arrayType);
             final var elementType = transitiveIterableElement(context, declaration.contractUses(),
-                    substitutions, where, new HashSet<>());
+                    substitutions, where, new HashSet<>(), scoped);
             if (elementType != null) return elementType;
         }
         final var contract = context.contracts.get(baseName);
         if (contract != null) {
             final var substitutions = substitutionsFor(context, contract.typeParameters(), arrayType);
             final var elementType = transitiveIterableElement(context, contract.requiredContracts(),
-                    substitutions, where, new HashSet<>());
+                    substitutions, where, new HashSet<>(), scoped);
             if (elementType != null) return elementType;
         }
         Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ITERABLE, where,
@@ -918,13 +920,13 @@ public final class Resolver {
     private static TypeDescriptor transitiveIterableElement(
             final ResolutionContext context, final List<Stmt.ContractUse> uses,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
-            final Token where, final Set<String> visited) {
+            final Token where, final Set<String> visited, final boolean scoped) {
         for (final var use : uses) {
             final var arguments = use.typeArguments().stream()
                     .map(argument -> TypeSubstitution.substitute(argument, substitutions))
                     .toList();
             final var element = transitiveIterableElement(context, use.name().lexeme(), arguments,
-                    where, visited);
+                    where, visited, scoped);
             if (element != null) return element;
         }
         return null;
@@ -932,11 +934,11 @@ public final class Resolver {
 
     private static TypeDescriptor transitiveIterableElement(
             final ResolutionContext context, final String contractName,
-            final List<TypeDescriptor> arguments, final Token where, final Set<String> visited) {
+            final List<TypeDescriptor> arguments, final Token where, final Set<String> visited,
+            final boolean scoped) {
         final var iterableName = "zeron.collections.Iterable";
-        if ((iterableName.equals(contractName) || SCOPED_ITERABLE.equals(contractName))
-                && arguments.size() == 1) {
-            recordIterationProtocol(context, where, contractName);
+        if (iterableName.equals(contractName) && arguments.size() == 1) {
+            recordIterationProtocol(context, where, contractName, scoped);
             return arguments.getFirst();
         }
         final var contract = context.contracts.get(contractName);
@@ -947,7 +949,8 @@ public final class Resolver {
         for (var index = 0; index < Math.min(contract.typeParameters().size(), arguments.size()); index++) {
             substitutions.put(contract.typeParameters().get(index), arguments.get(index));
         }
-        return transitiveIterableElement(context, contract.requiredContracts(), substitutions, where, visited);
+        return transitiveIterableElement(context, contract.requiredContracts(), substitutions, where, visited,
+                scoped);
     }
 
     static TypeDescriptor ensureSink(final ResolutionContext context, final TypeDescriptor type, final Token where) {
@@ -976,16 +979,22 @@ public final class Resolver {
         return TypeDescriptor.ofInfer();
     }
 
-    public static IterationProtocol getIterationProtocolFor(final ResolutionContext context, final Token iterationBind, final String iterableName) {
+    public static IterationProtocol getIterationProtocolFor(final ResolutionContext context, final Token iterationBind,
+                                                           final String iterableName, final boolean scoped) {
         final var iterable = context.contracts.get(iterableName);
         if (iterable == null) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     iterationBind,
                     "Missing iterator protocol contract '" + iterableName + "'."));
         }
+        final var preferred = scoped ? ReceiverContext.SCOPED : ReceiverContext.ORDINARY;
         final var iteratorMethod = iterable.methods().stream()
                 .filter(method -> method.name().lexeme().equals("iterator"))
+                .filter(method -> method.typeDescriptor().receiverContext() == preferred)
                 .findFirst()
+                .or(() -> iterable.methods().stream()
+                        .filter(method -> method.name().lexeme().equals("iterator"))
+                        .findFirst())
                 .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                         iterationBind,
                         "Iterable contract must declare iterator()."));
@@ -999,11 +1008,17 @@ public final class Resolver {
                     iterationBind,
                     "Iterable.iterator() must return an Iterator<T> reference."));
         }
-        return new Resolver.IterationProtocol(iterableName, iteratorName);
+        final var protocolScoped = iteratorMethod.typeDescriptor().receiverContext() == ReceiverContext.SCOPED;
+        final var iteratorMethodName = ReceiverVariants.jvmName(context, iterableName, "iterator",
+                iteratorMethod.typeDescriptor().receiverContext());
+        return new Resolver.IterationProtocol(iterableName, iteratorName, protocolScoped,
+                iteratorMethodName);
     }
 
-    private static void recordIterationProtocol(final ResolutionContext context, final Token iterationBind, final String iterableName) {
-        context.iterationProtocols.put(iterationBind, getIterationProtocolFor(context, iterationBind, iterableName));
+    private static void recordIterationProtocol(final ResolutionContext context, final Token iterationBind,
+                                                final String iterableName, final boolean scoped) {
+        context.iterationProtocols.put(iterationBind,
+                getIterationProtocolFor(context, iterationBind, iterableName, scoped));
     }
 
     private static void recordSinkProtocol(final ResolutionContext context, final Token where, final String sinkName) {

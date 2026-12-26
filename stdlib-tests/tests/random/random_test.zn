@@ -18,9 +18,9 @@ public fn theSameSeedProducesTheSameSequence(): Unit performs TestFailure {
 @Test
 public fn boundedValuesStayInsideTheirRange(): Unit performs TestFailure {
     let random = Random.seeded(42L);
-    let below = random.nextIntBelow(10).getOrElse(-1);
+    let below = random.nextIntBelow(10).getOr(-1);
     assertEquals(true, below >= 0 and below < 10);
-    assertEquals(3, random.nextIntBetween(3, 4).getOrElse(-1));
+    assertEquals(3, random.nextIntBetween(3, 4).getOr(-1));
     assertEquals(false, random.nextIntBelow(0).isSome());
     assertEquals(false, random.nextIntBetween(5, 5).isSome());
 }
@@ -29,7 +29,7 @@ public fn boundedValuesStayInsideTheirRange(): Unit performs TestFailure {
 public fn pickAndShuffleUseTheWholeCollection(): Unit performs TestFailure {
     let random = Random.seeded(7L);
     let values = ArrayList<Int>.fromArray([1, 2, 3, 4, 5]);
-    let picked = random.pick(values).getOrElse(-1);
+    let picked = random.pick(values).getOr(-1);
     assertEquals(true, picked >= 1 and picked <= 5);
     random.shuffle<Int>(values);
     assertEquals(5, values.size);

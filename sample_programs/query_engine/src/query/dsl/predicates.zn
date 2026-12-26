@@ -49,8 +49,8 @@ fn valueOf(literal: CodeLiteral): Value = match (literal) {
     case NullLiteral() -> Value.Null();
     case BooleanLiteral(flag) -> Value.Flag(flag);
     case StringLiteral(text) -> Value.Text(text);
-    case IntegerLiteral(decimalText) -> Value.Integer(decimalText.toInt().getOrElse(0));
-    case DecimalLiteral(decimalText) -> Value.Decimal(decimalText.toFloat().getOrElse(0.0));
+    case IntegerLiteral(decimalText) -> Value.Integer(decimalText.toInt().getOr(0));
+    case DecimalLiteral(decimalText) -> Value.Decimal(decimalText.toFloat().getOr(0.0));
     case FloatLiteral(number) -> Value.Decimal(number);
 };
 

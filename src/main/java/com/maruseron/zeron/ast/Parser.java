@@ -952,6 +952,7 @@ public final class Parser {
             final var methods = new ArrayList<Stmt.WitnessMethod>();
             while (!check(RIGHT_BRACE) && !isAtEnd()) {
                 final var isStatic = match(STATIC);
+                final var markers = matchMethodMarkers();
                 if (match(FN) || match(MUT)) {
                     final var declarationToken = previous();
                     if (declarationToken.type() == MUT) {
@@ -966,7 +967,8 @@ public final class Parser {
                     final ParsedMethod parsed;
                     try {
                         parsed = methodSignature(methodName, false,
-                                List.copyOf(methodTypeParameters.values()));
+                                List.copyOf(methodTypeParameters.values()),
+                                markers.scoped(), markers.once(), markers.borrow());
                         if (parsed.returnRefinement() != null) {
                             error(parsed.returnRefinement().where(),
                                     DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
@@ -982,7 +984,9 @@ public final class Parser {
                             parsed.parameters().size() - (parsed.variadic() ? 1 : 0)
                                     - parsed.defaultValues().size(), parsed.variadic());
                     final var helperName = new Token(IDENTIFIER,
-                            SyntheticNames.witnessMethod(name, methodName.lexeme()), null, methodName.span());
+                            SyntheticNames.witnessMethod(name,
+                                    parsed.typeDescriptor().receiverContext().jvmName(methodName.lexeme())),
+                            null, methodName.span());
                     final var helperParameters = new ArrayList<Token>();
                     final var implicitReceiver = !higherKinded && !isStatic && !parsed.receiverParameter();
                     if (implicitReceiver) {
@@ -996,9 +1000,9 @@ public final class Parser {
                     helperTypeParameters.addAll(methodTypeParameters.values());
                     helperTypeParameters.addAll(
                             parsed.typeDescriptor().anonymousExistentialTypeParameters());
-                    final var helperType = TypeDescriptor.functionWithEffectsOf(helperName.lexeme(),
-                            parsed.typeDescriptor().returnType(), helperTypes, helperTypeParameters,
-                            parsed.typeDescriptor().raisedEffects());
+                    final var helperType = witnessHelperType(helperName.lexeme(), parsed,
+                            helperTypes, helperTypeParameters,
+                            implicitReceiver ? 0 : (parsed.receiverParameter() ? 0 : -1));
                     final var implementation = new Stmt.Function(helperName, helperParameters, helperType,
                             parsed.body(), false, parsed.defaultValues(),
                             (implicitReceiver ? 1 : 0) + parsed.parameters().size()
@@ -1010,6 +1014,10 @@ public final class Parser {
                 if (isStatic) {
                     error(previous(), DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
                             "The 'static' modifier is only valid on witness methods.");
+                }
+                if (markers.any()) {
+                    error(previous(), DiagnosticCatalog.INVALID_WITNESS_DECLARATION,
+                            "The receiver modifiers are only valid on witness methods.");
                 }
                 final var member = consume(IDENTIFIER, "Expect witness method declaration.");
                 if (match(EQUAL)) {
@@ -2766,7 +2774,10 @@ public final class Parser {
         final var methods = new ArrayList<Stmt.WitnessMethod>();
         while (!check(RIGHT_BRACE) && !isAtEnd()) {
             final var isStatic = match(STATIC);
-            consume(FN, "Expect 'fn' before an implementation method.");
+            final var markers = matchMethodMarkers();
+            consume(FN, markers.any()
+                    ? "Expect 'fn' after the method modifiers."
+                    : "Expect 'fn' before an implementation method.");
             final var methodName = consumeMemberName("Expect implementation operation name.");
             final var methodTypeParameters = typeParameterDeclaration(methodName, true, true);
             final var enclosingMethodTypeParameters = activeTypeParameters;
@@ -2774,7 +2785,9 @@ public final class Parser {
             activeTypeParameters.putAll(methodTypeParameters);
             final ParsedMethod parsed;
             try {
-                parsed = methodSignature(methodName, false, List.copyOf(methodTypeParameters.values()));
+                parsed = methodSignature(methodName, false,
+                        List.copyOf(methodTypeParameters.values()),
+                        markers.scoped(), markers.once(), markers.borrow());
                 if (parsed.returnRefinement() != null) {
                     error(parsed.returnRefinement().where(),
                             DiagnosticCatalog.UNSUPPORTED_RETURN_REFINEMENT_TARGET,
@@ -2788,14 +2801,16 @@ public final class Parser {
                     parsed.parameters().size() - (parsed.variadic() ? 1 : 0)
                             - parsed.defaultValues().size(), parsed.variadic());
             final var helperName = new Token(IDENTIFIER,
-                    implementationName.lexeme() + "$" + methodName.lexeme(), null, methodName.span());
+                    implementationName.lexeme() + "$"
+                            + parsed.typeDescriptor().receiverContext().jvmName(methodName.lexeme()),
+                    null, methodName.span());
             final var helperTypeParameters = new ArrayList<TypeParameterDescriptor>(witnessTypeParameters);
             helperTypeParameters.addAll(methodTypeParameters.values());
             helperTypeParameters.addAll(
                     parsed.typeDescriptor().anonymousExistentialTypeParameters());
-            final var helperType = TypeDescriptor.functionWithEffectsOf(helperName.lexeme(),
-                    parsed.typeDescriptor().returnType(), parsed.typeDescriptor().parameters(),
-                    helperTypeParameters, parsed.typeDescriptor().raisedEffects());
+            final var helperType = witnessHelperType(helperName.lexeme(), parsed,
+                    parsed.typeDescriptor().parameters(), helperTypeParameters,
+                    parsed.receiverParameter() ? 0 : -1);
             final var implementation = new Stmt.Function(helperName, parsed.parameters(), helperType,
                     parsed.body(), false, parsed.defaultValues(), sourceMethod.minimumArity(),
                     parsed.variadic());
@@ -6396,6 +6411,48 @@ public final class Parser {
 
     private Token consume(final TokenType type, final String message) {
         return consume(type, DiagnosticCatalog.EXPECTED_SYNTAX, message);
+    }
+
+    private static FunctionDescriptor witnessHelperType(final String helperName,
+                                                        final ParsedMethod parsed,
+                                                        final List<TypeDescriptor> helperTypes,
+                                                        final List<TypeParameterDescriptor> helperTypeParameters,
+                                                        final int receiverIndex) {
+        final var source = parsed.typeDescriptor();
+        final var helper = TypeDescriptor.functionWithEffectsOf(helperName, source.returnType(),
+                helperTypes, helperTypeParameters, source.raisedEffects());
+        final var scoped = new ArrayList<Boolean>();
+        final var modes = new ArrayList<ParameterMode>();
+        final var borrowOnce = new ArrayList<Boolean>();
+        if (helperTypes.size() == source.parameters().size()) {
+            scoped.addAll(source.scopedParameterFlags());
+            modes.addAll(source.parameterModes());
+            borrowOnce.addAll(source.borrowOnceParameterFlags());
+        } else if (helperTypes.size() == source.parameters().size() + 1 && receiverIndex == 0) {
+            scoped.add(source.scopedReceiver());
+            modes.add(source.borrowReceiver() ? ParameterMode.BORROW
+                    : source.onceReceiver() ? ParameterMode.ONCE : ParameterMode.ORDINARY);
+            borrowOnce.add(false);
+            scoped.addAll(source.scopedParameterFlags());
+            modes.addAll(source.parameterModes());
+            borrowOnce.addAll(source.borrowOnceParameterFlags());
+        } else {
+            return helper.withAffinitySignature(
+                    java.util.Collections.nCopies(helperTypes.size(), false), false,
+                    source.onceResult(), false);
+        }
+        if (receiverIndex >= 0 && receiverIndex < modes.size()) {
+            scoped.set(receiverIndex, source.scopedReceiver());
+            modes.set(receiverIndex, source.borrowReceiver() ? ParameterMode.BORROW
+                    : source.onceReceiver() ? ParameterMode.ONCE : ParameterMode.ORDINARY);
+            borrowOnce.set(receiverIndex, false);
+        }
+        helper.withScopedSignature(scoped, false, false)
+                .withAffinitySignature(modes.stream()
+                        .map(mode -> mode == ParameterMode.ONCE).toList(), false,
+                        source.onceResult(), false)
+                .withParameterModes(modes, borrowOnce);
+        return helper;
     }
 
     private Token consumeMemberName(final String message) {

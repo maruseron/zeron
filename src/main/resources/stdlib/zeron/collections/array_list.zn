@@ -261,9 +261,9 @@ public class ArrayList<T admits mutable>
 /// Reads and iteration go through the source list; no member accepts, removes, or replaces an
 /// element. The view is live, not a snapshot, and cannot outlive the receiver's scope.
 public class ArrayListView<T admits mutable + scoped>
-    is ScopedList<T>,
-       ScopedRandomAccess<T>,
-       ScopedSequenced<T> {
+    is List<T>,
+       RandomAccess<T>,
+       Sequenced<T> {
     source: ArrayList<T>;
 
     private constructor new;

@@ -621,7 +621,7 @@ public final class CanonicalBoundTest {
                     ints.put(1, 10);
                     let mut points = HashMap<Point, Int>.empty();
                     points.put(Point.new(7), 20);
-                    return ints.get(1).getOrElse(0) + points.get(Point.new(7)).getOrElse(0);
+                    return ints.get(1).getOr(0) + points.get(Point.new(7)).getOr(0);
                 }
                 """.formatted(packageName));
         assertEquals(30, runStatic(unit, packageName, "Main", "run"));
@@ -648,7 +648,7 @@ public final class CanonicalBoundTest {
                 public fn run(): Int {
                     let mut map = HashMap<Key, Int>.empty();
                     map.put(Key.new(1), 42);
-                    return map.get(Key.new(1)).getOrElse(0);
+                    return map.get(Key.new(1)).getOr(0);
                 }
                 """.formatted(packageName));
         assertEquals(42, runStatic(unit, packageName, "Main", "run"));
@@ -772,8 +772,8 @@ public final class CanonicalBoundTest {
                     let mut set = SortedSet<Key>.empty();
                     set.add(Key.new(2));
                     set.add(Key.new(1));
-                    return map.firstKey().getOrElse(Key.new(99)).id()
-                        + set.first().getOrElse(Key.new(99)).id();
+                    return map.firstKey().getOr(Key.new(99)).id()
+                        + set.first().getOr(Key.new(99)).id();
                 }
                 """.formatted(packageName));
         assertEquals(2, runStatic(unit, packageName, "Main", "run"));
@@ -795,7 +795,7 @@ public final class CanonicalBoundTest {
                     let mut map = IdentityHashMap<Key, Int>.empty();
                     let key = Key.new();
                     map.put(key, 42);
-                    return map.get(key).getOrElse(0);
+                    return map.get(key).getOr(0);
                 }
                 """.formatted(packageName));
         assertEquals(42, runStatic(unit, packageName, "Main", "run"));
@@ -933,12 +933,17 @@ public final class CanonicalBoundTest {
                 }
             }
             if (matches) {
-                // Schema 35 appended a 4-byte receiver-variant count (0 for this synthetic index).
-                final var tailTrim = 4;
-                final var older = new byte[bytes.length - 1 - tailTrim];
-                System.arraycopy(bytes, 0, older, 0, offset + pattern.length - 1);
-                System.arraycopy(bytes, offset + pattern.length, older, offset + pattern.length - 1,
-                        bytes.length - offset - pattern.length - tailTrim);
+                // Schema 35 appended a 4-byte receiver-variant count and schema 37 appended
+                // the optional return-refinement flag at the end of the function export
+                // (both after the shape count, which this index has as zero).
+                final var canonicalOffset = offset + pattern.length - 1;
+                final var returnEncodingOffset = bytes.length - 1 - 4 - 4;
+                final var older = new byte[bytes.length - 1 - 1 - 4];
+                System.arraycopy(bytes, 0, older, 0, canonicalOffset);
+                System.arraycopy(bytes, offset + pattern.length, older, canonicalOffset,
+                        returnEncodingOffset - (offset + pattern.length));
+                System.arraycopy(bytes, returnEncodingOffset + 1, older,
+                        returnEncodingOffset - 1, bytes.length - 4 - (returnEncodingOffset + 1));
                 Files.write(indexPath, older);
                 return;
             }

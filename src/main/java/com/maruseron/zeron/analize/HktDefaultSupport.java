@@ -26,9 +26,17 @@ public final class HktDefaultSupport {
                         .map(TypeParameterDescriptor.class::cast)
                         .toList());
         helperParameters.addAll(methodType.typeParameters());
-        return TypeDescriptor.functionWithEffectsOf(method.name().lexeme(),
+        final var helper = TypeDescriptor.functionWithEffectsOf(method.name().lexeme(),
                 methodType.returnType(), methodType.parameters(), helperParameters,
                 methodType.raisedEffects());
+        helper.withScopedSignature(new ArrayList<>(methodType.scopedParameterFlags()),
+                        methodType.scopedReceiver(), methodType.scopedResult())
+                .withAffinitySignature(new ArrayList<>(methodType.onceParameterFlags()),
+                        methodType.onceReceiver(), methodType.onceResult(),
+                        methodType.borrowReceiver())
+                .withParameterModes(new ArrayList<>(methodType.parameterModes()),
+                        new ArrayList<>(methodType.borrowOnceParameterFlags()));
+        return helper;
     }
 
     public static FunctionDescriptor effectiveMethodType(

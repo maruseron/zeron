@@ -19,8 +19,8 @@ public fn listBuilderAccumulatesInOrder(): Unit performs TestFailure {
     builder.addAll(ArrayList<Int>.fromArray([2, 3]));
     let values = builder.build();
     assertEquals(3, values.size);
-    assertEquals(1, values.at(0).getOrElse(-1));
-    assertEquals(3, values.at(2).getOrElse(-1));
+    assertEquals(1, values.at(0).getOr(-1));
+    assertEquals(3, values.at(2).getOr(-1));
 }
 
 @Test
@@ -40,7 +40,7 @@ public fn mapBuilderAndStreamBuilderFinishTheirValues(): Unit performs TestFailu
     mapBuilder.put("b", 2);
     let map = mapBuilder.build();
     assertEquals(2, map.size);
-    assertEquals(2, map.get("b").getOrElse(-1));
+    assertEquals(2, map.get("b").getOr(-1));
 
     let streamBuilder = StreamBuilder<Int>.empty();
     streamBuilder.add(5);

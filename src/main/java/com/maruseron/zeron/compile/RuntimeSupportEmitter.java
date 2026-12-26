@@ -106,6 +106,9 @@ final class RuntimeSupportEmitter {
             new SupportUnit("com/maruseron/zeron/runtime/CollectionSupport",
                     List.of("com/maruseron/zeron/runtime/CollectionSupport"), Set.of(),
                     context -> emitJavaRuntimeClass(context.outputDirectory, "CollectionSupport")),
+            new SupportUnit("com/maruseron/zeron/runtime/CollectorSupport",
+                    List.of("com/maruseron/zeron/runtime/CollectorSupport"), Set.of(),
+                    context -> emitJavaRuntimeClass(context.outputDirectory, "CollectorSupport")),
             new SupportUnit("com/maruseron/zeron/runtime/ScopeSupport",
                     List.of("com/maruseron/zeron/runtime/ScopeSupport"),
                     Set.of("com/maruseron/zeron/runtime/TaskSupport"),
@@ -696,8 +699,8 @@ final class RuntimeSupportEmitter {
                         code.iload(3);
                         code.aaload();
                         code.checkcast(DISPOSABLE_CLASS);
-                        // `dispose` is an exact-`Unit` contract method and declares `()V`.
-                        code.invokeinterface(DISPOSABLE_CLASS, "dispose",
+                        // The cleanup contract family keeps the scoped variant under its suffix.
+                        code.invokeinterface(DISPOSABLE_CLASS, "dispose$scoped",
                                 MethodTypeDesc.ofDescriptor("()V"));
                         code.invokestatic(DISPOSE_GUARD_CLASS, "exit", emptyVoidMethod());
                         code.labelBinding(endDispose);
@@ -806,7 +809,7 @@ final class RuntimeSupportEmitter {
                     code.invokestatic(DISPOSE_GUARD_CLASS, "enter", emptyVoidMethod());
                     code.aload(0);
                     code.checkcast(DISPOSABLE_CLASS);
-                    code.invokeinterface(DISPOSABLE_CLASS, "dispose",
+                    code.invokeinterface(DISPOSABLE_CLASS, "dispose$scoped",
                             MethodTypeDesc.ofDescriptor("()V"));
                     code.invokestatic(DISPOSE_GUARD_CLASS, "exit", emptyVoidMethod());
                     code.labelBinding(end);

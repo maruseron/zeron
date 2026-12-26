@@ -7,8 +7,8 @@ import zeron.test.assertEquals;
 
 fn firstMatch(regex: Regex): String =
     match (regex.find("abc-42")) {
-        case Option.Some(found) -> found.text + "|" + found.group(1).getOrElse("missing")
-            + "|" + found.namedGroup("word").getOrElse("missing");
+        case Option.Some(found) -> found.text + "|" + found.group(1).getOr("missing")
+            + "|" + found.namedGroup("word").getOr("missing");
         case Option.None() -> "no match";
     };
 

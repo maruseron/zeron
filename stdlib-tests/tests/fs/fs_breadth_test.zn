@@ -75,19 +75,19 @@ fn linkResult(link: Path, target: Path): Boolean performs IoFailure {
 fn filesystemScenario(): Unit performs TestFailure, IoFailure, DisposeFailure {
     let root = Path.createTemporaryDirectory("zeron-fs-breadth-");
     let utilities = Path.from("alpha").resolve("notes.txt");
-    assertEquals("txt", utilities.extension().getOrElse(""));
-    assertEquals("notes", utilities.fileNameWithoutExtension().getOrElse(""));
+    assertEquals("txt", utilities.extension().getOr(""));
+    assertEquals("notes", utilities.fileNameWithoutExtension().getOr(""));
     assertFalse(Path.from(".bashrc").extension().isSome());
     assertEquals(".bashrc",
-        Path.from(".bashrc").fileNameWithoutExtension().getOrElse(""));
-    assertEquals("gz", Path.from("archive.tar.gz").extension().getOrElse(""));
+        Path.from(".bashrc").fileNameWithoutExtension().getOr(""));
+    assertEquals("gz", Path.from("archive.tar.gz").extension().getOr(""));
     assertEquals("archive.tar",
-        Path.from("archive.tar.gz").fileNameWithoutExtension().getOrElse(""));
+        Path.from("archive.tar.gz").fileNameWithoutExtension().getOr(""));
     assertEquals(Path.from("alpha").resolve("other.txt"),
         utilities.resolveSibling("other.txt"));
     let siblingBase = Path.from("alpha").resolve("notes.txt");
     let siblingChild = Path.from("beta").resolve("notes.txt");
-    assertEquals(siblingBase.parent().getOrElse(Path.from("")).resolvePath(siblingChild),
+    assertEquals(siblingBase.parent().getOr(Path.from("")).resolvePath(siblingChild),
         siblingBase.resolveSiblingPath(siblingChild));
     assertTrue(siblingBase.startsWith(Path.from("alpha")));
     assertTrue(siblingBase.endsWith(Path.from("notes.txt")));

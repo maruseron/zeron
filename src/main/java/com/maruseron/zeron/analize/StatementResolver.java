@@ -137,12 +137,29 @@ final class StatementResolver {
             case Stmt.For(Token iterationBind, Token _, Expr iterable, Stmt body) -> {
                 context.symbols.beginScope();
                 final var iterableType = resolve(iterable);
-                final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind);
+                final var scopedIteration = context.scopedFlow.originOf(iterable) != null
+                        || ContainerQualifiers.isScoped(iterableType);
+                final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind,
+                        scopedIteration);
                 final var protocol = context.iterationProtocols.get(iterationBind);
-                // ZEP-0238: a scoped refinement gets a receiver-tied cursor and binds each payload at
-                // the iterable's origin. A base `Iterable` keeps the ordinary sealing rejection.
-                final var scopedRefinement = protocol != null
-                        && Resolver.SCOPED_ITERABLE.equals(protocol.iterableName());
+                if (context.frame.resolvingContractDefault != null && protocol != null) {
+                    final var iterableContract = context.contracts.get(protocol.iterableName());
+                    if (iterableContract != null) {
+                        final var wanted = protocol.scoped()
+                                ? ReceiverContext.SCOPED : ReceiverContext.ORDINARY;
+                        iterableContract.methods().stream()
+                                .filter(method -> method.name().lexeme().equals("iterator")
+                                        && method.typeDescriptor().receiverContext() == wanted)
+                                .findFirst()
+                                .ifPresent(method -> context.contractDefaultDependencies
+                                        .computeIfAbsent(context.frame.resolvingContractDefault,
+                                                _ -> new LinkedHashSet<>()).add(method));
+                    }
+                }
+                // A scoped view gets a receiver-tied cursor and binds each payload at the iterable's
+                // origin. An ordinary iterable keeps the sealing rejection.
+                final var scopedRefinement = scopedIteration
+                        || protocol != null && protocol.scoped();
                 if (!scopedRefinement) context.scopedFlow.rejectIteration(iterable, iterationBind);
                 context.affinityFlow.rejectIteration(iterable, iterationBind);
                 final var scopedIterationOrigin = scopedRefinement

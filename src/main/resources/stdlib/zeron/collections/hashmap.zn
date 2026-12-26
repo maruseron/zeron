@@ -114,8 +114,8 @@ public class HashMap<K: canonical Hashable<K>, V admits mutable>
 
 /// A read-only view of a `HashMap`.
 public class HashMapView<K: canonical Hashable<K> admits scoped, V admits mutable + scoped>
-    is ScopedMap<K, V>,
-       ScopedSized<Pair<K, V>> {
+    is Map<K, V>,
+       Sized<Pair<K, V>> {
     source: HashMap<K, V>;
 
     private constructor new;

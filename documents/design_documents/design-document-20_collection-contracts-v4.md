@@ -53,11 +53,11 @@ nodes. **Each map instance holds its own `hashFunction` and `equalityFunction`**
 **`Set<T: Hashable<T>>`** is a final class that wraps a `&Map<T, Unit>` (`withMap`). It conforms to
 `Iterable<T>` and `Sink<T>`, and iterates through `keyIterator()`.
 
-**`Stream<T admits mutable>`** is a final class that holds a single `Iterable<T>` source. Each operator
-(`map`, `filter`, `take`, ...) wraps the source in an internal `Iterable` class. It conforms to
-`Iterable<T>`, `Monad<Stream<_>>`, and `Foldable<Stream<_>>`. The documentation states that each
-traversal starts a fresh iterator from the source, so a stream can be traversed again whenever its
-source can.
+**`Stream<T admits mutable>`** is a final `once class` that holds a single `Iterable<T>` source.
+Each operator (`map`, `filter`, `take`, ...) wraps the source in an internal `Iterable` class. It
+conforms to affine `Functor<Stream<_>>` and `Filterable<Stream<_>>` and exposes stream-specific
+operators as extensions; it is not `Iterable` and no longer declares `Monad` or `Foldable`. A
+stream has one-shot consumption at both the type and runtime levels.
 
 **Capability contracts already exist.** They are organized as type-class style instances over type
 constructors such as `List<_>`, with `implementation` and `delegating implementation` blocks:

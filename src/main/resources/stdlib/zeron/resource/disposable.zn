@@ -11,4 +11,5 @@ public effect DisposeFailure {
 
 public contract Disposable {
     scoped mut dispose(): Unit performs DisposeFailure;
+    once mut dispose(): Unit performs DisposeFailure;
 }

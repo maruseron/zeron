@@ -6,6 +6,24 @@ import zeron.collections.Iterator;
 import zeron.collections.Step;
 import zeron.collections.Stream;
 
+class StringParts is Iterable<String> {
+    values: Array<String>;
+
+    public iterator(): &Iterator<String> {
+        return object: Iterator<String> {
+            values: Array<String> = values;
+            index: Int = 0;
+
+            public scoped mut next(): Step<String> {
+                if (this.index >= this.values.length) return Step<String>.Done();
+                let value = this.values[this.index];
+                this.index = this.index + 1;
+                return Step.Yield(value);
+            }
+        };
+    }
+}
+
 class StringCodePoints is Iterable<Char> {
     value: String;
 
@@ -26,6 +44,8 @@ class StringCodePoints is Iterable<Char> {
     }
 }
 
+external fn raiseCollectorFinished(): Boolean;
+
 /// Joins strings with a separator.
 ///
 /// A joiner is a `Collector`, so `Stream.collectWith` can drive it directly and `String.join`
@@ -35,16 +55,24 @@ public class StringJoiner is Collector<String, String> {
     config: JoinerConfig;
     joined: String;
     first: Boolean;
+    finished: Boolean;
 
     private constructor new;
 
     /// Creates a joiner that writes `separator` between adjacent elements.
     public constructor fromConfig(config: JoinerConfig) =
-        StringJoiner.new(config, config.prefix, true);
+        StringJoiner.new(config, config.prefix, true, false);
+
+    private checkUnused(): Unit {
+        if (this.finished) {
+            if (raiseCollectorFinished()) { }
+        }
+    }
 
     /// Returns a joiner that holds `value` after the elements already collected, inserting the
     /// separator between them.
     public mut add(value: String): Boolean {
+        this.checkUnused();
         if (not first) {
             this.joined = this.joined + this.config.separator;
         }
@@ -54,8 +82,13 @@ public class StringJoiner is Collector<String, String> {
         return true;
     }
 
-    /// Returns the joined text, or the empty string when nothing was added.
-    public finish(): String = this.joined + config.suffix;
+    /// Consumes this joiner and returns the joined text, or the empty string when nothing was
+    /// added.
+    public mut finish(): String {
+        this.checkUnused();
+        this.finished = true;
+        return this.joined + config.suffix;
+    }
 
     /// Adds every element of `values`, in order, and returns the joined text.
     public mut join(values: Iterable<String>): String {
@@ -135,7 +168,7 @@ public extension String {
     public fn indexOfCodePoint(value: Char): Int = stringIndexOfCodePoint(this, value);
 
     /// Returns this string's code points as a stream.
-    public fn codePoints(): Stream<Char> = Stream<Char>.from(StringCodePoints.new(this));
+    public fn codePoints(): once Stream<Char> = Stream<Char>.from(StringCodePoints.new(this));
 
     /// Returns this string's only code point, or `None` when it has none or more than one.
     public fn singleChar(): Option<Char> {
@@ -188,14 +221,17 @@ public extension String {
     }
 
     /// Like `codePoints`, but returns `Err` when the text contains an unpaired surrogate.
-    public fn codePointsStrict(): Result<Stream<Char>, UnicodeError> {
+    ///
+    /// The successful result is a replayable `Iterable` so it can be stored in `Result`; call
+    /// `stream()` on it to obtain a one-shot `Stream`.
+    public fn codePointsStrict(): Result<Iterable<Char>, UnicodeError> {
         let malformedOffset = stringFirstMalformedOffset(this);
         if (malformedOffset >= 0) {
-            return Result<Stream<Char>, UnicodeError>.Err(
+            return Result<Iterable<Char>, UnicodeError>.Err(
                 UnicodeError.MalformedSurrogate(malformedOffset)
             );
         }
-        return Result<Stream<Char>, UnicodeError>.Ok(this.codePoints());
+        return Result<Iterable<Char>, UnicodeError>.Ok(StringCodePoints.new(this));
     }
 
     /// Like `singleChar`, but returns `Err` when the text contains an unpaired surrogate.
@@ -232,27 +268,27 @@ public extension String {
     /// An empty separator splits into Unicode scalar values, so `"abc".split("")` is
     /// `["a", "b", "c"]` and `"".split("")` is empty. Malformed text is normalized to U+FFFD.
     /// A single-character separator is written as text: `text.split(" ")`.
-    public fn split(separator: String): Stream<String> =
+    public fn split(separator: String): once Stream<String> =
         Stream<String>.fromArray(stringSplit(this, separator));
 
     /// Returns the parts of this string separated by runs of whitespace.
     ///
     /// Leading and trailing whitespace is ignored, and an empty or whitespace-only string has no
     /// parts. Whitespace is the same Unicode whitespace recognized by `trim` and `isBlank`.
-    public fn splitWhitespace(): Stream<String> =
+    public fn splitWhitespace(): once Stream<String> =
         Stream<String>.fromArray(stringSplitWhitespace(this));
 
     /// Returns the parts of this string separated by the regular expression `regex`.
     ///
     /// The expression uses the host regular-expression dialect. An invalid expression returns
     /// `RegexError.InvalidPattern` instead of failing; use `split` for literal separators.
-    public fn splitRegex(regex: String): Result<Stream<String>, RegexError> {
+    public fn splitRegex(regex: String): Result<Iterable<String>, RegexError> {
         let message = stringRegexErrorMessage(regex);
         if (message != null) {
-            return Result<Stream<String>, RegexError>.Err(RegexError.InvalidPattern(message));
+            return Result<Iterable<String>, RegexError>.Err(RegexError.InvalidPattern(message));
         }
-        return Result<Stream<String>, RegexError>.Ok(
-            Stream<String>.fromArray(stringSplitRegex(this, regex))
+        return Result<Iterable<String>, RegexError>.Ok(
+            StringParts.new(stringSplitRegex(this, regex))
         );
     }
 
@@ -287,7 +323,7 @@ public extension String {
     ///
     /// Lines end at `\n`, `\r\n`, or `\r`. A terminal line break does not add an empty line, and an
     /// empty input has no lines.
-    public fn lines(): Stream<String> = Stream<String>.fromArray(stringLines(this));
+    public fn lines(): once Stream<String> = Stream<String>.fromArray(stringLines(this));
 
     /// Parses this string as a decimal `Int`.
     ///

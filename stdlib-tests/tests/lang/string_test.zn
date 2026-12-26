@@ -85,22 +85,22 @@ public fn replaceRewritesEveryOccurrence(): Unit performs TestFailure =
 
 @Test
 public fn toIntParsesSignedAndRejectsInvalidText(): Unit performs TestFailure {
-    assertEquals(42, "42".toInt().getOrElse(-1));
-    assertEquals(-7, "-7".toInt().getOrElse(-1));
-    assertEquals(-1, "4x".toInt().getOrElse(-1));
-    assertEquals(-1, "99999999999".toInt().getOrElse(-1));
+    assertEquals(42, "42".toInt().getOr(-1));
+    assertEquals(-7, "-7".toInt().getOr(-1));
+    assertEquals(-1, "4x".toInt().getOr(-1));
+    assertEquals(-1, "99999999999".toInt().getOr(-1));
 }
 
 @Test
 public fn toFloatParsesScientificNotationAndRejectsInvalidText(): Unit performs TestFailure {
-    assertEquals(250.0, "2.5e2".toFloat().getOrElse(-1.0));
-    assertEquals(-1.0, "1.2.3".toFloat().getOrElse(-1.0));
+    assertEquals(250.0, "2.5e2".toFloat().getOr(-1.0));
+    assertEquals(-1.0, "1.2.3".toFloat().getOr(-1.0));
 }
 
 @Test
 public fn splitRegexSplitsOnMatches(): Unit performs TestFailure =
     assertEquals("a|b|c", match ("a1b22c".splitRegex("[0-9]+")) {
-        case Result.Ok(parts) -> String.join(parts.toList()) {
+        case Result.Ok(parts) -> String.join(parts) {
             this.separator = "|";
         };
         case Result.Err(_) -> "unexpected";
@@ -138,13 +138,14 @@ public fn joinerCollectsASplitStream(): Unit performs TestFailure {
 }
 
 @Test
-public fn aLocalJoinerCarriesItsStateBetweenCollections(): Unit performs TestFailure {
+public fn joinersWithTheSameConfigCollectIndependently(): Unit performs TestFailure {
     let config = JoinerConfig.new();
     config.separator = ":";
-    let joiner = StringJoiner.fromConfig(config);
-    let first = "ab".split("").collectWith(joiner);
-    let second = "cd".split("").collectWith(joiner);
-    assertEquals("a:b|a:b:c:d", first + "|" + second);
+    let firstJoiner = StringJoiner.fromConfig(config);
+    let secondJoiner = StringJoiner.fromConfig(config);
+    let first = "ab".split("").collectWith(firstJoiner);
+    let second = "cd".split("").collectWith(secondJoiner);
+    assertEquals("a:b|c:d", first + "|" + second);
 }
 
 @Test

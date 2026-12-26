@@ -140,7 +140,7 @@ public class StreamBuilder<T admits mutable> {
     public mut clear(): Unit = values.clear();
 
     /// Returns a stream over the finished elements. `Stream.build` calls this after the body.
-    public build(): Stream<T> = Stream<T>.from(this.values);
+    public build(): once Stream<T> = Stream<T>.from(this.values);
 }
 
 /// Builder entry point for lists.
@@ -188,7 +188,7 @@ namespace Map {
 /// Builder entry point for streams.
 namespace Stream {
     /// Creates a `Stream` by running `body` with a fresh `StreamBuilder` receiver.
-    public fn build<T admits mutable>(body: &StreamBuilder<T>.() -> Unit): Stream<T> {
+    public fn build<T admits mutable>(body: &StreamBuilder<T>.() -> Unit): once Stream<T> {
         let builder = StreamBuilder<T>.empty();
         builder.body();
         return builder.build();

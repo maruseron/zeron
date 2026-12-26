@@ -188,7 +188,15 @@ contract Counter {
 
 A call uses the variant for the receiver's exact context first. If that variant is missing, it
 falls back through `borrow`, `ordinary`, `scoped`, `once`, and `scoped once`, rejecting ties.
-Implementations need only support the variants they use; a generic callable requires the slots
-its body calls. Non-ordinary variants use stable JVM method names (`read$borrow`, `label$once`,
-`op$scoped`, `op$scoped$once`), while the ordinary variant keeps its unsuffixed name. Ad-hoc
-same-name families on classes are allowed only when they satisfy contract variants.
+Implementations support only the variants they declare; an omitted variant is unsupported. A
+generic callable requires the slots its body calls. Non-ordinary variants use stable JVM method
+names (`read$borrow`, `label$once`, `op$scoped`, `op$scoped$once`), while the ordinary variant keeps
+its unsuffixed name. Ad-hoc same-name families on classes are allowed only when they satisfy
+contract variants. For the ordinary and scoped collection variants, see
+[Collections and iteration](15-collections-and-iteration.md).
+
+`Stream` adopts the affine variants of `Functor` and `Filterable` and is a `once class`. It does
+not currently implement `Applicative` or `Monad`, because `Applicative.pure` is receiverless and
+cannot select a variant from receiver context. A draft ZEP tracks result-context variants for
+receiverless operations; until then, use the stream-specific `flatMap` extension instead of generic
+`Monad` code.

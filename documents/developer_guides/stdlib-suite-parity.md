@@ -22,7 +22,7 @@ The suite manifest uses `stdlib = "source"`, so it exercises the same bundled so
 the distribution. `scripts/release.ps1` runs the same command with the packaged launcher before
 producing the release archive.
 
-The suite discovers 152 test functions: 149 ordinary `@Test` functions and three `@CompileFailure`
+The suite discovers 154 test functions: 151 ordinary `@Test` functions and three `@CompileFailure`
 checks that the host runs after the generated runner. The table below lists the ordinary tests; the
 compile-failure checks are the three fixtures listed after it.
 
@@ -31,8 +31,8 @@ compile-failure checks are the three fixtures listed after it.
 | File | Tests | Covers |
 | --- | --- | --- |
 | `tests/smoke/smoke_test.zn` | 1 | The suite itself runs: one trivial assertion. |
-| `tests/lang/option_test.zn` | 7 | `Option` construction, `map`/`flatMap`/`filter`/`getOrElse`, nullable payloads, pattern matches. |
-| `tests/lang/result_test.zn` | 7 | `Result` success/error paths, combinators, error mapping, match extraction. |
+| `tests/lang/option_test.zn` | 9 | `Option` construction, `map`/`flatMap`/`filter`/`getOr`/`getOrCompute`, nullable payloads, pattern matches. |
+| `tests/lang/result_test.zn` | 8 | `Result` success/error paths, combinators, error mapping, match extraction, `getOr`/`getOrCompute`. |
 | `tests/lang/cell_test.zn` | 2 | `Cell` sharing between closures, escaping its scope, `@CompileFailure` for mutation through a read-only view. |
 | `tests/lang/string_test.zn` | 23 | Splitting, lines, `charAt`/`at`, case conversion, trimming, blank checks, replacement, numeric parsing, regex splitting, joining and collector integration. |
 | `tests/math/math_extensions_test.zn` | 9 | `abs`/`min`/`max`/`clamp` for `Int`, `Long`, `Float`, including `MIN_VALUE`; roots, powers, exponentials, logarithms, trigonometry, constants, JVM rounding, NaN/infinity, signed zero. |
@@ -44,7 +44,7 @@ compile-failure checks are the three fixtures listed after it.
 | `tests/collections/for_expression_test.zn` | 17 | Lazy and collecting `for` expressions, filters, bindings, captures, nesting, `take`/`drop`/`takeWhile`/`dropWhile`, upstream-call counts, `@CompileFailure` for an immutable collect sink. |
 | `tests/collections/hash_collections_test.zn` | 6 | `HashMap`/`HashSet` insertion, lookup, removal, iteration, equality and key collisions. |
 | `tests/collections/alternative_collections_test.zn` | 5 | `LinkedList`, `ConsList`, and their shared list contract. |
-| `tests/collections/hkt_test.zn` | 4 | Higher-kinded operations through `Foldable`, `Functor`, `ArrayFoldable`, and friends. |
+| `tests/collections/hkt_test.zn` | 3 | Higher-kinded operations through `Foldable`, `Functor`, `ArrayFoldable`, and friends. |
 | `tests/collections/sorted_collections_test.zn` | 4 | `PriorityQueue` polling, removal appearance, and heap iteration; `SortedSet`/`SortedMap` placement and cursor iteration. |
 | `tests/collections/builders_test.zn` | 3 | `ListBuilder`, `SetBuilder`, `MapBuilder`, and `StreamBuilder` accumulation and `build`. |
 | `tests/buffer/buffer_test.zn` | 5 | Endianness, integer and varint round trips, hex/Base64, truncation without cursor movement, seek/slice/remainder, bit helpers. |

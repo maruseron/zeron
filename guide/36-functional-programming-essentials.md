@@ -245,7 +245,7 @@ reports the problem in its return value. `Option<T>` stands for a value that may
 `Result<T, E>` for a success or an error that explains what went wrong. Chapter 19 introduces both.
 
 Their operations let you work on the success path without checking the result at every step. `map`
-changes the value inside, and `getOrElse` supplies a fallback:
+changes the value inside, and `getOr` supplies an eager fallback (`getOrCompute` defers it):
 
 ```zeron
 fn findName(id: Int): Option<String> =
@@ -255,10 +255,10 @@ fn findName(id: Int): Option<String> =
 
 let greeting = findName(1)
     .map(name -> "Hello, " + name)
-    .getOrElse("Hello, stranger");
+    .getOr("Hello, stranger");
 ```
 
-If `findName` returns `None`, `map` leaves it unchanged and `getOrElse` provides the fallback. No
+If `findName` returns `None`, `map` leaves it unchanged and `getOr` provides the fallback. No
 step needs to test for absence.
 
 For operations that can each fail, `andThen` chains them. If any step returns `Err`, the later steps

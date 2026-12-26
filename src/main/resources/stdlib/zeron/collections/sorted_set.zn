@@ -61,9 +61,9 @@ public class SortedSet<T: canonical Comparable<T>>
 
 /// A read-only view of a `SortedSet`.
 public class SortedSetView<T: canonical Comparable<T> admits scoped>
-    is ScopedSet<T>,
-       ScopedSized<T>,
-       ScopedSequenced<T> {
+    is Set<T>,
+       Sized<T>,
+       Sequenced<T> {
     source: SortedSet<T>;
 
     private constructor new;

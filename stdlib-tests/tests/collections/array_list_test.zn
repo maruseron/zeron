@@ -20,7 +20,7 @@ public fn listMutatesGrowsAndProjectsToReadOnlyView(): Unit performs TestFailure
     let readonly: ArrayList<Int> = values;
     let mut total = 0;
     for (let value in readonly) total += value;
-    assertEquals(43, total + replaced.getOrElse(-1) + removed.getOrElse(-1) + readonly.size);
+    assertEquals(43, total + replaced.getOr(-1) + removed.getOr(-1) + readonly.size);
 }
 
 @Test
@@ -33,7 +33,7 @@ public fn clearKeepsTheListUsable(): Unit performs TestFailure {
     values.add(10);
     values.clear();
     values.add(11);
-    assertEquals(12, values.at(0).getOrElse(-1) + values.size);
+    assertEquals(12, values.at(0).getOr(-1) + values.size);
 }
 
 @CompileFailure(fixture = "collections/read_only_list.zn")

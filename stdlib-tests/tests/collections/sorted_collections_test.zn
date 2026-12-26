@@ -16,10 +16,10 @@ public fn priorityQueuePollsTheSmallestElement(): Unit performs TestFailure {
     queue.add(1);
     queue.add(3);
     assertEquals(3, queue.size);
-    assertEquals(1, queue.peek().getOrElse(-1));
-    assertEquals(1, queue.poll().getOrElse(-1));
-    assertEquals(3, queue.poll().getOrElse(-1));
-    assertEquals(5, queue.poll().getOrElse(-1));
+    assertEquals(1, queue.peek().getOr(-1));
+    assertEquals(1, queue.poll().getOr(-1));
+    assertEquals(3, queue.poll().getOr(-1));
+    assertEquals(5, queue.poll().getOr(-1));
     assertTrue(not queue.poll().isSome());
     assertTrue(queue.isEmpty());
 
@@ -28,7 +28,7 @@ public fn priorityQueuePollsTheSmallestElement(): Unit performs TestFailure {
     removed.add(4);
     assertTrue(removed.remove(2));
     assertTrue(not removed.remove(9));
-    assertEquals(4, removed.poll().getOrElse(-1));
+    assertEquals(4, removed.poll().getOr(-1));
 }
 
 @Test
@@ -55,11 +55,11 @@ public fn sortedSetKeepsItsElementsOrdered(): Unit performs TestFailure {
     assertTrue(not values.add(5));
     values.add(3);
     assertEquals(3, values.size);
-    assertEquals(1, values.first().getOrElse(-1));
-    assertEquals(5, values.last().getOrElse(-1));
+    assertEquals(1, values.first().getOr(-1));
+    assertEquals(5, values.last().getOr(-1));
     assertTrue(values.contains(3));
     assertTrue(values.remove(1));
-    assertEquals(3, values.first().getOrElse(-1));
+    assertEquals(3, values.first().getOr(-1));
 
     let mut iterated = 0;
     for (let value in values) iterated = iterated * 10 + value;
@@ -73,13 +73,13 @@ public fn sortedMapOrdersKeysAndKeepsValues(): Unit performs TestFailure {
     values.put(1, "one");
     values.put(2, "two");
     assertEquals(3, values.size);
-    assertEquals(1, values.firstKey().getOrElse(-1));
-    assertEquals(3, values.lastKey().getOrElse(-1));
-    assertEquals(2, values.keyAt(1).getOrElse(-1));
-    assertEquals("two", values.entryAt(1).map((entry) -> entry.snd).getOrElse(""));
-    assertEquals("one", values.get(1).getOrElse(""));
-    assertEquals("three", values.remove(3).getOrElse(""));
-    assertEquals(2, values.lastKey().getOrElse(-1));
+    assertEquals(1, values.firstKey().getOr(-1));
+    assertEquals(3, values.lastKey().getOr(-1));
+    assertEquals(2, values.keyAt(1).getOr(-1));
+    assertEquals("two", values.entryAt(1).map((entry) -> entry.snd).getOr(""));
+    assertEquals("one", values.get(1).getOr(""));
+    assertEquals("three", values.remove(3).getOr(""));
+    assertEquals(2, values.lastKey().getOr(-1));
 
     let mut keys = 0;
     let mut cursor = values.keyIterator();

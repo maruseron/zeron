@@ -408,7 +408,7 @@ final class StatementEmitter {
 
         emitExpr(context, composer, iterable);
         emitConversion(context, composer, context.lastEmittedType, iterableContractType);
-        composer.invokeinterface(ClassDesc.of(iterableName), "iterator",
+        composer.invokeinterface(ClassDesc.of(iterableName), protocol.iteratorMethodName(),
             MethodTypeDesc.of(ClassDesc.of(iteratorName)));
         context.lastEmittedType = iteratorType;
         final var iteratorLocal = declareLoopLocal(context, nextLoopTemporary(context, "iterator"), iteratorType);

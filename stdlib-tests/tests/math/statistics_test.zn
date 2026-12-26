@@ -10,19 +10,19 @@ import zeron.test.assertEquals;
 public fn populationStatisticsDescribeTheInput(): Unit performs TestFailure {
     let values: Array<Float> = [1.0, 2.0, 3.0];
     let unordered: Array<Float> = [4.0, 1.0, 3.0, 2.0];
-    assertEquals(2.0, Statistics.mean(values).getOrElse(-1.0));
-    assertEquals(2.5, Statistics.median(unordered).getOrElse(-1.0));
+    assertEquals(2.0, Statistics.mean(values).getOr(-1.0));
+    assertEquals(2.5, Statistics.median(unordered).getOr(-1.0));
     assertApproximatelyEquals(0.6666666666666666,
-        Statistics.variance(values).getOrElse(-1.0), 0.000000000001);
+        Statistics.variance(values).getOr(-1.0), 0.000000000001);
     assertApproximatelyEquals(0.816496580927726,
-        Statistics.standardDeviation(values).getOrElse(-1.0), 0.000000000001);
+        Statistics.standardDeviation(values).getOr(-1.0), 0.000000000001);
 }
 
 @Test
 public fn sampleStatisticsUseTheSampleDivisor(): Unit performs TestFailure {
     let values: Array<Float> = [1.0, 2.0, 3.0];
-    assertEquals(1.0, Statistics.sampleVariance(values).getOrElse(-1.0));
-    assertEquals(1.0, Statistics.sampleStandardDeviation(values).getOrElse(-1.0));
+    assertEquals(1.0, Statistics.sampleVariance(values).getOr(-1.0));
+    assertEquals(1.0, Statistics.sampleStandardDeviation(values).getOr(-1.0));
 }
 
 @Test

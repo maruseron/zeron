@@ -208,19 +208,15 @@ final class AggregateLiteralResolver {
     private static boolean isMapTarget(final ResolutionContext context,
                                        final String targetName,
                                        final Stmt.ClassDecl declaration) {
-        if (targetName.equals("zeron.collections.Map")
-                || targetName.equals("zeron.collections.ScopedMap")) return true;
+        if (targetName.equals("zeron.collections.Map")) return true;
         if (declaration == null) return false;
         for (final var contractUse : declaration.contractUses()) {
             final var name = contractUse.name().lexeme();
-            if (name.equals("zeron.collections.Map")
-                    || name.equals("zeron.collections.ScopedMap")) return true;
+            if (name.equals("zeron.collections.Map")) return true;
             final var contract = context.contracts.get(name);
             if (contract == null) continue;
             for (final var required : contract.requiredContracts()) {
-                final var requiredName = required.name().lexeme();
-                if (requiredName.equals("zeron.collections.Map")
-                        || requiredName.equals("zeron.collections.ScopedMap")) return true;
+                if (required.name().lexeme().equals("zeron.collections.Map")) return true;
             }
         }
         return false;

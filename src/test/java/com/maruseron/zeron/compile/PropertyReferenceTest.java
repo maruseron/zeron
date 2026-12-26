@@ -266,12 +266,12 @@ public final class PropertyReferenceTest {
 
                 public fn optionalName(): String {
                     let maybeUser: Option<User> = Option.Some(User.new("Ada"));
-                    return maybeUser.map(User::name).getOrElse("none");
+                    return maybeUser.map(User::name).getOr("none");
                 }
 
                 public fn emptyOptionalName(): String {
                     let maybeUser: Option<User> = Option<User>.None();
-                    return maybeUser.map(User::name).getOrElse("none");
+                    return maybeUser.map(User::name).getOr("none");
                 }
 
                 public fn pick<T admits nullable + mutable, R admits nullable + mutable>(value: T, select: (T) -> R): R =

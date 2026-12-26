@@ -7,6 +7,7 @@ import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.ParameterMode;
+import com.maruseron.zeron.domain.ReceiverContext;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
@@ -38,10 +39,10 @@ final class AdmittedContainerRules {
         // ZEP-0238: product types keep their own component shape; a scoped Pair projection is
         // checked by the flow rules, not by the container member boundary.
         if (context.products.containsKey(declaration.name().lexeme())) return;
-        // ZEP-0238: a view class is the scoped implementer of a refinement contract. Its read
+        // ZEP-0238: a view class is the scoped implementer of a collection contract. Its read
         // surface is fixed by that contract; the view itself stores a receiver-tied reference and
         // never publishes or mutates an element. Handle it before the container shape rules.
-        if (isScopedView(declaration)) {
+        if (isScopedView(context, declaration)) {
             validateScopedView(context, declaration);
             return;
         }
@@ -282,7 +283,7 @@ final class AdmittedContainerRules {
         while (result instanceof ReferenceDescriptor reference) result = reference.baseType();
         if (!(result instanceof GenericDescriptor generic)) return false;
         final var declaration = context.classes.get(generic.baseType().name());
-        return declaration != null && isScopedView(declaration);
+        return declaration != null && isScopedView(context, declaration);
     }
 
     /// ZEP-0226: `mut fn clear(): Unit` empties the container in place.
@@ -526,16 +527,26 @@ final class AdmittedContainerRules {
                 .anyMatch(sumCase -> sum.generatedCaseName(sumCase).equals(className)));
     }
 
-    /// ZEP-0238: a read-only refinement contract is named `Scoped*` and is implemented by a
-    /// per-collection view class. Contracts whose base name is not a collection contract are still
-    /// treated as refinements; the marker is the contract family itself.
-    static boolean isScopedRefinementName(final String simpleName) {
-        return simpleName != null && simpleName.startsWith("Scoped") && simpleName.length() > "Scoped".length();
-    }
-
-    static boolean isScopedView(final Stmt.ClassDecl declaration) {
-        return declaration.contractUses().stream()
-                .anyMatch(use -> isScopedRefinementName(simpleName(use.name().lexeme())));
+    /// A scoped view admits scoped element arguments and implements a contract whose closure
+    /// declares a scoped-receiver member. Cursor implementations also admit scoped arguments, so
+    /// they are excluded explicitly.
+    static boolean isScopedView(final ResolutionContext context, final Stmt.ClassDecl declaration) {
+        final var admitsScoped = declaration.typeParameters().stream()
+                .anyMatch(TypeParameterDescriptor::admitsScopedArguments);
+        if (!admitsScoped) return false;
+        if (implementsContract(declaration, "Iterator") || implementsContract(declaration, "Generator")) {
+            return false;
+        }
+        for (final var use : declaration.contractUses()) {
+            for (final var applied : ContractComposition.closure(context, use)) {
+                if (applied.declaration().methods().stream()
+                        .anyMatch(method -> !method.isStatic()
+                                && method.typeDescriptor().receiverContext() == ReceiverContext.SCOPED)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// ZEP-0238: a view may store only receiver references and expose scoped reads. It declares no
@@ -566,15 +577,27 @@ final class AdmittedContainerRules {
                 reject(method.name(), container, "a mutating member");
                 continue;
             }
-            if (admitsScopedRefinementMethod(context, elements, method.name(), method.typeDescriptor())) continue;
+            final var descriptor = method.typeDescriptor();
+            if (admitsScopedRefinementMethod(context, elements, method.name(), descriptor)
+                    || admitsLookupMember(elements, descriptor)
+                    || !elements.isEmpty() && admitsCursorReference(elements.getFirst(),
+                            method.name(), descriptor)
+                    || admitsOrdinaryCallbackMember(context, descriptor, elements)
+                    || admitsStreamResult(descriptor, Set.copyOf(elements))) continue;
             reject(method.name(), container,
-                    TypeSubstitution.containsAnyTypeParameter(method.typeDescriptor().returnType(),
+                    TypeSubstitution.containsAnyTypeParameter(descriptor.returnType(),
                             elementSet)
                             ? "a member that publishes the element"
                             : "a member outside the scoped read surface");
         }
         for (final var function : declaration.staticFunctions()) {
-            if (admitsScopedRefinementMethod(context, elements, function.name(), function.typeDescriptor())) {
+            final var descriptor = function.typeDescriptor();
+            if (admitsScopedRefinementMethod(context, elements, function.name(), descriptor)
+                    || admitsLookupMember(elements, descriptor)
+                    || !elements.isEmpty() && admitsCursorReference(elements.getFirst(),
+                            function.name(), descriptor)
+                    || admitsOrdinaryCallbackMember(context, descriptor, elements)
+                    || admitsStreamResult(descriptor, Set.copyOf(elements))) {
                 continue;
             }
             reject(function.name(), container, "a static member outside the scoped read surface");
@@ -781,13 +804,14 @@ final class AdmittedContainerRules {
     }
 
     static void validateContract(final ResolutionContext context, final Stmt.ContractDecl contract) {
-        if (isScopedRefinementName(simpleName(contract.name().lexeme()))) {
-            validateScopedRefinementContract(context, contract);
-            return;
-        }
         final var element = admittedParameter(contract.typeParameters());
         if (element == null) return;
+        final var elements = admittedParameters(contract.typeParameters());
         final var container = contract.name().lexeme();
+        if (hasScopedSurface(contract)) {
+            validateScopedSurfaceContract(context, contract, elements);
+            return;
+        }
         for (final var property : contract.properties()) {
             validateObservationProperty(container, element, property.name(), property.type(),
                     property.isMutating(), true);
@@ -800,6 +824,7 @@ final class AdmittedContainerRules {
                 continue;
             }
             final var descriptor = method.typeDescriptor();
+            if (admitsLookupMember(elements, descriptor)) continue;
             if (admitsCarrierMember(element, method.name(), descriptor)
                     || admitsCursorReference(element, method.name(), descriptor)) {
                 continue;
@@ -812,15 +837,30 @@ final class AdmittedContainerRules {
         }
     }
 
-    /// ZEP-0238: the refinement contracts mirror the read surface of the base contracts. They may
-    /// declare properties that do not mention an element, scoped carrier/cursor reads, scoped
-    /// callbacks that cannot retain or return the element, membership tests, and scalar
-    /// observations. Nothing may mutate or publish a bare element.
-    private static void validateScopedRefinementContract(final ResolutionContext context,
-                                                         final Stmt.ContractDecl contract) {
+    private static boolean hasScopedSurface(final Stmt.ContractDecl contract) {
+        for (final var method : contract.methods()) {
+            final var descriptor = method.typeDescriptor();
+            if (descriptor.receiverContext() == ReceiverContext.SCOPED || descriptor.scopedResult()) return true;
+            for (var index = 0; index < descriptor.arity(); index++) {
+                if (descriptor.isScopedParameter(index)) return true;
+            }
+            for (final var parameter : descriptor.parameters()) {
+                if (!(parameter instanceof FunctionDescriptor callback)) continue;
+                for (var index = 0; index < callback.arity(); index++) {
+                    if (callback.isScopedParameter(index)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /// A contract with scoped receiver or callback variants still accepts its ordinary variants:
+    /// ordinary callbacks and streams, carrier and cursor reads, lookups, and scalar observations.
+    /// Bare element publication and unclassified members stay rejected on the scoped read surface.
+    private static void validateScopedSurfaceContract(final ResolutionContext context,
+                                                      final Stmt.ContractDecl contract,
+                                                      final java.util.List<TypeParameterDescriptor> elements) {
         final var container = contract.name().lexeme();
-        final var elements = admittedParameters(contract.typeParameters());
-        if (elements.isEmpty()) return;
         final var elementSet = Set.copyOf(elements);
         for (final var property : contract.properties()) {
             if (property.isMutating()) {
@@ -837,14 +877,73 @@ final class AdmittedContainerRules {
         for (final var method : contract.methods()) {
             final var descriptor = method.typeDescriptor();
             if (method.isMutating()) {
+                if (!elements.isEmpty()
+                        && admitsCursorMutation(method.name(), descriptor, elements.getFirst())) continue;
                 reject(method.name(), container, "a mutating member");
                 continue;
             }
-            if (admitsScopedRefinementMethod(context, elements, method.name(), descriptor)) continue;
+            if (admitsScopedRefinementMethod(context, elements, method.name(), descriptor)
+                    || admitsLookupMember(elements, descriptor)
+                    || !elements.isEmpty() && admitsCursorReference(elements.getFirst(),
+                            method.name(), descriptor)
+                    || admitsOrdinaryCallbackMember(context, descriptor, elements)
+                    || admitsStreamResult(descriptor, elementSet)) {
+                continue;
+            }
             reject(method.name(), container,
-                    "a member outside the scoped read surface; a scoped refinement may declare "
-                            + "observations, carriers, cursor references, and non-retaining scoped callbacks");
+                    "a member outside the scoped read surface; a collection contract may declare "
+                            + "observations, carriers, cursor references, lookups, streams, and "
+                            + "non-retaining callbacks");
         }
+    }
+
+    private static boolean admitsLookupMember(final java.util.List<TypeParameterDescriptor> elements,
+                                              final FunctionDescriptor descriptor) {
+        if (descriptor.arity() != 1 || elements.isEmpty()) return false;
+        final var parameter = descriptor.parameters().getFirst();
+        if (!elements.contains(parameter)) return false;
+        final var result = descriptor.returnType();
+        if (result.equals(TypeDescriptor.ofBoolean())) return true;
+        if (!(result instanceof GenericDescriptor generic)) return false;
+        final var carrier = simpleName(generic.baseType().name());
+        return (carrier.equals("Option") || carrier.equals("Step"))
+                && generic.typeParameters().size() == 1
+                && TypeSubstitution.containsAnyTypeParameter(generic.typeParameters().getFirst(),
+                        Set.copyOf(elements));
+    }
+
+    private static boolean admitsStreamResult(final FunctionDescriptor descriptor,
+                                              final Set<TypeParameterDescriptor> elements) {
+        if (!(descriptor.returnType() instanceof GenericDescriptor generic)) return false;
+        return simpleName(generic.baseType().name()).equals("Stream")
+                && generic.typeParameters().size() == 1
+                && TypeSubstitution.containsAnyTypeParameter(generic.typeParameters().getFirst(), elements);
+    }
+
+    private static boolean admitsOrdinaryCallbackMember(final ResolutionContext context,
+                                                        final FunctionDescriptor descriptor,
+                                                        final java.util.List<TypeParameterDescriptor> elements) {
+        if (elements.isEmpty()) return false;
+        final var elementSet = Set.copyOf(elements);
+        final var callbacks = new java.util.ArrayList<FunctionDescriptor>();
+        for (final var parameter : descriptor.parameters()) {
+            if (parameter instanceof FunctionDescriptor callback) {
+                callbacks.add(callback);
+                continue;
+            }
+            if (TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) return false;
+        }
+        if (callbacks.size() != 1) return false;
+        final var callback = callbacks.getFirst();
+        for (var index = 0; index < callback.arity(); index++) {
+            final var parameter = callback.parameters().get(index);
+            if (!TypeSubstitution.containsAnyTypeParameter(parameter, elementSet)) continue;
+            if (!elements.contains(parameter)) return false;
+        }
+        if (TypeSubstitution.containsAnyTypeParameter(callback.returnType(), elementSet)) return false;
+        if (callback.returnType() instanceof FunctionDescriptor) return false;
+        if (isCollection(callback.returnType())) return false;
+        return admitsScopedReadResult(context, descriptor, elementSet);
     }
 
     /// ZEP-0238: a scoped refinement member is a scalar observation, a `Option`/`Step` carrier, a
@@ -909,7 +1008,7 @@ final class AdmittedContainerRules {
             if (declaration == null) {
                 declaration = context.classes.get(simpleName(resultGeneric.baseType().name()));
             }
-            if (declaration != null && isScopedView(declaration)) return true;
+            if (declaration != null && isScopedView(context, declaration)) return true;
             return !isCollection(resultGeneric)
                     && !TypeSubstitution.containsAnyTypeParameter(result, elements);
         }

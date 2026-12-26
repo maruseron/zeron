@@ -822,15 +822,32 @@ final class MemberInteropResolver {
             return resolveBoundedMemberCall(context, call, constructor, null, true);
         }
         final var matches = new LinkedHashMap<String, Map.Entry<Integer, ContractComposition.MethodSlot>>();
+        final var receiverContext = ReceiverVariants.receiverContext(
+                context, call.receiver, call.receiver.getType());
         for (int boundIndex = 0; boundIndex < constructor.bounds().size(); boundIndex++) {
             final var use = ContractComposition.fromType(constructor.bounds().get(boundIndex));
             if (use == null) continue;
-            for (final var slot : ContractComposition.methods(context, use)) {
-                if (slot.applied().declaration().higherKinded()
-                        && Stmt.hasReceiverParameter(slot.method().parameters())
-                        && slot.method().name().lexeme().equals(call.name.lexeme())) {
-                    matches.putIfAbsent(methodProviderKey(slot), Map.entry(boundIndex, slot));
-                }
+            final var slots = ContractComposition.methods(context, use).stream()
+                    .filter(slot -> slot.applied().declaration().higherKinded()
+                            && Stmt.hasReceiverParameter(slot.method().parameters())
+                            && slot.method().name().lexeme().equals(call.name.lexeme()))
+                    .toList();
+            if (slots.isEmpty()) continue;
+            final var selection = ReceiverVariants.select(slots, receiverContext,
+                    slot -> slot.method().typeDescriptor(),
+                    slot -> slot.method().name().lexeme());
+            if (selection.ambiguous()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        call.name, ReceiverVariants.ambiguousMessage(
+                                call.name.lexeme(), receiverContext)));
+            }
+            if (selection.found()) {
+                matches.putIfAbsent(methodProviderKey(selection.selected()),
+                        Map.entry(boundIndex, selection.selected()));
+            } else if (slots.size() > 1) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        call.name, ReceiverVariants.noVariantMessage(
+                                call.name.lexeme(), receiverContext, selection.available())));
             }
         }
         if (matches.isEmpty()) {
@@ -860,6 +877,10 @@ final class MemberInteropResolver {
         final var minimumArity = method.minimumArity() - 1;
         final var evidenceToken = Expr.methodEvidenceToken(
                 constructor, selected.getKey(), selected.getValue().index());
+        context.requiredContractMethodSlots
+                .computeIfAbsent(constructor, _ -> new java.util.LinkedHashSet<>())
+                .add(ReceiverVariants.evidenceSlotKey(selected.getKey(),
+                        selected.getValue().index()));
         call.setResolvedOwnerName(selected.getValue().applied().declaration().name().lexeme());
         if (explicitSignature.isGeneric()) {
             final var result = resolveGenericMemberCall(context, call, explicitSignature,
@@ -1566,11 +1587,29 @@ final class MemberInteropResolver {
                 context, method.implementation().typeDescriptor().typeParameters(),
                 selection.substitutions(), call.name);
         final var receiverOperation = Stmt.hasReceiverParameter(signature.parameters());
-        final var resolvedSignature = receiverOperation
-                ? TypeDescriptor.functionWithEffectsOf(descriptor.name(), descriptor.returnType(),
-                        descriptor.parameters().subList(1, descriptor.arity()),
-                        descriptor.typeParameters(), descriptor.raisedEffects())
-                : descriptor;
+        final FunctionDescriptor resolvedSignature;
+        if (receiverOperation) {
+            final var stripped = TypeDescriptor.functionWithEffectsOf(descriptor.name(),
+                    descriptor.returnType(),
+                    descriptor.parameters().subList(1, descriptor.arity()),
+                    descriptor.typeParameters(), descriptor.raisedEffects());
+            final var scopedParameters = new ArrayList<>(descriptor.scopedParameterFlags());
+            final var parameterModes = new ArrayList<>(descriptor.parameterModes());
+            final var borrowOnce = new ArrayList<>(descriptor.borrowOnceParameterFlags());
+            scopedParameters.removeFirst();
+            parameterModes.removeFirst();
+            borrowOnce.removeFirst();
+            stripped.withScopedSignature(scopedParameters, descriptor.scopedReceiver(),
+                            descriptor.scopedResult())
+                    .withAffinitySignature(parameterModes.stream()
+                            .map(mode -> mode == com.maruseron.zeron.domain.ParameterMode.ONCE)
+                            .toList(), descriptor.onceReceiver(), descriptor.onceResult(),
+                            descriptor.borrowReceiver())
+                    .withParameterModes(parameterModes, borrowOnce);
+            resolvedSignature = stripped;
+        } else {
+            resolvedSignature = descriptor;
+        }
         final var fixedArity = Stmt.fixedArity(signature.parameters(), signature.variadic())
                 - (receiverOperation ? 1 : 0);
         final var minimumArity = signature.minimumArity() - (receiverOperation ? 1 : 0);
@@ -3592,7 +3631,8 @@ final class MemberInteropResolver {
             selectedMethodIndex = methodSlot.index();
             context.requiredContractMethodSlots
                     .computeIfAbsent(parameter, _ -> new java.util.LinkedHashSet<>())
-                    .add(selectedMethodIndex);
+                    .add(ReceiverVariants.evidenceSlotKey(selectedBoundIndex,
+                            selectedMethodIndex));
         }
         if (method == null) {
             final var functionPropertyResult = resolveFunctionPropertyCall(

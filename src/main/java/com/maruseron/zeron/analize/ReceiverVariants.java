@@ -19,6 +19,12 @@ public final class ReceiverVariants {
 
     private ReceiverVariants() {}
 
+    /// Packs a bound-local method slot into the per-parameter evidence slot key, so two bounds
+    /// whose contract closures number methods independently cannot alias each other.
+    public static int evidenceSlotKey(final int boundIndex, final int slotIndex) {
+        return boundIndex * 65_536 + slotIndex;
+    }
+
     public record Selection<T>(T selected, boolean ambiguous, ReceiverContext receiver,
                                List<ReceiverContext> available,
                                List<ReceiverContext> applicable) {

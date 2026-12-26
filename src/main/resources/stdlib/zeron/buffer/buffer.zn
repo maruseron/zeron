@@ -34,8 +34,8 @@ fn hexDigit(code: Int): Int {
 }
 
 fn hexCharacter(value: Int): Char {
-    if (value < 10) return (48 + value).toChar().getOrElse('?');
-    return (97 + value - 10).toChar().getOrElse('?');
+    if (value < 10) return (48 + value).toChar().getOr('?');
+    return (97 + value - 10).toChar().getOr('?');
 }
 
 fn base64Digit(code: Int): Int {
@@ -48,9 +48,9 @@ fn base64Digit(code: Int): Int {
 }
 
 fn base64Character(value: Int): Char {
-    if (value < 26) return (65 + value).toChar().getOrElse('?');
-    if (value < 52) return (97 + value - 26).toChar().getOrElse('?');
-    if (value < 62) return (48 + value - 52).toChar().getOrElse('?');
+    if (value < 26) return (65 + value).toChar().getOr('?');
+    if (value < 52) return (97 + value - 26).toChar().getOr('?');
+    if (value < 62) return (48 + value - 52).toChar().getOr('?');
     if (value == 62) return '+';
     return '/';
 }
@@ -59,7 +59,7 @@ fn bytesToArray(values: &ArrayList<Byte>): Array<Byte> {
     let bytes = allocateByteArray(values.size);
     let mut index = 0;
     while (index < values.size) {
-        bytes[index] = values.at(index).getOrElse(BufferSupport.toByte(0));
+        bytes[index] = values.at(index).getOr(BufferSupport.toByte(0));
         index = index + 1;
     }
     return byteArrayToArray(bytes);
@@ -127,13 +127,13 @@ public class ByteBuffer {
         if (this.order matches ByteOrder.BigEndian()) {
             let mut shift = 56;
             while (shift >= 0) {
-                this.putByte(byteValue(((value >>> shift) & 0xFFL).toInt().getOrElse(0)));
+                this.putByte(byteValue(((value >>> shift) & 0xFFL).toInt().getOr(0)));
                 shift = shift - 8;
             }
         } else {
             let mut shift = 0;
             while (shift <= 56) {
-                this.putByte(byteValue(((value >>> shift) & 0xFFL).toInt().getOrElse(0)));
+                this.putByte(byteValue(((value >>> shift) & 0xFFL).toInt().getOr(0)));
                 shift = shift + 8;
             }
         }
@@ -160,10 +160,10 @@ public class ByteBuffer {
     public mut putVarLong(value: Long): Unit {
         let mut remaining = value;
         while ((remaining >>> 7) != 0L) {
-            this.putByte(byteValue(((remaining & 0x7FL).toInt().getOrElse(0)) | 0x80));
+            this.putByte(byteValue(((remaining & 0x7FL).toInt().getOr(0)) | 0x80));
             remaining = remaining >>> 7;
         }
-        this.putByte(byteValue((remaining & 0x7FL).toInt().getOrElse(0)));
+        this.putByte(byteValue((remaining & 0x7FL).toInt().getOr(0)));
     }
 
     /// Removes every byte.
@@ -433,8 +433,8 @@ namespace Hex {
         let mut result = ArrayList<Byte>.empty();
         let mut index = 0;
         while (index < text.length()) {
-            let high = hexDigit(text.at(index).getOrElse('?').toInt());
-            let low = hexDigit(text.at(index + 1).getOrElse('?').toInt());
+            let high = hexDigit(text.at(index).getOr('?').toInt());
+            let low = hexDigit(text.at(index + 1).getOr('?').toInt());
             if (high < 0) {
                 return Result<Array<Byte>, BufferError>.Err(BufferError.InvalidText(index));
             }
@@ -493,7 +493,7 @@ namespace Base64 {
         let mut padding = 0;
         let mut index = 0;
         while (index < text.length()) {
-            let code = text.at(index).getOrElse('?').toInt();
+            let code = text.at(index).getOr('?').toInt();
             if (code == 61) {
                 padding = padding + 1;
                 if (padding > 2) {
@@ -526,14 +526,14 @@ namespace Base64 {
         let mut offset = 0;
         while (offset < values.size) {
             let remaining = values.size - offset;
-            let first = values.at(offset).getOrElse(0);
-            let second = values.at(offset + 1).getOrElse(0);
+            let first = values.at(offset).getOr(0);
+            let second = values.at(offset + 1).getOr(0);
             result.add(byteValue((first << 2) | (second >>> 4)));
             if (remaining > 2) {
-                let third = values.at(offset + 2).getOrElse(0);
+                let third = values.at(offset + 2).getOr(0);
                 result.add(byteValue(((second & 0xF) << 4) | (third >>> 2)));
                 if (remaining > 3) {
-                    let fourth = values.at(offset + 3).getOrElse(0);
+                    let fourth = values.at(offset + 3).getOr(0);
                     result.add(byteValue(((third & 0x3) << 6) | fourth));
                 }
             }

@@ -61,8 +61,8 @@ public class HashSet<T: canonical Hashable<T>>
 
 /// A read-only view of a `HashSet`.
 public class HashSetView<T: canonical Hashable<T> admits scoped>
-    is ScopedSet<T>,
-       ScopedSized<T> {
+    is Set<T>,
+       Sized<T> {
     source: HashSet<T>;
 
     private constructor new;

@@ -32,8 +32,8 @@ public fn collectedForExpressionsFilter(): Unit performs TestFailure {
     let values = for item in [1, 2, 3, 4, 5, 6]
         if item % 2 == 0
         collect item into ArrayList<Int>.empty();
-    assertEquals(330, values.size * 100 + values.at(0).getOrElse(-1) * 10
-        + values.at(1).getOrElse(-1) + values.at(2).getOrElse(-1));
+    assertEquals(330, values.size * 100 + values.at(0).getOr(-1) * 10
+        + values.at(1).getOr(-1) + values.at(2).getOr(-1));
 }
 
 @Test
@@ -53,8 +53,8 @@ public fn collectedFlatMapKeepsOrder(): Unit performs TestFailure {
         for output in ArrayList<Int>.of(item, item + 1)
         if output % 2 == 0
         collect output into ArrayList<Int>.empty();
-    assertEquals(326, values.size * 100 + values.at(0).getOrElse(-1) * 10
-        + values.at(1).getOrElse(-1) + values.at(2).getOrElse(-1));
+    assertEquals(326, values.size * 100 + values.at(0).getOr(-1) * 10
+        + values.at(1).getOr(-1) + values.at(2).getOr(-1));
 }
 
 @Test
@@ -63,8 +63,8 @@ public fn nestedFlatMapsMultiply(): Unit performs TestFailure {
         for middle in ArrayList<Int>.of(outer, outer + 1)
         for inner in ArrayList<Int>.of(middle * 10, middle * 100)
         collect inner into ArrayList<Int>.empty();
-    assertEquals(9310, values.size * 1000 + values.at(0).getOrElse(-1)
-        + values.at(1).getOrElse(-1) * 10 + values.at(7).getOrElse(-1));
+    assertEquals(9310, values.size * 1000 + values.at(0).getOr(-1)
+        + values.at(1).getOr(-1) * 10 + values.at(7).getOr(-1));
 }
 
 @Test
@@ -82,7 +82,7 @@ public fn takeStopsTheGeneratorAfterEnoughItems(): Unit performs TestFailure {
     let values = (for item in [1, 2, 3, 4]
         yield calls.record(item)).take(2).toList();
     assertEquals(223, calls.read() * 100 + values.size * 10
-        + values.at(0).getOrElse(-1) + values.at(1).getOrElse(-1));
+        + values.at(0).getOr(-1) + values.at(1).getOr(-1));
 }
 
 @Test
@@ -90,9 +90,9 @@ public fn takeBeforeFlatMapCountsFlatMappedItems(): Unit performs TestFailure {
     let values = (for item in [1, 2, 3]
         for output in [item, item * 10]
         yield output).take(4).toList();
-    assertEquals(433, values.size * 100 + values.at(0).getOrElse(-1)
-        + values.at(1).getOrElse(-1) + values.at(2).getOrElse(-1)
-        + values.at(3).getOrElse(-1));
+    assertEquals(433, values.size * 100 + values.at(0).getOr(-1)
+        + values.at(1).getOr(-1) + values.at(2).getOr(-1)
+        + values.at(3).getOr(-1));
 }
 
 @Test
@@ -102,7 +102,7 @@ public fn takeWhileAlsoStopsUpstream(): Unit performs TestFailure {
         yield calls.record(item))
             .takeWhile((item) -> item < 3).toList();
     assertEquals(323, calls.read() * 100 + values.size * 10
-        + values.at(0).getOrElse(-1) + values.at(1).getOrElse(-1));
+        + values.at(0).getOr(-1) + values.at(1).getOr(-1));
 }
 
 @CompileFailure(fixture = "collections/immutable_for_sink.zn")
@@ -125,18 +125,18 @@ public fn collectedPipelinesMapAndFilter(): Unit performs TestFailure {
     let filtered = for item in [1, 2, 3, 4]
         if item % 2 == 0
         collect item * 3 into ArrayList<Int>.empty();
-    assertEquals(272, filtered.size * 100 + filtered.at(0).getOrElse(-1) * 10
-        + filtered.at(1).getOrElse(-1));
+    assertEquals(272, filtered.size * 100 + filtered.at(0).getOr(-1) * 10
+        + filtered.at(1).getOr(-1));
 
     let mapped = for item in [1, 2, 3, 4]
         collect item * 3 into ArrayList<Int>.empty();
-    assertEquals(436, mapped.size * 100 + mapped.at(0).getOrElse(-1) * 10
-        + mapped.at(1).getOrElse(-1));
+    assertEquals(436, mapped.size * 100 + mapped.at(0).getOr(-1) * 10
+        + mapped.at(1).getOr(-1));
 
     let unfiltered = for item in [1, 2, 3, 4]
         collect item into ArrayList<Int>.empty();
-    assertEquals(4123, unfiltered.size * 1000 + unfiltered.at(0).getOrElse(-1) * 100
-        + unfiltered.at(1).getOrElse(-1) * 10 + unfiltered.at(2).getOrElse(-1));
+    assertEquals(4123, unfiltered.size * 1000 + unfiltered.at(0).getOr(-1) * 100
+        + unfiltered.at(1).getOr(-1) * 10 + unfiltered.at(2).getOr(-1));
 }
 
 @Test
@@ -152,7 +152,7 @@ public fn streamSourcesProduceLists(): Unit performs TestFailure {
     let values = Stream<Int>.fromArray([2, 5])
         .map(item -> item + 1)
         .toList();
-    assertEquals(36, values.at(0).getOrElse(-1) * 10 + values.at(1).getOrElse(-1));
+    assertEquals(36, values.at(0).getOr(-1) * 10 + values.at(1).getOr(-1));
 }
 
 @Test
@@ -163,9 +163,9 @@ public fn bindingsAndCapturesInsideForExpressions(): Unit performs TestFailure {
         if scaled > factor
         for expanded in ArrayList<Int>.of(scaled, scaled + factor)
         collect expanded into ArrayList<Int>.empty();
-    assertEquals(424, values.size * 100 + values.at(0).getOrElse(-1)
-        + values.at(1).getOrElse(-1) + values.at(2).getOrElse(-1)
-        + values.at(3).getOrElse(-1));
+    assertEquals(424, values.size * 100 + values.at(0).getOr(-1)
+        + values.at(1).getOr(-1) + values.at(2).getOr(-1)
+        + values.at(3).getOr(-1));
 }
 
 @Test
@@ -174,8 +174,8 @@ public fn collectedWhileAndLimitPipelines(): Unit performs TestFailure {
         yield item).drop(1).take(6)
             .dropWhile((item) -> item < 4)
             .takeWhile((item) -> item < 7).toList();
-    assertEquals(351, values.size * 100 + values.at(0).getOrElse(-1) * 10
-        + values.at(1).getOrElse(-1) + values.at(2).getOrElse(-1));
+    assertEquals(351, values.size * 100 + values.at(0).getOr(-1) * 10
+        + values.at(1).getOr(-1) + values.at(2).getOr(-1));
 }
 
 @Test
@@ -183,8 +183,8 @@ public fn limitsAfterFlatMapCountExpandedItems(): Unit performs TestFailure {
     let values = (for item in [1, 2, 3]
         for output in ArrayList<Int>.of(item, item * 10)
         yield output).drop(2).take(3).toList();
-    assertEquals(3403, values.size * 1000 + values.at(0).getOrElse(-1) * 100
-        + values.at(1).getOrElse(-1) * 10 + values.at(2).getOrElse(-1));
+    assertEquals(3403, values.size * 1000 + values.at(0).getOr(-1) * 100
+        + values.at(1).getOr(-1) * 10 + values.at(2).getOr(-1));
 }
 
 @Test

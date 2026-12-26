@@ -223,10 +223,14 @@ public final class DeclarationResolver {
         for (var index = 0; index < count; index++) {
             final var contractParameter = contract.typeParameters().get(index);
             if (!(use.typeArguments().get(index) instanceof TypeParameterDescriptor argument)) continue;
-            final var scopedMismatch = contractParameter.admitsScopedArguments()
-                    != argument.admitsScopedArguments();
-            final var onceMismatch = contractParameter.admitsOnceArguments()
-                    != argument.admitsOnceArguments();
+            // An implementation parameter may declare a subset of the contract's markers: a
+            // mutable collection can satisfy a contract whose parameter also admits scoped
+            // arguments, while the scoped variants stay unsupported on that class. Adding a
+            // marker the contract did not promise remains rejected.
+            final var scopedMismatch = argument.admitsScopedArguments()
+                    && !contractParameter.admitsScopedArguments();
+            final var onceMismatch = argument.admitsOnceArguments()
+                    && !contractParameter.admitsOnceArguments();
             if (!scopedMismatch && !onceMismatch) continue;
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INADMISSIBLE_QUALIFIED_ARGUMENT,
                     use.name(), "Type parameter '" + argument.name()
@@ -297,27 +301,30 @@ public final class DeclarationResolver {
                 final var applied = entry.getValue();
                 for (final var method : applied.declaration().methods()) {
                     if (method.isStatic() || supported.getOrDefault(method, false)) continue;
+                    final var requiredType = ContractSelf.method(
+                            (FunctionDescriptor) TypeSubstitution.substitute(
+                                    method.typeDescriptor(), applied.substitutions()),
+                            ContractSelf.classType(declaration));
+                    final var family = isReceiverContextFamily(applied.declaration(),
+                            method.name().lexeme());
+                    final var explicit = declaration.methods().stream()
+                            .filter(candidate -> candidate.name().lexeme()
+                                    .equals(method.name().lexeme()))
+                            .filter(candidate -> candidate.isPublic()
+                                    && candidate.isMutating() == method.isMutating())
+                            .anyMatch(candidate -> variantCompatible(context, requiredType,
+                                    method.variadic(), candidate.typeDescriptor(),
+                                    candidate.variadic(), family));
                     final boolean supportedNow;
-                    if (method.isDefault()) {
+                    if (explicit) {
+                        supportedNow = true;
+                    } else if (method.isDefault()) {
                         var dependencies = context.contractDefaultDependencies.get(method);
                         supportedNow = dependencies == null || dependencies.isEmpty()
                                 || dependencies.stream().allMatch(dependency ->
                                         supported.getOrDefault(dependency, false));
                     } else {
-                        final var requiredType = ContractSelf.method(
-                                (FunctionDescriptor) TypeSubstitution.substitute(
-                                        method.typeDescriptor(), applied.substitutions()),
-                                ContractSelf.classType(declaration));
-                        final var family = isReceiverContextFamily(applied.declaration(),
-                                method.name().lexeme());
-                        supportedNow = declaration.methods().stream()
-                                .filter(candidate -> candidate.name().lexeme()
-                                        .equals(method.name().lexeme()))
-                                .filter(candidate -> candidate.isPublic()
-                                        && candidate.isMutating() == method.isMutating())
-                                .anyMatch(candidate -> variantCompatible(context, requiredType,
-                                        method.variadic(), candidate.typeDescriptor(),
-                                        candidate.variadic(), family));
+                        supportedNow = false;
                     }
                     if (supportedNow) {
                         supported.put(method, true);
@@ -858,7 +865,6 @@ public final class DeclarationResolver {
                 }
             })) invalidContractUses.add(contractUse);
         }
-        Resolver.attemptMember(context, () -> validateScopedRefinementSelection(declaration));
         Resolver.attemptMember(context,
                 () -> validateHigherKindedConformances(context, declaration, contractNames));
         Resolver.attemptMember(context, () -> VariancePositionValidator.validate(context, declaration));
@@ -929,27 +935,6 @@ public final class DeclarationResolver {
             context.frame.initializerVisibleFields = previousInitializerFields;
             context.frame.dataInitializerOwner = previousDataInitializerOwner;
             context.frame.dataInitializerWritableFields = previousWritableFields;
-        }
-    }
-
-    /// ZEP-0238: a type does not implement both a base collection contract and its scoped
-    /// refinement in this slice. A view implements the refinement only, so `for` and member
-    /// selection follow one static contract without an ambiguous subtype edge.
-    private static void validateScopedRefinementSelection(final Stmt.ClassDecl declaration) {
-        final var baseNames = new HashSet<String>();
-        for (final var use : declaration.contractUses()) {
-            baseNames.add(simpleName(use.name().lexeme()));
-        }
-        for (final var use : declaration.contractUses()) {
-            final var refinement = simpleName(use.name().lexeme());
-            if (!AdmittedContainerRules.isScopedRefinementName(refinement)) continue;
-            final var base = refinement.substring("Scoped".length());
-            if (!baseNames.contains(base)) continue;
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, use.name(),
-                    "Type '" + declaration.name().lexeme() + "' cannot implement both base contract '"
-                            + base + "' and its scoped refinement '" + refinement
-                            + "'; a scoped view implements the refinement only."));
         }
     }
 

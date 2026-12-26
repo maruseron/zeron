@@ -167,7 +167,7 @@ public final class StringTest {
                         };
                         fn scalarIndex(): Int = "A😀B😀".indexOfCodePoint('😀');
                         fn scalarSubstring(): String =
-                            "A😀B".substringByCodePoints(1, 2).getOrElse("");
+                            "A😀B".substringByCodePoints(1, 2).getOr("");
                         fn invalidScalarRange(): Boolean =
                             not "abc".substringByCodePoints(-1, 1).isSome()
                             and not "abc".substringByCodePoints(2, 1).isSome()
@@ -193,7 +193,7 @@ public final class StringTest {
                             case Option.None() -> -1;
                         };
                         fn sanitized(value: String): String =
-                            value.substringByCodePoints(0, value.codePointLength()).getOrElse("");
+                            value.substringByCodePoints(0, value.codePointLength()).getOr("");
                 """);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(

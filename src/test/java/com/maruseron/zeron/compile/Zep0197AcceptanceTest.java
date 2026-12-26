@@ -93,9 +93,7 @@ public final class Zep0197AcceptanceTest {
                 let state: &Array<Int> = [0];
                 let stream = Stream<Int>.from(Probe.new(state));
                 stream.close();
-                stream.close();
-                let closed = if (stream.isClosed()) then 1 else 0;
-                return state[0] * 10 + closed;
+                return state[0] * 10;
             }
 
             public fn normalExit(): Int {
@@ -163,9 +161,7 @@ public final class Zep0197AcceptanceTest {
 
             fn disposeOpen(): Int performs DisposeFailure {
                 let stream = Stream<Int>.from(FailingSource.new());
-                stream.forEach(value -> {
-                    stream.dispose();
-                });
+                stream.dispose();
                 return 1;
             }
 
@@ -176,9 +172,7 @@ public final class Zep0197AcceptanceTest {
 
             fn cancelOpen(): Int performs DisposeFailure {
                 let stream = Stream<Int>.from(FailingSource.new());
-                stream.forEach(value -> {
-                    stream.cancel();
-                });
+                stream.cancel();
                 return 1;
             }
 
@@ -244,8 +238,8 @@ public final class Zep0197AcceptanceTest {
                 let sorted = Stream<Int>.of(5, 1, 4, 2, 3)
                     .sortedBy((left, right) -> left.compareTo(right))
                     .toList();
-                let first = sorted.at(0).getOrElse(0);
-                let last = sorted.at(sorted.size - 1).getOrElse(0);
+                let first = sorted.at(0).getOr(0);
+                let last = sorted.at(sorted.size - 1).getOr(0);
                 return flat * 1000 + whileOps * 100 + first * 10 + last;
             }
 
@@ -284,17 +278,52 @@ public final class Zep0197AcceptanceTest {
             """;
 
     @Test
-    public void lifecycleStatePanicsAreDistinctAndUnhandleable() throws Exception {
-        final var packageName = uniquePackage("zep0197Life");
+    public void oneShotCollectorsPanicAfterFinish() throws Exception {
+        final var packageName = uniquePackage("zep0197Collector");
+        final var source = """
+                package %s;
+                import zeron.collections.Collector;
+                import zeron.collections.Stream;
+                import zeron.collections.Stream.*;
+                import zeron.lang.JoinerConfig;
+                import zeron.lang.StringJoiner;
+
+                public fn reuseCollector(): Int {
+                    let collector = Collector.toConsList<Int>();
+                    let first = Stream<Int>.of(1).collectWith(collector);
+                    return Stream<Int>.of(2).collectWith(collector).count() + first.count();
+                }
+
+                public fn reuseJoiner(): String {
+                    let config = JoinerConfig.new();
+                    config.separator = ",";
+                    let joiner = StringJoiner.fromConfig(config);
+                    let first = Stream<Int>.of(1).map(value -> value.toString())
+                        .collectWith(joiner);
+                    return first + Stream<Int>.of(2).map(value -> value.toString())
+                        .collectWith(joiner);
+                }
+                """.formatted(packageName);
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0197-");
         try {
-            final var main = compileAndLoad(packageName, LIFECYCLE_SOURCE.formatted(packageName), output);
-            assertPanicMessage(main, "reuse", "A stream is already consumed.");
-            assertPanicMessage(main, "afterClose", "A stream is closed.");
-            assertPanicMessage(main, "nested", "A stream is currently consuming.");
+            final var main = compileAndLoad(packageName, source, output);
+            assertPanicMessage(main, "reuseCollector", "A collector is already finished.");
+            assertPanicMessage(main, "reuseJoiner", "A collector is already finished.");
         } finally {
             deleteTree(output);
         }
+    }
+
+    @Test
+    public void lifecycleStateMisuseIsRejectedStatically() throws Exception {
+        final var packageName = uniquePackage("zep0197Life");
+        final var errors = resolveErrors(packageName,
+                LIFECYCLE_SOURCE.formatted(packageName));
+        assertTrue(errors.toString(), errors.stream()
+                .anyMatch(message -> message.contains("already consumed")));
+        assertTrue(errors.toString(), errors.stream()
+                .anyMatch(message -> message.contains("captured by a lambda")
+                        || message.contains("already consumed")));
     }
 
     /// ZEP-0197 stage 7: extension operators consume the binding; a second terminal or pipeline call
@@ -374,7 +403,7 @@ public final class Zep0197AcceptanceTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0197-");
         try {
             final var main = compileAndLoad(packageName, CLOSE_SOURCE.formatted(packageName), output);
-            assertEquals(11, invoke(main, "closedAbandoned"));
+            assertEquals(10, invoke(main, "closedAbandoned"));
             assertEquals(601, invoke(main, "normalExit"));
             assertEquals(101, invoke(main, "shortCircuitExit"));
             assertEquals(101, invoke(main, "raisedEffectExit"));

@@ -5,14 +5,24 @@ package zeron.collections;
 /// Implementations return a fresh iterator from `iterator()` on each call, so separate traversals
 /// do not interfere. The default members build on that single operation: `forEach` visits every
 /// element in order, and `stream` exposes the same elements as a `Stream`.
-public contract Iterable<T admits mutable> {
+public contract Iterable<T admits mutable + scoped> {
     /// Returns a new iterator positioned before the first element.
     iterator(): &Iterator<T>;
+
+    /// Returns a new receiver-tied iterator positioned before the first element.
+    ///
+    /// Scoped views implement this variant; mutable collections implement the ordinary variant.
+    scoped fn iterator(): scoped &Iterator<T>;
 
     /// Applies `consumer` to every element, in order, and discards the results.
     ///
     /// The callback runs during the call, so its effect row propagates to the caller.
     default forEach<E admits effect...>(consumer: (T) -> Unit performs E): Unit performs E {
+        for (let element in this) consumer(element);
+    }
+
+    /// Applies `consumer` to every element of a scoped view, in order.
+    default scoped fn forEach<E admits effect...>(consumer: (scoped T) -> Unit performs E): Unit performs E {
         for (let element in this) consumer(element);
     }
 
@@ -28,8 +38,24 @@ public contract Iterable<T admits mutable> {
         return result;
     }
 
+    /// Combines the elements of a scoped view from left to right into a single value.
+    default scoped fn fold<R admits mutable, E admits effect...>(
+        initial: R,
+        accumulator: (R, scoped T) -> R performs E
+    ): R performs E {
+        let mut result = initial;
+        for (let item in this) result = accumulator(result, item);
+        return result;
+    }
+
     /// Whether any element is accepted by `predicate`, stopping at the first acceptance.
     default any<E admits effect...>(predicate: (T) -> Boolean performs E): Boolean performs E {
+        for (let item in this) if (predicate(item)) return true;
+        return false;
+    }
+
+    /// Whether any element of a scoped view is accepted by `predicate`.
+    default scoped fn any<E admits effect...>(predicate: (scoped T) -> Boolean performs E): Boolean performs E {
         for (let item in this) if (predicate(item)) return true;
         return false;
     }
@@ -42,8 +68,21 @@ public contract Iterable<T admits mutable> {
         return true;
     }
 
+    /// Whether every element of a scoped view is accepted by `predicate`.
+    default scoped fn all<E admits effect...>(predicate: (scoped T) -> Boolean performs E): Boolean performs E {
+        for (let item in this) if (not predicate(item)) return false;
+        return true;
+    }
+
     /// Counts the elements by traversing the sequence.
     default count(): Int {
+        let mut total = 0;
+        for (let item in this) total = total + 1;
+        return total;
+    }
+
+    /// Counts the elements of a scoped view by traversing it.
+    default scoped fn count(): Int {
         let mut total = 0;
         for (let item in this) total = total + 1;
         return total;
@@ -56,49 +95,5 @@ public contract Iterable<T admits mutable> {
     }
 
     /// Returns a stream over the same elements, in the same order.
-    default stream(): Stream<T> = Stream.from(this);
-}
-
-/// A sequence read through a view whose elements stay inside the view's scope.
-///
-/// This is the scoped refinement of `Iterable`: views implement this contract, while the mutable
-/// collections keep the unscoped `Iterable`. A `for` loop over the refinement uses a receiver-tied
-/// cursor and binds each payload at the iterable's origin.
-public contract ScopedIterable<T admits mutable + scoped> {
-    /// Returns a new receiver-tied iterator positioned before the first element.
-    scoped fn iterator(): scoped &Iterator<T>;
-
-    /// Applies `consumer` to every element, in order, and discards the results.
-    default scoped fn forEach<E admits effect...>(consumer: (scoped T) -> Unit performs E): Unit performs E {
-        for (let element in this) consumer(element);
-    }
-
-    /// Combines the elements from left to right into a single value.
-    default scoped fn fold<R admits mutable, E admits effect...>(
-        initial: R,
-        accumulator: (R, scoped T) -> R performs E
-    ): R performs E {
-        let mut result = initial;
-        for (let item in this) result = accumulator(result, item);
-        return result;
-    }
-
-    /// Whether any element is accepted by `predicate`, stopping at the first acceptance.
-    default scoped fn any<E admits effect...>(predicate: (scoped T) -> Boolean performs E): Boolean performs E {
-        for (let item in this) if (predicate(item)) return true;
-        return false;
-    }
-
-    /// Whether every element is accepted by `predicate`.
-    default scoped fn all<E admits effect...>(predicate: (scoped T) -> Boolean performs E): Boolean performs E {
-        for (let item in this) if (not predicate(item)) return false;
-        return true;
-    }
-
-    /// Counts the elements by traversing the view.
-    default scoped fn count(): Int {
-        let mut total = 0;
-        for (let item in this) total = total + 1;
-        return total;
-    }
+    default stream(): once Stream<T> = Stream.from(this);
 }

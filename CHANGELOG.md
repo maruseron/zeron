@@ -4,6 +4,28 @@
 
 ### Compatibility and migration
 
+- `Stream` is now a `once class`. Stream-producing APIs (`source.stream()`, `Array.stream()`,
+  `StreamBuilder.build()`, `String.codePoints()`, `String.split()`, `String.splitWhitespace()`,
+  `String.lines()`, and stream extensions) return `once Stream` values, and stream operators consume
+  their receiver. `String.codePointsStrict()` and `String.splitRegex()` return
+  `Result<Iterable<...>, Error>` so the successful payload can be stored and replayed. Migrate
+  function parameters and results that carry a `Stream` to `once Stream` when ownership is passed
+  through.
+- `Stream` no longer implements `Applicative<Stream<_>>` or `Monad<Stream<_>>`. Use for-expressions,
+  the stream `flatMap` extension, or the other stream-specific operations instead of
+  `do<Stream<_>>` and generic `Applicative`/`Monad` code. The receiverless `pure` design gap is
+  recorded in draft ZEP-0267; affine `Functor` and `Filterable` remain available.
+- Receiver-context variants are accepted in explicit witness methods and higher-kinded
+  implementation blocks, and `Disposable` now declares `scoped mut dispose` and `once mut dispose`
+  variants. Context-suffixed JVM names are used for non-ordinary variants, and the standard-library
+  runtime invokes the scoped cleanup variant.
+- `Option` and `Result` replace `getOrElse` with eager `getOr` and lazy `getOrCompute(...)` taking a
+  fallback thunk. Standard-library, test, guide, and sample-program call sites are migrated.
+- The separate `ScopedIterable`, `ScopedRandomAccess`, `ScopedSized`, `ScopedSequenced`,
+  `ScopedList`, `ScopedSet`, and `ScopedMap` refinement contracts are removed. The base collection
+  contracts (`Iterable`, `RandomAccess`, `Sized`, `Sequenced`, `List`, `Set`, `Map`) declare
+  ordinary and scoped receiver-context variants instead, and the view classes implement the base
+  contracts through the scoped variants. Existing user views must implement the base contracts.
 - ZEP-0241 adds optional `related` and `explanation` fields to version-1 diagnostics JSON without
   a schema bump; consumers that ignore unknown fields are unaffected. `zeron explain --json`
   starts a separate version-1 explanation document, and `zeron check` adds a command with exit
@@ -45,6 +67,20 @@
 
 ### Standard library
 
+- Stream and contract cleanup migrated to receiver-context variants. `Functor`, `Applicative`,
+  `Monad`, `Filterable` (`mapFilter`, `filter`, `compact`), and `Disposable` declare affine
+  receiver-context variants alongside ordinary equivalents. `Stream` is a `once class` with affine
+  `Functor`/`Filterable` witnesses, explicit affine `filter` and `compact`, and a stream-specific
+  `flatMap` extension; the temporary `filter` extension was removed. HKT default helpers and
+  evidence selection are variant-aware, and `Pipe` lowering no longer consumes an affine receiver
+  twice during expected-type resolution.
+- Hardened collection, stream, and option behavior. `Stream.ap` iterates its value source once and
+  re-iterates its function source per value; streams open their source cursor lazily on first pull
+  while still closing or cancelling abandoned cursors; `Collector` implementations and
+  `StringJoiner` are one-shot and panic if reused after finish; `Stream` flat-map and terminal
+  loops share implementations; nested indexing failures forward their complete message; and
+  `HashTable.replaceEntry`/`removeEntry` update entry links directly. `Option`/`Result` now expose
+  eager `getOr` and lazy `getOrCompute`.
 - ZEP-0214: documented the 1.0 resource-management contract in the resource-management guide,
   including `DisposeFailure` fields, suppression precedence and `with suppressed as`, the
   no-suspension rule for `dispose`, the standard-library coverage checklist for every public

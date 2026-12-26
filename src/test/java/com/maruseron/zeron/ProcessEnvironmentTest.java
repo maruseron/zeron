@@ -30,8 +30,8 @@ public final class ProcessEnvironmentTest {
                 import zeron.process.exit;
                 import zeron.process.workingDirectory;
                 fn main(args: Array<String>): Unit performs IoFailure {
-                    println(lookup(args[0]).getOrElse("<missing>"));
-                    println(lookup(args[1]).getOrElse("<missing>"));
+                    println(lookup(args[0]).getOr("<missing>"));
+                    println(lookup(args[1]).getOr("<missing>"));
                     println(workingDirectory().toString());
                     if (args[2] == "exit") exit(37);
                 }

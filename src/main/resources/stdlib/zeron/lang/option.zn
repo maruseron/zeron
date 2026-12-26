@@ -29,9 +29,20 @@ public extension<T admits nullable + mutable + scoped> Option<T> {
 
     /// Returns the contained value, or `other` when this option is `None`.
     ///
-    /// `other` is evaluated eagerly regardless of the case.
-    public scoped fn getOrElse(other: T): scoped T =
+    /// `other` is evaluated eagerly regardless of the case. Use `getOrCompute` to defer a
+    /// fallback that is expensive or only valid when this option is `None`.
+    public scoped fn getOr(other: T): scoped T =
         if (this matches Option.Some(value)) then value else other;
+
+    /// Returns the contained value, or calls `other` to produce a fallback when this option is
+    /// `None`.
+    ///
+    /// `other` is evaluated only when this option is `None`.
+    public scoped fn getOrCompute(other: () -> scoped T): scoped T =
+        match (this) {
+            case Some(value) -> value;
+            case None() -> other();
+        };
 
     // TODO: migrate this method towards a more standard signature
     /// Reduces this option to a single value by choosing the matching branch.

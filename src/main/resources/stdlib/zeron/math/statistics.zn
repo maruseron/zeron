@@ -31,10 +31,10 @@ namespace Statistics {
         if (sorted.isEmpty()) return Option<Float>.None();
         let mut outer = 1;
         while (outer < sorted.size) {
-            let value = sorted.at(outer).getOrElse(0.0);
+            let value = sorted.at(outer).getOr(0.0);
             let mut inner = outer - 1;
-            while (inner >= 0 and sorted.at(inner).getOrElse(0.0) > value) {
-                sorted.replaceAt(inner + 1, sorted.at(inner).getOrElse(0.0));
+            while (inner >= 0 and sorted.at(inner).getOr(0.0) > value) {
+                sorted.replaceAt(inner + 1, sorted.at(inner).getOr(0.0));
                 inner = inner - 1;
             }
             sorted.replaceAt(inner + 1, value);
@@ -42,8 +42,8 @@ namespace Statistics {
         }
         let middle = sorted.size / 2;
         if (sorted.size % 2 == 1) return sorted.at(middle);
-        let lower = sorted.at(middle - 1).getOrElse(0.0);
-        let upper = sorted.at(middle).getOrElse(0.0);
+        let lower = sorted.at(middle - 1).getOr(0.0);
+        let upper = sorted.at(middle).getOr(0.0);
         return Option.Some((lower + upper) / 2.0);
     }
 
@@ -54,7 +54,7 @@ namespace Statistics {
     public fn variance(values: Iterable<Float>): Option<Float> {
         let meanValue = mean(values);
         if (meanValue matches Option.None()) return Option<Float>.None();
-        let average = meanValue.getOrElse(0.0);
+        let average = meanValue.getOr(0.0);
         let mut squaredDeviations = 0.0;
         let mut count = 0;
         for (let value in values) {
@@ -71,7 +71,7 @@ namespace Statistics {
     public fn sampleVariance(values: Iterable<Float>): Option<Float> {
         let meanValue = mean(values);
         if (meanValue matches Option.None()) return Option<Float>.None();
-        let average = meanValue.getOrElse(0.0);
+        let average = meanValue.getOr(0.0);
         let mut squaredDeviations = 0.0;
         let mut count = 0;
         for (let value in values) {

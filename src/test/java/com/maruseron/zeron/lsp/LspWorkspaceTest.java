@@ -1792,7 +1792,7 @@ public class LspWorkspaceTest {
         final var hover = hoverAt(snapshot, project.entry(), source, "map");
 
         assertTrue(hover,
-                hover.contains("fn map<A, B>(this: Stream<A>, transform: A -> B) -> Stream<B>"));
+                hover.contains("fn map<A, B>(\n    this: once Stream<A>,\n    transform: A -> B\n) -> Stream<B>"));
         assertFalse(hover, hover.contains("transform: (A) -> B"));
     }
 

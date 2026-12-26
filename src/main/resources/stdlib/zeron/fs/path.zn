@@ -69,7 +69,7 @@ public class Path is Eq<Path>, Display {
     public extension(): Option<String> {
         let name = this.fileName();
         if (not name.isSome()) return Option<String>.None();
-        let text = name.getOrElse("");
+        let text = name.getOr("");
         let dot = text.lastIndexOf(".");
         if (dot <= 0 or dot >= text.length() - 1) return Option<String>.None();
         return text.substring(dot + 1, text.length());
@@ -82,7 +82,7 @@ public class Path is Eq<Path>, Display {
     public fileNameWithoutExtension(): Option<String> {
         let name = this.fileName();
         if (not name.isSome()) return Option<String>.None();
-        let text = name.getOrElse("");
+        let text = name.getOr("");
         let dot = text.lastIndexOf(".");
         if (dot <= 0 or dot >= text.length() - 1) return Option.Some(text);
         return text.substring(0, dot);
@@ -206,7 +206,7 @@ fn metadataKind(value: Int): PathKind = match (value) {
 
 fn timestampAt(seconds: Long, nanoseconds: Int): Timestamp =
     Timestamp.fromEpochSecondsAndNanoseconds(seconds, nanoseconds)
-        .getOrElse(Timestamp.fromEpochSeconds(seconds));
+        .getOr(Timestamp.fromEpochSeconds(seconds));
 
 fn optionalTimestamp(present: Boolean, seconds: Long, nanoseconds: Int): Option<Timestamp> {
     if (not present) return Option<Timestamp>.None();

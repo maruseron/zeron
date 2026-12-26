@@ -41,7 +41,7 @@ public final class Zep0238AcceptanceTest {
     }
 
     @Test
-    public void rejectsMutatingMembersAndElementPublishingOnRefinements() {
+    public void rejectsMutatingMembersAndElementPublishingOnScopedContracts() {
         assertResolutionErrorContaining("""
                 contract ScopedBag<T admits mutable + scoped> {
                     mut add(value: T): Boolean;
@@ -54,11 +54,13 @@ public final class Zep0238AcceptanceTest {
                 """, "an element-publishing property");
         assertResolutionErrorContaining("""
                 contract ScopedBag<T admits mutable + scoped> {
+                    scoped fn iterator(): scoped &zeron.collections.Iterator<T>;
                     get(): T;
                 }
                 """, "outside the scoped read surface");
         assertResolutionErrorContaining("""
                 contract ScopedBag<T admits mutable + scoped> {
+                    scoped fn iterator(): scoped &zeron.collections.Iterator<T>;
                     keepAll(): ScopedBag<T>;
                 }
                 """, "outside the scoped read surface");
@@ -80,7 +82,8 @@ public final class Zep0238AcceptanceTest {
                 """);
         assertResolutionErrorContaining("""
                 contract ScopedReads<T admits mutable + scoped> {
-                    forEach(action: (T) -> Unit): Unit;
+                    scoped fn iterator(): scoped &zeron.collections.Iterator<T>;
+                    leak(action: (T) -> T): T;
                 }
                 """, "outside the scoped read surface");
     }
@@ -140,29 +143,26 @@ public final class Zep0238AcceptanceTest {
     }
 
     @Test
-    public void rejectsImplementingBothBaseAndRefinementContracts() {
-        assertResolutionErrorContaining(FILE + """
-                contract BaseBag<T admits mutable> {
+    public void acceptsBothReceiverVariantsOnOneContract() {
+        assertNoResolutionErrors(FILE + """
+                contract Bag<T admits mutable + scoped> {
                     iterator(): &zeron.collections.Iterator<T>;
-                }
-                contract ScopedBaseBag<T admits mutable + scoped> {
                     scoped fn iterator(): scoped &zeron.collections.Iterator<T>;
                 }
-                class Both<T admits mutable + scoped>
-                    is BaseBag<T>, ScopedBaseBag<T> {
+                class Both<T admits mutable + scoped> is Bag<T> {
                     cursor: &zeron.collections.Iterator<T>;
                     public constructor new;
                     public iterator(): &zeron.collections.Iterator<T> = this.cursor;
                     public scoped fn iterator(): scoped &zeron.collections.Iterator<T> =
                         this.cursor;
                 }
-                """, "cannot implement both base contract");
+                """);
     }
 
     @Test
-    public void acceptsTheForProtocolOverTheScopedRefinement() {
+    public void acceptsTheForProtocolOverScopedIteration() {
         assertNoResolutionErrors(FILE + """
-                fn total(values: zeron.collections.ScopedIterable<scoped File>): Long {
+                fn total(values: zeron.collections.Iterable<scoped File>): Long {
                     let mut sum = 0L;
                     for (let item in values) {
                         sum = sum + item.size();
@@ -171,7 +171,7 @@ public final class Zep0238AcceptanceTest {
                 }
                 """);
         assertResolutionErrorContaining(FILE + """
-                fn leak(values: zeron.collections.ScopedIterable<scoped File>): File {
+                fn leak(values: zeron.collections.Iterable<scoped File>): File {
                     for (let item in values) {
                         return item;
                     }
@@ -203,23 +203,23 @@ public final class Zep0238AcceptanceTest {
     public void resolvesTheStdlibViewsThroughTheScopedSurface() {
         assertNoResolutionErrors("""
                 import zeron.collections.ArrayList;
-                import zeron.collections.ScopedList;
+                import zeron.collections.List;
                 class File {
                     public constructor new;
                     public scoped fn size(): Long = 1L;
                 }
-                fn total(values: ScopedList<scoped File>): Long {
+                fn total(values: List<scoped File>): Long {
                     let mut sum = 0L;
                     for (let item in values) {
                         sum = sum + item.size();
                     }
                     return sum + values.fold(0L, (acc, item) -> acc + item.size());
                 }
-                fn hasLarge(values: ScopedList<scoped File>): Boolean =
+                fn hasLarge(values: List<scoped File>): Boolean =
                     values.any(item -> item.size() > 10L);
-                fn allPositive(values: ScopedList<scoped File>): Boolean =
+                fn allPositive(values: List<scoped File>): Boolean =
                     values.all(item -> item.size() > 0L);
-                fn countValues(values: ScopedList<scoped File>): Int = values.count();
+                fn countValues(values: List<scoped File>): Int = values.count();
                 fn fromList(list: ArrayList<File>): Long {
                     let view = list.view();
                     return total(view);
@@ -636,18 +636,24 @@ public final class Zep0238AcceptanceTest {
     }
 
     @Test
-    public void stdlibProvidesTheScopedRefinementFamily() {
+    public void stdlibProvidesMergedCollectionContractsWithScopedViews() {
         assertNoResolutionErrors("""
-                import zeron.collections.ScopedIterable;
-                import zeron.collections.ScopedList;
-                import zeron.collections.ScopedRandomAccess;
-                import zeron.collections.ScopedSequenced;
-                import zeron.collections.ScopedSized;
-                fn sizeOf<T admits mutable + scoped>(values: ScopedList<T>): Int = values.size;
-                fn firstOf(values: ScopedSequenced<Int>): zeron.lang.Option<Int> =
+                import zeron.collections.Iterable;
+                import zeron.collections.List;
+                import zeron.collections.RandomAccess;
+                import zeron.collections.Sequenced;
+                import zeron.collections.Sized;
+                fn sizeOf<T admits mutable + scoped>(values: List<T>): Int = values.size;
+                fn firstOf(values: Sequenced<Int>): zeron.lang.Option<Int> =
                     values.first();
-                fn atOf(values: ScopedRandomAccess<Int>): zeron.lang.Option<Int> =
+                fn atOf(values: RandomAccess<Int>): zeron.lang.Option<Int> =
                     values.at(0);
+                fn iterate(values: Iterable<scoped Int>): Int {
+                    let mut total = 0;
+                    for (let item in values) total += item;
+                    return total;
+                }
+                fn sized(values: Sized<Int>): Int = values.size;
                 """);
     }
 

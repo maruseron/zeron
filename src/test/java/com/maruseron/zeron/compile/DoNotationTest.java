@@ -271,27 +271,18 @@ public final class DoNotationTest {
     }
 
     @Test
-    public void nestedStreamBindsDispatchThroughTheMonadWitness() throws Exception {
-        final var packageName = "doCartesian" + suffix();
-        final var source = """
-                package %s;
-
+    public void nestedStreamBindsRequireARemovedMonadWitness() {
+        assertDiagnostic("""
                 import zeron.collections.Stream;
                 import zeron.collections.Stream.*;
 
-                fn cartesian(xs: Stream<Int>, ys: () -> Stream<Int>): Stream<Int> = do<Stream<_>> {
-                    let x <- xs;
-                    let y <- ys();
-                    yield x * 100 + y;
-                };
-
-                fn total(): Int = cartesian(Stream<Int>.of(1, 2), () -> Stream<Int>.of(10, 20))
-                    .fold(0, (accumulator, value) -> accumulator + value);
-                """.formatted(packageName);
-        try (final var loader = compile(packageName, source)) {
-            final var main = loader.loadClass(packageName + ".Main");
-            assertEquals(660, main.getMethod("total").invoke(null));
-        }
+                fn cartesian(xs: once Stream<Int>, ys: () -> once Stream<Int>): once Stream<Int> =
+                    do<Stream<_>> {
+                        let x <- xs;
+                        let y <- ys();
+                        yield x * 100 + y;
+                    };
+                """, "No contract witness provides 'flatMap'");
     }
 
     @Test
@@ -380,7 +371,7 @@ public final class DoNotationTest {
                 import zeron.collections.Stream;
                 import zeron.collections.Stream.*;
 
-                fn evens(values: Stream<Int>): Stream<Int> = do<Stream<_>> {
+                fn evens(values: once Stream<Int>): once Stream<Int> = do<Stream<_>> {
                     let value <- values;
                     if (value %% 2 == 0);
                     yield value * 10;
@@ -397,7 +388,7 @@ public final class DoNotationTest {
                     yield first + second;
                 };
 
-                fn guardedDivide(): Stream<Int> = do<Stream<_>> {
+                fn guardedDivide(): once Stream<Int> = do<Stream<_>> {
                     let value <- Stream<Int>.of(0);
                     if (100 / value > 0);
                     yield value;

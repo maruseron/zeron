@@ -31,7 +31,7 @@ public final class FloatSemanticsTest {
                 fn isNan(value: Float): Boolean = value.isNaN();
                 fn isFinite(value: Float): Boolean = value.isFinite();
                 fn signIsSome(value: Float): Boolean = value.sign.isSome();
-                fn signOr(value: Float): Int = value.sign.getOrElse(99);
+                fn signOr(value: Float): Int = value.sign.getOr(99);
                 fn equal(left: Float, right: Float): Boolean = left == right;
                 fn notEqual(left: Float, right: Float): Boolean = left != right;
                 fn less(left: Float, right: Float): Boolean = left < right;

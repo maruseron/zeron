@@ -42,7 +42,7 @@ public final class LongSemanticsTest {
                     case _ -> 0;
                 };
                 fn widened(): Long = 42.toLong();
-                fn narrowed(value: Long): Int = value.toInt().getOrElse(-1);
+                fn narrowed(value: Long): Int = value.toInt().getOr(-1);
                 fn identity<T>(value: T): T = value;
                 fn generic(): Long = identity(42L);
                 fn arrayValue(): Long = [42L][0];

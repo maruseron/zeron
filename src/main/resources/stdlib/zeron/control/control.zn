@@ -14,6 +14,9 @@ import zeron.function.identity;
 public contract Functor<F<_>> {
     /// Applies `transform` to the value inside this structure.
     map<A, B>(this: F<A>, transform: A -> B): F<B>;
+
+    /// Applies `transform` to the value inside an affine structure and keeps the result affine.
+    once fn map<A, B>(this: F<A>, transform: A -> B): once F<B>;
 }
 
 fn applySecond<A admits mutable, B admits mutable, C admits mutable>(
@@ -30,6 +33,8 @@ public contract Applicative<F<_>> requires Functor<F> {
     pure<A>(value: A): F<A>;
     /// Applies each wrapped function to the wrapped value.
     ap<A, B>(this: F<A>, transform: F<A -> B>): F<B>;
+    /// Applies an affine wrapped function to an affine wrapped value and keeps the result affine.
+    once fn ap<A, B>(this: F<A>, transform: once F<A -> B>): once F<B>;
 
     /// Combines two wrapped values with `combine`.
     default map2<A, B, C>(
@@ -48,6 +53,8 @@ public contract Applicative<F<_>> requires Functor<F> {
 public contract Monad<M<_>> requires Applicative<M> {
     /// Applies `transform` to the wrapped value and keeps the resulting structure as it is.
     flatMap<A, B>(this: M<A>, transform: A -> M<B>): M<B>;
+    /// Applies `transform` to an affine wrapped value and keeps the result affine.
+    once fn flatMap<A, B>(this: M<A>, transform: (A) -> once M<B>): once M<B>;
 
     /// Collapses one level of nesting.
     default flatten<A>(this: M<M<A>>): M<A> =
@@ -97,6 +104,8 @@ public contract Alternative<F<_>> requires Applicative<F> {
 public contract Filterable<F<_>> requires Functor<F> {
     /// Applies `transform` to each element, keeping only those that produced `Some`.
     mapFilter<A, B>(this: F<A>, transform: A -> Option<B>): F<B>;
+    /// Applies `transform` to an affine structure and keeps only the produced `Some` values.
+    once fn mapFilter<A, B>(this: F<A>, transform: A -> Option<B>): once F<B>;
 
     /// Keeps only the elements that satisfy `predicate`.
     default filter<A>(this: F<A>, predicate: A -> Boolean): F<A> =
@@ -104,9 +113,18 @@ public contract Filterable<F<_>> requires Functor<F> {
             if (predicate(a))
             then Option.Some(a)
             else Option.None<A>());
+    /// Keeps only the elements of an affine structure that satisfy a borrowing `predicate`.
+    default once fn filter<A>(this: F<A>, predicate: (borrow A) -> Boolean): once F<A> =
+        this.mapFilter(a ->
+            if (predicate(a))
+            then Option.Some(a)
+            else Option.None<A>());
 
     /// Drops the `None`s and unwraps the `Some`s.
     default compact<A>(this: F<Option<A>>): F<A> =
+        this.mapFilter(identity);
+    /// Drops the `None`s and unwraps the `Some`s of an affine structure.
+    default once fn compact<A>(this: F<Option<A>>): once F<A> =
         this.mapFilter(identity);
 }
 

@@ -43,7 +43,14 @@ public final class SyntheticNames {
     }
 
     public static String hktDefaultMethod(final String contractName, final String methodName) {
-        return "$zeron$hkt$default$" + sourceId(contractName + "#" + methodName) + "$" + methodName;
+        return hktDefaultMethod(contractName, methodName,
+                com.maruseron.zeron.domain.ReceiverContext.ORDINARY);
+    }
+
+    public static String hktDefaultMethod(final String contractName, final String methodName,
+                                          final com.maruseron.zeron.domain.ReceiverContext context) {
+        return "$zeron$hkt$default$" + sourceId(contractName + "#" + methodName + "#" + context.name())
+                + "$" + context.jvmName(methodName);
     }
 
     public static String hktDefaultOwner(final String contractName) {

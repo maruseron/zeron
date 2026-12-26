@@ -39,7 +39,7 @@ public final class TimeApiTest {
                 fn safeAddition(): Long =
                     Duration.fromNanoseconds(40L)
                         .plus(Duration.fromNanoseconds(2L))
-                        .getOrElse(Duration.zero()).nanoseconds;
+                        .getOr(Duration.zero()).nanoseconds;
                 fn subtractionIsRepresentable(): Boolean =
                     Duration.fromNanoseconds(-9223372036854775808L)
                         .minus(Duration.fromNanoseconds(1L)).isSome();
@@ -139,7 +139,7 @@ public final class TimeApiTest {
                     let millis = Timestamp.fromEpochMilliseconds(1234567890123L);
                     let seconds = Timestamp.fromEpochSeconds(1234567890L);
                     let pair = Timestamp.fromEpochSecondsAndNanoseconds(1234567890L, 123000000)
-                        .getOrElse(seconds);
+                        .getOr(seconds);
                     let negative = Timestamp.fromEpochMilliseconds(-1L);
                     return millis.epochSeconds == 1234567890L
                         and millis.nanoseconds == 123000000
@@ -157,11 +157,11 @@ public final class TimeApiTest {
                 fn orderingEqualityAndHash(): Boolean {
                     let zero: Timestamp = Timestamp.fromEpochSeconds(0L);
                     let earlier: Timestamp =
-                        Timestamp.fromEpochSecondsAndNanoseconds(0L, 999999999).getOrElse(zero);
+                        Timestamp.fromEpochSecondsAndNanoseconds(0L, 999999999).getOr(zero);
                     let later: Timestamp = Timestamp.fromEpochSeconds(1L);
                     let left: Timestamp = Timestamp.fromEpochMilliseconds(1500L);
                     let right: Timestamp =
-                        Timestamp.fromEpochSecondsAndNanoseconds(1L, 500000000).getOrElse(zero);
+                        Timestamp.fromEpochSecondsAndNanoseconds(1L, 500000000).getOr(zero);
                     return earlier < later
                         and earlier != later
                         and left == right
@@ -169,12 +169,12 @@ public final class TimeApiTest {
                 }
                 fn checkedArithmetic(): Boolean {
                     let zero = Timestamp.fromEpochSeconds(0L);
-                    let stamp = Timestamp.fromEpochSecondsAndNanoseconds(0L, 900000000).getOrElse(zero);
-                    let after = stamp.plus(Duration.fromNanoseconds(200000000L)).getOrElse(zero);
-                    let before = after.minus(Duration.fromNanoseconds(200000000L)).getOrElse(zero);
+                    let stamp = Timestamp.fromEpochSecondsAndNanoseconds(0L, 900000000).getOr(zero);
+                    let after = stamp.plus(Duration.fromNanoseconds(200000000L)).getOr(zero);
+                    let before = after.minus(Duration.fromNanoseconds(200000000L)).getOr(zero);
                     let max = Timestamp.fromEpochSeconds(9223372036854775807L);
                     let maximum = Timestamp.fromEpochSecondsAndNanoseconds(
-                        9223372036854775807L, 999999999).getOrElse(zero);
+                        9223372036854775807L, 999999999).getOr(zero);
                     let min = Timestamp.fromEpochSeconds(-9223372036854775808L);
                     return after.epochSeconds == 1L
                         and after.nanoseconds == 100000000
@@ -186,35 +186,35 @@ public final class TimeApiTest {
                 }
                 fn elapsedDifferences(): Boolean {
                     let zero = Timestamp.fromEpochSeconds(0L);
-                    let earlier = Timestamp.fromEpochSecondsAndNanoseconds(10L, 900000000).getOrElse(zero);
-                    let later = Timestamp.fromEpochSecondsAndNanoseconds(12L, 100000000).getOrElse(zero);
-                    let diff = later.elapsedSince(earlier).getOrElse(Duration.zero()).nanoseconds;
+                    let earlier = Timestamp.fromEpochSecondsAndNanoseconds(10L, 900000000).getOr(zero);
+                    let later = Timestamp.fromEpochSecondsAndNanoseconds(12L, 100000000).getOr(zero);
+                    let diff = later.elapsedSince(earlier).getOr(Duration.zero()).nanoseconds;
                     let min = Timestamp.fromEpochSeconds(-9223372036854775808L);
                     let max = Timestamp.fromEpochSeconds(9223372036854775807L);
-                    let minimum = Timestamp.fromEpochSecondsAndNanoseconds(-9223372036L, 0).getOrElse(zero);
-                    let withNanos = Timestamp.fromEpochSecondsAndNanoseconds(0L, 854775808).getOrElse(zero);
+                    let minimum = Timestamp.fromEpochSecondsAndNanoseconds(-9223372036L, 0).getOr(zero);
+                    let withNanos = Timestamp.fromEpochSecondsAndNanoseconds(0L, 854775808).getOr(zero);
                     let maximum = Timestamp.fromEpochSecondsAndNanoseconds(9223372036L, 854775808)
-                        .getOrElse(zero);
-                    let oneNano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOrElse(zero);
+                        .getOr(zero);
+                    let oneNano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOr(zero);
                     return diff == 1200000000L
-                        and later.elapsedSince(later).getOrElse(Duration.fromNanoseconds(1L)).nanoseconds == 0L
-                        and earlier.elapsedSince(later).getOrElse(Duration.zero()).nanoseconds
+                        and later.elapsedSince(later).getOr(Duration.fromNanoseconds(1L)).nanoseconds == 0L
+                        and earlier.elapsedSince(later).getOr(Duration.zero()).nanoseconds
                             == -1200000000L
                         and max.elapsedSince(min).isSome() == false
                         and min.elapsedSince(max).isSome() == false
-                        and minimum.elapsedSince(withNanos).getOrElse(Duration.zero()).nanoseconds
+                        and minimum.elapsedSince(withNanos).getOr(Duration.zero()).nanoseconds
                             == -9223372036854775808L
-                        and maximum.elapsedSince(oneNano).getOrElse(Duration.zero()).nanoseconds
+                        and maximum.elapsedSince(oneNano).getOr(Duration.zero()).nanoseconds
                             == 9223372036854775807L;
                 }
                 fn canonicalDisplay(): Boolean {
                     let zero = Timestamp.fromEpochSeconds(0L);
                     let leap = Timestamp.fromEpochSecondsAndNanoseconds(1709210096L, 123456789)
-                        .getOrElse(zero);
+                        .getOr(zero);
                     let millis = Timestamp.fromEpochSecondsAndNanoseconds(1L, 500000000)
-                        .getOrElse(zero);
-                    let micros = Timestamp.fromEpochSecondsAndNanoseconds(1L, 5000).getOrElse(zero);
-                    let nano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOrElse(zero);
+                        .getOr(zero);
+                    let micros = Timestamp.fromEpochSecondsAndNanoseconds(1L, 5000).getOr(zero);
+                    let nano = Timestamp.fromEpochSecondsAndNanoseconds(0L, 1).getOr(zero);
                     return zero.toString() == "1970-01-01T00:00:00Z"
                         and Timestamp.fromEpochSeconds(-1L).toString()
                             == "1969-12-31T23:59:59Z"
@@ -328,7 +328,7 @@ public final class TimeApiTest {
 
                     public fn timestampText(): String =
                         Timestamp.fromEpochSecondsAndNanoseconds(0L, 1)
-                            .getOrElse(Timestamp.fromEpochSeconds(0L)).toString();
+                            .getOr(Timestamp.fromEpochSeconds(0L)).toString();
                     public fn fixedClockWorks(): Boolean {
                         let stamp = Timestamp.fromEpochSeconds(1709210096L);
                         return WallClock.fixed(stamp).now() == stamp;
@@ -336,7 +336,7 @@ public final class TimeApiTest {
                     public fn elapsedNanos(): Long {
                         let earlier = Timestamp.fromEpochSeconds(1L);
                         let later = Timestamp.fromEpochSeconds(2L);
-                        return later.elapsedSince(earlier).getOrElse(Duration.zero()).nanoseconds;
+                        return later.elapsedSince(earlier).getOr(Duration.zero()).nanoseconds;
                     }
                     """);
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(

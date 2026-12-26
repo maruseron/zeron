@@ -18,8 +18,8 @@ let compiled = Regex.compile("(?<word>[a-z]+)-([0-9]+)");
 match (compiled) {
     case Result.Ok(regex) -> match (regex.find("abc-42")) {
         case Option.Some(found) ->
-            println(found.text + "|" + found.group(1).getOrElse("missing")
-                + "|" + found.namedGroup("word").getOrElse("missing")
+            println(found.text + "|" + found.group(1).getOr("missing")
+                + "|" + found.namedGroup("word").getOr("missing")
                 + "|" + found.start.toString());
         case Option.None() -> println("no match");
     };

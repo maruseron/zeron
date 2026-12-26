@@ -86,7 +86,7 @@ public final class FileSystemTextIoTest {
                         performs IoFailure, DisposeFailure {
                     using (let reader: &Reader = openReader(Path.from(value))) {
                         let count = reader.read(bytes, 0, bytes.length);
-                        return count.getOrElse(-1);
+                        return count.getOr(-1);
                     }
                 }
                 public fn readPartialCounts(value: String, bytes: &ByteArray): Int
@@ -95,9 +95,9 @@ public final class FileSystemTextIoTest {
                         let first = reader.read(bytes, 0, bytes.length);
                         let second = reader.read(bytes, 0, bytes.length);
                         let end = reader.read(bytes, 0, bytes.length);
-                        return first.getOrElse(-1) * 100
-                            + second.getOrElse(-1) * 10
-                            + end.getOrElse(-1);
+                        return first.getOr(-1) * 100
+                            + second.getOr(-1) * 10
+                            + end.getOr(-1);
                     }
                 }
                 public fn readEof(value: String, bytes: &ByteArray): Boolean

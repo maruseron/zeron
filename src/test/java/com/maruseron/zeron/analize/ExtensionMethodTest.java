@@ -927,7 +927,7 @@ public final class ExtensionMethodTest {
                     package app;
                     fn positive(): Float = 2147483647.toFloat();
                     fn negative(): Float = (-2147483647 - 1).toFloat();
-                    fn converted(value: Float): Int = value.toInt().getOrElse(0);
+                    fn converted(value: Float): Int = value.toInt().getOr(0);
                     fn hasValue(value: Float): Boolean = value.toInt().isSome();
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(

@@ -133,8 +133,8 @@ public class ConsList<T admits mutable>
 
 /// A read-only view of a `ConsList`.
 public class ConsListView<T admits mutable + scoped>
-    is ScopedList<T>,
-       ScopedSequenced<T> {
+    is List<T>,
+       Sequenced<T> {
     source: ConsList<T>;
 
     private constructor new;

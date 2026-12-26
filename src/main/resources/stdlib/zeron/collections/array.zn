@@ -32,7 +32,7 @@ public extension<T admits nullable + mutable> Array<T> {
 /// Streaming over arrays.
 public extension<T admits mutable> Array<T> {
     /// Returns a stream over this array's elements, in index order.
-    public fn stream(): Stream<T> {
+    public fn stream(): once Stream<T> {
         return Stream.fromArray(this);
     }
 }

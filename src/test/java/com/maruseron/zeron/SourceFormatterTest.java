@@ -619,9 +619,10 @@ public final class SourceFormatterTest {
             if (path.getFileName().toString().equals("iterable.zn")) {
                 assertTrue(path + ": " + output,
                         output.replaceAll("\\s+", " ")
-                                .contains("public contract Iterable<T admits mutable> {"));
+                                .contains("public contract Iterable<T admits mutable + scoped> {"));
                 assertTrue(output.contains("iterator(): &Iterator<T>;"));
-                assertTrue(output.contains("default stream(): Stream<T> = Stream.from(this);"));
+                assertTrue(output.contains("scoped fn iterator(): scoped & Iterator<T>;"));
+                assertTrue(output.contains("default stream(): once Stream<T> = Stream.from(this);"));
                 assertTrue(output.contains("for (let element in this) consumer(element);"));
             }
             if (path.getFileName().toString().equals("result.zn")) {

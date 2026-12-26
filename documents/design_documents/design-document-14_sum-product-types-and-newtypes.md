@@ -114,7 +114,7 @@ ZEP-0092; the data-class declaration alone does not enable serialization.
 ### Bundled `Option<T>`
 
 The bundled `zeron.lang.Option<T>` is implemented as `Some(value: T) | None`. Its case constructors
-are `Option.Some(value)` and `Option<T>.None()`. Operations including `isSome`, `getOrElse`, `fold`,
+are `Option.Some(value)` and `Option<T>.None()`. Operations including `isSome`, `getOr`, `getOrCompute`, `fold`,
 `map`, and `filter` are public extensions over the sum, so they use ordinary static extension
 dispatch rather than generated case-class methods. Iterators and other standard-library APIs
 continue to use `Option<T>` as their result type.

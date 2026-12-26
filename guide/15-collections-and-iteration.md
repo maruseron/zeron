@@ -48,8 +48,9 @@ public type Step<T admits nullable + mutable + scoped> =
       Yield(value: T)
     | Done;
 
-public contract Iterable<T admits mutable> {
+public contract Iterable<T admits mutable + scoped> {
     iterator(): &Iterator<T>;
+    scoped fn iterator(): scoped &Iterator<T>;
 }
 
 public contract Iterator<T admits nullable + mutable + scoped> {
@@ -67,13 +68,58 @@ presence or absence of a value and is explained in [Option and Result](19-option
 callable through a sealed cursor or carrier, and pattern matching binds the payload at that origin.
 A read-only container can opt in with `admits scoped` / `admits once`; see
 [generics](13-generics.md) for the supported shape and the `Box<scoped T>` source form. A mutable
-collection keeps its unscoped `Iterable` contract and exposes a read-only view through its `view()`
-factory, for example `ArrayListView<T>` or `HashMapView<K, V>`. Views implement the scoped
-refinement contracts (`ScopedIterable`, `ScopedSized`, `ScopedList`, `ScopedSet`, `ScopedMap`, and
-the scoped sequence capabilities). A `for` loop over a view uses a receiver-tied cursor and binds
-each payload at the view's origin. Views are live: reads see later writes through the mutable
-collection.
+collection keeps its base contracts and implements their ordinary variants; it exposes a read-only
+view through its `view()` factory, for example `ArrayListView<T>` or `HashMapView<K, V>`. Views
+implement the same base contracts (`Iterable`, `List`, `Set`, `Map`, `Sized`, `RandomAccess`, and
+`Sequenced`) through their scoped variants. A `for` loop over a view uses a receiver-tied cursor
+and binds each payload at the view's origin. Views are live: reads see later writes through the
+mutable collection.
 The loop takes care of asking for items until there are no more.
+
+### Ordinary and scoped variants
+
+Some contract operations need two forms: one for an ordinary receiver and one for a scoped
+receiver. The contract declares both forms with the same name. The ordinary form has no receiver
+qualifier. The scoped form adds `scoped` to the method and marks a receiver-tied result with
+`scoped`:
+
+```zeron
+public contract Iterable<T admits mutable + scoped> {
+    iterator(): &Iterator<T>;
+    scoped fn iterator(): scoped &Iterator<T>;
+}
+```
+
+The `admits mutable + scoped` marker on `T` says which argument types the contract accepts. It
+does not say which variants a class implements. A class declares only the variants it supports:
+
+```zeron
+// Simplified from the standard library; other members are omitted.
+public class ArrayList<T admits mutable> is List<T> {
+    public iterator(): &Iterator<T> =
+        ArrayListIterator<T>.from(this, this.modifications);
+}
+
+// Simplified from the standard library; other members are omitted.
+public class ArrayListView<T admits mutable + scoped> is List<T> {
+    public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
+}
+```
+
+Three rules apply:
+
+- An omitted variant is unsupported. `ArrayList` has no `scoped fn iterator`, so it supports
+  ordinary iteration only. `ArrayListView` has no ordinary `iterator`, so it supports scoped
+  iteration only.
+- A default method belongs to the variant it calls. Ordinary `forEach`, `fold`, `any`, `all`, and
+  `count` use the ordinary `iterator`. Their scoped versions use the scoped `iterator`. A class
+  receives a default only when the variant it depends on is supported.
+- Only operations whose element origin matters need both variants. `iterator` and callback-taking
+  defaults do. Scalar observations such as `size` remain ordinary and work on both receivers.
+
+An `Iterable` implementer must supply at least one `iterator` variant. A mutable collection can
+supply only the ordinary variant. A scoped view can supply only the scoped variant. It does not
+need both.
 
 An iterator is mutable because it remembers its position and moves forward each time `next()` is
 called. If you define a type that conforms to `Iterable<T>` and returns an appropriate iterator,
@@ -313,18 +359,18 @@ let queue = PriorityQueue<Int>.empty();
 queue.add(3);
 queue.add(1);
 queue.add(2);
-let smallest = queue.poll().getOrElse(-1); // 1
+let smallest = queue.poll().getOr(-1); // 1
 
 let ports = SortedMap<String, Int>.empty();
 ports.put("http", 80);
 ports.put("https", 443);
-let firstKey = ports.firstKey().getOrElse(""); // http
+let firstKey = ports.firstKey().getOr(""); // http
 
 let ids = SortedSet<Int>.empty();
 ids.add(3);
 ids.add(1);
 ids.add(3); // ignored: already present
-let first = ids.first().getOrElse(-1); // 1
+let first = ids.first().getOr(-1); // 1
 ```
 
 `SortedSet` and `SortedMap` use the element's `compareTo`, not `Eq`, so two values that compare
@@ -339,8 +385,9 @@ raises a fixed panic, and the base collection iterators follow the same rule. Re
 an existing slot or key is not a structural change. `SortedSet` iterates ascending elements.
 
 A `Stream<T>` is useful when you want to describe steps for producing or transforming values. It
-is a one-shot lazy pipeline: it is not an `Iterable`, so `for` loops do not accept it. Import the
-stream extension module for the stream-specific operators and terminal operations:
+is a one-shot lazy pipeline declared as a public `once class`: it is not an `Iterable`, so `for`
+loops do not accept it. A stream value is affine, so a binding has at most one consuming use.
+Import the stream extension module for the stream-specific operators and terminal operations:
 
 ```zeron
 import zeron.collections.Stream;
@@ -355,18 +402,25 @@ let results = Stream<Int>.fromArray([1, 2, 3])
 The stream describes the work to do; `map` and `filter` do not immediately build a new list.
 Values are requested when a terminal operation consumes the stream, such as `toList()`, `count()`,
 or `fold()`. Every terminal operation closes the cursor on every exit path. `map`, `filter`,
-`flatMap`, and `mapFilter` come from the `Functor`, `Monad`, and `Filterable` witnesses; `filter`
-is the stream extension with a `borrow` predicate; `take`, `drop`, `takeWhile`, `dropWhile`,
-`sortedBy`, `flatMapIterable`, and the terminal operations are extensions. Stream operators consume their stream binding: a second terminal operation, a second
-pipeline, or use after `close()` is a programming error. The compiler rejects an obvious second use
-of a local, and the runtime raises a panic for aliases, fields, and nested use. Use a list when you
-need to store the resulting values and revisit them.
+`compact`, and `mapFilter` come from the affine `Functor` and `Filterable` witnesses; `flatMap`
+(returning a `once Stream`), `flatMapIterable`, `take`, `drop`, `takeWhile`, `dropWhile`, `sortedBy`,
+and the terminal operations are extensions. `Stream` does not yet implement `Applicative` or
+`Monad`; generic `Applicative`/`Monad` code cannot construct an affine `Stream` because `pure` is
+receiverless. The draft ZEP for affine `Applicative` and receiverless constructor variants records
+that gap.
+
+Stream operators consume their stream binding: a second terminal operation, a second pipeline, a
+second pipeline branch, or use after `close()`, `dispose()`, or `cancel()` is rejected. A `once`
+binding cannot be captured by an escaping lambda either. The runtime lifecycle remains a backstop
+for aliases and fields, and retains its panic messages if an invalid use reaches it. Use a list when
+you need to store the resulting values and revisit them.
 
 `Stream.from(source)` and `source.stream()` start from a replayable `Iterable`; the pipeline is
-one-shot, so build a new stream from the source for another pass. `close()` is idempotent and
-effect-free; `dispose()` and `cancel()` report cursor cleanup failure through `DisposeFailure`.
-`sortedBy(compare)` is a stateful intermediate operation: the first pull buffers every element,
-sorts the buffer, and then yields the elements in order, so it costs `O(n)` extra space.
+one-shot, so build a new stream from the source for another pass. `close()` consumes the binding
+and is effect-free; `dispose()` and `cancel()` consume the binding and report cursor cleanup failure
+through `DisposeFailure`. `isClosed()` borrows the stream without consuming it. `sortedBy(compare)`
+is a stateful intermediate operation: the first pull buffers every element, sorts the buffer, and
+then yields the elements in order, so it costs `O(n)` extra space.
 
 ```zeron
 let byLength = Stream<String>.fromArray(["ccc", "a", "bb"])
@@ -391,8 +445,8 @@ no functions at all:
 let csv = names.collectWith(StringJoiner.withSeparator(", "));
 ```
 
-A collector is an ordinary value: `add` returns the updated collector instead of changing the old
-one, so the same collector can start as many accumulations as you like.
+A collector is one-shot: `finish` consumes it and returns its result, so use a fresh collector for
+each accumulation. Reusing a finished collector is a programming error.
 
 The `Collector` namespace also holds the collectors for the concrete collections and for numeric
 summaries, so a stream is gathered without naming the target class at the call site:

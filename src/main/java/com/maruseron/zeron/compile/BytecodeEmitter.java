@@ -2065,10 +2065,14 @@ final class BytecodeEmitter {
                 for (final var method : allMethods) {
                     if (ContractComposition.isShadowedByAncestor(context.resolution.contracts(),
                             contractUse, method.applied().use(), method.method())) continue;
-                    if (usedSlots != null && !usedSlots.isEmpty()
-                            && allMethods.stream().filter(other -> other.method().name().lexeme()
-                                    .equals(method.method().name().lexeme())).count() > 1
-                            && !usedSlots.contains(method.index())) continue;
+                    if (allMethods.stream().filter(other -> other.method().name().lexeme()
+                            .equals(method.method().name().lexeme())).count() > 1
+                            && (usedSlots == null || usedSlots.isEmpty()
+                                    ? !method.method().typeDescriptor().receiverContext().ordinary()
+                                    : !usedSlots.contains(
+                                            com.maruseron.zeron.analize.ReceiverVariants
+                                                    .evidenceSlotKey(boundIndex,
+                                                            method.index())))) continue;
                     final var token = Expr.methodEvidenceToken(parameter, boundIndex, method.index());
                     fields.add(new EvidenceField(token, evidenceFieldName(namespace, ownerKey,
                             parameterIndex, boundIndex, "method", method.index())));

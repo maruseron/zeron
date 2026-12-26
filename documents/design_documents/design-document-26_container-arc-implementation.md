@@ -227,21 +227,22 @@ All six stages of part 19 are landed.
   pattern binding carries the carrier origin, `Option` extensions work through scoped receivers,
   and unscoped control witnesses reject scoped options with a named diagnostic. The API index moves
   to schema 30 with the `borrow` property flag and the standard-library API version to 28.
-- Part 20 (ZEP-0238): implementation landed on 2026-12-18. Stages 1-3: the scoped refinement
-  contracts and view shape rules, the base-plus-refinement `for` protocol with scoped payload
-  origins, and per-collection views plus receiver-tied factories for `ArrayList`, `ArrayDeque`,
-  `LinkedList`, and `ConsList`. Stages 4-5 landed: `ScopedIterable` supplies the scoped `forEach`,
-  `fold`, `any`, `all`, and `count` defaults, generic method resolution preserves the scoped
-  signature, each sequence view provides receiver-tied `map` and `filter`, and `HashSet`,
-  `SortedSet`, `HashMap`, and `SortedMap` expose read-only views behind `ScopedSet` and
-  `ScopedMap` with scoped `Pair` components. Concrete view receivers allow scalar observations,
-  lookup and projection reads, and carrier origins while write members stay rejected. Stage 6
-  landed: `AdmittedContainerTest` round-trips the refinement contracts, view results, scoped
-  `iterator`, and per-position qualifiers, and `Zep0238AcceptanceTest` covers structural mutation
-  cursor invalidation across the viewed collections. Views and iterators are live and fail fast
-  on structural changes with `A collection was modified during iteration.`; value replacement at
-  an existing slot or key does not invalidate a cursor. Guides document the view surface and the
-  fail-fast rule. The standard-library API version advances once to 29 together with part 7.
+- Part 20 (ZEP-0238): implementation landed on 2026-12-18, then adopted ZEP-0253 receiver-context
+  contract variants to remove the separate `Scoped*` refinement contracts. The base collection
+  contracts (`Iterable`, `Sized`, `RandomAccess`, `Sequenced`, `List`, `Set`, `Map`) declare
+  ordinary and scoped variants, and views implement the base contracts through their scoped
+  variants. Scoped `forEach`, `fold`, `any`, `all`, and `count` defaults depend on the scoped
+  `iterator` variant; mutable collections support only the ordinary variants. Per-collection views
+  and receiver-tied factories cover `ArrayList`, `ArrayDeque`, `LinkedList`, `ConsList`,
+  `HashSet`, `SortedSet`, `HashMap`, and `SortedMap`, with receiver-tied `map` and `filter` on the
+  sequence views. Concrete view receivers allow scalar observations, lookup and projection reads,
+  and carrier origins while write members stay rejected. `AdmittedContainerTest` round-trips view
+  contracts and scoped `iterator`, and `Zep0238AcceptanceTest` covers scoped iteration, view
+  transforms, and structural mutation cursor invalidation across the viewed collections. Views
+  and iterators are live and fail fast on structural changes with `A collection was modified during
+  iteration.`; value replacement at an existing slot or key does not invalidate a cursor. Guides
+  document the view surface and the fail-fast rule. The standard-library API version advances once
+  to 29 together with part 7.
 - Part 7 (ZEP-0197): implementation landed on 2026-12-18. Stages 1-4 supplied the one-shot
   runtime lifecycle, conformance removal, witness dispatch, and the `zeron.collections.Stream.*`
   extension module. Stage 5 audited and migrated `for`-over-stream call sites and guides. Stage 6
@@ -251,3 +252,7 @@ All six stages of part 19 are landed.
   The lifecycle state machine is shared internally with `Generator` through `OneShotLifecycle`
   while preserving the three exact stream panic messages. `once` constructors remain rejected by
   ZEP-0222, so stream constructors keep their plain result signatures.
+- Follow-up Stream migration (ZEP-0253/ZEP-0259 adoption): `Stream` is now a `once class`, its
+  consuming operations are `once`, and its `Functor`/`Filterable` implementations use affine
+  receiver-context variants with explicit affine `filter`/`compact`. `Stream` no longer declares
+  `Applicative` or `Monad`; receiverless `pure` has no variant model yet, which ZEP-0267 drafts.

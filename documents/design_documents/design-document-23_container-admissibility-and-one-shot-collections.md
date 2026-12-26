@@ -345,8 +345,12 @@ through `once`/moved-set with a non-mut `iterator()`, falling back to an interna
 the lowering cannot express that. Cleanup failure is reported through an effectful `dispose`/`cancel`
 path, not by making `close` effectful.
 
-`once` is the consuming mode on a stream binding, not a qualifier that selects a one-shot variant:
-every stream is one-shot at runtime. `once` terminal and operator methods make a second consumption
+Later work adopts the class-level `once` guarantee for `Stream` and moves its remaining affine
+operations to receiver-context variants of `Functor` and `Filterable`. `Applicative` and `Monad`
+adoption remains deferred while receiverless `pure` has no variant selection model (ZEP-0267).
+
+At the ZEP-0197 stage, `once` is the consuming mode on a stream binding, not a qualifier that
+selects a one-shot variant: every stream is one-shot at runtime. `once` terminal and operator methods make a second consumption
 a moved-bit error, `borrow` methods inspect without consuming, and `scoped` supplies confinement
 for close and cursor-returning entry points.
 
@@ -366,9 +370,16 @@ accessors read through the reference; no member accepts or removes an element. A
 reads and the element origin is the view's origin. The mutable class keeps its unadmitted parameter
 and exposes a factory returning the view with a receiver-tied result.
 
-Scoped refinement contracts (`ScopedIterable<T>`, `ScopedSized<T>`, `ScopedList<T>`,
-`ScopedRandomAccess<T>`, and `ScopedSequenced<T>`) are accepted and are implemented by per-collection
-view classes such as `ArrayListView` and `ConsListView`. The view factory is receiver-tied, for
+The base collection contracts (`Iterable<T>`, `Sized<T>`, `List<T>`, `RandomAccess<T>`,
+`Sequenced<T>`, `Set<T>`, and `Map<K, V>`) declare ordinary and scoped receiver-context variants.
+Per-collection view classes such as `ArrayListView` and `ConsListView` implement the base contracts
+through the scoped variants, while the mutable classes implement the ordinary variants. Each
+implemented operation states its variant directly: an unmarked method is ordinary, and `scoped fn`
+is scoped. An omitted variant is unsupported. Scoped defaults depend on the scoped `iterator`
+variant, and ordinary defaults depend on the ordinary `iterator` variant, so a mutable collection
+receives only the ordinary defaults and a view receives only the scoped defaults. A tool or
+consumer that implements a contract parameter may omit `admits scoped`; the scoped variants then
+remain unsupported on that class. The view factory is receiver-tied, for
 example `scoped fn view(): scoped ArrayListView<T>`, and returns the view by value in the first slice.
 A view does not borrow the receiver: `borrow` is a per-call parameter mode, not a lifetime mechanism.
 The `scoped` result is the lifetime mechanism, views are live rather than snapshots, structural

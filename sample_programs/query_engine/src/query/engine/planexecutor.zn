@@ -173,7 +173,7 @@ fn compareRowValues(left: Row, right: Row, column: String): Result<Int, QueryErr
 
 /// Returns the row at an in-range index. Callers guard every access with `size`.
 fn rowAt(rows: ArrayList<Row>, index: Int): Row =
-    rows.at(index).getOrElse(Row.new(ArrayList<String>.empty(), ArrayList<Value>.empty()));
+    rows.at(index).getOr(Row.new(ArrayList<String>.empty(), ArrayList<Value>.empty()));
 
 fn appendRow(rows: &ArrayList<Row>, row: Row): &ArrayList<Row> {
     rows.add(row);

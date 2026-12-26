@@ -53,10 +53,10 @@ public class Row {
     }
 
     /// Returns the column name at an in-range index. Callers guard with `size`.
-    private columnAt(index: Int): String = this.columns.at(index).getOrElse("");
+    private columnAt(index: Int): String = this.columns.at(index).getOr("");
 
     /// Returns the value at an in-range index. Callers guard with `size`.
-    private valueAt(index: Int): Value = this.values.at(index).getOrElse(Value.Null());
+    private valueAt(index: Int): Value = this.values.at(index).getOr(Value.Null());
 }
 
 fn projectColumns(

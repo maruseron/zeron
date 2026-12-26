@@ -81,7 +81,7 @@ public class Random {
 
     /// Returns a uniformly distributed value in `[0.0, 1.0)` with 24 bits of precision.
     public mut nextFloat(): Float {
-        let bits = (this.nextLong() >>> 40).toInt().getOrElse(0);
+        let bits = (this.nextLong() >>> 40).toInt().getOr(0);
         return bits.toFloat() / 16777216.0;
     }
 
@@ -126,7 +126,7 @@ public class Random {
         let mut count = 0;
         for (let item in source) {
             count = count + 1;
-            if (this.nextIntBelow(count).getOrElse(0) == 0) selected = item;
+            if (this.nextIntBelow(count).getOr(0) == 0) selected = item;
         }
         if (count == 0) return Option<T>.None();
         let result = selected;
@@ -138,7 +138,7 @@ public class Random {
     public mut shuffle<T admits mutable>(values: &ArrayList<T>): Unit {
         let mut index = values.size - 1;
         while (index > 0) {
-            let other = this.nextIntBetween(0, index + 1).getOrElse(0);
+            let other = this.nextIntBetween(0, index + 1).getOr(0);
             let currentValue = unwrapSome(values.at(index));
             let otherValue = unwrapSome(values.at(other));
             values.replaceAt(index, otherValue);

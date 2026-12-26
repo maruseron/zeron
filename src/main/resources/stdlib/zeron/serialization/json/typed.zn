@@ -417,7 +417,7 @@ public class JsonTreeDecoder is Decoder {
         }
         let selected = frame.nextFieldName();
         if (not selected.isSome()) return Result.Ok(Option.None());
-        let name = selected.getOrElse("");
+        let name = selected.getOr("");
         this.current = frame.fieldValue();
         return Result.Ok(Option.Some(name));
     }

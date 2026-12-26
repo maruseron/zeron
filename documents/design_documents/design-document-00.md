@@ -105,14 +105,17 @@ Java, Haskell (PureScript or Lean preferable), Rust, Scala, Swift, Kotlin, Ruby,
     writer cleanup uses `Disposable`.
 - `zeron.lang.Option<T>` as the nominal sum `Some(value: T) | None`. Cases are constructed and
     matched through `Option.Some(value)` and `Option<T>.None()`. Public extension operations provide
-    `isSome`, `getOrElse`, `fold`, `map`, and `filter`.
+    `isSome`, `getOr`, `getOrCompute`, `fold`, `map`, and `filter`.
 - `zeron.collections.Step<T>` as the iterator result sum `Yield(value: T) | Done`.
     `Iterator<T>.next()` returns `Step<T>`, keeping iterator exhaustion distinct from optional
     values, including `Option.Some(null)`.
-- Higher-kinded `Functor<F<_>>`, `Applicative<F<_>>`, `Monad<F<_>>`, and `Foldable<F<_>>` contracts
-    in `zeron.control`. `Stream` implements lazy `Monad` and `Foldable` operations; `Option` and
-    `Result` provide `Monad` and `Foldable` witnesses. `ArrayList` and intrinsic `Array` expose eager
-    `foldLeft` terminal operations through `Foldable` without eager mapping or filtering pipelines.
+- Higher-kinded `Functor<F<_>>`, `Applicative<F<_>>`, `Monad<F<_>>`, `Filterable<F<_>>`, and
+    `Foldable<F<_>>` contracts in `zeron.control`. `Stream` is a once-valued class with affine
+    `Functor` and `Filterable` witnesses and a stream-specific `flatMap` extension; its
+    `Applicative`/`Monad` adoption is deferred pending receiverless constructor variants. `Option`
+    and `Result` provide `Applicative`, `Monad`, and `Foldable` witnesses. `ArrayList` and intrinsic
+    `Array` expose eager `foldLeft` terminal operations through `Foldable` without eager mapping or
+    filtering pipelines.
 - `zeron.lang.Result<T, E>` as the nominal sum `Ok(value: T) | Err(error: E)`, constructed with
     `Result.Ok(value)` / `Result.Err(error)` or the `Result.ok` / `Result.err` factories. Its `fold`,
     `map`, `mapError`, and `andThen` operations compose explicit error values. No propagation
@@ -821,11 +824,12 @@ does not make a type iterable. A custom iterable imports and implements these pu
 through ordinary class conformance; arrays retain specialized lowering and ranges use ordinary
 protocol dispatch.
 
-`Stream<T>` operators `map`, `flatMap`, `filter`, `take`, `drop`, `dropWhile`, and `takeWhile` are
-lazy; each traversal requests a fresh iterator from the source, without guaranteeing that the source
-is replayable. `flatMap` traverses each returned `Iterable<T>` before advancing the source. Negative
-`take`/`drop` counts behave like zero. Terminal operations `forEach`, `fold`, `count`, `any`, and
-`all` consume the sequence, with `any` and `all` short-circuiting. Stream adapter iterators are
+`Stream<T>` is a once-valued `once class`; its `map`, `flatMap`, `filter`, `take`, `drop`,
+`dropWhile`, and `takeWhile` operators are lazy and consume a stream binding at most once. The
+flat-map form that accepts `(T) -> once Stream<R>` traverses each returned stream before advancing
+the source; `flatMapIterable` remains available for replayable iterables. Negative `take`/`drop`
+counts behave like zero. Terminal operations `forEach`, `fold`, `count`, `any`, and `all` consume
+the sequence, with `any` and `all` short-circuiting. Stream adapter iterators are
 anonymous `Iterator<T>` contract objects whose mutable traversal state belongs to each iterator
 instance. `Stream.fromArray` adapts arrays to `Iterable<T>`, while `ArrayIterator` is a public
 array-backed iterator; direct array `for` loops keep their specialized index-based lowering.

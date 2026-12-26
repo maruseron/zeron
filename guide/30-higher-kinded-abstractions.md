@@ -59,8 +59,10 @@ and target method both allow mutation.
 
 An implementation block supplies exactly its own contract. When a contract requires another one,
 declare a separate block for the prerequisite; do not repeat inherited operations in the child
-block. In the standard library, `Stream` therefore has separate `Functor`, `Applicative`, `Monad`,
-and `Foldable` implementations, and `Option` and `Result` split their chains the same way. A child
+block. In the standard library, `Stream` therefore has separate affine `Functor` and `Filterable`
+implementations, while `Option` and `Result` provide the ordinary `Applicative`, `Monad`, and
+`Functor` chain. `Stream` does not yet implement `Applicative` or `Monad` because `pure` is
+receiverless; a draft ZEP tracks result-context variants for receiverless constructor operations. A child
 block that declares `map` is rejected because `Functor` owns `map`.
 
 The target method does not need to repeat the contract signature exactly. Its parameters may accept

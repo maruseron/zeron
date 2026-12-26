@@ -56,6 +56,26 @@ public extension<T admits mutable, E admits mutable> Result<T, E> {
             case Result.Err(error) -> ifErr(error);
         };
 
+    /// Returns the contained success value, or `other` when this result is a failure.
+    ///
+    /// `other` is evaluated eagerly regardless of the case. Use `getOrCompute` to defer a
+    /// fallback that is expensive or only valid when this result is a failure.
+    public fn getOr(other: T): T =
+        match (this) {
+            case Result.Ok(value) -> value;
+            case Result.Err(_) -> other;
+        };
+
+    /// Returns the contained success value, or calls `other` to produce a fallback when this
+    /// result is a failure.
+    ///
+    /// `other` is evaluated only when this result is a failure.
+    public fn getOrCompute(other: () -> T): T =
+        match (this) {
+            case Result.Ok(value) -> value;
+            case Result.Err(_) -> other();
+        };
+
     /// Transforms the successful value, leaving a failure unchanged.
     public fn map<U admits mutable>(transform: (T) -> U): Result<U, E> =
         match (this) {

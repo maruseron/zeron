@@ -1151,8 +1151,9 @@ final class TypeClassEvidence {
             helperTypes.addAll(sourceType.parameters());
             final var helperTypeParameters = new ArrayList<TypeParameterDescriptor>(witness.typeParameters());
             helperTypeParameters.addAll(sourceType.typeParameters());
-            final var helperType = TypeDescriptor.functionWithEffectsOf(helperName.lexeme(),
-                    sourceType.returnType(), helperTypes, helperTypeParameters, sourceType.raisedEffects());
+            final var helperType = witnessHelperType(helperName.lexeme(), sourceType,
+                    helperTypes, helperTypeParameters, helperTypes.size() > sourceType.parameters().size()
+                            ? 0 : -1);
             final var implementation = new Stmt.Function(helperName, helperParameters, helperType,
                     required.body(), false, required.defaultValues(),
                     (required.isStatic() ? 0 : 1) + required.minimumArity(), required.variadic());
@@ -1207,9 +1208,9 @@ final class TypeClassEvidence {
             helperTypes.addAll(requiredType.parameters());
             final var helperTypeParameters = new ArrayList<TypeParameterDescriptor>(witness.typeParameters());
             helperTypeParameters.addAll(requiredType.typeParameters());
-            final var helperType = TypeDescriptor.functionWithEffectsOf(helperName.lexeme(),
-                    requiredType.returnType(), helperTypes, helperTypeParameters,
-                    requiredType.raisedEffects());
+            final var helperType = witnessHelperType(helperName.lexeme(), requiredType,
+                    helperTypes, helperTypeParameters,
+                    helperTypes.size() > requiredType.parameters().size() ? 0 : -1);
             final var receiver = new Expr.Variable(thisToken, witness.targetType());
             final var arguments = new ArrayList<Expr>();
             for (var index = 0; index < required.parameters().size(); index++) {
@@ -1227,6 +1228,53 @@ final class TypeClassEvidence {
                     required.name(), sourceMethod, implementation, false));
             context.declarationRegistrar.registerFunction(context.packageName, implementation);
         }
+    }
+
+    private static FunctionDescriptor witnessHelperType(final String helperName,
+                                                         final FunctionDescriptor source,
+                                                         final List<TypeDescriptor> helperTypes,
+                                                         final List<TypeParameterDescriptor> helperTypeParameters,
+                                                         final int receiverIndex) {
+        final var helper = TypeDescriptor.functionWithEffectsOf(helperName, source.returnType(),
+                helperTypes, helperTypeParameters, source.raisedEffects());
+        final var scoped = new ArrayList<Boolean>();
+        final var modes = new ArrayList<com.maruseron.zeron.domain.ParameterMode>();
+        final var borrowOnce = new ArrayList<Boolean>();
+        if (helperTypes.size() == source.parameters().size()) {
+            scoped.addAll(source.scopedParameterFlags());
+            modes.addAll(source.parameterModes());
+            borrowOnce.addAll(source.borrowOnceParameterFlags());
+        } else if (helperTypes.size() == source.parameters().size() + 1) {
+            scoped.add(source.scopedReceiver());
+            modes.add(source.borrowReceiver()
+                    ? com.maruseron.zeron.domain.ParameterMode.BORROW
+                    : source.onceReceiver()
+                            ? com.maruseron.zeron.domain.ParameterMode.ONCE
+                            : com.maruseron.zeron.domain.ParameterMode.ORDINARY);
+            borrowOnce.add(false);
+            scoped.addAll(source.scopedParameterFlags());
+            modes.addAll(source.parameterModes());
+            borrowOnce.addAll(source.borrowOnceParameterFlags());
+        } else {
+            return helper.withAffinitySignature(
+                    java.util.Collections.nCopies(helperTypes.size(), false), false,
+                    source.onceResult(), false);
+        }
+        if (receiverIndex >= 0 && receiverIndex < modes.size()) {
+            scoped.set(receiverIndex, source.scopedReceiver());
+            modes.set(receiverIndex, source.borrowReceiver()
+                    ? com.maruseron.zeron.domain.ParameterMode.BORROW
+                    : source.onceReceiver()
+                            ? com.maruseron.zeron.domain.ParameterMode.ONCE
+                            : com.maruseron.zeron.domain.ParameterMode.ORDINARY);
+            borrowOnce.set(receiverIndex, false);
+        }
+        helper.withScopedSignature(scoped, false, false)
+                .withAffinitySignature(modes.stream()
+                        .map(mode -> mode == com.maruseron.zeron.domain.ParameterMode.ONCE).toList(),
+                        false, source.onceResult(), false)
+                .withParameterModes(modes, borrowOnce);
+        return helper;
     }
 
     private static boolean validateWitnessMethods(final ResolutionContext context, final Stmt.Witness witness,
@@ -1317,16 +1365,24 @@ final class TypeClassEvidence {
             }
         }
         if (contract.higherKinded()) {
-            final var defaultNames = methodSlots.stream()
-                    .filter(slot -> slot.method().isDefault())
-                    .map(slot -> slot.method().name().lexeme())
-                    .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-            for (final var name : defaultNames) {
-                if (implementations.containsKey(name)) continue;
-                final var defaults = methodSlots.stream()
-                        .filter(slot -> slot.method().isDefault()
-                                && slot.method().name().lexeme().equals(name))
-                        .toList();
+            final var defaultsByVariant = new LinkedHashMap<String, List<ContractComposition.MethodSlot>>();
+            for (final var slot : methodSlots) {
+                if (!slot.method().isDefault()) continue;
+                final var name = slot.method().name().lexeme();
+                final var slotContext = ((FunctionDescriptor) TypeSubstitution.substitute(
+                        slot.method().typeDescriptor(), slot.applied().substitutions()))
+                        .receiverContext();
+                final var key = DeclarationResolver.isReceiverContextFamily(contract, name)
+                        ? name + "#" + slotContext.name() : name;
+                defaultsByVariant.computeIfAbsent(key, _ -> new ArrayList<>()).add(slot);
+            }
+            for (final var entry : defaultsByVariant.entrySet()) {
+                final var defaults = entry.getValue();
+                final var name = defaults.getFirst().method().name().lexeme();
+                final var defaultContext = ((FunctionDescriptor) TypeSubstitution.substitute(
+                        defaults.getFirst().method().typeDescriptor(),
+                        defaults.getFirst().applied().substitutions())).receiverContext();
+                if (implementations.containsKey(name + "#" + defaultContext.name())) continue;
                 if (defaults.size() > 1) {
                     errors.add(new ResolutionError(
                             DiagnosticCatalog.INVALID_DERIVED_WITNESS,
@@ -1548,10 +1604,11 @@ final class TypeClassEvidence {
                 final var method = slot.method();
                 if (ContractComposition.isShadowedByAncestor(context, use,
                         slot.applied().use(), method)) continue;
-                if (usedSlots != null && usedSlots.size() > 0
-                        && allMethods.stream().filter(other -> other.method().name().lexeme()
-                                .equals(method.name().lexeme())).count() > 1
-                        && !usedSlots.contains(slot.index())) continue;
+                if (allMethods.stream().filter(other -> other.method().name().lexeme()
+                        .equals(method.name().lexeme())).count() > 1
+                        && (usedSlots == null || usedSlots.isEmpty()
+                                ? !method.typeDescriptor().receiverContext().ordinary()
+                                : !usedSlots.contains(ReceiverVariants.evidenceSlotKey(boundIndex, slot.index())))) continue;
                 final var descriptor = (FunctionDescriptor) TypeSubstitution.substitute(
                         method.typeDescriptor(), slot.applied().substitutions());
                 final var methodParameters = new ArrayList<TypeDescriptor>();
@@ -1893,6 +1950,7 @@ final class TypeClassEvidence {
             final TypeDescriptor actualType, final com.maruseron.zeron.scan.Token where,
             final Set<String> resolvingDefaults, final boolean canonical) {
         final var result = new ArrayList<Expr.EvidenceArgument>();
+        final var helperContext = helperType.receiverContext();
         for (final var parameter : helperType.typeParameters().subList(
                 0, Math.min(ownerParameterCount, helperType.typeParameters().size()))) {
             if (!parameter.isHigherKinded()) continue;
@@ -1905,6 +1963,11 @@ final class TypeClassEvidence {
                 final var methods = ContractComposition.methods(context, use);
                 if (slot.constructorIndex() >= methods.size()) continue;
                 final var methodSlot = methods.get(slot.constructorIndex());
+                final var methodContext = methodSlot.method().typeDescriptor().receiverContext();
+                if (DeclarationResolver.isReceiverContextFamily(
+                        methodSlot.applied().declaration(),
+                        methodSlot.method().name().lexeme())
+                        && methodContext != helperContext) continue;
                 final var appliedBound = TypeSubstitution.substitute(
                         appliedType(methodSlot.applied(), Map.of()),
                         Map.of(parameter, actualType));
@@ -2003,11 +2066,18 @@ final class TypeClassEvidence {
                     final var use = contractUse(bound);
                     if (use == null) continue;
                     final var slots = ContractComposition.methods(context, use);
+                    final var requirementContext = requirement.typeDescriptor().receiverContext();
+                    final var boundedContract = context.contracts.get(
+                            nominalName(requiredBound));
                     for (final var slot : slots) {
                         if (!slot.method().name().lexeme().equals(requirement.name().lexeme())
                                 || !slot.applied().declaration().higherKinded()) continue;
                         final var descriptor = (FunctionDescriptor) TypeSubstitution.substitute(
                                 slot.method().typeDescriptor(), slot.applied().substitutions());
+                        if (boundedContract != null
+                                && DeclarationResolver.isReceiverContextFamily(boundedContract,
+                                        requirement.name().lexeme())
+                                && descriptor.receiverContext() != requirementContext) continue;
                         return new Expr.EvidenceArgument(actualParameter, boundIndex, slot.index(),
                                 null, null, descriptor,
                                 Expr.methodEvidenceToken(actualParameter, boundIndex, slot.index()), true);
@@ -2950,13 +3020,28 @@ final class TypeClassEvidence {
             final var family = contract != null
                     && DeclarationResolver.isReceiverContextFamily(contract, methodName);
             var hasExplicitMethod = false;
+            final var explicitMethods = new ArrayList<Stmt.WitnessMethod>();
             for (final var method : entry.declaration().methods()) {
                 if (!method.requirementName().lexeme().equals(methodName)) continue;
-                if (family && requiredContext != null
-                        && method.methodSignature().typeDescriptor().receiverContext()
-                                != requiredContext) continue;
                 if (receiverMember && contract != null && contract.higherKinded()
                         && !Stmt.hasReceiverParameter(method.methodSignature().parameters())) continue;
+                explicitMethods.add(method);
+            }
+            final List<Stmt.WitnessMethod> selectedExplicit;
+            if (family && requiredContext != null && !explicitMethods.isEmpty()) {
+                final var selection = ReceiverVariants.select(explicitMethods, requiredContext,
+                        method -> method.methodSignature().typeDescriptor(),
+                        method -> method.requirementName().lexeme());
+                if (selection.ambiguous()) {
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                            ReceiverVariants.ambiguousMessage(methodName, requiredContext)));
+                }
+                selectedExplicit = selection.found() ? List.of(selection.selected()) : List.of();
+            } else {
+                selectedExplicit = explicitMethods;
+            }
+            for (final var method : selectedExplicit) {
                 final var helperType = (FunctionDescriptor) TypeSubstitution.substitute(
                         method.implementation().typeDescriptor(), substitutions);
                 matches.add(new WitnessMethodSelection(method,
@@ -2968,21 +3053,31 @@ final class TypeClassEvidence {
             if (!hasExplicitMethod && contract != null && contract.higherKinded()) {
                 final var root = contractUse(witnessContract);
                 if (root == null) continue;
-                final var defaultSlots = ContractComposition.methods(context, root).stream()
+                final var candidateDefaults = ContractComposition.methods(context, root).stream()
                         .filter(slot -> slot.applied().declaration() == contract)
                         .filter(slot -> slot.method().isDefault()
                                 && slot.method().name().lexeme().equals(methodName))
-                        .filter(slot -> !family || requiredContext == null
-                                || ((FunctionDescriptor) TypeSubstitution.substitute(
-                                        slot.method().typeDescriptor(),
-                                        slot.applied().substitutions())).receiverContext()
-                                        == requiredContext)
                         .toList();
-                if (defaultSlots.size() > 1) {
+                final List<ContractComposition.MethodSlot> defaultSlots;
+                if (family && requiredContext != null && !candidateDefaults.isEmpty()) {
+                    final var selection = ReceiverVariants.select(candidateDefaults, requiredContext,
+                            slot -> (FunctionDescriptor) TypeSubstitution.substitute(
+                                    slot.method().typeDescriptor(), slot.applied().substitutions()),
+                            slot -> slot.method().name().lexeme());
+                    if (selection.ambiguous()) {
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                                ReceiverVariants.ambiguousMessage(methodName, requiredContext)));
+                    }
+                    defaultSlots = selection.found() ? List.of(selection.selected()) : List.of();
+                } else if (candidateDefaults.size() > 1) {
                     Zeron.resolutionError(new ResolutionError(
                             DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                             "Multiple inherited HKT defaults named '" + methodName
                                     + "' require an explicit implementation."));
+                    defaultSlots = List.of();
+                } else {
+                    defaultSlots = candidateDefaults;
                 }
                 if (defaultSlots.size() == 1) {
                     final var slot = defaultSlots.getFirst();
@@ -2990,10 +3085,10 @@ final class TypeClassEvidence {
                     final var defaultMethod = slot.method();
                     final var helperType = HktDefaultSupport.helperType(
                             context.contracts, owner, defaultMethod);
-                    final var helperName = com.maruseron.zeron.ast.SyntheticNames.hktDefaultMethod(
-                            owner.name().lexeme(), methodName);
                     final var sourceType = (FunctionDescriptor) TypeSubstitution.substitute(
                             defaultMethod.typeDescriptor(), slot.applied().substitutions());
+                    final var helperName = com.maruseron.zeron.ast.SyntheticNames.hktDefaultMethod(
+                            owner.name().lexeme(), methodName, sourceType.receiverContext());
                     final var sourceMethod = new Stmt.Function(defaultMethod.name(),
                             defaultMethod.parameters(), sourceType, List.of(), false,
                             defaultMethod.defaultValues(), defaultMethod.minimumArity(),

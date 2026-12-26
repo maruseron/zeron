@@ -228,9 +228,9 @@ public class ArrayDeque<T admits mutable>
 
 /// A read-only view of an `ArrayDeque`.
 public class ArrayDequeView<T admits mutable + scoped>
-    is ScopedList<T>,
-       ScopedRandomAccess<T>,
-       ScopedSequenced<T> {
+    is List<T>,
+       RandomAccess<T>,
+       Sequenced<T> {
     source: ArrayDeque<T>;
 
     private constructor new;

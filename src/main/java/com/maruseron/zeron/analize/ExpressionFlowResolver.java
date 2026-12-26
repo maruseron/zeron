@@ -2413,9 +2413,12 @@ final class ExpressionFlowResolver {
     /// inferred result. Constructor inference itself comes from the first bind's receiver type and
     /// the surrounding context, through the ordinary `flatMap`/`map` resolution.
     private static TypeDescriptor resolvePipe(final ResolutionContext context, final Expr.Pipe pipe) {
-        final var extensionStage = PipeExtensionStage.tryLower(context, pipe);
-        final var lowered = extensionStage != null ? extensionStage : PipeLowerer.lower(pipe);
-        pipe.setLowered(lowered);
+        var lowered = pipe.lowered();
+        if (lowered == null) {
+            final var extensionStage = PipeExtensionStage.tryLower(context, pipe);
+            lowered = extensionStage != null ? extensionStage : PipeLowerer.lower(pipe);
+            pipe.setLowered(lowered);
+        }
         final var type = resolve(context, lowered);
         pipe.setType(type);
         return type;
@@ -2516,7 +2519,9 @@ final class ExpressionFlowResolver {
         if (sourceType.isNullableTypeParameter()) {
             requireNullCheckForTypeParameter(context, pipeline.source, sourceType, pipeline.keyword);
         }
-        var elementType = Resolver.ensureIterable(context, sourceType, pipeline.keyword);
+        var elementType = Resolver.ensureIterable(context, sourceType, pipeline.keyword,
+                context.scopedFlow.originOf(pipeline.source) != null
+                        || ContainerQualifiers.isScoped(sourceType));
         pipeline.setSourceElementType(elementType);
         if (!(sourceType instanceof ArrayDescriptor)) {
             pipeline.setIterationProtocol(context.iterationProtocols.get(pipeline.keyword));

@@ -154,7 +154,7 @@ public class Command {
 }
 
 fn stringArray(source: ArrayList<String>): Array<String> =
-    generateArray<String>(source.size, (index) -> source.at(index).getOrElse(""));
+    generateArray<String>(source.size, (index) -> source.at(index).getOr(""));
 
 fn copyStrings(source: ArrayList<String>): &ArrayList<String> {
     let mut result = ArrayList<String>.empty();

@@ -339,7 +339,7 @@ public final class TestCommandTest {
 
                 @Test
                 public fn callsTheHelperFromALambda(): Unit performs TestFailure =
-                    assertEquals(42, Option.Some(21).map(value -> double(value)).getOrElse(0));
+                    assertEquals(42, Option.Some(21).map(value -> double(value)).getOr(0));
                 """, StandardCharsets.UTF_8);
         Files.writeString(root.resolve("src/app/Main.zn"), """
                 package app;

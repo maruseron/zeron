@@ -93,7 +93,7 @@ fn runStreamed(): Unit performs ProcessFailure, IoFailure, DisposeFailure {
         let output: &Reader = process.standardOutput();
         let buffer = allocateByteArray(4096);
         let count = output.read(buffer, 0, buffer.length);
-        if (count.getOrElse(0) > 0) process.waitFor();
+        if (count.getOr(0) > 0) process.waitFor();
     }
 }
 ```

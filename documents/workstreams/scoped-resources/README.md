@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Active |
-| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md), [ZEP-0252](../../zeps/ZEP-0252.md), [ZEP-0253](../../zeps/ZEP-0253.md), [ZEP-0259](../../zeps/ZEP-0259.md) |
+| ZEPs | [ZEP-0184](../../zeps/ZEP-0184.md), [ZEP-0160](../../zeps/ZEP-0160.md), [ZEP-0161](../../zeps/ZEP-0161.md), [ZEP-0185](../../zeps/ZEP-0185.md), [ZEP-0158](../../zeps/ZEP-0158.md), [ZEP-0162](../../zeps/ZEP-0162.md), [ZEP-0197](../../zeps/ZEP-0197.md), [ZEP-0202](../../zeps/ZEP-0202.md), [ZEP-0214](../../zeps/ZEP-0214.md), [ZEP-0222](../../zeps/ZEP-0222.md), [ZEP-0223](../../zeps/ZEP-0223.md), [ZEP-0224](../../zeps/ZEP-0224.md), [ZEP-0225](../../zeps/ZEP-0225.md), [ZEP-0226](../../zeps/ZEP-0226.md), [ZEP-0227](../../zeps/ZEP-0227.md), [ZEP-0234](../../zeps/ZEP-0234.md), [ZEP-0235](../../zeps/ZEP-0235.md), [ZEP-0236](../../zeps/ZEP-0236.md), [ZEP-0237](../../zeps/ZEP-0237.md), [ZEP-0238](../../zeps/ZEP-0238.md), [ZEP-0252](../../zeps/ZEP-0252.md), [ZEP-0253](../../zeps/ZEP-0253.md), [ZEP-0259](../../zeps/ZEP-0259.md), [ZEP-0267](../../zeps/ZEP-0267.md) |
 
 ## Mission
 
@@ -62,10 +62,11 @@ numbers follow ZEP allocation order, not execution order.
 | 21 | G | [ZEP-0252](../../zeps/ZEP-0252.md) | Qualified constructors: `once` constructor qualifier, relative-origin construction through the ZEP-0237 signature equation, and independent source-free construction | 1–3, 10, 19 | Ready | — |
 | 22 | H | [ZEP-0253](../../zeps/ZEP-0253.md) | Receiver-context contract variants: same-name contract defaults and implementations selected by existing receiver qualification, per-context conformance, and one-shot `Filterable` support | 4, 10, 18 | Ready | — |
 | 23 | G | [ZEP-0259](../../zeps/ZEP-0259.md) | Class-level constructor result guarantees: absolute `once`, all-constructor relative `scoped`, and combined `scoped once` classes without ordinary opt-outs | 21 | Ready | — |
+| 24 | I | [ZEP-0267](../../zeps/ZEP-0267.md) | Affine `Applicative` and receiverless constructor variants: result-context selection for `pure` and other receiverless operations | 22, 23 | Draft | — |
 
 ## Milestones
 
-The workstream is grouped into five implementation milestones (A–E), the end consumer (F), and two follow-up milestones (G–H).
+The workstream is grouped into five implementation milestones (A–E), the end consumer (F), and three follow-up milestones (G–I).
 
 | Milestone | Name | Parts | Outcome | Current state |
 | --- | --- | --- | --- | --- |
@@ -77,6 +78,7 @@ The workstream is grouped into five implementation milestones (A–E), the end c
 | F | End consumer | 7 | One-shot `Stream`/`Iterator` lifetime and static surface | Shipped in `0.12.0`; intentionally last |
 | G | Constructor qualifiers | 21, 23 | General construction-result qualifiers and class-level constructor guarantees for `once`, `scoped`, and `scoped once` | Parts 21 and 23 are `Ready` |
 | H | Receiver-context contracts | 22 | Receiver-context contract variants and context-selected defaults | Part 22 is Accepted; implementation pending |
+| I | Affine receiverless contracts | 24 | Result-context variants for receiverless operations and affine `Applicative`/`Monad` | Part 24 is Draft; design pending |
 
 Milestones are concern groups, not strictly serial phases. The dependency graph gives the execution
 order: part 12 → part 17 → part 13 → part 14 → parts 18 and 19 → part 15 → part 20 → part 7. Part 16
@@ -325,6 +327,16 @@ existing receiver qualification rules rather than a new mode, and the expression
 `filter` extension remains a temporary bridge. Standard-library adoption of `Filterable`, `Stream`,
 and guards stays follow-up work; `STANDARD_LIBRARY_API_VERSION` stays 34. The part is not on the
 part-7 path and is not part of the `0.12.0` release.
+
+### I. Affine Applicative and receiverless variants
+
+Part 24 ([ZEP-0267](../../zeps/ZEP-0267.md)) records the remaining design gap exposed by adopting
+receiver-context variants and class-level `once` guarantees in `Stream`. `Applicative.pure` is
+receiverless, so it has no receiver context from which to select an affine variant. The draft
+proposes result-context variants for receiverless contract and class operations, allowing a
+once-valued constructor to eventually satisfy `Applicative` and `Monad` using only supported
+variants. It is a Draft and does not schedule implementation or restore `Applicative`/`Monad`
+conformance for the current `Stream` migration.
 
 ### Part numbering and sequencing artifact
 

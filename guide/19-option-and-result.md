@@ -139,8 +139,9 @@ fn labelled(): Option<String> = do {
 The constructor comes from the first bind, so `Option.Some(...)` makes the block an `Option` and a
 `Result` case makes it a `Result` with that error type. Steps dispatch through that constructor's
 `Monad` witness, not through instance methods with the same name, so a type may keep an instance
-`flatMap` with a different signature — `Stream.flatMap` accepts `(T) -> Iterable<R>`, for example —
-without changing what a `do` block means. Every bind must use the same constructor,
+`flatMap` with a different signature — `Stream.flatMap` accepts `(T) -> once Stream<R>`, and
+`Stream.flatMapIterable` accepts `(T) -> Iterable<R>`, for example — without changing what a `do`
+block means. Every bind must use the same constructor,
 and `Result` binds must agree on `E`; adapt a single expression with `mapError` when its error type
 differs. Write `do<Option<_>>` or `do<Result<_, E>>` to state the constructor explicitly; the
 declared constructor must match the chain's inferred one. Because the constructor is not chosen
@@ -175,9 +176,10 @@ fn scaled(values: Array<Int>, index: Int): Option<Int> = do {
 ```
 
 A guard lowers to a witness-dispatched `filter` call on the preceding generator, so a block with a
-guard requires `Filterable<F>` in addition to `Monad<F>`. `Option` and `Stream` supply standard
-`Filterable` witnesses; `Result<_, E>` does not, because filtering out an `Ok` has no canonical error
-value. Guards keep their left-to-right order, and run only after the preceding guards pass. Write the guard before the bind group's plain `let` locals, and require a bind
+guard requires `Filterable<F>` in addition to `Monad<F>`. `Option` supplies standard `Filterable`
+evidence; `Result<_, E>` does not, because filtering out an `Ok` has no canonical error value.
+`Stream` has an affine `Filterable` witness but no `Monad` witness, so guarded `do<Stream<_>>`
+blocks are limited to direct single-generator blocks; use a for-expression for nested generators. Guards keep their left-to-right order, and run only after the preceding guards pass. Write the guard before the bind group's plain `let` locals, and require a bind
 first; guards in a bind-free `do<C<_>>` block and guards before the first bind are rejected. The
 condition must be an effect-free `Boolean`.
 

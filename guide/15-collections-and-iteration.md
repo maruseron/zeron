@@ -406,8 +406,8 @@ or `fold()`. Every terminal operation closes the cursor on every exit path. `map
 (returning a `once Stream`), `flatMapIterable`, `take`, `drop`, `takeWhile`, `dropWhile`, `sortedBy`,
 and the terminal operations are extensions. `Stream` does not yet implement `Applicative` or
 `Monad`; generic `Applicative`/`Monad` code cannot construct an affine `Stream` because `pure` is
-receiverless. The draft ZEP for affine `Applicative` and receiverless constructor variants records
-that gap.
+receiverless. [ZEP-0267](../zeps/ZEP-0267.md) records affine `Applicative` and receiverless
+constructor variants for that gap.
 
 Stream operators consume their stream binding: a second terminal operation, a second pipeline, a
 second pipeline branch, or use after `close()`, `dispose()`, or `cancel()` is rejected. A `once`

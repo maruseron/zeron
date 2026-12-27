@@ -62,8 +62,8 @@ declare a separate block for the prerequisite; do not repeat inherited operation
 block. In the standard library, `Stream` therefore has separate affine `Functor` and `Filterable`
 implementations, while `Option` and `Result` provide the ordinary `Applicative`, `Monad`, and
 `Functor` chain. `Stream` does not yet implement `Applicative` or `Monad` because `pure` is
-receiverless; a draft ZEP tracks result-context variants for receiverless constructor operations. A child
-block that declares `map` is rejected because `Functor` owns `map`.
+receiverless; [ZEP-0267](../zeps/ZEP-0267.md) tracks result-context variants for receiverless
+constructor operations. A child block that declares `map` is rejected because `Functor` owns `map`.
 
 The target method does not need to repeat the contract signature exactly. Its parameters may accept
 broader types and its return type may be narrower, provided the method remains assignable to the
@@ -86,8 +86,9 @@ let incremented = mapValues<Box<_>, Int, Int>(box, value -> value + 1);
 
 Here `F.map(...)` is an explicit static call through the constructor bound. The same type parameter
 and bound syntax appears in the standard library's `Functor<F<_>>`, `Applicative<F<_>>`,
-`Monad<F<_>>`, and `Foldable<F<_>>` contracts. `Stream` implements `Functor`, `Applicative`,
-`Monad`, and `Foldable`; `List` implements `Foldable` and `CollectionBuilder`.
+`Monad<F<_>>`, and `Foldable<F<_>>` contracts. `Option` and `Result` implement `Functor`,
+`Applicative`, `Monad`, and `Foldable`; `Stream` implements affine `Functor` and `Filterable`;
+`List` implements `Foldable` and `CollectionBuilder`.
 
 Higher-kinded capabilities also describe construction and mutation for a generic family:
 

@@ -197,6 +197,6 @@ contract variants. For the ordinary and scoped collection variants, see
 
 `Stream` adopts the affine variants of `Functor` and `Filterable` and is a `once class`. It does
 not currently implement `Applicative` or `Monad`, because `Applicative.pure` is receiverless and
-cannot select a variant from receiver context. A draft ZEP tracks result-context variants for
-receiverless operations; until then, use the stream-specific `flatMap` extension instead of generic
-`Monad` code.
+cannot select a variant from receiver context. [ZEP-0267](../zeps/ZEP-0267.md) tracks result-context
+variants for receiverless operations; until then, use the stream-specific `flatMap` extension
+instead of generic `Monad` code.

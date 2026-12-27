@@ -32,9 +32,11 @@ This section is taken from `list.zn`, `map.zn`, `set.zn`, `stream.zn`, and the d
 `Iterable<T>`. It supersedes the assumptions of the first revision of this document, several of
 which were wrong.
 
-**`Iterable<T admits mutable>`** has one abstract method, `iterator(): &Iterator<T>`, and two defaults:
-`forEach(consumer)` and `stream(): Stream<T> = Stream.from(this)`. `Iterator<T>` is pull-based:
-`mut next(): Step<T>`, with `Step.Yield(value)` and `Step.Done()`.
+**`Iterable<T admits mutable + scoped>`** declares ordinary and scoped receiver variants of
+`iterator()`: `iterator(): &Iterator<T>` and `scoped fn iterator(): scoped &Iterator<T>`. Its
+defaults include `forEach(consumer)` and `stream(): once Stream<T> = Stream.from(this)`, with matching
+scoped variants for a scoped receiver. `Iterator<T>` is pull-based: `mut next(): Step<T>`, with
+`Step.Yield(value)` and `Step.Done()`.
 
 **`List<T admits mutable>`** is a final, array-backed class. It conforms to `Iterable<T>`, `Sink<T>`,
 `RandomAccess<T>`, `Sequenced<T>`, `Reversible<List<_>>`, `Foldable<List<_>>`, and
@@ -353,8 +355,8 @@ closer to the target than the re-traversable revision: `Stream` will be single-p
 
 **No, but not for the reason given below.** `Stream` stays a final class; the one-shot redesign keeps
 it concrete. What changes is that it stops conforming to `Iterable` and `Foldable`, and its
-structure-preserving operations come from `Functor`, `Monad`, `Applicative`, and `Filterable` rather
-than from a lazy-sequence contract. The original argument that `Iterable` already expresses the
+structure-preserving operations come from `Functor` and `Filterable` receiver-context variants rather
+than from a lazy-sequence contract; `Applicative` and `Monad` adoption is deferred pending ZEP-0267. The original argument that `Iterable` already expresses the
 variation between sources still applies to the *source*; it no longer justifies `Stream` itself being
 an `Iterable`.
 

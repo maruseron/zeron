@@ -170,8 +170,9 @@ step is skipped. `Result` offers the same behavior under the name `andThen`.
 
 A monad must satisfy three laws. Wrapping a value and then chaining a function is the same as just
 calling the function. Chaining `pure` changes nothing. Chaining two functions in turn is the same as
-chaining their combination. The standard library's `Option`, `Result`, and `Stream` implement
-`Monad`, so generic code written against it works with all three.
+chaining their combination. The standard library's `Option` and `Result` implement `Monad`, so
+generic code written against it works with both. `Stream` is a `once class` without `Monad`; use a
+for-expression or the stream `flatMap` extension instead.
 
 A `do` block is the readable syntax for this chaining. It is not specific to `Option` or `Result`:
 the constructor's `Monad` (and, for a block with no binds, `Applicative`) evidence determines what
@@ -235,7 +236,7 @@ side channel.
 ## Practice
 
 1. Write `mapTwice<E admits effect...>(values: Iterable<Int>, transform: Int -> Int performs E)` that
-   returns a `Stream<Int>`, and check that it needs no handler for a pure `transform`.
+   returns a `once Stream<Int>`, and check that it needs no handler for a pure `transform`.
 2. Write a `Monoid` witness for a type of your own, and use `combineAll` with it.
 3. Use `mapAll` with `Option`, then with `Stream`. What does it return in each case?
 4. Use `flatMap` to chain three steps that each may return `None`, then replace `Option` with

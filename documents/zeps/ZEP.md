@@ -295,6 +295,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0270](./ZEP-0270.md) | Identity-Free Value Semantics | Draft | Unscheduled | - |
 | [ZEP-0271](./ZEP-0271.md) | Explicit `value class` Declarations | Draft | Unscheduled | - |
 | [ZEP-0272](./ZEP-0272.md) | JDK 28 Value-Class Backend Migration | Draft | Unscheduled | - |
+| [ZEP-0273](./ZEP-0273.md) | Shared Default Bodies for Contract Variants | Draft | Unscheduled | - |
 
 ## Release history
 

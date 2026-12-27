@@ -156,7 +156,8 @@ A `once` value may initialize only an immutable `let`, may leave through a `once
 consumed by that return. Inside a `once` or `borrow` method, `this` starts unconsumed, so the body may
 forward the receiver once. Consuming and borrowing methods are recorded in the API index, are honored
 by contracts, defaults, and extensions, and are rejected on host signatures, array types, primitives,
-and function values. `Stream` adoption of these terminals is tracked by ZEP-0197.
+and function values. `Stream` declares its operators and terminals this way under its one-shot
+lifetime surface; see [Collections and iteration](15-collections-and-iteration.md).
 
 ## Lending values to `borrow` parameters
 

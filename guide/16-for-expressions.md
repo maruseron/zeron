@@ -95,8 +95,8 @@ lazy `Stream` result, or an eager `collect ... into` sink. `do` owns monadic seq
 by `Monad<F>`.
 
 The forms overlap only when a `do` block targets the concrete `Stream<_>` constructor and has a
-direct comprehension shape. In that case the block is a collection comprehension, and the compiler
-reports warning `ZR3020`, advising a for-expression with `yield`:
+direct, single-generator comprehension shape. In that case the block is a collection
+comprehension, and the compiler reports warning `ZR3020`, advising a for-expression with `yield`:
 
 ```zeron
 import zeron.collections.Stream;
@@ -116,8 +116,10 @@ fn doubled(): Stream<Int> = for value in Stream.of(1, 2, 3)
     yield value * 2;
 ```
 
-The warning is advisory: `do<Stream<_>>` remains legal, and a block whose constructor is a type
-parameter is never warned, even when it is later instantiated at `Stream`. A final monadic
-expression instead of `yield` also has no direct for-expression equivalent and is not warned. See
-[Option and Result](19-option-and-result.md) and
+The warning is advisory for a direct single-generator block like the example. `Stream` does not
+implement `Monad`, so nested binds need a `Monad<Stream<_>>` witness that does not exist. Use a
+for-expression for nested generators, or chain streams with the stream `flatMap` extension. A block
+whose constructor is a type parameter is never warned, even when it is later instantiated at
+`Stream`. A final monadic expression instead of `yield` also has no direct for-expression
+equivalent and is not warned. See [Option and Result](19-option-and-result.md) and
 [functional abstractions](37-functional-abstractions.md) for the sequencing side.

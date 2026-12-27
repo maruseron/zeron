@@ -249,19 +249,21 @@ on:
 | Sorted map (`TreeMap`, `RedBlackMap`) | A different structure; ordering function instead of hash and equality |
 
 Under Option 1 the `Map<K, V>` contract carries no bound and each implementation states its own:
-`HashMap<K: canonical Hashable<K>, V>` keeps a canonical `Hashable` bound, `IdentityHashMap<K, V>`
-has none, and sorted maps `SortedMap<K: canonical Comparable<K>, V>` and `SortedSet<T: canonical
-Comparable<T>>` require a canonical ordering (ZEP-0231). `Map<K, V>` and `Set<T>` remain unqualified
+`HashMap<K with kh: Hashable<K>, V>` and `SortedMap<K with ko: Comparable<K>, V>` carry witness
+binders whose omitted form defaults to canonical evidence (ZEP-0231/ZEP-0233),
+`HashSet<T with kt: Hashable<T>>` and `SortedSet<T with ks: Comparable<T>>` follow the same rule,
+and `IdentityHashMap<K, V>` has no bound. `Map<K, V>` and `Set<T>` remain unqualified existential
 views. The public `HashMap.fromOperations` constructor is removed; the table's internal
-`HashTable.fromOperations` stays package-internal for `HashMap` and `IdentityHashMap`. The bound therefore disappears from the contract instead of moving to a
-constructor. Bounds are confirmed for method-level generics; whether a constructor can bound a
-class-level parameter is not confirmed, and it is not needed here. A table parameterized by hash and
-equality functions, as `Map` is today, can be shared by `HashMap` and `IdentityHashMap`.
+`HashTable.fromOperations` stays package-internal for `HashMap` and `IdentityHashMap`. The bound
+therefore disappears from the contract instead of moving to a constructor. A table parameterized by
+hash and equality functions, as `Map` is today, can be shared by `HashMap` and `IdentityHashMap`.
 
-Canonical bounds restore the static invariant that the applied collection type determines its key
-evidence. A named witness still satisfies an ordinary bound, but not a canonical one; canonical
-evidence closes through prerequisites and derived components, and the qualifier is carried per bound
-in API-index schema 33. The standard-library API version advances to 32 for this adoption.
+Canonical bounds restore the static invariant that a defaulted applied collection type determines
+its key evidence. A named witness still satisfies an ordinary bound, but not a canonical one;
+canonical evidence closes through prerequisites and derived components, and the qualifier is
+carried per bound in API-index schema 33. Explicit collection binders let code select a named
+witness without changing the defaulted spelling (ZEP-0233). The standard-library API version
+advanced to 32 for canonical adoption and to 35 for evidence-indexed collection adoption.
 
 One change is independent of the migration: **generalize `Set.withMap` to take any map
 implementation.** Sets over hash maps and over sorted maps then need no separate set contracts.

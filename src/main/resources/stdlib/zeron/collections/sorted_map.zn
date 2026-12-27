@@ -9,16 +9,16 @@ import zeron.lang.indexingFailure;
 import zeron.lang.Ordering;
 import zeron.lang.Pair;
 
-class SortedMapIterator<K: canonical Comparable<K>, V admits mutable> is Iterator<Pair<K, V>> {
-    map: SortedMap<K, V>;
+class SortedMapIterator<K with ko: Comparable<K>, V admits mutable> is Iterator<Pair<K, V>> {
+    map: SortedMap<K with ko, V>;
     position: Int;
     modifications: &Array<Int>;
     expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(map: SortedMap<K, V>, modifications: &Array<Int>) =
-        SortedMapIterator<K, V>.new(map, 0, modifications, modifications[0]);
+    public constructor from(map: SortedMap<K with ko, V>, modifications: &Array<Int>) =
+        SortedMapIterator<K with ko, V>.new(map, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<Pair<K, V>> {
         if (this.modifications[0] != this.expectedModifications) {
@@ -32,16 +32,16 @@ class SortedMapIterator<K: canonical Comparable<K>, V admits mutable> is Iterato
     }
 }
 
-class SortedKeyIterator<K: canonical Comparable<K> admits scoped, V admits mutable> is Iterator<K> {
-    map: SortedMap<K, V>;
+class SortedKeyIterator<K with ko: Comparable<K> admits scoped, V admits mutable> is Iterator<K> {
+    map: SortedMap<K with ko, V>;
     position: Int;
     modifications: &Array<Int>;
     expectedModifications: Int;
 
     private constructor new;
 
-    public constructor from(map: SortedMap<K, V>, modifications: &Array<Int>) =
-        SortedKeyIterator<K, V>.new(map, 0, modifications, modifications[0]);
+    public constructor from(map: SortedMap<K with ko, V>, modifications: &Array<Int>) =
+        SortedKeyIterator<K with ko, V>.new(map, 0, modifications, modifications[0]);
 
     public scoped mut next(): Step<K> {
         if (this.modifications[0] != this.expectedModifications) {
@@ -57,10 +57,10 @@ class SortedKeyIterator<K: canonical Comparable<K> admits scoped, V admits mutab
 
 /// A mutable map whose keys are kept in ascending order.
 ///
-/// Keys are ordered by `Comparable`. Lookup is `O(log n)`; insertion and removal shift the ordered
-/// arrays and are `O(n)`. Iteration is an in-order snapshot of the current key order; mutating while
-/// iterating is a programming error.
-public class SortedMap<K: canonical Comparable<K>, V admits mutable>
+/// Keys are ordered by the witness's `Comparable`. Lookup is `O(log n)`; insertion and removal
+/// shift the ordered arrays and are `O(n)`. Iteration is an in-order snapshot of the current key
+/// order; mutating while iterating is a programming error.
+public class SortedMap<K with ko: Comparable<K>, V admits mutable>
     is Map<K, V>,
        Index<K, V>,
        MutableIndex<K, V>,
@@ -79,7 +79,7 @@ public class SortedMap<K: canonical Comparable<K>, V admits mutable>
 
     /// Creates an empty map.
     public constructor empty() =
-        SortedMap<K, V>.new(ArrayList<K>.empty(), ArrayList<V>.empty(), [0]);
+        SortedMap<K with ko, V>.new(ArrayList<K>.empty(), ArrayList<V>.empty(), [0]);
 
     /// The number of entries in the map.
     public property size: Int {
@@ -158,6 +158,23 @@ public class SortedMap<K: canonical Comparable<K>, V admits mutable>
         return Option<V>.None();
     }
 
+    /// Copies every entry of `other` into this map, using the same ordering witness.
+    ///
+    /// A later entry for an existing key replaces the earlier value.
+    public mut putAll(other: &SortedMap<K with ko, V>): Unit {
+        for (let entry in other) this.put(entry.fst, entry.snd);
+    }
+
+    /// Returns a new map holding the entries of both maps, using the same ordering witness.
+    ///
+    /// Entries from `other` replace entries with an equivalent key from this map.
+    public merge(other: &SortedMap<K with ko, V>): &SortedMap<K with ko, V> {
+        let mut result = SortedMap<K with ko, V>.empty();
+        for (let entry in this) result.put(entry.fst, entry.snd);
+        for (let entry in other) result.put(entry.fst, entry.snd);
+        return result;
+    }
+
     /// Removes the entry for `key`, returning its value or `None` when absent.
     public mut remove(key: K): Option<V> {
         let index = this.indexOf(key);
@@ -190,26 +207,35 @@ public class SortedMap<K: canonical Comparable<K>, V admits mutable>
 
     /// Returns an iterator over the entries in ascending key order.
     public iterator(): &Iterator<Pair<K, V>> =
-        SortedMapIterator<K, V>.from(this, this.modifications);
+        SortedMapIterator<K with ko, V>.from(this, this.modifications);
 
     /// Returns an iterator over the keys in ascending order.
     public keyIterator(): &Iterator<K> =
-        SortedKeyIterator<K, V>.from(this, this.modifications);
+        SortedKeyIterator<K with ko, V>.from(this, this.modifications);
+
+    /// Returns a new ordered set of the map's keys, using the same ordering witness.
+    public keySet(): &SortedSet<K with ko> {
+        let mut result = SortedSet<K with ko>.empty();
+        for (let entry in this) result.add(entry.fst);
+        return result;
+    }
 
     /// Returns a read-only view of this map tied to the receiver's scope.
-    public scoped fn view(): scoped SortedMapView<K, V> = SortedMapView<K, V>.from(this);
+    public scoped fn view(): scoped SortedMapView<K with ko, V> =
+        SortedMapView<K with ko, V>.from(this);
 }
 
 /// A read-only view of a `SortedMap`.
-public class SortedMapView<K: canonical Comparable<K> admits scoped, V admits mutable + scoped>
+public class SortedMapView<K with ko: Comparable<K> admits scoped, V admits mutable + scoped>
     is Map<K, V>,
        Sized<Pair<K, V>>,
        Sequenced<Pair<K, V>> {
-    source: SortedMap<K, V>;
+    source: SortedMap<K with ko, V>;
 
     private constructor new;
 
-    public constructor from(source: SortedMap<K, V>) = SortedMapView<K, V>.new(source);
+    public constructor from(source: SortedMap<K with ko, V>) =
+        SortedMapView<K with ko, V>.new(source);
 
     public scoped fn iterator(): scoped &Iterator<Pair<K, V>> = this.source.iterator();
 

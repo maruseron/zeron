@@ -43,8 +43,9 @@ index participates in source-level type identity (with canonical defaulting by o
 alpha-equivalence for binder variables), forwards through generic declarations and calls, and is
 erased from runtime descriptors and fields. Indexed parameters are invariant, wildcards cannot
 carry witnesses, and runtime `is`/`as?` tests reject indexed applications. API-index schema 39
-preserves binders and applied witnesses across separate compilation; the standard library is not
-migrated by this feature.
+preserves binders and applied witnesses across separate compilation. ZEP-0233 later adopts the
+binders in the standard hash-based and sorted collections while keeping defaulted spellings
+canonical.
 
 Unannotated generic parameters are invariant. Generic classes, contracts, sums, and products may
 declare checked covariant parameters with `out`; use-site `out T` and `in T` projections provide

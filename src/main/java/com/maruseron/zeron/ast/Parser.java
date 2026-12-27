@@ -3425,8 +3425,8 @@ public final class Parser {
     private TypeDescriptor classType(final Token className,
                                     final List<TypeParameterDescriptor> classTypeParameters) {
         if (classTypeParameters.isEmpty()) return TypeDescriptor.of(className.lexeme());
-        return TypeDescriptor.genericOf(TypeDescriptor.ofName(className.lexeme()),
-                classTypeParameters.stream().map(parameter -> (TypeDescriptor) parameter).toList());
+        return TypeDescriptor.binderGenericOf(TypeDescriptor.ofName(className.lexeme()),
+                classTypeParameters);
     }
 
     private Stmt.ContractDecl contractDeclaration(final boolean isTopLevelPublic) {

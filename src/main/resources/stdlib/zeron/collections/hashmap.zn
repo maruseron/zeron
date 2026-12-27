@@ -1,6 +1,5 @@
 package zeron.collections;
 
-import zeron.lang.Eq;
 import zeron.lang.Hashable;
 import zeron.lang.Index;
 import zeron.lang.MutableIndex;
@@ -8,16 +7,12 @@ import zeron.lang.Option;
 import zeron.lang.Pair;
 import zeron.lang.indexingFailure;
 
-fn hashKey<T: canonical Hashable<T>>(key: T): Long = key.hash();
-
-fn equalKeys<T: canonical Eq<T>>(left: T, right: T): Boolean = left == right;
-
 /// A hash table mapping distinct keys to values.
 ///
-/// Keys are compared with `Eq` and bucketed by `Hashable`, so equal keys must produce equal hashes
-/// and must not change in a way that affects either operation while they are in the map. Iteration
-/// order is not specified.
-public class HashMap<K: canonical Hashable<K>, V admits mutable>
+/// Keys are compared with the witness's `Eq` and bucketed by its `Hashable`, so equal keys must
+/// produce equal hashes and must not change in a way that affects either operation while they are
+/// in the map. Iteration order is not specified.
+public class HashMap<K with kh: Hashable<K>, V admits mutable>
     is Map<K, V>,
        Index<K, V>,
        MutableIndex<K, V>,
@@ -30,13 +25,16 @@ public class HashMap<K: canonical Hashable<K>, V admits mutable>
 
     /// Creates an empty map using the canonical hashing and equality of `K`.
     public constructor empty() =
-        HashMap<K, V>.new(
-            HashTable<K, V>.fromOperations(hashKey, equalKeys)
+        HashMap<K with kh, V>.new(
+            HashTable<K, V>.fromOperations(
+                (key) -> key.hash(),
+                (left, right) -> left.eq(right)
+            )
         );
 
     /// Creates a map holding each entry; a later duplicate key replaces the earlier value.
     public constructor of(entries: &Pair<K, V>...) {
-        let mut result = HashMap.empty<K, V>();
+        let mut result = HashMap.empty<K with kh, V>();
         for (let entry in entries) result.put(entry.fst, entry.snd);
         return result;
     }
@@ -80,6 +78,23 @@ public class HashMap<K: canonical Hashable<K>, V admits mutable>
     /// Stores `value` only when `key` is absent, returning the previously stored value, if any.
     public mut putIfAbsent(key: K, value: V): Option<V> = table.putIfAbsent(key, value);
 
+    /// Copies every entry of `other` into this map, using the same key witness.
+    ///
+    /// A later entry for an existing key replaces the earlier value.
+    public mut putAll(other: &HashMap<K with kh, V>): Unit {
+        for (let entry in other) this.put(entry.fst, entry.snd);
+    }
+
+    /// Returns a new map holding the entries of both maps, using the same key witness.
+    ///
+    /// Entries from `other` replace entries with an equivalent key from this map.
+    public merge(other: &HashMap<K with kh, V>): &HashMap<K with kh, V> {
+        let mut result = HashMap<K with kh, V>.empty();
+        for (let entry in this) result.put(entry.fst, entry.snd);
+        for (let entry in other) result.put(entry.fst, entry.snd);
+        return result;
+    }
+
     /// Recomputes the entry for `key` from its current value.
     ///
     /// `transform` receives the key and the value currently stored, or `None` when the key is
@@ -108,19 +123,28 @@ public class HashMap<K: canonical Hashable<K>, V admits mutable>
     /// Returns an iterator over the keys, in unspecified order.
     public keyIterator(): &Iterator<K> = table.keyIterator();
 
+    /// Returns a new set of the map's keys, using the same key witness.
+    public keySet(): &HashSet<K with kh> {
+        let mut result = HashSet<K with kh>.empty();
+        for (let entry in this) result.add(entry.fst);
+        return result;
+    }
+
     /// Returns a read-only view of this map tied to the receiver's scope.
-    public scoped fn view(): scoped HashMapView<K, V> = HashMapView<K, V>.from(this);
+    public scoped fn view(): scoped HashMapView<K with kh, V> =
+        HashMapView<K with kh, V>.from(this);
 }
 
 /// A read-only view of a `HashMap`.
-public class HashMapView<K: canonical Hashable<K> admits scoped, V admits mutable + scoped>
+public class HashMapView<K with kh: Hashable<K> admits scoped, V admits mutable + scoped>
     is Map<K, V>,
        Sized<Pair<K, V>> {
-    source: HashMap<K, V>;
+    source: HashMap<K with kh, V>;
 
     private constructor new;
 
-    public constructor from(source: HashMap<K, V>) = HashMapView<K, V>.new(source);
+    public constructor from(source: HashMap<K with kh, V>) =
+        HashMapView<K with kh, V>.new(source);
 
     public scoped fn iterator(): scoped &Iterator<Pair<K, V>> = this.source.iterator();
 

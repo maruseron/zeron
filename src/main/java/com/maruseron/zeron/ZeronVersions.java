@@ -38,8 +38,10 @@ public final class ZeronVersions {
     // (ZEP-0256); older indexes read with no postcondition metadata.
     // Version 38: class exports record the checked `immutable` declaration commitment flag
     // (ZEP-0260); older indexes read the commitment as absent while keeping derived facts.
+    // Standard-library API version 35 adopts evidence-indexed type parameters on the hash-based and
+    // sorted collections, their views, and same-witness operations (ZEP-0233).
     public static final int API_INDEX_SCHEMA_VERSION = 39;
-    public static final int STANDARD_LIBRARY_API_VERSION = 34;
+    public static final int STANDARD_LIBRARY_API_VERSION = 35;
     /// Semantics version for pinned deep-immutability facts (ZEP-0196). Bump whenever the intrinsic
     /// classification table or a derivation rule changes in a way that alters a fact for an
     /// unchanged declaration. Consumers treat facts from another version as absent.

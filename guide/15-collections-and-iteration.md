@@ -241,8 +241,8 @@ Any nominal class with a public variadic `of` constructor is a sequence-literal 
 `ArrayList`, `HashSet`, `LinkedList`, `ArrayDeque`, `ConsList`, and `Stream`. Fixed-arity `of`
 constructors and ordinary `of` methods do not opt a type in. The literal resolves under the
 expected type only: it never infers a collection from its elements and never drives overload
-selection. Elements use ordinary argument checking, so bounds such as `Hashable<T>` on `HashSet`
-are enforced. Map and map-like targets remain unsupported and report `ZR2061`. An expected
+selection. Elements use ordinary argument checking, so the `Hashable` witness bound on `HashSet`
+is enforced. Map and map-like targets remain unsupported and report `ZR2061`. An expected
 `Array<T>` keeps the existing intrinsic array literal, including its exact-element rule.
 
 A read-only parameter names the contract, so every implementation can be passed:
@@ -324,13 +324,34 @@ let mut values = ArrayList.of(3, 1, 2);
 values.sortBy((a, b) -> b.compareTo(a)); // 3, 2, 1
 ```
 
-`HashMap` and `HashSet` require canonical `Hashable` keys or elements, and `SortedMap` and
-`SortedSet` require canonical `Comparable` keys or elements. A `default` witness, nominal
-conformance, derived implementation, or intrinsic provider satisfies these bounds; a named witness
-alone does not. Definitions such as views, builders, and collectors that construct these
-collections carry the same qualifier. `Map<K, V>` and `Set<T>` stay unqualified views. The public
-`HashMap.fromOperations` constructor is removed; use `IdentityHashMap` for reference identity, or
-give the key type a canonical `default` witness instead.
+`HashMap` and `HashSet` bind `Hashable` witnesses for their keys and elements, and `SortedMap`
+and `SortedSet` bind `Comparable` witnesses. The ordinary spellings such as `HashMap<String, Int>`
+and `SortedSet<Int>` omit the witness and use canonical evidence: a `default` witness, nominal
+conformance, derived implementation, or intrinsic provider. To select a named witness, index the
+type parameter with `with`:
+
+```zeron
+import zeron.collections.HashMap;
+
+let mut folded = HashMap<String with myHash, Int>.empty();
+```
+
+The collection declares the binder contract, so `myHash` names a visible `Hashable<String>`
+witness rather than repeating the contract in the type argument. The indexed and defaulted types
+have the same erased representation but different source-level witness identities.
+
+Operations that combine two collections keep one witness. `HashMap` and `SortedMap` `putAll`,
+`merge`, and `keySet`, plus `HashSet.fromMap`, set `addAll`/`union`/`merge`, and witness-preserving
+views and iterators require both operands and the result to share the binder. Mixing two
+different witnesses is a type error. `Map<K, V>` and `Set<T>` stay unindexed existential views:
+an indexed collection upcasts to them and keeps its runtime witness behavior, but the static
+witness relationship is forgotten, and no reverse coercion recovers it.
+
+Builders and collecting helpers use the canonical default; a generic builder that applies an
+indexed collection through `CollectionBuilder<C<_>>` also needs canonical evidence. Use
+`IdentityHashMap` for reference identity, or give the key type a canonical `default` witness
+instead. The public `HashMap.fromOperations` constructor remains removed, and `HashTable` stays
+package-internal.
 
 `IdentityHashMap` compares keys with `===`, so its keys need neither `Eq` nor
 `Hashable`, and two structurally equal objects are distinct keys.
@@ -346,8 +367,9 @@ let first = deque.removeFirst();
 
 ## Ordered collections
 
-Three implementations keep their elements ordered by `Comparable` instead of by insertion or hash.
-`SortedSet<T>` and `SortedMap<K, V>` maintain ascending order and support `O(log n)` lookup;
+Three implementations keep their elements ordered by an ordering witness (`Comparable` by
+default) instead of by insertion or hash. `SortedSet<T>` and `SortedMap<K, V>` maintain ascending
+order and support `O(log n)` lookup;
 `PriorityQueue<T>` is a min-heap where `peek` is constant time and `add`/`poll` are `O(log n)`.
 
 ```zeron
@@ -373,8 +395,8 @@ ids.add(3); // ignored: already present
 let first = ids.first().getOr(-1); // 1
 ```
 
-`SortedSet` and `SortedMap` use the element's `compareTo`, not `Eq`, so two values that compare
-equal are the same element or key. `PriorityQueue` is not sorted during iteration: it yields the
+`SortedSet` and `SortedMap` use the selected `Comparable` witness's `compareTo`, not `Eq`, so two
+values that compare equal are the same element or key. `PriorityQueue` is not sorted during iteration: it yields the
 backing heap array order, and only `poll` returns ascending values. Use it when the program needs
 repeated access to the smallest (or, with a reversed comparator, largest) element rather than a
 full ordering.
@@ -463,8 +485,9 @@ let sum = values.collectWith(Collector.summing<Int>());
 ```
 
 `toArray`-style collectors fill a mutable collection and hand back a mutable reference to it, so
-the result can be read and extended in place. `toHashMap` needs canonical `Hashable` keys, `toHashSet` needs
-canonical `Hashable` elements, and `summing` works for any `Numeric<T>`, starting from its zero.
+the result can be read and extended in place. `toHashMap` and `toHashSet` produce canonical
+defaulted collections and need canonical `Hashable` keys or elements; `summing` works for any
+`Numeric<T>`, starting from its zero.
 
 These are the canonical `Collector.of` implementation wherever the accumulation allows it, and
 `Collector.of` also builds a collector from an initial accumulator and two functions when no

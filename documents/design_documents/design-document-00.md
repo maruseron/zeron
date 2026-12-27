@@ -852,18 +852,21 @@ sized, random-access, and iterator contracts; structural mutations (`add`, `inse
 `ConsList` provide other list and deque implementations, including persistent construction with
 `ConsList`.
 
-`HashMap<K, V>`, `IdentityHashMap<K, V>`, and `SortedMap<K, V>` implement `Map`. `HashMap` requires
-canonical `Hashable` keys, `IdentityHashMap` compares keys by reference identity, and `SortedMap`
-requires canonical `Comparable` keys; `Hashable<T>` entails `Eq<T>`. Capturing hash and ordered
-collections require owner-scoped canonical evidence, so a named witness alone does not qualify them.
-The public `HashMap.fromOperations` constructor is removed. The hash-based maps provide `empty` and `of`
+`HashMap<K with kh: Hashable<K>, V>`, `IdentityHashMap<K, V>`, and
+`SortedMap<K with ko: Comparable<K>, V>` implement `Map`. Defaulted `HashMap<K, V>`,
+`HashSet<T>`, `SortedMap<K, V>`, and `SortedSet<T>` spellings use canonical owner-scoped
+evidence; explicitly indexed spellings such as `HashMap<K with kh, V>` preserve a chosen witness,
+and same-witness operations require matching indexes. `Hashable<T>` entails `Eq<T>`.
+`IdentityHashMap` compares keys by reference identity, `Map<K, V>` and `Set<T>` remain unindexed
+existential views, and the public `HashMap.fromOperations` constructor is removed.
+The hash-based maps provide `empty` and `of`
 constructors, while every map provides `empty`; all maps expose `size`, `isEmpty`, `containsKey`,
 `get`, iteration over `Pair<K, V>`, and mutation through `put`, `remove`, and `clear` on a mutable
 receiver. The hash-based maps also provide `putIfAbsent`. `get` and `remove` return `Option<V>`, and
 `put` returns the previous value as an `Option<V>`, so a stored nullable value is distinct from an
-absent key. `HashSet<T>` and
-`SortedSet<T>` implement `Set`; `HashSet` requires `Hashable` elements and `SortedSet` requires
-`Comparable` elements. They provide `contains`, `add`, `remove`, and `clear`, with `add` and `remove`
+absent key. `HashSet<T with kt: Hashable<T>>` and
+`SortedSet<T with ks: Comparable<T>>` implement `Set`, with canonical defaulting when the
+witness is omitted. They provide `contains`, `add`, `remove`, and `clear`, with `add` and `remove`
 reporting whether the collection changed. `PriorityQueue<T>` orders `Comparable` elements and
 supports `add`, `poll`, `peek`, and `remove`.
 

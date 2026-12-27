@@ -49,10 +49,12 @@ all use full-width 64-bit hashing, and hash collections mix the full value befor
 Products, sums, classes, and newtypes can opt into derived `Eq` and `Hashable` implementations;
 derivation is explicit, not automatic. See [Contract derivation](./38-contract-derivation.md) for
 the declaration rules, participating components, and generic requirements. `Map` and `Set` describe
-the unbounded contracts, while concrete `HashMap` and `HashSet` require canonical `Hashable` keys or
-elements. A named witness can satisfy an ordinary `Hashable<T>` bound, but not a canonical one; use
-a `default` witness, nominal conformance, or derivation for keys that collections capture. Keys must
-not be mutated in ways that change their equality or hash while stored.
+the unbounded contracts, while `HashMap` and `HashSet` bind `Hashable` witnesses. The defaulted
+spellings `HashMap<K, V>` and `HashSet<T>` use canonical `Hashable` evidence; a named witness uses
+the indexed spelling `HashMap<K with kh, V>` or `HashSet<T with kt>`, and same-witness operations
+require matching indexes. A named witness cannot satisfy a canonical bound, so use a `default`
+witness, nominal conformance, or derivation for keys captured by defaulted collection types. Keys
+must not be mutated in ways that change their equality or hash while stored.
 
 ## Ordering with `Comparable<T>`
 
@@ -79,10 +81,9 @@ class Rank is Comparable<Rank> {
 ```
 
 The standard library provides canonical `Comparable` evidence for `Int`, `Long`, `Float`, `Char`,
-`Boolean`, `String`, `Integer`, and `Rational`. `SortedSet` and `SortedMap` require canonical
-`Comparable`; `PriorityQueue` keeps an ordinary `Comparable` bound. Named-only `Comparable`
-witnesses are rejected by the ordered collections, so give the type a `default` witness or nominal
-conformance instead. `String` orders by Unicode code unit through the host
+`Boolean`, `String`, `Integer`, and `Rational`. Defaulted `SortedSet` and `SortedMap` applications
+use canonical `Comparable`; a named ordering uses `SortedSet<T with ks>` or `SortedMap<K with ko, V>`.
+`PriorityQueue` keeps an ordinary `Comparable` bound. `String` orders by Unicode code unit through the host
 `String.compareTo`, which is the same order as `Eq<String>` and `Hashable<String>` and is not a
 locale-sensitive collation. `Char` orders by code point, `false` comes before `true`, and `Float`
 orders by `Double.compare`, matching `Eq<Float>` and `Hashable<Float>`: `NaN` is equal to itself and

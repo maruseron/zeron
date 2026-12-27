@@ -255,7 +255,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Implemented | Shipped | 0.12.0 |
 | [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Implemented | Shipped | 0.12.0 |
 | [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Implemented | Unscheduled | - |
-| [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Accepted | Unscheduled | - |
+| [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Implemented | Unscheduled | - |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
 | [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Shipped | 0.12.0 |
 | [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Shipped | 0.12.0 |

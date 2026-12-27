@@ -769,8 +769,8 @@ final class TypeResolver {
 
     static TypeDescriptor classType(final ResolutionContext context, final Stmt.ClassDecl declaration) {
         if (declaration.typeParameters().isEmpty()) return TypeDescriptor.of(declaration.name().lexeme());
-        return TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
-                declaration.typeParameters().stream().map(parameter -> (TypeDescriptor) parameter).toList());
+        return TypeDescriptor.binderGenericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
+                declaration.typeParameters());
     }
 
     static Map<TypeParameterDescriptor, TypeDescriptor> substitutionsFor(

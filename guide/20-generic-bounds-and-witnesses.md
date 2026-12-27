@@ -239,7 +239,7 @@ import zeron.lang.Hashable;
 
 fn hashKey<K: canonical Hashable<K>>(key: K): Long = key.hash();
 
-public class HashMap<K: canonical Hashable<K>, V admits mutable> { ... }
+public class HashKeyed<K with kh: canonical Hashable<K>> { ... }
 ```
 
 The qualifier can be placed independently on each contract bound, as in
@@ -265,10 +265,15 @@ The obligation is uniform: it applies whether the evidence is stored in an insta
 used transiently. The compiler does not inspect bodies for capture. Arbitrary function values
 stored by user code are outside the rule; the standard collections close the concrete hole by
 removing the public `HashMap.fromOperations` constructor. Keep the internal `HashTable` helper for
-implementation classes, use `IdentityHashMap` or `SortedMap` for a distinct key strategy, or use
-`default` evidence when the type has one coherent strategy. `Map`, `Set`, and `PriorityQueue`
-remain ordinary views or containers; `HashMap`, `HashSet`, `SortedMap`, `SortedSet`, their views,
-builders, and collecting helpers carry the canonical bounds.
+implementation classes, use `IdentityHashMap` for reference identity, or use a `default` witness
+when the type has one coherent strategy. The hash-based and sorted collections now adopt
+evidence-indexed binders (ZEP-0233): the defaulted spellings `HashMap<K, V>`, `HashSet<T>`,
+`SortedMap<K, V>`, and `SortedSet<T>` remain canonical applications, while `HashMap<K with kh, V>`
+and the other indexed spellings preserve a chosen witness and require one witness across
+same-witness operations. Their views and iterators forward the binder, and builders and collecting
+helpers use canonical defaults. `Map`, `Set`, and `PriorityQueue` remain ordinary views or
+containers. See [Collections and iteration](./15-collections-and-iteration.md) for the collection
+forms.
 
 The qualifier travels across separate compilation through API-index schema 33. An older index has
 no per-bound flag and reads every bound as ordinary, so recompile libraries that need canonical
@@ -336,6 +341,15 @@ Indexed parameters are erased from fields, JVM descriptors, and runtime type ide
 class can upcast to its unindexed contract, which remains an existential view and stops exposing
 the witness index. Witness binder and application metadata travel across separate compilation
 through API-index schema 39.
+
+The standard collections adopt this feature in ZEP-0233. `HashMap<K with kh: Hashable<K>, V>`,
+`HashSet<T with kt: Hashable<T>>`, `SortedMap<K with ko: Comparable<K>, V>`, and
+`SortedSet<T with ks: Comparable<T>>` default every omitted witness to the canonical index, so
+existing `HashMap<K, V>` and `SortedSet<T>` signatures keep their meaning. Explicit witnesses use
+`HashMap<K with kh, V>` and must match across `putAll`, `merge`, `HashSet.fromMap`, `keySet`, and
+witness-preserving views. `Map<K, V>` and `Set<T>` remain the unindexed existential views, and
+`IdentityHashMap` stays unindexed. The standard-library API version is 35; the API-index schema
+remains 39.
 
 ## Witness bundles
 

@@ -28,7 +28,17 @@ final class MemberInteropResolver {
             final TypeDescriptor receiverType,
             final Resolver.DefaultMethodSelection selection) {
         return (FunctionDescriptor) TypeSubstitution.substitute(selection.instantiatedType(),
-                TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType));
+                TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType),
+                receiverWitnessIndexes(owner.typeParameters(), receiverType));
+    }
+
+    private static Map<TypeParameterDescriptor, List<WitnessReference>> receiverWitnessIndexes(
+            final List<TypeParameterDescriptor> parameters, final TypeDescriptor receiverType) {
+        final var baseType = receiverType instanceof ReferenceDescriptor reference
+                ? reference.baseType() : receiverType;
+        if (!(baseType instanceof GenericDescriptor generic)
+                || parameters.size() != generic.typeParameters().size()) return Map.of();
+        return WitnessSupport.byParameter(parameters, generic.witnessArguments());
     }
 
     /// The contract-level receiver of a default method, projected onto the concrete owner. It still
@@ -1328,7 +1338,10 @@ final class MemberInteropResolver {
         final var instantiatedDescriptor = (FunctionDescriptor) TypeSubstitution.substitute(descriptor,
                 classMethod != null
                         ? TypeResolver.substitutionsFor(context, typeParameters, receiverType)
-                        : appliedContract.substitutions());
+                        : appliedContract.substitutions(),
+                classMethod != null
+                        ? receiverWitnessIndexes(typeParameters, receiverType)
+                        : Map.of());
         final var exposedReturn = exposeProjectedResult(instantiatedDescriptor.returnType(), call.name, true);
         final var isMutating = classMethod != null
                 ? classMethod.isMutating()
@@ -2294,8 +2307,27 @@ final class MemberInteropResolver {
                     context, parameter, substitutions.get(parameter), call.name));
         }
 
+        final var constructedArguments = typeParameters.stream().map(substitutions::get).toList();
+        var rawWitnesses = explicitClassWitnesses;
+        if (rawWitnesses.stream().allMatch(List::isEmpty)) {
+            final var expectedBase = expectedType instanceof ReferenceDescriptor reference
+                    ? reference.baseType() : expectedType;
+            if (expectedBase instanceof GenericDescriptor expectedGeneric
+                    && expectedGeneric.baseType().name().equals(className)
+                    && expectedGeneric.typeParameters().size() == constructedArguments.size()
+                    && !expectedGeneric.witnessArguments().isEmpty()) {
+                rawWitnesses = expectedGeneric.witnessArguments();
+            }
+        }
+        final var resolvedWitnesses = typeParameters.isEmpty() ? List.<List<WitnessReference>>of()
+                : WitnessSupport.resolveApplication(context, className, typeParameters,
+                        constructedArguments, rawWitnesses, substitutions, call.name);
+        final var classWitnessIndexes = typeParameters.isEmpty() ? Map.<TypeParameterDescriptor,
+                List<WitnessReference>>of()
+                : WitnessSupport.byParameter(typeParameters, resolvedWitnesses);
         final var instantiatedParameters = signature.parameters().stream()
-                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions))
+                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions,
+                        classWitnessIndexes))
                 .toList();
         for (int i = 0; i < resolvedArguments.length; i++) {
             final var expected = classFactoryParameterType(instantiatedParameters, i, fixedArity, variadic);
@@ -2320,21 +2352,6 @@ final class MemberInteropResolver {
             call.setVariadic(((ArrayDescriptor) instantiatedParameters.getLast()).elementType(), fixedArity);
         }
 
-        final var constructedArguments = typeParameters.stream().map(substitutions::get).toList();
-        var rawWitnesses = explicitClassWitnesses;
-        if (rawWitnesses.stream().allMatch(List::isEmpty)) {
-            final var expectedBase = expectedType instanceof ReferenceDescriptor reference
-                    ? reference.baseType() : expectedType;
-            if (expectedBase instanceof GenericDescriptor expectedGeneric
-                    && expectedGeneric.baseType().name().equals(className)
-                    && expectedGeneric.typeParameters().size() == constructedArguments.size()
-                    && !expectedGeneric.witnessArguments().isEmpty()) {
-                rawWitnesses = expectedGeneric.witnessArguments();
-            }
-        }
-        final var resolvedWitnesses = typeParameters.isEmpty() ? List.<List<WitnessReference>>of()
-                : WitnessSupport.resolveApplication(context, className, typeParameters,
-                        constructedArguments, rawWitnesses, substitutions, call.name);
         final var constructedType = qualifyConstructedContainer(context, declaration, call,
                 signature, fixedArity, variadic,
                 typeParameters.isEmpty()
@@ -2346,7 +2363,8 @@ final class MemberInteropResolver {
                 ? declaration.constructor().name()
                 : factory.named().name();
         final var instantiatedFactoryParameters = signature.parameters().stream()
-                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions))
+                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions,
+                        classWitnessIndexes))
                 .toList();
         final var callSiteFactory = TypeDescriptor.functionWithEffectsOf(
                 constructorToken.lexeme(), new ReferenceDescriptor(constructedType),
@@ -2363,8 +2381,7 @@ final class MemberInteropResolver {
         call.setResolvedDescriptor(callSiteFactory);
         RaisedEffectFlow.add(context, new LinkedHashSet<>(callSiteFactory.raisedEffects()), call.name);
         call.setEvidenceArguments(TypeClassEvidence.selectClassArguments(
-                context, declaration, substitutions, call.name,
-                WitnessSupport.byParameter(typeParameters, resolvedWitnesses)));
+                context, declaration, substitutions, call.name, classWitnessIndexes));
         final TypeDescriptor result;
         if (factory.canonical()) {
             result = new ReferenceDescriptor(constructedType);
@@ -2453,8 +2470,7 @@ final class MemberInteropResolver {
     private static TypeDescriptor classType(final Stmt.ClassDecl declaration) {
         final var base = TypeDescriptor.ofName(declaration.name().lexeme());
         return declaration.typeParameters().isEmpty()
-                ? base : TypeDescriptor.genericOf(base,
-                        declaration.typeParameters().stream().map(parameter -> (TypeDescriptor) parameter).toList());
+                ? base : TypeDescriptor.binderGenericOf(base, declaration.typeParameters());
     }
 
     private static TypeDescriptor classFactoryParameterType(final FunctionDescriptor signature,

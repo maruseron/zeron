@@ -201,8 +201,9 @@ name, canonical flag, and bound index in the type parameter. Applied types attac
 distinct arbitrary binders are distinct. Resolution validates witness lists, forwards binder
 variables through generic calls, enforces canonical defaulting and HKT canonical requirements, and
 rejects runtime `is`/`as?` tests on witness-indexed applications. API-index schema 39 records binder
-metadata and applied witness references; older indexes read them as absent. The standard library
-is unchanged (collection adoption is ZEP-0233).
+metadata and applied witness references; older indexes read them as absent. ZEP-0233 adopts these
+binders in `HashMap`, `HashSet`, `SortedMap`, and `SortedSet`, with canonical defaulting and
+same-witness operations; the standard-library API version is 35 and the API-index schema stays 39.
 
 For a concrete type and fully applied contract, there must be at most one applicable provider among
 the active candidates. A witness provides exactly its declared contract, not every contract in that

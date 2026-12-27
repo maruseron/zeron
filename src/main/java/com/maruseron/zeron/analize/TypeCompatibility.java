@@ -752,7 +752,21 @@ final class TypeCompatibility implements TypeProjector {
     /// compare equal because resolution normalizes both to the same canonical index.
     static boolean witnessIndexesAgree(final GenericDescriptor expected,
                                        final GenericDescriptor resolved) {
-        return expected.witnessArguments().equals(resolved.witnessArguments());
+        if (expected.witnessArguments().equals(resolved.witnessArguments())) return true;
+        // A declaration signature can be compared before its own statement has been resolved.
+        // Its omitted indexes still represent canonical defaults and resolve to the same canonical
+        // references as a defaulted application.
+        return expected.witnessArguments().isEmpty() && canonicalOnly(resolved)
+                || resolved.witnessArguments().isEmpty() && canonicalOnly(expected);
+    }
+
+    private static boolean canonicalOnly(final GenericDescriptor generic) {
+        for (final var position : generic.witnessArguments()) {
+            for (final var witness : position) {
+                if (!witness.isCanonicalIndex()) return false;
+            }
+        }
+        return true;
     }
 
     private boolean genericArgumentsAssignable(final String typeName,

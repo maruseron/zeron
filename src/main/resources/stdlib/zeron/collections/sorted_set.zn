@@ -6,21 +6,26 @@ import zeron.lang.Option;
 
 /// A mutable set whose elements are kept in ascending order.
 ///
-/// Elements are ordered by `Comparable`. Lookup is `O(log n)`; insertion and removal are `O(n)`
-/// because they shift the ordered backing arrays. Iteration yields ascending elements.
-public class SortedSet<T: canonical Comparable<T>>
+/// Elements are ordered by the witness's `Comparable`. Lookup is `O(log n)`; insertion and removal
+/// are `O(n)` because they shift the ordered backing arrays. Iteration yields ascending elements.
+public class SortedSet<T with ks: Comparable<T>>
     is Set<T>,
        Sized<T>,
        Sequenced<T>,
        Sink<T>,
        Removable<T>,
        Clearable {
-    entries: &SortedMap<T, Unit>;
+    entries: &SortedMap<T with ks, Unit>;
 
     private constructor new;
 
+    /// Wraps `entries`, taking its keys as the set's elements using the same witness.
+    public constructor fromMap(entries: &SortedMap<T with ks, Unit>) =
+        SortedSet<T with ks>.new(entries);
+
     /// Creates an empty set.
-    public constructor empty() = SortedSet<T>.new(SortedMap<T, Unit>.empty());
+    public constructor empty() =
+        SortedSet<T with ks>.new(SortedMap.empty<T with ks, Unit>());
 
     /// The number of elements in the set.
     public property size: Int {
@@ -40,6 +45,22 @@ public class SortedSet<T: canonical Comparable<T>>
         return true;
     }
 
+    /// Adds every element of `other` to this set, using the same ordering witness.
+    public mut addAll(other: &SortedSet<T with ks>): Unit {
+        for (let value in other) this.add(value);
+    }
+
+    /// Returns a new set holding the elements of both sets, using the same ordering witness.
+    public union(other: &SortedSet<T with ks>): &SortedSet<T with ks> {
+        let mut result = SortedSet<T with ks>.empty();
+        for (let value in this) result.add(value);
+        for (let value in other) result.add(value);
+        return result;
+    }
+
+    /// Returns a new set holding the elements of both sets, using the same ordering witness.
+    public merge(other: &SortedSet<T with ks>): &SortedSet<T with ks> = this.union(other);
+
     /// Removes `value`, returning `true` when it was present.
     public mut remove(value: T): Boolean = this.entries.remove(value).isSome();
 
@@ -56,19 +77,21 @@ public class SortedSet<T: canonical Comparable<T>>
     public iterator(): &Iterator<T> = this.entries.keyIterator();
 
     /// Returns a read-only view of this set tied to the receiver's scope.
-    public scoped fn view(): scoped SortedSetView<T> = SortedSetView<T>.from(this);
+    public scoped fn view(): scoped SortedSetView<T with ks> =
+        SortedSetView<T with ks>.from(this);
 }
 
 /// A read-only view of a `SortedSet`.
-public class SortedSetView<T: canonical Comparable<T> admits scoped>
+public class SortedSetView<T with ks: Comparable<T> admits scoped>
     is Set<T>,
        Sized<T>,
        Sequenced<T> {
-    source: SortedSet<T>;
+    source: SortedSet<T with ks>;
 
     private constructor new;
 
-    public constructor from(source: SortedSet<T>) = SortedSetView<T>.new(source);
+    public constructor from(source: SortedSet<T with ks>) =
+        SortedSetView<T with ks>.new(source);
 
     public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
 

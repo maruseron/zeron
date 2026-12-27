@@ -132,6 +132,33 @@ public sealed interface TypeDescriptor
         return new GenericDescriptor(baseType, typeParams);
     }
 
+    /// Builds the self application of a generic declaration. A type parameter with witness binders
+    /// forwards its own binders so constructors and member receivers keep the declared indexes.
+    static GenericDescriptor binderGenericOf(final NominalDescriptor baseType,
+                                             final List<TypeParameterDescriptor> parameters) {
+        final var arguments = new ArrayList<TypeDescriptor>(parameters.size());
+        final var witnesses = new ArrayList<List<WitnessReference>>(parameters.size());
+        var indexed = false;
+        for (final var parameter : parameters) {
+            arguments.add(parameter);
+            final var binders = parameter.witnessBinders();
+            if (binders.isEmpty()) {
+                witnesses.add(List.of());
+                continue;
+            }
+            final var references = new ArrayList<WitnessReference>(binders.size());
+            for (int index = 0; index < binders.size(); index++) {
+                final var binder = binders.get(index);
+                references.add(WitnessReference.boundVariable(parameter, index, binder.name(),
+                        binder.contract(), parameter));
+                indexed = true;
+            }
+            witnesses.add(List.copyOf(references));
+        }
+        if (!indexed) return genericOf(baseType, arguments);
+        return new GenericDescriptor(baseType, arguments, false, false, List.of(), List.of(), witnesses);
+    }
+
     /// Creates a qualified container application in the canonical outer form (ZEP-0202).
     static GenericDescriptor qualifiedGenericOf(final NominalDescriptor baseType,
                                                 final List<TypeDescriptor> typeParams,

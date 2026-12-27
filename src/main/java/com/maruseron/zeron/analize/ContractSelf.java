@@ -78,8 +78,8 @@ final class ContractSelf {
     static TypeDescriptor classType(final Stmt.ClassDecl declaration) {
         return declaration.typeParameters().isEmpty()
                 ? TypeDescriptor.of(declaration.name().lexeme())
-                : TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
-                        declaration.typeParameters().stream().map(parameter -> (TypeDescriptor) parameter).toList());
+                : TypeDescriptor.binderGenericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
+                        declaration.typeParameters());
     }
 
     static TypeDescriptor contractType(final Stmt.ContractDecl declaration) {

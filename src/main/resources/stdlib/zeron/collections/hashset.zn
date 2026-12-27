@@ -4,27 +4,30 @@ import zeron.lang.Hashable;
 
 /// A collection of distinct values with membership tests by equality.
 ///
-/// Iteration order is not specified. Membership and insertion rely on `Hashable<T>`, which implies
-/// `Eq<T>`; mutating operations require a mutable reference to the set.
-public class HashSet<T: canonical Hashable<T>>
+/// Iteration order is not specified. Membership and insertion rely on the witness's
+/// `Hashable<T>`, which implies `Eq<T>`; mutating operations require a mutable reference to the
+/// set.
+public class HashSet<T with kt: Hashable<T>>
     is Set<T>,
        Sized<T>,
        Sink<T>,
        Removable<T>,
        Clearable {
-    values: &HashMap<T, Unit>;
+    values: &HashMap<T with kt, Unit>;
 
     private constructor new;
 
-    /// Wraps `values`, taking its keys as the set's elements.
-    public constructor fromMap(values: &HashMap<T, Unit>) = HashSet<T>.new(values);
+    /// Wraps `values`, taking its keys as the set's elements using the same witness.
+    public constructor fromMap(values: &HashMap<T with kt, Unit>) =
+        HashSet<T with kt>.new(values);
 
     /// Creates an empty set.
-    public constructor empty() = HashSet<T>.fromMap(HashMap.empty<T, Unit>());
+    public constructor empty() =
+        HashSet<T with kt>.fromMap(HashMap.empty<T with kt, Unit>());
 
     /// Creates a set holding each distinct element of `elements`.
     public constructor of(elements: T...) {
-        let mut result = HashSet.empty<T>();
+        let mut result = HashSet.empty<T with kt>();
         for (let element in elements) result.add(element);
         return result;
     }
@@ -46,6 +49,22 @@ public class HashSet<T: canonical Hashable<T>>
     /// Adds `value` to the set, returning `true` when it was not already present.
     public mut add(value: T): Boolean = not values.put(value, ()).isSome();
 
+    /// Adds every element of `other` to this set, using the same element witness.
+    public mut addAll(other: &HashSet<T with kt>): Unit {
+        for (let value in other) this.add(value);
+    }
+
+    /// Returns a new set holding the elements of both sets, using the same element witness.
+    public union(other: &HashSet<T with kt>): &HashSet<T with kt> {
+        let mut result = HashSet<T with kt>.empty();
+        for (let value in this) result.add(value);
+        for (let value in other) result.add(value);
+        return result;
+    }
+
+    /// Returns a new set holding the elements of both sets, using the same element witness.
+    public merge(other: &HashSet<T with kt>): &HashSet<T with kt> = this.union(other);
+
     /// Removes `value` from the set, returning `true` when it was present.
     public mut remove(value: T): Boolean = values.remove(value).isSome();
 
@@ -56,18 +75,20 @@ public class HashSet<T: canonical Hashable<T>>
     public iterator(): &Iterator<T> = values.keyIterator();
 
     /// Returns a read-only view of this set tied to the receiver's scope.
-    public scoped fn view(): scoped HashSetView<T> = HashSetView<T>.from(this);
+    public scoped fn view(): scoped HashSetView<T with kt> =
+        HashSetView<T with kt>.from(this);
 }
 
 /// A read-only view of a `HashSet`.
-public class HashSetView<T: canonical Hashable<T> admits scoped>
+public class HashSetView<T with kt: Hashable<T> admits scoped>
     is Set<T>,
        Sized<T> {
-    source: HashSet<T>;
+    source: HashSet<T with kt>;
 
     private constructor new;
 
-    public constructor from(source: HashSet<T>) = HashSetView<T>.new(source);
+    public constructor from(source: HashSet<T with kt>) =
+        HashSetView<T with kt>.new(source);
 
     public scoped fn iterator(): scoped &Iterator<T> = this.source.iterator();
 

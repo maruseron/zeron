@@ -37,8 +37,9 @@ The work is staged:
    signed zero distinct, and derived values use a shared order-sensitive combiner seeded by sum
    case. Equality-only operations continue to require only `Eq<T>`.
 4. **Implemented: add hash-based `Map<K, V>` and `Set<T>`.** The unbounded contracts carry no
-   bound; concrete `HashMap`/`HashSet` require canonical `Hashable` keys/elements (ZEP-0231), and
-   nullable keys/elements use the established nullable evidence. Keys must not change their
+   bound; concrete `HashMap`/`HashSet` bind `Hashable` witnesses, with defaulted spellings using
+   canonical evidence (ZEP-0231) and explicit spellings selecting a coherent witness (ZEP-0233).
+   Nullable keys/elements use the established nullable evidence. Keys must not change their
    equality- or hash-relevant state while stored.
 5. **Implemented: explicit contract derivation.** A type declaration can request generated `Eq` and
    `Hashable` evidence. Derived behavior is structural, opt-in, and never invented at a use site.
@@ -170,11 +171,13 @@ The converse is not required; hash collisions are valid. The compiler generally 
 law for user-written methods, so it must be documented as an implementation obligation and tested for
 built-in and generated implementations.
 
-Hash-based collections should require `Hashable<T>`, not merely `Eq<T>`. Concrete capturing
-collections require it canonically, so a named witness cannot change the key semantics of a
-`HashMap<K, V>`. The public `HashMap.fromOperations` constructor is therefore removed; arbitrary
-key strategies use a distinct nominal type such as `IdentityHashMap`, a canonical `default` witness,
-or the evidence-indexed collections of ZEP-0232/ZEP-0233. Generic code that only
+Hash-based collections should require `Hashable<T>`, not merely `Eq<T>`. Defaulted
+`HashMap<K, V>` and `HashSet<T>` applications require canonical evidence (ZEP-0231), so a named
+witness cannot change the key semantics of a defaulted collection. The evidence-indexed spellings
+`HashMap<K with kh, V>` and `HashSet<T with kt>` preserve a chosen coherent witness (ZEP-0233),
+and the public `HashMap.fromOperations` constructor is therefore removed; arbitrary key strategies
+use a distinct nominal type such as `IdentityHashMap`, a canonical `default` witness, or an
+explicitly indexed collection. Generic code that only
 compares values should require `Eq<T>` and should not require hashing. Contract composition lets
 clients use one `Hashable<T>` bound that entails `Eq<T>`, without conflating the capabilities.
 

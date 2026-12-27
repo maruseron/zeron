@@ -30,7 +30,9 @@
   a schema bump; consumers that ignore unknown fields are unaffected. `zeron explain --json`
   starts a separate version-1 explanation document, and `zeron check` adds a command with exit
   statuses 0/1/2. No source-language, runtime, or API-index changes are included.
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 39:
+- The standard-library API advances from 33 to 35. Version 34 adds filesystem and process
+  breadth; version 35 adopts evidence-indexed type parameters on the hash-based and sorted
+  collections (ZEP-0233). The API-index schema advances from 33 to 39:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
   receiver-context variant metadata for contract and class exports, schema 36 adds class-level
   `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags,
@@ -46,7 +48,7 @@
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
   The grammar accepts `extension` as a member name; no new token or keyword was added.
 - The bytecode-quality baseline is refreshed for the added standard-library and runtime-support
-  classes and for entry argument recording.
+  classes, entry argument recording, and the evidence-indexed collection operations (ZEP-0233).
 
 ### Tooling
 
@@ -147,8 +149,18 @@
   `as?` tests reject witness indexes, and the index is erased from fields and JVM descriptors; the
   unindexed contract remains the forgetful existential view. Added binder metadata and applied
   witness references to `TypeFormatter`, public-member metadata, and API-index schema 39 (older
-  schemas read witnesses as absent). The standard library is unchanged; collection adoption remains
-  ZEP-0233.
+  schemas read witnesses as absent).
+- ZEP-0233: adopted evidence-indexed type parameters in the standard collections. `HashMap`,
+  `HashSet`, `SortedMap`, and `SortedSet` bind their `Hashable` or `Comparable` witnesses, while
+  defaulted spellings such as `HashMap<K, V>` remain canonical applications and explicit spellings
+  such as `HashMap<K with kh, V>` preserve a chosen witness. Same-witness operations (`putAll`,
+  `merge`, `HashSet.fromMap`, set `addAll`/`union`, `keySet`, and witness-preserving views and
+  iterators) require matching witness indexes, and mixing witnesses is rejected. `Map` and `Set`
+  stay unindexed existential views; `IdentityHashMap` remains unindexed; `HashMap.fromOperations`
+  remains absent. Added binder-aware declaration self types, receiver and constructor witness-index
+  forwarding, canonical-default compatibility for unresolved declaration signatures, and a
+  self-substitution guard. The standard-library API version advances to 35; the API-index schema
+  stays 39.
 - ZEP-0260: added checked immutable class declarations. The contextual `immutable` modifier is
   valid after visibility and before constructor guarantees and `data`/`class` on ordinary and data
   classes, with canonical order `immutable` before `once`/`scoped` and ZR2069 for duplicate,

@@ -229,7 +229,9 @@ public final class TypeSubstitution {
                 && witness.binderIndex() < bound.size()
                 && bound.get(witness.binderIndex()) != null) {
             final var replacement = bound.get(witness.binderIndex());
-            return substituteWitness(replacement, substitutions, witnessIndexes);
+            if (replacement != witness && !replacement.equals(witness)) {
+                return substituteWitness(replacement, substitutions, witnessIndexes);
+            }
         }
         final var replacement = owner == null ? null : substitutions.get(owner);
         if (replacement instanceof TypeParameterDescriptor replacementParameter) {

@@ -34,6 +34,7 @@ public final class QualifiedConstructorTest {
             }
             contract ScopedView<T admits scoped> {
                 borrow fn size(): Int;
+                scoped fn size(): Int;
             }
             class FrozenList<T admits scoped> {
                 head: T;

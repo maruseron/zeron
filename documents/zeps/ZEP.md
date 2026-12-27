@@ -290,6 +290,11 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0265](./ZEP-0265.md) | Standard Library Failure-Form Migration | Draft | Unscheduled | - |
 | [ZEP-0266](./ZEP-0266.md) | Hard Removal of Monadic Pipe Operators | Draft | Unscheduled | - |
 | [ZEP-0267](./ZEP-0267.md) | Affine `Applicative` and Receiverless Constructor Variants | Draft | Unscheduled | - |
+| [ZEP-0268](./ZEP-0268.md) | Intermediate Sum Types and Hierarchical Constructors | Draft | Unscheduled | - |
+| [ZEP-0269](./ZEP-0269.md) | Sealed Contract Hierarchies with Permitted Child Contracts | Draft | Unscheduled | - |
+| [ZEP-0270](./ZEP-0270.md) | Identity-Free Value Semantics | Draft | Unscheduled | - |
+| [ZEP-0271](./ZEP-0271.md) | Explicit `value class` Declarations | Draft | Unscheduled | - |
+| [ZEP-0272](./ZEP-0272.md) | JDK 28 Value-Class Backend Migration | Draft | Unscheduled | - |
 
 ## Release history
 
@@ -660,6 +665,8 @@ and current focus. The current workstreams include:
   [higher-kinded abstractions](../workstreams/higher-kinded-abstractions/README.md), and
   [diagnostic usability](../workstreams/diagnostic-usability/README.md) for the newer proposed
   concerns;
+- [value semantics and representation](../workstreams/value-semantics/README.md) for identity-free
+  value semantics, explicit value classes, and the future value-class backend policy;
 - [interactive REPL](../workstreams/interactive-repl/README.md) for stateful sessions, warning
   control, and transcript validation.
 

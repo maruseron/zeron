@@ -38,6 +38,7 @@ public final class ClassConstructorGuaranteeCompilationTest {
                 }
                 public contract ScopedView<T admits scoped> {
                     borrow fn size(): Int;
+                    scoped fn size(): Int;
                 }
                 public scoped once class OnceView<T admits scoped> is ScopedView<T> {
                     source: Box<T>;

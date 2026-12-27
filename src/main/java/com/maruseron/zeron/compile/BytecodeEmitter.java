@@ -96,7 +96,9 @@ final class BytecodeEmitter {
                 function -> function instanceof Stmt.Function predicateFunction
                         ? context.resolution.predicateEncoding(predicateFunction) : null,
                 context.resolution::parameterRefinementEncodings,
-                context.resolution::returnRefinementEncoding);
+                context.resolution::returnRefinementEncoding,
+                context.resolution.requiredContractMethodSlots(),
+                context.resolution.contracts());
         libraryIndex.writeTo(context.outputDirectory.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
     }
 

@@ -2,6 +2,7 @@ package com.maruseron.zeron.domain;
 
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ZeronVersions;
+import com.maruseron.zeron.analize.ContractComposition;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
@@ -28,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.jar.JarFile;
@@ -99,6 +101,40 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// keys, implementations export the slots they support, and generic callables export the
     /// slots they require. Defaults record their same-contract dependency slots so separate
     /// compilation can recompute the supported fixed point.
+    private static final String REQUIRED_CALLABLE_MARKER = "#required-callable:";
+
+    /// One required receiver-context method slot used by a generic callable's body. The slot
+    /// table stores this identity in the record's `ownerName` so schema 35's receiver-variant
+    /// encoding can carry generic-callable required slots without changing the wire format.
+    public record RequiredCallableSlot(String qualifiedName, int parameterIndex,
+                                       int boundIndex, int slotIndex) {}
+
+    public static String requiredCallableOwnerName(final String qualifiedName,
+                                                   final int parameterIndex,
+                                                   final int boundIndex,
+                                                   final int slotIndex) {
+        return qualifiedName + REQUIRED_CALLABLE_MARKER + parameterIndex + ":" + boundIndex
+                + ":" + slotIndex;
+    }
+
+    public static RequiredCallableSlot parseRequiredCallableOwner(final String ownerName) {
+        if (ownerName == null) return null;
+        final var marker = ownerName.lastIndexOf(REQUIRED_CALLABLE_MARKER);
+        if (marker < 0) return null;
+        final var qualifiedName = ownerName.substring(0, marker);
+        final var parts = ownerName.substring(marker + REQUIRED_CALLABLE_MARKER.length()).split(":");
+        if (parts.length != 3) return null;
+        try {
+            final var parameterIndex = Integer.parseInt(parts[0]);
+            final var boundIndex = Integer.parseInt(parts[1]);
+            final var slotIndex = Integer.parseInt(parts[2]);
+            if (parameterIndex < 0 || boundIndex < 0 || slotIndex < 0) return null;
+            return new RequiredCallableSlot(qualifiedName, parameterIndex, boundIndex, slotIndex);
+        } catch (final NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     public record ReceiverVariantExport(String ownerName, String contractName, String operationName,
                                         ReceiverContext receiverContext, String jvmName,
                                         boolean defaultMethod, boolean required, boolean supported,
@@ -1581,6 +1617,26 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                     final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
                                                     final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
                                                     final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings) {
+        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
+                initializationOwner, includeBundledSources, immutabilityFacts, shapes,
+                predicateEncodings, parameterRefinementEncodings, returnRefinementEncodings,
+                Map.of(), Map.of());
+    }
+
+    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
+                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
+                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
+                                                    final Function<Stmt.Var, String> valueOwners,
+                                                    final String initializationOwner,
+                                                    final boolean includeBundledSources,
+                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
+                                                    final List<FunctionShapeExport> shapes,
+                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
+                                                    final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
+                                                    final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings,
+                                                    final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
+                                                    final Map<String, Stmt.ContractDecl> contracts) {
         final var exports = new ArrayList<ExportedDeclaration>();
         final var receiverVariants = new ArrayList<ReceiverVariantExport>();
         var witnessIndex = 0;
@@ -1597,12 +1653,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         if (owner == null) {
                             throw new IllegalStateException("Missing resolved owner for extension " + name);
                         }
+                        final var signature = functionTypes.apply(extension);
                         exports.add(new ExtensionExport(name, owner, member.namespaceName(),
                                 extension.receiverType(), extension.receiverTypeParameters().size(),
-                                functionTypes.apply(extension), extension.isMutating(),
+                                signature, extension.isMutating(),
                                 extension.minimumCallArity(), extension.variadic(), extension.property(),
                                 extension.parameters().stream().map(Token::lexeme).toList(),
                                 parameterRefinementEncodings.apply(extension)));
+                        appendRequiredCallableVariants(receiverVariants, name, signature,
+                                requiredContractMethodSlots, contracts);
                     }
                     case Stmt.FunctionDeclaration function when function.isPublic() -> {
                         final var name = member.namespaceName() == null
@@ -1620,6 +1679,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 function.parameters().stream().map(Token::lexeme).toList(),
                                 predicateEncoding, parameterRefinementEncodings.apply(function),
                                 returnRefinementEncodings.apply(function)));
+                        appendRequiredCallableVariants(receiverVariants, name, signature,
+                                requiredContractMethodSlots, contracts);
                     }
                     case Stmt.Var variable when variable.isPublic() -> {
                         final var name = member.namespaceName() == null
@@ -1998,6 +2059,54 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 .thenComparing(ReceiverVariantExport::jvmName));
         return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes,
                 receiverVariants);
+    }
+
+    private static void appendRequiredCallableVariants(
+            final List<ReceiverVariantExport> receiverVariants,
+            final String qualifiedName,
+            final FunctionDescriptor signature,
+            final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
+            final Map<String, Stmt.ContractDecl> contracts) {
+        if (requiredContractMethodSlots == null || requiredContractMethodSlots.isEmpty()
+                || signature == null || contracts == null) return;
+        final var typeParameters = signature.typeParameters();
+        for (var parameterIndex = 0; parameterIndex < typeParameters.size(); parameterIndex++) {
+            final var parameter = typeParameters.get(parameterIndex);
+            final var usedSlots = requiredCallableSlots(requiredContractMethodSlots, parameter);
+            if (usedSlots == null || usedSlots.isEmpty()) continue;
+            for (final var key : usedSlots) {
+                final var boundIndex = Math.floorDiv(key, 65_536);
+                final var slotIndex = Math.floorMod(key, 65_536);
+                if (boundIndex < 0 || boundIndex >= parameter.bounds().size()) continue;
+                final var bound = parameter.bounds().get(boundIndex);
+                final var contractUse = ContractComposition.fromType(bound);
+                if (contractUse == null) continue;
+                final var methods = ContractComposition.methods(contracts, contractUse);
+                if (slotIndex < 0 || slotIndex >= methods.size()) continue;
+                final var method = methods.get(slotIndex).method();
+                final var receiverContext = method.typeDescriptor().receiverContext();
+                final var family = methods.stream().filter(other -> other.method().name().lexeme()
+                        .equals(method.name().lexeme())).count() > 1;
+                final var jvmName = family && !receiverContext.ordinary()
+                        ? receiverContext.jvmName(method.name().lexeme())
+                        : method.name().lexeme();
+                receiverVariants.add(new ReceiverVariantExport(
+                        requiredCallableOwnerName(qualifiedName, parameterIndex, boundIndex, slotIndex),
+                        contractUse.name().lexeme(), method.name().lexeme(), receiverContext,
+                        jvmName, method.isDefault(), true, false));
+            }
+        }
+    }
+
+    private static Set<Integer> requiredCallableSlots(
+            final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
+            final TypeParameterDescriptor parameter) {
+        final var direct = requiredContractMethodSlots.get(parameter);
+        if (direct != null) return direct;
+        for (final var entry : requiredContractMethodSlots.entrySet()) {
+            if (entry.getKey().equals(parameter)) return entry.getValue();
+        }
+        return null;
     }
 
     private static ModelExport modelExport(final String qualifiedName,

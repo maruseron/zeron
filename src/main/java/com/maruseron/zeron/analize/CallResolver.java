@@ -428,6 +428,17 @@ final class CallResolver {
             TypeResolver.validateType(context, explicitType, call.callee);
             substitutions.put(explicitTypeParameters.get(i), explicitType);
         }
+        final var witnessIndexes = new LinkedHashMap<TypeParameterDescriptor, List<WitnessReference>>();
+        if (!call.explicitTypeArguments.isEmpty()) {
+            final var resolvedWitnesses = WitnessSupport.resolveApplication(context,
+                    genericType.name(), explicitTypeParameters, call.explicitTypeArguments,
+                    call.explicitTypeArgumentWitnesses(), substitutions, call.callee);
+            for (int i = 0; i < explicitTypeParameters.size(); i++) {
+                if (!resolvedWitnesses.get(i).isEmpty()) {
+                    witnessIndexes.put(explicitTypeParameters.get(i), resolvedWitnesses.get(i));
+                }
+            }
+        }
 
         final var resolvedArguments = new TypeDescriptor[call.arguments.size()];
         for (int i = 0; i < call.arguments.size(); i++) {
@@ -451,8 +462,10 @@ final class CallResolver {
             resolvedArguments[i] = MemberInteropResolver.resolvesArrayLiteralAgainstExpectedType(
                     argument, expectedParameter, typeParameters, substitutions)
                     ? MemberInteropResolver.resolveArgument(context, argument,
-                            TypeSubstitution.substitute(expectedParameter, substitutions))
+                            TypeSubstitution.substitute(expectedParameter, substitutions, witnessIndexes))
                     : ExpressionFlowResolver.resolveExpression(context, argument);
+            WitnessSupport.bindArgumentWitnesses(expectedParameter, resolvedArguments[i],
+                    witnessIndexes);
             if (!hasExplicitTypeArguments) {
                 TypeUnifier.unifyForInference(expectedParameter,
                         context.typeCompatibility.inferenceView(expectedParameter, resolvedArguments[i]),
@@ -466,8 +479,9 @@ final class CallResolver {
             if (!(argument instanceof Expr.Lambda) && !isFunctionReferenceCandidate(argument)
                     && !MemberInteropResolver.defersUntilExpectedType(context, argument,
                             parameterType(genericType.parameters(), i, fixedArity, variadic))) continue;
+            final var formalParameter = parameterType(genericType.parameters(), i, fixedArity, variadic);
             final var expected = TypeSubstitution.substitute(
-                    parameterType(genericType.parameters(), i, fixedArity, variadic), substitutions);
+                    formalParameter, substitutions, witnessIndexes);
             if (functionType(expected) == null
                     && MemberInteropResolver.codeModelArgument(expected) == null) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
@@ -475,6 +489,8 @@ final class CallResolver {
                         "A function value argument requires a function parameter type."));
             }
             resolvedArguments[i] = MemberInteropResolver.resolveArgument(context, argument, expected);
+            WitnessSupport.bindArgumentWitnesses(formalParameter, resolvedArguments[i],
+                    witnessIndexes);
             if (!hasExplicitTypeArguments) {
                 if (argument instanceof Expr.PropertyReference) {
                     MemberInteropResolver.unifyPropertyReferenceArgument(
@@ -509,7 +525,16 @@ final class CallResolver {
             }
             substitutions.put(parameter, TypeResolver.validateTypeArgument(
                     context, parameter, substitutions.get(parameter), call.callee));
+            if (!parameter.witnessBinders().isEmpty() && !witnessIndexes.containsKey(parameter)) {
+                final var resolvedWitnesses = WitnessSupport.resolveApplication(context,
+                        genericType.name(), List.of(parameter),
+                        List.of(substitutions.get(parameter)), List.of(), substitutions, call.callee);
+                if (!resolvedWitnesses.getFirst().isEmpty()) {
+                    witnessIndexes.put(parameter, resolvedWitnesses.getFirst());
+                }
+            }
             for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                if (WitnessSupport.isBinderBound(parameter, boundIndex)) continue;
                 final var bound = parameter.bounds().get(boundIndex);
                 final var canonical = parameter.isCanonicalBound(boundIndex);
                 final var requiredBound = TypeSubstitution.substitute(bound, substitutions);
@@ -525,15 +550,16 @@ final class CallResolver {
         }
 
         call.setEvidenceArguments(TypeClassEvidence.selectArguments(
-                context, typeParameters, substitutions, call.callee));
+                context, typeParameters, substitutions, call.callee, witnessIndexes));
         ReifiedTypeArguments.select(context, call, typeParameters, substitutions, call.callee,
                 call::setReifiedArguments);
 
         final var instantiatedParameters = genericType.parameters().stream()
-                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions))
+                .map(parameter -> TypeSubstitution.substitute(parameter, substitutions, witnessIndexes))
                 .toList();
         for (int i = 0; i < resolvedArguments.length; i++) {
             final var expected = parameterType(instantiatedParameters, i, fixedArity, variadic);
+            validateWitnessDefaults(context, expected, call.callee);
             if (i == call.spreadArgumentIndex()) {
                 if (!SpreadSupport.accepts(context, expected, resolvedArguments[i], call.spreadToken())) {
                     spreadMismatch(call, expected);
@@ -545,9 +571,10 @@ final class CallResolver {
             if (finalizedArray != null) resolvedArguments[i] = finalizedArray;
             Resolver.ensureAssignable(context, expected, resolvedArguments[i], call.callee);
         }
-        final var instantiatedReturn = TypeSubstitution.substitute(genericType.returnType(), substitutions);
+        final var instantiatedReturn = TypeSubstitution.substitute(genericType.returnType(), substitutions, witnessIndexes);
+        validateWitnessDefaults(context, instantiatedReturn, call.callee);
         final var instantiatedEffects = genericType.raisedEffects().stream()
-                .map(effect -> TypeSubstitution.substitute(effect, substitutions))
+                .map(effect -> TypeSubstitution.substitute(effect, substitutions, witnessIndexes))
                 .toList();
         final var specializedFunctionType = TypeDescriptor.functionWithEffectsOf(
                 genericType.name(), instantiatedReturn, instantiatedParameters, List.of(),
@@ -556,6 +583,23 @@ final class CallResolver {
         context.recordCallSiteFunctionType(call.callee, specializedFunctionType);
         call.setType(instantiatedReturn);
         return instantiatedReturn;
+    }
+
+    /// ZEP-0232: an HKT application has no place for `with`, so a substituted witness-indexed
+    /// application uses the canonical index. Resolve it here so missing canonical evidence is
+    /// rejected and the resulting application compares equal to a defaulted explicit application.
+    private static void validateWitnessDefaults(final ResolutionContext context,
+                                                 final TypeDescriptor type,
+                                                 final Token where) {
+        var base = type;
+        while (base instanceof ReferenceDescriptor reference) base = reference.baseType();
+        while (base instanceof NullableDescriptor nullable) base = nullable.baseType();
+        if (!(base instanceof GenericDescriptor generic)) return;
+        if (!generic.witnessArguments().isEmpty()) return;
+        final var declaration = context.classes.get(generic.baseType().name());
+        if (declaration == null || declaration.typeParameters().size() != generic.typeParameters().size()) return;
+        if (declaration.typeParameters().stream().allMatch(parameter -> parameter.witnessBinders().isEmpty())) return;
+        TypeResolver.validateType(context, type, where);
     }
 
     private Stmt.Var localLambdaBinding(final Expr.Call call) {

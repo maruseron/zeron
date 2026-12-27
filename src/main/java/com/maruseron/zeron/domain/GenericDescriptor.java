@@ -18,6 +18,10 @@ public final class GenericDescriptor implements TypeDescriptor {
     /// keeps carrying its qualifier in the outer flags.
     private final List<Boolean> scopedPositions;
     private final List<Boolean> oncePositions;
+    /// ZEP-0232: one witness list per type argument. An empty outer list means no argument carries
+    /// a witness index. After resolution, binder-bearing parameters always carry their indexes
+    /// (explicit or canonical) here, so defaulting and explicit canonical forwarding compare equal.
+    private List<List<WitnessReference>> witnessArguments;
 
     public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters) {
         this(baseType, typeParameters, false, false);
@@ -31,6 +35,13 @@ public final class GenericDescriptor implements TypeDescriptor {
     public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters,
                              boolean scoped, boolean once,
                              List<Boolean> scopedPositions, List<Boolean> oncePositions) {
+        this(baseType, typeParameters, scoped, once, scopedPositions, oncePositions, List.of());
+    }
+
+    public GenericDescriptor(NominalDescriptor baseType, List<TypeDescriptor> typeParameters,
+                             boolean scoped, boolean once,
+                             List<Boolean> scopedPositions, List<Boolean> oncePositions,
+                             List<List<WitnessReference>> witnessArguments) {
         this.baseType = baseType;
         this.typeParameters = typeParameters;
         this.scoped = scoped;
@@ -46,6 +57,43 @@ public final class GenericDescriptor implements TypeDescriptor {
             this.scopedPositions = List.copyOf(scopedPositions);
             this.oncePositions = List.copyOf(oncePositions);
         }
+        this.witnessArguments = normalizeWitnessArguments(witnessArguments, typeParameters.size());
+    }
+
+    private static List<List<WitnessReference>> normalizeWitnessArguments(
+            final List<List<WitnessReference>> witnesses, final int argumentCount) {
+        if (witnesses == null || witnesses.isEmpty()
+                || witnesses.stream().allMatch(List::isEmpty)) return List.of();
+        final var normalized = new java.util.ArrayList<List<WitnessReference>>(argumentCount);
+        for (int index = 0; index < argumentCount; index++) {
+            normalized.add(index < witnesses.size()
+                    ? List.copyOf(witnesses.get(index)) : List.of());
+        }
+        return List.copyOf(normalized);
+    }
+
+    public List<List<WitnessReference>> witnessArguments() {
+        return witnessArguments;
+    }
+
+    public boolean hasWitnesses() {
+        return !witnessArguments.isEmpty();
+    }
+
+    public List<WitnessReference> witnessesFor(final int argumentIndex) {
+        if (argumentIndex < 0 || argumentIndex >= witnessArguments.size()) return List.of();
+        return witnessArguments.get(argumentIndex);
+    }
+
+    /// Publishes the resolved witness indexes for this application. Source-level identity reads
+    /// these lists directly; the runtime descriptor continues to ignore them.
+    public void initializeWitnesses(final List<List<WitnessReference>> witnesses) {
+        witnessArguments = normalizeWitnessArguments(witnesses, typeParameters.size());
+    }
+
+    public GenericDescriptor withWitnesses(final List<List<WitnessReference>> witnesses) {
+        return new GenericDescriptor(baseType, typeParameters, scoped, once,
+                scopedPositions, oncePositions, witnesses);
     }
 
     @Override
@@ -93,7 +141,7 @@ public final class GenericDescriptor implements TypeDescriptor {
     public GenericDescriptor withQualifiers(final boolean scoped, final boolean once) {
         if (this.scoped == scoped && this.once == once) return this;
         return new GenericDescriptor(baseType, typeParameters, scoped, once,
-                scopedPositions, oncePositions);
+                scopedPositions, oncePositions, witnessArguments);
     }
 
     @Override
@@ -125,13 +173,14 @@ public final class GenericDescriptor implements TypeDescriptor {
                this.scoped == that.scoped &&
                this.once == that.once &&
                Objects.equals(this.scopedPositions, that.scopedPositions) &&
-               Objects.equals(this.oncePositions, that.oncePositions);
+               Objects.equals(this.oncePositions, that.oncePositions) &&
+               Objects.equals(this.witnessArguments, that.witnessArguments);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(baseType, typeParameters, scoped, once,
-                scopedPositions, oncePositions);
+                scopedPositions, oncePositions, witnessArguments);
     }
 
     @Override
@@ -139,7 +188,11 @@ public final class GenericDescriptor implements TypeDescriptor {
         return "TypeDescriptor.Generic[" + (scoped ? "scoped" : "") + (once ? "once" : "")
                 + (scopedPositions.isEmpty() ? "" : scopedPositions + "/" + oncePositions)
                 + baseType + "<" +
-                typeParameters().stream().map(TypeDescriptor::toString).collect(Collectors.joining(", "))
+                java.util.stream.IntStream.range(0, typeParameters().size())
+                        .mapToObj(index -> typeParameters().get(index).toString()
+                                + (index < witnessArguments.size() && !witnessArguments.get(index).isEmpty()
+                                        ? " with " + witnessArguments.get(index) : ""))
+                        .collect(Collectors.joining(", "))
                 + ">]";
     }
 }

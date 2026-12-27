@@ -1033,6 +1033,25 @@ public final class PublicMemberCatalog {
         return copyType(type, new IdentityHashMap<>());
     }
 
+    private static WitnessReference copyWitnessReference(
+            final WitnessReference witness,
+            final IdentityHashMap<TypeDescriptor, TypeDescriptor> copies) {
+        final var contract = witness.contract() == null ? null : copyType(witness.contract(), copies);
+        final var target = witness.target() == null ? null : copyType(witness.target(), copies);
+        return switch (witness.kind()) {
+            case NAMED -> WitnessReference.namedResolved(witness.sourceName(), witness.stableKey(),
+                    contract, target);
+            case CANONICAL -> WitnessReference.canonical(witness.sourceName(), contract, target);
+            case VARIABLE -> {
+                final var owner = witness.variableOwner();
+                final var copiedOwner = owner == null ? null
+                        : copies.get(owner) instanceof TypeParameterDescriptor parameter ? parameter : owner;
+                yield WitnessReference.boundVariable(copiedOwner, witness.binderIndex(),
+                        witness.sourceName(), contract, target);
+            }
+        };
+    }
+
     private static TypeDescriptor copyType(final TypeDescriptor type,
                                            final IdentityHashMap<TypeDescriptor, TypeDescriptor> copies) {
         final var existing = copies.get(type);
@@ -1048,6 +1067,9 @@ public final class PublicMemberCatalog {
                 copy.initializeBounds(parameter.bounds().stream()
                         .map(bound -> copyType(bound, copies)).toList());
                 copy.copyCanonicalBoundsFrom(parameter);
+                copy.initializeWitnessBinders(parameter.witnessBinders().stream()
+                        .map(binder -> binder.withContract(copyType(binder.contract(), copies)))
+                        .toList());
                 if (parameter.isStoredExistential()) copy.markStoredExistential();
                 yield copy;
             }
@@ -1058,9 +1080,14 @@ public final class PublicMemberCatalog {
                     new NominalDescriptor(constructor.baseType().name()),
                     constructor.arguments().stream().map(argument -> copyType(argument, copies)).toList());
             case NominalDescriptor nominal -> new NominalDescriptor(nominal.name());
-            case GenericDescriptor generic -> TypeDescriptor.genericOf(
+            case GenericDescriptor generic -> new GenericDescriptor(
                     new NominalDescriptor(generic.baseType().name()),
-                    generic.typeParameters().stream().map(argument -> copyType(argument, copies)).toList());
+                    generic.typeParameters().stream().map(argument -> copyType(argument, copies)).toList(),
+                    generic.isScoped(), generic.isOnce(), generic.scopedPositions(),
+                    generic.oncePositions(), generic.witnessArguments().stream()
+                            .map(position -> position.stream()
+                                    .map(witness -> copyWitnessReference(witness, copies)).toList())
+                            .toList());
             case TypeProjectionDescriptor projection -> new TypeProjectionDescriptor(
                     projection.kind(), copyType(projection.bound(), copies));
             case ArrayDescriptor array -> TypeDescriptor.arrayOf(copyType(array.elementType(), copies));

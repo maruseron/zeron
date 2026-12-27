@@ -6,17 +6,17 @@
 | Target version | 0.13.0 |
 | Release date | — |
 | Release lead | Marcelo Rodríguez |
-| Last reviewed | 2026-12-25 |
+| Last reviewed | 2026-12-27 |
 | Theme | Container follow-through, platform breadth, verification postconditions, and explicit type commitments |
 
 ## Candidates
 
-No candidate is selected; all seventeen remain `Candidate` dispositions. Eleven workstream parts
+No candidate is selected; all seventeen remain `Candidate` dispositions. Twelve workstream parts
 (filesystem breadth, process breadth, local Java source compilation, bytecode-quality part 1,
 qualified constructors, receiver-context contract variants, class-level constructor result
 guarantees, the resource-management contract, return refinements, checked immutable class
-declarations, and the unified diagnostic record and check path) are `Ready`; the remaining
-candidates still need implementation before scope freeze.
+declarations, the unified diagnostic record and check path, and evidence-indexed type parameters)
+are `Ready`; the remaining candidates still need implementation before scope freeze.
 Model metadata and numeric-surface work are deliberately not nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -32,7 +32,7 @@ Model metadata and numeric-surface work are deliberately not nominated for this 
 | [Static newtype verification](../workstreams/static-verification/README.md) | 10 | [ZEP-0256](../zeps/ZEP-0256.md) | Candidate | Part 7 (shipped) | Implemented 2026-12-25; `where` return refinements and postconditions, static proof and stable-term call-result facts, tooling, and API-index schema 37 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Static newtype verification](../workstreams/static-verification/README.md) | 11 | [ZEP-0260](../zeps/ZEP-0260.md) | Candidate | Part 9 (shipped) | Implemented 2026-12-25; contextual `immutable` modifier for ordinary and data classes, existing-derivation check with ZR2068 related causes, ZR2069 modifier diagnostics, tooling, and API-index schema 38 commitment flag landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 2 | [ZEP-0241](../zeps/ZEP-0241.md) | Candidate | — | Implemented 2026-12-25; unified diagnostic record with labeled related locations and explanation summaries, additive JSON fields, `zeron explain --json`, LSP `relatedInformation`, and no-artifact single-file/stdin `zeron check` landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
-| [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Design accepted 2026-12-23. Implement evidence-indexed type parameters with `T with w` binders and applications, canonical defaulting, nominal witness identity, and erasure; declare `Ready`. | - |
+| [Witness coherence](../workstreams/witness-coherence/README.md) | 2 | [ZEP-0232](../zeps/ZEP-0232.md) | Candidate | Part 1 (shipped) | Implemented 2026-12-27; evidence-indexed type parameters with `T with w` binders and applications, canonical defaulting, nominal witness identity, forwarding, erasure, runtime-test rejection, and API-index schema 39 landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Witness coherence](../workstreams/witness-coherence/README.md) | 3 | [ZEP-0233](../zeps/ZEP-0233.md) | Candidate | Parts 1 and 2 | Design accepted 2026-12-23. Implement indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet` adoption, same-witness operations, canonical-default builders, and existential views; declare `Ready`. | - |
 | [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | ZEP-0261 | Design accepted 2026-12-22. After ZEP-0261 lands, implement effect cases in `match`, the typed resume case argument, scrutinee-only protection, abortive result cases, tail-resumptive policy cases, arm-order and dead-case diagnostics; declare `Ready`. | — |
 | [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 3 | [ZEP-0261](../zeps/ZEP-0261.md) | Candidate | — | Design accepted 2026-12-22. Implement typed `Cont<R, T>` case arguments, normal method-call resolution for `k.resume`, post-resolution level selection, lexical scoping, nameable `Cont<R, T>`, and consuming `resume`; declare `Ready`. | — |
@@ -48,8 +48,9 @@ freeze.
 
 - The plan opens at `Planning` and records nominations only; no candidate is selected yet.
 - ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, ZEP-0214, ZEP-0256,
-  ZEP-0260, and ZEP-0241 are implemented and their workstream parts are `Ready`; select them at
-  scope freeze once the remaining dependencies and release-engineering tasks are satisfied.
+  ZEP-0260, ZEP-0241, and ZEP-0232 are implemented and their workstream parts are `Ready`; select
+  them at scope freeze once the remaining dependencies and release-engineering tasks are
+  satisfied.
 - The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259,
   ZEP-0214, ZEP-0256, ZEP-0260, and ZEP-0241, plus accepted ZEP-0251, ZEP-0261, ZEP-0246, and
   ZEP-0240. ZEP-0234 is deferred (see below).
@@ -60,9 +61,10 @@ freeze.
   ZEP-0260, implemented on 2026-12-25, reuses ZEP-0196's
   derivation and is independent of ZEP-0259. Neither changes runtime representation, and neither
   includes standard-library adoption.
-- ZEP-0232 is the largest type-system item in the slate; its design was accepted on 2026-12-23.
-  ZEP-0233, also accepted on 2026-12-23, is conditional on ZEP-0232's implementation and is the
-  first item to drop if ZEP-0232 slips rather than partially adopting indexed collections.
+- ZEP-0232, the largest type-system item in the slate, was implemented on 2026-12-27 and its
+  workstream part is `Ready`. ZEP-0233, accepted on 2026-12-23, is conditional on that
+  implementation and remains a candidate for collection adoption rather than partially adopting
+  indexed collections.
 - Bytecode-quality part 11 (ZEP-0203) depends on ZEP-0095 and coordinates with the drafted ZEP-0200;
   it is the first alternate if a slot opens.
 

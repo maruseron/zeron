@@ -305,6 +305,16 @@ final class TypeResolver {
     }
 
     static void validateTypeParameterBound(final ResolutionContext context, final TypeParameterDescriptor parameter, final Token where) {
+        for (final var binder : parameter.witnessBinders()) {
+            for (int index = 0; index < parameter.bounds().size(); index++) {
+                if (WitnessSupport.isBinderBound(parameter, index)) continue;
+                if (parameter.bounds().get(index).equals(binder.contract())) {
+                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                            where, "The contract of witness binder '" + binder.name()
+                                    + "' is already repeated as an ordinary bound."));
+                }
+            }
+        }
         for (final var bound : parameter.bounds()) {
             if (!(bound instanceof NominalDescriptor || bound instanceof GenericDescriptor)) {
                 Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
@@ -328,6 +338,10 @@ final class TypeResolver {
     }
 
     static void validateType(final ResolutionContext context, final TypeDescriptor type, final Token where) {
+        if (type instanceof GenericDescriptor generic && generic.baseType().name() != null) {
+            // Generic applications are validated by the case below. This guard keeps the switch
+            // entry explicit for callers that inspect witness metadata during resolution.
+        }
         switch (type) {
             case SelfDescriptor _ -> { }
             case NominalDescriptor nominal -> {
@@ -546,12 +560,17 @@ final class TypeResolver {
                         substitutions.put(genericParameters.get(index),
                                 generic.typeParameters().get(index));
                     }
+                    final var resolvedWitnesses = WitnessSupport.resolveApplication(context, name,
+                            genericParameters, generic.typeParameters(), generic.witnessArguments(),
+                            substitutions, where);
+                    generic.initializeWitnesses(resolvedWitnesses);
                     for (int index = 0; index < genericParameters.size(); index++) {
                         final var rawArgument = generic.typeParameters().get(index);
                         final var argument = rawArgument instanceof TypeProjectionDescriptor projection
                                 ? projection.bound() : rawArgument;
                         final var parameter = genericParameters.get(index);
                         for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
+                            if (WitnessSupport.isBinderBound(parameter, boundIndex)) continue;
                             final var bound = parameter.bounds().get(boundIndex);
                             final var canonical = parameter.isCanonicalBound(boundIndex);
                             final var requiredBound = TypeSubstitution.substitute(bound, substitutions);

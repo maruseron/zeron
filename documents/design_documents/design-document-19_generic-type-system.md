@@ -37,6 +37,15 @@ the value's binders independently. The first implementation slice supports unbou
 values through the existing erased function shape; binders that need hidden evidence or runtime
 descriptors are diagnosed until the adapter ABI lands.
 
+ZEP-0232 adds source-level evidence-indexed type parameters for classes, functions, and methods.
+A binder `T with w: Contract` declares a named witness parameter and `T with w` applies it; the
+index participates in source-level type identity (with canonical defaulting by omission and
+alpha-equivalence for binder variables), forwards through generic declarations and calls, and is
+erased from runtime descriptors and fields. Indexed parameters are invariant, wildcards cannot
+carry witnesses, and runtime `is`/`as?` tests reject indexed applications. API-index schema 39
+preserves binders and applied witnesses across separate compilation; the standard library is not
+migrated by this feature.
+
 Unannotated generic parameters are invariant. Generic classes, contracts, sums, and products may
 declare checked covariant parameters with `out`; use-site `out T` and `in T` projections provide
 restricted views of invariant types. These mechanisms are distinct and are specified in

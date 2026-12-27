@@ -193,6 +193,17 @@ is decided after type substitution. The obligation propagates through generic de
 part of type identity, and is exported as one flag per bound in API-index schema 33; older indexes
 read bounds as ordinary.
 
+ZEP-0232 adds an opt-in evidence index to class, function, and method type parameters. A binder
+`T with w: Contract` appends its contract to the hidden evidence bounds and records the binder
+name, canonical flag, and bound index in the type parameter. Applied types attach a witness with
+`T with w`; the index is part of source-level applied identity but erased from JVM descriptors and
+`AppliedTypeDescriptor`. Canonical binders and omitted witnesses share the canonical index, while
+distinct arbitrary binders are distinct. Resolution validates witness lists, forwards binder
+variables through generic calls, enforces canonical defaulting and HKT canonical requirements, and
+rejects runtime `is`/`as?` tests on witness-indexed applications. API-index schema 39 records binder
+metadata and applied witness references; older indexes read them as absent. The standard library
+is unchanged (collection adoption is ZEP-0233).
+
 For a concrete type and fully applied contract, there must be at most one applicable provider among
 the active candidates. A witness provides exactly its declared contract, not every contract in that
 contract's `requires` closure. Missing evidence is a compile-time error, and multiple applicable

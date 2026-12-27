@@ -105,11 +105,18 @@ public final class TypeFormatter {
     /// qualifier per position, so `Map<scoped K, scoped V>` prints both qualified arguments.
     private static String formatTypeArgument(final GenericDescriptor container, final int index) {
         final var inner = formatTypeArgument(container.typeParameters().get(index));
-        if (!container.isQualified()) return inner;
-        final var scoped = container.isScopedAt(index);
-        final var once = container.isOnceAt(index);
-        if (!scoped && !once) return inner;
-        return (scoped ? "scoped " : "") + (once ? "once " : "") + inner;
+        final var witnesses = container.witnessesFor(index);
+        final var witnessSuffix = new StringBuilder();
+        for (final var witness : witnesses) {
+            final var source = witness.sourceName();
+            if (source != null) {
+                witnessSuffix.append(" with ").append(source);
+            }
+        }
+        final var qualified = container.isQualified()
+                ? (container.isScopedAt(index) ? "scoped " : "")
+                        + (container.isOnceAt(index) ? "once " : "") : "";
+        return qualified + inner + witnessSuffix;
     }
 
     private static String formatTypeArgument(final TypeDescriptor type) {
@@ -134,16 +141,24 @@ public final class TypeFormatter {
     }
 
     private static String typeParameterConstraints(final TypeParameterDescriptor parameter) {
+        final var binderBoundIndexes = new java.util.HashSet<Integer>();
+        for (final var binder : parameter.witnessBinders()) {
+            binderBoundIndexes.add(binder.boundIndex());
+        }
         final var constraints = new java.util.ArrayList<String>();
-        if (!parameter.bounds().isEmpty()) {
-            for (int index = 0; index < parameter.bounds().size(); index++) {
-                constraints.add((parameter.isCanonicalBound(index) ? "canonical " : "")
-                        + TypeFormatter.format(parameter.bounds().get(index)));
-            }
+        for (int index = 0; index < parameter.bounds().size(); index++) {
+            if (binderBoundIndexes.contains(index)) continue;
+            constraints.add((parameter.isCanonicalBound(index) ? "canonical " : "")
+                    + TypeFormatter.format(parameter.bounds().get(index)));
         }
         final var result = new StringBuilder();
         if (!constraints.isEmpty()) {
             result.append(": ").append(String.join(" + ", constraints));
+        }
+        for (final var binder : parameter.witnessBinders()) {
+            result.append(" with ").append(binder.name()).append(": ")
+                    .append(binder.isCanonical() ? "canonical " : "")
+                    .append(TypeFormatter.format(binder.contract()));
         }
         final var markers = admissibilityMarkers(parameter);
         if (!markers.isEmpty()) {

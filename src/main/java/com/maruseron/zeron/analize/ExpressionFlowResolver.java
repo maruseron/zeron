@@ -1344,6 +1344,12 @@ final class ExpressionFlowResolver {
             }
             case Expr.Cast cast -> {
                 final var sourceType = resolve(context, cast.value);
+                if (containsWitnessIndexedApplication(cast.targetType)) {
+                    TypeResolver.validateType(context, cast.targetType, cast.operator);
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, cast.operator,
+                            "A runtime type test cannot distinguish witness indexes; test the erased nominal type instead."));
+                }
                 final var testTarget = safeCastTestTarget(cast);
                 validateRuntimeTestTarget(context, testTarget, sourceType, cast.operator, cast.safe);
                 if (!context.typeCompatibility.canTypeTest(sourceType, testTarget)) {
@@ -3810,6 +3816,12 @@ final class ExpressionFlowResolver {
             return TypeDescriptor.ofBoolean();
         }
         final var targetType = resolveSumCaseTestType(context, test.targetType, sourceType, test.operator);
+        if (containsWitnessIndexedApplication(targetType)) {
+            TypeResolver.validateType(context, targetType, test.operator);
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "A runtime type test cannot distinguish witness indexes; test the erased nominal type instead."));
+        }
         if (test.isOpeningPattern()) {
             resolveOpeningPatternTarget(context, test, sourceType, targetType);
             test.setResolvedTargetType(targetType);
@@ -4349,6 +4361,19 @@ final class ExpressionFlowResolver {
         final var type = resolve(context, propertyAssignment);
         assignment.setImplicitPropertyAssignment(propertyAssignment);
         return type;
+    }
+
+    private static boolean containsWitnessIndexedApplication(final TypeDescriptor type) {
+        return switch (type) {
+            case GenericDescriptor generic -> generic.hasWitnesses()
+                    || generic.typeParameters().stream()
+                            .anyMatch(ExpressionFlowResolver::containsWitnessIndexedApplication);
+            case NullableDescriptor nullable -> containsWitnessIndexedApplication(nullable.baseType());
+            case ReferenceDescriptor reference -> containsWitnessIndexedApplication(reference.baseType());
+            case ArrayDescriptor array -> containsWitnessIndexedApplication(array.elementType());
+            case TypeProjectionDescriptor projection -> containsWitnessIndexedApplication(projection.bound());
+            default -> false;
+        };
     }
 
     private static boolean isExactDescriptorTestTarget(final TypeDescriptor sourceType,

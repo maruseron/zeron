@@ -20,6 +20,7 @@ import com.maruseron.zeron.domain.ByteDescriptor;
 import com.maruseron.zeron.domain.EffectRowDescriptor;
 import com.maruseron.zeron.domain.FloatDescriptor;
 import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
 import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
@@ -33,6 +34,8 @@ import com.maruseron.zeron.domain.TypeProjectionDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.UnitDescriptor;
 import com.maruseron.zeron.domain.BuiltinTypes;
+import com.maruseron.zeron.domain.WitnessBinder;
+import com.maruseron.zeron.domain.WitnessReference;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 import com.maruseron.zeron.scan.ScanResult;
@@ -1152,7 +1155,7 @@ public final class Parser {
                         ? "Expect 'fn' after the method modifiers."
                         : "Extension methods must be declared with 'fn'.");
                 final var methodName = consumeMemberName("Expect extension method name.");
-                final var methodTypeParameters = typeParameterDeclaration(methodName, true, true);
+                final var methodTypeParameters = typeParameterDeclaration(methodName, true, true, false, true);
                 final var enclosingMethodParameters = activeTypeParameters;
                 activeTypeParameters = new LinkedHashMap<>(enclosingMethodParameters);
                 activeTypeParameters.putAll(methodTypeParameters);
@@ -1343,7 +1346,7 @@ public final class Parser {
             throw error(peek(), DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
                     "A predicate function cannot declare a receiver.");
         }
-        final var typeParameters = typeParameterDeclaration(name, true);
+        final var typeParameters = typeParameterDeclaration(name, true, false, false, true);
         if (predicate && !typeParameters.isEmpty()) {
             throw error(name, DiagnosticCatalog.INVALID_PREDICATE_DECLARATION,
                     "Predicate functions cannot declare type parameters; use an ordinary Boolean function.");
@@ -1780,6 +1783,16 @@ public final class Parser {
                                                                           final boolean rejectShadowing,
                                                                           final boolean allowCovariance) {
         return typeParameterDeclaration(declarationName, allowBounds, rejectShadowing, allowCovariance,
+                false, "Covariance is supported only on generic classes, contracts, sums, and products.");
+    }
+
+    private Map<String, TypeParameterDescriptor> typeParameterDeclaration(final Token declarationName,
+                                                                          final boolean allowBounds,
+                                                                          final boolean rejectShadowing,
+                                                                          final boolean allowCovariance,
+                                                                          final boolean allowWitnessBinders) {
+        return typeParameterDeclaration(declarationName, allowBounds, rejectShadowing, allowCovariance,
+                allowWitnessBinders,
                 "Covariance is supported only on generic classes, contracts, sums, and products.");
     }
 
@@ -1788,7 +1801,18 @@ public final class Parser {
                                                                           final boolean rejectShadowing,
                                                                           final boolean allowCovariance,
                                                                           final String covarianceError) {
+        return typeParameterDeclaration(declarationName, allowBounds, rejectShadowing, allowCovariance,
+                false, covarianceError);
+    }
+
+    private Map<String, TypeParameterDescriptor> typeParameterDeclaration(final Token declarationName,
+                                                                          final boolean allowBounds,
+                                                                          final boolean rejectShadowing,
+                                                                          final boolean allowCovariance,
+                                                                          final boolean allowWitnessBinders,
+                                                                          final String covarianceError) {
         if (!match(LESS)) return Map.of();
+        final var declaredWitnessNames = new java.util.HashSet<String>();
         final var scopeId = TypeParameterDescriptor.nextScopeId();
         final var parameters = new LinkedHashMap<String, TypeParameterDescriptor>();
         do {
@@ -1843,41 +1867,104 @@ public final class Parser {
             parameters.put(parameter.lexeme(), descriptor);
             final var markers = new AdmissibilityMarkers();
             markers.reified = reified;
-            var bounds = List.<TypeDescriptor>of();
-            var canonicalFlags = List.<Boolean>of();
-            if (match(COLON)) {
-                final var enclosingTypeParameters = activeTypeParameters;
-                activeTypeParameters = new LinkedHashMap<>(parameters);
-                final var parsedBounds = new ArrayList<TypeDescriptor>();
-                final var parsedCanonical = new ArrayList<Boolean>();
-                if (!isAdmitsClause()) {
-                    do {
-                        final var canonicalToken = canonicalBoundQualifier();
-                        final var legacyError = parseLegacyMarker(markers, parameter.lexeme(), false);
-                        if (legacyError != null) break;
-                        if (!allowBounds) {
-                            throw error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
-                                    "Type-parameter bounds are supported only on generic classes, contracts, "
-                                            + "sum types, functions, methods, and witnesses.");
+            final var parsedBounds = new ArrayList<TypeDescriptor>();
+            final var parsedCanonical = new ArrayList<Boolean>();
+            final var parsedBinders = new ArrayList<WitnessBinder>();
+            final var enclosingTypeParameters = activeTypeParameters;
+            activeTypeParameters = new LinkedHashMap<>(parameters);
+            try {
+                if (match(COLON)) {
+                    if (!isAdmitsClause()) {
+                        do {
+                            final var canonicalToken = canonicalBoundQualifier();
+                            final var legacyError = parseLegacyMarker(markers, parameter.lexeme(), false);
+                            if (legacyError != null) break;
+                            if (!allowBounds) {
+                                throw error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                                        "Type-parameter bounds are supported only on generic classes, contracts, "
+                                                + "sum types, functions, methods, and witnesses.");
+                            }
+                            if (canonicalToken != null && isBoundListEnd()) {
+                                error(canonicalToken, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                                        "Expected a contract bound after 'canonical'.");
+                                break;
+                            }
+                            final var enclosingBound = parsingTypeParameterBound;
+                            parsingTypeParameterBound = true;
+                            try {
+                                parsedBounds.add(collectType());
+                            } finally {
+                                parsingTypeParameterBound = enclosingBound;
+                            }
+                            parsedCanonical.add(canonicalToken != null);
+                        } while (match(PLUS) && !isAdmitsClause());
+                    }
+                }
+                while (matchSoftKeyword("with")) {
+                    final var withToken = previous();
+                    if (!allowWitnessBinders) {
+                        error(withToken, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                                "Witness binders are supported only on class and function type parameters.");
+                    }
+                    final var binderName = consume(IDENTIFIER,
+                            "Expect a witness binder name after 'with'.");
+                    if (!declaredWitnessNames.add(binderName.lexeme())) {
+                        error(binderName, DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
+                                "Duplicate witness binder '" + binderName.lexeme()
+                                        + "' in the type parameter list.");
+                    }
+                    consume(COLON, "Expect ':' after a witness binder name.");
+                    final var canonicalToken = canonicalBoundQualifier();
+                    final var enclosingBound = parsingTypeParameterBound;
+                    parsingTypeParameterBound = true;
+                    final TypeDescriptor binderContract;
+                    try {
+                        binderContract = collectType();
+                    } finally {
+                        parsingTypeParameterBound = enclosingBound;
+                    }
+                    final var boundIndex = parsedBounds.size();
+                    parsedBounds.add(binderContract);
+                    parsedCanonical.add(canonicalToken != null);
+                    parsedBinders.add(new WitnessBinder(binderName.lexeme(), binderContract,
+                            canonicalToken != null, boundIndex));
+                }
+            } finally {
+                activeTypeParameters = enclosingTypeParameters;
+            }
+            final var bounds = List.copyOf(parsedBounds);
+            final var canonicalFlags = List.copyOf(parsedCanonical);
+            if (!parsedBinders.isEmpty() && variance == TypeParameterDescriptor.Variance.COVARIANT) {
+                error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                        "A covariant type parameter cannot carry a witness binder; indexed parameters are invariant.");
+            }
+            if (!parsedBinders.isEmpty() && higherKinded) {
+                error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                        "A higher-kinded type parameter cannot carry a witness binder.");
+            }
+            if (!parsedBinders.isEmpty()) {
+                for (final var binder : parsedBinders) {
+                    var duplicate = false;
+                    for (int boundIndex = 0; boundIndex < parsedBounds.size(); boundIndex++) {
+                        var binderBound = false;
+                        for (final var candidate : parsedBinders) {
+                            if (candidate.boundIndex() == boundIndex) {
+                                binderBound = true;
+                                break;
+                            }
                         }
-                        if (canonicalToken != null && isBoundListEnd()) {
-                            error(canonicalToken, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
-                                    "Expected a contract bound after 'canonical'.");
+                        if (binderBound) continue;
+                        if (parsedBounds.get(boundIndex).equals(binder.contract())) {
+                            duplicate = true;
                             break;
                         }
-                        final var enclosingBound = parsingTypeParameterBound;
-                        parsingTypeParameterBound = true;
-                        try {
-                            parsedBounds.add(collectType());
-                        } finally {
-                            parsingTypeParameterBound = enclosingBound;
-                        }
-                        parsedCanonical.add(canonicalToken != null);
-                    } while (match(PLUS) && !isAdmitsClause());
+                    }
+                    if (duplicate) {
+                        error(parameter, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                                "The contract of witness binder '" + binder.name()
+                                        + "' is already repeated as an ordinary bound.");
+                    }
                 }
-                activeTypeParameters = enclosingTypeParameters;
-                bounds = List.copyOf(parsedBounds);
-                canonicalFlags = List.copyOf(parsedCanonical);
             }
             parseAdmitsClause(markers, parameter.lexeme(), true,
                     DiagnosticCatalog.INVALID_GENERIC_DECLARATION);
@@ -1938,6 +2025,9 @@ public final class Parser {
                 if (markers.scoped) descriptor.markScopedArguments();
                 if (markers.once) descriptor.markOnceArguments();
                 parameters.put(parameter.lexeme(), descriptor);
+            }
+            if (!parsedBinders.isEmpty()) {
+                descriptor.initializeWitnessBinders(List.copyOf(parsedBinders));
             }
         } while (match(COMMA));
         consume(GREATER, "Expect '>' after type parameters.");
@@ -2353,7 +2443,7 @@ public final class Parser {
                                             final Token immutableModifier) {
         final var name = qualifyDeclaredType(consume(IDENTIFIER, "Expect class name."));
         rejectSelfDeclarationName(name, "Class");
-        final var typeParameters = typeParameterDeclaration(name, true, false, true);
+        final var typeParameters = typeParameterDeclaration(name, true, false, true, true);
         final var enclosingTypeParameters = activeTypeParameters;
         final var enclosingSelfType = activeSelfType;
         activeTypeParameters = typeParameters;
@@ -3070,7 +3160,7 @@ public final class Parser {
                                     final Token name,
                                     final Token className,
                                     final boolean classIsPublic) {
-        final var methodTypeParameters = typeParameterDeclaration(name, true, true);
+        final var methodTypeParameters = typeParameterDeclaration(name, true, true, false, true);
         final var enclosingTypeParameters = activeTypeParameters;
         activeTypeParameters = new LinkedHashMap<>(enclosingTypeParameters);
         activeTypeParameters.putAll(methodTypeParameters);
@@ -3120,7 +3210,7 @@ public final class Parser {
                                               final Token name,
                                               final Token className,
                                               final boolean classIsPublic) {
-        final var methodTypeParameters = typeParameterDeclaration(name, true, true);
+        final var methodTypeParameters = typeParameterDeclaration(name, true, true, false, true);
         final var enclosingTypeParameters = activeTypeParameters;
         activeTypeParameters = new LinkedHashMap<>(methodTypeParameters);
         final var enclosingStaticFunction = parsingStaticFunction;
@@ -3833,12 +3923,15 @@ public final class Parser {
             var isGeneric = false;
             List<TypeDescriptor> inner = null;
             List<TypeArgumentQualifiers> innerQualifiers = List.of();
+            List<List<WitnessReference>> innerWitnesses = List.of();
             while (match(LESS)) {
                 isGeneric = true;
                 inner = collectTypeArguments(true, true);
                 innerQualifiers = lastTypeArgumentQualifiers;
+                innerWitnesses = lastTypeArgumentWitnesses;
                 consume(GREATER, "Expect '>' after type.");
             }
+            final var hasWitnesses = innerWitnesses.stream().anyMatch(position -> !position.isEmpty());
 
             if (isOuterSelf) {
                 error(firstTypeName, DiagnosticCatalog.INVALID_DECLARATION_STRUCTURE,
@@ -3874,12 +3967,24 @@ public final class Parser {
                         error(firstTypeName, DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
                                 "A higher-kinded type parameter takes exactly one type argument.");
                     }
+                    if (hasWitnesses) {
+                        error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                                "A higher-kinded type application cannot carry a witness index.");
+                    }
                     rejectQualifiedArgumentsNoContainer(firstTypeName, innerQualifiers);
                     type = new AppliedConstructorDescriptor(parameter, inner.getFirst());
                 } else if (type instanceof NominalDescriptor nominal && inner.contains(TypeDescriptor.ofInfer())) {
+                    if (hasWitnesses) {
+                        error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                                "A type constructor cannot carry a witness index.");
+                    }
                     rejectQualifiedArgumentsNoContainer(firstTypeName, innerQualifiers);
                     type = new TypeConstructorDescriptor(nominal, inner);
                 } else if (type.name().equals("Array")) {
+                    if (hasWitnesses) {
+                        error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                                "An Array type argument cannot carry a witness index.");
+                    }
                     if (inner.size() != 1) error(firstTypeName, DiagnosticCatalog.INVALID_ARRAY_TYPE_OR_LITERAL,
                             "Array expects one element type.");
                     for (final var qualifier : innerQualifiers) {
@@ -3917,7 +4022,8 @@ public final class Parser {
                                         + "carries one element qualifier.");
                     }
                     type = new com.maruseron.zeron.domain.GenericDescriptor(nominal, inner,
-                            scopedContainer, onceContainer, scopedPositions, oncePositions);
+                            scopedContainer, onceContainer, scopedPositions, oncePositions,
+                            innerWitnesses);
                 } else {
                     error(firstTypeName, DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                             "Only nominal types can have type arguments.");
@@ -4099,11 +4205,13 @@ public final class Parser {
     }
 
     private List<TypeArgumentQualifiers> lastTypeArgumentQualifiers = List.of();
+    private List<List<WitnessReference>> lastTypeArgumentWitnesses = List.of();
 
     private List<TypeDescriptor> collectTypeArgumentsInPosition(final boolean allowProjections,
                                                                final boolean allowQualifiers) {
         final var typeArgs = new ArrayList<TypeDescriptor>();
         final var qualifiers = new ArrayList<TypeArgumentQualifiers>();
+        final var witnessLists = new ArrayList<List<WitnessReference>>();
         do {
             var argumentScoped = false;
             var argumentOnce = false;
@@ -4218,12 +4326,54 @@ public final class Parser {
                             "An effect type argument cannot be scoped or affine.");
                 }
             }
+            final var witnessRefs = new ArrayList<WitnessReference>();
+            while (matchSoftKeyword("with")) {
+                final var withToken = previous();
+                if (argument instanceof InferDescriptor || projectionKind != null) {
+                    throw error(withToken, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                            "A wildcard type argument cannot carry a witness.");
+                }
+                witnessRefs.add(parseWitnessReference(withToken));
+            }
+            witnessLists.add(List.copyOf(witnessRefs));
             typeArgs.add(projectionKind == null
                     ? argument
                     : new TypeProjectionDescriptor(projectionKind, argument));
         } while (match(COMMA));
         lastTypeArgumentQualifiers = List.copyOf(qualifiers);
+        lastTypeArgumentWitnesses = List.copyOf(witnessLists);
         return typeArgs;
+    }
+
+    private WitnessReference parseWitnessReference(final Token withToken) {
+        final var start = consume(IDENTIFIER, "Expect a witness reference after 'with'.");
+        final var name = new StringBuilder(start.lexeme());
+        while (match(DOT)) {
+            final var part = consume(IDENTIFIER, "Expect a witness name after '.'.");
+            name.append('.').append(part.lexeme());
+        }
+        if (check(COLON)) {
+            throw error(peek(), DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    "A witness reference in a type does not repeat a contract; declare the contract on the binder.");
+        }
+        final var raw = name.toString();
+        if (raw.equals("canonical")) {
+            throw error(start, DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    "The canonical index is written by omitting the witness or forwarding a canonical-bound binder.");
+        }
+        if (raw.indexOf('.') < 0) {
+            for (final var parameter : activeTypeParameters.values()) {
+                final var binders = parameter.witnessBinders();
+                for (int index = 0; index < binders.size(); index++) {
+                    final var binder = binders.get(index);
+                    if (binder.name().equals(raw)) {
+                        return WitnessReference.boundVariable(parameter, index, raw,
+                                binder.contract(), parameter);
+                    }
+                }
+            }
+        }
+        return WitnessReference.named(raw);
     }
 
     private TypeParameterDescriptor anonymousExistential(final Token where,
@@ -5032,16 +5182,25 @@ public final class Parser {
                     && looksLikeGenericFactoryCall()) {
                 advance();
                 final var ownerTypeArguments = collectTypeArguments();
+                final var ownerTypeArgumentWitnesses = lastTypeArgumentWitnesses;
                 consume(GREATER, "Expect '>' after class type arguments.");
                 consume(DOT, "Expect named constructor after class type arguments.");
                 final var constructor = consume(IDENTIFIER, "Expect named constructor after '.'.");
-                final var methodTypeArguments = check(LESS)
-                        ? collectExplicitMethodTypeArguments()
-                        : List.<TypeDescriptor>of();
+                final List<TypeDescriptor> methodTypeArguments;
+                final List<List<WitnessReference>> methodTypeArgumentWitnesses;
+                if (check(LESS)) {
+                    methodTypeArguments = collectExplicitMethodTypeArguments();
+                    methodTypeArgumentWitnesses = lastTypeArgumentWitnesses;
+                } else {
+                    methodTypeArguments = List.of();
+                    methodTypeArgumentWitnesses = List.of();
+                }
                 consume(LEFT_PAREN, "Expect '(' after constructor name.");
                 final var call = (Expr.MemberCall) finishMemberCall(
-                        new Expr.Property(variable, constructor, TypeDescriptor.ofInfer()), methodTypeArguments);
+                        new Expr.Property(variable, constructor, TypeDescriptor.ofInfer()), methodTypeArguments,
+                        methodTypeArgumentWitnesses);
                 call.setExplicitOwnerTypeArguments(ownerTypeArguments);
+                call.setExplicitOwnerTypeArgumentWitnesses(ownerTypeArgumentWitnesses);
                 expr = call;
             } else if (expr instanceof Expr.Variable variable && check(LESS)
                     && looksLikeTypeArgumentsTrailingLambda()) {
@@ -5053,16 +5212,18 @@ public final class Parser {
                     && looksLikeTypeArgumentsCall()) {
                 advance();
                 final var typeArguments = collectTypeArguments();
+                final var typeArgumentWitnesses = lastTypeArgumentWitnesses;
                 consume(GREATER, "Expect '>' after type arguments.");
                 consume(LEFT_PAREN, "Expect '(' after type arguments.");
-                expr = finishCall(variable.name, typeArguments);
+                expr = finishCall(variable.name, typeArguments, typeArgumentWitnesses);
             } else if (expr instanceof Expr.Property property && check(LESS)
                     && looksLikeTypeArgumentsCall()) {
                 advance();
                 final var typeArguments = collectTypeArguments();
+                final var typeArgumentWitnesses = lastTypeArgumentWitnesses;
                 consume(GREATER, "Expect '>' after method type arguments.");
                 consume(LEFT_PAREN, "Expect '(' after method type arguments.");
-                expr = finishMemberCall(property, typeArguments);
+                expr = finishMemberCall(property, typeArguments, typeArgumentWitnesses);
             } else if (match(LEFT_PAREN)) {
                 if (expr instanceof Expr.Variable variable) {
                     expr = finishCall(variable.name, variable.explicitFunctionTypeArguments);
@@ -5153,6 +5314,11 @@ public final class Parser {
     }
 
     private Expr finishCall(final Token callee, final List<TypeDescriptor> typeArguments) {
+        return finishCall(callee, typeArguments, List.of());
+    }
+
+    private Expr finishCall(final Token callee, final List<TypeDescriptor> typeArguments,
+                            final List<List<WitnessReference>> typeArgumentWitnesses) {
         final var arguments = new ArrayList<Expr>();
         if (!check(RIGHT_PAREN)) {
             do {
@@ -5168,6 +5334,7 @@ public final class Parser {
         final var paren = consume(RIGHT_PAREN, "Expect ')' after arguments.");
 
         final var call = new Expr.Call(callee, paren, arguments, typeArguments, TypeDescriptor.ofInfer());
+        call.setExplicitTypeArgumentWitnesses(typeArgumentWitnesses);
         if (peek().lexeme().equals("with") && current + 1 < tokens.size()
                 && tokens.get(current + 1).type() == WITNESS) {
             advance();
@@ -5227,10 +5394,15 @@ public final class Parser {
     }
 
     private Expr finishMemberCall(final Expr.Property property) {
-        return finishMemberCall(property, List.of());
+        return finishMemberCall(property, List.of(), List.of());
     }
 
     private Expr finishMemberCall(final Expr.Property property, final List<TypeDescriptor> explicitTypeArguments) {
+        return finishMemberCall(property, explicitTypeArguments, List.of());
+    }
+
+    private Expr finishMemberCall(final Expr.Property property, final List<TypeDescriptor> explicitTypeArguments,
+                                  final List<List<WitnessReference>> typeArgumentWitnesses) {
         if (property.receiver instanceof Expr.Variable variable) {
             final var typeParameter = activeTypeParameters.get(variable.name.lexeme());
             if (typeParameter != null && typeParameter.isHigherKinded()) {
@@ -5248,6 +5420,7 @@ public final class Parser {
         final var paren = consume(RIGHT_PAREN, "Expect ')' after arguments.");
         final var call = new Expr.MemberCall(property.receiver, property.name, paren, arguments,
                 explicitTypeArguments, TypeDescriptor.ofInfer(), property.safeNavigation());
+        call.setExplicitTypeArgumentWitnesses(typeArgumentWitnesses);
         if (peek().lexeme().equals("with") && current + 1 < tokens.size()
                 && tokens.get(current + 1).type() == WITNESS) {
             advance();

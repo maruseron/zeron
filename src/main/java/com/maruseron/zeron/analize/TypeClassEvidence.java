@@ -1010,6 +1010,10 @@ final class TypeClassEvidence {
                 final long pairKey = ((long) firstIndex << Integer.SIZE) | secondIndex;
                 if (!previouslyReportedPairs.add(pairKey)
                         || !WitnessPatternUnifier.overlaps(first.declaration(), second.declaration())) continue;
+                // ZEP-0232: a named witness is selected explicitly, so it can coexist with other
+                // named witnesses and with the canonical provider for the same pattern.
+                if (first.declaration().sourceName() != null
+                        || second.declaration().sourceName() != null) continue;
                 final var firstCanonical = isCanonical(context, first);
                 final var secondCanonical = isCanonical(context, second);
                 if (firstCanonical != secondCanonical) {
@@ -1631,6 +1635,14 @@ final class TypeClassEvidence {
             final ResolutionContext context, final List<TypeParameterDescriptor> parameters,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
             final com.maruseron.zeron.scan.Token where) {
+        return selectArguments(context, parameters, substitutions, where, Map.of());
+    }
+
+    static List<Expr.EvidenceArgument> selectArguments(
+            final ResolutionContext context, final List<TypeParameterDescriptor> parameters,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final com.maruseron.zeron.scan.Token where,
+            final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
         final var evidence = new ArrayList<Expr.EvidenceArgument>();
         for (final var parameter : parameters) {
             final var actual = substitutions.get(parameter);
@@ -1647,20 +1659,56 @@ final class TypeClassEvidence {
                 if (slot.constructorIndex() >= methods.size()) continue;
                 final var methodSlot = methods.get(slot.constructorIndex());
                 final var appliedBound = appliedType(methodSlot.applied(), substitutions);
-                evidence.add(selectMethodEvidence(context, parameter, slot.boundIndex(),
-                        slot.constructorIndex(), appliedBound, evidenceTarget, methodSlot.method(), where,
-                        new HashSet<>(), parameter.isCanonicalBound(slot.boundIndex())));
+                final var witnessReference = witnessForBinder(parameter, slot.boundIndex(),
+                        witnessIndexes.get(parameter));
+                final var explicit = witnessReference != null
+                        && witnessReference.kind() == WitnessReference.Kind.NAMED
+                        && witnessReference.stableKey() != null ? witnessReference : null;
+                final var canonicalSelection = parameter.isCanonicalBound(slot.boundIndex())
+                        || witnessReference != null
+                                && witnessReference.kind() == WitnessReference.Kind.CANONICAL;
+                if (explicit != null) {
+                    context.explicitWitnessKeys.push(Set.of(explicit.stableKey()));
+                }
+                try {
+                    evidence.add(selectMethodEvidence(context, parameter, slot.boundIndex(),
+                            slot.constructorIndex(), appliedBound, evidenceTarget, methodSlot.method(), where,
+                            new HashSet<>(), canonicalSelection));
+                } finally {
+                    if (explicit != null) context.explicitWitnessKeys.pop();
+                }
             }
         }
         return List.copyOf(evidence);
+    }
+
+    private static WitnessReference witnessForBinder(
+            final TypeParameterDescriptor parameter, final int boundIndex,
+            final List<WitnessReference> witnesses) {
+        if (witnesses == null || witnesses.isEmpty()) return null;
+        final var binders = parameter.witnessBinders();
+        for (int binderIndex = 0; binderIndex < binders.size(); binderIndex++) {
+            if (binders.get(binderIndex).boundIndex() != boundIndex) continue;
+            if (binderIndex >= witnesses.size()) return null;
+            return witnesses.get(binderIndex);
+        }
+        return null;
     }
 
     static List<Expr.EvidenceArgument> selectClassArguments(
             final ResolutionContext context, final Stmt.ClassDecl declaration,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
             final com.maruseron.zeron.scan.Token where) {
+        return selectClassArguments(context, declaration, substitutions, where, Map.of());
+    }
+
+    static List<Expr.EvidenceArgument> selectClassArguments(
+            final ResolutionContext context, final Stmt.ClassDecl declaration,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final com.maruseron.zeron.scan.Token where,
+            final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
         final var evidence = new ArrayList<Expr.EvidenceArgument>(
-                selectArguments(context, declaration.typeParameters(), substitutions, where));
+                selectArguments(context, declaration.typeParameters(), substitutions, where, witnessIndexes));
         for (final var applied : ContractComposition.forClass(context, declaration)) {
             final var contractSubstitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
             for (final var parameter : applied.declaration().typeParameters()) {
@@ -2995,7 +3043,11 @@ final class TypeClassEvidence {
         final var actual = actualType instanceof ReferenceDescriptor reference
                 ? reference.baseType() : actualType;
         final var matches = new ArrayList<WitnessMethodSelection>();
+        final var explicitMatches = new ArrayList<WitnessMethodSelection>();
         for (final var entry : context.typeClassWitnesses) {
+            final var entryKey = witnessDeclarationKey(entry);
+            final var entryIsExplicit = entryKey != null && context.explicitWitnessKeys.stream()
+                    .anyMatch(keys -> keys.contains(entryKey));
             if (canonical) {
                 if (!isCanonical(context, entry)
                         || !isCanonicalEvidenceActive(context, entry, entry.declaration())) continue;
@@ -3044,10 +3096,12 @@ final class TypeClassEvidence {
             for (final var method : selectedExplicit) {
                 final var helperType = (FunctionDescriptor) TypeSubstitution.substitute(
                         method.implementation().typeDescriptor(), substitutions);
-                matches.add(new WitnessMethodSelection(method,
+                final var selection = new WitnessMethodSelection(method,
                         method.implementation().name().lexeme(),
                         qualifyPackage(entry.packageName(), method.implementation().name().lexeme()),
-                        helperType, false, 0, Map.copyOf(substitutions)));
+                        helperType, false, 0, Map.copyOf(substitutions));
+                matches.add(selection);
+                if (entryIsExplicit) explicitMatches.add(selection);
                 hasExplicitMethod = true;
             }
             if (!hasExplicitMethod && contract != null && contract.higherKinded()) {
@@ -3109,13 +3163,14 @@ final class TypeClassEvidence {
                 }
             }
         }
-        if (matches.size() > 1) {
+        final var effectiveMatches = explicitMatches.isEmpty() ? matches : explicitMatches;
+        if (effectiveMatches.size() > 1) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
                     (canonical ? "Ambiguous canonical method witness '" : "Ambiguous witness method '")
                             + methodName + "' for type '"
                             + TypeFormatter.format(actualType) + "'."));
         }
-        return matches.isEmpty() ? null : matches.getFirst();
+        return effectiveMatches.isEmpty() ? null : effectiveMatches.getFirst();
     }
 
     /// A selected provider, whether a bundle member or a standalone named witness, shadows an
@@ -3172,6 +3227,9 @@ final class TypeClassEvidence {
 
     private static boolean isActive(final ResolutionContext context, final WitnessEntry entry) {
         final var witness = entry.declaration();
+        final var explicitKey = witnessDeclarationKey(entry);
+        if (explicitKey != null && context.explicitWitnessKeys.stream()
+                .anyMatch(keys -> keys.contains(explicitKey))) return true;
         if (witness.bundleName() != null) {
             return context.selectedWitnessBundles.stream()
                     .anyMatch(selected -> selected.contains(witness.bundleName()));
@@ -3197,6 +3255,72 @@ final class TypeClassEvidence {
         }
         return context.currentImports.witnesses().containsValue(
                 qualifyPackage(entry.packageName(), witness.sourceName().lexeme()));
+    }
+
+    static String witnessDeclarationKey(final WitnessEntry entry) {
+        final var witness = entry.declaration();
+        if (witness.sourceName() == null) return null;
+        return qualifyPackage(entry.packageName(), witness.sourceName().lexeme());
+    }
+
+    /// Resolves an applied witness reference to a named declaration. Only named, visible witness
+    /// declarations are candidates; unnamed defaults and derived providers are addressed by
+    /// omission or forwarding, never by name.
+    static WitnessEntry resolveNamedWitness(final ResolutionContext context, final String rawName,
+                                            final com.maruseron.zeron.scan.Token where) {
+        final var candidates = new ArrayList<WitnessEntry>();
+        final var imported = context.currentImports.witnesses().get(rawName);
+        final var currentKey = qualifyPackage(context.packageName, rawName);
+        for (final var entry : context.typeClassWitnesses) {
+            final var key = witnessDeclarationKey(entry);
+            if (key == null) continue;
+            final boolean matches;
+            if (rawName.indexOf('.') >= 0) {
+                matches = key.equals(rawName);
+            } else if (imported != null) {
+                matches = key.equals(imported);
+            } else if (key.equals(currentKey)) {
+                matches = true;
+            } else {
+                final var packageName = entry.packageName();
+                final var simple = simpleName(key);
+                matches = simple.equals(rawName)
+                        && (context.currentImports.witnessOnDemandPackages().contains(packageName)
+                            || context.currentImports.onDemandPackages().contains(packageName));
+            }
+            if (!matches) continue;
+            if (!entry.packageName().equals(context.packageName)
+                    && !entry.declaration().isPublic()) continue;
+            if (!candidates.contains(entry)) candidates.add(entry);
+        }
+        if (candidates.isEmpty()) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, where,
+                    "Unknown witness reference '" + rawName + "'."));
+            return null;
+        }
+        if (candidates.size() > 1) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    where, "Ambiguous witness reference '" + rawName
+                            + "'; import the intended witness explicitly."));
+            return null;
+        }
+        return candidates.getFirst();
+    }
+
+    static boolean namedWitnessMatches(final ResolutionContext context, final WitnessEntry entry,
+                                       final TypeDescriptor requiredContract,
+                                       final TypeDescriptor targetType) {
+        if (entry == null) return false;
+        final var declaration = entry.declaration();
+        final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+        if (!matchPattern(declaration.targetType(), targetType, declaration.typeParameters(), substitutions)) {
+            return false;
+        }
+        return provides(context, declaration, substitutions, requiredContract);
+    }
+
+    static boolean sameContract(final TypeDescriptor left, final TypeDescriptor right) {
+        return sameAppliedType(left, right);
     }
 
     private static boolean isCanonical(final ResolutionContext context, final WitnessEntry entry) {

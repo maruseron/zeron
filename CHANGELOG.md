@@ -30,16 +30,17 @@
   a schema bump; consumers that ignore unknown fields are unaffected. `zeron explain --json`
   starts a separate version-1 explanation document, and `zeron check` adds a command with exit
   statuses 0/1/2. No source-language, runtime, or API-index changes are included.
-- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 38:
+- The standard-library API advances from 33 to 34. The API-index schema advances from 33 to 39:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
   receiver-context variant metadata for contract and class exports, schema 36 adds class-level
   `once` and `scoped` constructor guarantee flags alongside effective per-constructor `once` flags,
-  schema 37 adds optional return-refinement encodings to function and method exports, and schema 38
-  adds the checked `immutable` class declaration commitment flag. Schemas 33, 34, 35, 36, and 37
-  remain readable; missing flags, variant metadata, return refinements, and the commitment flag
-  read as ordinary construction, no class-level constructor guarantee, the single ordinary
-  variant, no postcondition fact, and no immutable-class commitment. Rebuild compiled standard
-  libraries and their API indexes.
+  schema 37 adds optional return-refinement encodings to function and method exports, schema 38
+  adds the checked `immutable` class declaration commitment flag, and schema 39 adds witness-binder
+  metadata and applied witness references. Schemas 33 through 38 remain readable; missing flags,
+  variant metadata, return refinements, the commitment flag, and witness metadata read as ordinary
+  construction, no class-level constructor guarantee, the single ordinary variant, no postcondition
+  fact, no immutable-class commitment, and no witness binders or applied witnesses. Rebuild
+  compiled standard libraries and their API indexes.
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.
@@ -135,6 +136,19 @@
 
 ### Compiler and language work
 
+- ZEP-0232: added evidence-indexed type parameters. Class, function, and method type parameters can
+  declare witness binders with `T with w: Contract` (including `canonical` binders and repeated
+  `with` binders), and applications attach witnesses with `T with w`. Omitting a witness defaults to
+  canonical selection; canonical binders and defaulted applications share one canonical index, while
+  distinct arbitrary binders have distinct nominal identity. Binder variables forward only to the
+  same contract and target (canonical to arbitrary, not arbitrary to canonical), generic calls infer
+  and forward witness indexes, and HKT applications require canonical evidence. Indexed parameters
+  are invariant, wildcards cannot carry witnesses, use-site contracts are rejected, runtime `is` and
+  `as?` tests reject witness indexes, and the index is erased from fields and JVM descriptors; the
+  unindexed contract remains the forgetful existential view. Added binder metadata and applied
+  witness references to `TypeFormatter`, public-member metadata, and API-index schema 39 (older
+  schemas read witnesses as absent). The standard library is unchanged; collection adoption remains
+  ZEP-0233.
 - ZEP-0260: added checked immutable class declarations. The contextual `immutable` modifier is
   valid after visibility and before constructor guarantees and `data`/`class` on ordinary and data
   classes, with canonical order `immutable` before `once`/`scoped` and ZR2069 for duplicate,

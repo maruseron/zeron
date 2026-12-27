@@ -9,6 +9,15 @@ public final class TypeSubstitution {
 
     public static TypeDescriptor substitute(final TypeDescriptor type,
                                              final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
+        return substitute(type, substitutions, Map.of());
+    }
+
+    /// Substitutes type arguments and forwards call-site witness bindings for bound witness
+    /// variables owned by a substituted type parameter.
+    public static TypeDescriptor substitute(final TypeDescriptor type,
+                                             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+                                             final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
+        final var witnesses = witnessIndexes == null ? Map.<TypeParameterDescriptor, List<WitnessReference>>of() : witnessIndexes;
         return switch (type) {
             case TypeParameterDescriptor parameter -> {
                 final var substituted = substitutions.get(parameter);
@@ -20,7 +29,7 @@ public final class TypeSubstitution {
                 final var effects = new ArrayList<TypeDescriptor>();
                 final var variables = new ArrayList<TypeParameterDescriptor>();
                 for (final var effect : row.effects()) {
-                    final var substituted = substitute(effect, substitutions);
+                    final var substituted = substitute(effect, substitutions, witnesses);
                     if (substituted instanceof EffectRowDescriptor substitutedRow) {
                         effects.addAll(substitutedRow.effects());
                         variables.addAll(substitutedRow.variables());
@@ -43,36 +52,37 @@ public final class TypeSubstitution {
             case AppliedConstructorDescriptor applied -> {
                 final var constructor = substitutions.get(applied.constructor());
                 if (constructor instanceof TypeConstructorDescriptor typeConstructor) {
-                    yield typeConstructor.apply(substitute(applied.argument(), substitutions));
+                    yield typeConstructor.apply(substitute(applied.argument(), substitutions, witnesses));
                 }
                 final var resolvedConstructor = constructor instanceof TypeParameterDescriptor parameter
                         && parameter.isHigherKinded()
                         ? parameter
                         : applied.constructor();
                 yield new AppliedConstructorDescriptor(resolvedConstructor,
-                        substitute(applied.argument(), substitutions));
+                        substitute(applied.argument(), substitutions, witnesses));
             }
             case TypeConstructorDescriptor constructor -> new TypeConstructorDescriptor(
                     constructor.baseType(), constructor.arguments().stream()
-                            .map(argument -> substitute(argument, substitutions)).toList());
+                            .map(argument -> substitute(argument, substitutions, witnesses)).toList());
             case NullableDescriptor nullable ->
-                    substitute(nullable.baseType(), substitutions).toNullable();
+                    substitute(nullable.baseType(), substitutions, witnesses).toNullable();
             case ReferenceDescriptor reference ->
-                    new ReferenceDescriptor(substitute(reference.baseType(), substitutions));
+                    new ReferenceDescriptor(substitute(reference.baseType(), substitutions, witnesses));
             case ArrayDescriptor array ->
-                    TypeDescriptor.arrayOf(substitute(array.elementType(), substitutions));
+                    TypeDescriptor.arrayOf(substitute(array.elementType(), substitutions, witnesses));
             // ZEP-0237: a multi-parameter application keeps its per-position qualifiers through a
             // substitution, so a substituted `Map<scoped K, scoped V>` still answers each position.
             case GenericDescriptor generic -> new GenericDescriptor(generic.baseType(),
                     generic.typeParameters().stream()
-                            .map(argument -> substitute(argument, substitutions))
+                            .map(argument -> substitute(argument, substitutions, witnesses))
                             .toList(), generic.isScoped(), generic.isOnce(),
-                    generic.scopedPositions(), generic.oncePositions());
+                    generic.scopedPositions(), generic.oncePositions(),
+                    substituteWitnesses(generic.witnessArguments(), substitutions, witnesses));
             case TypeProjectionDescriptor projection -> new TypeProjectionDescriptor(
-                    projection.kind(), substitute(projection.bound(), substitutions));
+                    projection.kind(), substitute(projection.bound(), substitutions, witnesses));
             case CapturedTypeDescriptor capture -> new CapturedTypeDescriptor(capture.id(),
-                    substitute(capture.lowerBound(), substitutions),
-                    substitute(capture.upperBound(), substitutions));
+                    substitute(capture.lowerBound(), substitutions, witnesses),
+                    substitute(capture.upperBound(), substitutions, witnesses));
             case FunctionDescriptor function -> {
                 final var typeParameters = new java.util.ArrayList<TypeParameterDescriptor>();
                 for (final var parameter : function.typeParameters()) {
@@ -84,31 +94,35 @@ public final class TypeSubstitution {
                     if (substitutions.containsKey(parameter)) continue;
                     final var copy = new TypeParameterDescriptor(parameter.scopeId(), parameter.name(),
                             parameter.bounds().stream()
-                                    .map(bound -> substitute(bound, substitutions))
+                                    .map(bound -> substitute(bound, substitutions, witnesses))
                                     .toList(), parameter.isHigherKinded(), parameter.variance(),
                             parameter.admitsNullableArguments(), parameter.isEffectKind(),
                             parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
                             parameter.isReified());
                     copy.copyCanonicalBoundsFrom(parameter);
+                    copy.initializeWitnessBinders(parameter.witnessBinders().stream()
+                            .map(binder -> binder.withContract(
+                                    substitute(binder.contract(), substitutions, witnesses)))
+                            .toList());
                     if (parameter.isStoredExistential()) copy.markStoredExistential();
                     if (parameter.admitsImmutableArguments()) copy.markImmutableArguments();
                     if (parameter.admitsScopedArguments()) copy.markScopedArguments();
                     if (parameter.admitsOnceArguments()) copy.markOnceArguments();
                     typeParameters.add(copy);
                 }
-                final var returnType = substitute(function.returnType(), substitutions);
+                final var returnType = substitute(function.returnType(), substitutions, witnesses);
                 final var parameters = function.parameters().stream()
-                        .map(parameter -> substitute(parameter, substitutions)).toList();
+                        .map(parameter -> substitute(parameter, substitutions, witnesses)).toList();
                 final var effects = function.raisedEffects().stream()
-                        .map(effect -> substitute(effect, substitutions)).toList();
+                        .map(effect -> substitute(effect, substitutions, witnesses)).toList();
                 if (function.isHandler()) {
                     yield inheritScopedSignature(TypeDescriptor.handlerOf(returnType,
                             function.handledEffects().stream()
-                                    .map(effect -> substitute(effect, substitutions)).toList(), effects), function);
+                                    .map(effect -> substitute(effect, substitutions, witnesses)).toList(), effects), function);
                 }
                 if (function.receiverType() != null) {
                     yield inheritScopedSignature(TypeDescriptor.receiverFunctionOf(function.name(),
-                            substitute(function.receiverType(), substitutions), returnType,
+                            substitute(function.receiverType(), substitutions, witnesses), returnType,
                             parameters, typeParameters, effects)
                             .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount()), function);
                 }
@@ -177,6 +191,61 @@ public final class TypeSubstitution {
                                     .withHiddenSlots(function.hiddenEvidenceCount(), function.hiddenDescriptorCount()), function);
             default -> type;
         };
+    }
+
+    private static List<List<WitnessReference>> substituteWitnesses(
+            final List<List<WitnessReference>> witnesses,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
+        if (witnesses.isEmpty()) return List.of();
+        final var result = new ArrayList<List<WitnessReference>>(witnesses.size());
+        for (final var position : witnesses) {
+            final var substituted = new ArrayList<WitnessReference>(position.size());
+            for (final var witness : position) {
+                substituted.add(substituteWitness(witness, substitutions, witnessIndexes));
+            }
+            result.add(List.copyOf(substituted));
+        }
+        return List.copyOf(result);
+    }
+
+    private static WitnessReference substituteWitness(
+            final WitnessReference witness,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
+        if (witness.kind() == WitnessReference.Kind.CANONICAL) {
+            return WitnessReference.canonical(witness.sourceName(),
+                    witness.contract() == null ? null : substitute(witness.contract(), substitutions, witnessIndexes),
+                    witness.target() == null ? null : substitute(witness.target(), substitutions, witnessIndexes));
+        }
+        if (witness.kind() == WitnessReference.Kind.NAMED) {
+            return WitnessReference.namedResolved(witness.sourceName(), witness.stableKey(),
+                    witness.contract() == null ? null : substitute(witness.contract(), substitutions, witnessIndexes),
+                    witness.target() == null ? null : substitute(witness.target(), substitutions, witnessIndexes));
+        }
+        final var owner = witness.variableOwner();
+        final var bound = owner == null ? null : witnessIndexes.get(owner);
+        if (bound != null && witness.binderIndex() >= 0
+                && witness.binderIndex() < bound.size()
+                && bound.get(witness.binderIndex()) != null) {
+            final var replacement = bound.get(witness.binderIndex());
+            return substituteWitness(replacement, substitutions, witnessIndexes);
+        }
+        final var replacement = owner == null ? null : substitutions.get(owner);
+        if (replacement instanceof TypeParameterDescriptor replacementParameter) {
+            var binderIndex = witness.binderIndex();
+            if (binderIndex >= 0 && binderIndex < replacementParameter.witnessBinders().size()) {
+                final var binder = replacementParameter.witnessBinders().get(binderIndex);
+                return witness.withVariableOwner(replacementParameter, binder.contract(),
+                        replacementParameter);
+            }
+            return witness.withVariableOwner(replacementParameter,
+                    witness.contract() == null ? null : substitute(witness.contract(), substitutions, witnessIndexes),
+                    witness.target() == null ? null : substitute(witness.target(), substitutions, witnessIndexes));
+        }
+        return witness.withTypes(
+                witness.contract() == null ? null : substitute(witness.contract(), substitutions, witnessIndexes),
+                witness.target() == null ? null : substitute(witness.target(), substitutions, witnessIndexes));
     }
 
     public static TypeDescriptor widenCapture(final TypeDescriptor type) {

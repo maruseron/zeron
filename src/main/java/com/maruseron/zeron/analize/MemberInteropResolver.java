@@ -2174,6 +2174,9 @@ final class MemberInteropResolver {
         final var typeParameters = declaration.typeParameters();
         final var explicitClassTypeArguments = call.explicitOwnerTypeArguments().isEmpty()
                 ? call.explicitTypeArguments : call.explicitOwnerTypeArguments();
+        final var explicitClassWitnesses = call.explicitOwnerTypeArguments().isEmpty()
+                ? call.explicitTypeArgumentWitnesses()
+                : call.explicitOwnerTypeArgumentWitnesses();
         if (!call.explicitOwnerTypeArguments().isEmpty() && !call.explicitTypeArguments.isEmpty()) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
                     call.name, "Zeron constructors do not declare method type parameters."));
@@ -2317,12 +2320,28 @@ final class MemberInteropResolver {
             call.setVariadic(((ArrayDescriptor) instantiatedParameters.getLast()).elementType(), fixedArity);
         }
 
+        final var constructedArguments = typeParameters.stream().map(substitutions::get).toList();
+        var rawWitnesses = explicitClassWitnesses;
+        if (rawWitnesses.stream().allMatch(List::isEmpty)) {
+            final var expectedBase = expectedType instanceof ReferenceDescriptor reference
+                    ? reference.baseType() : expectedType;
+            if (expectedBase instanceof GenericDescriptor expectedGeneric
+                    && expectedGeneric.baseType().name().equals(className)
+                    && expectedGeneric.typeParameters().size() == constructedArguments.size()
+                    && !expectedGeneric.witnessArguments().isEmpty()) {
+                rawWitnesses = expectedGeneric.witnessArguments();
+            }
+        }
+        final var resolvedWitnesses = typeParameters.isEmpty() ? List.<List<WitnessReference>>of()
+                : WitnessSupport.resolveApplication(context, className, typeParameters,
+                        constructedArguments, rawWitnesses, substitutions, call.name);
         final var constructedType = qualifyConstructedContainer(context, declaration, call,
                 signature, fixedArity, variadic,
                 typeParameters.isEmpty()
                         ? TypeDescriptor.of(declaration.name().lexeme())
-                        : TypeDescriptor.genericOf(TypeDescriptor.ofName(declaration.name().lexeme()),
-                                typeParameters.stream().map(substitutions::get).toList()));
+                        : new GenericDescriptor((NominalDescriptor) TypeDescriptor.ofName(
+                                declaration.name().lexeme()), constructedArguments, false, false,
+                                List.of(), List.of(), resolvedWitnesses));
         final var constructorToken = factory.canonical()
                 ? declaration.constructor().name()
                 : factory.named().name();
@@ -2344,7 +2363,8 @@ final class MemberInteropResolver {
         call.setResolvedDescriptor(callSiteFactory);
         RaisedEffectFlow.add(context, new LinkedHashSet<>(callSiteFactory.raisedEffects()), call.name);
         call.setEvidenceArguments(TypeClassEvidence.selectClassArguments(
-                context, declaration, substitutions, call.name));
+                context, declaration, substitutions, call.name,
+                WitnessSupport.byParameter(typeParameters, resolvedWitnesses)));
         final TypeDescriptor result;
         if (factory.canonical()) {
             result = new ReferenceDescriptor(constructedType);
@@ -2398,11 +2418,11 @@ final class MemberInteropResolver {
         final var anyOnce = oncePositions.contains(Boolean.TRUE);
         if (!anyScoped && !anyOnce) return constructed;
         if (generic.typeParameters().size() <= 1) {
-            return TypeDescriptor.qualifiedGenericOf(generic.baseType(), generic.typeParameters(),
-                    anyScoped, anyOnce);
+            return new GenericDescriptor(generic.baseType(), generic.typeParameters(),
+                    anyScoped, anyOnce, List.of(), List.of(), generic.witnessArguments());
         }
         return new GenericDescriptor(generic.baseType(), generic.typeParameters(), false, false,
-                scopedPositions, oncePositions);
+                scopedPositions, oncePositions, generic.witnessArguments());
     }
 
     private static FunctionDescriptor canonicalFactoryDescriptor(final Stmt.ClassDecl declaration) {

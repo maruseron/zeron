@@ -933,17 +933,18 @@ public final class CanonicalBoundTest {
                 }
             }
             if (matches) {
-                // Schema 35 appended a 4-byte receiver-variant count and schema 37 appended
-                // the optional return-refinement flag at the end of the function export
-                // (both after the shape count, which this index has as zero).
+                // Schema 35 appended a 4-byte receiver-variant count, schema 37 appended
+                // the optional return-refinement flag, and schema 39 appended a 4-byte
+                // witness-binder count after the canonical flags.
                 final var canonicalOffset = offset + pattern.length - 1;
                 final var returnEncodingOffset = bytes.length - 1 - 4 - 4;
-                final var older = new byte[bytes.length - 1 - 1 - 4];
+                final var witnessBinderCountOffset = canonicalOffset + 1;
+                final var older = new byte[bytes.length - 1 - 1 - 4 - 4];
                 System.arraycopy(bytes, 0, older, 0, canonicalOffset);
-                System.arraycopy(bytes, offset + pattern.length, older, canonicalOffset,
-                        returnEncodingOffset - (offset + pattern.length));
+                System.arraycopy(bytes, witnessBinderCountOffset + 4, older, canonicalOffset,
+                        returnEncodingOffset - (witnessBinderCountOffset + 4));
                 System.arraycopy(bytes, returnEncodingOffset + 1, older,
-                        returnEncodingOffset - 1, bytes.length - 4 - (returnEncodingOffset + 1));
+                        returnEncodingOffset - 5, bytes.length - 4 - (returnEncodingOffset + 1));
                 Files.write(indexPath, older);
                 return;
             }

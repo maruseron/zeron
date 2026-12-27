@@ -68,6 +68,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     private static final int SCHEMA_WITH_RETURN_REFINEMENTS = 37;
     /// Schema 38 adds the checked `immutable` class declaration commitment flag (ZEP-0260).
     private static final int SCHEMA_WITH_CLASS_IMMUTABLE_COMMITMENT = 38;
+    /// Schema 39 adds evidence-binder metadata to exported type parameters and applied witness
+    /// references to generic applications (ZEP-0232). Older indexes have neither.
+    private static final int SCHEMA_WITH_WITNESS_INDEXES = 39;
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
@@ -2279,6 +2282,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (input.readInt() != MAGIC) throw new IOException("Not a Zeron library index.");
         final var version = input.readInt();
         if (version != VERSION
+                && version != SCHEMA_WITH_CLASS_IMMUTABLE_COMMITMENT
                 && version != SCHEMA_WITH_RETURN_REFINEMENTS
                 && version != SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
                 && version != SCHEMA_WITH_RECEIVER_VARIANTS
@@ -3360,6 +3364,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 output.writeBoolean(parameter.isCanonicalBound(index));
             }
         }
+        if (VERSION >= SCHEMA_WITH_WITNESS_INDEXES) {
+            for (final var parameter : parameters) {
+                output.writeInt(parameter.witnessBinders().size());
+                for (final var binder : parameter.witnessBinders()) {
+                    output.writeUTF(binder.name());
+                    output.writeInt(binder.boundIndex());
+                    output.writeBoolean(binder.isCanonical());
+                    writeType(output, binder.contract(), context);
+                }
+            }
+        }
     }
 
     private static List<TypeParameterDescriptor> readTypeParameters(final DataInputStream input,
@@ -3440,6 +3455,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 context.parameters.put(new WireTypeParameter(scopes.get(i), names.get(i)), parameter);
             }
         }
+        if (READ_VERSION.get() >= SCHEMA_WITH_WITNESS_INDEXES) {
+            for (int i = 0; i < count; i++) {
+                final var binders = new ArrayList<WitnessBinder>();
+                for (int binderIndex = 0, binderCount = readCount(input); binderIndex < binderCount; binderIndex++) {
+                    final var binderName = input.readUTF();
+                    final var boundIndex = input.readInt();
+                    final var canonical = input.readBoolean();
+                    final var contract = readType(input, context);
+                    binders.add(new WitnessBinder(binderName, contract, canonical, boundIndex));
+                }
+                parameters.get(i).initializeWitnessBinders(binders);
+            }
+        }
         return List.copyOf(parameters);
     }
 
@@ -3505,6 +3533,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     output.writeByte(qualifier);
                 }
                 for (final var argument : arguments) writeType(output, argument, context);
+                if (VERSION >= SCHEMA_WITH_WITNESS_INDEXES) {
+                    final var witnessLists = generic.witnessArguments();
+                    output.writeInt(witnessLists.size());
+                    for (final var position : witnessLists) {
+                        output.writeInt(position.size());
+                        for (final var witness : position) {
+                            writeWitnessReference(output, witness, context);
+                        }
+                    }
+                }
             }
             case TypeProjectionDescriptor projection -> {
                 output.writeByte(21);
@@ -3609,8 +3647,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 final var arguments = new ArrayList<TypeDescriptor>();
                 for (int i = 0; i < count; i++) arguments.add(readType(input, context));
-                yield TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once,
+                final var resolved = TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once,
                         scopedPositions, oncePositions);
+                if (READ_VERSION.get() >= SCHEMA_WITH_WITNESS_INDEXES) {
+                    final var witnessLists = new ArrayList<List<WitnessReference>>();
+                    for (int i = 0, positions = readCount(input); i < positions; i++) {
+                        final var position = new ArrayList<WitnessReference>();
+                        for (int j = 0, witnessCount = readCount(input); j < witnessCount; j++) {
+                            position.add(readWitnessReference(input, context));
+                        }
+                        witnessLists.add(List.copyOf(position));
+                    }
+                    yield resolved.withWitnesses(witnessLists);
+                }
+                yield resolved;
             }
             case 10 -> TypeDescriptor.arrayOf(readType(input, context));
             case 11 -> readType(input, context).toNullable();
@@ -3688,6 +3738,55 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 yield new EffectRowDescriptor(fixed, variables);
             }
             default -> throw new IOException("Unknown type kind in Zeron library index.");
+        };
+    }
+
+    private static void writeWitnessReference(final DataOutputStream output,
+                                              final WitnessReference witness,
+                                              final WriteContext context) throws IOException {
+        output.writeByte(witness.kind().ordinal());
+        writeOptionalString(output, witness.sourceName());
+        writeOptionalString(output, witness.kind() == WitnessReference.Kind.NAMED
+                ? witness.stableKey() : null);
+        if (witness.kind() == WitnessReference.Kind.VARIABLE) {
+            final var owner = witness.variableOwner();
+            if (owner == null) throw new IOException("A witness variable requires an owning type parameter.");
+            output.writeInt(context.wireScope(owner.scopeId()));
+            output.writeUTF(owner.name());
+            output.writeInt(witness.binderIndex());
+        }
+        output.writeBoolean(witness.contract() != null);
+        if (witness.contract() != null) writeType(output, witness.contract(), context);
+        output.writeBoolean(witness.target() != null);
+        if (witness.target() != null) writeType(output, witness.target(), context);
+    }
+
+    private static WitnessReference readWitnessReference(final DataInputStream input,
+                                                         final ReadContext context) throws IOException {
+        final var kinds = WitnessReference.Kind.values();
+        final var kindOrdinal = input.readUnsignedByte();
+        if (kindOrdinal >= kinds.length) throw new IOException("Invalid witness reference kind in library index.");
+        final var kind = kinds[kindOrdinal];
+        final var sourceName = readOptionalString(input);
+        final var stableKey = readOptionalString(input);
+        TypeParameterDescriptor owner = null;
+        var binderIndex = -1;
+        if (kind == WitnessReference.Kind.VARIABLE) {
+            final var scope = input.readInt();
+            final var name = input.readUTF();
+            owner = context.parameters.get(new WireTypeParameter(scope, name));
+            if (owner == null) throw new IOException("Unbound witness owner in library index: " + name);
+            binderIndex = input.readInt();
+            if (binderIndex < 0 || binderIndex >= owner.witnessBinders().size()) {
+                throw new IOException("Invalid witness binder index in library index.");
+            }
+        }
+        final var contract = input.readBoolean() ? readType(input, context) : null;
+        final var target = input.readBoolean() ? readType(input, context) : null;
+        return switch (kind) {
+            case NAMED -> WitnessReference.namedResolved(sourceName, stableKey, contract, target);
+            case VARIABLE -> WitnessReference.boundVariable(owner, binderIndex, sourceName, contract, target);
+            case CANONICAL -> WitnessReference.canonical(sourceName, contract, target);
         };
     }
 

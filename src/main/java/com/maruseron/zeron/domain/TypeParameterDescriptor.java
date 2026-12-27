@@ -26,6 +26,9 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     /// ZEP-0231: parallel flags for `canonical` contract bounds. Bounds and qualifiers are not
     /// part of type-parameter identity, so equality and hashing ignore them.
     private List<Boolean> canonicalBounds = List.of();
+    /// ZEP-0232: evidence binders declared on this parameter. They are source-level metadata;
+    /// their contracts also appear in `bounds` so the existing hidden evidence ABI is reused.
+    private List<WitnessBinder> witnessBinders = List.of();
     private final boolean higherKinded;
     private final Variance variance;
     private boolean nullableArguments;
@@ -178,6 +181,22 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         initializeCanonicalBounds(source.canonicalBounds());
     }
 
+    public void initializeWitnessBinders(final List<WitnessBinder> declaredBinders) {
+        witnessBinders = declaredBinders == null ? List.of() : List.copyOf(declaredBinders);
+    }
+
+    public void copyWitnessBindersFrom(final TypeParameterDescriptor source) {
+        initializeWitnessBinders(source.witnessBinders());
+    }
+
+    public List<WitnessBinder> witnessBinders() {
+        return witnessBinders;
+    }
+
+    public boolean hasWitnessBinders() {
+        return !witnessBinders.isEmpty();
+    }
+
     public boolean isCanonicalBound(final int boundIndex) {
         return boundIndex >= 0 && boundIndex < canonicalBounds.size()
                 && canonicalBounds.get(boundIndex);
@@ -211,6 +230,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         final var copy = new TypeParameterDescriptor(scopeId, name, bounds, higherKinded, variance,
                 false, effectKind, effectRowKind, mutableArguments, reified);
         copy.copyCanonicalBoundsFrom(this);
+        copy.copyWitnessBindersFrom(this);
         copy.immutableArguments = immutableArguments;
         copy.scopedArguments = scopedArguments;
         copy.onceArguments = onceArguments;
@@ -234,6 +254,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         openedActualType = actualType;
         bounds = List.copyOf(openingBounds);
         canonicalBounds = List.of();
+        witnessBinders = List.of();
         nullableArguments = admitsNullable;
         mutableArguments = admitsMutable;
     }

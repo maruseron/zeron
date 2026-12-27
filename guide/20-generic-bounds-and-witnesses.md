@@ -300,6 +300,43 @@ their prerequisites. If two providers compete for the same declaring contract, t
 ambiguous. A generic helper with an explicit bound is often a clearer way to state which contract
 behavior the code requires.
 
+### Evidence-indexed type parameters
+
+A bound can make the witness part of the applied type. Add a binder with `with name: Contract` to
+a class, function, or method type parameter, and supply a witness with `with name` on the type
+argument:
+
+```zeron
+public class Box<T with w: Tag<T>> {
+    value: T;
+    public constructor new;
+    public label(): String = this.value.tag();
+}
+
+let explicit = Box<Key with ci>.new(key);
+let defaulted = Box<Key>.new(key);
+```
+
+A binder is also an ordinary hidden evidence bound, in addition to its ordinary `:` bounds. An
+indexed parameter is invariant, so `out` cannot be used on it. Use `canonical` on a binder, as in
+`T with w: canonical Tag<T>`, when the witness must be canonical. Multiple binders repeat `with`
+and supply all witnesses in that order; supplying a partial list is an error.
+
+Witness identity is source-level. Two applications with distinct arbitrary witness names are
+different types, while `Box<Key>` and applications of canonical binders for the same contract and
+target share the canonical index. Alpha-renaming a binder produces the same type. Omitting all
+witnesses defaults every binder of that parameter to canonical selection. A bare witness name on
+an application cannot repeat a contract: write `T with w` and declare the contract on the binder.
+Wildcards and runtime type tests or casts cannot carry witness indexes.
+
+Generic declarations forward witnesses through their type parameters. A binder forwards only when
+the contract and target match; a canonical-bound binder can satisfy an arbitrary binder, but an
+arbitrary binder cannot satisfy a canonical one, and prerequisite contracts are not projected.
+Indexed parameters are erased from fields, JVM descriptors, and runtime type identity. An indexed
+class can upcast to its unindexed contract, which remains an existential view and stops exposing
+the witness index. Witness binder and application metadata travel across separate compilation
+through API-index schema 39.
+
 ## Witness bundles
 
 Some contracts build on each other. `Monoid<T>` requires `Semigroup<T>`, and a witness for the
@@ -406,6 +443,9 @@ The current implementation has several boundaries:
 - Generic arguments are erased at runtime. An ordinary erased Java-callable descriptor has no
   witness context and throws `UnsupportedOperationException`; Zeron-generated calls use the
   evidence-bearing descriptor.
+- Witness-indexed type parameters are also erased at runtime. `is` and `as?` cannot distinguish
+  witness indexes, so runtime tests and casts on witness-indexed applications are rejected; test
+  the erased nominal type or its unindexed contract instead.
 - Overlap checking rejects patterns it can identify as overlapping, but it is not a complete
   theorem prover for every complex generic pattern.
 

@@ -206,8 +206,9 @@ final class TypeCompatibility implements TypeProjector {
         if (expectedType instanceof GenericDescriptor expectedGeneric
                 && resolvedType instanceof GenericDescriptor resolvedGeneric
                 && expectedGeneric.baseType().equals(resolvedGeneric.baseType())) {
-            return genericArgumentsAssignable(expectedGeneric.baseType().name(),
-                    expectedGeneric.typeParameters(), resolvedGeneric.typeParameters(), true);
+            return witnessIndexesAgree(expectedGeneric, resolvedGeneric)
+                    && genericArgumentsAssignable(expectedGeneric.baseType().name(),
+                            expectedGeneric.typeParameters(), resolvedGeneric.typeParameters(), true);
         }
         if (resolvedType instanceof TypeParameterDescriptor parameter
             && parameter.bounds().stream().anyMatch(bound -> canAssign(expectedType, bound))) return true;
@@ -337,6 +338,7 @@ final class TypeCompatibility implements TypeProjector {
                     || expected.isReified() != resolved.isReified()
                     || expected.isEffectKind() != resolved.isEffectKind()
                     || expected.isEffectRowKind() != resolved.isEffectRowKind()) return null;
+            if (expected.witnessBinders().size() != resolved.witnessBinders().size()) return null;
             substitutions.put(resolved, expected);
         }
         for (int index = 0; index < expectedParameters.size(); index++) {
@@ -347,6 +349,16 @@ final class TypeCompatibility implements TypeProjector {
                 final var resolvedBound = TypeSubstitution.substitute(
                         resolved.bounds().get(boundIndex), substitutions);
                 if (!expected.bounds().get(boundIndex).equals(resolvedBound)) return null;
+            }
+            final var expectedBinders = expected.witnessBinders();
+            final var resolvedBinders = resolved.witnessBinders();
+            for (int binderIndex = 0; binderIndex < expectedBinders.size(); binderIndex++) {
+                final var expectedBinder = expectedBinders.get(binderIndex);
+                final var resolvedBinder = resolvedBinders.get(binderIndex);
+                if (expectedBinder.isCanonical() != resolvedBinder.isCanonical()) return null;
+                final var resolvedContract = TypeSubstitution.substitute(
+                        resolvedBinder.contract(), substitutions);
+                if (!expectedBinder.contract().equals(resolvedContract)) return null;
             }
         }
         if (substitutions.isEmpty()) return resolvedFunction;
@@ -733,6 +745,14 @@ final class TypeCompatibility implements TypeProjector {
                 || expected.typeArguments().size() != actual.typeArguments().size()) return false;
         return genericArgumentsAssignable(expected.name().lexeme(),
                 expected.typeArguments(), actual.typeArguments(), allowVariance);
+    }
+
+    /// ZEP-0232: the witness index is part of source-level applied type identity. Distinct
+    /// arbitrary binders are distinct types; canonical defaults and explicit canonical binders
+    /// compare equal because resolution normalizes both to the same canonical index.
+    static boolean witnessIndexesAgree(final GenericDescriptor expected,
+                                       final GenericDescriptor resolved) {
+        return expected.witnessArguments().equals(resolved.witnessArguments());
     }
 
     private boolean genericArgumentsAssignable(final String typeName,

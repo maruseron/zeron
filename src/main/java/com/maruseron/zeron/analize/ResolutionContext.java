@@ -41,6 +41,9 @@ final class ResolutionContext {
     final Map<String, Stmt.AnnotationDeclaration> annotationDeclarations = new LinkedHashMap<>();
     final List<TypeClassEvidence.WitnessEntry> typeClassWitnesses = new ArrayList<>();
     final Deque<Set<String>> selectedWitnessBundles = new ArrayDeque<>();
+    /// ZEP-0232: qualified witness declaration keys explicitly selected by an applied witness
+    /// reference. Evidence selection sees only the key named for the current binder.
+    final Deque<Set<String>> explicitWitnessKeys = new ArrayDeque<>();
     final Map<String, Stmt.FunctionDeclaration> functions = new LinkedHashMap<>();
     final Map<String, List<Stmt.ExtensionMethod>> extensionMethods = new LinkedHashMap<>();
     final Map<String, Stmt.Var> topLevelValues = new LinkedHashMap<>();

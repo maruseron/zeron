@@ -2,6 +2,7 @@ package com.maruseron.zeron.ast;
 
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.WitnessReference;
 import com.maruseron.zeron.analize.Resolver.IterationProtocol;
 import com.maruseron.zeron.analize.Resolver.SinkProtocol;
 import com.maruseron.zeron.domain.FunctionDescriptor;
@@ -128,6 +129,8 @@ public sealed interface Expr {
         public List<Expr> arguments;
         public final List<TypeDescriptor> explicitTypeArguments;
         private List<TypeDescriptor> explicitOwnerTypeArguments = List.of();
+        private List<List<WitnessReference>> explicitOwnerTypeArgumentWitnesses = List.of();
+        private List<List<WitnessReference>> explicitTypeArgumentWitnesses = List.of();
         private final boolean safeNavigation;
         private TypeDescriptor type;
         private FunctionDescriptor resolvedDescriptor;
@@ -194,6 +197,18 @@ public sealed interface Expr {
         public List<TypeDescriptor> explicitOwnerTypeArguments() { return explicitOwnerTypeArguments; }
         public void setExplicitOwnerTypeArguments(final List<TypeDescriptor> typeArguments) {
             explicitOwnerTypeArguments = List.copyOf(typeArguments);
+        }
+        public List<List<WitnessReference>> explicitOwnerTypeArgumentWitnesses() {
+            return explicitOwnerTypeArgumentWitnesses;
+        }
+        public void setExplicitOwnerTypeArgumentWitnesses(final List<List<WitnessReference>> witnesses) {
+            explicitOwnerTypeArgumentWitnesses = witnesses == null ? List.of() : List.copyOf(witnesses);
+        }
+        public List<List<WitnessReference>> explicitTypeArgumentWitnesses() {
+            return explicitTypeArgumentWitnesses;
+        }
+        public void setExplicitTypeArgumentWitnesses(final List<List<WitnessReference>> witnesses) {
+            explicitTypeArgumentWitnesses = witnesses == null ? List.of() : List.copyOf(witnesses);
         }
         public FunctionDescriptor resolvedDescriptor() { return resolvedDescriptor; }
         public void setResolvedDescriptor(FunctionDescriptor descriptor) { resolvedDescriptor = descriptor; }
@@ -1298,6 +1313,13 @@ public sealed interface Expr {
         private int spreadArgumentIndex = -1;
         private Token spreadToken;
         private List<Token> witnessSelection = List.of();
+        private List<List<WitnessReference>> explicitTypeArgumentWitnesses = List.of();
+        public List<List<WitnessReference>> explicitTypeArgumentWitnesses() {
+            return explicitTypeArgumentWitnesses;
+        }
+        public void setExplicitTypeArgumentWitnesses(final List<List<WitnessReference>> witnesses) {
+            explicitTypeArgumentWitnesses = witnesses == null ? List.of() : List.copyOf(witnesses);
+        }
 
         public Call(Token callee, Token paren, List<Expr> arguments,
                     List<TypeDescriptor> explicitTypeArguments, TypeDescriptor type) {

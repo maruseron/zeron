@@ -202,8 +202,15 @@ externalClassMember = { annotationApplication }, [ "public" ], [ "mut" ],
 typeParameters = "<", typeParameter, { ",", typeParameter }, ">" ;
 typeParameter = [ 'out' ], [ 'reified' ], IDENTIFIER, [ "<", '_', ">" ],
                   [ ":", contractBound, { "+", contractBound } ],
+                  { "with", witnessBinder },
                   [ "admits", admissibilityMarker, { "+", admissibilityMarker } ] ;
 contractBound = [ "canonical" ], type ;
+witnessBinder = IDENTIFIER, ":", [ "canonical" ], type ;
+(* [NEW] ZEP-0232: a class, function, or method type parameter may carry evidence binders after
+   its ordinary bounds with repeated `with binder: [canonical] Contract`. Binder contracts are
+   also appended to the hidden evidence bounds. Indexed parameters are invariant (so `out` is
+   rejected), and binders are not accepted on sum, product, newtype, contract, or witness
+   declarations. *)
 (* [CHANGED] ZEP-0123: ordinary contract bounds stay in the `:` list, while `admits` carries
    admissibility markers. `reified` is a leading capability on callable type parameters. It
    cannot be combined with `out`, higher-kinded or effect-row parameters, and class/contract
@@ -443,7 +450,13 @@ typeArguments = "<", typeArgument, { ",", typeArgument }, ">" ;
    ({}, {NotFound}). Variance projections are accepted only inside a `type` application, not in
    call, contract-use or factory type arguments. *)
 
-typeArgument = type | '_' ;
+typeArgument = ( type | '_' ), { "with", witnessRef } ;
+witnessRef = qualifiedName ;
+(* [NEW] ZEP-0232: an applied witness attaches to the complete preceding type argument with
+   `with witnessRef`. Wildcards cannot carry a witness, indexed parameters are invariant, and
+   use-site contracts and the literal `canonical` are rejected. Omitting the witness selects the
+   canonical index for every binder of that parameter. *)
+
 
 (* [CHANGED] ZEP-0083: unary function types may omit the parentheses around the single input
    type. A bare effect-row type (for example a row-variable type argument) is also a `type`,
@@ -485,9 +498,11 @@ typeArgumentsBody = qualifiedTypeArgument, { ",", qualifiedTypeArgument } ;
    the outermost applied type in a declared function, method, or contract-method parameter.
    The grammar leaves the position restriction to resolution. At least one bound, marker, or
    a leading `reified _` is required. *)
-projectedTypeArgument = [ 'out' | "in" ], ( type | '_' )
+projectedTypeArgument = [ 'out' | "in" ], ( type | '_' ), { "with", witnessRef }
                      | starProjection
                      | anonymousExistential ;
+(* ZEP-0232: witness application is valid only on unprojected nominal generic arguments;
+   projections, wildcards, star projections, and anonymous existentials reject it. *)
 starProjection = "*" ;
 anonymousExistential = [ "reified", "_" ], ":",
                        [ contractBound, { "+", contractBound } ],

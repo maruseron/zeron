@@ -226,7 +226,7 @@ public final class ImmutableClassTest {
 
     @Test
     public void indexRecordsOnlyCommitmentFlagAndKeepsDerivedFacts() throws IOException {
-        assertEquals(38, ZeronVersions.API_INDEX_SCHEMA_VERSION);
+        assertEquals(39, ZeronVersions.API_INDEX_SCHEMA_VERSION);
         final var plain = parseWithDiagnostics("""
                 package commitments;
                 public class Point {

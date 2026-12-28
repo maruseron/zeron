@@ -1898,6 +1898,7 @@ final class ExpressionFlowEmitter {
                     final var binding = declareLoopLocal(context, arm.resumeBinding(),
                             arm.resumeTokenType());
                     emitVariable(context, composer, continuationToken);
+                    composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
                     composer.astore(binding.lvt() + context.localSlotOffset);
                 }
                 emitExactEffectMatchTest(context, composer, payload, arm.resolvedEffectType(), next);
@@ -1923,7 +1924,7 @@ final class ExpressionFlowEmitter {
                 }
                 emitAmbiguousEffectCheck(context, composer, arm, orderedArms, payload);
                 if (arm.tailTransfer() && continuationToken != null) {
-                    // Syntactic tail case: abandon this frame instead of calling `resume`, so the
+                    // Resolved tail case: abandon this frame instead of calling `resume`, so the
                     // runtime loop drives the body and the case stack does not grow per suspension.
                     // Work the block performs before the resume still runs here.
                     if (arm.expression() instanceof Expr.ValueBlock block) {

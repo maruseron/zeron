@@ -118,6 +118,43 @@ final class DeclarationRegistry {
         }
     }
 
+    /// Registers the compiler-known runtime continuation type. It is nameable in source as
+    /// `Cont<R, T>` and mapped to the existing `zeron.runtime.Cont` class; it is not exported as
+    /// a standard-library declaration.
+    void registerRuntimeCont() {
+        final var qualifiedName = "zeron.runtime.Cont";
+        if (classes.containsKey(qualifiedName)) return;
+        final var className = new Token(TokenType.IDENTIFIER, qualifiedName, null, 1);
+        final var scope = TypeParameterDescriptor.nextScopeId();
+        final var response = new TypeParameterDescriptor(scope, "R", List.of(), false,
+                TypeParameterDescriptor.Variance.INVARIANT, true, false, false, true);
+        final var result = new TypeParameterDescriptor(scope, "T", List.of(), false,
+                TypeParameterDescriptor.Variance.INVARIANT, true, false, false, true);
+        final var resume = TypeDescriptor.functionWithEffectsOf("resume", result,
+                        List.of((TypeDescriptor) response), List.of(), List.of())
+                .withAffinitySignature(List.of(false), true, false, false);
+        final var cancel = TypeDescriptor.functionWithEffectsOf("cancel", TypeDescriptor.ofUnit(),
+                List.of(), List.of(),
+                List.of(TypeDescriptor.ofName("zeron.resource.DisposeFailure")));
+        final var isDone = TypeDescriptor.functionWithEffectsOf("isDone", TypeDescriptor.ofBoolean(),
+                List.of(), List.of(), List.of());
+        final var methods = List.of(
+                new Stmt.Method(new Token(TokenType.IDENTIFIER, "resume", null, 1),
+                        List.of(new Token(TokenType.IDENTIFIER, "value", null, 1)),
+                        resume, true, false, List.of()),
+                new Stmt.Method(new Token(TokenType.IDENTIFIER, "cancel", null, 1),
+                        List.of(), cancel, true, false, List.of()),
+                new Stmt.Method(new Token(TokenType.IDENTIFIER, "isDone", null, 1),
+                        List.of(), isDone, true, false, List.of()));
+        final var constructor = new Stmt.Constructor(
+                new Token(TokenType.IDENTIFIER, "new", null, 1), false);
+        final var declaration = new Stmt.ClassDecl(className, List.of(response, result),
+                List.of(), List.of(), List.of(), constructor, List.of(), methods,
+                List.of(), true, false);
+        types.add(qualifiedName);
+        classes.put(qualifiedName, declaration);
+    }
+
     private void registerNewtype(final Stmt.NewtypeDecl newtype) {
         registerType(newtype.name());
         if (newtypes.putIfAbsent(newtype.name().lexeme(), newtype) != null) {

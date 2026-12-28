@@ -401,12 +401,14 @@ public final class Resolver {
         final var entryPoint = resolveEntryPoint(context, units, importsByUnit);
         final var errors = new ArrayList<>(context.diagnostics.snapshot());
         errors.addAll(Zeron.drainLintErrors());
+        final var visibleClasses = new LinkedHashMap<>(context.classes);
+        visibleClasses.remove("zeron.runtime.Cont");
         return new ResolutionResult(
                 entryPoint,
                 context.symbols,
                 context.types,
                 errors,
-                context.classes,
+                visibleClasses,
                 context.contracts,
                 context.sums,
                 context.products,

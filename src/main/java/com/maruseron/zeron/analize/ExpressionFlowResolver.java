@@ -1459,12 +1459,6 @@ final class ExpressionFlowResolver {
             }
             case Expr.Variable variable -> {
                 context.affinityFlow.reference(variable);
-                final var resumeToken = context.resumeTokens.get(variable.name.lexeme());
-                if (resumeToken != null && (resumeToken.isEmpty() || !resumeToken.peek().continuation())) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                            variable.name,
-                            "A resume token may only be used as 'k.resume(value)' in the tail position of its handler case."));
-                }
                 if (variable.name.type() == TokenType.THIS) {
                     final var receiverScope = variable.name.lexeme().equals("this")
                             ? context.frame.receiverScopes.peek()
@@ -1937,17 +1931,7 @@ final class ExpressionFlowResolver {
                     context, enclosingEffects, fullyHandledEffects, handle.keyword);
         }
 
-        final var level3 = handle.arms.stream().anyMatch(ExpressionFlowResolver::isGeneralResumingArm);
-        if (level3 && "dispose".equals(context.frame.currentMethodName)) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, handle.keyword,
-                    "A dispose implementation cannot install a handler that captures a continuation; "
-                            + "cleanup must not suspend."));
-        }
         TypeDescriptor resultType = protectedType instanceof NeverDescriptor ? null : protectedType;
-        final var continuationResultType = level3
-                ? (resultType == null ? TypeDescriptor.ofAny() : resultType)
-                : null;
         final var armsFlow = new ArrayList<FlowState>();
         final var protectedFlow = context.frame.flowState.copy();
         for (int i = 0; i < handle.arms.size(); i++) {
@@ -1967,31 +1951,51 @@ final class ExpressionFlowResolver {
                             suppressedType, BindingMutability.IMMUTABLE);
                     context.symbols.define(arm.suppressedBinding());
                 }
-                final var resumeToken = beginResumeToken(context, arm, level3, continuationResultType);
                 if (arm.guard() != null) {
                     final var guardType = resolve(context, arm.guard());
                     ensureAssignable(context, TypeDescriptor.ofBoolean(), guardType, arm.keyword());
                 }
+                bindResumeToken(context, arm, protectedType);
                 final var armType = resolve(context, arm.expression());
-                if (level3 && resumeToken != null && arm.tailResumeArgument() != null) {
-                    arm.setTailTransfer(true);
-                }
-                if (resumeToken != null && !level3) {
-                    validateTailResume(context, arm);
-                    // A level-2 resuming arm supplies the perform response, not the handle
-                    // result. Execution continues inside the protected expression.
-                } else {
-                    resultType = resultType == null ? armType
-                            : ensureCommonParent(context, arm.keyword(), resultType, armType);
-                }
+                resultType = resultType == null ? armType
+                        : ensureCommonParent(context, arm.keyword(), resultType, armType);
                 armsFlow.add(context.frame.flowState.copy());
             } finally {
-                if (arm.resumeBinding() != null) popResumeToken(context, arm.resumeBinding());
                 context.symbols.endScope();
             }
         }
+
+        var level3 = false;
+        for (final var arm : handle.arms) {
+            if (arm.resumeBinding() == null || arm.resumeTokenType() == null) continue;
+            if (!isExactLevel2Resume(context, arm, arm.resumeBinding())) level3 = true;
+        }
         final var resumingArms = handle.arms.stream()
-                .filter(arm -> arm.resumeBinding() != null).toList();
+                .filter(arm -> arm.resumeBinding() != null && arm.resumeTokenType() != null)
+                .toList();
+        for (final var arm : resumingArms) {
+            final var tail = resolvedTailResume(context, arm, arm.resumeBinding());
+            if (tail == null) {
+                arm.setTailResumeArgument(null);
+                arm.setTailTransfer(false);
+                continue;
+            }
+            arm.setTailResumeArgument(tail.argument());
+            arm.setTailTransfer(level3);
+            if (!level3) tail.call().setContinuationResume(false);
+        }
+        if (level3 && "dispose".equals(context.frame.currentMethodName)) {
+            for (final var arm : resumingArms) {
+                if (isExactLevel2Resume(context, arm, arm.resumeBinding())) continue;
+                final var uses = context.referenceUses(arm.resumeBinding());
+                final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                        "Using continuation '" + arm.resumeBinding().lexeme()
+                                + "' here captures a continuation; a dispose implementation cannot "
+                                + "install a handler that captures a continuation; cleanup must not suspend."));
+            }
+        }
         if (!resumingArms.isEmpty()) {
             handle.setFrameHandler(synthesizeFrameHandler(handle, resumingArms, level3));
         }
@@ -2004,83 +2008,50 @@ final class ExpressionFlowResolver {
         return resultType;
     }
 
-    private static ResolutionContext.ResumeToken beginResumeToken(
-            final ResolutionContext context,
-            final Expr.HandleArm arm,
-            final boolean continuation,
-            final TypeDescriptor continuationResult) {
-        if (arm.resumeBinding() == null) return null;
+    private static void bindResumeToken(final ResolutionContext context,
+                                        final Expr.HandleArm arm,
+                                        final TypeDescriptor protectedType) {
+        if (arm.resumeBinding() == null) return;
         if (!EffectResponses.declaresResponse(context, arm.resolvedEffectType())) {
             Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     arm.resumeBinding(),
                     "Effect '" + arm.resolvedEffectType().name()
                             + "' does not declare a response type, so its handler cannot resume."));
+            return;
         }
         final var response = EffectResponses.responseOf(context, arm.resolvedEffectType());
-        final var result = continuation ? continuationResult : response;
-        if (continuation) {
-            // A level-3 case receives a first-class continuation, so it can store, pass, or
-            // resume it after the case body returns.
-            final var continuationType = TypeDescriptor.genericOf(
-                    TypeDescriptor.ofName("zeron.runtime.Cont"), response, continuationResult);
-            arm.setResumeTokenType(continuationType);
-            context.symbols.declareSymbol(SYNTHETIC_VAR, arm.resumeBinding(),
-                    continuationType, BindingMutability.IMMUTABLE);
-            context.symbols.define(arm.resumeBinding());
-        }
-        final var token = new ResolutionContext.ResumeToken(response, result, continuation);
-        context.resumeTokens.computeIfAbsent(arm.resumeBinding().lexeme(),
-                ignored -> new java.util.ArrayDeque<>()).push(token);
-        return token;
+        final var continuationType = TypeDescriptor.genericOf(
+                TypeDescriptor.ofName("zeron.runtime.Cont"), response, protectedType);
+        arm.setResumeTokenType(continuationType);
+        context.symbols.declareSymbol(SYNTHETIC_VAR, arm.resumeBinding(),
+                continuationType, BindingMutability.IMMUTABLE);
+        context.symbols.define(arm.resumeBinding());
     }
 
-    /// Whether this resuming case needs a first-class continuation. Only the exact syntactic
-    /// tail form keeps the level-2 response-token lowering; anything else may store or pass `k`.
-    private static boolean isGeneralResumingArm(final Expr.HandleArm arm) {
-        if (arm.resumeBinding() == null) return false;
-        final var expression = arm.expression();
-        if (!(expression instanceof Expr.MemberCall call)) return true;
-        if (!call.name.lexeme().equals("resume")) return true;
-        if (!(call.receiver instanceof Expr.Variable receiver)) return true;
-        if (!receiver.name.lexeme().equals(arm.resumeBinding().lexeme())) return true;
-        return call.arguments.size() != 1;
+    private record TailResume(Expr.MemberCall call, Expr argument) {}
+
+    /// Finds a resolved tail resume of the arm's own case argument. The receiver must resolve to
+    /// the case binding, and that binding must have no other resolved use.
+    private static TailResume resolvedTailResume(final ResolutionContext context,
+                                                 final Expr.HandleArm arm,
+                                                 final Token binding) {
+        Expr value = arm.expression();
+        if (value instanceof Expr.ValueBlock block) value = block.value;
+        if (!(value instanceof Expr.MemberCall call)) return null;
+        if (call.safeNavigation()) return null;
+        if (!(call.receiver instanceof Expr.Variable receiver)) return null;
+        if (context.referenceTargets.get(receiver.name) != binding) return null;
+        if (!call.resumeCall() || call.arguments.size() != 1) return null;
+        final var uses = context.referenceUses(binding);
+        if (uses.size() != 1 || uses.getFirst() != receiver.name) return null;
+        return new TailResume(call, call.arguments.getFirst());
     }
 
-    private static void popResumeToken(final ResolutionContext context, final Token binding) {
-        final var stack = context.resumeTokens.get(binding.lexeme());
-        if (stack == null) return;
-        if (!stack.isEmpty()) stack.pop();
-        if (stack.isEmpty()) context.resumeTokens.remove(binding.lexeme());
-    }
-
-    private static void validateTailResume(final ResolutionContext context,
-                                           final Expr.HandleArm arm) {
-        if (!(arm.expression() instanceof Expr.MemberCall call) || !call.resumeCall()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
-                    arm.resumeBinding(),
-                    "A resuming handler case must end with 'k.resume(value)' as its entire body."));
-            return;
-        }
-        if (!(call.receiver instanceof Expr.Variable receiver)
-                || !receiver.name.lexeme().equals(arm.resumeBinding().lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
-                    arm.resumeBinding(),
-                    "A resuming handler case must call its own resume token."));
-            return;
-        }
-        if (call.arguments.size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, "'resume' expects exactly one response argument."));
-        }
-        final var stack = context.resumeTokens.get(arm.resumeBinding().lexeme());
-        final var token = stack == null ? null : stack.peek();
-        final var response = token == null ? null : token.response();
-        if (response != null && !(response instanceof NeverDescriptor)) {
-            final var argumentType = call.arguments.getFirst().getType();
-            if (argumentType != null) {
-                ensureAssignable(context, response, argumentType, call.name);
-            }
-        }
+    private static boolean isExactLevel2Resume(final ResolutionContext context,
+                                               final Expr.HandleArm arm,
+                                               final Token binding) {
+        return arm.expression() instanceof Expr.MemberCall
+                && resolvedTailResume(context, arm, binding) != null;
     }
 
     private static Expr synthesizeFrameHandler(final Expr.Handle handle,
@@ -2130,11 +2101,6 @@ final class ExpressionFlowResolver {
         TypeDescriptor resultType = null;
         try {
             for (final var arm : handler.arms) {
-                if (arm.resumeBinding() != null) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.resumeBinding(),
-                            "Resuming handler cases are only supported in inline 'handle' expressions."));
-                }
                 if (arm.effectType() instanceof TypeParameterDescriptor) {
                     Zeron.resolutionError(new ResolutionError(
                             DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
@@ -2164,21 +2130,24 @@ final class ExpressionFlowResolver {
                                 suppressedType, BindingMutability.IMMUTABLE);
                         context.symbols.define(arm.suppressedBinding());
                     }
-                    final var resumeType = beginResumeToken(context, arm, false, null);
                     if (arm.guard() != null) {
                         final var guardType = resolve(context, arm.guard());
                         ensureAssignable(context, TypeDescriptor.ofBoolean(), guardType, arm.keyword());
                     }
+                    bindResumeToken(context, arm, TypeDescriptor.ofAny());
                     final var armType = resolve(context, arm.expression());
-                    if (resumeType != null) validateTailResume(context, arm);
+                    if (arm.resumeBinding() != null && arm.resumeTokenType() != null) {
+                        final var uses = context.referenceUses(arm.resumeBinding());
+                        final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                                "Resuming handler cases are only supported in inline 'handle' expressions."));
+                    }
                     if (!(armType instanceof NeverDescriptor)) {
                         resultType = resultType == null ? armType
                                 : ensureExact(context, arm.keyword(), resultType, armType);
                     }
                 } finally {
-                    if (handler.arms.get(index).resumeBinding() != null) {
-                        popResumeToken(context, handler.arms.get(index).resumeBinding());
-                    }
                     context.symbols.endScope();
                 }
             }

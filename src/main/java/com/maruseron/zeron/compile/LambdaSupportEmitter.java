@@ -328,6 +328,11 @@ final class LambdaSupportEmitter {
                 if (voidReturn) {
                     if (ret.value() != null) emitPop(context, composer, context.lastEmittedType);
                     composer.return_();
+                } else if (context.lastEmittedType instanceof NeverDescriptor) {
+                    // A Never expression cannot produce a return value; keep the stack valid for
+                    // the verifier while preserving the fact that the path cannot complete.
+                    composer.aconst_null();
+                    composer.athrow();
                 } else {
                     emitConversion(context, composer, context.lastEmittedType, functionType.returnType());
                     composer.return_(TypeKind.fromDescriptor(

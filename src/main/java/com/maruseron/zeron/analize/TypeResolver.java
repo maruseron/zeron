@@ -54,6 +54,10 @@ final class TypeResolver {
             return name;
         }
         if (starCandidates.size() == 1) return starCandidates.getFirst();
+        if (name.equals("Cont")) {
+            final var runtimeCont = "zeron.runtime.Cont";
+            if (context.types.contains(runtimeCont)) return runtimeCont;
+        }
         if (DEFAULT_ZERON_LANG_TYPES.contains(name)) {
             final var defaultType = qualify("zeron.lang", name);
             if (context.types.contains(defaultType)) return defaultType;

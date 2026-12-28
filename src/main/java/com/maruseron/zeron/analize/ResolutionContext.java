@@ -74,6 +74,8 @@ final class ResolutionContext {
     final Map<Token, Resolver.IterationProtocol> iterationProtocols = new IdentityHashMap<>();
     final Map<Token, Resolver.SinkProtocol> sinkProtocols = new IdentityHashMap<>();
     final Map<Token, Token> referenceTargets = new IdentityHashMap<>();
+    final IdentityHashMap<Token, LinkedHashSet<Token>> referenceUsesByTarget =
+            new IdentityHashMap<>();
     final Map<Token, String> loopRangeDetails = new IdentityHashMap<>();
     int rangeSnapshotCounter;
     final Set<Token> mutableUses = new java.util.LinkedHashSet<>();
@@ -88,9 +90,6 @@ final class ResolutionContext {
     /// ZEP-0253: contract method slots that each generic type parameter actually uses.
     final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots =
             new IdentityHashMap<>();
-    final Map<String, Deque<ResumeToken>> resumeTokens = new LinkedHashMap<>();
-    /// A response token for a level-2 tail resume, or a `Cont<Response, T>` for a level-3 case.
-    record ResumeToken(TypeDescriptor response, TypeDescriptor result, boolean continuation) {}
     final Map<Token, FunctionDescriptor> callSiteFunctionTypes = new IdentityHashMap<>();
     private final Deque<OpeningScope> openingScopes = new ArrayDeque<>();
     boolean resolvingOpeningCondition;
@@ -155,6 +154,8 @@ final class ResolutionContext {
                 topLevelValues, topLevelValueSymbols,
                 topLevelTokensByDeclaration, functionSymbolTokens, functionNamesByDeclaration,
                 externalFunctionBindings, symbols, javaClassPath, Objects.requireNonNull(functionBindings));
+        declarationRegistrar.registerRuntimeCont();
+        typePackages.put("zeron.runtime.Cont", "zeron.runtime");
         statementResolver = new StatementResolver(this);
         callResolver = new CallResolver(this);
     }
@@ -173,7 +174,6 @@ final class ResolutionContext {
         frame.dataInitializerWritableFields = java.util.Map.of();
         openingScopes.clear();
         unqualifiedSumCaseScopes.clear();
-        resumeTokens.clear();
         resolvingOpeningCondition = false;
     }
 
@@ -241,6 +241,16 @@ final class ResolutionContext {
         if (reference == null || declaration == null) return;
         referenceTargets.put(reference, declaration);
         if (type != null) referenceTypes.put(reference, type);
+        if (reference != declaration) {
+            referenceUsesByTarget.computeIfAbsent(declaration, ignored -> new LinkedHashSet<>())
+                    .add(reference);
+        }
+    }
+
+    List<Token> referenceUses(final Token declaration) {
+        if (declaration == null) return List.of();
+        final var uses = referenceUsesByTarget.get(declaration);
+        return uses == null ? List.of() : List.copyOf(uses);
     }
 
     void recordDeclarationType(final Token declaration, final TypeDescriptor type) {

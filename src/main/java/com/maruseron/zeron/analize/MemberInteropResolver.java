@@ -592,11 +592,6 @@ final class MemberInteropResolver {
     private static TypeDescriptor resolveMemberCallInSelection(final ResolutionContext context,
                                                                final Expr.MemberCall call,
                                                                final TypeDescriptor expectedType) {
-        if (call.receiver instanceof Expr.Variable receiver
-                && context.resumeTokens.containsKey(receiver.name.lexeme())) {
-            return resolveResumeCall(context, call,
-                    context.resumeTokens.get(receiver.name.lexeme()).peek());
-        }
         if (call.safeNavigation()) {
             final var receiverType = ExpressionFlowResolver.resolveExpression(context, call.receiver);
             final var safeFlows = beginSafeNavigation(context, call.receiver, call.name, receiverType);
@@ -635,124 +630,6 @@ final class MemberInteropResolver {
             match = method;
         }
         return match;
-    }
-
-    private static GenericDescriptor continuationType(final TypeDescriptor type) {
-        var candidate = type;
-        if (candidate instanceof ReferenceDescriptor reference) candidate = reference.baseType();
-        if (candidate instanceof NullableDescriptor nullable) candidate = nullable.baseType();
-        return candidate instanceof GenericDescriptor generic
-                && generic.baseType().name().equals("zeron.runtime.Cont") ? generic : null;
-    }
-
-    private static boolean isContinuationOperation(final String name) {
-        return name.equals("resume") || name.equals("cancel") || name.equals("isDone");
-    }
-
-    /// Resolves an operation on a `Cont` value that is not the case's own token, such as a stored
-    /// continuation or one passed to a helper.
-    private static TypeDescriptor resolveContinuationCall(final ResolutionContext context,
-                                                          final Expr.MemberCall call,
-                                                          final GenericDescriptor receiverType) {
-        if (call.safeNavigation() || !call.explicitTypeArguments.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, "A continuation call cannot be a safe call or have type arguments."));
-        }
-        final var name = call.name.lexeme();
-        if (name.equals("isDone")) {
-            if (!call.arguments.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                        call.name, "'isDone' expects no arguments."));
-            }
-            call.setContinuationIsDone(true);
-            call.setType(TypeDescriptor.ofBoolean());
-            return TypeDescriptor.ofBoolean();
-        }
-        if (name.equals("cancel")) {
-            if (!call.arguments.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                        call.name, "'cancel' expects no arguments."));
-            }
-            call.setContinuationCancel(true);
-            RaisedEffectFlow.add(context, TypeDescriptor.ofName("zeron.resource.DisposeFailure"),
-                    call.name);
-            call.setType(TypeDescriptor.ofUnit());
-            return TypeDescriptor.ofUnit();
-        }
-        if (call.arguments.size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, "'resume' expects exactly one response argument."));
-        }
-        final var responseType = receiverType.typeParameters().get(0);
-        final var resultType = receiverType.typeParameters().get(1);
-        if (call.arguments.size() == 1) {
-            final var argumentType = ExpressionFlowResolver.resolveExpression(
-                    context, call.arguments.getFirst());
-            if (!TypeDescriptor.ofNever().equals(responseType)) {
-                ensureAssignable(context, responseType, argumentType, call.name);
-            }
-        }
-        call.setResumeCall(true);
-        call.setContinuationResume(true);
-        call.setType(resultType);
-        return resultType;
-    }
-
-    private static TypeDescriptor resolveResumeCall(final ResolutionContext context,
-                                                    final Expr.MemberCall call,
-                                                    final ResolutionContext.ResumeToken token) {
-        final var responseType = token.response();
-        final var name = call.name.lexeme();
-        if (name.equals("isDone") && token.continuation()) {
-            if (!call.arguments.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                        call.name, "'isDone' expects no arguments."));
-            }
-            call.setContinuationIsDone(true);
-            call.setType(TypeDescriptor.ofBoolean());
-            return TypeDescriptor.ofBoolean();
-        }
-        if (name.equals("cancel") && token.continuation()) {
-            if (!call.arguments.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                        call.name, "'cancel' expects no arguments."));
-            }
-            call.setContinuationCancel(true);
-            RaisedEffectFlow.add(context, TypeDescriptor.ofName("zeron.resource.DisposeFailure"),
-                    call.name);
-            call.setType(TypeDescriptor.ofUnit());
-            return TypeDescriptor.ofUnit();
-        }
-        if (!name.equals("resume")) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, token.continuation()
-                            ? "A continuation only provides 'resume', 'cancel', and 'isDone'."
-                            : "A resume token only provides 'resume'."));
-            call.setType(TypeDescriptor.ofAny());
-            return TypeDescriptor.ofAny();
-        }
-        if (call.safeNavigation() || !call.explicitTypeArguments.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, "A resume token call cannot be a safe call or have type arguments."));
-        }
-        if (call.arguments.size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                    call.name, "'resume' expects exactly one response argument."));
-        }
-        TypeDescriptor argumentType = TypeDescriptor.ofNever();
-        if (call.arguments.size() == 1) {
-            argumentType = ExpressionFlowResolver.resolveExpression(context, call.arguments.getFirst());
-            if (!TypeDescriptor.ofNever().equals(responseType)) {
-                ensureAssignable(context, responseType, argumentType, call.name);
-            }
-        }
-        call.setResumeCall(true);
-        call.setContinuationResume(token.continuation());
-        final var result = token.continuation()
-                ? token.result()
-                : (TypeDescriptor.ofNever().equals(responseType) ? argumentType : responseType);
-        call.setType(result);
-        return result;
     }
 
     private static TypeDescriptor resolveHigherKindedCall(final ResolutionContext context,
@@ -1097,11 +974,6 @@ final class MemberInteropResolver {
                 : alreadyResolvedReceiverType;
         final var receiverBaseType = receiverType instanceof ReferenceDescriptor reference
                 ? reference.baseType() : receiverType;
-        final var continuationType = receiverBaseType.isNullable()
-                ? null : continuationType(receiverBaseType);
-        if (continuationType != null && isContinuationOperation(call.name.lexeme())) {
-            return resolveContinuationCall(context, call, continuationType);
-        }
         final var receiverFunctionResult = resolveReceiverFunctionPropertyCall(context, call, receiverType);
         if (receiverFunctionResult != null) return receiverFunctionResult;
         if (!call.safeNavigation() && !isTypeParameterTypePath(call.receiver, receiverBaseType)) {
@@ -1186,6 +1058,9 @@ final class MemberInteropResolver {
         final var contractMethodOwner = appliedContract == null ? null : appliedContract.declaration();
         call.setResolvedSourceMethod(classMethod);
         call.setResolvedContractMethod(contractMethod);
+        if (classMethod != null && ownerName.equals("zeron.runtime.Cont")) {
+            markRuntimeContMethodCall(call, classMethod.name().lexeme());
+        }
         if (classMethod != null) {
             call.setResolvedJvmMethodName(receiverJvmName(context, owner, classMethod.name().lexeme(),
                     classMethod.typeDescriptor().receiverContext()));
@@ -1387,6 +1262,17 @@ final class MemberInteropResolver {
         resolveMemberArguments(context, call, instantiatedDescriptor, fixedArity, variadic);
         call.setType(exposedReturn);
         return exposedReturn;
+    }
+
+    private static void markRuntimeContMethodCall(final Expr.MemberCall call, final String method) {
+        if (method.equals("resume")) {
+            call.setResumeCall(true);
+            call.setContinuationResume(true);
+        } else if (method.equals("cancel")) {
+            call.setContinuationCancel(true);
+        } else if (method.equals("isDone")) {
+            call.setContinuationIsDone(true);
+        }
     }
 
     private static TypeDescriptor resolveFunctionPropertyCall(final ResolutionContext context,

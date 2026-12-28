@@ -4,6 +4,13 @@
 
 ### Compatibility and migration
 
+- Effect handler resume bindings `, k` are now ordinary typed case arguments of type
+  `Cont<R, T>`, resolved by normal lexical scoping and member lookup (ZEP-0261). Guards no longer
+  see `k`, locals and parameters can shadow it, `k.resume(value)` has result type `T` at every
+  handler level, and `k` may be stored, passed, or called through `cancel`/`isDone` when the
+  handler uses level 3. Direct reuse after `resume` is rejected by the moved-declaration set; the
+  old tail-only token diagnostics are replaced by member, scope, type, capture-eligibility, and
+  consuming-use diagnostics.
 - `Stream` is now a `once class`. Stream-producing APIs (`source.stream()`, `Array.stream()`,
   `StreamBuilder.build()`, `String.codePoints()`, `String.split()`, `String.splitWhitespace()`,
   `String.lines()`, and stream extensions) return `once Stream` values, and stream operators consume
@@ -138,6 +145,21 @@
 
 ### Compiler and language work
 
+- ZEP-0261: made the `, k` handler case binding an immutable typed case argument of type
+  `Cont<R, T>`, where `R` is the effect response and `T` is the protected expression type
+  (including `Never`). Nameable `Cont<R, T>` maps to `zeron.runtime.Cont`, is invariant in both
+  parameters, and declares `resume(R): T` (a consuming `once` method), `cancel(): Unit performs
+  DisposeFailure`, and `isDone(): Boolean`. `k.resume`, `k.cancel`, and `k.isDone` now resolve
+  through normal member lookup, argument checking, expected-type flow, and effect rows; the
+  name-keyed token map and member-call interception are removed. The binding is visible only in
+  the arm body after the guard, follows normal lexical shadowing, and is selected for tail-resume
+  lowering versus level 3 from resolved uses of the symbol. Direct second `resume` is rejected by
+  the moved-declaration set, while aliases and boundaries keep the runtime one-shot check.
+  Continuation-capture restrictions for `dispose` and handler literals report a targeted error at
+  the forcing use. `Cont` appears in API-index and separate-compilation signatures only when a
+  public signature uses it; the standard-library API is unchanged. Language-server completion
+  suggests the case argument in the arm body and `resume`, `cancel`, and `isDone` after `k.`,
+  including while the member access is incomplete.
 - ZEP-0232: added evidence-indexed type parameters. Class, function, and method type parameters can
   declare witness binders with `T with w: Contract` (including `canonical` binders and repeated
   `with` binders), and applications attach witnesses with `T with w`. Omitting a witness defaults to

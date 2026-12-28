@@ -2479,42 +2479,6 @@ final class BytecodeEmitter {
     }
 
     private static void emitMemberCall(CompilationContext context, final CodeBuilder composer, final Expr.MemberCall call ){
-        if (call.continuationCancel()) {
-            emitExpr(context, composer, call.receiver);
-            composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
-            composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "cancel",
-                    MethodTypeDesc.of(ConstantDescs.CD_void));
-            emitUnitValue(context, composer);
-            context.lastEmittedType = TypeDescriptor.ofUnit();
-            return;
-        }
-        if (call.continuationIsDone()) {
-            emitExpr(context, composer, call.receiver);
-            composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
-            composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "isDone",
-                    MethodTypeDesc.of(ConstantDescs.CD_boolean));
-            context.lastEmittedType = TypeDescriptor.ofBoolean();
-            return;
-        }
-        if (call.resumeCall()) {
-            if (call.continuationResume()) {
-                // A level-3 resume drives the provider session through the runtime Cont. The
-                // erased call returns Object; the declared result is the handled expression's T.
-                emitExpr(context, composer, call.receiver);
-                composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
-                emitExpr(context, composer, call.arguments.getFirst());
-                emitConversion(context, composer, context.lastEmittedType, TypeDescriptor.ofAny());
-                composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "resume",
-                        MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object));
-                emitConversion(context, composer, TypeDescriptor.ofAny(), call.getType());
-                context.lastEmittedType = call.getType();
-                return;
-            }
-            emitExpr(context, composer, call.arguments.getFirst());
-            emitConversion(context, composer, context.lastEmittedType, call.getType());
-            context.lastEmittedType = call.getType();
-            return;
-        }
         if (call.namespaceCall() != null) {
             emitCall(context, composer, call.namespaceCall());
             return;
@@ -2523,7 +2487,54 @@ final class BytecodeEmitter {
             emitSafeMemberCall(context, composer, call);
             return;
         }
+        if (emitRuntimeContCall(context, composer, call, false)) return;
         emitMemberCall(context, composer, call, false);
+    }
+
+    private static boolean emitRuntimeContCall(CompilationContext context, final CodeBuilder composer,
+                                               final Expr.MemberCall call,
+                                               final boolean receiverOnStack) {
+        if (call.continuationCancel()) {
+            if (!receiverOnStack) emitExpr(context, composer, call.receiver);
+            composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
+            composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "cancel",
+                    MethodTypeDesc.of(ConstantDescs.CD_void));
+            emitUnitValue(context, composer);
+            context.lastEmittedType = TypeDescriptor.ofUnit();
+            return true;
+        }
+        if (call.continuationIsDone()) {
+            if (!receiverOnStack) emitExpr(context, composer, call.receiver);
+            composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
+            composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "isDone",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean));
+            context.lastEmittedType = TypeDescriptor.ofBoolean();
+            return true;
+        }
+        if (call.resumeCall()) {
+            if (call.continuationResume()) {
+                // A level-3 resume drives the provider session through the runtime Cont. The
+                // erased call returns Object; the declared result is the handled expression's T.
+                if (!receiverOnStack) emitExpr(context, composer, call.receiver);
+                composer.checkcast(ClassDesc.of("zeron.runtime.Cont"));
+                emitExpr(context, composer, call.arguments.getFirst());
+                emitConversion(context, composer, context.lastEmittedType, TypeDescriptor.ofAny());
+                composer.invokevirtual(ClassDesc.of("zeron.runtime.Cont"), "resume",
+                        MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+                emitConversion(context, composer, TypeDescriptor.ofAny(), call.getType());
+                context.lastEmittedType = call.getType();
+                return true;
+            }
+            emitExpr(context, composer, call.arguments.getFirst());
+            final var descriptor = call.resolvedDescriptor();
+            final var responseType = descriptor != null && !descriptor.parameters().isEmpty()
+                    ? descriptor.parameters().getFirst()
+                    : call.getType();
+            emitConversion(context, composer, context.lastEmittedType, responseType);
+            context.lastEmittedType = responseType;
+            return true;
+        }
+        return false;
     }
 
     private static void emitSafeMemberCall(CompilationContext context, final CodeBuilder composer, final Expr.MemberCall call ){
@@ -2545,6 +2556,7 @@ final class BytecodeEmitter {
     private static void emitMemberCall(CompilationContext context, final CodeBuilder composer,
                                 final Expr.MemberCall call,
                                 final boolean receiverOnStack ){
+        if (emitRuntimeContCall(context, composer, call, receiverOnStack)) return;
         if (call.receiverFunctionSymbol() != null) {
             final var functionType = call.resolvedDescriptor();
             if (functionType == null || !functionType.isReceiverFunction()) {

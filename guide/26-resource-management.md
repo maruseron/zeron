@@ -144,9 +144,10 @@ unchanged as the primary failure when thrown by the body or disposal.
 
 Cleanup is synchronous and must not block or suspend. While a `dispose` call runs, performing `Await`
 or entering a new continuation is a runtime error. The resolver rejects an `Await` perform, an
-`Await` entry in a `dispose` effect row, and a continuation-capturing `handle` in a method named
-`dispose`; arbitrary blocking work is not statically prohibited by this rule. Wait for a task
-outside cleanup and dispose only what is already finished.
+`Await` entry in a `dispose` effect row, and a `handle` in a method named `dispose` that captures a
+continuation (a resuming case that uses `Cont<R, T>` beyond an exact tail `k.resume(value)` call);
+arbitrary blocking work is not statically prohibited by this rule. Wait for a task outside cleanup
+and dispose only what is already finished.
 
 ## Observing suppressed cleanup failures
 

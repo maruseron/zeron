@@ -992,11 +992,12 @@ final class LambdaCompilationPlan {
                 for (final var arm : handle.arms) {
                     final var armNames = new HashSet<>(localNames);
                     arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
-                    if (arm.resumeBinding() != null) armNames.add(arm.resumeBinding().lexeme());
                     if (arm.guard() != null) {
                         collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     }
-                    collectCapturedVariables(arm.expression(), armNames, captured, seen);
+                    final var bodyNames = new HashSet<>(armNames);
+                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
                 }
             }
             case Expr.HandlerLiteral handler ->
@@ -1005,11 +1006,12 @@ final class LambdaCompilationPlan {
                 for (final var arm : dispatch.arms) {
                     final var armNames = new HashSet<>(localNames);
                     arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
-                    if (arm.resumeBinding() != null) armNames.add(arm.resumeBinding().lexeme());
                     if (arm.guard() != null) {
                         collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     }
-                    collectCapturedVariables(arm.expression(), armNames, captured, seen);
+                    final var bodyNames = new HashSet<>(armNames);
+                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
                 }
             }
             case Expr.Lambda lambda -> {

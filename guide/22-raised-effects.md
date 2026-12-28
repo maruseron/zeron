@@ -63,12 +63,21 @@ fn answered(): String = handle (question()) with {
 `perform` expression, and the protected computation continues from there. An effect without
 `responds` remains abortive: its `perform` still has type `Never` and does not continue.
 
-Only a tail-resumptive handler is supported. The resume token `k` is not a value: it may appear
-only as `k.resume(value)` in tail position of its own case, and that call must be the entire case
-body. Storing `k`, passing it to a function, resuming it twice, or doing work after `resume` is
-rejected. A case may instead omit the token and let the effect abort through the ordinary handler
-path. Resuming cases are supported in inline `handle` expressions; named and first-class handler
-values currently reject them.
+The resume binding is an ordinary immutable case argument with type `Cont<R, T>`, where `R` is
+the effect's response type and `T` is the protected expression's type. `k` is only a conventional
+name: it is in scope in the arm body, not in the guard, and normal lexical shadowing applies. Its
+methods are `resume(value: R): T`, `cancel(): Unit performs DisposeFailure`, and
+`isDone(): Boolean`. `resume` is a `once` consuming method, so a direct second use of the same
+binding is rejected; aliases and stored continuations keep the runtime one-shot check.
+
+An arm whose body is exactly a tail `k.resume(value)` call uses the tail-resumptive path and does
+not capture a continuation. Any other use of `k` — work before or after `resume`, storing or
+passing `k`, capturing it in a lambda, calling `cancel` or `isDone` — uses the general continuation
+path. A block whose yielded value is a tail `k.resume(value)` call keeps the tail-resume transfer
+optimization. A case may instead omit the token and let the effect abort through the ordinary
+handler path. Resuming cases are supported in inline `handle` expressions; named and first-class
+handler values reject them, and a `dispose` implementation cannot install a handler that captures
+a continuation.
 
 The standard-library effects `Ask<T>`, `Yield<T>`, and `Log` use this model.
 `Ask<T>` requests a `T`; `Yield<T>` carries a `T` and responds with `Unit`, which is the push half of
@@ -253,8 +262,8 @@ propagating. If no case matches, the same effect propagates to the surrounding h
 Effects raised by a handler arm also propagate unless that handler is itself inside another handler
 or the enclosing callable declares them.
 
-A handler case for a responding effect may bind a resume token after the pattern, separated by a
-comma:
+A handler case for a responding effect may bind a case argument after the pattern, separated by a
+comma (and after any guard):
 
 ```zeron
 handle (perform Ask<Int>()) with {
@@ -262,10 +271,20 @@ handle (perform Ask<Int>()) with {
 };
 ```
 
-The token makes the case tail-resumptive: the response is delivered to the perform site and the
-protected computation continues. Nested inline handlers work, and effects raised while evaluating
-the resume argument are handled by the next enclosing handler. Abortive effects in the same handler
-continue to use the ordinary unwinding path, so a mixed handler can resume `Ask` and abort `Failure`.
+The case argument has type `Cont<R, T>` and its identifier is free-form. `k.resume(value)` is an
+ordinary method call: the argument is checked against the response type `R`, the result has the
+protected expression's type `T`, and the call raises no effects. `k.cancel()` raises
+`DisposeFailure`, and `k.isDone()` reports whether the continuation reached a terminal state. The
+token makes the case tail-resumptive when the entire body is that one `k.resume(value)` call:
+the response is delivered to the perform site and the protected computation continues. Other
+shapes, such as doing work before or after `resume`, storing or passing `k`, or calling `cancel`
+or `isDone`, use a general continuation. Guards cannot see the case argument, and nested inline
+handlers and shadowing follow normal lexical scoping.
+
+Effects raised while evaluating the resume argument are handled by the next enclosing handler.
+Abortive effects in the same handler continue to use the ordinary unwinding path, so a mixed
+handler can resume `Ask` and abort `Failure`. `Cont<R, T>` is nameable, so helpers can accept or
+store a continuation; the first slice does not add it to the standard-library API.
 
 ## Reusable and first-class handlers
 
@@ -398,8 +417,10 @@ Tail-resumptive handlers use a synchronous thread-local handler-frame stack rath
 continuation. A responding `perform` selects the innermost matching frame, temporarily removes it while
 the handler runs, and returns the response to the perform site. If the case does not match, the same
 carrier continues outward. No continuation object, stack capture, or asynchronous suspension is
-involved, and a first-class handler value with a resuming case is rejected rather than lowered
-incorrectly.
+involved. General resuming cases capture a one-shot `Cont<R, T>` continuation through the provider
+runtime, so the arm can transform the resumed result or call `cancel`/`isDone`. The continuation is
+confined to its owning thread and rejects off-thread or repeated use; a first-class handler value
+with a resuming case is rejected rather than lowered incorrectly.
 
 Effect payload declarations remain synchronous and nominal. Non-generic effects keep their
 descriptor-free payload ABI; generic effects add a descriptor for exact application identity.

@@ -261,6 +261,8 @@ final class LspFeatures {
         if (type == null && receiver.type() == TokenType.IDENTIFIER) {
             final var sourceType = symbols.sourceTypeOfValue(path, beforeCursor, receiver);
             if (sourceType != null) return sourceTypeMembers(snapshot, path, sourceType, symbols, prefix);
+            final var continuation = continuationCaseArgumentType(snapshot, beforeCursor);
+            if (continuation != null) return runtimeContMemberCompletions(continuation, prefix);
         }
         if (resolution == null || catalog == null) return List.of();
         if (type == null) {
@@ -335,6 +337,10 @@ final class LspFeatures {
                 ? null : symbols.sourceType(path, sourceTypeName);
         if (sourceType != null) {
             return sourceTypeMembers(snapshot, path, sourceType, symbols, prefix);
+        }
+        if (generic instanceof GenericDescriptor cont
+                && cont.baseType().name().equals("zeron.runtime.Cont")) {
+            return runtimeContMemberCompletions(cont, prefix);
         }
         final String typeName;
         final List<PublicMemberCatalog.TypeRef> arguments;
@@ -513,6 +519,321 @@ final class LspFeatures {
                 ? generic.baseType().name() : receiver.name();
         final var receiverSimpleName = baseName.substring(baseName.lastIndexOf('.') + 1);
         return receiverSimpleName.equals(typeName);
+    }
+
+    /// Recovers `Cont<R, T>` for an incomplete member access (`k.`) inside a handler arm.
+    /// The parser drops a declaration that contains an unfinished member name, so the tokens
+    /// still carry the handler case while resolution has no receiver type for the case binding.
+    private static GenericDescriptor continuationCaseArgumentType(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final List<Token> beforeCursor) {
+        if (beforeCursor.size() < 4
+                || beforeCursor.getLast().type() != TokenType.DOT) return null;
+        final var receiver = beforeCursor.get(beforeCursor.size() - 2);
+        if (receiver.type() != TokenType.IDENTIFIER) return null;
+        final var receiverIndex = beforeCursor.size() - 2;
+        for (var caseIndex = receiverIndex - 1; caseIndex >= 0; caseIndex--) {
+            if (beforeCursor.get(caseIndex).type() != TokenType.CASE) continue;
+            final var arrow = caseArmArrow(beforeCursor, caseIndex, receiverIndex);
+            if (arrow < 0 || arrow >= receiverIndex) continue;
+            if (arrow < 2 || beforeCursor.get(arrow - 2).type() != TokenType.COMMA
+                    || beforeCursor.get(arrow - 1).type() != TokenType.IDENTIFIER
+                    || !beforeCursor.get(arrow - 1).lexeme().equals(receiver.lexeme())) continue;
+            final var commaIndex = arrow - 2;
+            final var withIndex = enclosingHandleWith(beforeCursor, caseIndex);
+            if (withIndex < 0) return null;
+            final var handleIndex = enclosingHandleKeyword(beforeCursor, withIndex);
+            if (handleIndex < 0) return null;
+            var response = effectResponseType(snapshot, beforeCursor, caseIndex + 1, commaIndex);
+            if (response == null) response = TypeDescriptor.ofAny();
+            var protectedType = inferProtectedExpressionType(
+                    snapshot, beforeCursor, handleIndex + 1, withIndex);
+            if (protectedType == null) {
+                protectedType = enclosingFunctionReturnType(beforeCursor, handleIndex);
+            }
+            if (protectedType == null) protectedType = TypeDescriptor.ofAny();
+            return TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.runtime.Cont"),
+                    response, protectedType);
+        }
+        return null;
+    }
+
+    private static int caseArmArrow(final List<Token> tokens, final int caseIndex,
+                                    final int receiverIndex) {
+        var paren = 0;
+        var bracket = 0;
+        var brace = 0;
+        for (var index = caseIndex + 1; index < receiverIndex; index++) {
+            final var type = tokens.get(index).type();
+            switch (type) {
+                case LEFT_PAREN -> paren++;
+                case RIGHT_PAREN -> { if (paren > 0) paren--; }
+                case LEFT_BRACKET -> bracket++;
+                case RIGHT_BRACKET -> { if (bracket > 0) bracket--; }
+                case LEFT_BRACE -> brace++;
+                case RIGHT_BRACE -> { if (brace > 0) brace--; }
+                case ARROW -> {
+                    if (paren == 0 && bracket == 0 && brace == 0) return index;
+                }
+                default -> { }
+            }
+        }
+        return -1;
+    }
+
+    private static int enclosingHandleWith(final List<Token> tokens, final int caseIndex) {
+        for (var index = caseIndex - 1; index >= 0; index--) {
+            final var token = tokens.get(index);
+            if (token.type() == TokenType.IDENTIFIER && token.lexeme().equals("with")) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private static int enclosingHandleKeyword(final List<Token> tokens, final int withIndex) {
+        var paren = 0;
+        var bracket = 0;
+        var brace = 0;
+        for (var index = withIndex - 1; index >= 0; index--) {
+            final var type = tokens.get(index).type();
+            switch (type) {
+                case RIGHT_PAREN -> paren++;
+                case LEFT_PAREN -> {
+                    if (paren == 0) return -1;
+                    paren--;
+                }
+                case RIGHT_BRACKET -> bracket++;
+                case LEFT_BRACKET -> {
+                    if (bracket == 0) return -1;
+                    bracket--;
+                }
+                case RIGHT_BRACE -> brace++;
+                case LEFT_BRACE -> {
+                    if (brace == 0) return -1;
+                    brace--;
+                }
+                case HANDLE -> {
+                    if (paren == 0 && bracket == 0 && brace == 0) return index;
+                }
+                case SEMICOLON -> {
+                    if (paren == 0 && bracket == 0 && brace == 0) return -1;
+                }
+                default -> { }
+            }
+        }
+        return -1;
+    }
+
+    private record ParsedSourceType(TypeDescriptor type, int nextIndex) { }
+
+    private static ParsedSourceType parseSourceType(final List<Token> tokens, final int start,
+                                                    final int limit) {
+        var index = start;
+        while (index < limit && tokens.get(index).type() == TokenType.AMPERSAND) index++;
+        if (index >= limit || tokens.get(index).type() != TokenType.IDENTIFIER) return null;
+        final var name = new StringBuilder(tokens.get(index).lexeme());
+        index++;
+        while (index + 1 < limit && tokens.get(index).type() == TokenType.DOT
+                && tokens.get(index + 1).type() == TokenType.IDENTIFIER) {
+            name.append('.').append(tokens.get(index + 1).lexeme());
+            index += 2;
+        }
+        TypeDescriptor type = TypeDescriptor.ofName(name.toString());
+        if (index < limit && tokens.get(index).type() == TokenType.LESS) {
+            index++;
+            final var arguments = new ArrayList<TypeDescriptor>();
+            while (true) {
+                final var argument = parseSourceType(tokens, index, limit);
+                if (argument == null) return null;
+                arguments.add(argument.type());
+                index = argument.nextIndex();
+                if (index >= limit) return null;
+                final var separator = tokens.get(index).type();
+                if (separator == TokenType.COMMA) {
+                    index++;
+                    continue;
+                }
+                if (separator != TokenType.GREATER) return null;
+                index++;
+                break;
+            }
+            type = TypeDescriptor.genericOf(TypeDescriptor.ofName(name.toString()), arguments);
+        }
+        if (index < limit && tokens.get(index).type() == TokenType.HUH) {
+            type = type.toNullable();
+            index++;
+        }
+        return new ParsedSourceType(type, index);
+    }
+
+    private static TypeDescriptor effectResponseType(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final List<Token> tokens, final int start, final int limit) {
+        final var parsed = parseSourceType(tokens, start, limit);
+        if (parsed == null) return null;
+        final var effect = parsed.type();
+        final var baseName = switch (effect) {
+            case GenericDescriptor generic -> generic.baseType().name();
+            case NominalDescriptor nominal -> nominal.name();
+            default -> null;
+        };
+        if (baseName == null) return null;
+        final var simpleName = baseName.substring(baseName.lastIndexOf('.') + 1);
+        final var declaration = effectDeclaration(snapshot, simpleName);
+        if (declaration == null || declaration.responseType() == null) return null;
+        final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
+        if (effect instanceof GenericDescriptor generic) {
+            final var parameters = declaration.typeParameters();
+            final var arguments = generic.typeParameters();
+            for (var index = 0; index < parameters.size() && index < arguments.size(); index++) {
+                substitutions.put(parameters.get(index), arguments.get(index));
+            }
+        }
+        return TypeSubstitution.substitute(declaration.responseType(), substitutions);
+    }
+
+    private static Stmt.ClassDecl effectDeclaration(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final String simpleName) {
+        for (final var unit : snapshot.units()) {
+            for (final var member : NamespaceMembers.flatten(unit.declarations())) {
+                if (member.declaration() instanceof Stmt.ClassDecl declaration
+                        && declaration.isEffect()
+                        && simpleTypeName(declaration.name().lexeme()).equals(simpleName)) {
+                    return declaration;
+                }
+            }
+        }
+        final var resolution = snapshot.resolution().orElse(null);
+        if (resolution == null) return null;
+        return resolution.classes().values().stream()
+                .filter(declaration -> declaration.isEffect()
+                        && simpleTypeName(declaration.name().lexeme()).equals(simpleName))
+                .findFirst().orElse(null);
+    }
+
+    private static TypeDescriptor inferProtectedExpressionType(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final List<Token> tokens, int start, int limit) {
+        while (start + 1 < limit && tokens.get(start).type() == TokenType.LEFT_PAREN
+                && matchingRightParen(tokens, start, limit) == limit - 1) {
+            start++;
+            limit--;
+        }
+        if (start >= limit) return null;
+        final var first = tokens.get(start);
+        if (first.type() == TokenType.PERFORM) {
+            return effectResponseType(snapshot, tokens, start + 1, limit);
+        }
+        if (first.type() == TokenType.IDENTIFIER) {
+            final var functionName = first.lexeme();
+            for (final var unit : snapshot.units()) {
+                for (final var member : NamespaceMembers.flatten(unit.declarations())) {
+                    if (member.declaration() instanceof Stmt.Function function
+                            && function.name().lexeme().equals(functionName)) {
+                        return function.typeDescriptor().returnType();
+                    }
+                }
+            }
+            return null;
+        }
+        return switch (first.type()) {
+            case INT -> TypeDescriptor.ofInt();
+            case LONG -> TypeDescriptor.ofLong();
+            case DOUBLE -> TypeDescriptor.ofFloat();
+            case STRING -> TypeDescriptor.ofString();
+            case CHAR -> TypeDescriptor.ofChar();
+            case TRUE, FALSE -> TypeDescriptor.ofBoolean();
+            default -> null;
+        };
+    }
+
+    private static int matchingRightParen(final List<Token> tokens, final int open,
+                                          final int limit) {
+        var depth = 0;
+        for (var index = open; index < limit; index++) {
+            final var type = tokens.get(index).type();
+            if (type == TokenType.LEFT_PAREN) depth++;
+            else if (type == TokenType.RIGHT_PAREN) {
+                depth--;
+                if (depth == 0) return index;
+            }
+        }
+        return -1;
+    }
+
+    private static TypeDescriptor enclosingFunctionReturnType(final List<Token> tokens,
+                                                              final int beforeIndex) {
+        for (var index = beforeIndex; index >= 0; index--) {
+            if (tokens.get(index).type() != TokenType.FN) continue;
+            var cursor = index + 1;
+            if (cursor >= tokens.size() || tokens.get(cursor).type() != TokenType.IDENTIFIER) continue;
+            cursor++;
+            if (cursor < tokens.size() && tokens.get(cursor).type() == TokenType.LESS) {
+                var depth = 0;
+                for (; cursor < tokens.size(); cursor++) {
+                    final var type = tokens.get(cursor).type();
+                    if (type == TokenType.LESS) depth++;
+                    else if (type == TokenType.GREATER) {
+                        depth--;
+                        if (depth == 0) {
+                            cursor++;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (cursor >= tokens.size() || tokens.get(cursor).type() != TokenType.LEFT_PAREN) continue;
+            var depth = 0;
+            for (; cursor < tokens.size(); cursor++) {
+                final var type = tokens.get(cursor).type();
+                if (type == TokenType.LEFT_PAREN) depth++;
+                else if (type == TokenType.RIGHT_PAREN) {
+                    depth--;
+                    if (depth == 0) {
+                        cursor++;
+                        break;
+                    }
+                }
+            }
+            if (cursor >= tokens.size() || tokens.get(cursor).type() != TokenType.COLON) continue;
+            final var parsed = parseSourceType(tokens, cursor + 1, tokens.size());
+            if (parsed != null) return parsed.type();
+        }
+        return null;
+    }
+
+    private static List<CompletionItem> runtimeContMemberCompletions(
+            final GenericDescriptor cont, final String prefix) {
+        if (cont.typeParameters().size() < 2) return List.of();
+        final var response = TypeFormatter.format(cont.typeParameters().get(0));
+        final var result = TypeFormatter.format(cont.typeParameters().get(1));
+        final var items = new LinkedHashMap<String, CompletionItem>();
+        if ("resume".startsWith(prefix)) {
+            final var item = new CompletionItem("resume(value: " + response + ")");
+            item.setInsertText("resume");
+            item.setDetail(result);
+            item.setKind(CompletionItemKind.Method);
+            item.setSortText("1resume");
+            items.put("resume", item);
+        }
+        if ("cancel".startsWith(prefix)) {
+            final var item = new CompletionItem("cancel()");
+            item.setInsertText("cancel");
+            item.setDetail("Unit");
+            item.setKind(CompletionItemKind.Method);
+            item.setSortText("1cancel");
+            items.put("cancel", item);
+        }
+        if ("isDone".startsWith(prefix)) {
+            final var item = new CompletionItem("isDone()");
+            item.setInsertText("isDone");
+            item.setDetail("Boolean");
+            item.setKind(CompletionItemKind.Method);
+            item.setSortText("1isDone");
+            items.put("isDone", item);
+        }
+        return List.copyOf(items.values());
     }
 
     private static CompletionItem completionItemForMethod(final String name,

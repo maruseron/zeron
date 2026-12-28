@@ -1079,6 +1079,7 @@ public sealed interface Expr {
         private TypeDescriptor resolvedEffectType;
         private TypeDescriptor resumeTokenType;
         private boolean tailTransfer;
+        private Expr tailResumeArgument;
 
         public HandleArm(final Token keyword, final TypeDescriptor effectType,
                          final MatchPattern pattern, final Expr guard, final Expr expression) {
@@ -1113,27 +1114,19 @@ public sealed interface Expr {
         public Expr expression() { return expression; }
         public TypeDescriptor resolvedEffectType() { return resolvedEffectType; }
         public void setResolvedEffectType(final TypeDescriptor type) { resolvedEffectType = type; }
-        /// The type of this arm's continuation binding: a level-2 response token or a level-3
-        /// `zeron.runtime.Cont<Response, T>`. Null for an abortive arm.
+        /// The type of this arm's continuation binding: `zeron.runtime.Cont<Response, T>`.
+        /// Null for an abortive arm or when the effect declares no response type.
         public TypeDescriptor resumeTokenType() { return resumeTokenType; }
         public void setResumeTokenType(final TypeDescriptor type) { resumeTokenType = type; }
 
-        /// Whether this level-3 arm is exactly `k.resume(value)`, so the runtime can discard the
-        /// case frame and drive the continuation from its own loop.
+        /// Whether this level-3 arm is a resolved tail `k.resume(value)`, so the runtime can
+        /// discard the case frame and drive the continuation from its own loop.
         public boolean tailTransfer() { return tailTransfer; }
         public void setTailTransfer(final boolean value) { tailTransfer = value; }
 
-        /// The response expression of a syntactic tail arm, or null. A block whose yielded value
-        /// is the resume call counts as tail: work before the resume cannot outlive the case.
-        public Expr tailResumeArgument() {
-            if (resumeBinding == null) return null;
-            Expr value = expression;
-            if (value instanceof ValueBlock block) value = block.value;
-            if (!(value instanceof MemberCall call) || !call.resumeCall()) return null;
-            if (!(call.receiver instanceof Variable receiver)
-                    || !receiver.name.lexeme().equals(resumeBinding.lexeme())) return null;
-            return call.arguments.size() == 1 ? call.arguments.getFirst() : null;
-        }
+        /// The resolved response expression of a tail-transfer arm, or null.
+        public Expr tailResumeArgument() { return tailResumeArgument; }
+        public void setTailResumeArgument(final Expr argument) { tailResumeArgument = argument; }
     }
 
     final class Handle implements Expr {

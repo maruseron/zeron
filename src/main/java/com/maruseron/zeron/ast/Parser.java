@@ -5810,41 +5810,46 @@ public final class Parser {
         consume(LEFT_BRACE, "Expect '{' before handler cases.");
         final var arms = new ArrayList<Expr.HandleArm>();
         while (match(CASE)) {
-            final var caseKeyword = previous();
-            var pattern = matchPattern(true, false, true);
-            final var alias = match(AS)
-                    ? consume(IDENTIFIER, "Expect binding name after 'as'.")
-                    : null;
-            if (alias != null) pattern = addRootPatternAlias(pattern, alias);
-            final var effectType = handlerEffectType(pattern, caseKeyword);
-            final var guard = match(IF) ? expression() : null;
-            Token suppressedBinding = null;
-            if (matchSoftKeyword("with")) {
-                if (!matchSoftKeyword("suppressed")) {
-                    error(peek(), DiagnosticCatalog.EXPECTED_SYNTAX,
-                            "Expect 'suppressed' after 'with'.");
-                }
-                consume(AS, "Expect 'as' after 'with suppressed'.");
-                suppressedBinding = consume(IDENTIFIER, "Expect binding name after 'as'.");
-            }
-            Token resumeBinding = null;
-            if (match(COMMA)) {
-                resumeBinding = consume(IDENTIFIER, "Expect resume-token binding after ','.");
-                if (suppressedBinding != null) {
-                    error(resumeBinding, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
-                            "A handler case cannot both suppress an effect and bind its resume token.");
-                }
-            }
-            consume(ARROW, "Expect '->' after handler case.");
-            final var body = expression();
-            consume(SEMICOLON, "Expect ';' after handler case.");
-            arms.add(new Expr.HandleArm(caseKeyword, effectType, pattern, guard, suppressedBinding,
-                    resumeBinding, body));
+            arms.add(parseHandleArmTail(previous()));
         }
         consume(RIGHT_BRACE, "Expect '}' after handler cases.");
         if (arms.isEmpty()) error(keyword, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                 "A handler must contain at least one case.");
         return List.copyOf(arms);
+    }
+
+    /// Shared handler/effect-match arm tail after `case` (ZEP-0251). The optional modifiers keep
+    /// their fixed order: pattern, alias, guard, suppressed binding, then resume binding.
+    private Expr.HandleArm parseHandleArmTail(final Token caseKeyword) {
+        var pattern = matchPattern(true, false, true);
+        final var alias = match(AS)
+                ? consume(IDENTIFIER, "Expect binding name after 'as'.")
+                : null;
+        if (alias != null) pattern = addRootPatternAlias(pattern, alias);
+        final var effectType = handlerEffectType(pattern, caseKeyword);
+        final var guard = match(IF) ? expression() : null;
+        Token suppressedBinding = null;
+        if (matchSoftKeyword("with")) {
+            if (!matchSoftKeyword("suppressed")) {
+                error(peek(), DiagnosticCatalog.EXPECTED_SYNTAX,
+                        "Expect 'suppressed' after 'with'.");
+            }
+            consume(AS, "Expect 'as' after 'with suppressed'.");
+            suppressedBinding = consume(IDENTIFIER, "Expect binding name after 'as'.");
+        }
+        Token resumeBinding = null;
+        if (match(COMMA)) {
+            resumeBinding = consume(IDENTIFIER, "Expect resume-token binding after ','.");
+            if (suppressedBinding != null) {
+                error(resumeBinding, DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                        "A handler case cannot both suppress an effect and bind its resume token.");
+            }
+        }
+        consume(ARROW, "Expect '->' after handler case.");
+        final var body = expression();
+        consume(SEMICOLON, "Expect ';' after handler case.");
+        return new Expr.HandleArm(caseKeyword, effectType, pattern, guard, suppressedBinding,
+                resumeBinding, body);
     }
 
     private Expr.MatchPattern addRootPatternAlias(final Expr.MatchPattern pattern, final Token alias) {
@@ -5880,8 +5885,19 @@ public final class Parser {
         consume(RIGHT_PAREN, "Expect ')' after match value.");
         consume(LEFT_BRACE, "Expect '{' before match cases.");
         final var arms = new ArrayList<Expr.MatchArm>();
+        final var effectArms = new ArrayList<Expr.HandleArm>();
+        var sawEffectArm = false;
         while (match(CASE)) {
             final var caseKeyword = previous();
+            if (match(PERFORMS)) {
+                sawEffectArm = true;
+                effectArms.add(parseHandleArmTail(caseKeyword));
+                continue;
+            }
+            if (sawEffectArm) {
+                error(caseKeyword, DiagnosticCatalog.MATCH_EFFECT_ARM_ORDER,
+                        "All value cases must precede all effect cases in a match expression.");
+            }
             var pattern = matchPattern(true, true, true);
             if (pattern.alternatives().isEmpty() && !pattern.wildcard()) {
                 final var alias = match(AS) ? consume(IDENTIFIER, "Expect binding name after 'as'.") : null;
@@ -5910,9 +5926,15 @@ public final class Parser {
             arms.add(new Expr.MatchArm(caseKeyword, pattern, guard, body));
         }
         consume(RIGHT_BRACE, "Expect '}' after match cases.");
-        if (arms.isEmpty()) error(keyword, DiagnosticCatalog.INVALID_MATCH_EXPRESSION,
-                "A match expression must contain at least one case.");
-        return new Expr.Match(keyword, scrutinee, arms);
+        if (arms.isEmpty() && effectArms.isEmpty()) {
+            error(keyword, DiagnosticCatalog.INVALID_MATCH_EXPRESSION,
+                    "A match expression must contain at least one case.");
+        } else if (arms.isEmpty()) {
+            error(keyword, DiagnosticCatalog.MATCH_REQUIRES_VALUE_CASE,
+                    "A match expression must contain at least one value case; use 'handle' for "
+                            + "effect-only handling.");
+        }
+        return new Expr.Match(keyword, scrutinee, arms, effectArms);
     }
 
     private Expr.MatchPattern matchPattern(final boolean root) {

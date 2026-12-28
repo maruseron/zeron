@@ -19,7 +19,7 @@ emission remains in the [bytecode-quality](../bytecode-quality/README.md) workst
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0216](../../zeps/ZEP-0216.md) | Stabilize class patterns: sound totality across roots, named patterns, nested patterns, applied identities, and effect handlers; complete direct class roots; expose public patterns in member discovery; correct documentation and tracking | — | Shipped | `0.11.0` |
-| 2 | [ZEP-0251](../../zeps/ZEP-0251.md) | Add uniform effect handling in `match`: both `case performs` effect cases and value cases in one dispatch, with scrutinee-only protection, abortive result cases, and existing tail-resumptive resume cases | [ZEP-0261](../../zeps/ZEP-0261.md) | Accepted | — |
+| 2 | [ZEP-0251](../../zeps/ZEP-0251.md) | Add uniform effect handling in `match`: both `case performs` effect cases and value cases in one dispatch, with scrutinee-only protection, abortive result cases, and existing tail-resumptive resume cases | [ZEP-0261](../../zeps/ZEP-0261.md) | Ready | — |
 | 3 | [ZEP-0261](../../zeps/ZEP-0261.md) | Formalize resume-token case arguments: typed `Cont<R, T>` case binding for `k`, normal method-call resolution for `k.resume`, post-resolution level selection, and lexical scoping | — | Ready | — |
 | 4 | [ZEP-0268](../../zeps/ZEP-0268.md) | Intermediate sum types with named owned sub-sums, semicolon-delimited nesting, hierarchical constructor identity, and subtree match coverage | — | Draft | — |
 | 5 | [ZEP-0269](../../zeps/ZEP-0269.md) | Sealed contract hierarchies: permit sealed child contracts, reciprocal refinement, transitive leaf conformance, and hierarchical match coverage | — | Draft | — |
@@ -30,11 +30,13 @@ Part 1 begins with the release-blocking totality defect, then completes direct c
 member surface. The coverage work and tooling changes can land after the soundness fix, but they stay
 in the same part because they share the definition of a total class-pattern case.
 
-Part 2 is an additive proposal that reuses part 1's class-pattern and handler coverage rules plus
+Part 2 is an additive feature that reuses part 1's class-pattern and handler coverage rules plus
 the effect handler model. It is limited to `match` expressions; it does not change handler utilities
 or value coverage. Part 2 depends on part 3 for typed resume-token case arguments: match effect
 cases accept only the tail-resumptive policy arm, while part 3 defines the shared `k` binding and
-`k.resume` method-call rules for handler cases.
+`k.resume` method-call rules for handler cases. Its implementation landed on 2026-12-28 with
+scrutinee-only protection, abortive and tail-resumptive effect cases, arm-order and dead-case
+diagnostics, and shared handler modifier syntax.
 
 Part 3 is the shared handler-case typing prerequisite attached on 2026-12-22. It formalizes `, k`
 as a typed `Cont<R, T>` case argument, makes `k.resume(value)` an ordinary method call, and selects

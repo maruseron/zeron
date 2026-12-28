@@ -656,6 +656,16 @@ final class LambdaResolver {
                     arm.pattern().bindingNames().forEach(name -> armNames.remove(name.lexeme()));
                     return arm.guard() != null && referencesAnyVariable(context, arm.guard(), armNames)
                             || referencesAnyVariable(context, arm.expression(), armNames);
+                })
+                || match.effectArms.stream().anyMatch(arm -> {
+                    final var armNames = new HashSet<>(names);
+                    arm.pattern().bindingNames().forEach(name -> armNames.remove(name.lexeme()));
+                    if (arm.suppressedBinding() != null) armNames.remove(arm.suppressedBinding().lexeme());
+                    if (arm.guard() != null && referencesAnyVariable(context, arm.guard(), armNames)) {
+                        return true;
+                    }
+                    if (arm.resumeBinding() != null) armNames.remove(arm.resumeBinding().lexeme());
+                    return referencesAnyVariable(context, arm.expression(), armNames);
                 });
             case Expr.Raise perform -> referencesAnyVariable(context, perform.effect, names);
             case Expr.Unsafe unsafe -> referencesAnyVariable(context, unsafe.expression, names);

@@ -536,10 +536,12 @@ handleExpr = "handle", "(", expression, ")", 'with', ( handlerBody | expression 
 handlerLiteral = 'handler', handlerBody ;
 handlerBody = "{", handleArm, { handleArm }, "}" ;
 (* [CHANGED] ZEP-0118: a responding effect's case may bind a resume token after the pattern
-   and any guard or suppressed binding. *)
-handleArm = "case", matchPattern, [ "as", IDENTIFIER ], [ "if", expression ],
-              [ 'with', 'suppressed', "as", IDENTIFIER ], [ ",", IDENTIFIER ],
-              "->", expression, ";" ;
+   and any guard or suppressed binding. ZEP-0251 factors the shared modifier tail so handler
+   cases and match effect cases cannot drift. *)
+handleArm = "case", handleArmTail ;
+handleArmTail = matchPattern, [ "as", IDENTIFIER ], [ "if", expression ],
+                [ 'with', 'suppressed', "as", IDENTIFIER ], [ ",", IDENTIFIER ],
+                "->", expression, ";" ;
 arrayLiteral = "[", [ expression, { ",", expression } ], "]" ;
 
 (* [NEW] ZEP-0146: a brace block in expression position is a value block. It must contain exactly
@@ -547,9 +549,13 @@ arrayLiteral = "[", [ expression, { ",", expression } ], "]" ;
    remain an ordinary statement block of type Unit. *)
 valueBlock = "{", { declaration }, "yield", expression, ";", "}" ;
 ifExpr = "if", "(", expression, ")", "then", expression, "else", expression ;
+(* [CHANGED] ZEP-0251: a match may mix value cases and `case performs` effect cases. All
+   value cases precede all effect cases, and at least one value case is required. *)
 matchExpr = "match", "(", expression, ")", "{", matchArm, { matchArm }, "}" ;
-matchArm = "case", matchCasePattern, [ "as", IDENTIFIER ], [ "if", expression ],
-             "->", expression, ";" ;
+matchArm = valueMatchArm | effectMatchArm ;
+valueMatchArm = "case", matchCasePattern, [ "as", IDENTIFIER ], [ "if", expression ],
+                "->", expression, ";" ;
+effectMatchArm = "case", "performs", handleArmTail ;
 matchCasePattern = matchCaseAlternative, { "|", matchCaseAlternative } ;
 
 (* [CHANGED] Literal, product, and aggregate patterns are supported only by match expressions.

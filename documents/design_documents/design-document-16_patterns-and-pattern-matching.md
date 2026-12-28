@@ -330,7 +330,13 @@ patternDeclaration   ::= visibility "pattern" IDENTIFIER
                        ["when" expression] block
 patternOutput        ::= IDENTIFIER ":" type
 
-matchArm             ::= "case" matchCasePattern ["if" expression] "->" expression ";"
+matchArm             ::= valueMatchArm | effectMatchArm
+valueMatchArm        ::= "case" matchCasePattern ["as" IDENTIFIER] ["if" expression]
+                         "->" expression ";"
+effectMatchArm       ::= "case" "performs" handleArmTail
+handleArmTail        ::= matchPattern ["as" IDENTIFIER] ["if" expression]
+                         ["with" "suppressed" "as" IDENTIFIER] ["," IDENTIFIER]
+                         "->" expression ";"
 matchCasePattern     ::= matchCaseAlternative {"|" matchCaseAlternative}
 matchCaseAlternative ::= IDENTIFIER "(" [patternArgument {"," patternArgument}] ")"
                        | aggregatePattern ["as" IDENTIFIER]
@@ -375,6 +381,12 @@ Literal, built-in product, and aggregate bracket patterns are likewise limited t
 expressions; `matches` conditions and effect handlers retain their existing pattern syntax.
 Handler payload patterns can still nest bracket patterns through existing property patterns.
 
+ZEP-0251 adds `case performs` effect arms to `match`. All value arms must precede all effect arms,
+and every `match` must contain at least one value arm. Effect arms share the handler modifier tail
+(payload pattern, optional `as`, guard, `with suppressed as`, and `, k`), use handler pattern
+resolution and exact effect identity or explicit `Effect`, and split into result-producing abortive
+arms and result-neutral tail-resumptive policy arms. Value coverage is independent of effect arms.
+
 Pattern bodies use ordinary block syntax and assignments to the declared output names. Output names
 are local to the pattern body and are not class properties or mutable out-parameters. Definite
 assignment analysis ensures each output is assigned exactly once on all completing paths. Returns,
@@ -403,6 +415,11 @@ At each match use, resolution:
 5. Computes conservative coverage from class tests, total/refutable pattern declarations, nested
    patterns, OR alternatives, and guards.
 6. Joins flow state and result types across arms using the existing match-expression rules.
+7. Resolves `case performs` effect arms as handler cases: abortive arms join the result type,
+   tail-resumptive arms require the single `k.resume(value)` policy form and declare `k` as
+   `Cont<R, S>`, effect rows remove fully handled fixed labels, and closed-row dead cases warn
+   while open or unknown rows do not. Effects from value arms and effect arm guards/bodies stay
+   outside the scrutinee-only protected region.
 
 Invalid pattern names, property-name collisions, incomplete output assignment, attempted `mut`
 calls, incompatible nested patterns, unequal OR bindings, duplicate/subsumed cases, and non-
@@ -486,7 +503,11 @@ matches.
 9. Completed: ZEP-0230 aggregate bracket patterns, product/data-class equivalence, `Array<T>`
    exact-length and trailing-rest patterns, fresh rest bindings, and conservative array coverage.
 10. Planned: allow a concrete class with at least one public named pattern to opt into direct
-   class-root matching, with coverage limited to total patterns and wildcards.
+    class-root matching, with coverage limited to total patterns and wildcards.
+11. Completed: ZEP-0251 `case performs` effect arms in `match`, including shared handler modifier
+    syntax, result-producing abortive arms, result-neutral tail-resumptive policy arms,
+    scrutinee-only protection, effect-arm coverage/shadowing, and closed-row dead-case warnings.
+
 
 Purity analysis, arbitrary value patterns, nullable matching, user-defined coverage proofs, general
 algebraic data types beyond the closed cases described above, and source-level tuple outputs are

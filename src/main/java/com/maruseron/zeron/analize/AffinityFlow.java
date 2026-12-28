@@ -11,6 +11,7 @@ import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -648,8 +649,15 @@ final class AffinityFlow {
             case Expr.ValueBlock block -> isFreshConstructionRoot(block.value, ownerName);
             case Expr.If condition -> isFreshConstructionRoot(condition.thenExpr, ownerName)
                     && isFreshConstructionRoot(condition.elseExpr, ownerName);
-            case Expr.Match match -> !match.arms.isEmpty() && match.arms.stream()
-                    .allMatch(arm -> isFreshConstructionRoot(arm.expression(), ownerName));
+            case Expr.Match match -> {
+                final var producingArms = new ArrayList<Expr>();
+                for (final var arm : match.arms) producingArms.add(arm.expression());
+                for (final var arm : match.effectArms) {
+                    if (arm.resumeBinding() == null) producingArms.add(arm.expression());
+                }
+                yield !producingArms.isEmpty() && producingArms.stream()
+                        .allMatch(armExpression -> isFreshConstructionRoot(armExpression, ownerName));
+            }
             case Expr.MemberCall call -> ownerName.equals(call.resolvedClassName());
             default -> false;
         };

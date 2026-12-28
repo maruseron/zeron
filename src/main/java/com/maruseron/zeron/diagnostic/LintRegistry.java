@@ -112,6 +112,8 @@ public final class LintRegistry {
                     LintGroup.PEDANTIC, LintLevel.ALLOW),
             rule(DiagnosticCatalog.REDUNDANT_UNIT_RETURN, "redundant-unit-return",
                     LintGroup.PEDANTIC, LintLevel.ALLOW),
+            rule(DiagnosticCatalog.DEAD_EFFECT_CASE, "dead-effect-case",
+                    LintGroup.CORRECTNESS, LintLevel.WARN),
             rule(DiagnosticCatalog.DISCARDED_TASK_HANDLE, "discarded-task-handle",
                     LintGroup.CORRECTNESS, LintLevel.WARN));
 

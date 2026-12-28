@@ -64,6 +64,10 @@ public final class DiagnosticCatalog {
             entry("ZR1115", "Invalid for expression operation");
     public static final Entry INVALID_CONTRACT_MEMBER =
             entry("ZR1116", "Invalid contract member declaration");
+    public static final Entry MATCH_EFFECT_ARM_ORDER =
+            entry("ZR1117", "Value case follows effect case");
+    public static final Entry MATCH_REQUIRES_VALUE_CASE =
+            entry("ZR1118", "Match expression requires a value case");
 
     public static final Entry NAME_NOT_FOUND =
             entry("ZR2001", "Name not found");
@@ -203,6 +207,8 @@ public final class DiagnosticCatalog {
             entry("ZR2068", "Checked immutable class does not satisfy deep immutability");
     public static final Entry INVALID_IMMUTABLE_DECLARATION =
             entry("ZR2069", "Invalid immutable class declaration");
+    public static final Entry SHADOWED_EFFECT_CASE =
+            entry("ZR2070", "Shadowed effect case");
 
     public static final Entry GENERATED_PROGRAM_NAME_CONFLICT =
             entry("ZR3001", "Generated program name conflicts with a declared type");
@@ -312,6 +318,8 @@ public final class DiagnosticCatalog {
             warning("ZR3064", "Discarded Task handle");
     public static final Entry PARAMETER_REFINEMENT_METADATA_MISSING =
             warning("ZR3065", "Parameter refinement metadata is missing");
+    public static final Entry DEAD_EFFECT_CASE =
+            warning("ZR3066", "Dead effect case");
     public static final Entry PACKAGE_SOURCE_DIRECTORY_MISMATCH =
             entry("ZR4001", "Package does not match source directory");
     public static final Entry JAVA_COMPILATION_ERROR =
@@ -341,6 +349,8 @@ public final class DiagnosticCatalog {
             INVALID_MATCH_EXPRESSION,
             INVALID_PIPELINE_OPERATION,
             INVALID_CONTRACT_MEMBER,
+            MATCH_EFFECT_ARM_ORDER,
+            MATCH_REQUIRES_VALUE_CASE,
             NAME_NOT_FOUND,
             DUPLICATE_OR_CONFLICTING_NAME,
             INVALID_OR_CONFLICTING_IMPORT,
@@ -409,6 +419,7 @@ public final class DiagnosticCatalog {
             RETURN_REFINEMENT_THIS,
             CHECKED_IMMUTABILITY_NOT_SATISFIED,
             INVALID_IMMUTABLE_DECLARATION,
+            SHADOWED_EFFECT_CASE,
             GENERATED_PROGRAM_NAME_CONFLICT,
             ANONYMOUS_WITNESS_DEPRECATED,
             UNUSED_LOCAL_VARIABLE,
@@ -463,6 +474,7 @@ public final class DiagnosticCatalog {
             REDUNDANT_UNIT_RETURN,
             DISCARDED_TASK_HANDLE,
             PARAMETER_REFINEMENT_METADATA_MISSING,
+            DEAD_EFFECT_CASE,
             INVALID_AGGREGATE_LITERAL,
             PACKAGE_SOURCE_DIRECTORY_MISMATCH,
             JAVA_COMPILATION_ERROR);

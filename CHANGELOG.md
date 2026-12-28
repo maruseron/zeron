@@ -145,6 +145,19 @@
 
 ### Compiler and language work
 
+- ZEP-0251: added uniform effect handling to `match` with `case performs` effect arms after all
+  value arms. Effect arms share the handler modifier tail (`as`, guards, `with suppressed as`,
+  `, k`), reject mixed-effect OR-patterns, require at least one value case, and report a dedicated
+  arm-order error. Abortive effect arms produce the match result alongside value arms; tail-resumptive
+  arms use the typed `Cont<R, S>` case argument and accept only the single tail `k.resume(value)`
+  policy form, with other continuation uses rejected at the use with a pointer to inline `handle`.
+  The protected region is scrutinee evaluation only: value guards, pattern conditions, arm bodies,
+  effect guards, and resume arguments run outside the frame. Effect-arm dispatch follows existing
+  handler identity/dominance and coverage rules, shadowed same-label cases are errors, closed-row
+  dead cases warn (open and unknown rows do not), and row accounting subtracts fully handled fixed
+  labels while preserving row variables. The formatter and language-server completion preserve
+  effect-case grouping and recover `k.` completion in match effect arms. No new runtime carrier,
+  dispatch protocol, generated shape, or library-index record is added.
 - ZEP-0261: made the `, k` handler case binding an immutable typed case argument of type
   `Cont<R, T>`, where `R` is the effect response and `T` is the protected expression type
   (including `Never`). Nameable `Cont<R, T>` maps to `zeron.runtime.Cont`, is invariant in both

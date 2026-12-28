@@ -521,9 +521,9 @@ final class LspFeatures {
         return receiverSimpleName.equals(typeName);
     }
 
-    /// Recovers `Cont<R, T>` for an incomplete member access (`k.`) inside a handler arm.
-    /// The parser drops a declaration that contains an unfinished member name, so the tokens
-    /// still carry the handler case while resolution has no receiver type for the case binding.
+    /// Recovers `Cont<R, T>` for an incomplete member access (`k.`) inside a handler or match
+    /// effect arm. The parser drops a declaration that contains an unfinished member name, so the
+    /// tokens still carry the case while resolution has no receiver type for the case binding.
     private static GenericDescriptor continuationCaseArgumentType(
             final ProjectAnalysisWorkspace.Snapshot snapshot,
             final List<Token> beforeCursor) {
@@ -540,22 +540,73 @@ final class LspFeatures {
                     || beforeCursor.get(arrow - 1).type() != TokenType.IDENTIFIER
                     || !beforeCursor.get(arrow - 1).lexeme().equals(receiver.lexeme())) continue;
             final var commaIndex = arrow - 2;
-            final var withIndex = enclosingHandleWith(beforeCursor, caseIndex);
-            if (withIndex < 0) return null;
-            final var handleIndex = enclosingHandleKeyword(beforeCursor, withIndex);
-            if (handleIndex < 0) return null;
-            var response = effectResponseType(snapshot, beforeCursor, caseIndex + 1, commaIndex);
+            final var isEffectMatchCase = caseIndex + 1 < commaIndex
+                    && beforeCursor.get(caseIndex + 1).type() == TokenType.PERFORMS;
+            final var effectStart = isEffectMatchCase ? caseIndex + 2 : caseIndex + 1;
+            var response = effectResponseType(snapshot, beforeCursor, effectStart, commaIndex);
             if (response == null) response = TypeDescriptor.ofAny();
-            var protectedType = inferProtectedExpressionType(
-                    snapshot, beforeCursor, handleIndex + 1, withIndex);
-            if (protectedType == null) {
-                protectedType = enclosingFunctionReturnType(beforeCursor, handleIndex);
+            TypeDescriptor protectedType;
+            if (isEffectMatchCase) {
+                final var matchIndex = enclosingMatchKeyword(beforeCursor, caseIndex);
+                if (matchIndex < 0 || matchIndex + 1 >= caseIndex
+                        || beforeCursor.get(matchIndex + 1).type() != TokenType.LEFT_PAREN) return null;
+                final var close = matchingRightParen(beforeCursor, matchIndex + 1, caseIndex);
+                if (close < 0) return null;
+                protectedType = inferProtectedExpressionType(
+                        snapshot, beforeCursor, matchIndex + 2, close);
+                if (protectedType == null) {
+                    protectedType = enclosingFunctionReturnType(beforeCursor, matchIndex);
+                }
+            } else {
+                final var withIndex = enclosingHandleWith(beforeCursor, caseIndex);
+                if (withIndex < 0) return null;
+                final var handleIndex = enclosingHandleKeyword(beforeCursor, withIndex);
+                if (handleIndex < 0) return null;
+                protectedType = inferProtectedExpressionType(
+                        snapshot, beforeCursor, handleIndex + 1, withIndex);
+                if (protectedType == null) {
+                    protectedType = enclosingFunctionReturnType(beforeCursor, handleIndex);
+                }
             }
             if (protectedType == null) protectedType = TypeDescriptor.ofAny();
             return TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.runtime.Cont"),
                     response, protectedType);
         }
         return null;
+    }
+
+    /// Finds the `match` keyword for a case directly inside a match body. The unmatched `{` before
+    /// the case belongs to the match, and its scrutinee is the parenthesized expression before it.
+    private static int enclosingMatchKeyword(final List<Token> tokens, final int caseIndex) {
+        var brace = 0;
+        for (var index = caseIndex - 1; index >= 0; index--) {
+            final var type = tokens.get(index).type();
+            if (type == TokenType.RIGHT_BRACE) {
+                brace++;
+                continue;
+            }
+            if (type != TokenType.LEFT_BRACE) continue;
+            if (brace > 0) {
+                brace--;
+                continue;
+            }
+            if (index == 0 || tokens.get(index - 1).type() != TokenType.RIGHT_PAREN) return -1;
+            final var close = index - 1;
+            var paren = 0;
+            for (var cursor = close; cursor >= 0; cursor--) {
+                final var tokenType = tokens.get(cursor).type();
+                if (tokenType == TokenType.RIGHT_PAREN) paren++;
+                else if (tokenType == TokenType.LEFT_PAREN) {
+                    paren--;
+                    if (paren == 0) {
+                        return cursor > 0 && tokens.get(cursor - 1).type() == TokenType.MATCH
+                                ? cursor - 1 : -1;
+                    }
+                }
+            }
+            return -1;
+        }
+        return -1;
     }
 
     private static int caseArmArrow(final List<Token> tokens, final int caseIndex,

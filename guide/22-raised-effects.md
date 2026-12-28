@@ -286,6 +286,42 @@ Abortive effects in the same handler continue to use the ordinary unwinding path
 handler can resume `Ask` and abort `Failure`. `Cont<R, T>` is nameable, so helpers can accept or
 store a continuation; the first slice does not add it to the standard-library API.
 
+## Uniform effect handling in `match`
+
+A `match` expression may combine ordinary value cases with `case performs` effect cases. An
+abortive effect case produces the match result directly, sharing the result type with value cases;
+a tail-resumptive effect case supplies a response and lets the resumed scrutinee flow into value
+dispatch:
+
+```zeron
+fn display(value: Int): String = match (fetch(value)) {
+    case String as body -> body;
+    case performs Timeout -> "unavailable";
+    case performs Ask<String>, k -> k.resume(defaultAnswer());
+};
+```
+
+All value cases must precede all effect cases. A `match` must contain at least one value case;
+effect-only handling uses `handle`. Effect cases accept the handler modifier tail: payload patterns,
+OR-patterns of one effect type, `as`, guards, `with suppressed as`, and `, k`. A resume binding is
+valid only for an effect declaring `responds`; `k` has type `Cont<R, S>` where `R` is the response
+type and `S` is the scrutinee type. Match effect cases accept only the single tail
+`k.resume(value)` policy arm. Blocks, work around the call, storing or passing `k`, capturing it
+in a lambda, repeated `resume`, `cancel`, and `isDone` are rejected; use inline `handle` for general
+continuation capture. `k` is out of scope in the guard.
+
+The protected region is scrutinee evaluation only. The effect frame handles effects performed while
+evaluating the scrutinee and ends before value dispatch. Effects performed by value-arm guards,
+pattern conditions, value-arm bodies, effect-case guards, abortive effect bodies, or the resume
+argument escape to the enclosing handler or caller. Effect cases dispatch by exact effect identity
+or explicit `Effect`, with concrete effects before `Effect`; guards run in dispatch order. Effect
+cases with an unguarded, irrefutable pattern for an effect remove that effect from the escaping
+row; `case performs Effect` removes the complete raised set. Value coverage is still required and
+never relaxed by effect cases. A later effect case shadowed by an earlier unguarded irrefutable
+case for the same label is an error, and an effect case absent from a statically closed scrutinee
+row is a warning. Open rows and effect-kinded parameters do not warn; row variables are preserved
+and never refined by effect-case subtraction.
+
 ## Reusable and first-class handlers
 
 When a policy should be reused, declare a named handler. It is an immutable value and can be

@@ -2606,18 +2606,49 @@ final class ExpressionFlowResolver {
     }
 
     private static TypeDescriptor resolveMatch(final ResolutionContext context, final Expr.Match match) {
-        var scrutineeType = resolve(context, match.scrutinee);
-        if (scrutineeType instanceof ReferenceDescriptor reference) {
-            scrutineeType = reference.baseType();
+        if (match.arms.isEmpty()) {
+            if (!match.effectArms.isEmpty()) {
+                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MATCH_REQUIRES_VALUE_CASE,
+                        match.keyword, "A match expression must contain at least one value case; "
+                                + "use 'handle' for effect-only handling."));
+            }
+            match.setType(TypeDescriptor.ofNever());
+            return TypeDescriptor.ofNever();
         }
-        if (scrutineeType instanceof NullableDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
-                    match.keyword,
-                    "Matching nullable values is not supported; prove the value non-null first."));
+        final var effectArmPatterns = new ArrayList<MatchPatternResolution>();
+        final var fullyHandledEffects = new LinkedHashSet<TypeDescriptor>();
+        Set<TypeDescriptor> scrutineeEffects = null;
+        final TypeDescriptor scrutineeType;
+        if (match.effectArms.isEmpty()) {
+            scrutineeType = resolveMatchScrutineeType(context, match);
+        } else {
+            final var enclosingEffects = RaisedEffectFlow.beginHandledExpression(context);
+            try {
+                scrutineeType = resolveMatchScrutineeType(context, match);
+                for (final var arm : match.effectArms) {
+                    if (arm.effectType() instanceof TypeParameterDescriptor) {
+                        Zeron.resolutionError(new ResolutionError(
+                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
+                                "A handler case must name a concrete effect type."));
+                    }
+                    final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
+                    arm.setResolvedEffectType(effect);
+                    final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
+                            Set.of(), List.of(), MatchRootKind.SEALED);
+                    effectArmPatterns.add(pattern);
+                    if (armCoversDomain(arm.guard() != null, pattern)) {
+                        fullyHandledEffects.add(effect);
+                    }
+                }
+                scrutineeEffects = context.frame.raisedEffects == null
+                        ? null : new LinkedHashSet<>(context.frame.raisedEffects);
+            } finally {
+                RaisedEffectFlow.endHandledExpression(
+                        context, enclosingEffects, fullyHandledEffects, match.keyword);
+            }
         }
-        if (scrutineeType.isNullableTypeParameter()) {
-            requireNullCheckForTypeParameter(context, match.scrutinee, scrutineeType, match.keyword);
-        }
+        reportShadowedEffectCases(context, match, effectArmPatterns);
+        warnDeadEffectCases(context, match, scrutineeEffects);
         final var sealedBound = scrutineeType instanceof TypeParameterDescriptor parameter
                 ? parameter.bounds().stream()
                 .filter(bound -> {
@@ -2831,14 +2862,159 @@ final class ExpressionFlowResolver {
                     "Non-exhaustive match; missing cases: " + missing + "."));
         }
 
+        final var policyFlows = new ArrayList<FlowState>();
+        if (!match.effectArms.isEmpty()) {
+            for (int index = 0; index < match.effectArms.size(); index++) {
+                final var arm = match.effectArms.get(index);
+                final var pattern = effectArmPatterns.get(index);
+                final var isPolicyArm = arm.resumeBinding() != null;
+                context.frame.flowState = incomingFlow.copy();
+                context.symbols.beginScope();
+                try {
+                    for (final var binding : pattern.bindings().values()) {
+                        context.symbols.declareSymbol(SYNTHETIC_VAR, binding.name(),
+                                binding.type(), BindingMutability.IMMUTABLE);
+                        context.symbols.define(binding.name());
+                    }
+                    if (arm.suppressedBinding() != null) {
+                        final var suppressedType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
+                        context.symbols.declareSymbol(SYNTHETIC_VAR, arm.suppressedBinding(),
+                                suppressedType, BindingMutability.IMMUTABLE);
+                        context.symbols.define(arm.suppressedBinding());
+                    }
+                    if (arm.guard() != null) {
+                        final var guardType = resolve(context, arm.guard());
+                        ensureAssignable(context, TypeDescriptor.ofBoolean(), guardType, arm.keyword());
+                    }
+                    bindResumeToken(context, arm, scrutineeType);
+                    final var armResultType = resolve(context, arm.expression());
+                    if (isPolicyArm) {
+                        policyFlows.add(context.frame.flowState.copy());
+                    } else {
+                        resultType = resultType == null ? armResultType
+                                : ensureCommonParent(context, arm.keyword(), resultType, armResultType);
+                        armOrigins.add(context.scopedFlow.originOf(arm.expression()));
+                        armExpressions.add(arm.expression());
+                        armFlows.add(context.frame.flowState.copy());
+                    }
+                } finally {
+                    context.symbols.endScope();
+                }
+            }
+            final var resumingArms = new ArrayList<Expr.HandleArm>();
+            for (final var arm : match.effectArms) {
+                if (arm.resumeBinding() == null || arm.resumeTokenType() == null) continue;
+                resumingArms.add(arm);
+                if (!isExactLevel2Resume(context, arm, arm.resumeBinding())) {
+                    final var uses = context.referenceUses(arm.resumeBinding());
+                    final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
+                    Zeron.resolutionError(new ResolutionError(
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                            "A match effect case accepts only a single tail '"
+                                    + arm.resumeBinding().lexeme()
+                                    + ".resume(value)' policy arm; general continuation capture "
+                                    + "belongs to inline 'handle'."));
+                    continue;
+                }
+                final var tail = resolvedTailResume(context, arm, arm.resumeBinding());
+                if (tail == null) {
+                    arm.setTailResumeArgument(null);
+                    arm.setTailTransfer(false);
+                    continue;
+                }
+                arm.setTailResumeArgument(tail.argument());
+                arm.setTailTransfer(false);
+                tail.call().setContinuationResume(false);
+            }
+            if (!resumingArms.isEmpty()) {
+                match.setFrameHandler(synthesizeMatchFrameHandler(match.keyword, resumingArms));
+            }
+        }
+
         var joinedFlow = FlowState.unreachable();
         for (final var armFlow : armFlows) joinedFlow = FlowState.join(joinedFlow, armFlow);
+        for (final var policyFlow : policyFlows) joinedFlow = FlowState.join(joinedFlow, policyFlow);
         context.frame.flowState = joinedFlow;
         context.scopedFlow.joinBranchOrigins(match, match.keyword,
                 armOrigins.toArray(ScopedFlow.Origin[]::new));
         context.affinityFlow.joinBranchResults(match, armExpressions.toArray(Expr[]::new));
         match.setType(resultType);
         return resultType;
+    }
+
+    private static TypeDescriptor resolveMatchScrutineeType(final ResolutionContext context,
+                                                             final Expr.Match match) {
+        var scrutineeType = resolve(context, match.scrutinee);
+        if (scrutineeType instanceof ReferenceDescriptor reference) {
+            scrutineeType = reference.baseType();
+        }
+        if (scrutineeType instanceof NullableDescriptor) {
+            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    match.keyword,
+                    "Matching nullable values is not supported; prove the value non-null first."));
+        }
+        if (scrutineeType.isNullableTypeParameter()) {
+            requireNullCheckForTypeParameter(context, match.scrutinee, scrutineeType, match.keyword);
+        }
+        return scrutineeType;
+    }
+
+    private static void reportShadowedEffectCases(final ResolutionContext context,
+                                                  final Expr.Match match,
+                                                  final List<MatchPatternResolution> patterns) {
+        for (int index = 0; index < match.effectArms.size(); index++) {
+            final var arm = match.effectArms.get(index);
+            final var label = arm.resolvedEffectType();
+            if (label == null) continue;
+            for (int prior = 0; prior < index; prior++) {
+                final var earlier = match.effectArms.get(prior);
+                if (earlier.resolvedEffectType() == null
+                        || !earlier.resolvedEffectType().equals(label)) continue;
+                if (!armCoversDomain(earlier.guard() != null, patterns.get(prior))) continue;
+                Zeron.resolutionError(new ResolutionError(
+                        DiagnosticCatalog.SHADOWED_EFFECT_CASE, arm.keyword(),
+                        "An effect case for '" + TypeFormatter.format(label)
+                                + "' is shadowed by an earlier unguarded irrefutable case for the "
+                                + "same effect and is unreachable."));
+                break;
+            }
+        }
+    }
+
+    private static void warnDeadEffectCases(final ResolutionContext context,
+                                            final Expr.Match match,
+                                            final Set<TypeDescriptor> scrutineeEffects) {
+        if (scrutineeEffects == null) return;
+        final var normalized = EffectRows.normalize(List.copyOf(scrutineeEffects));
+        if (EffectRows.containsRowVariable(normalized)
+                || normalized.stream().anyMatch(effect -> effect instanceof TypeParameterDescriptor)) {
+            return;
+        }
+        final var fixed = EffectRows.fixedLabels(normalized);
+        for (final var arm : match.effectArms) {
+            final var label = arm.resolvedEffectType();
+            if (label == null || EffectSubtyping.TOP_EFFECT.equals(label.name())) continue;
+            if (fixed.contains(label)) continue;
+            Zeron.lint(arm.keyword(), DiagnosticCatalog.DEAD_EFFECT_CASE,
+                    "Dead effect case: the scrutinee's closed effect row cannot perform '"
+                            + TypeFormatter.format(label) + "'.");
+        }
+    }
+
+    private static Expr synthesizeMatchFrameHandler(final Token keyword,
+                                                    final List<Expr.HandleArm> resumingArms) {
+        final var carrier = new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER,
+                "$zeron$frame$carrier", null, keyword.span());
+        final var dispatch = new Expr.HandlerDispatch(keyword, carrier, List.copyOf(resumingArms));
+        dispatch.setType(TypeDescriptor.ofAny());
+        final var implementation = new Expr.Lambda(keyword, List.of(carrier),
+                List.of(new Stmt.Return(dispatch, keyword)), TypeDescriptor.ofInfer());
+        final var frame = new Expr.HandlerLiteral(keyword, List.copyOf(resumingArms),
+                implementation);
+        final var effects = resumingArms.stream()
+                .map(Expr.HandleArm::resolvedEffectType).toList();
+        frame.setType(TypeDescriptor.handlerOf(TypeDescriptor.ofAny(), effects, List.of()));
+        return frame;
     }
 
     private enum MatchRootKind {

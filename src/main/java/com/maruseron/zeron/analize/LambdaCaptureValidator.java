@@ -195,6 +195,15 @@ final class LambdaCaptureValidator {
                     if (arm.guard() != null) walkCaptureUsage(arm.guard(), armNames);
                     walkCaptureUsage(arm.expression(), armNames);
                 }
+                for (final var arm : match.effectArms) {
+                    final var armNames = new HashSet<>(localNames);
+                    arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
+                    if (arm.suppressedBinding() != null) armNames.add(arm.suppressedBinding().lexeme());
+                    if (arm.guard() != null) walkCaptureUsage(arm.guard(), armNames);
+                    final var bodyNames = new HashSet<>(armNames);
+                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    walkCaptureUsage(arm.expression(), bodyNames);
+                }
             }
 
             case Expr.SumCaseTest test -> walkCaptureUsage(test.value, localNames);

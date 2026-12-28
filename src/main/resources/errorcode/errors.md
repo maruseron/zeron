@@ -54,6 +54,8 @@
 - `Array literals must initialize at least one element.`
 - `Expect expression.`
 - `A match expression must contain at least one case.`
+- `All value cases must precede all effect cases in a match expression.`
+- `A match expression must contain at least one value case; use 'handle' for effect-only handling.`
 - `Expect ';' after package declaration.`
 - `Expect name after '.'.`
 - `Expect import alias.`
@@ -388,6 +390,8 @@
 - `Call to '{name}' violates the refinement on parameter '{parameter}': requires {predicate}; the predicate is false for these arguments ({substituted}).`
 - `Call to '{name}' cannot prove the refinement on parameter '{parameter}': requires {predicate}; substituted predicate: {substituted}; available facts: {facts}. Guard the call or bind a stable local.`
 - `Function '{name}' has parameter refinements and cannot be used as a function value in version 1; call it directly or write an explicit guarded wrapper.`
+- `An effect case for '{name}' is shadowed by an earlier unguarded irrefutable case for the same effect and is unreachable.`
+- `A match effect case accepts only a single tail 'k.resume(value)' policy arm; general continuation capture belongs to inline 'handle'.`
 
 ## Compilation
 
@@ -442,3 +446,4 @@
 - `This if expression can be written as a Boolean expression.`
 - `This final return of Unit is redundant.`
 - `A produced Task handle is discarded or never observed.`
+- `Dead effect case: the scrutinee's closed effect row cannot perform '{name}'.`

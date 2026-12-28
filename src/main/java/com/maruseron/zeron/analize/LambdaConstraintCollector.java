@@ -342,6 +342,10 @@ final class LambdaConstraintCollector {
                     scan(arm.guard());
                     scan(arm.expression());
                 }
+                for (final var arm : match.effectArms) {
+                    scan(arm.guard());
+                    scan(arm.expression());
+                }
             }
             case Expr.Do doExpression -> scan(doExpression.lowered());
             case Expr.Pipe pipe -> {

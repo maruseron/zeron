@@ -1028,16 +1028,28 @@ public sealed interface Expr {
         public final Token keyword;
         public final Expr scrutinee;
         public final List<MatchArm> arms;
+        /// ZEP-0251 effect cases, in source order after all value cases.
+        public final List<HandleArm> effectArms;
+        private Expr frameHandler;
         private TypeDescriptor type = TypeDescriptor.ofInfer();
 
         public Match(final Token keyword, final Expr scrutinee, final List<MatchArm> arms) {
+            this(keyword, scrutinee, arms, List.of());
+        }
+
+        public Match(final Token keyword, final Expr scrutinee, final List<MatchArm> arms,
+                     final List<HandleArm> effectArms) {
             this.keyword = keyword;
             this.scrutinee = scrutinee;
             this.arms = List.copyOf(arms);
+            this.effectArms = List.copyOf(effectArms);
         }
 
         public TypeDescriptor getType() { return type; }
         public void setType(final TypeDescriptor resolvedType) { type = resolvedType; }
+        /// The synthesized resuming handler installed while the scrutinee runs.
+        public Expr frameHandler() { return frameHandler; }
+        public void setFrameHandler(final Expr handler) { frameHandler = handler; }
     }
 
     final class Raise implements Expr {

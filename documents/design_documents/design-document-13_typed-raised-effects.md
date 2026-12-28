@@ -379,6 +379,15 @@ interface with a package-private implementation class behind its static `new`; a
 effect is emitted as a non-final class. Handler dispatch tests the payload with `instanceof`
 against this generated hierarchy, never against ordinary class names or the carrier exception.
 
+A `match` with `case performs` effect cases reuses the same handler lowering. The synthesized
+resuming handler, if any, is pushed around evaluation of the scrutinee only and is popped before
+value dispatch. Abortive effect cases stay on the existing `RaisedEffect` exception path outside
+that frame, and a tail-resumptive case uses the existing thread-local frame response path with its
+`Cont<R, S>` case argument. Effect-case guards, abortive bodies, resume arguments, value guards,
+pattern conditions, and value bodies all run with the match's frame inactive, so effects they raise
+escape to the enclosing handler or caller. No new runtime carrier, dispatch protocol, generated
+shape, or API-index record is added.
+
 Effect-row parameters are erased at runtime and add no runtime witness; raised values continue to
 use `RaisedEffect`. The API index preserves row-parameter kinds and row expressions for separately
 compiled consumers. Higher-rank row quantification is not supported.
@@ -433,6 +442,11 @@ Other follow-up areas:
    ([ZEP-0112](../zeps/ZEP-0112.md)). Multi-shot continuations remain deferred in
    [ZEP-0121](../zeps/ZEP-0121.md); [ZEP-0007](../zeps/ZEP-0007.md) is superseded and remains the
    mechanism comparison.
+10. [ZEP-0261](../zeps/ZEP-0261.md) and [ZEP-0251](../zeps/ZEP-0251.md) implement typed
+    resume-token case arguments (`Cont<R, T>`) and uniform effect handling in `match` with
+    `case performs` abortive and tail-resumptive arms over the existing handler frame, with
+    scrutinee-only protection, handler coverage, closed-row dead-case warnings, and no new runtime
+    protocol.
 
 Effect-set polymorphism is implemented in [ZEP-0086](../zeps/ZEP-0086.md); its design and
 validation coverage are recorded there. `Result<T, E>` remains ordinary and is not a migration

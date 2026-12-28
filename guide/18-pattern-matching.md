@@ -104,6 +104,30 @@ must produce a compatible result type. Sealed contracts and sum types have a kno
 alternatives; products have one constructor; and literal matching is available for supported
 concrete types. These root rules let the compiler check that a match is complete.
 
+### Matching effects alongside values
+
+A `match` can handle effects performed while evaluating its scrutinee in the same construct as
+value dispatch. Write effect cases with `case performs` after all value cases:
+
+```zeron
+let answer = match (fetch(url)) {
+    case String as body -> body;
+    case performs Timeout -> "unavailable";
+};
+```
+
+An effect case without a resume binding is abortive: it produces the match result directly and
+shares the result type with value cases. A case for a responding effect may bind `, k` and use the
+single tail-resumptive body `k.resume(value)`; that policy arm is result-neutral, resumes the
+scrutinee, and lets normal completion enter value dispatch. Match effect cases accept only that
+tail form; general continuation capture belongs to inline `handle`. Effect cases dispatch by exact
+effect identity (or explicit `Effect`) under handler dominance, not top-to-bottom value-arm order.
+The protected region is the scrutinee only, so effects from value-arm guards, pattern conditions,
+value-arm bodies, effect guards, and arm bodies escape. Value cases must still cover the scrutinee
+normally, and a `match` requires at least one value case. See the
+[raised-effects guide](22-raised-effects.md#uniform-effect-handling-in-match) for modifiers,
+`with suppressed`, row accounting, and diagnostics.
+
 ## Matching literals and products
 
 Integer, Boolean, and String literals can be matched directly. Integer and String matches need a

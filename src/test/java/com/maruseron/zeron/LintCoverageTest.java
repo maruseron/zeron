@@ -114,7 +114,7 @@ public final class LintCoverageTest {
                 "ZR3038", "ZR3039", "ZR3040", "ZR3041", "ZR3042", "ZR3044", "ZR3045",
                 "ZR3046", "ZR3047", "ZR3048", "ZR3049", "ZR3050", "ZR3051", "ZR3052",
                 "ZR3053", "ZR3054", "ZR3056", "ZR3057", "ZR3058", "ZR3060", "ZR3061",
-                "ZR3062", "ZR3063", "ZR3064");
+                "ZR3062", "ZR3063", "ZR3064", "ZR3066");
         for (final var value : codes) {
             assertTrue(value, LintRegistry.find(value).isPresent());
         }

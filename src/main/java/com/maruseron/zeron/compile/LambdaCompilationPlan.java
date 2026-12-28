@@ -568,6 +568,11 @@ final class LambdaCompilationPlan {
                     if (arm.guard() != null) collectLambdaShapes(arm.guard());
                     collectLambdaShapes(arm.expression());
                 }
+                for (final var arm : match.effectArms) {
+                    if (arm.guard() != null) collectLambdaShapes(arm.guard());
+                    collectLambdaShapes(arm.expression());
+                }
+                collectLambdaShapes(match.frameHandler());
             }
             case Expr.SumCaseTest test -> collectLambdaShapes(test.value);
             case Expr.Do doExpression -> collectLambdaShapes(doExpression.lowered());
@@ -939,6 +944,18 @@ final class LambdaCompilationPlan {
                     arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
                     if (arm.guard() != null) collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     collectCapturedVariables(arm.expression(), armNames, captured, seen);
+                }
+                for (final var arm : match.effectArms) {
+                    final var armNames = new HashSet<>(localNames);
+                    arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
+                    if (arm.suppressedBinding() != null) armNames.add(arm.suppressedBinding().lexeme());
+                    if (arm.guard() != null) collectCapturedVariables(arm.guard(), armNames, captured, seen);
+                    final var bodyNames = new HashSet<>(armNames);
+                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
+                }
+                if (match.frameHandler() != null) {
+                    collectCapturedVariables(match.frameHandler(), localNames, captured, seen);
                 }
             }
             case Expr.Do doExpression ->

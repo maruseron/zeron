@@ -603,16 +603,133 @@ final class ExpressionFlowEmitter {
     static void emitMatchExpression(CompilationContext context, final CodeBuilder composer, final Expr.Match match) {
         beginScope(context);
         final var scrutinee = emitMatchTemporary(context, "scrutinee", match.scrutinee.getType());
-        emitExpr(context, composer, match.scrutinee);
-        storePipelineValue(context, composer, scrutinee, match.scrutinee.getType());
+        if (match.effectArms.isEmpty()) {
+            emitExpr(context, composer, match.scrutinee);
+            storePipelineValue(context, composer, scrutinee, match.scrutinee.getType());
+            emitMatchValueDispatch(context, composer, match, scrutinee);
+        } else {
+            emitEffectMatch(context, composer, match, scrutinee);
+        }
+        endScope(context);
+        context.lastEmittedType = match.getType();
+    }
+
+    private static void emitMatchValueDispatch(final CompilationContext context,
+                                               final CodeBuilder composer,
+                                               final Expr.Match match,
+                                               final Bind scrutinee) {
         final var plan = buildMatchLabelPlan(match);
         if (plan != null && useBootstrappedMatch(context, match, plan)) {
             emitTypeSwitchMatch(context, composer, match, scrutinee, plan);
         } else {
             emitMatchChain(context, composer, match, scrutinee);
         }
-        endScope(context);
-        context.lastEmittedType = match.getType();
+    }
+
+    /// ZEP-0251: the effect frame covers scrutinee evaluation only. Normal completion pops the
+    /// frame before entering the existing match decision tree; an unmatched or abortive effect
+    /// leaves the frame and dispatches through the abortive effect cases.
+    private static void emitEffectMatch(final CompilationContext context,
+                                        final CodeBuilder composer,
+                                        final Expr.Match match,
+                                        final Bind scrutinee) {
+        final var frameHandler = match.frameHandler();
+        final var hasFrame = frameHandler != null;
+        if (hasFrame) {
+            final var frameType = (FunctionDescriptor) frameHandler.getType();
+            final var frame = declareLoopLocal(context, nextLoopTemporary(context, "handlerFrame"), frameType);
+            emitExpr(context, composer, frameHandler);
+            storePipelineValue(context, composer, frame, frameType);
+            loadPipelineValue(context, composer, frame, frameType);
+            final var invokeType = MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object);
+            composer.ldc(MethodHandleDesc.ofMethod(DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL,
+                    TypeDescriptor.toJavaClassDesc(frameType), "invoke", invokeType));
+            composer.invokestatic(ClassDesc.of("zeron.runtime.EffectSupport"), "push",
+                    MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object,
+                            ConstantDescs.CD_MethodHandle));
+        }
+
+        final var carrier = ClassDesc.of("zeron.runtime.RaisedEffect");
+        final var support = ClassDesc.of("zeron.runtime.EffectSupport");
+        final var start = composer.newLabel();
+        final var end = composer.newLabel();
+        final var handler = composer.newLabel();
+        final var throwableHandler = hasFrame ? composer.newLabel() : null;
+        final var normal = composer.newLabel();
+        final var done = composer.newLabel();
+
+        composer.labelBinding(start);
+        emitExpr(context, composer, match.scrutinee);
+        storePipelineValue(context, composer, scrutinee, match.scrutinee.getType());
+        if (hasFrame) {
+            composer.invokestatic(support, "pop", MethodTypeDesc.of(ConstantDescs.CD_void));
+        }
+        composer.goto_(normal);
+        composer.labelBinding(end);
+
+        composer.labelBinding(handler);
+        if (hasFrame) {
+            composer.invokestatic(support, "pop", MethodTypeDesc.of(ConstantDescs.CD_void));
+        }
+        final var exception = declareLoopLocal(context, nextLoopTemporary(context, "handlerException"),
+                TypeDescriptor.ofAny());
+        final var payload = declareLoopLocal(context, nextLoopTemporary(context, "handlerPayload"),
+                TypeDescriptor.ofAny());
+        storePipelineValue(context, composer, exception, TypeDescriptor.ofAny());
+        loadPipelineValue(context, composer, exception, TypeDescriptor.ofAny());
+        composer.checkcast(carrier);
+        composer.invokevirtual(carrier, "payload", MethodTypeDesc.of(ConstantDescs.CD_Object));
+        storePipelineValue(context, composer, payload, TypeDescriptor.ofAny());
+
+        final var orderedArms = orderedHandlerArms(context, match.effectArms).stream()
+                .filter(arm -> arm.resumeBinding() == null).toList();
+        for (final var arm : orderedArms) {
+            final var next = composer.newLabel();
+            beginScope(context);
+            try {
+                declareMatchBindings(context, arm.pattern());
+                emitExactEffectMatchTest(context, composer, payload, arm.resolvedEffectType(), next);
+                emitMatchPattern(context, composer, arm.pattern(), payload, next);
+                if (arm.suppressedBinding() != null) {
+                    final var suppressedType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
+                    final var suppressed = declareLoopLocal(
+                            context, arm.suppressedBinding(), suppressedType);
+                    loadPipelineValue(context, composer, exception, TypeDescriptor.ofAny());
+                    composer.checkcast(carrier);
+                    composer.invokevirtual(carrier, "suppressedOutcomes",
+                            MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType()));
+                    composer.astore(suppressed.lvt() + context.localSlotOffset);
+                }
+                if (arm.guard() != null) {
+                    emitExpr(context, composer, arm.guard());
+                    composer.ifeq(next);
+                }
+                emitAmbiguousEffectCheck(context, composer, arm, orderedArms, payload);
+                emitExpr(context, composer, arm.expression());
+                emitConversion(context, composer, context.lastEmittedType, match.getType());
+            } finally {
+                endScope(context);
+            }
+            composer.goto_(done);
+            composer.labelBinding(next);
+        }
+
+        loadPipelineValue(context, composer, exception, TypeDescriptor.ofAny());
+        composer.checkcast(carrier);
+        composer.athrow();
+        if (hasFrame) {
+            composer.labelBinding(throwableHandler);
+            composer.invokestatic(support, "pop", MethodTypeDesc.of(ConstantDescs.CD_void));
+            composer.athrow();
+        }
+
+        composer.labelBinding(normal);
+        emitMatchValueDispatch(context, composer, match, scrutinee);
+        composer.labelBinding(done);
+        composer.exceptionCatch(start, end, handler, carrier);
+        if (hasFrame) {
+            composer.exceptionCatch(start, end, throwableHandler, ConstantDescs.CD_Throwable);
+        }
     }
 
     private static void emitMatchChain(CompilationContext context,

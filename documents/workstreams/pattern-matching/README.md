@@ -47,7 +47,7 @@ Parts 4 and 5 were drafted on 2026-12-26 as companion proposals for closed nomin
 Part 4 extends sum declarations with owned intermediate nodes and hierarchical constructor identity;
 part 5 lets sealed contracts permit sealed child contracts with reciprocal refinement. Both make
 matching coverage hierarchical over descendant leaves. They are independently shippable and share
-the closed-hierarchy model; neither is selected or nominated for a release.
+the closed-hierarchy model; both are candidates in the active release plan.
 
 ## Boundaries
 

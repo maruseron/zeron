@@ -34,8 +34,8 @@ Row aliases provide a migration path for repeated effect sets, but hard removal 
 technically require aliases: callers can also spell out exact effects. Implementation and migration
 guidance for parts 1 and 2 landed together. Part 3 remains Deferred.
 
-Parts 4–6 were attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review; none
-is selected or nominated in the active release plan. Part 4's row inclusion is set inclusion over
+Parts 4–6 were attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review; parts
+4 and 6 are candidates in the active release plan, and part 5 is not nominated. Part 4's row inclusion is set inclusion over
 exact effect identities and does not revive user-declared effect subtyping. Part 6 was revised on
 2026-12-22 to remove its applied-ancestry dependency and stands independently under exact effect
 identity. Part 5 coordinates with effect-handler semantics from the effect-control workstream.

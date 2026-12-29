@@ -335,8 +335,8 @@ receiver-context variants and class-level `once` guarantees in `Stream`. `Applic
 receiverless, so it has no receiver context from which to select an affine variant. The draft
 proposes result-context variants for receiverless contract and class operations, allowing a
 once-valued constructor to eventually satisfy `Applicative` and `Monad` using only supported
-variants. It is a Draft and does not schedule implementation or restore `Applicative`/`Monad`
-conformance for the current `Stream` migration.
+variants. It is a Draft and does not restore `Applicative`/`Monad` conformance for the current
+`Stream` migration. The part is a candidate in the active release plan.
 
 Part 25 ([ZEP-0273](../../zeps/ZEP-0273.md)) addresses the default-body duplication exposed by the
 same variant model: `Filterable`'s ordinary and affine `filter` and `compact` defaults currently
@@ -345,7 +345,7 @@ The draft proposes an explicit variant-family default grouping whose one body is
 per listed signature under that variant's receiver/parameter/result modes, producing the same
 per-variant dependencies, evidence slots, and JVM methods as separate defaults. It depends on part
 22 and optionally uses part 24's receiverless result variants; it does not change variant
-signatures, selection, or conformance.
+signatures, selection, or conformance. The part is a candidate in the active release plan.
 
 ### Part numbering and sequencing artifact
 

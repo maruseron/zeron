@@ -37,7 +37,8 @@ Part 3 is Draft. It defines the migration diagnostic classes and the contracts f
 and machine reanalysis, generalizing the repair-suggestion model into deterministic, idempotent
 migrations. It does not change shipped behavior on its own; each migration still needs its own
 proposal and measurement. It coordinates with part 2 for diagnostic representation and with the
-toolchain and distribution workstream if a CLI fix entry point is proposed.
+toolchain and distribution workstream if a CLI fix entry point is proposed. The part is a
+candidate in the active release plan.
 
 ## Out of scope
 

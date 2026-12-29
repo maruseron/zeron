@@ -40,8 +40,8 @@ available (JDK 28 if the feature ships there as expected). It coordinates with
 [ZEP-0268](../../zeps/ZEP-0268.md) and ZEP-0269 for hierarchy shape, with
 [ZEP-0070](../../zeps/ZEP-0070.md) for newtype carriers, and with the
 [bytecode-quality workstream](../bytecode-quality/README.md) for emission profile, deterministic
-bytecode, measurement, and separate generic/value-container specialization. No part is selected or
-nominated in the active release plan.
+bytecode, measurement, and separate generic/value-container specialization. Parts 1 and 2 are
+candidates in the active release plan; part 3 remains deferred.
 
 ## Boundaries
 

@@ -143,7 +143,7 @@ language ergonomics, test infrastructure, and static verification; the archived
 [0.11.0 release plan](../releases/0.11.0.md), [0.12.0 release plan](../releases/0.12.0.md), and
 [0.13.0 release plan](../releases/0.13.0.md)
 record their published scopes, and the active [release plan](../releases/current.md) is `Planning`
-with no nominated candidates. See [ZEP-0179](../zeps/ZEP-0179.md) and the
+for `0.14.0` with fifteen nominated candidates. See [ZEP-0179](../zeps/ZEP-0179.md) and the
 [release-plan policy](../releases/README.md).
 
 ## `0.7.0` — Type identity, reification, and type bounds

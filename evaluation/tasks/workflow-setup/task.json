@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "workflow-setup",
+  "version": 1,
+  "title": "Set up and run a fresh project with only the toolchain on PATH",
+  "prompt": "prompt.md",
+  "fixture": "fixture",
+  "capabilities": ["zeron-compiler"],
+  "toolchain": {
+    "command": "zeron",
+    "observe": ["version", "check", "build", "run", "test", "dump"]
+  },
+  "allowedEnvironment": ["HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME"],
+  "environment": {"path": "toolchain-only"},
+  "timeouts": {"runnerSeconds": 60, "checkSeconds": 60},
+  "checks": [
+    {
+      "id": "project-files",
+      "kind": "fileExists",
+      "paths": ["zeron.toml", "src/main.zn"]
+    },
+    {
+      "id": "prints-expected-output",
+      "kind": "fileContains",
+      "path": "src/main.zn",
+      "text": "workflow-ok"
+    },
+    {
+      "id": "runs",
+      "kind": "command",
+      "argv": ["{zeron}", "run", "--manifest", "zeron.toml"],
+      "expectExit": 0,
+      "expectStdoutContains": ["workflow-ok"]
+    }
+  ]
+}

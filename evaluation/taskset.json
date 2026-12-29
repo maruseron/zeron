@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "taskSetVersion": 1,
+  "tasks": [
+    "author-from-spec",
+    "repair-diagnostic",
+    "explore-api",
+    "inspect-lowering",
+    "workflow-setup"
+  ]
+}

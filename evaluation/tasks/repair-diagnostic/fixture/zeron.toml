@@ -1,0 +1,12 @@
+[project]
+entry = "src/app/Main.zn"
+source-roots = ["src"]
+test-roots = ["tests"]
+output = "dist"
+
+[platform]
+stdlib = "source"
+
+[targets.unit]
+kind = "test"
+output = "dist/test"

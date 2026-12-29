@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "kind": "zeron-agent-eval-baseline",
+  "cohort": {
+    "id": "client=stub-agent/1;model=deterministic-v1/pass;toolchain=zeron 0.12.0",
+    "clientId": "stub-agent",
+    "clientVersion": "1",
+    "modelId": "deterministic-v1",
+    "modelSettings": "pass",
+    "toolchainVersion": "zeron 0.12.0"
+  },
+  "taskSet": {
+    "version": 1,
+    "hash": "5759ce2ea0ecbaa37717a12657c100e18a647a51828ef1951afa2dcb435c045f"
+  },
+  "toolchainVersion": "zeron 0.12.0",
+  "agent": {
+    "mode": "stub_agent",
+    "client": {
+      "id": "stub-agent",
+      "version": "1",
+      "source": "harness_stub"
+    },
+    "model": {
+      "id": "deterministic-v1",
+      "settings": "pass",
+      "source": "harness_stub"
+    }
+  },
+  "tasks": [
+    {
+      "taskId": "author-from-spec",
+      "taskVersion": 1,
+      "taskHash": "9fb49593816b9eed302529dc3173b1245db61459bbae883e7386d0d2c1928a8b",
+      "variant": "base",
+      "trials": 3,
+      "outcomes": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "outcomeCounts": {
+        "passed": 3
+      },
+      "passRate": 1,
+      "wallClockMillis": {
+        "min": 11554,
+        "median": 11979,
+        "max": 12724
+      },
+      "observedInvocations": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "observedDurationMillis": {
+        "min": 5587,
+        "median": 5691,
+        "max": 5865
+      },
+      "checkDurationMillis": {
+        "min": 5722,
+        "median": 5936,
+        "max": 6967
+      },
+      "tokens": {
+        "input": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "output": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "total": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        }
+      }
+    },
+    {
+      "taskId": "repair-diagnostic",
+      "taskVersion": 1,
+      "taskHash": "06b479b48b9bd92bef18d0237e34c0569c7d6bf6c22c3c029a787864e4ea3dff",
+      "variant": "base",
+      "trials": 3,
+      "outcomes": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "outcomeCounts": {
+        "passed": 3
+      },
+      "passRate": 1,
+      "wallClockMillis": {
+        "min": 11821,
+        "median": 11972,
+        "max": 12994
+      },
+      "observedInvocations": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "observedDurationMillis": {
+        "min": 5784,
+        "median": 5890,
+        "max": 6569
+      },
+      "checkDurationMillis": {
+        "min": 5894,
+        "median": 5942,
+        "max": 6246
+      },
+      "tokens": {
+        "input": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "output": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "total": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        }
+      }
+    },
+    {
+      "taskId": "explore-api",
+      "taskVersion": 1,
+      "taskHash": "310f23f864a2745b8ab316ec618de02e6772f992eb856ce9267dbad583fb0075",
+      "variant": "base",
+      "trials": 3,
+      "outcomes": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "outcomeCounts": {
+        "passed": 3
+      },
+      "passRate": 1,
+      "wallClockMillis": {
+        "min": 10715,
+        "median": 10847,
+        "max": 11110
+      },
+      "observedInvocations": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "observedDurationMillis": {
+        "min": 5005,
+        "median": 5319,
+        "max": 5428
+      },
+      "checkDurationMillis": {
+        "min": 5265,
+        "median": 5563,
+        "max": 5645
+      },
+      "tokens": {
+        "input": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "output": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "total": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        }
+      }
+    },
+    {
+      "taskId": "inspect-lowering",
+      "taskVersion": 1,
+      "taskHash": "0c317a5485062ebb7a03913df5a6f3380f9529833b7c1a34f6269befef247dfa",
+      "variant": "base",
+      "trials": 3,
+      "outcomes": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "outcomeCounts": {
+        "passed": 3
+      },
+      "passRate": 1,
+      "wallClockMillis": {
+        "min": 18609,
+        "median": 18894,
+        "max": 18903
+      },
+      "observedInvocations": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "observedDurationMillis": {
+        "min": 9106,
+        "median": 9251,
+        "max": 9362
+      },
+      "checkDurationMillis": {
+        "min": 8970,
+        "median": 9341,
+        "max": 9547
+      },
+      "tokens": {
+        "input": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "output": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "total": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        }
+      }
+    },
+    {
+      "taskId": "workflow-setup",
+      "taskVersion": 1,
+      "taskHash": "7021cdc7819432b8e203dc49ed191148f314637b67ac0948f825755c9b2e7465",
+      "variant": "base",
+      "trials": 3,
+      "outcomes": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "outcomeCounts": {
+        "passed": 3
+      },
+      "passRate": 1,
+      "wallClockMillis": {
+        "min": 10589,
+        "median": 11045,
+        "max": 11390
+      },
+      "observedInvocations": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "observedDurationMillis": {
+        "min": 5146,
+        "median": 5469,
+        "max": 5559
+      },
+      "checkDurationMillis": {
+        "min": 5319,
+        "median": 5445,
+        "max": 5700
+      },
+      "tokens": {
+        "input": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "output": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        },
+        "total": {
+          "sum": null,
+          "measured": 0,
+          "total": 3,
+          "coverage": 0
+        }
+      }
+    }
+  ],
+  "aggregates": {
+    "results": 15,
+    "outcomes": {
+      "passed": 15,
+      "failed": 0,
+      "timeout": 0,
+      "missing_capability": 0,
+      "client_error": 0,
+      "harness_error": 0
+    },
+    "scored": 15,
+    "passRate": 1,
+    "excludedFromPassRate": {
+      "missingCapability": 0,
+      "clientError": 0,
+      "harnessError": 0
+    },
+    "wallClockMillisTotal": 195146,
+    "observedInvocationsTotal": 18,
+    "observedDurationMillisTotal": 95031,
+    "checkDurationMillisTotal": 97502,
+    "observedBySubcommand": {
+      "build": 6,
+      "dump": 3,
+      "run": 3,
+      "test": 6
+    },
+    "tokens": {
+      "input": {
+        "sum": null,
+        "measured": 0,
+        "total": 15,
+        "coverage": 0
+      },
+      "output": {
+        "sum": null,
+        "measured": 0,
+        "total": 15,
+        "coverage": 0
+      },
+      "total": {
+        "sum": null,
+        "measured": 0,
+        "total": 15,
+        "coverage": 0
+      },
+      "coverage": 0,
+      "sources": []
+    }
+  },
+  "reproductionCommand": "java evaluation/src/main/java/com/maruseron/zeron/evaluation/AgentEval.java run --zeron zeron --stub-agent pass --trials 3 --result target/agent-eval-stub-result.json"
+}

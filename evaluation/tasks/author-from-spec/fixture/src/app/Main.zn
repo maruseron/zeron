@@ -1,0 +1,7 @@
+package app;
+
+public contract Label<T> {
+    label(): String;
+}
+
+public fn describe<T: Label<T>>(value: T): String = "TODO";

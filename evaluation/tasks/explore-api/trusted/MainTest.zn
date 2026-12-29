@@ -1,0 +1,9 @@
+package app;
+
+import zeron.test.Test;
+import zeron.test.TestFailure;
+
+@Test
+public fn expectedValuePasses(): Unit performs TestFailure {
+    checkEqual(4);
+}

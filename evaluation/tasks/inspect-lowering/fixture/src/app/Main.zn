@@ -1,0 +1,5 @@
+package app;
+
+public fn apply(value: Int, transform: (Int) -> Int): Int = transform(value);
+
+public fn main(): Int = apply(41, (item: Int) -> item + 1);

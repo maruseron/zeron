@@ -59,6 +59,18 @@
 
 ### Tooling
 
+- ZEP-0240: added the repository-owned agent task evaluation harness as standalone JDK 25 source
+  tooling under `evaluation/`, with no compiler, runtime, standard-library, or shipped `zeron` CLI
+  change. Five public version-1 tasks cover authoring, diagnostic repair, API exploration, lowering
+  inspection with an explicit pre-inspector variant, and workflow setup. The headless runner
+  supports external agent commands, deterministic stub validation, normalized version-1 transcript
+  replay, capability probing, fresh fixture and grading copies, harness-owned trusted checks,
+  wrapper-observed invocations and durations, provenance-tagged optional token data with missing
+  values kept `null`, timeouts with process-tree termination, explicit trials, and a version-1
+  result schema with closed outcomes. Added baseline/compare commands with cohort and task-hash
+  compatibility checks, committed the initial `0.12.0` stub-agent baseline, and documented the
+  manifest, runner, transcript, result, comparison, and non-sandbox boundaries in
+  `documents/developer_guides/agent-evaluation-harness.md` and `evaluation/README.md`.
 - ZEP-0246: added `zeron dump bytecode <class-file|directory|jar>` with `--class <binary-name>`,
   `--method <name>`, `--json`, and `--show-hidden`. The inspector reads class files structurally
   with the JDK class-file API without loading, initializing, or invoking inspected classes. It

@@ -1,0 +1,11 @@
+package app;
+
+import zeron.test.Test;
+import zeron.test.TestFailure;
+import zeron.test.assertEquals;
+
+@Test
+public fn greets(): Unit performs TestFailure {
+    assertEquals("person", greeting(Person.new()));
+    assertEquals("person", nameOf(Person.new()));
+}

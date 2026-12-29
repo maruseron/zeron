@@ -262,7 +262,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Shipped | 0.12.0 |
 | [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Implemented | Shipped | 0.12.0 |
 | [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |
-| [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Accepted | Unscheduled | - |
+| [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Implemented | Unscheduled | - |
 | [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Implemented | Unscheduled | - |
 | [ZEP-0242](./ZEP-0242.md) | Self-Describing Agent Surface and Project Scaffolding | Draft | Unscheduled | - |
 | [ZEP-0243](./ZEP-0243.md) | Headless Project Query Service and CLI Query Facade | Draft | Unscheduled | - |

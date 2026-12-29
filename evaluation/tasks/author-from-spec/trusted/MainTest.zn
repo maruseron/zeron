@@ -1,0 +1,14 @@
+package app;
+
+import zeron.test.Test;
+import zeron.test.TestFailure;
+import zeron.test.assertEquals;
+
+public witness IntLabel: Label<Int> for Int {
+    fn label(): String = "int";
+}
+
+@Test
+public fn describes(): Unit performs TestFailure {
+    assertEquals("label=int", describe(7));
+}

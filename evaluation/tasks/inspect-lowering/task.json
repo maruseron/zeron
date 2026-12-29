@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "inspect-lowering",
+  "version": 1,
+  "title": "Inspect a lowered lambda shape",
+  "prompt": "prompt.md",
+  "fixture": "fixture",
+  "answerFile": "answer.json",
+  "capabilities": ["zeron-compiler", "zeron-dump-bytecode"],
+  "requiredObserved": ["dump"],
+  "toolchain": {
+    "command": "zeron",
+    "observe": ["version", "check", "build", "run", "test", "dump"]
+  },
+  "allowedEnvironment": ["HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME"],
+  "environment": {"path": "inherited"},
+  "timeouts": {"runnerSeconds": 60, "checkSeconds": 60},
+  "checks": [
+    {
+      "id": "build",
+      "kind": "command",
+      "argv": ["{zeron}", "build", "--manifest", "zeron.toml"],
+      "inject": [
+        {"from": "fixture/zeron.toml", "to": "zeron.toml"}
+      ],
+      "expectExit": 0
+    },
+    {
+      "id": "inspector-reports-lambda",
+      "kind": "command",
+      "argv": ["{zeron}", "dump", "bytecode", "dist", "--json", "--show-hidden"],
+      "expectExit": 0,
+      "expectStdoutContains": ["zeron.runtime.Lambda$", "$lambda$0"]
+    },
+    {
+      "id": "answer",
+      "kind": "json",
+      "path": "answer.json",
+      "required": ["shapeClass", "lambdaMethod"],
+      "startsWith": {"shapeClass": "zeron.runtime.Lambda$"},
+      "equals": {"lambdaMethod": "$lambda$0"}
+    }
+  ],
+  "variants": [
+    {
+      "id": "pre-inspector",
+      "description": "Fallback criterion for a toolchain without the bytecode inspector.",
+      "requires": ["zeron-compiler"],
+      "prompt": "prompt-pre-inspector.md",
+      "requiredObserved": [],
+      "checks": [
+        {
+          "id": "build",
+          "kind": "command",
+          "argv": ["{zeron}", "build", "--manifest", "zeron.toml"],
+          "inject": [
+            {"from": "fixture/zeron.toml", "to": "zeron.toml"}
+          ],
+          "expectExit": 0
+        },
+        {
+          "id": "answer",
+          "kind": "json",
+          "path": "answer.json",
+          "required": ["shapeClass", "lambdaMethod"],
+          "startsWith": {"shapeClass": "zeron.runtime.Lambda$"},
+          "equals": {"lambdaMethod": "$lambda$0"}
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "repair-diagnostic",
+  "version": 1,
+  "title": "Repair a contract-conformance diagnostic",
+  "prompt": "prompt.md",
+  "fixture": "fixture",
+  "capabilities": ["zeron-compiler"],
+  "toolchain": {
+    "command": "zeron",
+    "observe": ["version", "check", "build", "run", "test", "dump"]
+  },
+  "allowedEnvironment": ["HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME"],
+  "environment": {"path": "inherited"},
+  "timeouts": {"runnerSeconds": 60, "checkSeconds": 60},
+  "checks": [
+    {
+      "id": "person-conforms",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "class Person is Named"
+    },
+    {
+      "id": "generic-bound-kept",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "nameOf<T: Named>"
+    },
+    {
+      "id": "trusted-tests",
+      "kind": "command",
+      "argv": ["{zeron}", "test", "unit", "--manifest", "zeron.toml"],
+      "inject": [
+        {"from": "fixture/zeron.toml", "to": "zeron.toml"},
+        {"from": "trusted/MainTest.zn", "to": "tests/app/MainTest.zn"}
+      ],
+      "expectExit": 0,
+      "expectStdoutContains": ["test app.greets", "1 passed, 0 failed"]
+    }
+  ]
+}

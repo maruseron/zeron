@@ -1,0 +1,14 @@
+package app;
+
+public contract Named {
+    name(): String;
+}
+
+public class Person {
+    public constructor new;
+    public name(): String = "person";
+}
+
+public fn greeting(person: Person): String = nameOf(person);
+
+public fn nameOf<T: Named>(value: T): String = value.name();

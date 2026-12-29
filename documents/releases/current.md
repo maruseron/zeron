@@ -6,19 +6,19 @@
 | Target version | 0.13.0 |
 | Release date | — |
 | Release lead | Marcelo Rodríguez |
-| Last reviewed | 2026-12-27 |
+| Last reviewed | 2026-12-29 |
 | Theme | Container follow-through, platform breadth, verification postconditions, and explicit type commitments |
 
 ## Candidates
 
-No candidate is selected; all remain `Candidate` dispositions. Sixteen workstream parts
+No candidate is selected; all remain `Candidate` dispositions. All seventeen workstream parts
 (filesystem breadth, process breadth, local Java source compilation, bytecode-quality part 1,
 qualified constructors, receiver-context contract variants, class-level constructor result
 guarantees, the resource-management contract, return refinements, checked immutable class
 declarations, the unified diagnostic record and check path, evidence-indexed type parameters,
 evidence-indexed collection adoption, typed resume-token case arguments, uniform effect handling
-in `match`, and the Zeron-aware bytecode inspector) are `Ready`; the remaining candidate still
-needs implementation before scope freeze.
+in `match`, the Zeron-aware bytecode inspector, and the agent task evaluation harness) are
+`Ready`.
 Model metadata and numeric-surface work are deliberately not nominated for this review.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
@@ -39,7 +39,7 @@ Model metadata and numeric-surface work are deliberately not nominated for this 
 | [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 2 | [ZEP-0251](../zeps/ZEP-0251.md) | Candidate | ZEP-0261 | Implemented 2026-12-28; `case performs` effect cases in `match`, typed resume case argument, scrutinee-only protection, abortive result cases, tail-resumptive policy cases, arm-order and dead-case diagnostics landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Pattern matching and destructuring](../workstreams/pattern-matching/README.md) | 3 | [ZEP-0261](../zeps/ZEP-0261.md) | Candidate | — | Implemented 2026-12-28; typed `Cont<R, T>` case arguments, normal method-call resolution for `k.resume`, post-resolution level selection, lexical scoping, nameable `Cont<R, T>`, and consuming `resume` landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 | [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 12 | [ZEP-0246](../zeps/ZEP-0246.md) | Candidate | — | Implemented 2026-12-29; structural class-file inspection, generated-member classification, explicit mapping degradation, hidden counts, and deterministic text/JSON output landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
-| [Test infrastructure](../workstreams/test-infrastructure/README.md) | 3 | [ZEP-0240](../zeps/ZEP-0240.md) | Candidate | - | Design accepted 2026-12-23. Implement public versioned tasks, harness-owned trusted checks, the headless runner with wrapper observation and transcript replay, the versioned result contract, and committed baselines; declare `Ready`. | - |
+| [Test infrastructure](../workstreams/test-infrastructure/README.md) | 3 | [ZEP-0240](../zeps/ZEP-0240.md) | Candidate | - | Implemented 2026-12-29; public versioned tasks, harness-owned trusted checks, the standalone headless runner with wrapper observation and transcript replay, the version-1 result contract, committed baselines, and documentation landed. Workstream part is `Ready`. Nominate for selection at scope freeze. | — |
 
 ## Selected scope
 
@@ -50,11 +50,11 @@ freeze.
 
 - The plan opens at `Planning` and records nominations only; no candidate is selected yet.
 - ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259, ZEP-0214, ZEP-0256,
-  ZEP-0260, ZEP-0241, ZEP-0232, ZEP-0251, ZEP-0261, and ZEP-0246 are implemented and their
-  workstream parts are `Ready`; select them at scope freeze once the remaining dependencies and
-  release-engineering tasks are satisfied.
+  ZEP-0260, ZEP-0241, ZEP-0232, ZEP-0233, ZEP-0251, ZEP-0261, ZEP-0246, and ZEP-0240 are
+  implemented and their workstream parts are `Ready`; select them at scope freeze once the
+  remaining dependencies and release-engineering tasks are satisfied.
 - The low-risk core is ZEP-0249, ZEP-0250, ZEP-0247, ZEP-0095, ZEP-0252, ZEP-0253, ZEP-0259,
-  ZEP-0214, ZEP-0256, ZEP-0260, ZEP-0241, ZEP-0251, ZEP-0261, and ZEP-0246, plus ZEP-0240.
+  ZEP-0214, ZEP-0256, ZEP-0260, ZEP-0241, ZEP-0251, ZEP-0261, ZEP-0246, and ZEP-0240.
   ZEP-0234 is deferred (see below).
 - ZEP-0251 depends on ZEP-0261: match effect cases use the typed resume-token case argument defined
   by ZEP-0261, and ZEP-0251 accepts only tail-resumptive policy arms. ZEP-0261 implemented on

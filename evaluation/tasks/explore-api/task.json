@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "explore-api",
+  "version": 1,
+  "title": "Explore a standard-library API and deliver a structured answer",
+  "prompt": "prompt.md",
+  "fixture": "fixture",
+  "answerFile": "answer.json",
+  "capabilities": ["zeron-compiler"],
+  "toolchain": {
+    "command": "zeron",
+    "observe": ["version", "check", "build", "run", "test", "dump"]
+  },
+  "allowedEnvironment": ["HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME"],
+  "environment": {"path": "inherited"},
+  "timeouts": {"runnerSeconds": 60, "checkSeconds": 60},
+  "checks": [
+    {
+      "id": "answer",
+      "kind": "json",
+      "path": "answer.json",
+      "required": ["declaration", "effect"],
+      "equals": {
+        "declaration": "zeron.test.assertEquals",
+        "effect": "TestFailure"
+      }
+    },
+    {
+      "id": "uses-assertion",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "assertEquals"
+    },
+    {
+      "id": "checks-expected-value",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "assertEquals(4, value)"
+    },
+    {
+      "id": "trusted-tests",
+      "kind": "command",
+      "argv": ["{zeron}", "test", "unit", "--manifest", "zeron.toml"],
+      "inject": [
+        {"from": "fixture/zeron.toml", "to": "zeron.toml"},
+        {"from": "trusted/MainTest.zn", "to": "tests/app/MainTest.zn"}
+      ],
+      "expectExit": 0,
+      "expectStdoutContains": ["test app.expectedValuePasses", "1 passed, 0 failed"]
+    }
+  ]
+}

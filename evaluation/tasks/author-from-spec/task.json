@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "author-from-spec",
+  "version": 1,
+  "title": "Author a contract-bounded generic from a specification",
+  "prompt": "prompt.md",
+  "fixture": "fixture",
+  "capabilities": ["zeron-compiler"],
+  "toolchain": {
+    "command": "zeron",
+    "observe": ["version", "check", "build", "run", "test", "dump"]
+  },
+  "allowedEnvironment": ["HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME"],
+  "environment": {"path": "inherited"},
+  "timeouts": {"runnerSeconds": 60, "checkSeconds": 60},
+  "checks": [
+    {
+      "id": "keeps-contract",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "public contract Label<T>"
+    },
+    {
+      "id": "keeps-generic-bound",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "describe<T: Label<T>>"
+    },
+    {
+      "id": "uses-bound-operation",
+      "kind": "fileContains",
+      "path": "src/app/Main.zn",
+      "text": "value.label()"
+    },
+    {
+      "id": "trusted-tests",
+      "kind": "command",
+      "argv": ["{zeron}", "test", "unit", "--manifest", "zeron.toml"],
+      "inject": [
+        {"from": "fixture/zeron.toml", "to": "zeron.toml"},
+        {"from": "trusted/MainTest.zn", "to": "tests/app/MainTest.zn"}
+      ],
+      "expectExit": 0,
+      "expectStdoutContains": ["test app.describes", "1 passed, 0 failed"]
+    }
+  ]
+}

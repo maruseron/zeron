@@ -1,0 +1,6 @@
+package app;
+
+public fn main(): Unit {
+}
+
+public fn checkEqual(value: Int): Unit = ();

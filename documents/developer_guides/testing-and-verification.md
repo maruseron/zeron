@@ -161,8 +161,17 @@ old output. Do not delete `target/` for this cleanup; that is Maven's build dire
 - [ ] `BytecodeQualityBaselineTest` passes, or a reviewed baseline update is included, when emission changes.
 - [ ] Editor tests run if the grammar or extension changed.
 
+## Agent task evaluation harness
+
+The repository-owned agent evaluation harness under [`evaluation/`](../../evaluation/README.md) is
+advisory tooling for measuring agent tasks against the installed toolchain. It is not part of the
+compiler test suite and does not gate releases. See
+[`agent-evaluation-harness.md`](./agent-evaluation-harness.md) for its task manifest, runner,
+transcript, result schema, baseline comparison, and non-sandbox boundary.
+
 ## Related
 
+- [`agent-evaluation-harness.md`](./agent-evaluation-harness.md)
 - [`compiler-changes.md`](./compiler-changes.md)
 - [`change-surface-map.md`](./change-surface-map.md)
 - [`generated-artifacts-and-release.md`](./generated-artifacts-and-release.md)

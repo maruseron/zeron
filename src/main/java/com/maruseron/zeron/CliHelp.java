@@ -22,6 +22,7 @@ final class CliHelp {
               zeron explain [--json] <ZR0000>
               zeron dump <api-index|class-directory|library.jar>
               zeron dump --stdlib [package]
+              zeron dump bytecode <class-file|directory|jar> [options]
               zeron --build-stdlib <dir> [--jar-output <file>]
               zeron help [command|option]
 

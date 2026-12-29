@@ -54,6 +54,11 @@ declarations exported by that library index. The index is not a substitute for r
 index alone may allow resolution but will not provide implementation classes when the program
 launches.
 
+To inspect compiled classes instead, run `zeron dump bytecode <class-file|directory|jar>`. It
+classifies generated members, reports hidden compiler plumbing by default, and uses an available
+project manifest or API index to map classes back to Zeron source; see the
+[bytecode inspector](48-bytecode-inspector.md).
+
 Dependency fetching, lockfiles, incremental compilation, and configurable packaging are not
 provided by the current project model; dependencies are local paths. See
 [design document 11](../documents/design_documents/design-document-11_compilation-libraries-and-host-integration.md)

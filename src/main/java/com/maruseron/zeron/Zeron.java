@@ -161,6 +161,7 @@ public class Zeron {
                 ZeronLibraryIndexDump.printSource(dump.source(), dump.compact());
                 yield 0;
             }
+            case CliParser.DumpBytecode dump -> BytecodeInspector.run(dump);
             case CliParser.DumpStandardLibrary dump -> {
                 final var successful = ZeronLibraryIndexDump.dumpBundledStandardLibrary(
                         dump.packageName(), dump.compact());

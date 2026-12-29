@@ -63,6 +63,7 @@ Note: do not use the numbers preceding a file name as a chapter order. They're c
 
 1. [VS Code and the language server](28-vscode-and-language-server.md)
 1. [Formatting and diagnostics](29-formatting-and-diagnostics.md)
+1. [Bytecode inspector](48-bytecode-inspector.md)
 
 ## Addendum
 

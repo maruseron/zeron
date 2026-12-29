@@ -72,6 +72,9 @@ final class CliParser {
                     return parsed(new Help(topic));
                 }
                 case "dump" -> {
+                    if (args.length > 1 && args[1].equals("bytecode")) {
+                        return parseDumpBytecode(args);
+                    }
                     var compact = false;
                     final var positional = new ArrayList<String>();
                     for (var index = 1; index < args.length; index++) {
@@ -106,6 +109,75 @@ final class CliParser {
             }
         }
         return parseStandalone(args);
+    }
+
+    private static ParseResult parseDumpBytecode(final String[] args) {
+        var json = false;
+        var showHidden = false;
+        String className = null;
+        String methodName = null;
+        String target = null;
+        for (var index = 2; index < args.length; index++) {
+            final var argument = args[index];
+            if (argument.equals("--json") || argument.startsWith("--json=")) {
+                if (json) return invalid("The dump bytecode --json option may only be specified once.");
+                if (argument.contains("=")) return invalid("Option '--json' does not take a value.");
+                json = true;
+            } else if (argument.equals("--show-hidden")) {
+                if (showHidden) return invalid("The dump bytecode --show-hidden option may only be specified once.");
+                showHidden = true;
+            } else if (argument.equals("--class") || argument.startsWith("--class=")) {
+                if (className != null) return invalid("The dump bytecode --class option may only be specified once.");
+                if (argument.startsWith("--class=")) {
+                    className = argument.substring("--class=".length());
+                } else {
+                    if (++index >= args.length) return invalid("dump bytecode --class requires a JVM binary class name.");
+                    className = args[index];
+                }
+                if (className.isBlank() || className.startsWith("-")) {
+                    return invalid("dump bytecode --class requires a JVM binary class name.");
+                }
+            } else if (argument.equals("--method") || argument.startsWith("--method=")) {
+                if (methodName != null) return invalid("The dump bytecode --method option may only be specified once.");
+                if (argument.startsWith("--method=")) {
+                    methodName = argument.substring("--method=".length());
+                } else {
+                    if (++index >= args.length) return invalid("dump bytecode --method requires a JVM method name.");
+                    methodName = args[index];
+                }
+                if (methodName.isBlank() || methodName.startsWith("-")) {
+                    return invalid("dump bytecode --method requires a JVM method name.");
+                }
+            } else if (argument.startsWith("-") && !argument.equals("-")) {
+                return invalid("Unknown dump bytecode option: " + argument);
+            } else if (target != null) {
+                return invalid("Usage: zeron dump bytecode <class-file|directory|jar> "
+                        + "[--class <binary-name>] [--method <name>] [--json] [--show-hidden]");
+            } else {
+                target = argument;
+            }
+        }
+        if (target == null) {
+            return invalid("Usage: zeron dump bytecode <class-file|directory|jar> "
+                    + "[--class <binary-name>] [--method <name>] [--json] [--show-hidden]");
+        }
+        final var targetPath = Paths.get(target);
+        if (!Files.exists(targetPath)) {
+            return invalid("Bytecode target must be an existing class file, directory, or JAR: " + targetPath);
+        }
+        if (Files.isDirectory(targetPath)) {
+            if (!Files.isReadable(targetPath)) {
+                return invalid("Bytecode target directory is not readable: " + targetPath);
+            }
+        } else if (Files.isRegularFile(targetPath)) {
+            if (!Files.isReadable(targetPath)) {
+                return invalid("Bytecode target file is not readable: " + targetPath);
+            }
+        } else {
+            return invalid("Bytecode target must be an existing class file, directory, or JAR: " + targetPath);
+        }
+        return parsed(new DumpBytecode(targetPath, Optional.ofNullable(className),
+                Optional.ofNullable(methodName), json, showHidden));
     }
 
     private static ParseResult parseExplainCommand(final String[] args) {
@@ -794,7 +866,7 @@ final class CliParser {
     record InvalidArguments(String message) implements ParseResult {}
 
     sealed interface Invocation permits Version, Initialize, ProjectCommand, LspCommand, Explain, Help, Dump,
-            DumpStandardLibrary, BuildStandardLibrary, Repl, Compile, Format, Check {
+            DumpBytecode, DumpStandardLibrary, BuildStandardLibrary, Repl, Compile, Format, Check {
         boolean debug();
     }
 
@@ -859,6 +931,17 @@ final class CliParser {
     }
 
     record Dump(Path source, boolean compact) implements Invocation {
+        @Override
+        public boolean debug() { return false; }
+    }
+
+    record DumpBytecode(Path target, Optional<String> className, Optional<String> methodName,
+                        boolean json, boolean showHidden) implements Invocation {
+        DumpBytecode {
+            className = className == null ? Optional.empty() : className;
+            methodName = methodName == null ? Optional.empty() : methodName;
+        }
+
         @Override
         public boolean debug() { return false; }
     }

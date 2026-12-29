@@ -59,6 +59,17 @@
 
 ### Tooling
 
+- ZEP-0246: added `zeron dump bytecode <class-file|directory|jar>` with `--class <binary-name>`,
+  `--method <name>`, `--json`, and `--show-hidden`. The inspector reads class files structurally
+  with the JDK class-file API without loading, initializing, or invoking inspected classes. It
+  classifies declared members, generated property accessors, synthetic helpers, bridges, function
+  shapes and adapters, lambda bodies, witness and evidence scaffolding, bootstrap support, nestmate
+  accessors, and unrecognized members; hides recognized compiler plumbing by default with hidden
+  counts by category and total; maps classes and members from existing class-file debug metadata,
+  project analysis, or API-index metadata with explicit declaration, catalog, line-only, and
+  unavailable statuses; and emits deterministic text or a schema-version-1 JSON document with a
+  separate classification version. Existing `zeron dump` behavior and a literal `bytecode` path
+  (as `./bytecode`) are preserved.
 - ZEP-0241: completed the unified diagnostic record and machine-readable explanations. Terminal
   rendering, `--diagnostics json`, and language-server diagnostics now share one record with
   optional labeled related locations (published as LSP `relatedInformation`) and a minimal

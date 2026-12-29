@@ -26,7 +26,7 @@ the compiler's emission-quality program and its measurable quality baseline.
 | 9 | [ZEP-0199](../../zeps/ZEP-0199.md) | Lambda, function-shape, and adapter emission: owning-unit placement, demand-driven `Object` shapes, canonical adapters, shortened shape names, and shape ABI | Coordinates with 4, 5, and 8 | Shipped | `0.11.0` |
 | 10 | [ZEP-0200](../../zeps/ZEP-0200.md) | Direct evidence inlining for statically known witnesses: concrete witness calls, boxing and `MethodHandle` removal, and the interaction with the erased and specialized paths | 1 and 3; coordinates with 2 and 11 | Draft | — |
 | 11 | [ZEP-0203](../../zeps/ZEP-0203.md) | Canonical witness selection for derived equality and hashing: scope-independent component selection, direct derived helper bodies, the index/fallback rule, and the shared component evidence plan | 1; coordinates with 10 | Draft | — |
-| 12 | [ZEP-0246](../../zeps/ZEP-0246.md) | Zeron-aware bytecode inspector: structural class-file view, generated member classification, Zeron source mapping, deterministic text and JSON output | -; benefits from catalog source mapping | Accepted | - |
+| 12 | [ZEP-0246](../../zeps/ZEP-0246.md) | Zeron-aware bytecode inspector: structural class-file view, generated member classification, Zeron source mapping, deterministic text and JSON output | -; benefits from catalog source mapping | Ready | — |
 
 ## Sequencing
 

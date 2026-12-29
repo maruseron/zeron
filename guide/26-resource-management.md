@@ -44,10 +44,11 @@ dispose or reassign a resource.
 
 ## Scoped receivers and disposal
 
-`Disposable.dispose` is a `scoped mut` method, and so are the disposal methods of the bundled
-implementers. A resource held as a sealed `scoped` value, such as the receiver of a resource block,
-can therefore release itself while the same handle still cannot be returned, stored, captured, or
-passed to an unscoped parameter. The resolver also rejects a resource block whose receiver lambda is
+`Disposable` declares `scoped mut dispose` and `once mut dispose` variants, and the bundled
+implementers provide the applicable variants. A resource held as a sealed `scoped` value, such as
+the receiver of a resource block, can therefore release itself while the same handle still cannot
+be returned, stored, captured, or passed to an unscoped parameter. A one-shot resource such as
+`Stream` consumes its binding when disposed. The resolver also rejects a resource block whose receiver lambda is
 not written inline at the call site. See [references and mutation](08-references-and-mutation.md)
 for the scoped-value escape checks.
 
@@ -110,8 +111,9 @@ one-shot stream `filter` contract borrows each pulled element for its pure predi
   [collections and iteration](15-collections-and-iteration.md) for the one-shot stream surface. `Option`, `Step`, `Iterator`, and `Generator` preserve `scoped`
 elements; a sealed cursor exposes scoped `next`, `close`, and `cancel`, with `Step.Done` and
 `Option.None` taking an origin at the use site. `Iterable`, the `for` protocol, and the concrete
-mutable collections use read-only `view()` factories: a view implements the scoped refinement
-contracts, uses a receiver-tied cursor in `for`, and cannot outlive its source. Structural
+mutable collections use read-only `view()` factories: a view implements the base collection
+contracts through their scoped variants, uses a receiver-tied cursor in `for`, and cannot outlive
+its source. Structural
 mutation invalidates active view cursors.
 
 ## Multiple resources and cleanup order

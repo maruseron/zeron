@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.13.0] - 2026, 29 DEC
 
 ### Compatibility and migration
 
@@ -38,7 +38,8 @@
   starts a separate version-1 explanation document, and `zeron check` adds a command with exit
   statuses 0/1/2. No source-language, runtime, or API-index changes are included.
 - The standard-library API advances from 33 to 35. Version 34 adds filesystem and process
-  breadth; version 35 adopts evidence-indexed type parameters on the hash-based and sorted
+  breadth and adopts the receiver-context, one-shot stream, and option/collection surface changes
+  in this cycle; version 35 adopts evidence-indexed type parameters on the hash-based and sorted
   collections (ZEP-0233). The API-index schema advances from 33 to 39:
   schema 34 records whether the canonical constructor is a `once` constructor, schema 35 adds
   receiver-context variant metadata for contract and class exports, schema 36 adds class-level
@@ -50,6 +51,14 @@
   construction, no class-level constructor guarantee, the single ordinary variant, no postcondition
   fact, no immutable-class commitment, and no witness binders or applied witnesses. Rebuild
   compiled standard libraries and their API indexes.
+- Evidence-indexed type parameters add `T with w: Contract` binders and `T with w` applications.
+  Unindexed generic applications remain valid and default to canonical evidence, while explicit
+  non-canonical witnesses have nominal identity and forward only to the same contract and target.
+  `HashMap`, `HashSet`, `SortedMap`, and `SortedSet` now bind and preserve their `Hashable` or
+  `Comparable` witnesses; same-witness operations require matching witness indexes, while `Map` and
+  `Set` remain unindexed existential views. Rebuild compiled libraries and API indexes, and move
+  explicit witness selections to matching witness applications where same-witness operations are
+  required (ZEP-0232, ZEP-0233).
 - `zeron.io.Reader` and `zeron.io.Writer` operations are `scoped mut`, so receiver-tied views can
   use them without escaping their owner.
 - `Path.extension()` is a valid member name even though `extension` remains a declaration keyword.

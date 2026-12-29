@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Date | 2026-12-24 |
+| Date | 2026-12-29 |
 | Scope | Proposal and release history in `documents/zeps/ZEP.md`, the workstream index, and the active release plan |
 | Purpose | Historical release record and entry point to current workstream and release planning |
 
@@ -15,8 +15,8 @@ the retired `Candidate` and `Planned` labels when describing prior release cycle
 
 ## Current state
 
-The tracker records 261 ZEPs: 173 shipped, 79 unscheduled, 6 not applicable, and 3 deferred. By
-proposal status that is 173 implemented, 61 draft, 8 accepted, 11 superseded, 5 rejected, and 3
+The tracker records 274 ZEPs: 190 shipped, 75 unscheduled, 6 not applicable, and 3 deferred. By
+proposal status that is 186 implemented, 61 draft, 8 accepted, 11 superseded, 5 rejected, and 3
 deferred. There
 are no `Candidate` or `Planned` tracker rows; future work is recorded as workstream parts, and
 release-scoped candidates live in the [current release plan](../releases/current.md). ZEP-0179 is the
@@ -30,6 +30,9 @@ effect type safety and aliases, diagnostic usability, scoped resources, pattern 
 surface, operator capabilities, lambda inference, lint coverage, static verification, the interactive
 REPL, and bytecode quality. `0.12.0` shipped on 2026-12-22 with seventeen rows across scoped
 resources, static verification, language ergonomics, witness coherence, and library breadth.
+`0.13.0` shipped on 2026-12-29 with seventeen rows across library breadth, Java interop, bytecode
+quality, scoped resources, static verification, diagnostic usability, witness coherence, pattern
+matching, and test infrastructure.
 
 Current active workstreams are effect type safety and aliases, diagnostic usability, lint
 coverage, the interactive REPL, library breadth, test infrastructure, model metadata and mapping,
@@ -46,7 +49,7 @@ infrastructure. ZEP-0194 records the stateful, introspective REPL as an `Impleme
 design backing parts 1–6 of the interactive REPL workstream. ZEP-0149 is the single Java interop
 part, recorded as an inventory that is expected to split into independently shippable slices.
 ZEP-0095, ZEP-0096, ZEP-0180–ZEP-0183, ZEP-0187, and ZEP-0198–ZEP-0200 are the bytecode-quality
-parts; ZEP-0095 is implemented and its workstream part is `Ready`; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
+parts; ZEP-0095 shipped in `0.13.0`; ZEP-0138–ZEP-0144, ZEP-0195, and ZEP-0196 are the static-verification parts; ZEP-0163,
 ZEP-0168, ZEP-0186, and ZEP-0170 shipped in `0.10.0`, and ZEP-0229 and ZEP-0230 shipped in
 `0.12.0` as the language-ergonomics aggregate-literal and aggregate-pattern parts, completing the
 workstream; ZEP-0167 and ZEP-0085 are rejected; ZEP-0044,
@@ -65,6 +68,7 @@ the workstream model itself; ZEP-0179 defines the release plan model.
 | `0.10.0` | Model metadata, scoped resources, language ergonomics, static verification, and test reporting | 2026-12-02 | 13 shipped; release plan archived |
 | `0.11.0` | Stabilization, soundness, and developer tooling | 2026-12-10 | 21 shipped across 26 workstream parts; release plan archived |
 | `0.12.0` | Scoped container arc, static verification, aggregate syntax, canonical witnesses, and wall-clock time | 2026-12-22 | 17 shipped across 17 workstream parts; release plan archived |
+| `0.13.0` | Container follow-through, platform breadth, verification postconditions, and explicit type commitments | 2026-12-29 | 17 shipped across 17 workstream parts; release plan archived |
 
 `0.7.0` shipped on 2026-11-14. Its 15 rows are `Shipped`; its acceptance queue is closed. `0.8.0`
 shipped on 2026-11-20 with all twenty-five rows `Shipped`. It covered normalization, nominal
@@ -87,7 +91,12 @@ container and affinity slices, class-pattern totality, literal and suffix-provid
 operator and indexing capabilities, lambda inference, lint configuration, sound flow facts,
 the six-part REPL, and the bytecode-emission work. `0.12.0` shipped the scoped container arc and
 one-shot streams, the predicate and refinement verification chain, aggregate literal and pattern
-syntax, canonical witness coherence, and wall-clock time.
+syntax, canonical witness coherence, and wall-clock time. `0.13.0` shipped filesystem and process
+breadth, local Java source compilation, the bytecode-quality baseline and bytecode inspector,
+qualified constructors, receiver-context contract variants, class-level constructor guarantees,
+the 1.0 resource contract, return refinements, checked immutable classes, the unified diagnostic
+record and check path, evidence-indexed type parameters and collections, typed resume-token case
+arguments, uniform effect handling in `match`, and the agent task evaluation harness.
 
 ## Workstream planning
 
@@ -131,9 +140,10 @@ engineering tasks. A candidate may be `Draft` or `Accepted` and is not a version
 `0.10.0` shipped on 2026-12-02. Its thirteen parts spanned scoped resources, model metadata,
 language ergonomics, test infrastructure, and static verification; the archived
 [release plan](../releases/0.10.0.md) records its frozen scope and completion. The
-[0.11.0 release plan](../releases/0.11.0.md) and [0.12.0 release plan](../releases/0.12.0.md)
+[0.11.0 release plan](../releases/0.11.0.md), [0.12.0 release plan](../releases/0.12.0.md), and
+[0.13.0 release plan](../releases/0.13.0.md)
 record their published scopes, and the active [release plan](../releases/current.md) is `Planning`
-for `0.13.0` with fifteen nominated candidates. See [ZEP-0179](../zeps/ZEP-0179.md) and the
+with no nominated candidates. See [ZEP-0179](../zeps/ZEP-0179.md) and the
 [release-plan policy](../releases/README.md).
 
 ## `0.7.0` — Type identity, reification, and type bounds

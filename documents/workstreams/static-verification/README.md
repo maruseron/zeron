@@ -25,8 +25,8 @@ than adding independent ad-hoc checks.
 | 7 | [ZEP-0144](../../zeps/ZEP-0144.md) | Parameter refinements and call-site preconditions | 3, 4, 5, 6 | Shipped | `0.12.0` |
 | 8 | [ZEP-0195](../../zeps/ZEP-0195.md) | Sound invalidation of flow facts across mutating or unknown calls | 1, 3 | Shipped | `0.11.0` |
 | 9 | [ZEP-0196](../../zeps/ZEP-0196.md) | Derived deep immutability as the evidence for type-intrinsic exemption eligibility | 1, 3, 8 | Shipped | `0.11.0` |
-| 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Ready | — |
-| 11 | [ZEP-0260](../../zeps/ZEP-0260.md) | Checked immutable class declarations: explicit class-level commitment to the derived deep-immutability property, with a build failure on regression and an exported API fact | 9 | Ready | — |
+| 10 | [ZEP-0256](../../zeps/ZEP-0256.md) | Return refinements and postconditions | 7 | Shipped | `0.13.0` |
+| 11 | [ZEP-0260](../../zeps/ZEP-0260.md) | Checked immutable class declarations: explicit class-level commitment to the derived deep-immutability property, with a build failure on regression and an exported API fact | 9 | Shipped | `0.13.0` |
 
 ## Sequencing
 
@@ -98,15 +98,15 @@ and hover details, with stage 7 deferred; part 7
 2026-12-21: parameter refinements, call-site obligations, stable entry facts, exported predicates
 (schema 32), the mandatory runtime entry backstop, diagnostics, and tooling are implemented. Parts
 8 and 9 shipped in `0.11.0`, including pinned
-API-index facts for separate compilation. Part 10 ([ZEP-0256](../../zeps/ZEP-0256.md)) is accepted
-and designs declaration-only return refinements and static postconditions using the `it` binder,
-with stable-term call-result transfer and no runtime exit check; it depends on part 7 and is not
-part of the current release plan. Interval facts
+API-index facts for separate compilation. Part 10 ([ZEP-0256](../../zeps/ZEP-0256.md)) designs
+declaration-only return refinements and static postconditions using the `it` binder, with
+stable-term call-result transfer and no runtime exit check; it depends on part 7 and shipped in
+`0.13.0`. Interval facts
 ([ZEP-0142](../../zeps/ZEP-0142.md)) extend the fact engine, range-loop facts
 ([ZEP-0143](../../zeps/ZEP-0143.md)) and parameter refinements
 ([ZEP-0144](../../zeps/ZEP-0144.md)) build on those foundations, sound call invalidation
 ([ZEP-0195](../../zeps/ZEP-0195.md)) protects existing proofs across mutation, and derived deep
 immutability ([ZEP-0196](../../zeps/ZEP-0196.md)) supplies the generalized eligibility evidence that
-invalidation relies on. Part 11 ([ZEP-0260](../../zeps/ZEP-0260.md)) is implemented and ready for an
-explicit `immutable` class commitment on ordinary and data classes, checked against the same
-derivation and with a commitment flag in the API index.
+invalidation relies on. Part 11 ([ZEP-0260](../../zeps/ZEP-0260.md)) adds an explicit `immutable` class
+commitment on ordinary and data classes, checked against the same derivation and with a commitment
+flag in the API index; it shipped in `0.13.0`.

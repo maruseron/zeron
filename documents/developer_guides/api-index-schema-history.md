@@ -54,12 +54,12 @@ release unless noted.
 | 31 | `fd227769` | 2026-12-19 | ZEP-0141 public predicate encoding with an encoding version; missing or unknown encodings degrade to ordinary `Boolean` functions. | Shipped in `0.12.0`; stdlib API 29. |
 | 32 | `4d4509c0` | 2026-12-21 | ZEP-0144 optional per-parameter refinement encodings on function, extension, and method exports. Schema 31 remains readable with absent refinement metadata. | Shipped in `0.12.0`; stdlib API 30 (`91936882` later advances stdlib to 31 without a schema bump). |
 | 33 | `488965b1` | 2026-12-22 | ZEP-0231 per-bound `canonical` qualifier flag on exported type-parameter bounds; older indexes read every bound as ordinary. | Shipped in `0.12.0` (schema 33, stdlib 33); standard-library API 32 adopts canonical bounds on capturing collections and removes `HashMap.fromOperations`, and standard-library API 33 adds wall-clock `Timestamp` and `WallClock` (ZEP-0248). |
-| 34 | `ee8f47a9` | 2026-12-24 | ZEP-0252 class exports record whether the canonical constructor is a `once` constructor. Named-constructor signatures already carry their `once` result flag; the relative-origin relation stays signature-derived. Schema 33 remains readable and reads the missing flag as ordinary. | Pending `0.13.0`; stdlib API 34. |
-| 35 | `ad3976e5` | 2026-12-24 | ZEP-0253 receiver-context contract variants. Contract and class exports include `ReceiverVariantExport` records naming the operation, receiver context, JVM method name, default flag, and default dependency closure. Schema 34 remains readable and reads missing variant metadata as the single ordinary variant. | Pending `0.13.0`; stdlib API 34. |
-| 36 | `389e0711` | 2026-12-24 | ZEP-0259 class-level constructor result guarantees. Class exports record class-level `once` and `scoped` guarantee flags alongside effective per-constructor `once` flags (with consistency checks); the relative-origin relation stays signature-derived. Schema 35 remains readable with both class flags false. | Pending `0.13.0`; stdlib API 34. |
-| 37 | `e9919c4d` | 2026-12-25 | ZEP-0256 return refinements and postconditions: function and method exports record optional closed positional return-predicate encodings. Older schemas read no postcondition metadata. | Pending `0.13.0`; stdlib API 34. |
-| 38 | `fb65e1b7` | 2026-12-25 | ZEP-0260 checked immutable class declarations: class exports record the declaration commitment flag. Older schemas read the commitment as absent while keeping derived deep-immutability facts. | Pending `0.13.0`; stdlib API 34. |
-| 39 | `a84823b1` | 2026-12-27 | ZEP-0232 evidence-indexed type parameters: exported type parameters record witness binders and applied types record witness references; older schemas read witnesses as absent. | Pending `0.13.0`; standard-library API 35 arrives with ZEP-0233. |
+| 34 | `ee8f47a9` | 2026-12-24 | ZEP-0252 class exports record whether the canonical constructor is a `once` constructor. Named-constructor signatures already carry their `once` result flag; the relative-origin relation stays signature-derived. Schema 33 remains readable and reads the missing flag as ordinary. | Shipped in `0.13.0`; stdlib API 34. |
+| 35 | `ad3976e5` | 2026-12-24 | ZEP-0253 receiver-context contract variants. Contract and class exports include `ReceiverVariantExport` records naming the operation, receiver context, JVM method name, default flag, and default dependency closure. Schema 34 remains readable and reads missing variant metadata as the single ordinary variant. | Shipped in `0.13.0`; stdlib API 34. |
+| 36 | `389e0711` | 2026-12-24 | ZEP-0259 class-level constructor result guarantees. Class exports record class-level `once` and `scoped` guarantee flags alongside effective per-constructor `once` flags (with consistency checks); the relative-origin relation stays signature-derived. Schema 35 remains readable with both class flags false. | Shipped in `0.13.0`; stdlib API 34. |
+| 37 | `e9919c4d` | 2026-12-25 | ZEP-0256 return refinements and postconditions: function and method exports record optional closed positional return-predicate encodings. Older schemas read no postcondition metadata. | Shipped in `0.13.0`; stdlib API 34. |
+| 38 | `fb65e1b7` | 2026-12-25 | ZEP-0260 checked immutable class declarations: class exports record the declaration commitment flag. Older schemas read the commitment as absent while keeping derived deep-immutability facts. | Shipped in `0.13.0`; stdlib API 34. |
+| 39 | `a84823b1` | 2026-12-27 | ZEP-0232 evidence-indexed type parameters: exported type parameters record witness binders and applied types record witness references; older schemas read witnesses as absent. | Shipped in `0.13.0`; standard-library API 35 arrives with ZEP-0233. |
 
 ### Compatibility notes
 
@@ -100,6 +100,7 @@ release unless noted.
 | `0.10.0` | `5db5cc0d` | 2026-12-02 | 20 | 24 |
 | `0.11.0` | `04fe4d6b` | 2026-12-10 | 27 | 27 |
 | `0.12.0` | `ef0da3c8` | 2026-12-22 | 33 | 33 |
+| `0.13.0` | `66a9c03d` | 2026-12-29 | 39 | 35 |
 
 ## Legacy pre-constant era
 

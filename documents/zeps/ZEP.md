@@ -117,7 +117,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0092](./ZEP-0092.md) | Generated Serialization Operations | Implemented | Shipped | 0.6.0 |
 | [ZEP-0093](./ZEP-0093.md) | Unified Property Identity and a Typed Code-Model API | Implemented | Shipped | 0.6.0 |
 | [ZEP-0094](./ZEP-0094.md) | Collection Contracts | Implemented | Shipped | 0.6.0 |
-| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Implemented | Unscheduled | — |
+| [ZEP-0095](./ZEP-0095.md) | Bytecode Quality Baseline and Local Emission Cleanup | Implemented | Shipped | 0.13.0 |
 | [ZEP-0096](./ZEP-0096.md) | Primitive Specialization for Generic Code | Draft | Unscheduled | — |
 | [ZEP-0097](./ZEP-0097.md) | Annotation Target for Model Mapping Clauses | Implemented | Shipped | 0.10.0 |
 | [ZEP-0098](./ZEP-0098.md) | Annotation Targets for Native Products, Sums, and Newtypes | Implemented | Shipped | 0.8.0 |
@@ -236,7 +236,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0211](./ZEP-0211.md) | Language Server Workspace Model | Draft | Unscheduled | - |
 | [ZEP-0212](./ZEP-0212.md) | Compiler Performance Budgets and Regression Gates | Draft | Unscheduled | - |
 | [ZEP-0213](./ZEP-0213.md) | Debug Adapter Support and Debug Information | Draft | Unscheduled | - |
-| [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Implemented | Unscheduled | - |
+| [ZEP-0214](./ZEP-0214.md) | Resource Management Contract for 1.0 | Implemented | Shipped | 0.13.0 |
 | [ZEP-0215](./ZEP-0215.md) | Security Policy and Vulnerability Response | Draft | Unscheduled | - |
 | [ZEP-0216](./ZEP-0216.md) | Class Pattern Stabilization: Sound Totality, Direct Roots, and Member Discovery | Implemented | Shipped | 0.11.0 |
 | [ZEP-0217](./ZEP-0217.md) | Numeric Literal and Literal Pattern Stabilization | Implemented | Shipped | 0.11.0 |
@@ -254,36 +254,36 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0229](./ZEP-0229.md) | Type-Directed Aggregate Literals | Implemented | Shipped | 0.12.0 |
 | [ZEP-0230](./ZEP-0230.md) | Aggregate Patterns | Implemented | Shipped | 0.12.0 |
 | [ZEP-0231](./ZEP-0231.md) | Canonical Evidence Capture for Stored Witnesses | Implemented | Shipped | 0.12.0 |
-| [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Implemented | Unscheduled | - |
-| [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Implemented | Unscheduled | - |
+| [ZEP-0232](./ZEP-0232.md) | Evidence-Indexed Type Parameters | Implemented | Shipped | 0.13.0 |
+| [ZEP-0233](./ZEP-0233.md) | Evidence-Indexed Collection Adoption | Implemented | Shipped | 0.13.0 |
 | [ZEP-0234](./ZEP-0234.md) | Shape-Stable Collection Indices and Snapshot Semantics | Draft | Unscheduled | - |
 | [ZEP-0235](./ZEP-0235.md) | Affine Function Parameters and Consuming Transformations | Implemented | Shipped | 0.12.0 |
 | [ZEP-0236](./ZEP-0236.md) | Borrow Function Parameters and Container Filtering | Implemented | Shipped | 0.12.0 |
 | [ZEP-0237](./ZEP-0237.md) | Origin Equations, Multi-Parameter Containers, and Multi-Source Combinators | Implemented | Shipped | 0.12.0 |
 | [ZEP-0238](./ZEP-0238.md) | Read-Only Views for Mutable Standard-Library Collections | Implemented | Shipped | 0.12.0 |
 | [ZEP-0239](./ZEP-0239.md) | Let-Binder Syntax for Anonymous Existentials | Draft | Unscheduled | - |
-| [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Implemented | Unscheduled | - |
-| [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Implemented | Unscheduled | - |
+| [ZEP-0240](./ZEP-0240.md) | Agent Task Evaluation Harness | Implemented | Shipped | 0.13.0 |
+| [ZEP-0241](./ZEP-0241.md) | Unified Diagnostic Record and Machine-Readable Explanations | Implemented | Shipped | 0.13.0 |
 | [ZEP-0242](./ZEP-0242.md) | Self-Describing Agent Surface and Project Scaffolding | Draft | Unscheduled | - |
 | [ZEP-0243](./ZEP-0243.md) | Headless Project Query Service and CLI Query Facade | Draft | Unscheduled | - |
 | [ZEP-0244](./ZEP-0244.md) | Resident Project Analysis Daemon | Draft | Unscheduled | - |
 | [ZEP-0245](./ZEP-0245.md) | MCP Adapter over the Project Query Service | Draft | Unscheduled | - |
-| [ZEP-0246](./ZEP-0246.md) | Zeron-Aware Bytecode Inspector | Implemented | Unscheduled | - |
-| [ZEP-0247](./ZEP-0247.md) | Local Java Source Compilation for Project Builds | Implemented | Unscheduled | - |
+| [ZEP-0246](./ZEP-0246.md) | Zeron-Aware Bytecode Inspector | Implemented | Shipped | 0.13.0 |
+| [ZEP-0247](./ZEP-0247.md) | Local Java Source Compilation for Project Builds | Implemented | Shipped | 0.13.0 |
 | [ZEP-0248](./ZEP-0248.md) | Wall-Clock Timestamps and Clocks | Implemented | Shipped | 0.12.0 |
-| [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Implemented | Unscheduled | - |
-| [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Implemented | Unscheduled | - |
-| [ZEP-0251](./ZEP-0251.md) | Uniform Effect Handling in Match Expressions | Implemented | Unscheduled | - |
-| [ZEP-0252](./ZEP-0252.md) | Qualified Constructors | Implemented | Unscheduled | - |
-| [ZEP-0253](./ZEP-0253.md) | Receiver-Context Contract Variants | Implemented | Unscheduled | - |
+| [ZEP-0249](./ZEP-0249.md) | Filesystem Metadata and Mutation Breadth | Implemented | Shipped | 0.13.0 |
+| [ZEP-0250](./ZEP-0250.md) | Subprocess and Process Environment Breadth | Implemented | Shipped | 0.13.0 |
+| [ZEP-0251](./ZEP-0251.md) | Uniform Effect Handling in Match Expressions | Implemented | Shipped | 0.13.0 |
+| [ZEP-0252](./ZEP-0252.md) | Qualified Constructors | Implemented | Shipped | 0.13.0 |
+| [ZEP-0253](./ZEP-0253.md) | Receiver-Context Contract Variants | Implemented | Shipped | 0.13.0 |
 | [ZEP-0254](./ZEP-0254.md) | Deferred Local Initialization and Definite Assignment | Draft | Unscheduled | - |
 | [ZEP-0255](./ZEP-0255.md) | Universal Provider-Qualified Invocation and Receiver-Call Equivalence | Draft | Unscheduled | - |
-| [ZEP-0256](./ZEP-0256.md) | Return Type Refinement and Postconditions | Implemented | Unscheduled | - |
+| [ZEP-0256](./ZEP-0256.md) | Return Type Refinement and Postconditions | Implemented | Shipped | 0.13.0 |
 | [ZEP-0257](./ZEP-0257.md) | Lexical-First Language Evolution Policy | Draft | Unscheduled | - |
 | [ZEP-0258](./ZEP-0258.md) | Scope Degradation and Machine Reanalysis Migrations | Draft | Unscheduled | - |
-| [ZEP-0259](./ZEP-0259.md) | Class-Level Constructor Result Guarantees | Implemented | Unscheduled | - |
-| [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Implemented | Unscheduled | - |
-| [ZEP-0261](./ZEP-0261.md) | Typed Resume-Token Case Arguments | Implemented | Unscheduled | - |
+| [ZEP-0259](./ZEP-0259.md) | Class-Level Constructor Result Guarantees | Implemented | Shipped | 0.13.0 |
+| [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Implemented | Shipped | 0.13.0 |
+| [ZEP-0261](./ZEP-0261.md) | Typed Resume-Token Case Arguments | Implemented | Shipped | 0.13.0 |
 | [ZEP-0262](./ZEP-0262.md) | Shared Runtime Panic Channel | Draft | Unscheduled | - |
 | [ZEP-0263](./ZEP-0263.md) | Generic Effect Handler Declarations and Handler Factories | Draft | Unscheduled | - |
 | [ZEP-0264](./ZEP-0264.md) | Effects as Active Failure and Passive Result Reification | Draft | Unscheduled | - |

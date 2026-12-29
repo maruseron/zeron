@@ -20,8 +20,8 @@ structures to use the same one. The work keeps runtime evidence erased and stati
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [ZEP-0231](../../zeps/ZEP-0231.md) | Canonical evidence capture: a `canonical` bound qualifier, scope-independent provider selection, canonical closure through prerequisites and derived evidence, and adoption by the hash-based and ordered collections (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, views and builders) | [ZEP-0203](../../zeps/ZEP-0203.md) shares the canonical selector | Shipped | `0.12.0` |
-| 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Ready | - |
-| 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet`, same-witness operations, canonical-default builders, and existential `Map`/`Set` views | Parts 1 and 2 | Ready | - |
+| 2 | [ZEP-0232](../../zeps/ZEP-0232.md) | Evidence-indexed type parameters: static witness binders on class and method type parameters, canonical defaulting, nominal witness identity, erasure, and the forgetful unindexed view | Part 1 for canonical defaulting; coordinates with [ZEP-0015](../../zeps/ZEP-0015.md) | Shipped | `0.13.0` |
+| 3 | [ZEP-0233](../../zeps/ZEP-0233.md) | Evidence-indexed collection adoption: indexed `HashMap`, `HashSet`, `SortedMap`, and `SortedSet`, same-witness operations, canonical-default builders, and existential `Map`/`Set` views | Parts 1 and 2 | Shipped | `0.13.0` |
 
 ## Sequencing
 
@@ -35,14 +35,14 @@ relationship in a signature. Its design was accepted on 2026-12-23 with the `T w
 application spelling, canonical defaulting by omission, nominal arbitrary-witness identity, invariant
 indexed parameters, and erased runtime representation. It was implemented on 2026-12-27, including
 witness forwarding, erasure, runtime-test rejection, and API-index schema 39; the standard library is
-unchanged. The workstream part is `Ready`.
+unchanged. The workstream part shipped in `0.13.0`.
 
 Part 3 applies part 2 to the standard collections. Its design was accepted on 2026-12-23. It was
 implemented on 2026-12-27: indexed classes with canonical-defaulted applications, `HashSet` adopting
 the map witness, same-witness operations on the indexed classes, canonical-default builders,
 existential `Map`/`Set` views, witness-preserving views and iterators, and the unchanged unindexed
 `IdentityHashMap`; public `HashMap.fromOperations` remains removed. The standard-library API version
-is 35 and the API-index schema stays 39. The workstream part is `Ready`. Indexed contracts,
+is 35 and the API-index schema stays 39. The workstream part shipped in `0.13.0`. Indexed contracts,
 witness-parameterized builders, a separate ordering contract, key transformation helpers, and
 arbitrary-witness serialization remain follow-up work.
 

@@ -4,7 +4,7 @@ This page covers where tests live, which test shape to use, and how to verify a 
 running the full suite for every edit.
 
 The suite currently takes roughly **9 minutes**, so treat `mvn test` as the final gate, not the
-inner loop.
+inner loop. PR CI runs the formatting checklist check and the full test suite on `windows-latest`.
 
 ## Test layout
 
@@ -30,8 +30,14 @@ rather than in Java tests. See [`stdlib-suite-parity.md`](./stdlib-suite-parity.
 the command line, and the list of assertions that deliberately stay on the Java side.
 
 There is no `src/test/resources` tree. Java fixtures live under `fixtures/`, canonical Zeron source
-fixtures live under `src/test/fixtures/`, and generated Zeron projects are written to temporary
-directories.
+fixtures and non-source test baselines live under `src/test/fixtures/` (including the architecture
+legacy baseline under `src/test/fixtures/architecture/`), and generated Zeron projects are written
+to temporary directories.
+
+`ArchitectureBoundariesTest` parses the Java source tree and fails on new architecture or state-rule
+violations. It compares the current violation set with
+`src/test/fixtures/architecture/legacy-baseline.txt`; remove a baseline line when the violation is
+fixed.
 
 ## Three test shapes
 
@@ -75,20 +81,27 @@ baseline only with `-Dzeron.bytecode.baseline.update=true` after reviewing the m
 
 ```powershell
 # Full suite: final gate only, ~9 minutes
-mvn test
+.\mvnw.cmd test
 
 # One class
-mvn test -Dtest=FlowTypingTest
+.\mvnw.cmd test -Dtest=FlowTypingTest
 
 # One method
-mvn test -Dtest=FlowTypingTest#refinesNullableAndAnyValuesAcrossBranches
+.\mvnw.cmd test -Dtest=FlowTypingTest#refinesNullableAndAnyValuesAcrossBranches
 
 # Several classes
-mvn test -Dtest=FlowTypingTest,GenericFunctionTest
+.\mvnw.cmd test -Dtest=FlowTypingTest,GenericFunctionTest
+
+# Format changed Java files and update the checklist
+powershell -ExecutionPolicy Bypass -File scripts/format-changed.ps1
+
+# Verify changed Java files are listed and formatted
+powershell -ExecutionPolicy Bypass -File scripts/format-changed.ps1 -Check
 ```
 
-Add `-q` to reduce Maven noise when you only need the failure. Surefire splits the run across four
-forks; class-level filtering is much faster than running everything.
+Use `mvn` instead of `.\mvnw.cmd` if you prefer an installed Maven; use `./mvnw` on Unix-like
+shells. Add `-q` to reduce Maven noise when you only need the failure. Surefire splits the run across
+four forks; class-level filtering is much faster than running everything.
 
 Editor tests are separate:
 
@@ -154,10 +167,12 @@ old output. Do not delete `target/` for this cleanup; that is Maven's build dire
 ## Verification checklist
 
 - [ ] Focused tests for the changed layer pass.
-- [ ] `mvn compile` passes (this also reveals missing exhaustive-switch cases).
+- [ ] `mvnw.cmd compile` passes (this also reveals missing exhaustive-switch cases).
+- [ ] Changed Java files pass `scripts/format-changed.ps1 -Check`.
+- [ ] Architecture boundary tests pass; stale legacy baseline entries are removed when fixed.
 - [ ] Formatter and diagnostic catalog tests pass if either surface changed.
 - [ ] `dist/` removed before any Zeron program generation.
-- [ ] Full `mvn test` run once before declaring a compiler or resolver change done.
+- [ ] Full `mvnw.cmd test` run once before declaring a compiler or resolver change done.
 - [ ] `BytecodeQualityBaselineTest` passes, or a reviewed baseline update is included, when emission changes.
 - [ ] Editor tests run if the grammar or extension changed.
 
@@ -172,6 +187,9 @@ transcript, result schema, baseline comparison, and non-sandbox boundary.
 ## Related
 
 - [`agent-evaluation-harness.md`](./agent-evaluation-harness.md)
+- [`architecture-boundaries.md`](./architecture-boundaries.md)
+- [`java-style.md`](./java-style.md)
+- [`state-and-diagnostics.md`](./state-and-diagnostics.md)
 - [`compiler-changes.md`](./compiler-changes.md)
 - [`change-surface-map.md`](./change-surface-map.md)
 - [`generated-artifacts-and-release.md`](./generated-artifacts-and-release.md)

@@ -112,7 +112,7 @@ not edit generated class files as source; regenerate them from Java/Zeron source
 | `guide/` | User-facing tutorial; chapter order is in `guide/README.md`, not the file numbers |
 | `sample_programs/` | Runnable example projects (`jsonmodel`, `list_monad`, `query_engine`) |
 | `editors/vscode/` | VS Code extension, TextMate grammar, language client, and grammar tests |
-| `scripts/` | Release automation |
+| `scripts/` | Release automation and formatting policy checks |
 | `distribution/bin/` | Launcher scripts staged into release archives |
 | `target/`, `dist/` | Generated output; never edit as source |
 
@@ -151,6 +151,12 @@ Each set has a different job. Keep them separate:
 ## Change workflows
 
 - [`change-surface-map.md`](./documents/developer_guides/change-surface-map.md) — task to files.
+- [`architecture-boundaries.md`](./documents/developer_guides/architecture-boundaries.md) — Java
+  package layers, allowed dependencies, and migration boundaries.
+- [`state-and-diagnostics.md`](./documents/developer_guides/state-and-diagnostics.md) — per-run
+  state ownership, diagnostics, and exception policy.
+- [`java-style.md`](./documents/developer_guides/java-style.md) — Java formatting, imports,
+  documentation, and naming.
 - [`compiler-changes.md`](./documents/developer_guides/compiler-changes.md) — statements,
   declarations, expressions.
 - [`syntax-surface-checklist.md`](./documents/developer_guides/syntax-surface-checklist.md) — every

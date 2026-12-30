@@ -2,9 +2,14 @@
 
 ## Environment and Build
 
-- Use JDK 25 or later; `pom.xml` targets stable Java 25 without preview features. Use Maven:
-  `mvn compile` to compile and `mvn test` to run the test suite. The project depends on
-  Maven-managed libraries, so do not use a direct `javac` fallback.
+- Use JDK 25 or later; `pom.xml` targets stable Java 25 without preview features. Use the Maven
+  wrapper (`./mvnw.cmd` on Windows, `./mvnw` on Unix-like shells) or `mvn`: `mvnw.cmd compile` to
+  compile and `mvnw.cmd test` to run the test suite. The project depends on Maven-managed libraries,
+  so do not use a direct `javac` fallback.
+- Format changed Java files and update
+  `documents/developer_guides/java-formatting-checklist.txt` with
+  `powershell -ExecutionPolicy Bypass -File scripts/format-changed.ps1`. Use `-Check` to verify
+  changed files are listed and formatted; do not reformat unrelated files.
 - Before compiling Zeron source (including tests that generate Zeron programs), remove `dist/` so
   stale generated classes and interfaces do not accumulate. The compiler recreates it as needed;
   do not remove Maven's `target/` directory for this cleanup.
@@ -24,6 +29,12 @@ repository map and the compiler pipeline.
 
 Workflow guides:
 
+- [`architecture-boundaries.md`](./documents/developer_guides/architecture-boundaries.md) — Java
+  package layers, allowed dependencies, runtime namespaces, and migration boundaries.
+- [`state-and-diagnostics.md`](./documents/developer_guides/state-and-diagnostics.md) — per-run
+  state ownership, reentrancy, diagnostic flow, and exception policy.
+- [`java-style.md`](./documents/developer_guides/java-style.md) — Java formatting, imports,
+  declarations, documentation, and naming.
 - [`style-conventions.md`](./documents/developer_guides/style-conventions.md) — naming, feature
   grouping, declaration choice, data modeling, parameters, and fluent APIs.
 - [`compiler-changes.md`](./documents/developer_guides/compiler-changes.md) — statements,
@@ -69,7 +80,7 @@ Workflow guides:
 
 ## Validation
 
-- For compiler or resolver changes, run `mvn test` (or compile all Java sources using the command above when Maven is unavailable). Keep in mind `mvn test` takes around 9 minutes for the current build, so the full test suite should be ran sparingly.
+- For compiler or resolver changes, run `mvnw.cmd test` (or compile all Java sources using the command above when Maven is unavailable). Keep in mind the full test suite takes around 9 minutes for the current build, so it should be ran sparingly. Focused runs include `ArchitectureBoundariesTest` for layer/state rules and `scripts/format-changed.ps1 -Check` for formatting.
 - For function-shape identity changes, run the canonical key tests; inspect generated interface names and method descriptors with `javap` when bytecode identity matters.
 - For lambda-lowering changes, and inspect generated shape interfaces with `javap -classpath dist` when bytecode shape matters.
 - Keep changes scoped to the behavior being changed. Maintain the stable Java 25 target and do not change generated outputs as incidental cleanup.

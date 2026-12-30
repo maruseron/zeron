@@ -1,0 +1,6 @@
+# Java files formatted with Palantir Java Format through Spotless.
+# One repository-relative path per line, sorted.
+# Run scripts/format-changed.ps1 after editing Java files; it formats changed
+# files and adds new ones here. -Check verifies changed files in CI.
+# Do not remove entries for files that still exist.
+src/test/java/com/maruseron/zeron/ArchitectureBoundariesTest.java

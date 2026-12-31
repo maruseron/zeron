@@ -1,6 +1,5 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ContractComposition;
@@ -4635,7 +4634,8 @@ final class BytecodeEmitter {
                     return;
                 }
             }
-            Zeron.debug("emitVariable missing symbol: " + name.lexeme() + " locals=" + context.symbols.getLocals());
+            context.runDiagnostics.debug(
+                    () -> "emitVariable missing symbol: " + name.lexeme() + " locals=" + context.symbols.getLocals());
             throw new IllegalStateException("Unknown symbol: " + name.lexeme());
         }
         final var binding = context.symbols.getSymbol(name);

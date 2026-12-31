@@ -55,8 +55,10 @@ Follow these rules:
 - **Diagnose, do not print.** Phases must not print diagnostics to `System.out` or `System.err`,
   set static error flags, call `System.exit`, or write output files to report a user error.
 - **Warnings and lint are per-run data.** Collect warnings, lint errors, and their de-duplication
-  keys in the per-run context or a per-run diagnostics collector, not in a static list. The
-  effective lint policy is passed in as an option and applied by the phase that emits the lint.
+  keys in the per-run context or a per-run diagnostics collector (`diagnostic.RunDiagnostics`), not
+  in a static list. The effective lint policy is passed in as an option and applied by the phase
+  that emits the lint. Parser, resolver, compiler, CLI, REPL, check, and LSP share one handle per
+  run so parser-local lints reach the same result and policy.
 - **Abort through one policy point, and recover at declaration boundaries.** Stop
   declaration-local resolution with `ResolutionError` when continuing would be unsound; catch it
   at the declaration boundary, record it, and continue with other declarations where the resolver
@@ -102,9 +104,8 @@ relevant part when touching the code.
 
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
-| `Zeron` global diagnostic, warning, lint, and debug state | 13 mutable static flags and 6 static mutable collections in `Zeron.java`; 9 `Zeron.resolutionError` calls (only legacy `domain.SymbolTable`), 56 `Zeron.lint` calls, and 13 `Zeron.debug` calls | Move flags/warnings/lint into the per-run context or CLI invocation object; resolution aborts already route through per-run `ResolutionDiagnostics.abort` and stay cheap; move the remaining `SymbolTable` policy point and lint/debug calls into per-run handles |
-| `analize` imports `Zeron` | 8 of 66 resolver files; also `Parser`, `Scanner`, `SymbolTable`, and `BytecodeEmitter` | Route diagnostics through the phase result/context; remove the imports |
-| Global warnings consumed by resolution and compilation | `Resolver` passes `Zeron.warnings()` into `ResolutionResult`; `Compiler` reads `Zeron.warnings()` and calls `Zeron.setLintPolicy` | Return warnings/lint from the context; pass lint policy as an option |
+| `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`; 9 `Zeron.resolutionError` calls (only legacy `domain.SymbolTable`). Phase warnings, lint, and debug now use per-run `RunDiagnostics` | Move the remaining flags into the CLI invocation object; move the `SymbolTable` policy point off `Zeron` in Part 2 |
+| `scan` and `domain.SymbolTable` import `Zeron` | `Scanner` reports through `Zeron`; `SymbolTable` uses the legacy `Zeron.resolutionError` policy point | Return scanner diagnostics through `ScanResult`; move `ResolutionError` to `domain` and inject the abort callback |
 | Global newtype registry | `domain/NewtypeRepresentations.REPRESENTATIONS` static map, cleared by `ResolutionService.resolveUnitsWithDiagnostics` | Store registrations in `ResolutionContext`/`ResolutionResult` |
 | Global synthetic scope counters | `analize/Resolver.LAMBDA_TYPE_SCOPES`, `analize/LambdaConstraintCollector.SCOPES`, `domain/CapturedTypeDescriptor.NEXT_ID`, `domain/JavaGenericSignatureParser.SCOPE_IDS`, `domain/TypeParameterDescriptor.NEXT_SCOPE_ID`, `domain/ZeronLibraryIndex.READ_SCOPE_IDS` | Allocate scope and synthetic IDs in the per-run context |
 | Global AST flatten cache | `ast/NamespaceMembers.FLATTEN_CACHE` static map and `FLATTEN_QUEUE` static queue | Keep only if pure, immutable-keyed, and thread-safe; otherwise move to the per-run context |

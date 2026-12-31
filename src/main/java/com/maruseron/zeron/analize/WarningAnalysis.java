@@ -1,20 +1,18 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
-import com.maruseron.zeron.ast.ImportDeclaration;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.FloatDescriptor;
 import com.maruseron.zeron.domain.FunctionDescriptor;
-import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.UnitDescriptor;
-import com.maruseron.zeron.domain.FloatDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
@@ -34,78 +32,96 @@ final class WarningAnalysis {
         collectLexicalReassignmentsInUnits(context, units);
         for (final var unit : units) {
             if (unit.metadataOnly() || isBundledStandardLibrary(unit)) continue;
-            reportUnusedImports(unit);
+            reportUnusedImports(context, unit);
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = member.declaration();
                 if (declaration instanceof Stmt.Var variable) {
-                    reportUnusedVariable(usedDeclarations, variable);
+                    reportUnusedVariable(context, usedDeclarations, variable);
                     reportNeverReassignedMut(context, variable);
                     reportUsedUnderscore(context, variable);
-                    reportUnusedConstant(usedDeclarations, variable);
-                    reportRedundantTypeAnnotation(variable);
-                    reportNullableLocalLints(variable);
-                    reportUnreleasedDisposable(variable);
+                    reportUnusedConstant(context, usedDeclarations, variable);
+                    reportRedundantTypeAnnotation(context, variable);
+                    reportNullableLocalLints(context, variable);
+                    reportUnreleasedDisposable(context, variable);
                 } else if (declaration instanceof Stmt.Function function) {
-                    reportUnusedFunction(usedDeclarations, function);
+                    reportUnusedFunction(context, usedDeclarations, function);
                     if (!function.isPublic()) {
                         reportUnusedParameters(context, usedDeclarations, function.parameters(), function.body());
                     }
                     reportUnusedTypeParameters(context, function.typeDescriptor(), function.name());
                     reportPrivateTypeLeak(context, function.name(), function.typeDescriptor(), function.isPublic());
                     if (function.body().isEmpty()) {
-                        Zeron.lint(function.name(), DiagnosticCatalog.EMPTY_BLOCK,
-                                "This function body is empty.");
+                        context.diagnostics.lint(
+                                function.name(), DiagnosticCatalog.EMPTY_BLOCK, "This function body is empty.");
                     }
-                    reportUnconditionalDirectRecursion(function);
+                    reportUnconditionalDirectRecursion(context, function);
                     reportProjection(context, function.parameters(), function.typeDescriptor(), false);
-                    reportNullableReturn(function.name(), function.typeDescriptor(), false,
-                            function.isPublic(), "Function");
+                    reportNullableReturn(
+                            context,
+                            function.name(),
+                            function.typeDescriptor(),
+                            false,
+                            function.isPublic(),
+                            "Function");
                     analyzeBody(context, function.body(), usedDeclarations);
                 } else if (declaration instanceof Stmt.ClassDecl type) {
                     if (!type.isEffect()) {
-                        reportUnusedPrivateType(usedDeclarations, type.name(), type.isPublic());
+                        reportUnusedPrivateType(context, usedDeclarations, type.name(), type.isPublic());
                     }
                     analyzeClass(context, type);
                 } else if (declaration instanceof Stmt.SumDecl type) {
-                    reportUnusedPrivateType(usedDeclarations, type.name(), type.isPublic());
-                    reportUnusedSumCases(usedDeclarations, type);
+                    reportUnusedPrivateType(context, usedDeclarations, type.name(), type.isPublic());
+                    reportUnusedSumCases(context, usedDeclarations, type);
                 } else if (declaration instanceof Stmt.ProductDecl type) {
-                    reportUnusedPrivateType(usedDeclarations, type.name(), type.isPublic());
+                    reportUnusedPrivateType(context, usedDeclarations, type.name(), type.isPublic());
                 } else if (declaration instanceof Stmt.NewtypeDecl type) {
-                    reportUnusedPrivateType(usedDeclarations, type.name(), type.isPublic());
+                    reportUnusedPrivateType(context, usedDeclarations, type.name(), type.isPublic());
                 } else if (declaration instanceof Stmt.EffectAliasDecl type) {
-                    reportUnusedEffectAlias(usedDeclarations, type.name(), type.isPublic());
+                    reportUnusedEffectAlias(context, usedDeclarations, type.name(), type.isPublic());
                 }
             }
         }
     }
 
-    private static void analyzeClass(final ResolutionContext context,
-                                     final Stmt.ClassDecl declaration) {
+    private static void analyzeClass(final ResolutionContext context, final Stmt.ClassDecl declaration) {
         final var contractMethods = contractMethodNames(context, declaration);
         final var used = new HashSet<Token>(context.referenceTargets.values());
         for (final var field : declaration.fields()) {
-            if (!declaration.isPublic() && !field.readOnly() && !field.name().lexeme().startsWith("_")
+            if (!declaration.isPublic()
+                    && !field.readOnly()
+                    && !field.name().lexeme().startsWith("_")
                     && !used.contains(field.name())) {
-                Zeron.lint(field.name(), DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
+                context.diagnostics.lint(
+                        field.name(),
+                        DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
                         "Private member '" + field.name().lexeme() + "' is never referenced.");
             }
         }
         for (final var property : declaration.properties()) {
-            if (!property.isPublic() && !property.name().lexeme().startsWith("_")
-                    && !used.contains(property.name())) {
-                Zeron.lint(property.name(), DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
+            if (!property.isPublic() && !property.name().lexeme().startsWith("_") && !used.contains(property.name())) {
+                context.diagnostics.lint(
+                        property.name(),
+                        DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
                         "Private member '" + property.name().lexeme() + "' is never referenced.");
             }
         }
         for (final var method : declaration.methods()) {
             final var contractMethod = contractMethods.contains(method.name().lexeme());
             reportProjection(context, method.parameters(), method.typeDescriptor(), contractMethod);
-            reportNullableReturn(method.name(), method.typeDescriptor(), contractMethod,
-                    declaration.isPublic() && method.isPublic(), "Method");
-            if (!contractMethod && !method.isPublic() && !method.name().lexeme().startsWith("_")
+            reportNullableReturn(
+                    context,
+                    method.name(),
+                    method.typeDescriptor(),
+                    contractMethod,
+                    declaration.isPublic() && method.isPublic(),
+                    "Method");
+            if (!contractMethod
+                    && !method.isPublic()
+                    && !method.name().lexeme().startsWith("_")
                     && !used.contains(method.name())) {
-                Zeron.lint(method.name(), DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
+                context.diagnostics.lint(
+                        method.name(),
+                        DiagnosticCatalog.UNUSED_PRIVATE_MEMBER,
                         "Private member '" + method.name().lexeme() + "' is never referenced.");
             }
             if (!method.isPublic()) {
@@ -114,16 +130,23 @@ final class WarningAnalysis {
         }
         for (final var implementation : declaration.higherKindedImplementations()) {
             for (final var method : implementation.methods()) {
-                reportProjection(context, method.methodSignature().parameters(),
-                        method.methodSignature().typeDescriptor(), true);
-                reportNullableReturn(method.requirementName(),
-                        method.methodSignature().typeDescriptor(), true, false, "Method");
+                reportProjection(
+                        context,
+                        method.methodSignature().parameters(),
+                        method.methodSignature().typeDescriptor(),
+                        true);
+                reportNullableReturn(
+                        context,
+                        method.requirementName(),
+                        method.methodSignature().typeDescriptor(),
+                        true,
+                        false,
+                        "Method");
             }
         }
     }
 
-    private static Set<String> contractMethodNames(final ResolutionContext context,
-                                                   final Stmt.ClassDecl declaration) {
+    private static Set<String> contractMethodNames(final ResolutionContext context, final Stmt.ClassDecl declaration) {
         final var names = new HashSet<String>();
         for (final var applied : ContractComposition.forClass(context, declaration)) {
             for (final var method : applied.declaration().methods()) {
@@ -142,21 +165,21 @@ final class WarningAnalysis {
         final var path = unit.sourcePath();
         if (path == null) return false;
         final var normalized = path.replace('\\', '/');
-        return normalized.startsWith("zeron/") || normalized.matches("root\\d+/zeron/.*")
+        return normalized.startsWith("zeron/")
+                || normalized.matches("root\\d+/zeron/.*")
                 || normalized.startsWith("/stdlib/")
                 || normalized.startsWith("stdlib/");
     }
 
-    private static void reportUnusedVariable(final Set<Token> used, final Stmt.Var variable) {
+    private static void reportUnusedVariable(
+            final ResolutionContext context, final Set<Token> used, final Stmt.Var variable) {
         final var name = variable.name();
-        if (variable.isPublic() || isSynthetic(name) || name.lexeme().startsWith("_")
-                || used.contains(name)) return;
-        Zeron.lint(name, DiagnosticCatalog.UNUSED_LOCAL_VARIABLE,
-                "Variable '" + name.lexeme() + "' is never used.");
+        if (variable.isPublic() || isSynthetic(name) || name.lexeme().startsWith("_") || used.contains(name)) return;
+        context.diagnostics.lint(
+                name, DiagnosticCatalog.UNUSED_LOCAL_VARIABLE, "Variable '" + name.lexeme() + "' is never used.");
     }
 
-    private static void reportNeverReassignedMut(final ResolutionContext context,
-                                                 final Stmt.Var variable) {
+    private static void reportNeverReassignedMut(final ResolutionContext context, final Stmt.Var variable) {
         final var name = variable.name();
         if (!variable.mutability().isReassignable()
                 || variable.isPublic()
@@ -167,14 +190,17 @@ final class WarningAnalysis {
             return;
         }
         final var mutableReference = isMutableReference(variable.type());
-        Zeron.lint(name, DiagnosticCatalog.NEVER_REASSIGNED_MUT, mutableReference
-                ? "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; its "
-                        + "type '" + TypeFormatter.format(variable.type()) + "' already permits "
-                        + "mutation, and 'let mut' only allows the name to be reassigned. Use "
-                        + "'let'."
-                : "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; "
-                        + "'let mut' controls reassignment, not mutation permission, which comes "
-                        + "from '&T'. Use 'let'.");
+        context.diagnostics.lint(
+                name,
+                DiagnosticCatalog.NEVER_REASSIGNED_MUT,
+                mutableReference
+                        ? "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; its "
+                                + "type '" + TypeFormatter.format(variable.type()) + "' already permits "
+                                + "mutation, and 'let mut' only allows the name to be reassigned. Use "
+                                + "'let'."
+                        : "Local '" + name.lexeme() + "' is declared 'let mut' but never reassigned; "
+                                + "'let mut' controls reassignment, not mutation permission, which comes "
+                                + "from '&T'. Use 'let'.");
     }
 
     /// True when `type` is a mutable reference, optionally nullable. A `let mut` binding of such a
@@ -185,151 +211,178 @@ final class WarningAnalysis {
         return unwrapped instanceof ReferenceDescriptor;
     }
 
-    private static void reportUnusedFunction(final Set<Token> used, final Stmt.Function function) {
+    private static void reportUnusedFunction(
+            final ResolutionContext context, final Set<Token> used, final Stmt.Function function) {
         final var name = function.name();
-        if (function.isPublic() || isSynthetic(name) || name.lexeme().equals("main")
+        if (function.isPublic()
+                || isSynthetic(name)
+                || name.lexeme().equals("main")
                 || name.lexeme().startsWith("_")
                 || used.contains(name)) {
             return;
         }
-        Zeron.lint(name, DiagnosticCatalog.UNUSED_FUNCTION,
-                "Function '" + name.lexeme() + "' is never used.");
+        context.diagnostics.lint(
+                name, DiagnosticCatalog.UNUSED_FUNCTION, "Function '" + name.lexeme() + "' is never used.");
     }
 
-    private static void reportUnusedParameters(final ResolutionContext context,
-                                               final Set<Token> used,
-                                               final List<Token> parameters,
-                                               final List<Stmt> body) {
+    private static void reportUnusedParameters(
+            final ResolutionContext context,
+            final Set<Token> used,
+            final List<Token> parameters,
+            final List<Stmt> body) {
         for (final var parameter : parameters) {
             if (parameter.lexeme().equals("this")
                     || parameter.lexeme().startsWith("_")
                     || used.contains(parameter)
                     || isSynthetic(parameter)) continue;
-            Zeron.lint(parameter, DiagnosticCatalog.UNUSED_PARAMETER,
+            context.diagnostics.lint(
+                    parameter,
+                    DiagnosticCatalog.UNUSED_PARAMETER,
                     "Parameter '" + parameter.lexeme() + "' is never used.");
         }
     }
 
-    private static void reportUnusedPrivateType(final Set<Token> used,
-                                                final Token name,
-                                                final boolean isPublic) {
-        if (isPublic || name.lexeme().startsWith("_") || isSynthetic(name)
-                || used.contains(name)) return;
-        Zeron.lint(name, DiagnosticCatalog.UNUSED_PRIVATE_TYPE,
+    private static void reportUnusedPrivateType(
+            final ResolutionContext context, final Set<Token> used, final Token name, final boolean isPublic) {
+        if (isPublic || name.lexeme().startsWith("_") || isSynthetic(name) || used.contains(name)) return;
+        context.diagnostics.lint(
+                name,
+                DiagnosticCatalog.UNUSED_PRIVATE_TYPE,
                 "Private type '" + name.lexeme() + "' is never referenced.");
     }
 
-    private static void reportUnusedConstant(final Set<Token> used, final Stmt.Var variable) {
+    private static void reportUnusedConstant(
+            final ResolutionContext context, final Set<Token> used, final Stmt.Var variable) {
         final var name = variable.name();
-        if (variable.isPublic() || name.lexeme().startsWith("_") || isSynthetic(name)
-                || used.contains(name)) return;
-        Zeron.lint(name, DiagnosticCatalog.UNUSED_CONSTANT,
+        if (variable.isPublic() || name.lexeme().startsWith("_") || isSynthetic(name) || used.contains(name)) return;
+        context.diagnostics.lint(
+                name,
+                DiagnosticCatalog.UNUSED_CONSTANT,
                 "Private constant '" + name.lexeme() + "' is never referenced.");
     }
 
-    private static void reportUsedUnderscore(final ResolutionContext context,
-                                             final Stmt.Var variable) {
+    private static void reportUsedUnderscore(final ResolutionContext context, final Stmt.Var variable) {
         if (!variable.name().lexeme().equals("_")) return;
         final var referenced = context.referenceTargets.keySet().stream()
                 .anyMatch(reference -> reference.lexeme().equals("_"));
         if (referenced) {
-            Zeron.lint(variable.name(), DiagnosticCatalog.USED_UNDERSCORE_BINDING,
+            context.diagnostics.lint(
+                    variable.name(),
+                    DiagnosticCatalog.USED_UNDERSCORE_BINDING,
                     "Binding '_' is referenced; use a real binding name instead.");
         }
     }
 
-    private static void reportRedundantTypeAnnotation(final Stmt.Var variable) {
-        if (variable.isPublic() || variable.initializer() == null
-                || variable.type() == null || variable.initializer().getType() == null
+    private static void reportRedundantTypeAnnotation(final ResolutionContext context, final Stmt.Var variable) {
+        if (variable.isPublic()
+                || variable.initializer() == null
+                || variable.type() == null
+                || variable.initializer().getType() == null
                 || variable.name().lexeme().startsWith("_")) return;
         if (variable.type().equals(variable.initializer().getType())) {
-            Zeron.lint(variable.name(), DiagnosticCatalog.REDUNDANT_TYPE_ANNOTATION,
+            context.diagnostics.lint(
+                    variable.name(),
+                    DiagnosticCatalog.REDUNDANT_TYPE_ANNOTATION,
                     "The local type annotation repeats the inferred type.");
         }
     }
 
-    private static void reportNullableLocalLints(final Stmt.Var variable) {
+    private static void reportNullableLocalLints(final ResolutionContext context, final Stmt.Var variable) {
         if (!(variable.type() instanceof NullableDescriptor)) return;
         if (variable.initializer() == null) return;
         final var initializerType = variable.initializer().getType();
         if (initializerType instanceof NullDescriptor) {
-            Zeron.lint(variable.name(), DiagnosticCatalog.NULLABLE_LOCAL_NEVER_NONNULL,
-                    "Nullable local '" + variable.name().lexeme()
-                            + "' is never initialized with a non-null value.");
+            context.diagnostics.lint(
+                    variable.name(),
+                    DiagnosticCatalog.NULLABLE_LOCAL_NEVER_NONNULL,
+                    "Nullable local '" + variable.name().lexeme() + "' is never initialized with a non-null value.");
         } else if (initializerType != null
                 && !(initializerType instanceof NullableDescriptor)
                 && !(initializerType instanceof NullDescriptor)) {
-            Zeron.lint(variable.name(), DiagnosticCatalog.NULLABLE_LOCAL_ALWAYS_NONNULL,
-                    "Nullable local '" + variable.name().lexeme()
-                            + "' is provably non-null after initialization.");
+            context.diagnostics.lint(
+                    variable.name(),
+                    DiagnosticCatalog.NULLABLE_LOCAL_ALWAYS_NONNULL,
+                    "Nullable local '" + variable.name().lexeme() + "' is provably non-null after initialization.");
         }
     }
 
-    private static void reportUnreleasedDisposable(final Stmt.Var variable) {
+    private static void reportUnreleasedDisposable(final ResolutionContext context, final Stmt.Var variable) {
         final var text = String.valueOf(variable.type());
         final var initializerText = variable.initializer() == null
-                ? "" : String.valueOf(variable.initializer().getType());
+                ? ""
+                : String.valueOf(variable.initializer().getType());
         if (text.contains("Disposable") || initializerText.contains("Disposable")) {
-            Zeron.lint(variable.name(), DiagnosticCatalog.UNRELEASED_DISPOSABLE,
+            context.diagnostics.lint(
+                    variable.name(),
+                    DiagnosticCatalog.UNRELEASED_DISPOSABLE,
                     "Locally owned Disposable '" + variable.name().lexeme()
                             + "' should be released with using or otherwise returned.");
         }
     }
 
-    private static void reportUnusedSumCases(final Set<Token> used, final Stmt.SumDecl sum) {
+    private static void reportUnusedSumCases(
+            final ResolutionContext context, final Set<Token> used, final Stmt.SumDecl sum) {
         for (final var sumCase : sum.cases()) {
-            if (sumCase.name().lexeme().startsWith("_") || isSynthetic(sumCase.name())
-                    || used.contains(sumCase.name()) || sum.isPublic()) continue;
-            Zeron.lint(sumCase.name(), DiagnosticCatalog.UNUSED_SUM_CASE,
+            if (sumCase.name().lexeme().startsWith("_")
+                    || isSynthetic(sumCase.name())
+                    || used.contains(sumCase.name())
+                    || sum.isPublic()) continue;
+            context.diagnostics.lint(
+                    sumCase.name(),
+                    DiagnosticCatalog.UNUSED_SUM_CASE,
                     "Private sum case '" + sumCase.name().lexeme() + "' is never used.");
         }
     }
 
-    private static void reportUnusedEffectAlias(final Set<Token> used,
-                                                final Token name,
-                                                final boolean isPublic) {
-        if (isPublic || name.lexeme().startsWith("_") || isSynthetic(name)
-                || used.contains(name)) return;
-        Zeron.lint(name, DiagnosticCatalog.UNUSED_EFFECT_ROW_ALIAS,
+    private static void reportUnusedEffectAlias(
+            final ResolutionContext context, final Set<Token> used, final Token name, final boolean isPublic) {
+        if (isPublic || name.lexeme().startsWith("_") || isSynthetic(name) || used.contains(name)) return;
+        context.diagnostics.lint(
+                name,
+                DiagnosticCatalog.UNUSED_EFFECT_ROW_ALIAS,
                 "Private effect-row alias '" + name.lexeme() + "' is never referenced.");
     }
 
-    private static void reportPrivateTypeLeak(final ResolutionContext context,
-                                              final Token name,
-                                              final FunctionDescriptor descriptor,
-                                              final boolean isPublic) {
+    private static void reportPrivateTypeLeak(
+            final ResolutionContext context,
+            final Token name,
+            final FunctionDescriptor descriptor,
+            final boolean isPublic) {
         if (!isPublic) return;
         final var text = String.valueOf(descriptor);
         for (final var privateType : context.classes.entrySet()) {
-            if (!privateType.getValue().isPublic()
-                    && text.contains(privateType.getKey())) {
-                Zeron.lint(name, DiagnosticCatalog.PRIVATE_TYPE_LEAK,
-                        "Public signature '" + name.lexeme()
-                                + "' exposes private type '" + privateType.getKey() + "'.");
+            if (!privateType.getValue().isPublic() && text.contains(privateType.getKey())) {
+                context.diagnostics.lint(
+                        name,
+                        DiagnosticCatalog.PRIVATE_TYPE_LEAK,
+                        "Public signature '" + name.lexeme() + "' exposes private type '" + privateType.getKey()
+                                + "'.");
                 return;
             }
         }
         for (final var privateType : context.sums.entrySet()) {
-            if (!privateType.getValue().isPublic()
-                    && text.contains(privateType.getKey())) {
-                Zeron.lint(name, DiagnosticCatalog.PRIVATE_TYPE_LEAK,
-                        "Public signature '" + name.lexeme()
-                                + "' exposes private type '" + privateType.getKey() + "'.");
+            if (!privateType.getValue().isPublic() && text.contains(privateType.getKey())) {
+                context.diagnostics.lint(
+                        name,
+                        DiagnosticCatalog.PRIVATE_TYPE_LEAK,
+                        "Public signature '" + name.lexeme() + "' exposes private type '" + privateType.getKey()
+                                + "'.");
                 return;
             }
         }
     }
 
-    private static void reportUnusedTypeParameters(final ResolutionContext context,
-                                                   final FunctionDescriptor descriptor,
-                                                   final Token declarationName) {
+    private static void reportUnusedTypeParameters(
+            final ResolutionContext context, final FunctionDescriptor descriptor, final Token declarationName) {
         if (descriptor == null) return;
         for (final var parameter : descriptor.typeParameters()) {
             final var name = parameter.name();
             if (name == null || name.startsWith("_")) continue;
             final var text = descriptor.toString();
             if (!text.contains(name)) {
-                Zeron.lint(declarationName, DiagnosticCatalog.UNUSED_TYPE_PARAMETER,
+                context.diagnostics.lint(
+                        declarationName,
+                        DiagnosticCatalog.UNUSED_TYPE_PARAMETER,
                         "Generic type parameter '" + name + "' is unused.");
             }
         }
@@ -339,9 +392,7 @@ final class WarningAnalysis {
         return name.lexeme().contains("$");
     }
 
-    private static void collectDefUse(final Stmt statement,
-                                      final Set<String> reads,
-                                      final Map<String, Token> writes) {
+    private static void collectDefUse(final Stmt statement, final Set<String> reads, final Map<String, Token> writes) {
         if (statement instanceof Stmt.Var variable) {
             collectDefUse(variable.initializer(), reads, writes);
         } else if (statement instanceof Stmt.Expression expression) {
@@ -359,9 +410,7 @@ final class WarningAnalysis {
         }
     }
 
-    private static void collectDefUse(final Expr expression,
-                                      final Set<String> reads,
-                                      final Map<String, Token> writes) {
+    private static void collectDefUse(final Expr expression, final Set<String> reads, final Map<String, Token> writes) {
         if (expression == null) return;
         if (expression instanceof Expr.Assignment assignment) {
             writes.put(assignment.name.lexeme(), assignment.name);
@@ -384,10 +433,13 @@ final class WarningAnalysis {
         }
     }
 
-    private static void reportUnconditionalDirectRecursion(final Stmt.Function function) {
+    private static void reportUnconditionalDirectRecursion(
+            final ResolutionContext context, final Stmt.Function function) {
         for (final var statement : function.body()) {
             if (containsDirectCall(statement, function.name().lexeme())) {
-                Zeron.lint(function.name(), DiagnosticCatalog.UNCONDITIONAL_DIRECT_RECURSION,
+                context.diagnostics.lint(
+                        function.name(),
+                        DiagnosticCatalog.UNCONDITIONAL_DIRECT_RECURSION,
                         "Function '" + function.name().lexeme()
                                 + "' directly recurses without an established base case.");
                 return;
@@ -422,14 +474,13 @@ final class WarningAnalysis {
             return containsDirectCall(invoke.callee, name);
         }
         if (expression instanceof Expr.Binary binary) {
-            return containsDirectCall(binary.left, name)
-                    || containsDirectCall(binary.right, name);
+            return containsDirectCall(binary.left, name) || containsDirectCall(binary.right, name);
         }
         return false;
     }
 
-    private static void collectLexicalReassignmentsInUnits(final ResolutionContext context,
-                                                           final List<CompilationUnit> units) {
+    private static void collectLexicalReassignmentsInUnits(
+            final ResolutionContext context, final List<CompilationUnit> units) {
         for (final var unit : units) {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = member.declaration();
@@ -446,8 +497,7 @@ final class WarningAnalysis {
         }
     }
 
-    private static void collectLexicalReassignments(final ResolutionContext context,
-                                                    final List<Stmt> statements) {
+    private static void collectLexicalReassignments(final ResolutionContext context, final List<Stmt> statements) {
         for (final var statement : statements) {
             if (statement instanceof Stmt.Block block) {
                 collectLexicalReassignments(context, block.statements());
@@ -478,8 +528,7 @@ final class WarningAnalysis {
         }
     }
 
-    private static void collectLexicalReassignment(final ResolutionContext context,
-                                                   final Expr expression) {
+    private static void collectLexicalReassignment(final ResolutionContext context, final Expr expression) {
         if (expression == null) return;
         if (expression instanceof Expr.Assignment assignment) {
             context.reassignedBindingNames.add(assignment.name.lexeme());
@@ -500,7 +549,7 @@ final class WarningAnalysis {
         }
     }
 
-    private static void reportUnusedImports(final CompilationUnit unit) {
+    private static void reportUnusedImports(final ResolutionContext context, final CompilationUnit unit) {
         if (unit.imports().isEmpty() || unit.tokens().isEmpty()) return;
         final var identifierCounts = new HashMap<String, Integer>();
         for (final var token : unit.tokens()) {
@@ -511,49 +560,62 @@ final class WarningAnalysis {
         for (final var imported : unit.imports()) {
             if (imported.onDemand() || imported.localName().startsWith("_")) continue;
             if (identifierCounts.getOrDefault(imported.localName(), 0) > 1) continue;
-            Zeron.lint(imported.location(), DiagnosticCatalog.UNUSED_IMPORT,
+            context.diagnostics.lint(
+                    imported.location(),
+                    DiagnosticCatalog.UNUSED_IMPORT,
                     "Import '" + imported.localName() + "' is never used.");
         }
     }
 
-    private static void reportProjection(final ResolutionContext context,
-                                         final List<Token> parameters,
-                                         final TypeDescriptor descriptor,
-                                         final boolean contractMethod) {
+    private static void reportProjection(
+            final ResolutionContext context,
+            final List<Token> parameters,
+            final TypeDescriptor descriptor,
+            final boolean contractMethod) {
         if (contractMethod) return;
-        final var parameterTypes = descriptor instanceof FunctionDescriptor function
-                ? function.parameters() : List.<TypeDescriptor>of();
+        final var parameterTypes =
+                descriptor instanceof FunctionDescriptor function ? function.parameters() : List.<TypeDescriptor>of();
         for (var index = 0; index < Math.min(parameters.size(), parameterTypes.size()); index++) {
             if (!(parameterTypes.get(index) instanceof ReferenceDescriptor)) continue;
             final var parameter = parameters.get(index);
             if (parameter.lexeme().startsWith("_")) continue;
             final var references = context.referenceTargets.entrySet().stream()
                     .filter(entry -> entry.getValue().equals(parameter))
-                    .map(Map.Entry::getKey).toList();
-            if (references.isEmpty()
-                    || references.stream().anyMatch(context.mutableUses::contains)) {
+                    .map(Map.Entry::getKey)
+                    .toList();
+            if (references.isEmpty() || references.stream().anyMatch(context.mutableUses::contains)) {
                 continue;
             }
-            Zeron.lint(parameter, DiagnosticCatalog.UNNECESSARY_MUTABLE_PROJECTION,
+            context.diagnostics.lint(
+                    parameter,
+                    DiagnosticCatalog.UNNECESSARY_MUTABLE_PROJECTION,
                     "Parameter '" + parameter.lexeme()
                             + "' is never used mutably; narrow its mutable reference to a read-only value.");
         }
     }
 
-    private static void reportNullableReturn(final Token name, final TypeDescriptor descriptor,
-                                             final boolean contractMethod, final boolean publicApi,
-                                             final String kind) {
-        if (contractMethod || !publicApi || !(descriptor instanceof FunctionDescriptor function)
+    private static void reportNullableReturn(
+            final ResolutionContext context,
+            final Token name,
+            final TypeDescriptor descriptor,
+            final boolean contractMethod,
+            final boolean publicApi,
+            final String kind) {
+        if (contractMethod
+                || !publicApi
+                || !(descriptor instanceof FunctionDescriptor function)
                 || !(function.returnType() instanceof NullableDescriptor nullable)
-                || isSynthetic(name) || name.lexeme().startsWith("_")) return;
-        Zeron.lint(name, DiagnosticCatalog.NULLABLE_RETURN_TYPE,
+                || isSynthetic(name)
+                || name.lexeme().startsWith("_")) return;
+        context.diagnostics.lint(
+                name,
+                DiagnosticCatalog.NULLABLE_RETURN_TYPE,
                 kind + " '" + name.lexeme() + "' returns a nullable '"
                         + TypeFormatter.format(nullable)
                         + "'; consider returning Option<T> or Result<T, _> instead.");
     }
 
-    private static void analyzeBody(final ResolutionContext context, final List<Stmt> body,
-                                    final Set<Token> used) {
+    private static void analyzeBody(final ResolutionContext context, final List<Stmt> body, final Set<Token> used) {
         var terminated = false;
         final var pendingWrites = new HashMap<String, Token>();
         for (var index = 0; index < body.size(); index++) {
@@ -561,16 +623,18 @@ final class WarningAnalysis {
             if (terminated) {
                 final var token = statementToken(statement);
                 if (token != null) {
-                    Zeron.lint(token, DiagnosticCatalog.UNREACHABLE_STATEMENT,
-                            "This statement is unreachable.");
+                    context.diagnostics.lint(
+                            token, DiagnosticCatalog.UNREACHABLE_STATEMENT, "This statement is unreachable.");
                 }
             }
             if (index == body.size() - 1
                     && statement instanceof Stmt.Return returned
                     && (returned.value() == null
-                    || returned.value() instanceof Expr.Variable variable
-                    && variable.name.lexeme().equals("Unit"))) {
-                Zeron.lint(returned.location(), DiagnosticCatalog.REDUNDANT_UNIT_RETURN,
+                            || returned.value() instanceof Expr.Variable variable
+                                    && variable.name.lexeme().equals("Unit"))) {
+                context.diagnostics.lint(
+                        returned.location(),
+                        DiagnosticCatalog.REDUNDANT_UNIT_RETURN,
                         "This final return of Unit is redundant.");
             }
             final var reads = new HashSet<String>();
@@ -579,9 +643,10 @@ final class WarningAnalysis {
             for (final var write : writes.entrySet()) {
                 final var previous = pendingWrites.get(write.getKey());
                 if (previous != null && !reads.contains(write.getKey())) {
-                    Zeron.lint(previous, DiagnosticCatalog.DEAD_STORE,
-                            "The previous value of '" + write.getKey()
-                                    + "' is overwritten before it is read.");
+                    context.diagnostics.lint(
+                            previous,
+                            DiagnosticCatalog.DEAD_STORE,
+                            "The previous value of '" + write.getKey() + "' is overwritten before it is read.");
                 }
                 pendingWrites.put(write.getKey(), write.getValue());
             }
@@ -593,20 +658,22 @@ final class WarningAnalysis {
         }
     }
 
-    private static void analyzeStatement(final ResolutionContext context, final Stmt statement,
-                                         final Set<Token> used) {
+    private static void analyzeStatement(final ResolutionContext context, final Stmt statement, final Set<Token> used) {
         if (statement instanceof Stmt.Block block) {
             analyzeBody(context, block.statements(), used);
         } else if (statement instanceof Stmt.If branch) {
             analyzeExpression(context, branch.condition());
-            if (branch.elseBranch() != null
-                    && terminates(branch.thenBranch())) {
-                Zeron.lint(branch.paren(), DiagnosticCatalog.REDUNDANT_ELSE_AFTER_RETURN,
+            if (branch.elseBranch() != null && terminates(branch.thenBranch())) {
+                context.diagnostics.lint(
+                        branch.paren(),
+                        DiagnosticCatalog.REDUNDANT_ELSE_AFTER_RETURN,
                         "The else branch is redundant after a terminating branch.");
             }
             if (branch.elseBranch() instanceof Stmt.If nested
                     && structurallyEqual(branch.condition(), nested.condition())) {
-                Zeron.lint(nested.paren(), DiagnosticCatalog.DUPLICATE_IF_CONDITION,
+                context.diagnostics.lint(
+                        nested.paren(),
+                        DiagnosticCatalog.DUPLICATE_IF_CONDITION,
                         "This else-if condition duplicates an earlier condition.");
             }
             analyzeStatement(context, branch.thenBranch(), used);
@@ -614,31 +681,31 @@ final class WarningAnalysis {
         } else if (statement instanceof Stmt.While loop) {
             analyzeExpression(context, loop.condition());
             if (loop.body() instanceof Stmt.Block block && block.statements().isEmpty()) {
-                Zeron.lint(statementToken(loop), DiagnosticCatalog.EMPTY_LOOP_BODY,
-                        "This loop body is empty.");
+                context.diagnostics.lint(
+                        statementToken(loop), DiagnosticCatalog.EMPTY_LOOP_BODY, "This loop body is empty.");
             }
             analyzeStatement(context, loop.body(), used);
         } else if (statement instanceof Stmt.For loop) {
             analyzeExpression(context, loop.iterable());
             if (loop.body() instanceof Stmt.Block block && block.statements().isEmpty()) {
-                Zeron.lint(loop.iterationBind(), DiagnosticCatalog.EMPTY_LOOP_BODY,
-                        "This loop body is empty.");
+                context.diagnostics.lint(
+                        loop.iterationBind(), DiagnosticCatalog.EMPTY_LOOP_BODY, "This loop body is empty.");
             }
             analyzeStatement(context, loop.body(), used);
         } else if (statement instanceof Stmt.Using using) {
             for (final var resource : using.resources()) {
-                reportUnusedVariable(used, resource.declaration());
+                reportUnusedVariable(context, used, resource.declaration());
                 reportNeverReassignedMut(context, resource.declaration());
-                reportUnreleasedDisposable(resource.declaration());
+                reportUnreleasedDisposable(context, resource.declaration());
                 analyzeExpression(context, resource.declaration().initializer());
             }
             analyzeBody(context, using.body(), used);
         } else if (statement instanceof Stmt.Var variable) {
-            reportUnusedVariable(used, variable);
+            reportUnusedVariable(context, used, variable);
             reportNeverReassignedMut(context, variable);
-            reportRedundantTypeAnnotation(variable);
-            reportNullableLocalLints(variable);
-            reportUnreleasedDisposable(variable);
+            reportRedundantTypeAnnotation(context, variable);
+            reportNullableLocalLints(context, variable);
+            reportUnreleasedDisposable(context, variable);
             analyzeExpression(context, variable.initializer());
         } else if (statement instanceof Stmt.Expression expression) {
             analyzeExpression(context, expression.expression());
@@ -654,52 +721,68 @@ final class WarningAnalysis {
             analyzeExpression(context, binary.left);
             analyzeExpression(context, binary.right);
             final var operator = binary.operator.lexeme();
-            if (binary.left instanceof Expr.Literal leftLiteral
-                    && leftLiteral.value instanceof Boolean leftBoolean) {
-                if (leftBoolean) Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_CONDITION,
-                        "This condition is provably true.");
-                else Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_CONDITION,
-                        "This condition is provably false.");
+            if (binary.left instanceof Expr.Literal leftLiteral && leftLiteral.value instanceof Boolean leftBoolean) {
+                if (leftBoolean)
+                    context.diagnostics.lint(
+                            binary.operator, DiagnosticCatalog.REDUNDANT_CONDITION, "This condition is provably true.");
+                else
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.REDUNDANT_CONDITION,
+                            "This condition is provably false.");
             }
             if (binary.right instanceof Expr.Literal rightLiteral
                     && rightLiteral.value instanceof Boolean rightBoolean) {
                 if ((operator.equals("==") || operator.equals("!=")) && rightBoolean) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_CONDITION,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.REDUNDANT_CONDITION,
                             "This comparison against a Boolean literal is redundant.");
                 }
             }
             if (sideEffectFreeStructural(binary.left) && structurallyEqual(binary.left, binary.right)) {
-                if (operator.equals("==") || operator.equals("!=")
-                        || operator.equals("&&") || operator.equals("||")
+                if (operator.equals("==")
+                        || operator.equals("!=")
+                        || operator.equals("&&")
+                        || operator.equals("||")
                         || operator.equals("-")) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.SELF_COMPARISON,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.SELF_COMPARISON,
                             "This expression compares or repeats the same side-effect-free operand.");
                 }
             }
-            if (binary.right instanceof Expr.Literal literal
-                    && literal.value instanceof Number number) {
+            if (binary.right instanceof Expr.Literal literal && literal.value instanceof Number number) {
                 final var value = number.doubleValue();
                 if ((operator.equals("+") || operator.equals("-")) && value == 0
                         || operator.equals("*") && value == 1
                         || operator.equals("/") && value == 1) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_OPERATION,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.REDUNDANT_OPERATION,
                             "This operation is an identity operation.");
                 }
                 if (operator.equals("*") && value == 0
                         || operator.equals("%") && value == 1
                         || operator.equals("&") && value == 0) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.REDUNDANT_OPERATION,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.REDUNDANT_OPERATION,
                             "This operation is an annihilator or redundant modulo.");
                 }
                 if ((operator.equals("/") || operator.equals("%")) && value == 0) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.SUSPICIOUS_INTEGER_OPERATION,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.SUSPICIOUS_INTEGER_OPERATION,
                             "Division or modulo is performed with a known zero.");
                 }
             }
             if ((operator.equals("==") || operator.equals("!="))
                     && (binary.left.getType() instanceof FloatDescriptor
-                    || binary.right.getType() instanceof FloatDescriptor)) {
-                Zeron.lint(binary.operator, DiagnosticCatalog.FLOAT_EQUALITY,
+                            || binary.right.getType() instanceof FloatDescriptor)) {
+                context.diagnostics.lint(
+                        binary.operator,
+                        DiagnosticCatalog.FLOAT_EQUALITY,
                         "Exact floating-point equality is usually a tolerance bug.");
             }
             if (binary.right instanceof Expr.Literal literal
@@ -707,12 +790,15 @@ final class WarningAnalysis {
                     && number.intValue() == 0
                     && isLengthExpression(binary.left)) {
                 if (operator.equals(">=") || operator.equals("<")) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.IMPOSSIBLE_LENGTH_COMPARISON,
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.IMPOSSIBLE_LENGTH_COMPARISON,
                             "A collection or array length cannot be less than zero.");
                 }
-                if (operator.equals("==") || operator.equals("!=")
-                        || operator.equals(">") || operator.equals("<=")) {
-                    Zeron.lint(binary.operator, DiagnosticCatalog.LENGTH_COMPARISON_STYLE,
+                if (operator.equals("==") || operator.equals("!=") || operator.equals(">") || operator.equals("<=")) {
+                    context.diagnostics.lint(
+                            binary.operator,
+                            DiagnosticCatalog.LENGTH_COMPARISON_STYLE,
                             "Use isEmpty() or !isEmpty() instead of this length comparison.");
                 }
             }
@@ -720,7 +806,9 @@ final class WarningAnalysis {
             analyzeExpression(context, assignment.value);
             if (assignment.value instanceof Expr.Variable variable
                     && variable.name.lexeme().equals(assignment.name.lexeme())) {
-                Zeron.lint(assignment.name, DiagnosticCatalog.POINTLESS_ASSIGNMENT,
+                context.diagnostics.lint(
+                        assignment.name,
+                        DiagnosticCatalog.POINTLESS_ASSIGNMENT,
                         "Assignment '" + assignment.name.lexeme() + "' assigns the variable to itself.");
             }
         } else if (expression instanceof Expr.CoalesceAssignment assignment) {
@@ -741,30 +829,37 @@ final class WarningAnalysis {
                     && thenLiteral.value instanceof Boolean thenValue
                     && elseLiteral.value instanceof Boolean elseValue
                     && thenValue != elseValue) {
-                Zeron.lint(ifExpression.paren, DiagnosticCatalog.BOOLEAN_IF,
+                context.diagnostics.lint(
+                        ifExpression.paren,
+                        DiagnosticCatalog.BOOLEAN_IF,
                         "This if expression can be written as a Boolean expression.");
             }
         } else if (expression instanceof Expr.TypeTest typeTest) {
             analyzeExpression(context, typeTest.value);
-            if (typeTest.nullTest && typeTest.resolvedTargetType() != null
+            if (typeTest.nullTest
+                    && typeTest.resolvedTargetType() != null
                     && !(typeTest.resolvedTargetType() instanceof NullableDescriptor)
                     && !(typeTest.resolvedTargetType() instanceof NullDescriptor)
                     && !(typeTest.value.getType() instanceof NullableDescriptor)
                     && !(typeTest.value.getType() instanceof NullDescriptor)) {
-                Zeron.lint(typeTest.operator, DiagnosticCatalog.REDUNDANT_NULL_CHECK,
+                context.diagnostics.lint(
+                        typeTest.operator,
+                        DiagnosticCatalog.REDUNDANT_NULL_CHECK,
                         "This type or null test is redundant for a non-null value.");
             }
         } else if (expression instanceof Expr.HandlerLiteral handler) {
             if (handler.arms.isEmpty()) {
-                Zeron.lint(handler.keyword, DiagnosticCatalog.UNNECESSARY_EFFECT_HANDLER,
+                context.diagnostics.lint(
+                        handler.keyword,
+                        DiagnosticCatalog.UNNECESSARY_EFFECT_HANDLER,
                         "This effect handler has no operation cases.");
             }
             for (final var arm : handler.arms) {
                 if (arm.expression() instanceof Expr.Lambda lambda
                         && lambda.body.isEmpty()
                         && arm.resumeBinding() == null) {
-                    Zeron.lint(arm.keyword(), DiagnosticCatalog.EMPTY_EFFECT_CASE,
-                            "This effect handler case is empty.");
+                    context.diagnostics.lint(
+                            arm.keyword(), DiagnosticCatalog.EMPTY_EFFECT_CASE, "This effect handler case is empty.");
                 }
             }
         } else if (expression instanceof Expr.Lambda lambda) {
@@ -772,17 +867,18 @@ final class WarningAnalysis {
         }
     }
 
-    private static void analyzeOrphanExpression(final ResolutionContext context,
-                                                final Expr expression) {
-        if (expression != null
-                && String.valueOf(expression.getType()).contains("Task")) {
+    private static void analyzeOrphanExpression(final ResolutionContext context, final Expr expression) {
+        if (expression != null && String.valueOf(expression.getType()).contains("Task")) {
             final var token = expressionToken(expression);
             if (token != null) {
-                Zeron.lint(token, DiagnosticCatalog.DISCARDED_TASK_HANDLE,
+                context.diagnostics.lint(
+                        token,
+                        DiagnosticCatalog.DISCARDED_TASK_HANDLE,
                         "A produced Task handle is discarded or never observed.");
             }
         }
-        if (expression == null || expression instanceof Expr.Call
+        if (expression == null
+                || expression instanceof Expr.Call
                 || expression instanceof Expr.Invoke
                 || expression instanceof Expr.MemberCall
                 || expression instanceof Expr.Variable
@@ -795,21 +891,23 @@ final class WarningAnalysis {
         if (!(expression.getType() instanceof UnitDescriptor)) {
             final var token = expressionToken(expression);
             if (token != null) {
-                Zeron.lint(token, DiagnosticCatalog.ORPHAN_EXPRESSION_STATEMENT,
-                        "This expression value is discarded.");
+                context.diagnostics.lint(
+                        token, DiagnosticCatalog.ORPHAN_EXPRESSION_STATEMENT, "This expression value is discarded.");
             }
         }
     }
 
     private static boolean isLengthExpression(final Expr expression) {
         if (expression instanceof Expr.Property property) {
-            return property.name.lexeme().equals("size") || property.name.lexeme().equals("length");
+            return property.name.lexeme().equals("size")
+                    || property.name.lexeme().equals("length");
         }
         if (expression instanceof Expr.MemberCall call) {
             return call.name.lexeme().equals("size") || call.name.lexeme().equals("length");
         }
         if (expression instanceof Expr.Variable variable) {
-            return variable.name.lexeme().equals("size") || variable.name.lexeme().equals("length");
+            return variable.name.lexeme().equals("size")
+                    || variable.name.lexeme().equals("length");
         }
         return false;
     }
@@ -819,8 +917,8 @@ final class WarningAnalysis {
                 || expression instanceof Expr.Literal
                 || expression instanceof Expr.Unary unary && sideEffectFreeStructural(unary.right)
                 || expression instanceof Expr.Binary binary
-                && sideEffectFreeStructural(binary.left)
-                && sideEffectFreeStructural(binary.right);
+                        && sideEffectFreeStructural(binary.left)
+                        && sideEffectFreeStructural(binary.right);
     }
 
     private static boolean structurallyEqual(final Expr left, final Expr right) {
@@ -843,15 +941,17 @@ final class WarningAnalysis {
     }
 
     private static boolean terminates(final Stmt statement) {
-        if (statement instanceof Stmt.Return || statement instanceof Stmt.Break
-                || statement instanceof Stmt.Continue) {
+        if (statement instanceof Stmt.Return || statement instanceof Stmt.Break || statement instanceof Stmt.Continue) {
             return true;
         }
         if (statement instanceof Stmt.Block block) {
-            return !block.statements().isEmpty() && terminates(block.statements().getLast());
+            return !block.statements().isEmpty()
+                    && terminates(block.statements().getLast());
         }
-        return statement instanceof Stmt.If branch && branch.elseBranch() != null
-                && terminates(branch.thenBranch()) && terminates(branch.elseBranch());
+        return statement instanceof Stmt.If branch
+                && branch.elseBranch() != null
+                && terminates(branch.thenBranch())
+                && terminates(branch.elseBranch());
     }
 
     private static Token statementToken(final Stmt statement) {
@@ -864,7 +964,10 @@ final class WarningAnalysis {
             case Stmt.Break value -> value.keyword();
             case Stmt.Continue value -> value.keyword();
             case Stmt.Expression expression -> expressionToken(expression.expression());
-            case Stmt.Block block -> block.statements().isEmpty() ? null : statementToken(block.statements().getFirst());
+            case Stmt.Block block ->
+                block.statements().isEmpty()
+                        ? null
+                        : statementToken(block.statements().getFirst());
             default -> null;
         };
     }

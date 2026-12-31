@@ -1,10 +1,10 @@
 package com.maruseron.zeron.ast;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
 import com.maruseron.zeron.diagnostic.DiagnosticLabel;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.domain.AppliedConstructorDescriptor;
 import com.maruseron.zeron.domain.ArrayDescriptor;
@@ -173,6 +173,7 @@ public final class Parser {
 
     private final List<Token> tokens;
     private final List<Token> comments;
+    private final RunDiagnostics runDiagnostics;
     private final List<Diagnostic> diagnostics = new ArrayList<>();
     private final List<ParsedUnit> parsedUnits = new ArrayList<>();
     private final Map<Token, String> documentation = new LinkedHashMap<>();
@@ -226,7 +227,8 @@ public final class Parser {
     private boolean parsingDataClassInitializer;
     private boolean parsingStaticFunction;
 
-    private Parser(List<Token> tokens) {
+    private Parser(List<Token> tokens, final RunDiagnostics runDiagnostics) {
+        this.runDiagnostics = runDiagnostics == null ? new RunDiagnostics() : runDiagnostics;
         comments = tokens.stream().filter(token -> token.type().isComment()).toList();
         this.tokens = tokens.stream().filter(token -> !token.type().isComment()).toList();
         anonymousClassSourceId = anonymousClassSourceId(this.tokens);
@@ -363,11 +365,19 @@ public final class Parser {
     }
 
     public static Parser of(final List<Token> tokens) {
-        return new Parser(tokens);
+        return new Parser(tokens, new RunDiagnostics());
+    }
+
+    public static Parser of(final List<Token> tokens, final RunDiagnostics runDiagnostics) {
+        return new Parser(tokens, runDiagnostics);
     }
 
     public static Parser of(final ScanResult scanResult) {
-        final var parser = new Parser(scanResult.tokens());
+        return of(scanResult, new RunDiagnostics());
+    }
+
+    public static Parser of(final ScanResult scanResult, final RunDiagnostics runDiagnostics) {
+        final var parser = new Parser(scanResult.tokens(), runDiagnostics);
         parser.diagnostics.addAll(scanResult.diagnostics());
         return parser;
     }
@@ -402,7 +412,6 @@ public final class Parser {
 
     public CompilationUnit parseCompilationUnit(final String sourcePath, final String inheritedPackageName) {
         final var result = parseCompilationUnitWithDiagnostics(sourcePath, inheritedPackageName);
-        result.diagnostics().forEach(com.maruseron.zeron.Zeron::reportParseDiagnostic);
         return result.compilationUnit();
     }
 
@@ -1274,7 +1283,7 @@ public final class Parser {
             final var closingBrace = consume(RIGHT_BRACE, "Expect '}' after witness members.");
             if (sourceName == null && bundleTarget == null) {
                 if (!isDefault) {
-                    Zeron.lint(Diagnostic.atToken(
+                    runDiagnostics.lint(Diagnostic.atToken(
                                     DiagnosticCatalog.ANONYMOUS_WITNESS_DEPRECATED,
                                     keyword,
                                     keyword.span().sourcePath(),
@@ -5727,8 +5736,11 @@ public final class Parser {
         if (keyword.type() == WHILE
                 && condition instanceof Expr.Literal literal
                 && Boolean.TRUE.equals(literal.value)) {
-            com.maruseron.zeron.Zeron.lint(
-                    keyword, DiagnosticCatalog.WHILE_TRUE_LOOP, "'while (true)' can be written as 'loop'.");
+            runDiagnostics.lint(Diagnostic.atToken(
+                    DiagnosticCatalog.WHILE_TRUE_LOOP,
+                    keyword,
+                    keyword.span().sourcePath(),
+                    "'while (true)' can be written as 'loop'."));
         }
         final var openingBinders = directOpeningBinders(condition);
         final var enclosingTypeParameters = activeTypeParameters;
@@ -6389,7 +6401,7 @@ public final class Parser {
                             "Can't have more than 254 arguments.");
                 }
                 arguments.add(argument());
-                Zeron.debug("added argument to call: " + arguments.getLast());
+                runDiagnostics.debug(() -> "added argument to call: " + arguments.getLast());
             } while (match(COMMA));
         }
 

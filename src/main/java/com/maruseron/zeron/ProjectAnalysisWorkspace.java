@@ -1,18 +1,19 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.compile.CompilationOptions;
-import com.maruseron.zeron.analize.ResolutionResult;
-import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.LintPolicy;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
+import com.maruseron.zeron.domain.JavaClassPath;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
 
@@ -57,21 +58,22 @@ public final class ProjectAnalysisWorkspace {
         private final List<Path> javaSourceRoots;
         private final List<Path> javaSourceArchives;
 
-        private Snapshot(final Map<Path, List<Diagnostic>> diagnostics,
-                         final Map<Path, List<Token>> tokens,
-                         final Map<Path, String> sourceText,
-                         final Map<String, Path> filesByCompilerPath,
-                         final List<CompilationUnit> units,
-                         final List<CompilationUnit> previewUnits,
-                         final List<Diagnostic> unassociatedDiagnostics,
-                         final Optional<ResolutionResult> resolution,
-                         final Optional<PublicMemberCatalog> memberCatalog,
-                         final Map<String, String> libraryDocumentation,
-                         final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
-                         final List<CompilationUnit> compilerUnits,
-                         final JavaClassPath javaClassPath,
-                         final List<Path> javaSourceRoots,
-                         final List<Path> javaSourceArchives) {
+        private Snapshot(
+                final Map<Path, List<Diagnostic>> diagnostics,
+                final Map<Path, List<Token>> tokens,
+                final Map<Path, String> sourceText,
+                final Map<String, Path> filesByCompilerPath,
+                final List<CompilationUnit> units,
+                final List<CompilationUnit> previewUnits,
+                final List<Diagnostic> unassociatedDiagnostics,
+                final Optional<ResolutionResult> resolution,
+                final Optional<PublicMemberCatalog> memberCatalog,
+                final Map<String, String> libraryDocumentation,
+                final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
+                final List<CompilationUnit> compilerUnits,
+                final JavaClassPath javaClassPath,
+                final List<Path> javaSourceRoots,
+                final List<Path> javaSourceArchives) {
             this.diagnostics = immutableLists(diagnostics);
             this.tokens = immutableLists(tokens);
             this.sourceText = Map.copyOf(sourceText);
@@ -89,26 +91,68 @@ public final class ProjectAnalysisWorkspace {
             this.javaSourceArchives = List.copyOf(javaSourceArchives);
         }
 
-        public Map<Path, List<Diagnostic>> diagnostics() { return diagnostics; }
-        public Map<Path, List<Token>> tokens() { return tokens; }
-        public Map<Path, String> sourceText() { return sourceText; }
-        public Map<String, Path> filesByCompilerPath() { return filesByCompilerPath; }
-        public List<CompilationUnit> units() { return units; }
+        public Map<Path, List<Diagnostic>> diagnostics() {
+            return diagnostics;
+        }
+
+        public Map<Path, List<Token>> tokens() {
+            return tokens;
+        }
+
+        public Map<Path, String> sourceText() {
+            return sourceText;
+        }
+
+        public Map<String, Path> filesByCompilerPath() {
+            return filesByCompilerPath;
+        }
+
+        public List<CompilationUnit> units() {
+            return units;
+        }
 
         /// Parsed bundled standard-library units scanned from the same text as `tokens()` and
         /// `sourceText()`. They back read-only previews and are not part of the compilation unit
         /// list unless the workspace compiles the standard library from source.
-        public List<CompilationUnit> previewUnits() { return previewUnits; }
+        public List<CompilationUnit> previewUnits() {
+            return previewUnits;
+        }
 
-        public List<Diagnostic> unassociatedDiagnostics() { return unassociatedDiagnostics; }
-        public Optional<ResolutionResult> resolution() { return resolution; }
-        public Optional<PublicMemberCatalog> memberCatalog() { return memberCatalog; }
-        public Map<String, String> libraryDocumentation() { return libraryDocumentation; }
-        public List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries() { return libraries; }
-        public List<CompilationUnit> compilerUnits() { return compilerUnits; }
-        public JavaClassPath javaClassPath() { return javaClassPath; }
-        public List<Path> javaSourceRoots() { return javaSourceRoots; }
-        public List<Path> javaSourceArchives() { return javaSourceArchives; }
+        public List<Diagnostic> unassociatedDiagnostics() {
+            return unassociatedDiagnostics;
+        }
+
+        public Optional<ResolutionResult> resolution() {
+            return resolution;
+        }
+
+        public Optional<PublicMemberCatalog> memberCatalog() {
+            return memberCatalog;
+        }
+
+        public Map<String, String> libraryDocumentation() {
+            return libraryDocumentation;
+        }
+
+        public List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries() {
+            return libraries;
+        }
+
+        public List<CompilationUnit> compilerUnits() {
+            return compilerUnits;
+        }
+
+        public JavaClassPath javaClassPath() {
+            return javaClassPath;
+        }
+
+        public List<Path> javaSourceRoots() {
+            return javaSourceRoots;
+        }
+
+        public List<Path> javaSourceArchives() {
+            return javaSourceArchives;
+        }
 
         private static <T> Map<Path, List<T>> immutableLists(final Map<Path, List<T>> source) {
             final var copy = new LinkedHashMap<Path, List<T>>();
@@ -129,28 +173,33 @@ public final class ProjectAnalysisWorkspace {
     private final List<Path> javaSourceArchives;
     private final LintPolicy lintPolicy;
 
-    private ProjectAnalysisWorkspace(final List<Path> sourceRoots,
-                                     final Optional<Path> entry,
-                                     final boolean bundleStandardLibrarySources,
-                                     final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
-                                     final List<Path> javaClassPathRoots,
-                                     final List<Path> javaGeneratedOutputDirectories,
-                                     final List<Path> javaSourceRoots,
-                                     final LintPolicy lintPolicy) {
-        roots = sourceRoots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
+    private ProjectAnalysisWorkspace(
+            final List<Path> sourceRoots,
+            final Optional<Path> entry,
+            final boolean bundleStandardLibrarySources,
+            final List<com.maruseron.zeron.domain.ZeronLibraryIndex> libraries,
+            final List<Path> javaClassPathRoots,
+            final List<Path> javaGeneratedOutputDirectories,
+            final List<Path> javaSourceRoots,
+            final LintPolicy lintPolicy) {
+        roots = sourceRoots.stream()
+                .map(path -> path.toAbsolutePath().normalize())
+                .toList();
         this.libraries = List.copyOf(libraries);
         this.entry = entry;
         this.bundleStandardLibrarySources = bundleStandardLibrarySources;
         // A workspace that *is* a standard-library source tree analyzes its own files; the bundled
         // copies would duplicate every declaration.
-        this.previewBundledSources = roots.stream()
-                .noneMatch(ProjectAnalysisWorkspace::isStandardLibrarySourceRoot);
+        this.previewBundledSources = roots.stream().noneMatch(ProjectAnalysisWorkspace::isStandardLibrarySourceRoot);
         this.bundledSourceFiles = previewBundledSources ? resolveBundledSourceFiles() : Set.of();
         this.javaClassPathRoots = List.copyOf(javaClassPathRoots);
         this.javaGeneratedOutputDirectories = javaGeneratedOutputDirectories.stream()
-                .map(path -> path.toAbsolutePath().normalize()).toList();
+                .map(path -> path.toAbsolutePath().normalize())
+                .toList();
         this.javaSourceRoots = javaSourceRoots.stream()
-                .map(path -> path.toAbsolutePath().normalize()).distinct().toList();
+                .map(path -> path.toAbsolutePath().normalize())
+                .distinct()
+                .toList();
         this.javaSourceArchives = discoverJavaSourceArchives(this.javaClassPathRoots);
         this.lintPolicy = lintPolicy == null ? LintPolicy.DEFAULT : lintPolicy;
     }
@@ -205,20 +254,23 @@ public final class ProjectAnalysisWorkspace {
         for (final var root : project.testRoots()) {
             if (Files.isDirectory(root)) analysisRoots.add(root);
         }
-        final var standardLibrary = Zeron.resolveStandardLibrary(
-                project.standardLibraryMode(), project.libraryRoots());
+        final var standardLibrary = Zeron.resolveStandardLibrary(project.standardLibraryMode(), project.libraryRoots());
         Zeron.validateJavaClassPathRoots(project.javaClassPathRoots());
         for (final var root : project.javaSourceRoots()) {
             if (!Files.isDirectory(root)) {
-                throw new IllegalArgumentException(
-                        "Java source attachment is not a directory: " + root);
+                throw new IllegalArgumentException("Java source attachment is not a directory: " + root);
             }
         }
         final var javaNavigationRoots = new ArrayList<Path>(project.javaSourceRoots());
         javaNavigationRoots.addAll(project.javaBuildSourceRoots());
-        return new ProjectAnalysisWorkspace(analysisRoots, Optional.ofNullable(project.entry()),
-                standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                project.javaClassPathRoots(), project.targetOutputDirectories(), javaNavigationRoots,
+        return new ProjectAnalysisWorkspace(
+                analysisRoots,
+                Optional.ofNullable(project.entry()),
+                standardLibrary.bundleStandardLibrarySources(),
+                standardLibrary.libraries(),
+                project.javaClassPathRoots(),
+                project.targetOutputDirectories(),
+                javaNavigationRoots,
                 new LintPolicy(List.of(project.lints())));
     }
 
@@ -229,14 +281,26 @@ public final class ProjectAnalysisWorkspace {
         }
         final var standardLibraryRoot = standardLibrarySourceRoot(root);
         if (standardLibraryRoot.isPresent()) {
-            return new ProjectAnalysisWorkspace(List.of(standardLibraryRoot.get()), Optional.empty(),
-                    false, List.of(), List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
+            return new ProjectAnalysisWorkspace(
+                    List.of(standardLibraryRoot.get()),
+                    Optional.empty(),
+                    false,
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    LintPolicy.DEFAULT);
         }
-        final var standardLibrary = Zeron.resolveStandardLibrary(
-                StandardLibraryMode.SOURCE, List.of());
-        return new ProjectAnalysisWorkspace(List.of(root), Optional.empty(),
-                standardLibrary.bundleStandardLibrarySources(), standardLibrary.libraries(),
-                List.of(), List.of(), List.of(), LintPolicy.DEFAULT);
+        final var standardLibrary = Zeron.resolveStandardLibrary(StandardLibraryMode.SOURCE, List.of());
+        return new ProjectAnalysisWorkspace(
+                List.of(root),
+                Optional.empty(),
+                standardLibrary.bundleStandardLibrarySources(),
+                standardLibrary.libraries(),
+                List.of(),
+                List.of(),
+                List.of(),
+                LintPolicy.DEFAULT);
     }
 
     public List<Path> sourceRoots() {
@@ -253,16 +317,15 @@ public final class ProjectAnalysisWorkspace {
     private static Set<Path> resolveBundledSourceFiles() {
         final var files = new LinkedHashSet<Path>();
         for (final var sourcePath : StandardLibrary.BUNDLED_SOURCE_PATHS) {
-            StandardLibrary.bundledSourceFile(sourcePath).ifPresent(file ->
-                    files.add(file.toAbsolutePath().normalize()));
+            StandardLibrary.bundledSourceFile(sourcePath)
+                    .ifPresent(file -> files.add(file.toAbsolutePath().normalize()));
         }
         return Set.copyOf(files);
     }
 
     public Snapshot analyze(final Map<Path, Overlay> overlays) throws IOException {
         Objects.requireNonNull(overlays);
-        Zeron.clearWarnings();
-        Zeron.setLintPolicy(lintPolicy);
+        final var runDiagnostics = new RunDiagnostics(lintPolicy);
         checkCancellation();
         final var normalizedOverlays = new HashMap<Path, Overlay>();
         final var previewOverlays = new HashMap<Path, Overlay>();
@@ -294,8 +357,8 @@ public final class ProjectAnalysisWorkspace {
         paths.addAll(normalizedOverlays.keySet());
         final var entryPath = entry.map(this::absoluteEntry).orElse(null);
         if (entryPath != null && !paths.contains(entryPath)) {
-            throw new IllegalArgumentException("Project entry source was not found under its configured roots: "
-                    + entry.orElseThrow());
+            throw new IllegalArgumentException(
+                    "Project entry source was not found under its configured roots: " + entry.orElseThrow());
         }
 
         final var orderedPaths = new ArrayList<Path>();
@@ -316,15 +379,15 @@ public final class ProjectAnalysisWorkspace {
             final var relativeDirectory = relative.getParent() == null
                     ? ""
                     : relative.getParent().toString().replace('\\', '/').replace('/', '.');
-            final var compilerPath = "root" + rootIndex + "/"
-                    + relative.toString().replace('\\', '/');
+            final var compilerPath =
+                    "root" + rootIndex + "/" + relative.toString().replace('\\', '/');
             final var overlay = normalizedOverlays.get(path);
             final var source = overlay == null ? Files.readString(path) : overlay.text();
             sourceText.put(path, source);
             filesByCompilerPath.put(compilerPath, path);
 
             final var scan = Scanner.from(source, compilerPath).scanWithDiagnostics();
-            final var parsed = Parser.of(scan).parseCompilationUnitWithDiagnostics(compilerPath);
+            final var parsed = Parser.of(scan, runDiagnostics).parseCompilationUnitWithDiagnostics(compilerPath);
             tokenLists.put(path, scan.tokens());
             final var fileDiagnostics = diagnostics.computeIfAbsent(path, _ -> new ArrayList<>());
             fileDiagnostics.addAll(scan.diagnostics());
@@ -340,7 +403,10 @@ public final class ProjectAnalysisWorkspace {
                                 + "' in " + path + " must match its directory under source root '"
                                 + roots.get(rootIndex) + "' (expected '"
                                 + (relativeDirectory.isEmpty() ? "<default>" : relativeDirectory) + "').",
-                        new SourceSpan(compilerPath, position, position), List.of(), List.of(), List.of()));
+                        new SourceSpan(compilerPath, position, position),
+                        List.of(),
+                        List.of(),
+                        List.of()));
             } else {
                 units.add(unit);
             }
@@ -356,7 +422,7 @@ public final class ProjectAnalysisWorkspace {
                 sourceText.put(normalizedFile, source);
                 final var scan = Scanner.from(source, sourcePath).scanWithDiagnostics();
                 tokenLists.put(normalizedFile, scan.tokens());
-                final var parsed = Parser.of(scan).parseCompilationUnitWithDiagnostics(sourcePath);
+                final var parsed = Parser.of(scan, runDiagnostics).parseCompilationUnitWithDiagnostics(sourcePath);
                 // Keep the scanned token instances inside the compilation unit. The resolver records
                 // targets and call-site types by token identity, so reusing this unit lets preview
                 // queries resolve references the same way project sources do.
@@ -366,17 +432,35 @@ public final class ProjectAnalysisWorkspace {
             }
         }
 
-        final var entryCompilerPath = entryPath == null ? null : filesByCompilerPath.entrySet().stream()
-                .filter(item -> item.getValue().equals(entryPath))
-                .map(Map.Entry::getKey).findFirst().orElse(null);
+        final var entryCompilerPath = entryPath == null
+                ? null
+                : filesByCompilerPath.entrySet().stream()
+                        .filter(item -> item.getValue().equals(entryPath))
+                        .map(Map.Entry::getKey)
+                        .findFirst()
+                        .orElse(null);
         final var analysisUnit = entryCompilerPath == null
                 ? units.stream().findFirst().orElse(null)
-                : units.stream().filter(unit -> Objects.equals(unit.sourcePath(), entryCompilerPath))
-                        .findFirst().orElse(null);
+                : units.stream()
+                        .filter(unit -> Objects.equals(unit.sourcePath(), entryCompilerPath))
+                        .findFirst()
+                        .orElse(null);
         if (analysisUnit == null) {
-            return new Snapshot(diagnostics, tokenLists, sourceText, filesByCompilerPath,
-                    units, bundledUnits, unassociatedDiagnostics, Optional.empty(), Optional.empty(),
-                    libraryDocumentation(), libraries, units, javaClassPath, javaSourceRoots,
+            return new Snapshot(
+                    diagnostics,
+                    tokenLists,
+                    sourceText,
+                    filesByCompilerPath,
+                    units,
+                    bundledUnits,
+                    unassociatedDiagnostics,
+                    Optional.empty(),
+                    Optional.empty(),
+                    libraryDocumentation(),
+                    libraries,
+                    units,
+                    javaClassPath,
+                    javaSourceRoots,
                     javaSourceArchives);
         }
 
@@ -396,27 +480,47 @@ public final class ProjectAnalysisWorkspace {
             compilerUnits = List.copyOf(units);
         }
         final var compiler = CompilationService.forCompilationUnits(
-                compilerUnits, "ZeronLanguageServer", analysisUnit.packageName(), libraries,
-                false, javaClassPathRoots, CompilationOptions.DEFAULT.withLintPolicy(lintPolicy));
+                compilerUnits,
+                "ZeronLanguageServer",
+                analysisUnit.packageName(),
+                libraries,
+                false,
+                javaClassPathRoots,
+                CompilationOptions.DEFAULT.withLintPolicy(lintPolicy),
+                runDiagnostics);
         checkCancellation();
         final var resolution = compiler.resolveWithDiagnostics();
         checkCancellation();
         for (final var diagnostic : resolution.errors()) {
             final var file = diagnostic.primarySpan().sourcePath() == null
-                    ? null : filesByCompilerPath.get(diagnostic.primarySpan().sourcePath());
+                    ? null
+                    : filesByCompilerPath.get(diagnostic.primarySpan().sourcePath());
             if (file == null) unassociatedDiagnostics.add(diagnostic);
             else diagnostics.computeIfAbsent(file, _ -> new ArrayList<>()).add(diagnostic);
         }
         for (final var diagnostic : resolution.warnings()) {
             final var file = diagnostic.primarySpan().sourcePath() == null
-                    ? null : filesByCompilerPath.get(diagnostic.primarySpan().sourcePath());
+                    ? null
+                    : filesByCompilerPath.get(diagnostic.primarySpan().sourcePath());
             if (file == null) unassociatedDiagnostics.add(diagnostic);
             else diagnostics.computeIfAbsent(file, _ -> new ArrayList<>()).add(diagnostic);
         }
         final var catalog = PublicMemberCatalog.fromSource(resolution);
-        return new Snapshot(diagnostics, tokenLists, sourceText, filesByCompilerPath,
-                units, bundledUnits, unassociatedDiagnostics, Optional.of(resolution), Optional.of(catalog),
-                libraryDocumentation(), libraries, compilerUnits, javaClassPath, javaSourceRoots,
+        return new Snapshot(
+                diagnostics,
+                tokenLists,
+                sourceText,
+                filesByCompilerPath,
+                units,
+                bundledUnits,
+                unassociatedDiagnostics,
+                Optional.of(resolution),
+                Optional.of(catalog),
+                libraryDocumentation(),
+                libraries,
+                compilerUnits,
+                javaClassPath,
+                javaSourceRoots,
                 javaSourceArchives);
     }
 
@@ -433,18 +537,17 @@ public final class ProjectAnalysisWorkspace {
     }
 
     private Path absoluteEntry(final Path entry) {
-        return entry.isAbsolute() ? entry.normalize() : roots.getFirst().resolve(entry).normalize();
+        return entry.isAbsolute()
+                ? entry.normalize()
+                : roots.getFirst().resolve(entry).normalize();
     }
 
     private static Optional<Path> standardLibrarySourceRoot(final Path workspaceRoot) {
-        final var nestedStandardLibrary = workspaceRoot.resolve(
-                Path.of("src", "main", "resources", "stdlib"));
+        final var nestedStandardLibrary = workspaceRoot.resolve(Path.of("src", "main", "resources", "stdlib"));
         if (isStandardLibrarySourceRoot(nestedStandardLibrary)) {
             return Optional.of(nestedStandardLibrary);
         }
-        return isStandardLibrarySourceRoot(workspaceRoot)
-                ? Optional.of(workspaceRoot)
-                : Optional.empty();
+        return isStandardLibrarySourceRoot(workspaceRoot) ? Optional.of(workspaceRoot) : Optional.empty();
     }
 
     private static boolean isStandardLibrarySourceRoot(final Path root) {
@@ -460,7 +563,7 @@ public final class ProjectAnalysisWorkspace {
                 .filter(index -> sourcePath.startsWith(roots.get(index)))
                 .boxed()
                 .max(Comparator.comparingInt(index -> roots.get(index).getNameCount()))
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Source file is outside configured roots: " + sourcePath));
+                .orElseThrow(
+                        () -> new IllegalArgumentException("Source file is outside configured roots: " + sourcePath));
     }
 }

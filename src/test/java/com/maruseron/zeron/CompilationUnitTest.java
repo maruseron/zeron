@@ -1,15 +1,14 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.ast.CompilationUnit;
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.analize.ResolutionService;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -23,7 +22,8 @@ import static org.junit.Assert.assertTrue;
 public final class CompilationUnitTest {
     @Test
     public void compilesAndRunsSeparatedAndRadixIntegerLiterals() throws Exception {
-        final var className = "NumericLiteralMain" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "NumericLiteralMain" + UUID.randomUUID().toString().replace("-", "");
         final var mainPath = Path.of("dist", className + ".class");
         final var unit = parse(className + ".zn", """
                 fn intResult(): Int = 1_000 + 0b10 + 0o10 + 0x10;
@@ -36,7 +36,8 @@ public final class CompilationUnitTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(1_026, generated.getMethod("intResult").invoke(null));
                 assertEquals(1_026L, generated.getMethod("longResult").invoke(null));
@@ -48,16 +49,10 @@ public final class CompilationUnitTest {
 
     @Test
     public void parserRecoveryReportsErrorsWithoutNullDeclarations() {
-        final var previousError = Zeron.hadError;
-        Zeron.hadError = false;
-        try {
-            final var unit = Parser.of(Scanner.from("fn broken() = 1").scanTokens())
-                    .parseCompilationUnit("broken.zn");
-            assertTrue(Zeron.hadError);
-            assertTrue(unit.declarations().isEmpty());
-        } finally {
-            Zeron.hadError = previousError;
-        }
+        final var result = Parser.of(Scanner.from("fn broken() = 1").scanTokens())
+                .parseCompilationUnitWithDiagnostics("broken.zn");
+        assertTrue(result.diagnostics().toString(), !result.diagnostics().isEmpty());
+        assertTrue(result.compilationUnit().declarations().isEmpty());
     }
 
     @Test
@@ -102,7 +97,8 @@ public final class CompilationUnitTest {
             assertTrue(Files.exists(itemPath));
             assertTrue(Files.exists(boxPath));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(41, loader.loadClass(mainName).getMethod("result").invoke(null));
             }
         } finally {
@@ -132,13 +128,15 @@ public final class CompilationUnitTest {
                 """);
 
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(consumer, provider), className, "app");
+            final var compiler =
+                    CompiledStandardLibraryFixture.forCompilationUnits(List.of(consumer, provider), className, "app");
             compiler.resolve();
             compiler.compile();
 
             assertTrue(Files.exists(pointPath));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
         } finally {
@@ -170,7 +168,8 @@ public final class CompilationUnitTest {
                 }
                 public fn answer(): Int = 2;
                 """.formatted(secondPackage));
-        final var consumer = parse("Main.zn", """
+        final var consumer =
+                parse("Main.zn", """
                 package %s;
                 import %s.*;
                 import %s.*;
@@ -186,7 +185,8 @@ public final class CompilationUnitTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
         } finally {
@@ -205,8 +205,8 @@ public final class CompilationUnitTest {
                 fn result(): Int = answer();
                 """);
 
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolveUnits(List.of(first, second, consumer)));
+        assertThrows(
+                ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(first, second, consumer)));
     }
 
     @Test
@@ -234,11 +234,11 @@ public final class CompilationUnitTest {
                 }
                 """);
 
-        final var defaultImports = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(consumer, languageApi));
+        final var defaultImports =
+                CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(consumer, languageApi));
         assertTrue(defaultImports.errors().toString(), defaultImports.errors().isEmpty());
-        final var explicitImports = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(explicitStarImport, languageApi));
+        final var explicitImports =
+                CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(explicitStarImport, languageApi));
         assertTrue(explicitImports.errors().toString(), explicitImports.errors().isEmpty());
     }
 
@@ -254,8 +254,7 @@ public final class CompilationUnitTest {
                 fn result(): Hidden = ();
                 """);
 
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolveUnits(List.of(provider, consumer)));
+        assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(provider, consumer)));
     }
 
     @Test
@@ -268,12 +267,12 @@ public final class CompilationUnitTest {
                 import two.Item;
                 """);
 
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolveUnits(List.of(first, second, consumer)));
+        assertThrows(
+                ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(first, second, consumer)));
     }
 
-        @Test
-        public void rejectsImportAliasesThatShadowBuiltInTypes() {
+    @Test
+    public void rejectsImportAliasesThatShadowBuiltInTypes() {
         final var provider = parse("Number.zn", "package geometry; public class Number {}");
         final var consumer = parse("Main.zn", """
             package app;
@@ -281,12 +280,11 @@ public final class CompilationUnitTest {
             fn result(): Int = 1;
             """);
 
-        assertThrows(ResolutionError.class,
-            () -> new ResolutionService().resolveUnits(List.of(provider, consumer)));
-        }
+        assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(provider, consumer)));
+    }
 
-        @Test
-        public void rejectsImportOfPackagePrivateFunction() {
+    @Test
+    public void rejectsImportOfPackagePrivateFunction() {
         final var provider = parse("Math.zn", """
             package arithmetic;
             fn add(left: Int, right: Int): Int = left + right;
@@ -297,49 +295,51 @@ public final class CompilationUnitTest {
             fn result(): Int = sum(2, 3);
             """);
 
-        assertThrows(ResolutionError.class,
-            () -> new ResolutionService().resolveUnits(List.of(consumer, provider)));
-        }
+        assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(consumer, provider)));
+    }
 
-        @Test
-        public void acceptsInitializedTopLevelValuesOutsideEntryUnit() {
+    @Test
+    public void acceptsInitializedTopLevelValuesOutsideEntryUnit() {
         final var entry = parse("Main.zn", "package app; fn main(): Unit = ();");
         final var library = parse("State.zn", "package app; let state = 1;");
 
         new ResolutionService().resolveUnits(List.of(entry, library));
-        }
+    }
 
-        @Test
-        public void valueImportsEnforceVisibilityAndStarImportAmbiguity() {
-            final var privateProvider = parse("Hidden.zn", "package hidden; let value = 1;");
-            final var privateConsumer = parse("PrivateConsumer.zn", """
+    @Test
+    public void valueImportsEnforceVisibilityAndStarImportAmbiguity() {
+        final var privateProvider = parse("Hidden.zn", "package hidden; let value = 1;");
+        final var privateConsumer = parse("PrivateConsumer.zn", """
                     package app;
                     import hidden.value;
                     fn result(): Int = value;
                     """);
-            assertThrows(ResolutionError.class,
-                    () -> new ResolutionService().resolveUnits(List.of(privateProvider, privateConsumer)));
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolveUnits(List.of(privateProvider, privateConsumer)));
 
-            final var first = parse("First.zn", "package one; public let score = 1;");
-            final var second = parse("Second.zn", "package two; public let score = 2;");
-            final var ambiguousConsumer = parse("Main.zn", """
+        final var first = parse("First.zn", "package one; public let score = 1;");
+        final var second = parse("Second.zn", "package two; public let score = 2;");
+        final var ambiguousConsumer = parse("Main.zn", """
                     package app;
                     import one.*;
                     import two.*;
                     fn result(): Int = score;
                     """);
-            assertThrows(ResolutionError.class,
-                    () -> new ResolutionService().resolveUnits(List.of(first, second, ambiguousConsumer)));
-        }
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolveUnits(List.of(first, second, ambiguousConsumer)));
+    }
 
-        private static CompilationUnit parse(final String sourcePath, final String source) {
+    private static CompilationUnit parse(final String sourcePath, final String source) {
         return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

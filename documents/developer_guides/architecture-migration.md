@@ -32,22 +32,22 @@ enforcement gates. Stage 5 requires stage 2b to be complete.
 
 ## Current snapshot
 
-Source Java files in the formatting scope: **541** across `src/main/java`, `src/test/java`,
+Source Java files in the formatting scope: **544** across `src/main/java`, `src/test/java`,
 `src/continuation/java`, and `evaluation/src/main/java`.
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **106** | `legacy-baseline.txt` |
-| Forbidden import entries | 58 | `legacy-baseline.txt` (`import\|...`) |
+| Architecture/state baseline entries | **96** | `legacy-baseline.txt` |
+| Forbidden import entries | 48 | `legacy-baseline.txt` (`import\|...`) |
 | Mutable static state entries in phase packages | 10 | `legacy-baseline.txt` (`static-state\|...`) |
 | Root-package file entries | 34 | `legacy-baseline.txt` (`root-file\|...`) |
 | Bare invariant throw entries | 3 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 1 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 51 / 541 | `java-formatting-checklist.txt` |
+| Files on the formatting checklist | 65 / 544 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 490 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 479 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -55,7 +55,7 @@ formatted and added when it is changed.
 ### T1. Formatting and style
 
 - **Status:** In progress (lazy ratchet active).
-- **Baseline:** 490 Java files not yet on the formatting checklist; new Java files and touched files
+- **Baseline:** 479 Java files not yet on the formatting checklist; new Java files and touched files
   must use Palantir Java Format through Spotless.
 - **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
   are listed and formatted.
@@ -64,7 +64,7 @@ formatted and added when it is changed.
 
 ### T2. Layer imports
 
-- **Status:** In progress; baseline at 58 entries.
+- **Status:** In progress; baseline at 48 entries.
 - **Rules:** [`architecture-boundaries.md`](./architecture-boundaries.md).
 - **Baseline breakdown:**
 
@@ -79,17 +79,14 @@ formatted and added when it is changed.
 | `domain` | root `Zeron` | 1 | Remove CLI coupling from domain |
 | `domain` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
 | `domain` | root `ZeronVersions` | 1 | Move shared type to the lowest owning layer |
-| `ast` | root `Zeron` | 1 | Stop parser/CLI coupling |
-| `analize` | root `Zeron` | 8 | Report lint, warnings, and debug through `ResolutionContext`/`ResolutionResult`; aborts already use `ResolutionDiagnostics.abort` |
 | `compile` | `analize` internals | 18 | Use only `ResolutionService`, `ResolutionResult`, `ResolutionError`, or move shared records to `domain` |
 | `compile` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
-| `compile` | root `Zeron` | 1 | Remove CLI coupling from compilation |
 | `compile` | root `ZeronVersions` | 1 | Move shared type to the lowest owning layer |
 | `lsp` | root `ProjectAnalysisWorkspace` | 4 | Move workspace orchestration into a tooling subpackage if the root is split |
 | `lsp` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
 
-- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Resolved wildcard imports in the touched files.
-- **Next work:** Finish moving `Zeron.lint`, `Zeron.debug`, `Zeron.warnings`, and `Zeron.drainLintErrors` out of the 8 remaining resolver files. Continue with the `compile -> analize` internals. Do not widen the baseline for new imports.
+- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Moved parser, resolver, compiler, CLI, REPL, check, and LSP warnings, lint, and debug onto per-run `RunDiagnostics`; removed the 8 remaining `analize -> Zeron` entries, the `ast/Parser -> Zeron` entry, and the `compile/BytecodeEmitter -> Zeron` entry (baseline 106 -> 96 entries, forbidden imports 58 -> 48). Resolved wildcard imports in the touched files.
+- **Next work:** Move the remaining `domain.SymbolTable -> Zeron` resolution-abort policy point to `domain` with an injected abort callback (Part 2), and retire `scan -> root`. Continue with the `compile -> analize` internals. Do not widen the baseline for new imports.
 
 ### T3. State ownership and diagnostics flow
 
@@ -109,22 +106,23 @@ formatted and added when it is changed.
 | `domain/TypeParameterDescriptor.java` | `NEXT_SCOPE_ID` | Per-run scope allocation |
 | `domain/ZeronLibraryIndex.java` | `READ_SCOPE_IDS` | Per-run scope allocation |
 
-- **Root CLI state is tracked separately:** `Zeron` mutable static flags, warning/lint/source
-  collections, `Repl.warningsMode`, and `Repl`/LSP global policies are documented in
-  `state-and-diagnostics.md`. Root is exempt from the phase static-field scan, so removing these is
-  tracked here as planned work even though it has no baseline lines.
+- **Root CLI state is tracked separately:** `Zeron` CLI flags, source-line cache, and emitted
+  diagnostic list remain, along with `Repl.warningsMode` and `Repl`/LSP global policies; they are
+  documented in `state-and-diagnostics.md`. Root is exempt from the phase static-field scan, so
+  removing these is tracked here as planned work even though it has no baseline lines.
 - **Error policy rework (hybrid):** Keep one failure policy point instead of `throw` at every
   site. Done: cheap aborts (`ResolutionError` skips stack capture), non-throwing probes
   (`JavaSamResolver.probe`, the `TypeUnifier.tryUnify` and `tryUnifyForInference` applicability
   checks, predicate parameter probing, and imported return-refinement metadata decoding;
   `RowInference` gained a probe solve), and the policy point moved from `Zeron.resolutionError`
   into per-run `ResolutionDiagnostics.abort`; resolver aborts now call `context.diagnostics.abort`.
-  Next: move the remaining `Zeron.lint`/`Zeron.debug`/`Zeron.warnings` channels and the
-  `domain.SymbolTable` abort site into per-run handles. Explicit failure returns for multiple
-  independent diagnostics per declaration come later.
-- **Next work:** Move per-run counters/registries to `ResolutionContext`/`CompilationContext`, then
-  remove the matching baseline entries. Move lint, warnings, and debug off `Zeron` into per-run
-  context and results.
+  Parser, resolver, compiler, CLI, REPL, check, and LSP lint, warnings, and debug now use the
+  per-run `diagnostic.RunDiagnostics` handle instead of `Zeron` globals. Next: move the remaining
+  `domain.SymbolTable` abort site off `Zeron` with an injected policy callback. Explicit failure
+  returns for multiple independent diagnostics per declaration come later.
+- **Next work:** Move `domain.SymbolTable` resolution aborts to a domain-owned error callback and
+  remove its `Zeron` import. Then move per-run counters/registries to
+  `ResolutionContext`/`CompilationContext` and remove the matching baseline entries.
 
 ### T4. Root package thinning
 

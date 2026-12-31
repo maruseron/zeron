@@ -1,10 +1,11 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.analize.Bind;
+import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.FunctionShapeKey;
@@ -14,11 +15,11 @@ import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Token;
 
+import java.io.IOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.Label;
 import java.lang.constant.ClassDesc;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -34,6 +35,7 @@ final class CompilationContext {
     /// A `using` scope either holds per-resource locals (`resourceLocals`, static count) or an
     /// `Object[]` (`resources`, dynamic fallback).
     record ActiveUsing(Bind resources, Bind acquiredCount, List<Bind> resourceLocals) {}
+
     record ActiveIterator(Bind local, TypeDescriptor type) {}
 
     final ClassFile classFile;
@@ -48,6 +50,7 @@ final class CompilationContext {
     final List<Path> javaClassPathRoots;
     final FunctionBindingRegistry functionBindings;
     final CompilationOptions options;
+    final RunDiagnostics runDiagnostics;
     final Map<Stmt, String> sourcePathsByDeclaration = new IdentityHashMap<>();
     private final Set<String> validatedNewtypeNames = new java.util.HashSet<>();
     private final Map<String, Set<ClassDesc>> validatedNewtypeNestsByOwner = new HashMap<>();
@@ -87,30 +90,35 @@ final class CompilationContext {
     final Deque<Integer> loopIteratorDepths = new ArrayDeque<>();
     final Deque<ActiveIterator> activeIterators = new ArrayDeque<>();
 
-    CompilationContext(final List<CompilationUnit> units,
-                       final String mainClassName,
-                       final List<ZeronLibraryIndex> libraries,
-                       final Path outputDirectory,
-                       final boolean includeBundledSourcesInIndex,
-                       final boolean libraryBuild,
-                       final List<Path> javaClassPathRoots,
-                       final FunctionBindingRegistry functionBindings,
-                       final CompilationOptions options) {
+    CompilationContext(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final List<ZeronLibraryIndex> libraries,
+            final Path outputDirectory,
+            final boolean includeBundledSourcesInIndex,
+            final boolean libraryBuild,
+            final List<Path> javaClassPathRoots,
+            final FunctionBindingRegistry functionBindings,
+            final CompilationOptions options,
+            final RunDiagnostics runDiagnostics) {
         compilationUnits = List.copyOf(units);
         this.libraries = List.copyOf(libraries);
-        classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-                sourceTypeResolver(compilationUnits, generatedTypes)));
+        classFile = ClassFile.of(
+                ClassFile.ClassHierarchyResolverOption.of(sourceTypeResolver(compilationUnits, generatedTypes)));
         this.outputDirectory = outputDirectory;
         this.includeBundledSourcesInIndex = includeBundledSourcesInIndex;
         this.libraryBuild = libraryBuild;
         this.javaClassPathRoots = List.copyOf(javaClassPathRoots);
         this.functionBindings = Objects.requireNonNull(functionBindings);
         this.options = Objects.requireNonNull(options);
+        this.runDiagnostics = Objects.requireNonNull(runDiagnostics);
         metadata = new CompilationMetadata(compilationUnits, this.libraries, mainClassName);
         indexValidatedNewtypes();
-        topLevelDeclarations = compilationUnits.stream().filter(unit -> !unit.metadataOnly())
+        topLevelDeclarations = compilationUnits.stream()
+                .filter(unit -> !unit.metadataOnly())
                 .flatMap(unit -> NamespaceMembers.flatten(unit.declarations()).stream())
-                .map(NamespaceMembers.Member::declaration).toList();
+                .map(NamespaceMembers.Member::declaration)
+                .toList();
         for (final var unit : compilationUnits) {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 sourcePathsByDeclaration.put(member.declaration(), unit.sourcePath());
@@ -122,13 +130,14 @@ final class CompilationContext {
     private void indexValidatedNewtypes() {
         for (final var unit : compilationUnits) {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                if (!(member.declaration() instanceof Stmt.NewtypeDecl newtype)
-                        || newtype.validator() == null) continue;
+                if (!(member.declaration() instanceof Stmt.NewtypeDecl newtype) || newtype.validator() == null)
+                    continue;
                 final var typeName = newtype.name().lexeme();
                 validatedNewtypeNames.add(typeName);
                 final var namespaceName = typeName.substring(typeName.lastIndexOf('.') + 1);
                 final var owner = CompilationMetadata.namespaceOwner(unit.packageName(), namespaceName);
-                validatedNewtypeNestsByOwner.computeIfAbsent(owner, _ -> new LinkedHashSet<>())
+                validatedNewtypeNestsByOwner
+                        .computeIfAbsent(owner, _ -> new LinkedHashSet<>())
                         .add(ClassDesc.of(typeName));
             }
         }
@@ -151,32 +160,38 @@ final class CompilationContext {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = member.declaration();
                 if (declaration instanceof Stmt.ClassDecl classDeclaration) {
-                    sourceTypes.put(ClassDesc.of(classDeclaration.name().lexeme()),
+                    sourceTypes.put(
+                            ClassDesc.of(classDeclaration.name().lexeme()),
                             ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
                 } else if (declaration instanceof Stmt.ContractDecl contractDeclaration) {
-                    sourceTypes.put(ClassDesc.of(contractDeclaration.name().lexeme()),
+                    sourceTypes.put(
+                            ClassDesc.of(contractDeclaration.name().lexeme()),
                             ClassHierarchyResolver.ClassHierarchyInfo.ofInterface());
                 } else if (declaration instanceof Stmt.SumDecl sumDeclaration) {
-                    sourceTypes.put(ClassDesc.of(sumDeclaration.name().lexeme()),
+                    sourceTypes.put(
+                            ClassDesc.of(sumDeclaration.name().lexeme()),
                             ClassHierarchyResolver.ClassHierarchyInfo.ofInterface());
                     for (final var sumCase : sumDeclaration.cases()) {
-                        sourceTypes.put(ClassDesc.of(sumDeclaration.generatedCaseName(sumCase)),
-                                ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
-                                        ClassDesc.of("java.lang.Object")));
+                        sourceTypes.put(
+                                ClassDesc.of(sumDeclaration.generatedCaseName(sumCase)),
+                                ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
                     }
                 } else if (declaration instanceof Stmt.ProductDecl productDeclaration) {
-                    sourceTypes.put(ClassDesc.of(productDeclaration.name().lexeme()),
+                    sourceTypes.put(
+                            ClassDesc.of(productDeclaration.name().lexeme()),
                             ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
                 } else if (declaration instanceof Stmt.NewtypeDecl newtypeDeclaration) {
-                    sourceTypes.put(ClassDesc.of(newtypeDeclaration.name().lexeme()),
+                    sourceTypes.put(
+                            ClassDesc.of(newtypeDeclaration.name().lexeme()),
                             ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
                 }
-
             }
         }
-        sourceTypes.put(ClassDesc.of("zeron.runtime.RaisedEffect"),
+        sourceTypes.put(
+                ClassDesc.of("zeron.runtime.RaisedEffect"),
                 ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.RuntimeException")));
-        sourceTypes.put(ClassDesc.of("zeron.lang.Unit"),
+        sourceTypes.put(
+                ClassDesc.of("zeron.lang.Unit"),
                 ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
         final var fallback = ClassHierarchyResolver.defaultResolver();
         return resolver -> {
@@ -192,7 +207,8 @@ final class CompilationContext {
     }
 
     void registerGeneratedClass(final String name) {
-        generatedTypes.put(ClassDesc.of(name),
+        generatedTypes.put(
+                ClassDesc.of(name),
                 ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of("java.lang.Object")));
     }
 

@@ -5,6 +5,7 @@ import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 
@@ -27,104 +28,217 @@ public final class CompilationService {
         this(declarations, mainClassName, "");
     }
 
-    public CompilationService(final List<Stmt> declarations,
-                              final String mainClassName,
-                              final String packageName) {
+    public CompilationService(final List<Stmt> declarations, final String mainClassName, final String packageName) {
         context = new CompilationContext(
                 StandardLibrary.withBundledUnits(List.of(new CompilationUnit(null, packageName, declarations))),
-                mainClassName, List.of(), DEFAULT_OUTPUT_DIRECTORY,
-                true, false, List.of(), FunctionBindingRegistry.standard(),
-                CompilationOptions.DEFAULT);
+                mainClassName,
+                List.of(),
+                DEFAULT_OUTPUT_DIRECTORY,
+                true,
+                false,
+                List.of(),
+                FunctionBindingRegistry.standard(),
+                CompilationOptions.DEFAULT,
+                new RunDiagnostics());
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName) {
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units, final String mainClassName, final String packageName) {
         return forCompilationUnits(units, mainClassName, packageName, List.of());
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries) {
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries) {
         return forCompilationUnits(units, mainClassName, packageName, libraries, true);
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries,
-                                                          final boolean bundleStandardLibrarySources) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, List.of());
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources) {
+        return forCompilationUnits(
+                units, mainClassName, packageName, libraries, bundleStandardLibrarySources, List.of());
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries,
-                                                          final boolean bundleStandardLibrarySources,
-                                                          final List<Path> javaClassPathRoots) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard());
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard());
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries,
-                                                          final boolean bundleStandardLibrarySources,
-                                                          final List<Path> javaClassPathRoots,
-                                                          final FunctionBindingRegistry functionBindings) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, javaClassPathRoots, functionBindings, DEFAULT_OUTPUT_DIRECTORY);
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final FunctionBindingRegistry functionBindings) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                functionBindings,
+                DEFAULT_OUTPUT_DIRECTORY);
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries,
-                                                          final boolean bundleStandardLibrarySources,
-                                                          final List<Path> javaClassPathRoots,
-                                                          final Path outputDirectory) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard(), outputDirectory);
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final Path outputDirectory) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard(),
+                outputDirectory);
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                          final String mainClassName,
-                                                          final String packageName,
-                                                          final List<ZeronLibraryIndex> libraries,
-                                                          final boolean bundleStandardLibrarySources,
-                                                          final List<Path> javaClassPathRoots,
-                                                          final CompilationOptions options) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, javaClassPathRoots, FunctionBindingRegistry.standard(),
-                DEFAULT_OUTPUT_DIRECTORY, options);
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final CompilationOptions options) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard(),
+                DEFAULT_OUTPUT_DIRECTORY,
+                options);
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                           final String mainClassName,
-                                                           final String packageName,
-                                                           final List<ZeronLibraryIndex> libraries,
-                                                           final boolean bundleStandardLibrarySources,
-                                                           final List<Path> javaClassPathRoots,
-                                                           final FunctionBindingRegistry functionBindings,
-                                                           final Path outputDirectory) {
-        return forCompilationUnits(units, mainClassName, packageName, libraries,
-                bundleStandardLibrarySources, javaClassPathRoots, functionBindings, outputDirectory,
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final CompilationOptions options,
+            final RunDiagnostics runDiagnostics) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard(),
+                DEFAULT_OUTPUT_DIRECTORY,
+                options,
+                runDiagnostics);
+    }
+
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final FunctionBindingRegistry functionBindings,
+            final Path outputDirectory) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                functionBindings,
+                outputDirectory,
                 CompilationOptions.DEFAULT);
     }
 
-    public static CompilationService forCompilationUnits(final List<CompilationUnit> units,
-                                                           final String mainClassName,
-                                                           final String packageName,
-                                                           final List<ZeronLibraryIndex> libraries,
-                                                           final boolean bundleStandardLibrarySources,
-                                                           final List<Path> javaClassPathRoots,
-                                                           final FunctionBindingRegistry functionBindings,
-                                                           final Path outputDirectory,
-                                                           final CompilationOptions options) {
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final Path outputDirectory,
+            final RunDiagnostics runDiagnostics) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard(),
+                outputDirectory,
+                CompilationOptions.DEFAULT,
+                runDiagnostics);
+    }
+
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final FunctionBindingRegistry functionBindings,
+            final Path outputDirectory,
+            final CompilationOptions options) {
+        return forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                bundleStandardLibrarySources,
+                javaClassPathRoots,
+                functionBindings,
+                outputDirectory,
+                options,
+                new RunDiagnostics(options.lintPolicy()));
+    }
+
+    public static CompilationService forCompilationUnits(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final boolean bundleStandardLibrarySources,
+            final List<Path> javaClassPathRoots,
+            final FunctionBindingRegistry functionBindings,
+            final Path outputDirectory,
+            final CompilationOptions options,
+            final RunDiagnostics runDiagnostics) {
         final var combinedUnits = new ArrayList<>(units);
         for (int i = 0; i < libraries.size(); i++) {
             combinedUnits.addAll(libraries.get(i).toCompilationUnits("library-index-" + i));
@@ -132,15 +246,36 @@ public final class CompilationService {
         final var compilationUnits = bundleStandardLibrarySources
                 ? StandardLibrary.withBundledUnits(combinedUnits)
                 : List.copyOf(combinedUnits);
-        return new CompilationService(new CompilationContext(compilationUnits, mainClassName,
-                libraries, outputDirectory, false, false, javaClassPathRoots,
-                FunctionBindingRegistry.standard().withBindings(functionBindings), options));
+        return new CompilationService(new CompilationContext(
+                compilationUnits,
+                mainClassName,
+                libraries,
+                outputDirectory,
+                false,
+                false,
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard().withBindings(functionBindings),
+                options,
+                runDiagnostics));
     }
 
     public static CompilationService forStandardLibrary(final Path outputDirectory) {
-        return new CompilationService(new CompilationContext(StandardLibrary.bundledUnits(),
-                "zeron.$StandardLibrary", List.of(), outputDirectory, true, true, List.of(),
-                FunctionBindingRegistry.standard(), CompilationOptions.DEFAULT));
+        return forStandardLibrary(outputDirectory, new RunDiagnostics());
+    }
+
+    public static CompilationService forStandardLibrary(
+            final Path outputDirectory, final RunDiagnostics runDiagnostics) {
+        return new CompilationService(new CompilationContext(
+                StandardLibrary.bundledUnits(),
+                "zeron.$StandardLibrary",
+                List.of(),
+                outputDirectory,
+                true,
+                true,
+                List.of(),
+                FunctionBindingRegistry.standard(),
+                CompilationOptions.DEFAULT,
+                runDiagnostics));
     }
 
     private CompilationService(final CompilationContext context) {

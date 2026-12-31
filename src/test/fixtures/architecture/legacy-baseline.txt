@@ -3,16 +3,7 @@
 bare-throw|com/maruseron/zeron/analize/AnnotationResolver.java|IllegalArgumentException
 bare-throw|com/maruseron/zeron/compile/BytecodeEmitter.java|IllegalStateException
 bare-throw|com/maruseron/zeron/compile/ConstantFolder.java|IllegalStateException
-import|com/maruseron/zeron/analize/CallResolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/CheckedConstruction.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/ExpressionFlowResolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/LambdaResolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/MemberInteropResolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/Resolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/StatementResolver.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/analize/WarningAnalysis.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/ast/Parser.java|com.maruseron.zeron.Zeron
-import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.Zeron
+
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.ZeronVersions
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Bind
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.ContractComposition

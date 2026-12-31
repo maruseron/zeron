@@ -642,7 +642,7 @@ final class ParameterRefinementResolver {
         final var info = info(context, declaration);
         if (info == null) return;
         if (!info.metadataKnown()) {
-            com.maruseron.zeron.Zeron.lint(
+            context.diagnostics.lint(
                     token,
                     DiagnosticCatalog.PARAMETER_REFINEMENT_METADATA_MISSING,
                     "Call to '" + declaration.name().lexeme() + "' cannot be verified statically: "

@@ -3,9 +3,10 @@ package com.maruseron.zeron;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -23,10 +24,11 @@ public final class WarningDiagnosticsTest {
 
     @Test
     public void reportsUnusedCodeUnreachableStatementsAndWhileTrue() {
+        final var diagnostics = new RunDiagnostics();
         final var library = parse("warningslib.zn", """
                 package warningslib;
                 public fn importedTarget(): Int = 1;
-                """);
+                """, diagnostics);
         final var consumer = parse("warnings.zn", """
                 package warnings;
                 import warningslib.importedTarget;
@@ -48,8 +50,8 @@ public final class WarningDiagnosticsTest {
                 }
 
                 fn main(): Int = 42;
-                """);
-        final var warnings = resolve(List.of(library, consumer));
+                """, diagnostics);
+        final var warnings = resolve(List.of(library, consumer), diagnostics);
         assertTrue(warnings.toString(), warnings.contains("ZR3012"));
         assertTrue(warnings.toString(), warnings.contains("ZR3011"));
         assertTrue(warnings.toString(), warnings.contains("ZR3013"));
@@ -84,17 +86,24 @@ public final class WarningDiagnosticsTest {
                     case Option.None() -> false;
                 };
                 """);
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
                 "TryNewWarning" + java.util.UUID.randomUUID().toString().replace("-", ""),
-                "warnings", List.of(), true, List.of(), output);
+                "warnings",
+                List.of(),
+                true,
+                List.of(),
+                output);
         try {
-            Zeron.beginReplSubmission();
-            compiler.resolve();
-            assertTrue(Zeron.warnings().toString(), Zeron.warnings().stream()
-                    .anyMatch(warning -> warning.code().toString().equals("ZR3021")));
+            final var resolution = compiler.resolveWithDiagnostics();
+            assertTrue(
+                    resolution.warnings().toString(),
+                    resolution.warnings().stream()
+                            .anyMatch(warning -> warning.code().toString().equals("ZR3021")));
         } finally {
             try (final var paths = java.nio.file.Files.walk(output)) {
-                for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                for (final var path :
+                        paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                     java.nio.file.Files.deleteIfExists(path);
                 }
             }
@@ -235,7 +244,7 @@ public final class WarningDiagnosticsTest {
 
     @Test
     public void anonymousWitnessWarnsWithoutFailingParsing() {
-        Zeron.beginReplSubmission();
+        final var diagnostics = new RunDiagnostics();
         final var parsed = Parser.of(Scanner.from("""
                 class Box {
                     public constructor new;
@@ -243,30 +252,39 @@ public final class WarningDiagnosticsTest {
                 witness Display for Box {
                     fn toString(): String = "box";
                 }
-                """, "witness-warning.zn").scanWithDiagnostics())
+                """, "witness-warning.zn").scanWithDiagnostics(), diagnostics)
                 .parseCompilationUnitWithDiagnostics("witness-warning.zn");
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        assertFalse(Zeron.warnings().isEmpty());
-        assertEquals("ZR3010", Zeron.warnings().getFirst().code().toString());
-        assertTrue(Zeron.warnings().getFirst().helps().stream()
+        assertFalse(diagnostics.warnings().isEmpty());
+        assertEquals("ZR3010", diagnostics.warnings().getFirst().code().toString());
+        assertTrue(diagnostics.warnings().getFirst().helps().stream()
                 .anyMatch(help -> help.message().contains("Name the witness")));
-        assertEquals(DiagnosticCatalog.ANONYMOUS_WITNESS_DEPRECATED,
+        assertEquals(
+                DiagnosticCatalog.ANONYMOUS_WITNESS_DEPRECATED,
                 DiagnosticCatalog.find(new com.maruseron.zeron.diagnostic.DiagnosticCode("ZR3010"))
                         .orElseThrow());
     }
 
     private static List<String> resolve(final String source) {
-        return resolve(List.of(parse("warnings.zn", source)));
+        final var diagnostics = new RunDiagnostics();
+        return resolve(List.of(parse("warnings.zn", source, diagnostics)), diagnostics);
     }
 
-    private static List<String> resolve(final List<CompilationUnit> units) {
-        final var result = new ResolutionService("warnings").resolveUnitsWithDiagnostics(units);
+    private static List<String> resolve(final List<CompilationUnit> units, final RunDiagnostics diagnostics) {
+        final var result = new ResolutionService("warnings").resolveUnitsWithDiagnostics(units, diagnostics);
         assertTrue(result.errors().toString(), result.errors().isEmpty());
-        return result.warnings().stream().map(diagnostic -> diagnostic.code().toString()).toList();
+        return result.warnings().stream()
+                .map(diagnostic -> diagnostic.code().toString())
+                .toList();
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
+        return parse(sourcePath, source, new RunDiagnostics());
+    }
+
+    private static CompilationUnit parse(
+            final String sourcePath, final String source, final RunDiagnostics diagnostics) {
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens(), diagnostics)
                 .parseCompilationUnit(sourcePath);
     }
 }

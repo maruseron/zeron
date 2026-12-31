@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -1391,11 +1390,12 @@ final class LambdaResolver {
                         entryMain ? Set.of("zeron.concurrent.Await") : Set.of());
             }
 
-            Zeron.debug(" resolved function " + function.name().lexeme()
-                    + " -> "
-                    + context.symbols
-                            .getFunction(MemberInteropResolver.functionSymbolToken(context, function.name()))
-                            .type());
+            context.diagnostics.debug(
+                    () -> " resolved function " + function.name().lexeme()
+                            + " -> "
+                            + context.symbols
+                                    .getFunction(MemberInteropResolver.functionSymbolToken(context, function.name()))
+                                    .type());
         } finally {
             context.frame.expectedReturnTypes.pop();
             endScope(context);

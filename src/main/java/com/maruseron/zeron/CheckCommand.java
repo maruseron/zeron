@@ -8,6 +8,7 @@ import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.LintConfiguration;
 import com.maruseron.zeron.diagnostic.LintPolicy;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
@@ -30,15 +31,13 @@ import java.util.TreeSet;
 final class CheckCommand {
     private CheckCommand() {}
 
-    private record SourceFile(Path path, String compilerPath, Path packageRoot,
-                              String relativeDirectory) {
+    private record SourceFile(Path path, String compilerPath, Path packageRoot, String relativeDirectory) {
         SourceFile {
             compilerPath = compilerPath.replace('\\', '/');
         }
     }
 
-    private record ProjectContext(ProjectManifest manifest, Path baseDirectory,
-                                  List<Path> roots) {}
+    private record ProjectContext(ProjectManifest manifest, Path baseDirectory, List<Path> roots) {}
 
     static int run(final CliParser.Check invocation) {
         Zeron.setHumanToStderr(true);
@@ -60,13 +59,13 @@ final class CheckCommand {
     private static int analyze(final CliParser.Check invocation) throws IOException {
         final var inputArgument = invocation.input().orElse("-");
         final var stdin = inputArgument.equals("-");
-        final Path namedFile = stdin ? null : Path.of(inputArgument).toAbsolutePath().normalize();
-        final var manifestPath = resolveManifest(invocation.manifest(),
-                stdin ? Path.of("").toAbsolutePath().normalize() : namedFile.getParent());
+        final Path namedFile =
+                stdin ? null : Path.of(inputArgument).toAbsolutePath().normalize();
+        final var manifestPath = resolveManifest(
+                invocation.manifest(), stdin ? Path.of("").toAbsolutePath().normalize() : namedFile.getParent());
         if (manifestPath.isEmpty() && stdin) {
-            throw new IllegalArgumentException(
-                    "Standard input requires a project manifest or project root; "
-                            + "pass --manifest <file> or run from a project directory.");
+            throw new IllegalArgumentException("Standard input requires a project manifest or project root; "
+                    + "pass --manifest <file> or run from a project directory.");
         }
 
         final ProjectContext project;
@@ -76,21 +75,20 @@ final class CheckCommand {
         final List<Path> javaClassPathRoots;
         final CompilationOptions options;
         final boolean denyWarnings;
+        final RunDiagnostics runDiagnostics;
         if (manifestPath.isPresent()) {
             final var absoluteManifest = manifestPath.get().toAbsolutePath().normalize();
             manifest = ProjectManifest.load(absoluteManifest);
             project = prepareProject(manifest, absoluteManifest, namedFile);
             final var matchedTarget = namedFile == null ? null : matchingTarget(manifest, namedFile);
-            final var targetLints = matchedTarget == null
-                    ? LintConfiguration.EMPTY : matchedTarget.lints();
+            final var targetLints = matchedTarget == null ? LintConfiguration.EMPTY : matchedTarget.lints();
             final var lintPolicy = new LintPolicy(List.of(targetLints, manifest.lints()));
-            Zeron.setLintPolicy(lintPolicy);
+            runDiagnostics = new RunDiagnostics(lintPolicy, Zeron::reportRunWarning);
             denyWarnings = invocation.denyWarningsOverride() != null
                     ? invocation.denyWarningsOverride()
                     : matchedTarget != null ? matchedTarget.denyWarnings() : manifest.denyWarnings();
             Zeron.setDenyWarnings(denyWarnings);
-            setup = Zeron.resolveStandardLibrary(manifest.standardLibraryMode(),
-                    manifest.libraryRoots());
+            setup = Zeron.resolveStandardLibrary(manifest.standardLibraryMode(), manifest.libraryRoots());
             Zeron.validateJavaClassPathRoots(manifest.javaClassPathRoots());
             javaClassPathRoots = manifest.javaClassPathRoots();
             options = manifest.compilationOptions().withLintPolicy(lintPolicy);
@@ -99,10 +97,9 @@ final class CheckCommand {
             manifest = null;
             project = null;
             if (namedFile == null) {
-                throw new IllegalArgumentException(
-                        "Standard input requires a project manifest or project root.");
+                throw new IllegalArgumentException("Standard input requires a project manifest or project root.");
             }
-            Zeron.setLintPolicy(LintPolicy.DEFAULT);
+            runDiagnostics = new RunDiagnostics(LintPolicy.DEFAULT, Zeron::reportRunWarning);
             denyWarnings = Boolean.TRUE.equals(invocation.denyWarningsOverride());
             Zeron.setDenyWarnings(denyWarnings);
             setup = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of());
@@ -110,15 +107,24 @@ final class CheckCommand {
             options = CompilationOptions.DEFAULT;
             sources = collectStandaloneSources(namedFile, inputArgument);
         }
-        return analyzeSources(sources, setup, javaClassPathRoots, options, denyWarnings,
-                project != null ? project.baseDirectory() : Path.of("").toAbsolutePath().normalize(),
-                manifest != null ? manifest : null, stdin);
+        return analyzeSources(
+                sources,
+                setup,
+                javaClassPathRoots,
+                options,
+                denyWarnings,
+                project != null
+                        ? project.baseDirectory()
+                        : Path.of("").toAbsolutePath().normalize(),
+                manifest != null ? manifest : null,
+                stdin,
+                runDiagnostics);
     }
 
-    private static Optional<Path> resolveManifest(final Optional<Path> explicit,
-                                                  final Path startDirectory) {
+    private static Optional<Path> resolveManifest(final Optional<Path> explicit, final Path startDirectory) {
         if (explicit.isPresent()) return explicit;
-        var directory = startDirectory == null ? null : startDirectory.toAbsolutePath().normalize();
+        var directory =
+                startDirectory == null ? null : startDirectory.toAbsolutePath().normalize();
         while (directory != null) {
             final var candidate = directory.resolve("zeron.toml");
             if (Files.exists(candidate)) return Optional.of(candidate);
@@ -127,16 +133,15 @@ final class CheckCommand {
         return Optional.empty();
     }
 
-    private static ProjectContext prepareProject(final ProjectManifest manifest,
-                                                 final Path manifestPath,
-                                                 final Path namedFile) {
+    private static ProjectContext prepareProject(
+            final ProjectManifest manifest, final Path manifestPath, final Path namedFile) {
         final var baseDirectory = manifestPath.toAbsolutePath().normalize().getParent();
         if (baseDirectory == null) {
-            throw new IllegalArgumentException("Project manifest must have a parent directory: "
-                    + manifestPath);
+            throw new IllegalArgumentException("Project manifest must have a parent directory: " + manifestPath);
         }
         final var sourceRoots = manifest.sourceRoots().stream()
-                .map(path -> path.toAbsolutePath().normalize()).toList();
+                .map(path -> path.toAbsolutePath().normalize())
+                .toList();
         for (final var root : sourceRoots) {
             if (!Files.isDirectory(root)) {
                 throw new IllegalArgumentException("Project source root is not a directory: " + root);
@@ -153,12 +158,10 @@ final class CheckCommand {
                 final var normalized = testRoot.toAbsolutePath().normalize();
                 if (!absolute.startsWith(normalized)) continue;
                 if (!Files.isDirectory(normalized)) {
-                    throw new IllegalArgumentException("Project test root is not a directory: "
-                            + normalized);
+                    throw new IllegalArgumentException("Project test root is not a directory: " + normalized);
                 }
                 if (!Files.isReadable(normalized)) {
-                    throw new IllegalArgumentException("Project test root is not readable: "
-                            + normalized);
+                    throw new IllegalArgumentException("Project test root is not readable: " + normalized);
                 }
                 inTestRoot = true;
             }
@@ -174,8 +177,7 @@ final class CheckCommand {
         return new ProjectContext(manifest, baseDirectory, List.copyOf(roots));
     }
 
-    private static ProjectManifest.ProjectTarget matchingTarget(final ProjectManifest manifest,
-                                                                final Path namedFile) {
+    private static ProjectManifest.ProjectTarget matchingTarget(final ProjectManifest manifest, final Path namedFile) {
         final var absolute = namedFile.toAbsolutePath().normalize();
         final var defaultName = manifest.defaultTargetName().orElse(null);
         ProjectManifest.ProjectTarget chosen = null;
@@ -189,9 +191,8 @@ final class CheckCommand {
         return chosen;
     }
 
-    private static List<SourceFile> collectProjectSources(final ProjectContext project,
-                                                          final Path namedFile,
-                                                          final boolean stdin) throws IOException {
+    private static List<SourceFile> collectProjectSources(
+            final ProjectContext project, final Path namedFile, final boolean stdin) throws IOException {
         final var paths = new TreeSet<Path>();
         for (final var root : project.roots()) {
             try (final var walk = Files.walk(root)) {
@@ -222,16 +223,21 @@ final class CheckCommand {
                 relativeDirectory = null;
             } else {
                 final var relative = packageRoot.relativize(path);
-                relativeDirectory = relative.getParent() == null ? ""
+                relativeDirectory = relative.getParent() == null
+                        ? ""
                         : relative.getParent().toString().replace('\\', '/').replace('/', '.');
             }
             final String compilerPath;
             if (path.startsWith(project.baseDirectory())) {
-                compilerPath = "root0/" + project.baseDirectory().relativize(path)
-                        .toString().replace('\\', '/');
+                compilerPath = "root0/"
+                        + project.baseDirectory().relativize(path).toString().replace('\\', '/');
             } else if (rootIndex >= 0) {
-                compilerPath = "root" + rootIndex + "/" + project.roots().get(rootIndex)
-                        .relativize(path).toString().replace('\\', '/');
+                compilerPath = "root" + rootIndex + "/"
+                        + project.roots()
+                                .get(rootIndex)
+                                .relativize(path)
+                                .toString()
+                                .replace('\\', '/');
             } else {
                 compilerPath = path.toString();
             }
@@ -255,8 +261,7 @@ final class CheckCommand {
         return selected;
     }
 
-    private static List<SourceFile> collectStandaloneSources(final Path namedFile,
-                                                             final String inputArgument)
+    private static List<SourceFile> collectStandaloneSources(final Path namedFile, final String inputArgument)
             throws IOException {
         final var absolute = namedFile.toAbsolutePath().normalize();
         final var source = Files.readString(absolute);
@@ -290,7 +295,8 @@ final class CheckCommand {
         final var segments = packageName.split("\\.");
         var current = parent;
         for (var index = segments.length - 1; index >= 0; index--) {
-            if (current == null || current.getFileName() == null
+            if (current == null
+                    || current.getFileName() == null
                     || !current.getFileName().toString().equals(segments[index])) {
                 return parent;
             }
@@ -299,41 +305,46 @@ final class CheckCommand {
         return current == null ? parent : current;
     }
 
-    private static int analyzeSources(final List<SourceFile> sources,
-                                      final Zeron.StandardLibrarySetup setup,
-                                      final List<Path> javaClassPathRoots,
-                                      final CompilationOptions options,
-                                      final boolean denyWarnings,
-                                      final Path baseDirectory,
-                                      final ProjectManifest manifest,
-                                      final boolean stdin) throws IOException {
+    private static int analyzeSources(
+            final List<SourceFile> sources,
+            final Zeron.StandardLibrarySetup setup,
+            final List<Path> javaClassPathRoots,
+            final CompilationOptions options,
+            final boolean denyWarnings,
+            final Path baseDirectory,
+            final ProjectManifest manifest,
+            final boolean stdin,
+            final RunDiagnostics runDiagnostics)
+            throws IOException {
         final var units = new ArrayList<CompilationUnit>();
         var parseErrors = false;
         for (final var source : sources) {
-            final var text = source.path() == null
-                    ? readStdin() : Files.readString(source.path());
+            final var text = source.path() == null ? readStdin() : Files.readString(source.path());
             Zeron.rememberSource(source.compilerPath(), text);
-            final var result = Parser.of(Scanner.from(text, source.compilerPath())
-                    .scanWithDiagnostics())
+            final var result = Parser.of(
+                            Scanner.from(text, source.compilerPath()).scanWithDiagnostics(), runDiagnostics)
                     .parseCompilationUnitWithDiagnostics(source.compilerPath());
             for (final var diagnostic : result.diagnostics()) {
                 Zeron.reportParseDiagnostic(diagnostic);
                 if (diagnostic.severity() == Severity.ERROR) parseErrors = true;
             }
             final var unit = result.compilationUnit();
-            if (source.packageRoot() != null && source.relativeDirectory() != null
+            if (source.packageRoot() != null
+                    && source.relativeDirectory() != null
                     && !unit.packageName().equals(source.relativeDirectory())) {
                 final var diagnostic = new Diagnostic(
-                        DiagnosticCatalog.PACKAGE_SOURCE_DIRECTORY_MISMATCH.code(), Severity.ERROR,
-                        "Package '" + (unit.packageName().isEmpty() ? "<default>"
-                                : unit.packageName()) + "' in " + source.path()
+                        DiagnosticCatalog.PACKAGE_SOURCE_DIRECTORY_MISMATCH.code(),
+                        Severity.ERROR,
+                        "Package '" + (unit.packageName().isEmpty() ? "<default>" : unit.packageName()) + "' in "
+                                + source.path()
                                 + " must match its directory under source root '"
                                 + source.packageRoot() + "' (expected '"
-                                + (source.relativeDirectory().isEmpty() ? "<default>"
-                                : source.relativeDirectory()) + "').",
-                        new SourceSpan(source.compilerPath(), new SourcePosition(1, 1, 0),
-                                new SourcePosition(1, 1, 0)),
-                        List.of(), List.of(), List.of());
+                                + (source.relativeDirectory().isEmpty() ? "<default>" : source.relativeDirectory())
+                                + "').",
+                        new SourceSpan(source.compilerPath(), new SourcePosition(1, 1, 0), new SourcePosition(1, 1, 0)),
+                        List.of(),
+                        List.of(),
+                        List.of());
                 Zeron.reportParseDiagnostic(diagnostic);
                 parseErrors = true;
                 continue;
@@ -353,11 +364,18 @@ final class CheckCommand {
                     ? sourceClassName(sourceFile)
                     : packageName + "." + sourceClassName(sourceFile);
         }
-        final var outputDirectory = manifest != null
-                ? manifest.outputDirectory() : Path.of("dist");
-        final var compiler = CompilationService.forCompilationUnits(units, programName,
-                packageName, setup.libraries(), setup.bundleStandardLibrarySources(),
-                javaClassPathRoots, FunctionBindingRegistry.standard(), outputDirectory, options);
+        final var outputDirectory = manifest != null ? manifest.outputDirectory() : Path.of("dist");
+        final var compiler = CompilationService.forCompilationUnits(
+                units,
+                programName,
+                packageName,
+                setup.libraries(),
+                setup.bundleStandardLibrarySources(),
+                javaClassPathRoots,
+                FunctionBindingRegistry.standard(),
+                outputDirectory,
+                options,
+                runDiagnostics);
         final var resolution = compiler.resolveWithDiagnostics();
         var hasErrors = false;
         for (final var diagnostic : resolution.errors()) {
@@ -372,7 +390,7 @@ final class CheckCommand {
             if (diagnostic.severity() == Severity.ERROR) hasErrors = true;
         }
         if (hasErrors) return 1;
-        return denyWarnings && Zeron.warningWasProduced() ? 1 : 0;
+        return denyWarnings && !runDiagnostics.warnings().isEmpty() ? 1 : 0;
     }
 
     private static String readStdin() throws IOException {

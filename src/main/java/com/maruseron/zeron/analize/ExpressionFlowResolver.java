@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
@@ -755,7 +754,7 @@ final class ExpressionFlowResolver {
                 } else {
                     resolved = MemberInteropResolver.resolveMemberCall(context, call);
                 }
-                warnDirectTaskValue(call);
+                warnDirectTaskValue(context, call);
                 final var descriptor = call.resolvedDescriptor();
                 if (descriptor != null) {
                     final var parameters = call.resolvedExtensionMethod() != null
@@ -1279,8 +1278,8 @@ final class ExpressionFlowResolver {
                         LambdaResolver.refineInferredType(context, binary.left, leftType, rightType);
                 final var refinedRightType =
                         LambdaResolver.refineInferredType(context, binary.right, rightType, leftType);
-                Zeron.debug("resolving binary   " + refinedLeftType + " " + binary.operator.lexeme() + " "
-                        + refinedRightType);
+                context.diagnostics.debug(() -> "resolving binary   " + refinedLeftType + " " + binary.operator.lexeme()
+                        + " " + refinedRightType);
                 final var equalityOperator = binary.operator.type() == TokenType.EQUAL_EQUAL
                         || binary.operator.type() == TokenType.BANG_EQUAL;
                 if (!equalityOperator) {
@@ -1757,7 +1756,7 @@ final class ExpressionFlowResolver {
                             DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'."));
                     yield TypeDescriptor.ofInfer();
                 }
-                Zeron.debug("resolving variable lookup   " + name.lexeme());
+                context.diagnostics.debug(() -> "resolving variable lookup   " + name.lexeme());
                 if (!context.symbols.getSymbol(resolvedSymbol).isInit()
                         && context.symbols.getSymbol(resolvedSymbol).lvt() != SymbolTable.GLOBAL) {
                     context.diagnostics.abort(new ResolutionError(
@@ -1773,7 +1772,7 @@ final class ExpressionFlowResolver {
                     variable.setResolvedValue(resolvedSymbol, value);
                 }
                 variable.setType(resolvedType);
-                Zeron.debug(" -> " + resolvedType);
+                context.diagnostics.debug(() -> " -> " + resolvedType);
                 yield resolvedType;
             }
         };
@@ -2737,7 +2736,7 @@ final class ExpressionFlowResolver {
                             + TypeFormatter.format(type) + "."));
         }
         if (doExpression.comprehensionShape() && isConcreteStream(doExpression, type)) {
-            Zeron.lint(
+            context.diagnostics.lint(
                     doExpression.keyword,
                     DiagnosticCatalog.DO_OVER_STREAM,
                     "A 'do' block over 'Stream' is a collection comprehension; use a "
@@ -3371,7 +3370,7 @@ final class ExpressionFlowResolver {
             final var label = arm.resolvedEffectType();
             if (label == null || EffectSubtyping.TOP_EFFECT.equals(label.name())) continue;
             if (fixed.contains(label)) continue;
-            Zeron.lint(
+            context.diagnostics.lint(
                     arm.keyword(),
                     DiagnosticCatalog.DEAD_EFFECT_CASE,
                     "Dead effect case: the scrutinee's closed effect row cannot perform '" + TypeFormatter.format(label)
@@ -5692,7 +5691,7 @@ final class ExpressionFlowResolver {
     /// A direct `Task.value()` blocks without performing `Await`, so it bypasses an enclosing
     /// waiting policy and can deadlock during scope shutdown. The ZEP warns when the task's effect
     /// row is concretely empty; `await(task)` is the async-facing spelling.
-    private static void warnDirectTaskValue(final Expr.MemberCall call) {
+    private static void warnDirectTaskValue(final ResolutionContext context, final Expr.MemberCall call) {
         if (!call.name.lexeme().equals("value") || !call.arguments.isEmpty()) return;
         TypeDescriptor receiver = call.receiver.getType();
         while (receiver instanceof ReferenceDescriptor reference) receiver = reference.baseType();
@@ -5703,7 +5702,7 @@ final class ExpressionFlowResolver {
         if (!(task.typeParameters().get(1) instanceof EffectRowDescriptor row) || !row.isEmpty()) {
             return;
         }
-        Zeron.lint(
+        context.diagnostics.lint(
                 call.name,
                 DiagnosticCatalog.DIRECT_TASK_VALUE,
                 "Task.value() blocks without performing Await; use await(task) so an enclosing "

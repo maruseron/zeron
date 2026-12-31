@@ -1,10 +1,10 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.net.URLClassLoader;
@@ -405,8 +405,7 @@ public final class DoNotationTest {
                 main.getMethod("evaluate").invoke(null);
                 fail("The guarded stream should evaluate its predicate during traversal.");
             } catch (final java.lang.reflect.InvocationTargetException exception) {
-                assertTrue(String.valueOf(exception.getCause()),
-                        exception.getCause() instanceof ArithmeticException);
+                assertTrue(String.valueOf(exception.getCause()), exception.getCause() instanceof ArithmeticException);
             }
         }
     }
@@ -538,8 +537,9 @@ public final class DoNotationTest {
                     yield value * 2;
                 };
                 """);
-        assertTrue(streamWarnings.toString(), streamWarnings.stream()
-                .anyMatch(message -> message.contains("collection comprehension")));
+        assertTrue(
+                streamWarnings.toString(),
+                streamWarnings.stream().anyMatch(message -> message.contains("collection comprehension")));
 
         final var optionWarnings = warnings("""
                 fn next(): Option<Int> = do {
@@ -547,8 +547,9 @@ public final class DoNotationTest {
                     yield value;
                 };
                 """);
-        assertTrue(optionWarnings.toString(), optionWarnings.stream()
-                .noneMatch(message -> message.contains("collection comprehension")));
+        assertTrue(
+                optionWarnings.toString(),
+                optionWarnings.stream().noneMatch(message -> message.contains("collection comprehension")));
 
         final var monadicWarnings = warnings("""
                 import zeron.collections.Stream;
@@ -558,43 +559,42 @@ public final class DoNotationTest {
                     Stream.of(value * 2);
                 };
                 """);
-        assertTrue(monadicWarnings.toString(), monadicWarnings.stream()
-                .noneMatch(message -> message.contains("collection comprehension")));
+        assertTrue(
+                monadicWarnings.toString(),
+                monadicWarnings.stream().noneMatch(message -> message.contains("collection comprehension")));
     }
 
     private static List<String> warnings(final String source) throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-warning-");
         try {
-            com.maruseron.zeron.Zeron.clearWarnings();
             final var service = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(parse("Main.zn", source)), "Main", "", List.of(), true,
-                    List.of(), output);
+                    List.of(parse("Main.zn", source)), "Main", "", List.of(), true, List.of(), output);
             return service.resolveWithDiagnostics().warnings().stream()
-                    .map(diagnostic -> diagnostic.message()).toList();
+                    .map(diagnostic -> diagnostic.message())
+                    .toList();
         } finally {
             deleteTree(output);
         }
     }
 
     private static void assertDiagnostic(final String source, final String expectedMessage) {
-        final var parsed = Parser.of(Scanner.from(source, "Do.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Do.zn");
+        final var parsed =
+                Parser.of(Scanner.from(source, "Do.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Do.zn");
         final var messages = new java.util.ArrayList<String>();
         parsed.diagnostics().forEach(diagnostic -> messages.add(diagnostic.message()));
         if (messages.isEmpty()) {
             try {
                 final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-diag-");
                 final var service = CompiledStandardLibraryFixture.forCompilationUnits(
-                        List.of(parsed.compilationUnit()), "Main", "", List.of(), true,
-                        List.of(), output);
-                service.resolveWithDiagnostics().errors()
-                        .forEach(error -> messages.add(error.message()));
+                        List.of(parsed.compilationUnit()), "Main", "", List.of(), true, List.of(), output);
+                service.resolveWithDiagnostics().errors().forEach(error -> messages.add(error.message()));
                 deleteTree(output);
             } catch (final java.io.IOException exception) {
                 throw new IllegalStateException(exception);
             }
         }
-        assertTrue("Expected a diagnostic containing '" + expectedMessage + "' but got " + messages,
+        assertTrue(
+                "Expected a diagnostic containing '" + expectedMessage + "' but got " + messages,
                 expectedMessage.isEmpty()
                         ? !messages.isEmpty()
                         : messages.stream().anyMatch(message -> message.contains(expectedMessage)));
@@ -604,16 +604,19 @@ public final class DoNotationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-do-");
         try {
             final var unit = parse("Main.zn", source);
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
         } catch (final RuntimeException exception) {
             deleteTree(output);
             throw exception;
         }
-        return new URLClassLoader(new java.net.URL[]{output.toUri().toURL(),
-                CompiledStandardLibraryFixture.classDirectory().toUri().toURL()},
+        return new URLClassLoader(
+                new java.net.URL[] {
+                    output.toUri().toURL(),
+                    CompiledStandardLibraryFixture.classDirectory().toUri().toURL()
+                },
                 DoNotationTest.class.getClassLoader()) {
             @Override
             public void close() throws java.io.IOException {
@@ -628,8 +631,7 @@ public final class DoNotationTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) {

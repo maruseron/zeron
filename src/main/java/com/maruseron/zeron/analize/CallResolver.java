@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -285,8 +284,9 @@ final class CallResolver {
             call.setVariadic(((ArrayDescriptor) arrayType).elementType(), fixedArity);
         }
         SpreadSupport.requireVariadic(context, spread(call), variadic, fixedArity, call.callee);
-        Zeron.debug(
-                "resolving call              " + call.callee.lexeme() + parameters + " -> " + descriptor.returnType());
+        final var debugDescriptor = descriptor;
+        context.diagnostics.debug(() -> "resolving call              " + call.callee.lexeme() + parameters + " -> "
+                + debugDescriptor.returnType());
         final var minimumArity = minimumArity(call, descriptor);
         if (call.arguments.size() < minimumArity || !variadic && call.arguments.size() > descriptor.arity()) {
             context.diagnostics.abort(new ResolutionError(

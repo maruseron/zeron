@@ -9,8 +9,10 @@ import com.maruseron.zeron.diagnostic.LintGroup;
 import com.maruseron.zeron.diagnostic.LintLevel;
 import com.maruseron.zeron.diagnostic.LintPolicy;
 import com.maruseron.zeron.diagnostic.LintRegistry;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -22,8 +24,8 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 public final class LintCoverageTest {
     private final List<Path> temporaryDirectories = new java.util.ArrayList<>();
@@ -38,7 +40,8 @@ public final class LintCoverageTest {
         Zeron.beginReplSubmission();
         for (final var directory : temporaryDirectories) {
             try (final var paths = Files.walk(directory)) {
-                for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                for (final var path :
+                        paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                     Files.deleteIfExists(path);
                 }
             }
@@ -92,11 +95,11 @@ public final class LintCoverageTest {
                     assertTrue("Unclosed Zeron fence in " + resource, end >= 0);
                     final var snippet = markdown.substring(contentStart, end).trim();
                     final var source = "package app;\n" + snippet;
-                    final var parsed = Parser.of(Scanner.from(source,
-                                    "errorcode/ZR" + code + ".zn").scanTokens())
+                    final var parsed = Parser.of(Scanner.from(source, "errorcode/ZR" + code + ".zn")
+                                    .scanTokens())
                             .parseCompilationUnitWithDiagnostics("errorcode/ZR" + code + ".zn");
-                    assertTrue(resource + " example has parser diagnostics: "
-                                    + parsed.diagnostics(),
+                    assertTrue(
+                            resource + " example has parser diagnostics: " + parsed.diagnostics(),
                             parsed.diagnostics().isEmpty());
                     searchFrom = end + 3;
                 }
@@ -107,14 +110,12 @@ public final class LintCoverageTest {
     @Test
     public void registryContainsEveryAcceptedZep221LintCode() {
         final var codes = List.of(
-                "ZR3010", "ZR3011", "ZR3012", "ZR3013", "ZR3014", "ZR3015", "ZR3016",
-                "ZR3017", "ZR3018", "ZR3019", "ZR3020", "ZR3021", "ZR3022", "ZR3023",
-                "ZR3024", "ZR3025", "ZR3026", "ZR3027", "ZR3028", "ZR3029", "ZR3030",
-                "ZR3031", "ZR3032", "ZR3033", "ZR3034", "ZR3035", "ZR3036", "ZR3037",
-                "ZR3038", "ZR3039", "ZR3040", "ZR3041", "ZR3042", "ZR3044", "ZR3045",
-                "ZR3046", "ZR3047", "ZR3048", "ZR3049", "ZR3050", "ZR3051", "ZR3052",
-                "ZR3053", "ZR3054", "ZR3056", "ZR3057", "ZR3058", "ZR3060", "ZR3061",
-                "ZR3062", "ZR3063", "ZR3064", "ZR3066");
+                "ZR3010", "ZR3011", "ZR3012", "ZR3013", "ZR3014", "ZR3015", "ZR3016", "ZR3017", "ZR3018", "ZR3019",
+                "ZR3020", "ZR3021", "ZR3022", "ZR3023", "ZR3024", "ZR3025", "ZR3026", "ZR3027", "ZR3028", "ZR3029",
+                "ZR3030", "ZR3031", "ZR3032", "ZR3033", "ZR3034", "ZR3035", "ZR3036", "ZR3037", "ZR3038", "ZR3039",
+                "ZR3040", "ZR3041", "ZR3042", "ZR3044", "ZR3045", "ZR3046", "ZR3047", "ZR3048", "ZR3049", "ZR3050",
+                "ZR3051", "ZR3052", "ZR3053", "ZR3054", "ZR3056", "ZR3057", "ZR3058", "ZR3060", "ZR3061", "ZR3062",
+                "ZR3063", "ZR3064", "ZR3066");
         for (final var value : codes) {
             assertTrue(value, LintRegistry.find(value).isPresent());
         }
@@ -144,9 +145,8 @@ public final class LintCoverageTest {
     @Test
     public void effectivePolicyFollowsDocumentedPrecedence() {
         final var rule = LintRegistry.find(code("ZR3011")).orElseThrow();
-        final var project = LintConfiguration.builder()
-                .rule(rule.code(), LintLevel.WARN)
-                .build();
+        final var project =
+                LintConfiguration.builder().rule(rule.code(), LintLevel.WARN).build();
         final var target = LintConfiguration.builder()
                 .group(LintGroup.CORRECTNESS, LintLevel.ALLOW)
                 .build();
@@ -161,7 +161,8 @@ public final class LintCoverageTest {
                 .rule(rule.code(), LintLevel.ALLOW)
                 .group(LintGroup.CORRECTNESS, LintLevel.WARN)
                 .build();
-        assertEquals(LintLevel.DENY, LintPolicy.of(commandLine, targetRule, project).levelFor(rule));
+        assertEquals(
+                LintLevel.DENY, LintPolicy.of(commandLine, targetRule, project).levelFor(rule));
         // Within one scope, a rule entry overrides a group entry.
         assertEquals(LintLevel.ALLOW, LintPolicy.of(targetRule).levelFor(rule));
         // An unconfigured rule keeps its built-in default.
@@ -189,7 +190,8 @@ public final class LintCoverageTest {
         final var denied = resolve(source, rulePolicy("ZR3011", LintLevel.DENY));
         final var lintError = denied.errors().stream()
                 .filter(diagnostic -> diagnostic.code().value().equals("ZR3011"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertEquals(Severity.ERROR, lintError.severity());
         assertFalse(denied.warnings().stream()
                 .anyMatch(diagnostic -> diagnostic.code().value().equals("ZR3011")));
@@ -205,10 +207,11 @@ public final class LintCoverageTest {
                 fn main(): Unit = ();
                 """);
         final var jar = source.resolveSibling("deny.jar");
-        assertEquals(71, Zeron.runCli(source.toString(),
-                "--lint", "ZR3013=deny", "--jar-output", jar.toString()));
-        assertEquals(71, Zeron.runCli(source.toString(),
-                "--lint", "ZR3013=deny", "--no-warnings", "--jar-output", jar.toString()));
+        assertEquals(71, Zeron.runCli(source.toString(), "--lint", "ZR3013=deny", "--jar-output", jar.toString()));
+        assertEquals(
+                71,
+                Zeron.runCli(
+                        source.toString(), "--lint", "ZR3013=deny", "--no-warnings", "--jar-output", jar.toString()));
     }
 
     @Test
@@ -228,7 +231,8 @@ public final class LintCoverageTest {
                 fn main(): Unit = ();
                 """, rulePolicy("ZR3022", LintLevel.WARN));
         assertTrue(neverReassigned.warnings().toString(), hasCode(neverReassigned, "ZR3022"));
-        assertTrue(neverReassigned.warnings().toString(),
+        assertTrue(
+                neverReassigned.warnings().toString(),
                 neverReassigned.warnings().toString().contains("controls reassignment"));
 
         final var reassignedInsideLambda = resolve("""
@@ -243,8 +247,7 @@ public final class LintCoverageTest {
                 }
                 fn main(): Unit = ();
                 """, rulePolicy("ZR3022", LintLevel.WARN));
-        assertFalse(reassignedInsideLambda.warnings().toString(),
-                hasCode(reassignedInsideLambda, "ZR3022"));
+        assertFalse(reassignedInsideLambda.warnings().toString(), hasCode(reassignedInsideLambda, "ZR3022"));
     }
 
     @Test
@@ -258,8 +261,8 @@ public final class LintCoverageTest {
                 fn main(): Unit = ();
                 """, rulePolicy("ZR3022", LintLevel.WARN));
         assertTrue(reference.warnings().toString(), hasCode(reference, "ZR3022"));
-        assertTrue(reference.warnings().toString(),
-                reference.warnings().toString().contains("already permits mutation"));
+        assertTrue(
+                reference.warnings().toString(), reference.warnings().toString().contains("already permits mutation"));
     }
 
     @Test
@@ -268,13 +271,14 @@ public final class LintCoverageTest {
                 package warnings;
                 fn main(): Unit = ();
                 """);
-        final var parsed = CliParser.parse(source.toString(),
-                "--lint", "stylistic=allow", "--lint", "ZR3011=deny");
+        final var parsed = CliParser.parse(source.toString(), "--lint", "stylistic=allow", "--lint", "ZR3011=deny");
         final var compile = (CliParser.Compile) ((CliParser.Parsed) parsed).invocation();
         final var policy = compile.lintPolicy();
-        assertEquals(LintLevel.ALLOW,
+        assertEquals(
+                LintLevel.ALLOW,
                 policy.levelFor(LintRegistry.find(code("ZR3016")).orElseThrow()));
-        assertEquals(LintLevel.DENY,
+        assertEquals(
+                LintLevel.DENY,
                 policy.levelFor(LintRegistry.find(code("ZR3011")).orElseThrow()));
     }
 
@@ -287,39 +291,37 @@ public final class LintCoverageTest {
         assertTrue(invalid(source, "--lint", "ZR3011").message().contains("--lint requires"));
         assertTrue(invalid(source, "--lint", "ZR3011=loud").message().contains("Unknown lint level"));
         assertTrue(invalid(source, "--lint", "ZR9999=warn").message().contains("Unknown lint code"));
-        assertTrue(invalid(source, "--lint", "nostalgic=warn").message()
-                .contains("Unknown lint rule or group"));
+        assertTrue(invalid(source, "--lint", "nostalgic=warn").message().contains("Unknown lint rule or group"));
         assertTrue(invalid(source, "--lint", "ZR3011=warn", "--lint", "ZR3011=deny")
-                .message().contains("Duplicate"));
+                .message()
+                .contains("Duplicate"));
         assertTrue(invalid(source, "--lint", "stylistic=warn", "--lint", "stylistic=deny")
-                .message().contains("Duplicate"));
+                .message()
+                .contains("Duplicate"));
     }
 
     private static CliParser.InvalidArguments invalid(final String... args) {
         final var parsed = CliParser.parse(args);
-        assertTrue("expected invalid arguments for " + List.of(args),
-                parsed instanceof CliParser.InvalidArguments);
+        assertTrue("expected invalid arguments for " + List.of(args), parsed instanceof CliParser.InvalidArguments);
         return (CliParser.InvalidArguments) parsed;
     }
 
-    private static com.maruseron.zeron.analize.ResolutionResult resolve(final String source,
-                                                                      final LintPolicy policy) {
-        Zeron.beginReplSubmission();
-        Zeron.setLintPolicy(policy);
-        final var unit = parse("lint.zn", source);
-        return new ResolutionService("warnings").resolveUnitsWithDiagnostics(List.of(unit));
+    private static com.maruseron.zeron.analize.ResolutionResult resolve(final String source, final LintPolicy policy) {
+        final var diagnostics = new RunDiagnostics(policy);
+        final var unit = parse("lint.zn", source, diagnostics);
+        return new ResolutionService("warnings").resolveUnitsWithDiagnostics(List.of(unit), diagnostics);
     }
 
     private static LintPolicy rulePolicy(final String code, final LintLevel level) {
-        return new LintPolicy(List.of(LintConfiguration.builder()
-                .rule(code(code), level)
-                .build()));
+        return new LintPolicy(
+                List.of(LintConfiguration.builder().rule(code(code), level).build()));
     }
 
-    private static boolean hasCode(final com.maruseron.zeron.analize.ResolutionResult result,
-                                   final String code) {
-        return result.warnings().stream().anyMatch(diagnostic -> diagnostic.code().value().equals(code))
-                || result.errors().stream().anyMatch(diagnostic -> diagnostic.code().value().equals(code));
+    private static boolean hasCode(final com.maruseron.zeron.analize.ResolutionResult result, final String code) {
+        return result.warnings().stream()
+                        .anyMatch(diagnostic -> diagnostic.code().value().equals(code))
+                || result.errors().stream()
+                        .anyMatch(diagnostic -> diagnostic.code().value().equals(code));
     }
 
     private static DiagnosticCode code(final String value) {
@@ -327,20 +329,25 @@ public final class LintCoverageTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
+        return parse(sourcePath, source, new RunDiagnostics());
+    }
+
+    private static CompilationUnit parse(
+            final String sourcePath, final String source, final RunDiagnostics diagnostics) {
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens(), diagnostics)
                 .parseCompilationUnit(sourcePath);
     }
 
     private void assertManifestRejected(final String lintTable, final String message) throws Exception {
         final var manifest = writeProject(lintTable);
-        final var error = assertThrows(IllegalArgumentException.class,
-                () -> ProjectManifest.load(manifest));
+        final var error = assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest));
         assertTrue(error.getMessage(), error.getMessage().contains(message));
     }
 
     private Path writeProject(final String body) throws IOException {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-lints-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         temporaryDirectories.add(root);
         final var source = root.resolve("src/Main.zn");
         Files.createDirectories(source.getParent());
@@ -360,7 +367,8 @@ public final class LintCoverageTest {
 
     private Path writeSource(final String name, final String source) throws IOException {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-lints-source-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         temporaryDirectories.add(root);
         final var file = root.resolve(name);
         Files.writeString(file, source);

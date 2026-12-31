@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -99,18 +98,18 @@ final class CheckedConstruction {
         if (ground.known()) {
             final var evaluated = ConstantEvaluator.evaluate(newtype.validator(), Map.of("value", ground.value()));
             if (evaluated.known() && Boolean.FALSE.equals(evaluated.value())) {
-                warn(call);
+                warn(context, call);
             }
             return;
         }
         final var required = ScalarFacts.validatorFormulaFor(context, newtype, newtype.validator(), argument);
         if (required != null && ScalarFacts.decide(context, argument, required) == Truth.FALSE) {
-            warn(call);
+            warn(context, call);
         }
     }
 
-    private static void warn(final Expr.MemberCall call) {
-        Zeron.lint(
+    private static void warn(final ResolutionContext context, final Expr.MemberCall call) {
+        context.diagnostics.lint(
                 call.name,
                 DiagnosticCatalog.CONSTANT_TRY_NEW_ALWAYS_NONE,
                 "This guarded construction always returns None: the validator is false for the" + " supplied value.");

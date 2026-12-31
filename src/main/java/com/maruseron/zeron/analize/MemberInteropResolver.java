@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -977,7 +976,7 @@ final class MemberInteropResolver {
         // Any method call may require mutable access to its receiver. Treat it conservatively so the
         // unnecessary-projection warning never fires on a receiver that a mutating method could use.
         MutationTracking.markRoot(context, call.receiver);
-        Zeron.debug("resolving member call       " + call.name.lexeme() + " for " + call.receiver);
+        context.diagnostics.debug(() -> "resolving member call       " + call.name.lexeme() + " for " + call.receiver);
         final var receiverDescriptor = call.receiver.getType() instanceof TypeParameterDescriptor parameter
                 ? context.activeTypeSubstitutions.getOrDefault(parameter, parameter)
                 : call.receiver.getType();

@@ -4,7 +4,9 @@ import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
@@ -15,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public final class SymbolTable {
@@ -83,6 +86,15 @@ public final class SymbolTable {
 
      */
     private final List<String> locals = new ArrayList<>();
+    private final RunDiagnostics diagnostics;
+
+    public SymbolTable() {
+        this(new RunDiagnostics());
+    }
+
+    public SymbolTable(final RunDiagnostics diagnostics) {
+        this.diagnostics = Objects.requireNonNull(diagnostics);
+    }
 
     public boolean containsFunction(final Token name) {
         return functions.containsKey(name.lexeme());
@@ -208,10 +220,11 @@ public final class SymbolTable {
             // Implicit receivers (`this`) are compiler-generated and cannot be renamed, so a nested
             // receiver shadowing an outer one is not actionable for the user.
             if (reportShadowing && !name.lexeme().equals("_") && name.type() != TokenType.THIS) {
-                Zeron.lint(
-                        name,
+                diagnostics.lint(Diagnostic.atToken(
                         DiagnosticCatalog.SHADOWED_LOCAL,
-                        "Local '" + name.lexeme() + "' shadows an outer declaration.");
+                        name,
+                        name.span().sourcePath(),
+                        "Local '" + name.lexeme() + "' shadows an outer declaration."));
             }
             shadowedSymbols
                     .computeIfAbsent(name.lexeme(), _ -> new ArrayDeque<>())

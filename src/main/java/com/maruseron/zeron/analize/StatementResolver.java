@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -332,7 +331,7 @@ final class StatementResolver {
     }
 
     private void resolveVariable(final Stmt.Var var) {
-        Zeron.debug("resolving variable       " + var.name().lexeme() + " " + var.type());
+        context.diagnostics.debug(() -> "resolving variable       " + var.name().lexeme() + " " + var.type());
         if (!(var.type() instanceof InferDescriptor)) {
             TypeResolver.resolveTypeNames(context, var.type(), var.name());
             TypeResolver.validateType(context, var.type(), var.name());
@@ -420,9 +419,12 @@ final class StatementResolver {
         }
 
         if (!(var.type() instanceof InferDescriptor)) {
-            Zeron.debug(" resolved variable " + var.name().lexeme() + " " + var.type() + " from explicit type");
+            context.diagnostics.debug(
+                    () -> " resolved variable " + var.name().lexeme() + " " + var.type() + " from explicit type");
         } else {
-            Zeron.debug(" resolved variable " + var.name().lexeme() + " " + resolvedType + " from initializer");
+            final var inferredType = resolvedType;
+            context.diagnostics.debug(
+                    () -> " resolved variable " + var.name().lexeme() + " " + inferredType + " from initializer");
         }
         context.symbols.define(symbolName);
         if (globalToken == null) ReturnRefinementResolver.attachCallResultFact(context, var);

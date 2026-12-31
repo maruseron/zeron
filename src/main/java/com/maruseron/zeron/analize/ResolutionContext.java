@@ -2,6 +2,7 @@ package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.IntrinsicRegistry;
@@ -41,8 +42,9 @@ final class ResolutionContext {
 
     private record OpeningScope(Set<TypeParameterDescriptor> binders, Set<Token> locals) {}
 
-    final ResolutionDiagnostics diagnostics = new ResolutionDiagnostics();
-    final SymbolTable symbols = new SymbolTable();
+    final RunDiagnostics runDiagnostics;
+    final ResolutionDiagnostics diagnostics;
+    final SymbolTable symbols;
     final Set<String> types = new HashSet<>();
     final Map<String, Stmt.ClassDecl> classes = new LinkedHashMap<>();
     final Map<String, Stmt.ExternalClass> externalClasses = new LinkedHashMap<>();
@@ -158,6 +160,26 @@ final class ResolutionContext {
             final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
                     libraryImmutabilityFacts,
             final Set<String> libraryTypes) {
+        this(
+                packageName,
+                javaClassPath,
+                functionBindings,
+                libraryImmutabilityFacts,
+                libraryTypes,
+                new RunDiagnostics());
+    }
+
+    ResolutionContext(
+            final String packageName,
+            final JavaClassPath javaClassPath,
+            final FunctionBindingRegistry functionBindings,
+            final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
+                    libraryImmutabilityFacts,
+            final Set<String> libraryTypes,
+            final RunDiagnostics runDiagnostics) {
+        this.runDiagnostics = runDiagnostics == null ? new RunDiagnostics() : runDiagnostics;
+        this.diagnostics = new ResolutionDiagnostics(this.runDiagnostics);
+        this.symbols = new SymbolTable(this.runDiagnostics);
         this.packageName = packageName == null ? "" : packageName;
         this.libraryImmutabilityFacts = Map.copyOf(libraryImmutabilityFacts);
         this.libraryTypes = Set.copyOf(libraryTypes);

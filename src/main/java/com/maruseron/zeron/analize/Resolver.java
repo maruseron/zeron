@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.NamespaceMembers;
@@ -469,10 +468,10 @@ public final class Resolver {
                         lambda.arrow.span().sourcePath());
             }
         }
-        Zeron.debug("resolution finished successfully with symbol table: \n" + context.symbols);
+        context.diagnostics.debug(() -> "resolution finished successfully with symbol table: \n" + context.symbols);
         final var entryPoint = resolveEntryPoint(context, units, importsByUnit);
         final var errors = new ArrayList<>(context.diagnostics.snapshot());
-        errors.addAll(Zeron.drainLintErrors());
+        errors.addAll(context.diagnostics.drainLintErrors());
         final var visibleClasses = new LinkedHashMap<>(context.classes);
         visibleClasses.remove("zeron.runtime.Cont");
         return new ResolutionResult(
@@ -498,7 +497,7 @@ public final class Resolver {
                 context.referenceTypes,
                 context.loopRangeDetails,
                 context.callSiteFunctionTypes,
-                Zeron.warnings(),
+                context.diagnostics.warnings(),
                 context.typeClassWitnesses.stream()
                         .map(TypeClassEvidence.WitnessEntry::declaration)
                         .toList(),

@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;

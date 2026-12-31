@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
 import com.maruseron.zeron.domain.IntrinsicFunctions;
+import com.maruseron.zeron.domain.ResolutionError;
 
 /// The standard library declares a few functions whose bodies the compiler replaces with an
 /// intrinsic operation. Those declarations are recognized by qualified name, so the same shape

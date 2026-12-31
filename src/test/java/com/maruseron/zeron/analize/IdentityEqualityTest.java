@@ -1,16 +1,15 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -18,15 +17,15 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 public final class IdentityEqualityTest {
     @Test
     public void scansAndParsesIdentityEqualityAtEqualityPrecedence() {
         final var tokens = Scanner.from("left === right").scanTokens();
-        assertEquals(List.of(TokenType.IDENTIFIER, TokenType.EQUAL_EQUAL_EQUAL,
-                        TokenType.IDENTIFIER, TokenType.EOF),
+        assertEquals(
+                List.of(TokenType.IDENTIFIER, TokenType.EQUAL_EQUAL_EQUAL, TokenType.IDENTIFIER, TokenType.EOF),
                 tokens.stream().map(token -> token.type()).toList());
 
         final var statements = parse("let same = left == middle === right;");
@@ -85,9 +84,22 @@ public final class IdentityEqualityTest {
                     if (value === null) return "null";
                     return value;
                 }
-                """.formatted(contractName, boxName, contractName, valueBoxName, valueBoxName,
-                        valueBoxName, valueBoxName, valueBoxName, boxName, boxName, boxName, boxName,
-                        contractName, valueBoxName, valueBoxName);
+                """.formatted(
+                        contractName,
+                        boxName,
+                        contractName,
+                        valueBoxName,
+                        valueBoxName,
+                        valueBoxName,
+                        valueBoxName,
+                        valueBoxName,
+                        boxName,
+                        boxName,
+                        boxName,
+                        boxName,
+                        contractName,
+                        valueBoxName,
+                        valueBoxName);
 
         try {
             final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), className);
@@ -95,62 +107,75 @@ public final class IdentityEqualityTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertTrue((Boolean) generated.getMethod("equalValues").invoke(null));
                 assertTrue((Boolean) generated.getMethod("sameBox").invoke(null));
                 assertFalse((Boolean) generated.getMethod("distinctBoxes").invoke(null));
-                assertTrue((Boolean) generated.getMethod("sameThroughContractAndAny").invoke(null));
+                assertTrue((Boolean)
+                        generated.getMethod("sameThroughContractAndAny").invoke(null));
 
                 final var equalDistinctStrings = new String("same");
                 final var anotherEqualString = new String("same");
-                assertFalse((Boolean) generated.getMethod("sameString", String.class, String.class)
+                assertFalse((Boolean) generated
+                        .getMethod("sameString", String.class, String.class)
                         .invoke(null, equalDistinctStrings, anotherEqualString));
-                assertTrue((Boolean) generated.getMethod("sameString", String.class, String.class)
+                assertTrue((Boolean) generated
+                        .getMethod("sameString", String.class, String.class)
                         .invoke(null, equalDistinctStrings, equalDistinctStrings));
-                assertTrue((Boolean) generated.getMethod("equalStrings", String.class, String.class)
+                assertTrue((Boolean) generated
+                        .getMethod("equalStrings", String.class, String.class)
                         .invoke(null, equalDistinctStrings, anotherEqualString));
                 final var valueBoxClass = loader.loadClass(valueBoxName);
                 final var constructor = valueBoxClass.getDeclaredConstructor(int.class);
                 constructor.setAccessible(true);
                 final var equalBox = constructor.newInstance(3);
                 final var anotherEqualBox = constructor.newInstance(3);
-                assertTrue((Boolean) generated.getMethod("equalNullableValues",
-                        valueBoxClass, valueBoxClass)
-                        .invoke(null, new Object[]{null, null}));
-                assertFalse((Boolean) generated.getMethod("equalNullableValues",
-                        valueBoxClass, valueBoxClass)
-                        .invoke(null, new Object[]{null, equalBox}));
-                assertTrue((Boolean) generated.getMethod("equalNullableValues",
-                        valueBoxClass, valueBoxClass)
+                assertTrue((Boolean) generated
+                        .getMethod("equalNullableValues", valueBoxClass, valueBoxClass)
+                        .invoke(null, new Object[] {null, null}));
+                assertFalse((Boolean) generated
+                        .getMethod("equalNullableValues", valueBoxClass, valueBoxClass)
+                        .invoke(null, new Object[] {null, equalBox}));
+                assertTrue((Boolean) generated
+                        .getMethod("equalNullableValues", valueBoxClass, valueBoxClass)
                         .invoke(null, equalBox, anotherEqualBox));
                 assertTrue((Boolean) generated.getMethod("equalNullableInts").invoke(null));
-                assertTrue((Boolean) generated.getMethod("equalFloats", double.class, double.class)
+                assertTrue((Boolean) generated
+                        .getMethod("equalFloats", double.class, double.class)
                         .invoke(null, Double.NaN, Double.NaN));
-                assertFalse((Boolean) generated.getMethod("equalFloats", double.class, double.class)
+                assertFalse((Boolean) generated
+                        .getMethod("equalFloats", double.class, double.class)
                         .invoke(null, -0.0d, 0.0d));
-                assertTrue((Boolean) generated.getMethod("equalNullableFloats", Double.class, Double.class)
+                assertTrue((Boolean) generated
+                        .getMethod("equalNullableFloats", Double.class, Double.class)
                         .invoke(null, Double.NaN, Double.NaN));
-                assertFalse((Boolean) generated.getMethod("equalNullableFloats", Double.class, Double.class)
+                assertFalse((Boolean) generated
+                        .getMethod("equalNullableFloats", Double.class, Double.class)
                         .invoke(null, -0.0d, 0.0d));
-                final var array = new Object[]{1};
-                final var anotherArray = new Object[]{1};
-                assertTrue((Boolean) generated.getMethod("sameArray", Object[].class, Object[].class)
+                final var array = new Object[] {1};
+                final var anotherArray = new Object[] {1};
+                assertTrue((Boolean) generated
+                        .getMethod("sameArray", Object[].class, Object[].class)
                         .invoke(null, array, array));
-                assertFalse((Boolean) generated.getMethod("sameArray", Object[].class, Object[].class)
+                assertFalse((Boolean) generated
+                        .getMethod("sameArray", Object[].class, Object[].class)
                         .invoke(null, array, anotherArray));
-                assertTrue((Boolean) generated.getMethod("nullableIdentity", String.class, String.class)
-                        .invoke(null, new Object[]{null, null}));
-                assertFalse((Boolean) generated.getMethod("nullableIdentity", String.class, String.class)
+                assertTrue((Boolean) generated
+                        .getMethod("nullableIdentity", String.class, String.class)
+                        .invoke(null, new Object[] {null, null}));
+                assertFalse((Boolean) generated
+                        .getMethod("nullableIdentity", String.class, String.class)
                         .invoke(null, equalDistinctStrings, anotherEqualString));
-                assertTrue((Boolean) generated.getMethod("nullIdentity", String.class)
-                        .invoke(null, new Object[]{null}));
-                assertFalse((Boolean) generated.getMethod("nullIdentity", String.class)
-                        .invoke(null, equalDistinctStrings));
-                assertEquals("null", generated.getMethod("refined", String.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals("present", generated.getMethod("refined", String.class)
-                        .invoke(null, "present"));
+                assertTrue((Boolean)
+                        generated.getMethod("nullIdentity", String.class).invoke(null, new Object[] {null}));
+                assertFalse((Boolean)
+                        generated.getMethod("nullIdentity", String.class).invoke(null, equalDistinctStrings));
+                assertEquals(
+                        "null", generated.getMethod("refined", String.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        "present", generated.getMethod("refined", String.class).invoke(null, "present"));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -177,8 +202,7 @@ public final class IdentityEqualityTest {
                 fn invalid(left: Left, right: Right): Boolean = left === right;
                 """,
                 "fn invalid<T>(left: T, right: T): Boolean = left === right;")) {
-            assertThrows(source, ResolutionError.class,
-                    () -> new ResolutionService().resolve(parse(source)));
+            assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
 

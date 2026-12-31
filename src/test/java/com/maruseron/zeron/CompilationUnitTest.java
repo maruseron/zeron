@@ -1,9 +1,9 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
 

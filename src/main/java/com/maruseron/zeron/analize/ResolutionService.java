@@ -7,6 +7,7 @@ import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.JavaClassPath;
 import com.maruseron.zeron.domain.NewtypeRepresentations;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 
 import java.nio.file.Path;

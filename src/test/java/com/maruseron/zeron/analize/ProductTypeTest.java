@@ -1,15 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.reflect.Modifier;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,13 +39,15 @@ public final class ProductTypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var pair = loader.loadClass("Pair");
                 assertEquals(42, program.getMethod("left").invoke(null));
                 assertTrue((Boolean) program.getMethod("equal").invoke(null));
                 assertFalse((Boolean) program.getMethod("unequal").invoke(null));
-                assertTrue(Modifier.isFinal(pair.getDeclaredField("$zeron$property$left").getModifiers()));
+                assertTrue(Modifier.isFinal(
+                        pair.getDeclaredField("$zeron$property$left").getModifiers()));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -79,22 +80,28 @@ public final class ProductTypeTest {
                     case true -> 1;
                     case false -> 0;
                 };
-                """.formatted(productName, productName, productName, productName, productName,
-                productName, productName, productName);
+                """.formatted(
+                productName, productName, productName, productName, productName, productName, productName, productName);
         final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 final var product = loader.loadClass(productName);
-                assertEquals(0, program.getMethod("pairMatch", product).invoke(null,
-                        program.getMethod("zeroPair").invoke(null)));
-                assertEquals(42, program.getMethod("pairMatch", product).invoke(null,
-                        program.getMethod("answerPair").invoke(null)));
+                assertEquals(
+                        0,
+                        program.getMethod("pairMatch", product)
+                                .invoke(null, program.getMethod("zeroPair").invoke(null)));
+                assertEquals(
+                        42,
+                        program.getMethod("pairMatch", product)
+                                .invoke(null, program.getMethod("answerPair").invoke(null)));
                 assertEquals("one", program.getMethod("integerMatch", int.class).invoke(null, 1));
-                assertEquals("other", program.getMethod("integerMatch", int.class).invoke(null, 3));
+                assertEquals(
+                        "other", program.getMethod("integerMatch", int.class).invoke(null, 3));
                 assertEquals(1, program.getMethod("stringMatch", String.class).invoke(null, "map"));
                 assertEquals(0, program.getMethod("stringMatch", String.class).invoke(null, "filter"));
                 assertEquals(1, program.getMethod("booleanMatch", boolean.class).invoke(null, true));
@@ -140,10 +147,11 @@ public final class ProductTypeTest {
 
     @Test
     public void matchesOptedInConcreteClassesThroughDirectRoots() throws Exception {
-                final var suffix = UUID.randomUUID().toString().replace("-", "");
-                final var programName = "ConcreteMatch" + suffix;
-                final var className = "PatternBox" + suffix;
-                final var source = """
+        final var suffix = UUID.randomUUID().toString().replace("-", "");
+        final var programName = "ConcreteMatch" + suffix;
+        final var className = "PatternBox" + suffix;
+        final var source =
+                """
                         class %s {
                             public property value: Int;
                             public constructor new;
@@ -155,25 +163,29 @@ public final class ProductTypeTest {
                         };
                         fn zero(): %s = %s.new(0);
                         fn other(): %s = %s.new(42);
-                        """.formatted(className, className, className, className,
-                        className, className, className, className);
-                final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
-                try {
-                    compiler.resolve();
-                    compiler.compile();
-                    try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                            new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                        final var program = loader.loadClass(programName);
-                        final var box = loader.loadClass(className);
-                        assertEquals(0, program.getMethod("classify", box).invoke(null,
-                                program.getMethod("zero").invoke(null)));
-                        assertEquals(42, program.getMethod("classify", box).invoke(null,
-                                program.getMethod("other").invoke(null)));
-                    }
-                } finally {
-                    Files.deleteIfExists(Path.of("dist", programName + ".class"));
-                    Files.deleteIfExists(Path.of("dist", className + ".class"));
-                }
+                        """.formatted(className, className, className, className, className, className, className, className);
+        final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
+        try {
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                final var program = loader.loadClass(programName);
+                final var box = loader.loadClass(className);
+                assertEquals(
+                        0,
+                        program.getMethod("classify", box)
+                                .invoke(null, program.getMethod("zero").invoke(null)));
+                assertEquals(
+                        42,
+                        program.getMethod("classify", box)
+                                .invoke(null, program.getMethod("other").invoke(null)));
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("dist", programName + ".class"));
+            Files.deleteIfExists(Path.of("dist", className + ".class"));
+        }
     }
 
     @Test
@@ -182,14 +194,21 @@ public final class ProductTypeTest {
                 import zeron.lang.Eq;
                 type Pair<T: Eq<T>> = (left: T, right: T);
                 fn same<T: Eq<T>>(left: Pair<T>, right: Pair<T>): Boolean = left == right;
-                """), "ProductBoundsProgram").resolve();
-        final var invalid = assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
+                """), "ProductBoundsProgram")
+                .resolve();
+        final var invalid = assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 type Pair<T: MissingBound> = (left: T, right: T);
-                """), "InvalidProductBoundsProgram").resolve());
+                """), "InvalidProductBoundsProgram")
+                        .resolve());
         assertTrue(invalid.getMessage(), invalid.getMessage().contains("MissingBound"));
-        final var notContract = assertThrows(ResolutionError.class, () -> CompiledStandardLibraryFixture.compilationService(parse("""
+        final var notContract = assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.compilationService(parse("""
                 type Pair<T: Int> = (left: T, right: T);
-                """), "NonContractProductBoundsProgram").resolve());
+                """), "NonContractProductBoundsProgram")
+                        .resolve());
         assertTrue(notContract.getMessage(), notContract.getMessage().contains("must be a contract type"));
     }
 

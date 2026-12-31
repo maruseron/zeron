@@ -1,17 +1,15 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
-import org.junit.Test;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import org.junit.Test;
 
 import java.util.UUID;
 
-import com.maruseron.zeron.compile.CompilationService;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /// ZEP-0227 validation: generic scoped methods, borrow observations, carrier/cursor shapes, and
 /// cursor-state mutators.
@@ -106,7 +104,6 @@ public final class Zep0227AcceptanceTest {
                 """, "returns a derived element type");
     }
 
-
     @Test
     public void compilesScopedOptionExtensionsWithIndependentResults() {
         final var source = """
@@ -120,8 +117,10 @@ public final class Zep0227AcceptanceTest {
                 fn folded(option: Option<scoped File>): Long =
                     option.fold(file -> file.size(), () -> 0L);
                 """;
-        CompiledStandardLibraryFixture.compilationService(parse(source),
-                "Zep0227Option" + UUID.randomUUID().toString().replace("-", "")).resolve();
+        CompiledStandardLibraryFixture.compilationService(
+                        parse(source),
+                        "Zep0227Option" + UUID.randomUUID().toString().replace("-", ""))
+                .resolve();
     }
 
     private static void assertNoResolutionErrors(final String source) {
@@ -132,13 +131,15 @@ public final class Zep0227AcceptanceTest {
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static java.util.List<com.maruseron.zeron.ast.Stmt> parse(final String source) {
         return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn").compilationUnit().declarations();
+                .parseCompilationUnitWithDiagnostics("test.zn")
+                .compilationUnit()
+                .declarations();
     }
 }

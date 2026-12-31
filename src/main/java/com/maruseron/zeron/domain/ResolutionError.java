@@ -1,4 +1,4 @@
-package com.maruseron.zeron.analize;
+package com.maruseron.zeron.domain;
 
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;

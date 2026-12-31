@@ -8,6 +8,7 @@ import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticLabel;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.domain.NominalDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.scan.Token;
@@ -37,12 +38,13 @@ final class CheckedImmutability {
         }
     }
 
-    private static void validate(final ResolutionContext context,
-                                 final TypeImmutability.Environment environment,
-                                 final Stmt.ClassDecl declaration,
-                                 final String sourcePath) {
-        final var result = TypeImmutability.classify(environment,
-                new NominalDescriptor(declaration.name().lexeme()));
+    private static void validate(
+            final ResolutionContext context,
+            final TypeImmutability.Environment environment,
+            final Stmt.ClassDecl declaration,
+            final String sourcePath) {
+        final var result = TypeImmutability.classify(
+                environment, new NominalDescriptor(declaration.name().lexeme()));
         if (!result.isNotImmutable()) return;
 
         final var causes = causes(context, environment, declaration);
@@ -52,15 +54,16 @@ final class CheckedImmutability {
             labels.add(new DiagnosticLabel(spanFor(cause.token(), sourcePath), cause.detail()));
         }
         if (labels.isEmpty()) {
-            labels.add(new DiagnosticLabel(spanFor(declaration.name(), sourcePath),
+            labels.add(new DiagnosticLabel(
+                    spanFor(declaration.name(), sourcePath),
                     "the class does not satisfy the existing deep-immutability derivation"));
         }
         final var detail = causes.isEmpty()
                 ? "the class does not satisfy the existing deep-immutability derivation"
                 : causes.getFirst().detail();
         final var extra = causes.size() > 1 ? " (and " + (causes.size() - 1) + " more)" : "";
-        final var message = "Immutable class '" + declaration.name().lexeme()
-                + "' does not satisfy deep immutability: " + detail + extra;
+        final var message = "Immutable class '" + declaration.name().lexeme() + "' does not satisfy deep immutability: "
+                + detail + extra;
         final var diagnostic = new Diagnostic(
                 DiagnosticCatalog.CHECKED_IMMUTABILITY_NOT_SATISFIED.code(),
                 DiagnosticCatalog.CHECKED_IMMUTABILITY_NOT_SATISFIED.severity(),
@@ -73,26 +76,26 @@ final class CheckedImmutability {
         context.diagnostics.record(ResolutionError.fromDiagnostic(diagnostic), sourcePath);
     }
 
-    private static List<Cause> causes(final ResolutionContext context,
-                                      final TypeImmutability.Environment environment,
-                                      final Stmt.ClassDecl declaration) {
+    private static List<Cause> causes(
+            final ResolutionContext context,
+            final TypeImmutability.Environment environment,
+            final Stmt.ClassDecl declaration) {
         final var causes = new ArrayList<Cause>();
         for (final var method : declaration.methods()) {
             if (method.isMutating()) {
-                causes.add(new Cause(method.name(),
-                        "member '" + method.name().lexeme() + "' is mutating"));
-            } else if (TypeImmutability.exposesMutableView(method.typeDescriptor().returnType())) {
-                causes.add(new Cause(method.name(),
-                        "member '" + method.name().lexeme() + "' exposes a mutable view"));
+                causes.add(new Cause(method.name(), "member '" + method.name().lexeme() + "' is mutating"));
+            } else if (TypeImmutability.exposesMutableView(
+                    method.typeDescriptor().returnType())) {
+                causes.add(new Cause(method.name(), "member '" + method.name().lexeme() + "' exposes a mutable view"));
             }
         }
         for (final var property : declaration.properties()) {
             if (property.isMutating() || property.setterBody() != null) {
-                causes.add(new Cause(property.name(),
-                        "property '" + property.name().lexeme() + "' is writable"));
+                causes.add(new Cause(
+                        property.name(), "property '" + property.name().lexeme() + "' is writable"));
             } else if (TypeImmutability.exposesMutableView(property.type())) {
-                causes.add(new Cause(property.name(),
-                        "property '" + property.name().lexeme() + "' exposes a mutable view"));
+                causes.add(new Cause(
+                        property.name(), "property '" + property.name().lexeme() + "' exposes a mutable view"));
             }
         }
         for (final var field : declaration.fields()) {
@@ -104,12 +107,13 @@ final class CheckedImmutability {
         return causes;
     }
 
-    private static void addTypeCause(final ResolutionContext context,
-                                     final TypeImmutability.Environment environment,
-                                     final List<Cause> causes,
-                                     final Token name,
-                                     final TypeDescriptor type,
-                                     final String kind) {
+    private static void addTypeCause(
+            final ResolutionContext context,
+            final TypeImmutability.Environment environment,
+            final List<Cause> causes,
+            final Token name,
+            final TypeDescriptor type,
+            final String kind) {
         if (!TypeImmutability.classify(environment, type).isNotImmutable()) return;
         final var refutation = TypeImmutability.describeRefutation(context, type);
         final var detail = refutation != null

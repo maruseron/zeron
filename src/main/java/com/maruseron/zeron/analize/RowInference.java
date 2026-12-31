@@ -4,6 +4,7 @@ import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.EffectRowDescriptor;
 import com.maruseron.zeron.domain.EffectRows;
 import com.maruseron.zeron.domain.EffectSubtyping;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;

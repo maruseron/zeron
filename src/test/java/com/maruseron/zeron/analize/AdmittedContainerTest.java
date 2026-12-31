@@ -1,7 +1,6 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
@@ -11,6 +10,7 @@ import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -122,8 +122,8 @@ public final class AdmittedContainerTest {
     /// ZEP-0237 stage 5: a read-only list with the two multi-source combinators. Each body builds a
     /// fresh container from the receiver's head and the argument's first element, so the body itself
     /// combines the two inputs while the call site assigns the joined or equal origin.
-    private static final String COMBINING_LIST = listWithMembers(
-            "    public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T> {\n"
+    private static final String COMBINING_LIST =
+            listWithMembers("    public borrow fn concat(other: FrozenList<scoped T>): FrozenList<scoped T> {\n"
                     + "        return FrozenList.new(this.head, [other.first()]);\n"
                     + "    }\n"
                     + "    public borrow fn zip(other: FrozenList<scoped T>): FrozenList<scoped T> {\n"
@@ -208,8 +208,10 @@ public final class AdmittedContainerTest {
         final var declarations = parse(BOX);
         final var box = (Stmt.ClassDecl) declarations.stream()
                 .filter(Stmt.ClassDecl.class::isInstance)
-                .filter(declaration -> ((Stmt.ClassDecl) declaration).name().lexeme().equals("Box"))
-                .findFirst().orElseThrow();
+                .filter(declaration ->
+                        ((Stmt.ClassDecl) declaration).name().lexeme().equals("Box"))
+                .findFirst()
+                .orElseThrow();
         final var parameter = box.typeParameters().getFirst();
         assertTrue(parameter.admitsScopedArguments());
         assertTrue(parameter.admitsOnceArguments());
@@ -223,8 +225,11 @@ public final class AdmittedContainerTest {
                 fn use<T admits scoped>(callback: (scoped T) -> scoped T): Unit = ();
                 """);
         final var function = (Stmt.FunctionDeclaration) parsed.stream()
-                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
-        final var callback = (FunctionDescriptor) function.typeDescriptor().parameters().getFirst();
+                .filter(Stmt.FunctionDeclaration.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+        final var callback =
+                (FunctionDescriptor) function.typeDescriptor().parameters().getFirst();
         assertTrue(callback.isScopedParameter(0));
         assertTrue(callback.scopedResult());
         assertEquals("(scoped T) -> scoped T", TypeFormatter.format(callback));
@@ -232,14 +237,14 @@ public final class AdmittedContainerTest {
 
     @Test
     public void formatsTheInnerWritableForm() {
-        final var type = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("Box"),
-                List.of(TypeDescriptor.ofInt()), true, false);
+        final var type = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("Box"), List.of(TypeDescriptor.ofInt()), true, false);
         assertEquals("Box<scoped Int>", TypeFormatter.format(type));
-        final var once = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("Box"),
-                List.of(TypeDescriptor.ofInt()), false, true);
+        final var once = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("Box"), List.of(TypeDescriptor.ofInt()), false, true);
         assertEquals("Box<once Int>", TypeFormatter.format(once));
-        final var both = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("Box"),
-                List.of(TypeDescriptor.ofInt()), true, true);
+        final var both = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("Box"), List.of(TypeDescriptor.ofInt()), true, true);
         assertEquals("Box<scoped once Int>", TypeFormatter.format(both));
         final var parsed = parse("""
                 class Box<T admits scoped + once> {
@@ -249,8 +254,11 @@ public final class AdmittedContainerTest {
                 fn take(box: Box<scoped once Int>): Unit = ();
                 """);
         final var function = (Stmt.FunctionDeclaration) parsed.stream()
-                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
-        final var container = (GenericDescriptor) function.typeDescriptor().parameters().getFirst();
+                .filter(Stmt.FunctionDeclaration.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+        final var container =
+                (GenericDescriptor) function.typeDescriptor().parameters().getFirst();
         assertTrue(container.isScoped());
         assertTrue(container.isOnce());
     }
@@ -733,8 +741,11 @@ public final class AdmittedContainerTest {
                 fn take(map: Map<scoped File, scoped File>): Unit = ();
                 """);
         final var function = (Stmt.FunctionDeclaration) parsed.stream()
-                .filter(Stmt.FunctionDeclaration.class::isInstance).findFirst().orElseThrow();
-        final var type = (GenericDescriptor) function.typeDescriptor().parameters().getFirst();
+                .filter(Stmt.FunctionDeclaration.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+        final var type =
+                (GenericDescriptor) function.typeDescriptor().parameters().getFirst();
         assertEquals(2, type.typeParameters().size());
         assertTrue(type.isScopedAt(0));
         assertTrue(type.isScopedAt(1));
@@ -794,20 +805,20 @@ public final class AdmittedContainerTest {
 
     @Test
     public void rejectsAPublishingOrTransformingMapMember() {
-        assertResolutionErrorContaining(mapWithMembers(
-                "    public borrow fn values(): Array<V> = [this.value];"),
+        assertResolutionErrorContaining(
+                mapWithMembers("    public borrow fn values(): Array<V> = [this.value];"),
                 "collection-returning member");
-        assertResolutionErrorContaining(mapWithMembers(
-                "    public borrow fn putValue(value: V): Unit { }"),
+        assertResolutionErrorContaining(
+                mapWithMembers("    public borrow fn putValue(value: V): Unit { }"),
                 "takes an element without returning one");
-        assertResolutionErrorContaining(mapWithMembers(
-                "    public borrow fn each(callback: (V) -> Int): Unit = ();"),
+        assertResolutionErrorContaining(
+                mapWithMembers("    public borrow fn each(callback: (V) -> Int): Unit = ();"),
                 "callback-taking member");
-        assertResolutionErrorContaining(mapWithMembers(
-                "    public borrow fn both(k: K, v: V): V = this.value;"),
+        assertResolutionErrorContaining(
+                mapWithMembers("    public borrow fn both(k: K, v: V): V = this.value;"),
                 "more than one element position");
-        assertResolutionErrorContaining(mapWithMembers(
-                "    public borrow fn echo(key: K): K = this.storedKey;"),
+        assertResolutionErrorContaining(
+                mapWithMembers("    public borrow fn echo(key: K): K = this.storedKey;"),
                 "returns the position it takes");
         assertResolutionErrorContaining("""
                 class File {
@@ -902,8 +913,9 @@ public final class AdmittedContainerTest {
     /// stays rejected.
     @Test
     public void rejectsOtherMultiSourceMembers() {
-        assertResolutionErrorContaining(listWithMembers(
-                "    public borrow fn combine(other: FrozenList<scoped T>): FrozenList<scoped T> = null;"),
+        assertResolutionErrorContaining(
+                listWithMembers(
+                        "    public borrow fn combine(other: FrozenList<scoped T>): FrozenList<scoped T> = null;"),
                 "takes the element");
     }
 
@@ -965,17 +977,17 @@ public final class AdmittedContainerTest {
 
     @Test
     public void rejectsUnsoundMutableContainerShapes() {
-        assertResolutionErrorContaining(mutableBuffer("    public mut replaceAll(value: T): T = this.head;"),
-                "not the element write");
-        assertResolutionErrorContaining(mutableBuffer("    public mut remove(index: Int): T = this.head;"),
-                "not the element write");
-        assertResolutionErrorContaining(mutableBuffer("    public borrow fn replace(value: T): Unit { }"),
-                "takes the element");
-        assertResolutionErrorContaining(mutableBuffer("    public borrow fn all(): Array<T> = [this.head];"),
-                "collection-returning member");
+        assertResolutionErrorContaining(
+                mutableBuffer("    public mut replaceAll(value: T): T = this.head;"), "not the element write");
+        assertResolutionErrorContaining(
+                mutableBuffer("    public mut remove(index: Int): T = this.head;"), "not the element write");
+        assertResolutionErrorContaining(
+                mutableBuffer("    public borrow fn replace(value: T): Unit { }"), "takes the element");
+        assertResolutionErrorContaining(
+                mutableBuffer("    public borrow fn all(): Array<T> = [this.head];"), "collection-returning member");
         assertResolutionErrorContaining(mutableBuffer("    public peek(): T = this.head;"), "not 'borrow'");
-        assertResolutionErrorContaining(mutableBuffer("    public mut property current: T;"),
-                "mutable field or property");
+        assertResolutionErrorContaining(
+                mutableBuffer("    public mut property current: T;"), "mutable field or property");
         assertResolutionErrorContaining("""
                 class AffineBuffer<T admits once> {
                     head: T;
@@ -1011,8 +1023,10 @@ public final class AdmittedContainerTest {
                 .filter(Stmt.FunctionDeclaration.class::isInstance)
                 .map(Stmt.FunctionDeclaration.class::cast)
                 .filter(function -> function.name().lexeme().equals("take"))
-                .findFirst().orElseThrow();
-        final var applied = (GenericDescriptor) take.typeDescriptor().parameters().getFirst();
+                .findFirst()
+                .orElseThrow();
+        final var applied =
+                (GenericDescriptor) take.typeDescriptor().parameters().getFirst();
         assertTrue(applied.isOnce());
         assertEquals("AffineList<once File>", TypeFormatter.format(applied));
     }
@@ -1141,20 +1155,26 @@ public final class AdmittedContainerTest {
                 }
                 """);
         final var list = (Stmt.ClassDecl) parsed.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .findFirst()
+                .orElseThrow();
         final var map = list.methods().stream()
-                .filter(method -> method.name().lexeme().equals("map")).findFirst().orElseThrow();
-        final var mapCallback = (FunctionDescriptor) map.typeDescriptor().parameters().getFirst();
+                .filter(method -> method.name().lexeme().equals("map"))
+                .findFirst()
+                .orElseThrow();
+        final var mapCallback =
+                (FunctionDescriptor) map.typeDescriptor().parameters().getFirst();
         assertTrue(mapCallback.isScopedParameter(0));
         assertTrue(mapCallback.scopedResult());
         final var mapResult = (GenericDescriptor) map.typeDescriptor().returnType();
         assertTrue(mapResult.isScoped());
         final var flatMap = list.methods().stream()
-                .filter(method -> method.name().lexeme().equals("flatMap")).findFirst().orElseThrow();
+                .filter(method -> method.name().lexeme().equals("flatMap"))
+                .findFirst()
+                .orElseThrow();
         final var flatMapResult = (GenericDescriptor) flatMap.typeDescriptor().returnType();
         assertTrue(flatMapResult.isScoped());
-        assertEquals(TypeFormatter.format(map.typeDescriptor().parameters().getFirst()),
-                "(scoped T) -> scoped R");
+        assertEquals(TypeFormatter.format(map.typeDescriptor().parameters().getFirst()), "(scoped T) -> scoped R");
     }
 
     /// ZEP-0224: the expected result type picks the derived or independent overload. A scoped
@@ -1175,15 +1195,17 @@ public final class AdmittedContainerTest {
                 }
                 """);
         final var list = (Stmt.ClassDecl) parsed.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
-        final var scopedExpected = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("FrozenList"),
-                List.of(TypeDescriptor.ofInt()), true, false);
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+        final var scopedExpected = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("FrozenList"), List.of(TypeDescriptor.ofInt()), true, false);
         final var derived = MemberInteropResolver.selectByExpectedQualifier(list.methods(), scopedExpected);
         assertNotNull(derived);
         final var derivedResult = (GenericDescriptor) derived.typeDescriptor().returnType();
         assertTrue(derivedResult.isScoped());
-        final var plainExpected = TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"),
-                List.of(TypeDescriptor.ofInt()));
+        final var plainExpected =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"), List.of(TypeDescriptor.ofInt()));
         assertNull(MemberInteropResolver.selectByExpectedQualifier(list.methods(), plainExpected));
     }
 
@@ -1243,8 +1265,10 @@ public final class AdmittedContainerTest {
         final var source = "import zeron.lang.Eq;\n" + FROZEN_LIST + """
                 fn same(first: FrozenList<Int>): Boolean = first == first;
                 """;
-        CompiledStandardLibraryFixture.compilationService(parse(source),
-                "AdmittedEq" + UUID.randomUUID().toString().replace("-", "")).resolve();
+        CompiledStandardLibraryFixture.compilationService(
+                        parse(source),
+                        "AdmittedEq" + UUID.randomUUID().toString().replace("-", ""))
+                .resolve();
     }
 
     @Test
@@ -1358,7 +1382,8 @@ public final class AdmittedContainerTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var container = "AffineRun" + suffix;
         final var program = "AffineRunMain" + suffix;
-        final var source = """
+        final var source =
+                """
                 class Cell<T> {
                     value: T;
                     next: Cell<T>?;
@@ -1385,15 +1410,15 @@ public final class AdmittedContainerTest {
                     let list: once %s<Int> = %s.of(1);
                     list.forEach((value) -> emit(value));
                 }
-                """.formatted(container, container, container, container,
-                container, container, container, container);
+                """.formatted(container, container, container, container, container, container, container, container);
         try {
             final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(40, generated.getMethod("mapped").invoke(null));
                 generated.getMethod("visited").invoke(null);
@@ -1470,15 +1495,17 @@ public final class AdmittedContainerTest {
                     list.forEach((text) -> { counts[0] = counts[0] + 1; });
                     return counts[0];
                 }
-                """.formatted(container, container, container, container, container,
-                container, container, container, container, container, container);
+                """.formatted(
+                        container, container, container, container, container, container, container, container,
+                        container, container, container);
         try {
             final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals("ada!", generated.getMethod("mappedHead").invoke(null));
                 assertEquals(3, generated.getMethod("mappedSize").invoke(null));
@@ -1523,7 +1550,8 @@ public final class AdmittedContainerTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(2, generated.getMethod("write", String.class).invoke(null, "ada"));
             }
@@ -1574,10 +1602,13 @@ public final class AdmittedContainerTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
-                assertEquals(0, generated.getMethod("clearThenCount", String.class).invoke(null, "ada"));
-                assertEquals(0, generated.getMethod("removeThenCount", String.class).invoke(null, "ada"));
+                assertEquals(
+                        0, generated.getMethod("clearThenCount", String.class).invoke(null, "ada"));
+                assertEquals(
+                        0, generated.getMethod("removeThenCount", String.class).invoke(null, "ada"));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", program + ".class"));
@@ -1597,14 +1628,16 @@ public final class AdmittedContainerTest {
                 }
                 """);
         final var list = (Stmt.ClassDecl) parsed.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
-        final var onceExpected = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("AffineList"),
-                List.of(TypeDescriptor.ofInt()), false, true);
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+        final var onceExpected = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("AffineList"), List.of(TypeDescriptor.ofInt()), false, true);
         final var derived = MemberInteropResolver.selectByExpectedQualifier(list.methods(), onceExpected);
         assertNotNull(derived);
         assertTrue(((GenericDescriptor) derived.typeDescriptor().returnType()).isOnce());
-        final var plainExpected = TypeDescriptor.genericOf(TypeDescriptor.ofName("AffineList"),
-                List.of(TypeDescriptor.ofInt()));
+        final var plainExpected =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName("AffineList"), List.of(TypeDescriptor.ofInt()));
         assertNull(MemberInteropResolver.selectByExpectedQualifier(list.methods(), plainExpected));
     }
 
@@ -1698,7 +1731,6 @@ public final class AdmittedContainerTest {
                     public mut clear(): Unit { }
                 }
                 """, "mutating member");
-
     }
 
     @Test
@@ -1877,9 +1909,14 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(box: Box<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "admitted", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "admitted", "admitted", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "admitted",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "admitted",
+                "admitted",
+                true);
         final var path = Path.of("target", "admitted-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -1888,15 +1925,18 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("admitted.Box"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(box.typeParameters().getFirst().admitsScopedArguments());
             assertTrue(box.typeParameters().getFirst().admitsOnceArguments());
             final var take = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(exported -> exported.qualifiedName().endsWith("take"))
-                    .findFirst().orElseThrow();
-            final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
+                    .findFirst()
+                    .orElseThrow();
+            final var parameter =
+                    (GenericDescriptor) take.signature().parameters().getFirst();
             assertTrue(parameter.isScoped());
             assertFalse(parameter.isOnce());
         } finally {
@@ -1924,9 +1964,14 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(list: FrozenList<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "multi", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "multi", "multi", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "multi",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "multi",
+                "multi",
+                true);
         final var path = Path.of("target", "multi-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -1935,7 +1980,8 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("multi.FrozenList"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(list.typeParameters().getFirst().admitsScopedArguments());
             assertFalse(list.typeParameters().getFirst().admitsOnceArguments());
             assertTrue(list.methods().stream().anyMatch(method -> method.name().equals("at")));
@@ -1945,8 +1991,10 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(exported -> exported.qualifiedName().endsWith("take"))
-                    .findFirst().orElseThrow();
-            final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
+                    .findFirst()
+                    .orElseThrow();
+            final var parameter =
+                    (GenericDescriptor) take.signature().parameters().getFirst();
             assertTrue(parameter.isScoped());
         } finally {
             Files.deleteIfExists(path);
@@ -1974,9 +2022,14 @@ public final class AdmittedContainerTest {
                 public fn takeValueOnly(map: Map<File, scoped File>): Unit = ();
                 public fn takeOnce(map: Map<once File, File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "positions", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "positions", "positions", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "positions",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "positions",
+                "positions",
+                true);
         final var path = Path.of("target", "positions-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -2005,7 +2058,8 @@ public final class AdmittedContainerTest {
                 .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                 .map(ZeronLibraryIndex.FunctionExport.class::cast)
                 .filter(exported -> exported.qualifiedName().endsWith(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         return (GenericDescriptor) function.signature().parameters().getFirst();
     }
 
@@ -2026,9 +2080,14 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(list: AffineList<once Cell<Int>>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "affinmulti", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "affinmulti", "affinmulti", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "affinmulti",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "affinmulti",
+                "affinmulti",
+                true);
         final var path = Path.of("target", "affinmulti-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -2037,20 +2096,25 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("affinmulti.AffineList"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(list.typeParameters().getFirst().admitsOnceArguments());
             final var map = list.methods().stream()
                     .filter(method -> method.name().equals("map"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(map.signature().onceReceiver());
-            final var callback = (FunctionDescriptor) map.signature().parameters().getFirst();
+            final var callback =
+                    (FunctionDescriptor) map.signature().parameters().getFirst();
             assertTrue(callback.isOnceParameter(0));
             final var take = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(exported -> exported.qualifiedName().endsWith("take"))
-                    .findFirst().orElseThrow();
-            final var parameter = (GenericDescriptor) take.signature().parameters().getFirst();
+                    .findFirst()
+                    .orElseThrow();
+            final var parameter =
+                    (GenericDescriptor) take.signature().parameters().getFirst();
             assertTrue(parameter.isOnce());
         } finally {
             Files.deleteIfExists(path);
@@ -2076,9 +2140,14 @@ public final class AdmittedContainerTest {
                     public constructor new;
                 }
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "mutableindex", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "mutableindex", "mutableindex", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "mutableindex",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "mutableindex",
+                "mutableindex",
+                true);
         final var path = Path.of("target", "mutableindex-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -2087,19 +2156,23 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("mutableindex.ScopedBuffer"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(buffer.typeParameters().getFirst().admitsScopedArguments());
             final var put = buffer.methods().stream()
                     .filter(method -> method.name().equals("put"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(put.mutating());
             final var box = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("mutableindex.Box"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(box.typeParameters().getFirst().admitsScopedArguments());
-            assertEquals(com.maruseron.zeron.domain.TypeParameterDescriptor.Variance.COVARIANT,
+            assertEquals(
+                    com.maruseron.zeron.domain.TypeParameterDescriptor.Variance.COVARIANT,
                     box.typeParameters().getFirst().variance());
         } finally {
             Files.deleteIfExists(path);
@@ -2128,9 +2201,14 @@ public final class AdmittedContainerTest {
                 }
                 public fn consume(view: ScopedBag<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "viewindex", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "viewindex", "viewindex", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "viewindex",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "viewindex",
+                "viewindex",
+                true);
         final var path = Path.of("target", "viewindex-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -2139,29 +2217,35 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("viewindex.ScopedBag"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(scopedBag.typeParameters().getFirst().admitsScopedArguments());
             final var contractIterator = scopedBag.methods().stream()
                     .filter(method -> method.name().equals("iterator"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(contractIterator.signature().scopedReceiver());
             assertTrue(contractIterator.signature().scopedResult());
             final var view = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("viewindex.BagView"))
-                    .findFirst().orElseThrow();
-            assertTrue(view.methods().stream().anyMatch(method -> method.name().equals("iterator")
-                    && method.signature().scopedReceiver()
-                    && method.signature().scopedResult()));
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(view.methods().stream()
+                    .anyMatch(method -> method.name().equals("iterator")
+                            && method.signature().scopedReceiver()
+                            && method.signature().scopedResult()));
             final var bag = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("viewindex.Bag"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var factory = bag.methods().stream()
                     .filter(method -> method.name().equals("view"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(factory.signature().scopedReceiver());
             assertTrue(factory.signature().scopedResult());
             final var viewResult = (GenericDescriptor) factory.signature().returnType();
@@ -2170,7 +2254,8 @@ public final class AdmittedContainerTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(exported -> exported.qualifiedName().endsWith("consume"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(((GenericDescriptor) consume.signature().parameters().getFirst()).isScoped());
         } finally {
             Files.deleteIfExists(path);
@@ -2179,17 +2264,15 @@ public final class AdmittedContainerTest {
 
     @Test
     public void qualifiersDoNotChangeTheRuntimeDescriptor() {
-        final var plain = TypeDescriptor.genericOf(TypeDescriptor.ofName("Box"),
-                List.of(TypeDescriptor.ofString()));
-        final var qualified = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("Box"),
-                List.of(TypeDescriptor.ofString()), true, true);
+        final var plain = TypeDescriptor.genericOf(TypeDescriptor.ofName("Box"), List.of(TypeDescriptor.ofString()));
+        final var qualified = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("Box"), List.of(TypeDescriptor.ofString()), true, true);
         assertEquals(TypeDescriptor.toJavaClassDesc(plain), TypeDescriptor.toJavaClassDesc(qualified));
-        final var plainList = TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"),
-                List.of(TypeDescriptor.ofString()));
-        final var qualifiedList = TypeDescriptor.qualifiedGenericOf(TypeDescriptor.ofName("FrozenList"),
-                List.of(TypeDescriptor.ofString()), true, false);
-        assertEquals(TypeDescriptor.toJavaClassDesc(plainList),
-                TypeDescriptor.toJavaClassDesc(qualifiedList));
+        final var plainList =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName("FrozenList"), List.of(TypeDescriptor.ofString()));
+        final var qualifiedList = TypeDescriptor.qualifiedGenericOf(
+                TypeDescriptor.ofName("FrozenList"), List.of(TypeDescriptor.ofString()), true, false);
+        assertEquals(TypeDescriptor.toJavaClassDesc(plainList), TypeDescriptor.toJavaClassDesc(qualifiedList));
     }
 
     /// ZEP-0224: `==` on an admitted container lowers to element-wise `Eq<T>` calls. The generated
@@ -2212,16 +2295,17 @@ public final class AdmittedContainerTest {
                 fn differs(): Boolean = %s.of("a", "b") == %s.of("a", "c");
                 fn notSame(): Boolean = %s.of("a", "b") != %s.of("a", "c");
                 fn headDiffers(): Boolean = %s.of("x", "b") == %s.of("a", "b");
-                """.formatted(container, container, container, container,
-                container, container, container, container,
-                container, container);
+                """.formatted(
+                        container, container, container, container, container, container, container, container,
+                        container, container);
         try {
             final var compiler = com.maruseron.zeron.CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(Boolean.TRUE, generated.getMethod("same").invoke(null));
                 assertEquals(Boolean.FALSE, generated.getMethod("differs").invoke(null));
@@ -2244,8 +2328,7 @@ public final class AdmittedContainerTest {
     private static void assertNoContainerShapeError(final String source) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Unexpected admitted-container shape error: " + messages,
-                messages.contains("may not declare"));
+        assertFalse("Unexpected admitted-container shape error: " + messages, messages.contains("may not declare"));
     }
 
     /// Asserts that resolution reported no diagnostic containing the fragment, which lets a test
@@ -2253,26 +2336,25 @@ public final class AdmittedContainerTest {
     private static void assertNoDiagnosticContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Unexpected diagnostic containing '" + fragment + "': " + messages,
-                messages.contains(fragment));
+        assertFalse("Unexpected diagnostic containing '" + fragment + "': " + messages, messages.contains(fragment));
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static void assertParseError(final String source) {
         final var result = parseWithDiagnostics(source);
-        assertFalse("Expected a parse error for: " + source, result.diagnostics().isEmpty());
+        assertFalse(
+                "Expected a parse error for: " + source, result.diagnostics().isEmpty());
     }
 
     private static ParseResult parseWithDiagnostics(final String source) {
-        return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
     }
 
     private static List<Stmt> parse(final String source) {

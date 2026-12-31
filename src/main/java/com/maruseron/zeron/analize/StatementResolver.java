@@ -12,6 +12,7 @@ import com.maruseron.zeron.domain.NeverDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.ReceiverContext;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.SymbolTable;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;

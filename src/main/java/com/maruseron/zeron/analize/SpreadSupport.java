@@ -6,6 +6,7 @@ import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.TypeSubstitution;

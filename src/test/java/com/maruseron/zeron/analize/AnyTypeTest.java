@@ -1,15 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -47,9 +46,8 @@ public final class AnyTypeTest {
 
     @Test
     public void rejectsNullToAnyAndImplicitNarrowing() {
-        for (final var source : List.of(
-                "let value: Any = null;",
-                "let value: Any? = null; let narrowed: Int = value;")) {
+        for (final var source :
+                List.of("let value: Any = null;", "let value: Any? = null; let narrowed: Int = value;")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -97,7 +95,8 @@ public final class AnyTypeTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(42, program.getMethod("anyInt").invoke(null));
                 assertEquals(43, program.getMethod("anyIntThroughParameter").invoke(null));
@@ -112,9 +111,9 @@ public final class AnyTypeTest {
                 assertSame(unit, program.getMethod("anyGlobalUnit").invoke(null));
                 assertSame(unit, program.getMethod("anyUnitViaGeneric").invoke(null));
                 final var unitClass = loader.loadClass("zeron.lang.Unit");
-                assertNull(program.getMethod("nullableUnit", unitClass).invoke(null, new Object[]{null}));
+                assertNull(program.getMethod("nullableUnit", unitClass).invoke(null, new Object[] {null}));
                 assertSame(unit, program.getMethod("nullableUnit", unitClass).invoke(null, unit));
-                assertNull(program.getMethod("nullableInt", Integer.class).invoke(null, new Object[]{null}));
+                assertNull(program.getMethod("nullableInt", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(12, program.getMethod("nullableInt", Integer.class).invoke(null, 12));
                 assertNull(program.getMethod("anyNull").invoke(null));
                 assertNull(program.getMethod("anyNullViaGeneric").invoke(null));
@@ -130,9 +129,8 @@ public final class AnyTypeTest {
         return Parser.of(Scanner.from(source).scanTokens()).parse();
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                              final List<Stmt> statements,
-                                              final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)

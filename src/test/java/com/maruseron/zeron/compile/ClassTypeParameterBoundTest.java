@@ -1,15 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -85,15 +84,18 @@ public final class ClassTypeParameterBoundTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".HashKey"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(1, exportedClass.typeParameters().size());
             assertEquals(1, exportedClass.typeParameters().getFirst().bounds().size());
             final var exportedContract = libraryIndex.declarations().stream()
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".HashCarrier"))
-                    .findFirst().orElseThrow();
-            assertEquals(1, exportedContract.typeParameters().getFirst().bounds().size());
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    1, exportedContract.typeParameters().getFirst().bounds().size());
 
             deleteTree(Path.of("dist"));
             final var validClient = parse("Client.zn", """
@@ -115,15 +117,23 @@ public final class ClassTypeParameterBoundTest {
                     public fn genericHashCarrier<K: Hashable<K>>(value: K): Long =
                             GenericHashCarrier<K>.new(value).keyHash();
                     public fn genericHashCarrierResult(): Long = genericHashCarrier<Int>(31);
-                    """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage,
-                            libraryPackage, libraryPackage, libraryPackage));
+                    """.formatted(
+                            clientPackage,
+                            libraryPackage,
+                            libraryPackage,
+                            libraryPackage,
+                            libraryPackage,
+                            libraryPackage,
+                            libraryPackage));
             final var validCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(validClient), clientPackage + ".Client", clientPackage, List.of(libraryIndex));
             validCompiler.resolve();
             validCompiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(clientPackage + ".Client");
                 assertTrue(generated.getMethod("create").invoke(null) != null);
@@ -133,13 +143,16 @@ public final class ClassTypeParameterBoundTest {
                 assertEquals(37L, generated.getMethod("namedHashBox").invoke(null));
                 assertEquals(23L, generated.getMethod("forwardedHashResult").invoke(null));
                 assertEquals(29L, generated.getMethod("hashCarrier").invoke(null));
-                assertEquals(31L, generated.getMethod("genericHashCarrierResult").invoke(null));
+                assertEquals(
+                        31L, generated.getMethod("genericHashCarrierResult").invoke(null));
                 final var boundedClass = loader.loadClass(libraryPackage + ".HashKey");
-                final var javaConstruction = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var javaConstruction = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> boundedClass.getConstructor().newInstance());
                 assertTrue(javaConstruction.getCause() instanceof UnsupportedOperationException);
                 final var namedFactory = loader.loadClass(libraryPackage + ".NamedHashBox");
-                final var javaFactoryCall = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var javaFactoryCall = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> namedFactory.getMethod("of", Object.class).invoke(null, 43));
                 assertTrue(javaFactoryCall.getCause() instanceof UnsupportedOperationException);
             }
@@ -151,17 +164,19 @@ public final class ClassTypeParameterBoundTest {
                     fn reject(): &HashKey<Any> = HashKey<Any>.new();
                     """.formatted(clientPackage, libraryPackage));
             final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(invalidClient), clientPackage + ".InvalidClient", clientPackage,
-                    List.of(libraryIndex));
+                    List.of(invalidClient), clientPackage + ".InvalidClient", clientPackage, List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidCompiler::resolve);
 
-            final var invalidContractClient = parse("InvalidContractClient.zn", """
+            final var invalidContractClient =
+                    parse("InvalidContractClient.zn", """
                     package %s;
                     import %s.HashCarrier;
                     fn reject(value: HashCarrier<Any>): Unit = ();
                     """.formatted(clientPackage, libraryPackage));
             final var invalidContractCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(invalidContractClient), clientPackage + ".InvalidContractClient", clientPackage,
+                    List.of(invalidContractClient),
+                    clientPackage + ".InvalidContractClient",
+                    clientPackage,
                     List.of(libraryIndex));
             assertThrows(ResolutionError.class, invalidContractCompiler::resolve);
         } finally {
@@ -187,7 +202,8 @@ public final class ClassTypeParameterBoundTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

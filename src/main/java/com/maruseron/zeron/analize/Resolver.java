@@ -18,6 +18,7 @@ import com.maruseron.zeron.domain.NewtypeRepresentations;
 import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.ReceiverContext;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ResolvedIntrinsicOperation;
 import com.maruseron.zeron.domain.SinkProtocol;
 import com.maruseron.zeron.domain.StringDescriptor;

@@ -1,16 +1,15 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -18,8 +17,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 public final class ReceiverFunctionTest {
     @Test
@@ -51,8 +50,9 @@ public final class ReceiverFunctionTest {
             compiler.resolve();
             compiler.compile();
 
-            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(87, main.getMethod("result").invoke(null));
             }
@@ -88,8 +88,9 @@ public final class ReceiverFunctionTest {
             compiler.resolve();
             compiler.compile();
 
-            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("result").invoke(null));
             }
@@ -117,8 +118,10 @@ public final class ReceiverFunctionTest {
                 }
                 """);
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "ReadOnly", "").resolve());
+        final var error = assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "ReadOnly", "")
+                        .resolve());
         assertTrue(error.getMessage(), error.getMessage().contains("requires a mutable reference"));
     }
 
@@ -150,8 +153,9 @@ public final class ReceiverFunctionTest {
             compiler.resolve();
             compiler.compile();
 
-            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Nested");
                 assertEquals(23, main.getMethod("result").invoke(null));
             }
@@ -170,8 +174,10 @@ public final class ReceiverFunctionTest {
                 }
                 """);
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "Invalid", "").resolve());
+        final var error = assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "Invalid", "")
+                        .resolve());
         assertTrue(error.getMessage().contains("Expected Scope -> Int"));
     }
 
@@ -184,8 +190,10 @@ public final class ReceiverFunctionTest {
                 }
                 """);
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "Mutable", "").resolve());
+        final var error = assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "Mutable", "")
+                        .resolve());
         assertTrue(error.getMessage().contains("Counter.() -> Unit"));
         assertTrue(error.getMessage().contains("&Counter.() -> Unit"));
     }
@@ -203,7 +211,8 @@ public final class ReceiverFunctionTest {
                 public fn apply(runner: Runner, body: Runner.() -> Int): Int = runner.body();
                 public fn fixed(): Runner.() -> Int = () -> value();
                 """.formatted(libraryPackage));
-        final var clientUnit = parse("Client.zn", """
+        final var clientUnit =
+                parse("Client.zn", """
                 package %s;
                 import %s.Runner;
                 import %s.apply;
@@ -215,8 +224,14 @@ public final class ReceiverFunctionTest {
                 """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage));
         deleteTree(Path.of("dist"));
         try {
-            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
-                    libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(libraryUnit),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -224,16 +239,26 @@ public final class ReceiverFunctionTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".apply"))
-                    .findFirst().orElseThrow();
-            final var callback = (FunctionDescriptor) apply.signature().parameters().get(1);
+                    .findFirst()
+                    .orElseThrow();
+            final var callback =
+                    (FunctionDescriptor) apply.signature().parameters().get(1);
             assertTrue(callback.isReceiverFunction());
 
-            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(clientUnit),
-                    clientPackage + ".Client", clientPackage, List.of(index), true, List.of(), clientOutput);
+            final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(clientUnit),
+                    clientPackage + ".Client",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(clientPackage + ".Client");
                 assertEquals(51, main.getMethod("result").invoke(null));
@@ -246,8 +271,7 @@ public final class ReceiverFunctionTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

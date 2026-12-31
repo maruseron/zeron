@@ -5,8 +5,10 @@ import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -407,11 +409,15 @@ public final class AggregatePatternTest {
                     """.formatted(libraryPackage);
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("library/Library.zn", librarySource)),
-                    libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var clientSource = """
                     package %s;
                     import %s.Pair;
@@ -427,14 +433,24 @@ public final class AggregatePatternTest {
                     """.formatted(clientPackage, libraryPackage, libraryPackage);
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("client/Main.zn", clientSource)),
-                    clientPackage + ".Main", clientPackage, List.of(index), true, List.of(), clientOutput);
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals(10, loader.loadClass(clientPackage + ".Main")
-                        .getMethod("run").invoke(null));
+                assertEquals(
+                        10,
+                        loader.loadClass(clientPackage + ".Main")
+                                .getMethod("run")
+                                .invoke(null));
             }
         } finally {
             deleteTree(clientOutput);
@@ -443,17 +459,19 @@ public final class AggregatePatternTest {
     }
 
     private static void assertResolutionError(final String source, final String... fragments) {
-        final var error = assertThrows(ResolutionError.class,
+        final var error = assertThrows(
+                ResolutionError.class,
                 () -> compileUnit(source, "AggregatePatternInvalid").resolve());
         final var message = error.getMessage().toLowerCase();
         for (final var fragment : fragments) {
-            assertTrue("Expected '" + fragment + "' in: " + error.getMessage(),
-                    message.contains(fragment.toLowerCase()));
+            assertTrue(
+                    "Expected '" + fragment + "' in: " + error.getMessage(), message.contains(fragment.toLowerCase()));
         }
     }
 
     private static void assertParseDiagnostic(final String source) {
-        final var result = Parser.of(Scanner.from(source, "AggregatePatternTest.zn").scanTokens())
+        final var result = Parser.of(
+                        Scanner.from(source, "AggregatePatternTest.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("AggregatePatternTest.zn");
         assertFalse(result.diagnostics().isEmpty());
     }
@@ -468,13 +486,12 @@ public final class AggregatePatternTest {
     }
 
     private static CompilationUnit parseUnit(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static URLClassLoader loader() throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{Path.of("dist").toUri().toURL()},
-                AggregatePatternTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {Path.of("dist").toUri().toURL()}, AggregatePatternTest.class.getClassLoader());
     }
 
     private static void deleteTree(final Path root) throws IOException {

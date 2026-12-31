@@ -5,6 +5,7 @@ import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.ByteArrayDescriptor;
 import com.maruseron.zeron.domain.IntrinsicId;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ResolvedIntrinsicOperation;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;

@@ -1,15 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -38,11 +37,11 @@ public final class ClassPatternStabilizationTest {
                     case Leaf.uncons() -> 2;
                 };
                 """;
-        final var error = assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        final var error = assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         assertTrue(error.getMessage(), error.getMessage().contains("Non-exhaustive"));
-        new ResolutionService().resolve(parse(source.replace("case Leaf.uncons() -> 2;",
-                "case Leaf.uncons() -> 2;\n    case _ -> 0;")));
+        new ResolutionService()
+                .resolve(parse(
+                        source.replace("case Leaf.uncons() -> 2;", "case Leaf.uncons() -> 2;\n    case _ -> 0;")));
     }
 
     @Test
@@ -102,7 +101,8 @@ public final class ClassPatternStabilizationTest {
         final var packageName = "directRoot" + suffix;
         final var className = packageName + ".PatternBox";
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-direct-root-");
-        final var unit = Parser.of(Scanner.from("""
+        final var unit = Parser.of(
+                        Scanner.from("""
                 package %s;
                 public class PatternBox {
                     public property value: Int;
@@ -113,15 +113,16 @@ public final class ClassPatternStabilizationTest {
                     case PatternBox.unbox(value) -> value;
                 };
                 fn run(): Int = classify(PatternBox.new(42));
-                """.formatted(packageName), "Main.zn").scanTokens()).parseCompilationUnit("Main.zn");
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                """.formatted(packageName), "Main.zn").scanTokens())
+                .parseCompilationUnit("Main.zn");
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                getClass().getClassLoader())) {
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
             final var main = loader.loadClass(packageName + ".Main");
             assertEquals(42, main.getMethod("run").invoke(null));
             assertTrue(loader.loadClass(className) != null);
@@ -157,7 +158,8 @@ public final class ClassPatternStabilizationTest {
     }
 
     private static List<Stmt> parse(final String source) {
-        return Parser.of(Scanner.from(source, "ClassPatternStabilizationTest.zn").scanTokens())
+        return Parser.of(
+                        Scanner.from(source, "ClassPatternStabilizationTest.zn").scanTokens())
                 .parse();
     }
 }

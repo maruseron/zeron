@@ -23,7 +23,7 @@ in its "may depend on" column and nothing above it.
 | Syntax | `ast` | Syntax tree, parser, parse results | `diagnostic`, `scan`, `domain` |
 | Verification | `verify` | Symbolic terms, predicates, constant evaluation over syntax | `diagnostic`, `scan`, `domain`, `ast` |
 | Resolution | `analize` | Names, types, flow, effects, generics, witnesses, diagnostics | `diagnostic`, `scan`, `domain`, `ast`, `verify` |
-| Compilation | `compile` | Bytecode emission, planning, class-file metadata | `diagnostic`, `scan`, `domain`, `ast`, `verify`, and the public resolver entry points and results (`ResolutionService`, `ResolutionResult`, `ResolutionError`) |
+| Compilation | `compile` | Bytecode emission, planning, class-file metadata | `diagnostic`, `scan`, `domain`, `ast`, `verify`, and the public resolver entry points and results (`ResolutionService`, `ResolutionResult`) |
 | Presentation/API | `api`, `lsp` | Public member catalog, language server | Any lower layer; `api` must not depend on `lsp` or root |
 | Composition | root `com.maruseron.zeron` and tooling subpackages | CLI, REPL, formatter, project workspace, standard-library loading, wiring | Any layer |
 
@@ -48,7 +48,7 @@ Follow these rules for all new and touched Java code:
 - **Resolution is the semantic home.** Semantic checks, type decisions, flow facts, and effect
   facts belong in `analize`; JVM representation and bytecode decisions belong in `compile`.
 - **Compilation consumes resolution output.** `compile` may use `ResolutionService`,
-  `ResolutionResult`, and `ResolutionError`. It must not import internal resolver modules,
+  `ResolutionResult`, and the domain `ResolutionError` signal. It must not import internal resolver modules,
   resolver-only helper records, or nested resolver protocols. If the compiler needs a resolved
   fact, expose it in `domain` or in `ResolutionResult` instead of reaching into a resolver class.
 - **AST stays phase-neutral.** `ast` nodes hold source shape and resolved metadata needed by later
@@ -81,7 +81,7 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | --- | --- | --- |
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
 | `scan → root` | `Scanner` calls `Zeron` | Return scanner diagnostics through `ScanResult`; see [`state-and-diagnostics.md`](./state-and-diagnostics.md) |
-| `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind`, `ResolutionError`, and root `Zeron` | Move `Bind` to `domain` after dropping its AST field; split AST-facing index/symbol-table work out of pure domain metadata |
+| `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind` | Move `Bind` to `domain` after dropping its AST field; split AST-facing index/symbol-table work out of pure domain metadata |
 | `compile → analize` internals | `NominalTypeEmitter` imports `DeclarationResolver`, `HktDefaultSupport`, and `ReceiverVariants`; several emitters import `ContractComposition`, `Bind`, and `Resolver` nested types | Move shared records to `domain` or expose the needed fact through `ResolutionResult` |
 | Shared types in root | `StandardLibrary` and `ZeronVersions` are imported by `domain`, `compile`, and `lsp` | Move each type to the lowest layer that owns it |
 | Tooling types reachable from phases | `lsp` imports root `ProjectAnalysisWorkspace` | Acceptable while the root is a composition package; move workspace orchestration into a tooling subpackage if root is split |

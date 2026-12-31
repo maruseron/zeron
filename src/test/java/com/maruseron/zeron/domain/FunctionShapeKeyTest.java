@@ -1,11 +1,11 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.constant.MethodTypeDesc;
@@ -23,10 +23,9 @@ public final class FunctionShapeKeyTest {
 
         assertEquals(FunctionShapeKey.of(first), FunctionShapeKey.of(second));
         assertEquals(FunctionShapeNames.interfaceName(first), FunctionShapeNames.interfaceName(second));
+        assertTrue(FunctionShapeNames.interfaceName(first).startsWith("zeron.runtime.Lambda$V3$1$String$To$Int$"));
         assertTrue(FunctionShapeNames.interfaceName(first)
-                .startsWith("zeron.runtime.Lambda$V3$1$String$To$Int$"));
-        assertTrue(FunctionShapeNames.interfaceName(first).matches(
-                "zeron\\.runtime\\.Lambda\\$V3\\$1\\$String\\$To\\$Int\\$[0-9a-f]{16}"));
+                .matches("zeron\\.runtime\\.Lambda\\$V3\\$1\\$String\\$To\\$Int\\$[0-9a-f]{16}"));
         assertTrue(FunctionShapeKey.of(first).canonicalEncoding().startsWith("zeron-function-shape-v3;"));
     }
 
@@ -38,7 +37,8 @@ public final class FunctionShapeKeyTest {
         assertEquals("V3", FunctionShapeNames.NAME_FORMAT_VERSION);
         assertTrue(FunctionShapeNames.interfaceName(function)
                 .startsWith("zeron.runtime.Lambda$" + FunctionShapeNames.NAME_FORMAT_VERSION + "$"));
-        assertTrue(FunctionShapeKey.of(function).canonicalEncoding()
+        assertTrue(FunctionShapeKey.of(function)
+                .canonicalEncoding()
                 .startsWith(FunctionShapeKey.CANONICAL_ENCODING_VERSION + ";"));
     }
 
@@ -51,10 +51,12 @@ public final class FunctionShapeKeyTest {
         final var key = FunctionShapeKey.of(function("wide", TypeDescriptor.ofUnit(), parameters));
         final var name = FunctionShapeNames.interfaceName(key);
 
-        assertTrue("Readable signatures are bounded: " + name, key.readableSignature().length() <= 64);
-        assertTrue("The name keeps its version prefix: " + name,
-                name.startsWith("zeron.runtime.Lambda$V3$"));
-        assertTrue("The name keeps a 16-hex content prefix: " + name,
+        assertTrue(
+                "Readable signatures are bounded: " + name,
+                key.readableSignature().length() <= 64);
+        assertTrue("The name keeps its version prefix: " + name, name.startsWith("zeron.runtime.Lambda$V3$"));
+        assertTrue(
+                "The name keeps a 16-hex content prefix: " + name,
                 name.matches("zeron\\.runtime\\.Lambda\\$V3\\$.*\\$[0-9a-f]{16}"));
     }
 
@@ -68,20 +70,18 @@ public final class FunctionShapeKeyTest {
 
         assertNotEquals(FunctionShapeKey.of(ordinary), FunctionShapeKey.of(evidence));
         assertNotEquals(FunctionShapeKey.of(evidence), FunctionShapeKey.of(twoDescriptors));
-        assertTrue(FunctionShapeKey.of(evidence).canonicalEncoding()
-                .startsWith("zeron-function-shape-v3-e1-d0;"));
-        assertNotEquals(FunctionShapeNames.interfaceName(ordinary),
-                FunctionShapeNames.interfaceName(evidence));
+        assertTrue(FunctionShapeKey.of(evidence).canonicalEncoding().startsWith("zeron-function-shape-v3-e1-d0;"));
+        assertNotEquals(FunctionShapeNames.interfaceName(ordinary), FunctionShapeNames.interfaceName(evidence));
     }
 
     @Test
     public void distinguishesParameterOrderAndReturnType() {
-        final var intThenString = function("a", TypeDescriptor.ofBoolean(),
-                TypeDescriptor.ofInt(), TypeDescriptor.ofString());
-        final var stringThenInt = function("b", TypeDescriptor.ofBoolean(),
-                TypeDescriptor.ofString(), TypeDescriptor.ofInt());
-        final var differentReturn = function("c", TypeDescriptor.ofString(),
-                TypeDescriptor.ofInt(), TypeDescriptor.ofString());
+        final var intThenString =
+                function("a", TypeDescriptor.ofBoolean(), TypeDescriptor.ofInt(), TypeDescriptor.ofString());
+        final var stringThenInt =
+                function("b", TypeDescriptor.ofBoolean(), TypeDescriptor.ofString(), TypeDescriptor.ofInt());
+        final var differentReturn =
+                function("c", TypeDescriptor.ofString(), TypeDescriptor.ofInt(), TypeDescriptor.ofString());
 
         assertNotEquals(FunctionShapeKey.of(intThenString), FunctionShapeKey.of(stringThenInt));
         assertNotEquals(FunctionShapeKey.of(intThenString), FunctionShapeKey.of(differentReturn));
@@ -93,14 +93,16 @@ public final class FunctionShapeKeyTest {
         final var charFunction = function("asChar", TypeDescriptor.ofChar(), TypeDescriptor.ofChar());
 
         assertNotEquals(FunctionShapeKey.of(intFunction), FunctionShapeKey.of(charFunction));
-        assertEquals(TypeDescriptor.toJavaClassDesc(TypeDescriptor.ofInt()),
+        assertEquals(
+                TypeDescriptor.toJavaClassDesc(TypeDescriptor.ofInt()),
                 TypeDescriptor.toJavaClassDesc(TypeDescriptor.ofChar()));
     }
 
     @Test
     public void distinguishesNullableReferenceEvenWhenJvmAbiIsErased() {
         final var nonNullable = function("a", TypeDescriptor.ofInt(), TypeDescriptor.ofString());
-        final var nullable = function("b", TypeDescriptor.ofInt(), TypeDescriptor.ofString().toNullable());
+        final var nullable =
+                function("b", TypeDescriptor.ofInt(), TypeDescriptor.ofString().toNullable());
 
         assertNotEquals(FunctionShapeKey.of(nonNullable), FunctionShapeKey.of(nullable));
         assertNotEquals(FunctionShapeNames.interfaceName(nonNullable), FunctionShapeNames.interfaceName(nullable));
@@ -110,7 +112,8 @@ public final class FunctionShapeKeyTest {
     @Test
     public void distinguishesNullablePrimitiveAndItsBoxedJvmAbi() {
         final var nonNullable = function("a", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
-        final var nullable = function("b", TypeDescriptor.ofInt(), TypeDescriptor.ofInt().toNullable());
+        final var nullable =
+                function("b", TypeDescriptor.ofInt(), TypeDescriptor.ofInt().toNullable());
 
         assertNotEquals(FunctionShapeKey.of(nonNullable), FunctionShapeKey.of(nullable));
         assertNotEquals(methodType(nonNullable), methodType(nullable));
@@ -126,7 +129,8 @@ public final class FunctionShapeKeyTest {
         final var listOfString = TypeDescriptor.genericOf(TypeDescriptor.ofName("List"), TypeDescriptor.ofString());
 
         assertNotEquals(FunctionShapeKey.of(outerA), FunctionShapeKey.of(outerB));
-        assertNotEquals(FunctionShapeKey.of(function("listA", TypeDescriptor.ofUnit(), listOfInt)),
+        assertNotEquals(
+                FunctionShapeKey.of(function("listA", TypeDescriptor.ofUnit(), listOfInt)),
                 FunctionShapeKey.of(function("listB", TypeDescriptor.ofUnit(), listOfString)));
     }
 
@@ -141,15 +145,18 @@ public final class FunctionShapeKeyTest {
     @Test
     public void distinguishesReceiverShapeFromExplicitReceiverParameterShape() {
         final var receiver = TypeDescriptor.ofName("example.Scope");
-        final var receiverFunction = TypeDescriptor.receiverFunctionOf("", receiver,
-                TypeDescriptor.ofInt(), java.util.List.of(TypeDescriptor.ofString()),
-                java.util.List.of(), java.util.List.of());
-        final var ordinaryFunction = function("ordinary", TypeDescriptor.ofInt(),
-                receiver, TypeDescriptor.ofString());
+        final var receiverFunction = TypeDescriptor.receiverFunctionOf(
+                "",
+                receiver,
+                TypeDescriptor.ofInt(),
+                java.util.List.of(TypeDescriptor.ofString()),
+                java.util.List.of(),
+                java.util.List.of());
+        final var ordinaryFunction = function("ordinary", TypeDescriptor.ofInt(), receiver, TypeDescriptor.ofString());
 
         assertNotEquals(FunctionShapeKey.of(receiverFunction), FunctionShapeKey.of(ordinaryFunction));
-        assertNotEquals(FunctionShapeNames.interfaceName(receiverFunction),
-                FunctionShapeNames.interfaceName(ordinaryFunction));
+        assertNotEquals(
+                FunctionShapeNames.interfaceName(receiverFunction), FunctionShapeNames.interfaceName(ordinaryFunction));
         assertEquals(methodType(receiverFunction), methodType(ordinaryFunction));
     }
 
@@ -164,7 +171,8 @@ public final class FunctionShapeKeyTest {
     @Test
     public void resolvesStandaloneLambdaTypeOnOriginalNode() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let f = x -> x + 1;").scanTokens()).parse();
+        final var statements =
+                Parser.of(Scanner.from("let f = x -> x + 1;").scanTokens()).parse();
         final var result = resolver.resolve(statements);
 
         final var declaration = (Stmt.Var) statements.getFirst();
@@ -172,13 +180,17 @@ public final class FunctionShapeKeyTest {
         final var expected = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
 
         assertEquals(expected, lambda.getType());
-        assertEquals(expected, result.globalSymbolTable().getSymbol(declaration.name()).type());
+        assertEquals(
+                expected,
+                result.globalSymbolTable().getSymbol(declaration.name()).type());
     }
 
     @Test
     public void resolvesMultiParameterLambdaTypeOnOriginalNode() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let pair = (left, right) -> 42;").scanTokens()).parse();
+        final var statements = Parser.of(
+                        Scanner.from("let pair = (left, right) -> 42;").scanTokens())
+                .parse();
         final var result = resolver.resolve(statements);
 
         final var declaration = (Stmt.Var) statements.getFirst();
@@ -189,30 +201,42 @@ public final class FunctionShapeKeyTest {
         assertEquals(TypeDescriptor.ofInt(), generalized.returnType());
         assertEquals(2, generalized.arity());
         assertEquals(2, generalized.typeParameters().size());
-        assertEquals(generalized.typeParameters().get(0), generalized.parameters().get(0));
-        assertEquals(generalized.typeParameters().get(1), generalized.parameters().get(1));
-        assertEquals(generalized, result.globalSymbolTable().getSymbol(declaration.name()).type());
+        assertEquals(
+                generalized.typeParameters().get(0), generalized.parameters().get(0));
+        assertEquals(
+                generalized.typeParameters().get(1), generalized.parameters().get(1));
+        assertEquals(
+                generalized,
+                result.globalSymbolTable().getSymbol(declaration.name()).type());
     }
 
     @Test
     public void resolvesMultiParameterLambdaBindingAfterCallContext() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let pair = (left, right) -> left + right; let total = pair(3, 7);").scanTokens()).parse();
+        final var statements = Parser.of(
+                        Scanner.from("let pair = (left, right) -> left + right; let total = pair(3, 7);")
+                                .scanTokens())
+                .parse();
         final var result = resolver.resolve(statements);
 
         final var declaration = (Stmt.Var) statements.getFirst();
         final var lambda = (Expr.Lambda) declaration.initializer();
-        final var expected = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
+        final var expected =
+                TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
 
         assertEquals(expected, lambda.getType());
-        assertEquals(expected, result.globalSymbolTable().getSymbol(declaration.name()).type());
+        assertEquals(
+                expected,
+                result.globalSymbolTable().getSymbol(declaration.name()).type());
         assertEquals(2, ((FunctionDescriptor) lambda.getType()).arity());
     }
 
     @Test
     public void allowsImmutableCaptureInLambda() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let base = 3; let add = () -> base + 1;").scanTokens()).parse();
+        final var statements = Parser.of(
+                        Scanner.from("let base = 3; let add = () -> base + 1;").scanTokens())
+                .parse();
 
         resolver.resolve(statements);
 
@@ -224,7 +248,9 @@ public final class FunctionShapeKeyTest {
     @Test
     public void rejectsMutableCaptureInLambda() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let mut count = 3; let add = () -> count + 1;").scanTokens()).parse();
+        final var statements = Parser.of(Scanner.from("let mut count = 3; let add = () -> count + 1;")
+                        .scanTokens())
+                .parse();
 
         assertThrows(ResolutionError.class, () -> resolver.resolve(statements));
     }
@@ -236,9 +262,8 @@ public final class FunctionShapeKeyTest {
         assertThrows(IllegalArgumentException.class, () -> FunctionShapeKey.of(unresolved));
     }
 
-    private static FunctionDescriptor function(final String name,
-                                               final TypeDescriptor returnType,
-                                               final TypeDescriptor... parameterTypes) {
+    private static FunctionDescriptor function(
+            final String name, final TypeDescriptor returnType, final TypeDescriptor... parameterTypes) {
         return TypeDescriptor.functionOf(name, returnType, parameterTypes);
     }
 

@@ -2,19 +2,18 @@ package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ZeronVersions;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.NominalDescriptor;
-import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeFormatter;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.io.DataOutputStream;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -52,7 +51,8 @@ public final class CanonicalBoundTest {
                 .filter(Stmt.Function.class::isInstance)
                 .map(Stmt.Function.class::cast)
                 .filter(candidate -> candidate.name().lexeme().equals("check"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         final var first = function.typeDescriptor().typeParameters().getFirst();
         assertTrue(first.isCanonicalBound(0));
         assertFalse(first.isCanonicalBound(1));
@@ -62,11 +62,9 @@ public final class CanonicalBoundTest {
         assertTrue(rendered, rendered.contains("canonical Tag<T> + Display"));
         assertTrue(rendered, rendered.contains("U: Tag<U> admits mutable"));
 
-        final var left = new TypeParameterDescriptor(9001, "T",
-                List.of(new NominalDescriptor("Tag")));
+        final var left = new TypeParameterDescriptor(9001, "T", List.of(new NominalDescriptor("Tag")));
         left.initializeCanonicalBounds(List.of(true));
-        final var right = new TypeParameterDescriptor(9001, "T",
-                List.of(new NominalDescriptor("Tag")));
+        final var right = new TypeParameterDescriptor(9001, "T", List.of(new NominalDescriptor("Tag")));
         right.initializeCanonicalBounds(List.of(false));
         assertEquals(left, right);
         assertEquals(left.hashCode(), right.hashCode());
@@ -79,15 +77,18 @@ public final class CanonicalBoundTest {
                 public contract Tag<T> { tag(): String; }
                 public fn bad<T: Tag<T> admits canonical>(value: T): Unit = ();
                 """);
-        assertTrue(admitsCanonical.toString(), admitsCanonical.stream()
-                .anyMatch(message -> message.contains("not an admissibility marker")));
+        assertTrue(
+                admitsCanonical.toString(),
+                admitsCanonical.stream().anyMatch(message -> message.contains("not an admissibility marker")));
 
         final var missingBound = parseDiagnostics("BadMissing.zn", """
                 package canonical.bad;
                 public fn bad<T: canonical>(value: T): Unit = ();
                 """);
-        assertTrue(missingBound.toString(), missingBound.stream()
-                .anyMatch(message -> message.contains("Expected a contract bound after 'canonical'")));
+        assertTrue(
+                missingBound.toString(),
+                missingBound.stream()
+                        .anyMatch(message -> message.contains("Expected a contract bound after 'canonical'")));
     }
 
     @Test
@@ -118,10 +119,11 @@ public final class CanonicalBoundTest {
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals("default-key", loader.loadClass(packageName + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "default-key",
+                        loader.loadClass(packageName + ".Main").getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -242,10 +244,11 @@ public final class CanonicalBoundTest {
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals("default-key", loader.loadClass(packageName + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "default-key",
+                        loader.loadClass(packageName + ".Main").getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -279,10 +282,12 @@ public final class CanonicalBoundTest {
                 }
                 """.formatted(packageName));
         final var messages = diagnostics(unit, packageName + ".Main", packageName);
-        assertTrue(messages.toString(), messages.stream()
-                .anyMatch(message -> message.contains("Canonical provider requires")
-                        && message.contains("Inner<")
-                        && message.contains("canonical provider")));
+        assertTrue(
+                messages.toString(),
+                messages.stream()
+                        .anyMatch(message -> message.contains("Canonical provider requires")
+                                && message.contains("Inner<")
+                                && message.contains("canonical provider")));
     }
 
     @Test
@@ -308,8 +313,9 @@ public final class CanonicalBoundTest {
                 }
                 """.formatted(packageName));
         final var messages = diagnostics(unit, packageName + ".Main", packageName);
-        assertTrue(messages.toString(), messages.stream()
-                .anyMatch(message -> message.contains("Witness patterns overlap")));
+        assertTrue(
+                messages.toString(),
+                messages.stream().anyMatch(message -> message.contains("Witness patterns overlap")));
     }
 
     @Test
@@ -367,10 +373,11 @@ public final class CanonicalBoundTest {
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(true, loader.loadClass(packageName + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        true,
+                        loader.loadClass(packageName + ".Main").getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -435,10 +442,11 @@ public final class CanonicalBoundTest {
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(1, loader.loadClass(packageName + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        1,
+                        loader.loadClass(packageName + ".Main").getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -499,8 +507,13 @@ public final class CanonicalBoundTest {
                 """.formatted(libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -508,16 +521,19 @@ public final class CanonicalBoundTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".tagOf"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(exported.signature().typeParameters().getFirst().isCanonicalBound(0));
             final var ordinaryExport = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".plainTagOf"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertFalse(ordinaryExport.signature().typeParameters().getFirst().isCanonicalBound(0));
 
-            final var invalidClient = parse("InvalidClient.zn", """
+            final var invalidClient =
+                    parse("InvalidClient.zn", """
                     package %s;
 
                     import %s.Tag;
@@ -534,12 +550,18 @@ public final class CanonicalBoundTest {
                     public fn run(): String = tagOf(ClientKey.new());
                     """.formatted(clientPackage, libraryPackage, libraryPackage));
             final var invalidCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(invalidClient), clientPackage + ".InvalidClient", clientPackage,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(invalidClient),
+                    clientPackage + ".InvalidClient",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             final var error = assertThrows(ResolutionError.class, invalidCompiler::resolve);
             assertTrue(error.getMessage(), error.getMessage().contains("canonical"));
 
-            final var validClient = parse("ValidClient.zn", """
+            final var validClient =
+                    parse("ValidClient.zn", """
                     package %s;
 
                     import %s.Key;
@@ -557,17 +579,30 @@ public final class CanonicalBoundTest {
             final var validOutput = Files.createTempDirectory(Path.of("target"), "zeron-canonical-valid-");
             try {
                 final var validCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                        List.of(validClient), clientPackage + ".ValidClient", clientPackage,
-                        List.of(index), true, List.of(), validOutput);
+                        List.of(validClient),
+                        clientPackage + ".ValidClient",
+                        clientPackage,
+                        List.of(index),
+                        true,
+                        List.of(),
+                        validOutput);
                 validCompiler.resolve();
                 validCompiler.compile();
-                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                        validOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                        new java.net.URL[] {
+                            validOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                        },
                         getClass().getClassLoader())) {
-                    assertEquals("library-key", loader.loadClass(clientPackage + ".ValidClient")
-                            .getMethod("run").invoke(null));
-                    assertEquals(1, loader.loadClass(clientPackage + ".ValidClient")
-                            .getMethod("mapSize").invoke(null));
+                    assertEquals(
+                            "library-key",
+                            loader.loadClass(clientPackage + ".ValidClient")
+                                    .getMethod("run")
+                                    .invoke(null));
+                    assertEquals(
+                            1,
+                            loader.loadClass(clientPackage + ".ValidClient")
+                                    .getMethod("mapSize")
+                                    .invoke(null));
                 }
             } finally {
                 deleteTree(validOutput);
@@ -812,7 +847,8 @@ public final class CanonicalBoundTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals("oldlib.Old"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertFalse(exported.signature().typeParameters().getFirst().isCanonicalBound(0));
         } finally {
             deleteTree(output);
@@ -855,25 +891,31 @@ public final class CanonicalBoundTest {
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var ordinary = loader.loadClass(packageName + ".OrdinaryBox");
                 final var canonical = loader.loadClass(packageName + ".CanonicalBox");
                 final var ordinaryFields = java.util.Arrays.stream(ordinary.getDeclaredFields())
                         .map(field -> normalizedTypeName(field.getName()) + ":"
                                 + field.getType().getTypeName())
-                        .sorted().toList();
+                        .sorted()
+                        .toList();
                 final var canonicalFields = java.util.Arrays.stream(canonical.getDeclaredFields())
                         .map(field -> normalizedTypeName(field.getName()) + ":"
                                 + field.getType().getTypeName())
-                        .sorted().toList();
+                        .sorted()
+                        .toList();
                 assertEquals(ordinaryFields, canonicalFields);
                 final var ordinaryMethods = java.util.Arrays.stream(ordinary.getDeclaredMethods())
                         .map(CanonicalBoundTest::methodShape)
-                        .map(CanonicalBoundTest::normalizedTypeName).sorted().toList();
+                        .map(CanonicalBoundTest::normalizedTypeName)
+                        .sorted()
+                        .toList();
                 final var canonicalMethods = java.util.Arrays.stream(canonical.getDeclaredMethods())
                         .map(CanonicalBoundTest::methodShape)
-                        .map(CanonicalBoundTest::normalizedTypeName).sorted().toList();
+                        .map(CanonicalBoundTest::normalizedTypeName)
+                        .sorted()
+                        .toList();
                 assertEquals(ordinaryMethods, canonicalMethods);
             }
         } finally {
@@ -888,22 +930,24 @@ public final class CanonicalBoundTest {
     private static String methodShape(final java.lang.reflect.Method method) {
         return method.getName() + ":" + method.getReturnType().getTypeName() + ":"
                 + java.util.Arrays.stream(method.getParameterTypes())
-                        .map(Class::getTypeName).toList();
+                        .map(Class::getTypeName)
+                        .toList();
     }
 
-    private static Object runStatic(final CompilationUnit unit, final String packageName,
-                                    final String className, final String methodName) throws Exception {
+    private static Object runStatic(
+            final CompilationUnit unit, final String packageName, final String className, final String methodName)
+            throws Exception {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + "." + className, packageName,
-                    List.of(), true, List.of(), output);
+                    List.of(unit), packageName + "." + className, packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    CanonicalBoundTest.class.getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, CanonicalBoundTest.class.getClassLoader())) {
                 return loader.loadClass(packageName + "." + className)
-                        .getMethod(methodName).invoke(null);
+                        .getMethod(methodName)
+                        .invoke(null);
             }
         } finally {
             deleteTree(output);
@@ -911,19 +955,16 @@ public final class CanonicalBoundTest {
     }
 
     private static void writeSchema32Index(final Path indexPath) throws Exception {
-        final var parameter = new TypeParameterDescriptor(0, "T",
-                List.of(new NominalDescriptor("Tag")));
+        final var parameter = new TypeParameterDescriptor(0, "T", List.of(new NominalDescriptor("Tag")));
         parameter.initializeCanonicalBounds(List.of(true));
         final var signature = com.maruseron.zeron.domain.TypeDescriptor.functionWithEffectsOf(
-                "old", com.maruseron.zeron.domain.TypeDescriptor.ofString(), List.of(),
-                List.of(parameter), List.of());
-        final var exported = new ZeronLibraryIndex.FunctionExport("oldlib.Old", "oldlib.old", null,
-                signature, 0, false, List.of(), null, null);
-        new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION, List.of(exported))
-                .writeTo(indexPath);
+                "old", com.maruseron.zeron.domain.TypeDescriptor.ofString(), List.of(), List.of(parameter), List.of());
+        final var exported = new ZeronLibraryIndex.FunctionExport(
+                "oldlib.Old", "oldlib.old", null, signature, 0, false, List.of(), null, null);
+        new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION, List.of(exported)).writeTo(indexPath);
         final var bytes = Files.readAllBytes(indexPath);
         bytes[7] = 32;
-        final var pattern = new byte[]{8, 0, 3, 'T', 'a', 'g', 1};
+        final var pattern = new byte[] {8, 0, 3, 'T', 'a', 'g', 1};
         for (int offset = 0; offset + pattern.length <= bytes.length; offset++) {
             var matches = true;
             for (int index = 0; index < pattern.length; index++) {
@@ -941,17 +982,24 @@ public final class CanonicalBoundTest {
                 final var witnessBinderCountOffset = canonicalOffset + 1;
                 final var older = new byte[bytes.length - 1 - 1 - 4 - 4];
                 System.arraycopy(bytes, 0, older, 0, canonicalOffset);
-                System.arraycopy(bytes, witnessBinderCountOffset + 4, older, canonicalOffset,
+                System.arraycopy(
+                        bytes,
+                        witnessBinderCountOffset + 4,
+                        older,
+                        canonicalOffset,
                         returnEncodingOffset - (witnessBinderCountOffset + 4));
-                System.arraycopy(bytes, returnEncodingOffset + 1, older,
-                        returnEncodingOffset - 5, bytes.length - 4 - (returnEncodingOffset + 1));
+                System.arraycopy(
+                        bytes,
+                        returnEncodingOffset + 1,
+                        older,
+                        returnEncodingOffset - 5,
+                        bytes.length - 4 - (returnEncodingOffset + 1));
                 Files.write(indexPath, older);
                 return;
             }
         }
         throw new AssertionError("Canonical flag byte was not found.");
     }
-
 
     private static String suffix() {
         return UUID.randomUUID().toString().replace("-", "");
@@ -962,8 +1010,7 @@ public final class CanonicalBoundTest {
     }
 
     private static CompilationUnit parseCompilationUnit(final String path, final String source) {
-        final var parsed = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var parsed = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         if (!parsed.diagnostics().isEmpty()) {
             throw new AssertionError(parsed.diagnostics().toString());
         }
@@ -971,16 +1018,14 @@ public final class CanonicalBoundTest {
     }
 
     private static List<String> parseDiagnostics(final String path, final String source) {
-        final var parsed = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var parsed = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         final var messages = new ArrayList<String>();
         parsed.diagnostics().forEach(diagnostic -> messages.add(diagnostic.message()));
         return messages;
     }
 
-    private static ResolutionError resolutionError(final CompilationUnit unit,
-                                                   final String mainClass,
-                                                   final String packageName) {
+    private static ResolutionError resolutionError(
+            final CompilationUnit unit, final String mainClass, final String packageName) {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
@@ -991,9 +1036,8 @@ public final class CanonicalBoundTest {
         }
     }
 
-    private static List<String> diagnostics(final CompilationUnit unit,
-                                            final String mainClass,
-                                            final String packageName) {
+    private static List<String> diagnostics(
+            final CompilationUnit unit, final String mainClass, final String packageName) {
         final var messages = new ArrayList<String>();
         final var output = newOutputDirectory();
         try {

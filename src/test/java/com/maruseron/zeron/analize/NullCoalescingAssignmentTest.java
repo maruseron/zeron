@@ -1,17 +1,16 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -25,8 +24,8 @@ public final class NullCoalescingAssignmentTest {
     @Test
     public void scansAndParsesNullCoalescingAssignment() {
         final var tokens = Scanner.from("value ??= fallback").scanTokens();
-        assertEquals(List.of(TokenType.IDENTIFIER, TokenType.HUH_HUH_EQUAL, TokenType.IDENTIFIER,
-                        TokenType.EOF),
+        assertEquals(
+                List.of(TokenType.IDENTIFIER, TokenType.HUH_HUH_EQUAL, TokenType.IDENTIFIER, TokenType.EOF),
                 tokens.stream().map(token -> token.type()).toList());
 
         final var statements = parse("""
@@ -36,15 +35,15 @@ public final class NullCoalescingAssignmentTest {
                 }
                 """);
         final var function = (Stmt.Function) statements.getFirst();
-        final var assignment = (Expr.CoalesceAssignment)
-                ((Stmt.Expression) function.body().get(1)).expression();
+        final var assignment =
+                (Expr.CoalesceAssignment) ((Stmt.Expression) function.body().get(1)).expression();
         assertEquals("value", assignment.name.lexeme());
     }
 
     @Test
     public void expressionYieldsNullableTargetValueAndFallbackIsLazy() throws Exception {
-        final var className = "NullCoalescingAssignment"
-                + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "NullCoalescingAssignment" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var source = """
                 let mut fallbackCalls = 0;
@@ -74,18 +73,26 @@ public final class NullCoalescingAssignmentTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(3, generated.getMethod("initialize", Integer.class).invoke(null, 3));
                 assertEquals(0, generated.getMethod("calls").invoke(null));
-                assertEquals(9, generated.getMethod("initialize", Integer.class)
-                        .invoke(null, new Object[]{null}));
+                assertEquals(9, generated.getMethod("initialize", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(1, generated.getMethod("calls").invoke(null));
-                assertNull(generated.getMethod("initializeWithNullFallback", Integer.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals(5, generated.getMethod("useAfterNonNullFallback", Integer.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals(4, generated.getMethod("useAfterNonNullFallback", Integer.class).invoke(null, 3));
+                assertNull(generated
+                        .getMethod("initializeWithNullFallback", Integer.class)
+                        .invoke(null, new Object[] {null}));
+                assertEquals(
+                        5,
+                        generated
+                                .getMethod("useAfterNonNullFallback", Integer.class)
+                                .invoke(null, new Object[] {null}));
+                assertEquals(
+                        4,
+                        generated
+                                .getMethod("useAfterNonNullFallback", Integer.class)
+                                .invoke(null, 3));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -117,17 +124,20 @@ public final class NullCoalescingAssignmentTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(12, generated.getMethod("asserted", Integer.class).invoke(null, 12));
-                assertEquals("ok", generated.getMethod("assertedReference", String.class).invoke(null, "ok"));
+                assertEquals(
+                        "ok",
+                        generated.getMethod("assertedReference", String.class).invoke(null, "ok"));
                 assertEquals(21, generated.getMethod("chained", Integer.class).invoke(null, 21));
                 assertEquals(8, generated.getMethod("redundant", int.class).invoke(null, 7));
                 assertEquals(12, generated.getMethod("evaluatedOnce").invoke(null));
                 assertEquals(1, generated.getMethod("evaluationCount").invoke(null));
-                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
-                        () -> generated.getMethod("asserted", Integer.class)
-                                .invoke(null, new Object[]{null}));
+                final var failure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
+                        () -> generated.getMethod("asserted", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(NullPointerException.class, failure.getCause().getClass());
                 assertEquals("Non-null assertion failed.", failure.getCause().getMessage());
             }
@@ -173,8 +183,7 @@ public final class NullCoalescingAssignmentTest {
                 "fn immutable(value: Int?): Int? { let cached: Int? = value; return cached ??= 1; }",
                 "fn nonNullable(): Int { let mut value = 1; value ??= 2; return value; }",
                 "let mut global: Int? = null; fn unsupported(): Int? = global ??= 1;")) {
-            assertThrows(source, ResolutionError.class,
-                    () -> new ResolutionService().resolve(parse(source)));
+            assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
 

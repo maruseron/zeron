@@ -1,14 +1,13 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,18 +44,31 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals(5, generated.getMethod("incrementNullable", Integer.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementNullable", Integer.class).invoke(null, new Object[]{null}));
-                assertEquals(4, generated.getMethod("preserveNullable", Integer.class).invoke(null, 4));
-                assertNull(generated.getMethod("preserveNullable", Integer.class).invoke(null, new Object[]{null}));
-                assertEquals(6, generated.getMethod("incrementAny", Object.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementAny", Object.class).invoke(null, "text"));
-                assertEquals(7, generated.getMethod("incrementGuard", Object.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementGuard", Object.class).invoke(null, new Object[]{null}));
+                assertEquals(
+                        5,
+                        generated.getMethod("incrementNullable", Integer.class).invoke(null, 4));
+                assertEquals(
+                        0,
+                        generated.getMethod("incrementNullable", Integer.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        4,
+                        generated.getMethod("preserveNullable", Integer.class).invoke(null, 4));
+                assertNull(
+                        generated.getMethod("preserveNullable", Integer.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        6, generated.getMethod("incrementAny", Object.class).invoke(null, 4));
+                assertEquals(
+                        0, generated.getMethod("incrementAny", Object.class).invoke(null, "text"));
+                assertEquals(
+                        7, generated.getMethod("incrementGuard", Object.class).invoke(null, 4));
+                assertEquals(
+                        0, generated.getMethod("incrementGuard", Object.class).invoke(null, new Object[] {null}));
                 assertEquals(42, generated.getMethod("chooseAny", boolean.class).invoke(null, true));
-                assertEquals("text", generated.getMethod("chooseAny", boolean.class).invoke(null, false));
+                assertEquals(
+                        "text", generated.getMethod("chooseAny", boolean.class).invoke(null, false));
                 assertEquals(2, generated.getMethod("nested", boolean.class).invoke(null, true));
                 assertEquals(3, generated.getMethod("nested", boolean.class).invoke(null, false));
             }
@@ -113,20 +125,35 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals(0, generated.getMethod("increment", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(0, generated.getMethod("increment", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(5, generated.getMethod("increment", Integer.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementAny", Object.class).invoke(null, "text"));
-                assertEquals(5, generated.getMethod("incrementAny", Object.class).invoke(null, 4));
-                assertEquals(5, generated.getMethod("incrementUnlessInt", Object.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementUnlessInt", Object.class).invoke(null, "text"));
-                assertEquals(false, generated.getMethod("isNotInt", Object.class).invoke(null, 4));
+                assertEquals(
+                        0, generated.getMethod("incrementAny", Object.class).invoke(null, "text"));
+                assertEquals(
+                        5, generated.getMethod("incrementAny", Object.class).invoke(null, 4));
+                assertEquals(
+                        5,
+                        generated.getMethod("incrementUnlessInt", Object.class).invoke(null, 4));
+                assertEquals(
+                        0,
+                        generated.getMethod("incrementUnlessInt", Object.class).invoke(null, "text"));
+                assertEquals(
+                        false, generated.getMethod("isNotInt", Object.class).invoke(null, 4));
                 assertEquals(true, generated.getMethod("isNotInt", Object.class).invoke(null, "text"));
-                assertEquals(true, generated.getMethod("isNotInt", Object.class).invoke(null, new Object[]{null}));
-                assertEquals(6, generated.getMethod("incrementGuard", Object.class).invoke(null, 4));
-                assertEquals(7, generated.getMethod("incrementNotNull", Integer.class).invoke(null, 4));
-                assertEquals(8, generated.getMethod("incrementAfterBooleanValue", Integer.class).invoke(null, 4));
+                assertEquals(true, generated.getMethod("isNotInt", Object.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        6, generated.getMethod("incrementGuard", Object.class).invoke(null, 4));
+                assertEquals(
+                        7,
+                        generated.getMethod("incrementNotNull", Integer.class).invoke(null, 4));
+                assertEquals(
+                        8,
+                        generated
+                                .getMethod("incrementAfterBooleanValue", Integer.class)
+                                .invoke(null, 4));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -170,30 +197,59 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals(true, generated.getMethod("isNull", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(true, generated.getMethod("isNull", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(false, generated.getMethod("isNull", Integer.class).invoke(null, 4));
-                assertEquals(true, generated.getMethod("isNotNull", Integer.class).invoke(null, 4));
-                assertEquals(false, generated.getMethod("isNotNull", Integer.class).invoke(null, new Object[]{null}));
-                assertEquals(0, generated.getMethod("incrementAfterNullTest", Integer.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals(5, generated.getMethod("incrementAfterNullTest", Integer.class).invoke(null, 4));
-                assertEquals(6, generated.getMethod("incrementInIfExpression", Integer.class).invoke(null, 4));
-                assertEquals(0, generated.getMethod("incrementInIfExpression", Integer.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals(7, generated.getMethod("incrementAfterNegatedNullTest", Integer.class).invoke(null, 4));
-                assertEquals(true, generated.getMethod("positive", Integer.class).invoke(null, 3));
-                assertEquals(false, generated.getMethod("positive", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(
+                        true, generated.getMethod("isNotNull", Integer.class).invoke(null, 4));
+                assertEquals(
+                        false, generated.getMethod("isNotNull", Integer.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        0,
+                        generated
+                                .getMethod("incrementAfterNullTest", Integer.class)
+                                .invoke(null, new Object[] {null}));
+                assertEquals(
+                        5,
+                        generated
+                                .getMethod("incrementAfterNullTest", Integer.class)
+                                .invoke(null, 4));
+                assertEquals(
+                        6,
+                        generated
+                                .getMethod("incrementInIfExpression", Integer.class)
+                                .invoke(null, 4));
+                assertEquals(
+                        0,
+                        generated
+                                .getMethod("incrementInIfExpression", Integer.class)
+                                .invoke(null, new Object[] {null}));
+                assertEquals(
+                        7,
+                        generated
+                                .getMethod("incrementAfterNegatedNullTest", Integer.class)
+                                .invoke(null, 4));
+                assertEquals(
+                        true, generated.getMethod("positive", Integer.class).invoke(null, 3));
+                assertEquals(
+                        false, generated.getMethod("positive", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(false, generated.getMethod("intIsNull", int.class).invoke(null, 3));
-                assertEquals(true, generated.getMethod("intIsNotNull", int.class).invoke(null, 3));
-                assertEquals(false, generated.getMethod("stringIsNull", String.class).invoke(null, "value"));
+                assertEquals(
+                        true, generated.getMethod("intIsNotNull", int.class).invoke(null, 3));
+                assertEquals(
+                        false, generated.getMethod("stringIsNull", String.class).invoke(null, "value"));
                 assertEquals(true, generated.getMethod("literalIsNull").invoke(null));
                 assertEquals(false, generated.getMethod("literalIsNotNull").invoke(null));
-                assertEquals(true, generated.getMethod("anyIsNull", Object.class).invoke(null, new Object[]{null}));
-                assertEquals(false, generated.getMethod("anyIsNull", Object.class).invoke(null, "value"));
-                assertEquals(0, generated.getMethod("incrementAny", Object.class).invoke(null, new Object[]{null}));
-                assertEquals(7, generated.getMethod("incrementAny", Object.class).invoke(null, 3));
+                assertEquals(
+                        true, generated.getMethod("anyIsNull", Object.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        false, generated.getMethod("anyIsNull", Object.class).invoke(null, "value"));
+                assertEquals(
+                        0, generated.getMethod("incrementAny", Object.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        7, generated.getMethod("incrementAny", Object.class).invoke(null, 3));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -263,14 +319,21 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("whileExit", Integer.class).invoke(null, 6));
                 assertEquals(8, generated.getMethod("untilExit", Integer.class).invoke(null, 6));
-                assertEquals(9, generated.getMethod("continueExit", Integer.class).invoke(null, 6));
-                assertEquals(10, generated.getMethod("nestedBreakExit", Integer.class).invoke(null, 6));
-                assertEquals(11, generated.getMethod("keepsOuterFactAcrossShadow", Integer.class, boolean.class)
-                    .invoke(null, 6, false));
+                assertEquals(
+                        9, generated.getMethod("continueExit", Integer.class).invoke(null, 6));
+                assertEquals(
+                        10,
+                        generated.getMethod("nestedBreakExit", Integer.class).invoke(null, 6));
+                assertEquals(
+                        11,
+                        generated
+                                .getMethod("keepsOuterFactAcrossShadow", Integer.class, boolean.class)
+                                .invoke(null, 6, false));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -281,9 +344,9 @@ public final class FlowTypingTest {
     public void rejectsLoopFactsThatAreNotValidOnEveryExit() {
         for (final var source : List.of(
                 "fn invalid(value: Int?): Int { loop { if (value != null) break; break; } return value + 1; }",
-            "fn invalid(flag: Boolean): Unit { let mut current: Any? = 1; "
-                + "if (current is Int) { while (flag) { let next = current + 1; "
-                + "current = \"text\"; } } }",
+                "fn invalid(flag: Boolean): Unit { let mut current: Any? = 1; "
+                        + "if (current is Int) { while (flag) { let next = current + 1; "
+                        + "current = \"text\"; } } }",
                 "fn invalid(values: Array<Int>): Int { let mut current: Int? = null; "
                         + "for (let value in values) { current = value; } return current + 1; }")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
@@ -309,9 +372,10 @@ public final class FlowTypingTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals(2, generated.getMethod("increment", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(2, generated.getMethod("increment", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(5, generated.getMethod("increment", Integer.class).invoke(null, 4));
             }
         } finally {
@@ -355,15 +419,21 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var first = loader.loadClass("FirstNamed" + suffix)
-                        .getConstructor(String.class).newInstance("Ada");
+                        .getConstructor(String.class)
+                        .newInstance("Ada");
                 final var second = loader.loadClass("SecondNamed" + suffix)
-                        .getConstructor(String.class).newInstance("Grace");
-                assertEquals("Ada", generated.getMethod("readName", Object.class).invoke(null, first));
-                assertEquals("Grace", generated.getMethod("readName", Object.class).invoke(null, second));
-                assertEquals("unknown", generated.getMethod("readName", Object.class).invoke(null, 42));
+                        .getConstructor(String.class)
+                        .newInstance("Grace");
+                assertEquals(
+                        "Ada", generated.getMethod("readName", Object.class).invoke(null, first));
+                assertEquals(
+                        "Grace", generated.getMethod("readName", Object.class).invoke(null, second));
+                assertEquals(
+                        "unknown", generated.getMethod("readName", Object.class).invoke(null, 42));
             }
         } finally {
             Files.deleteIfExists(programFile);
@@ -378,10 +448,8 @@ public final class FlowTypingTest {
         for (final var source : List.of(
                 "fn invalid(value: Int?) { let mut current: Int? = value; "
                         + "if (current != null) { current = null; print(current + 1); } }",
-                "fn invalid(value: Int?) { if (value != null) { "
-                + "let value: Int? = null; print(value + 1); } }",
-            "let mut shared: Int? = null; "
-                + "fn invalid() { if (shared != null) print(shared + 1); }")) {
+                "fn invalid(value: Int?) { if (value != null) { " + "let value: Int? = null; print(value + 1); } }",
+                "let mut shared: Int? = null; " + "fn invalid() { if (shared != null) print(shared + 1); }")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -416,7 +484,8 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var unitClass = loader.loadClass("zeron.lang.Unit");
                 final var unitValue = unitClass.getField("INSTANCE").get(null);
@@ -433,27 +502,39 @@ public final class FlowTypingTest {
                                 // An exact-`Unit` top-level declaration lowers to `void` (ZEP-0198).
                                 assertNull(checked.invoke(null, runtimeValues[source]));
                             } else {
-                                assertEquals(runtimeValues[target],
-                                        checked.invoke(null, runtimeValues[source]));
+                                assertEquals(runtimeValues[target], checked.invoke(null, runtimeValues[source]));
                             }
                             assertEquals(runtimeValues[target], safe.invoke(null, runtimeValues[source]));
                         } else {
-                            final var castFailure = assertThrows(InvocationTargetException.class,
+                            final var castFailure = assertThrows(
+                                    InvocationTargetException.class,
                                     () -> checked.invoke(null, runtimeValues[sourceIndex]));
-                            assertEquals(ClassCastException.class, castFailure.getCause().getClass());
+                            assertEquals(
+                                    ClassCastException.class,
+                                    castFailure.getCause().getClass());
                             assertNull(safe.invoke(null, runtimeValues[source]));
                         }
                     }
-                    assertNull(safe.invoke(null, new Object[]{null}));
+                    assertNull(safe.invoke(null, new Object[] {null}));
                 }
-                assertEquals(42, generated.getMethod("checkedAfterTest", Object.class).invoke(null, 42));
-                assertEquals(0, generated.getMethod("checkedAfterTest", Object.class).invoke(null, "text"));
-                assertSame(unitValue, generated.getMethod("safeUnit", Object.class).invoke(null, unitValue));
-                assertEquals(42, generated.getMethod("safeNullableInt", Object.class).invoke(null, 42));
+                assertEquals(
+                        42,
+                        generated.getMethod("checkedAfterTest", Object.class).invoke(null, 42));
+                assertEquals(
+                        0, generated.getMethod("checkedAfterTest", Object.class).invoke(null, "text"));
+                assertSame(
+                        unitValue, generated.getMethod("safeUnit", Object.class).invoke(null, unitValue));
+                assertEquals(
+                        42, generated.getMethod("safeNullableInt", Object.class).invoke(null, 42));
                 assertNull(generated.getMethod("safeNullableInt", Object.class).invoke(null, "text"));
-                assertEquals("text", generated.getMethod("safeNullableString", Object.class).invoke(null, "text"));
-                assertNull(generated.getMethod("safeNullableString", Object.class).invoke(null, 42));
-                assertSame(unitValue, generated.getMethod("safeNullableUnit", Object.class).invoke(null, unitValue));
+                assertEquals(
+                        "text",
+                        generated.getMethod("safeNullableString", Object.class).invoke(null, "text"));
+                assertNull(
+                        generated.getMethod("safeNullableString", Object.class).invoke(null, 42));
+                assertSame(
+                        unitValue,
+                        generated.getMethod("safeNullableUnit", Object.class).invoke(null, unitValue));
                 assertNull(generated.getMethod("safeNullableUnit", Object.class).invoke(null, 42));
             }
         } finally {
@@ -513,8 +594,9 @@ public final class FlowTypingTest {
                 }
                 fn projectedBox(value: Any): Box%s<out Any?>? =
                     value as? Box%s<out Any?>;
-                """.formatted(suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix,
-                suffix, suffix, suffix, suffix, suffix, suffix, suffix));
+                """.formatted(
+                        suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix,
+                        suffix, suffix, suffix, suffix));
 
         try {
             final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
@@ -522,25 +604,43 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var implementation = loader.loadClass("Implementation" + suffix)
-                        .getConstructor().newInstance();
-                final var other = loader.loadClass("Other" + suffix).getConstructor().newInstance();
-                final var box = loader.loadClass("Box" + suffix).getConstructor().newInstance();
+                        .getConstructor()
+                        .newInstance();
+                final var other =
+                        loader.loadClass("Other" + suffix).getConstructor().newInstance();
+                final var box =
+                        loader.loadClass("Box" + suffix).getConstructor().newInstance();
 
-                assertEquals(true, generated.getMethod("isImplementation", loader.loadClass("Tagged" + suffix))
-                        .invoke(null, implementation));
-                assertEquals(false, generated.getMethod("isImplementation", loader.loadClass("Tagged" + suffix))
+                assertEquals(
+                        true,
+                        generated
+                                .getMethod("isImplementation", loader.loadClass("Tagged" + suffix))
+                                .invoke(null, implementation));
+                assertEquals(
+                        false,
+                        generated
+                                .getMethod("isImplementation", loader.loadClass("Tagged" + suffix))
+                                .invoke(null, other));
+                assertSame(
+                        implementation,
+                        generated
+                                .getMethod("safeImplementation", loader.loadClass("Tagged" + suffix))
+                                .invoke(null, implementation));
+                assertNull(generated
+                        .getMethod("safeImplementation", loader.loadClass("Tagged" + suffix))
                         .invoke(null, other));
-                assertSame(implementation, generated.getMethod("safeImplementation",
-                        loader.loadClass("Tagged" + suffix)).invoke(null, implementation));
-                assertNull(generated.getMethod("safeImplementation", loader.loadClass("Tagged" + suffix))
-                        .invoke(null, other));
-                assertSame(implementation, generated.getMethod("narrowImplementation",
-                        loader.loadClass("Tagged" + suffix)).invoke(null, implementation));
+                assertSame(
+                        implementation,
+                        generated
+                                .getMethod("narrowImplementation", loader.loadClass("Tagged" + suffix))
+                                .invoke(null, implementation));
                 assertNull(generated.getMethod("projectedBox", Object.class).invoke(null, "not a box"));
-                assertSame(box, generated.getMethod("projectedBox", Object.class).invoke(null, box));
+                assertSame(
+                        box, generated.getMethod("projectedBox", Object.class).invoke(null, box));
             }
         } finally {
             for (final var classFile : classFiles) Files.deleteIfExists(classFile);
@@ -610,23 +710,37 @@ public final class FlowTypingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var person = generated.getMethod("makePerson").invoke(null);
-                assertSame(person, generated.getMethod("checkedPerson", Object.class).invoke(null, person));
-                assertSame(person, generated.getMethod("safePerson", Object.class).invoke(null, person));
+                assertSame(
+                        person,
+                        generated.getMethod("checkedPerson", Object.class).invoke(null, person));
+                assertSame(
+                        person, generated.getMethod("safePerson", Object.class).invoke(null, person));
                 assertNull(generated.getMethod("safePerson", Object.class).invoke(null, "text"));
-                assertNull(generated.getMethod("safePerson", Object.class).invoke(null, new Object[]{null}));
-                assertSame(person, generated.getMethod("checkedNamed", Object.class).invoke(null, person));
+                assertNull(generated.getMethod("safePerson", Object.class).invoke(null, new Object[] {null}));
+                assertSame(
+                        person,
+                        generated.getMethod("checkedNamed", Object.class).invoke(null, person));
                 final var named = generated.getMethod("safeNamed", Object.class).invoke(null, person);
-                assertSame(person, generated.getMethod("personFromNamed", named.getClass().getInterfaces()[0])
-                        .invoke(null, named));
+                assertSame(
+                        person,
+                        generated
+                                .getMethod("personFromNamed", named.getClass().getInterfaces()[0])
+                                .invoke(null, named));
                 assertNull(generated.getMethod("safeNamed", Object.class).invoke(null, "text"));
-                assertEquals("Ada", generated.getMethod("nameOrFallback", Object.class).invoke(null, person));
-                assertEquals("fallback", generated.getMethod("nameOrFallback", Object.class).invoke(null, "text"));
+                assertEquals(
+                        "Ada",
+                        generated.getMethod("nameOrFallback", Object.class).invoke(null, person));
+                assertEquals(
+                        "fallback",
+                        generated.getMethod("nameOrFallback", Object.class).invoke(null, "text"));
 
                 for (final var methodName : List.of("checkedPerson", "checkedNamed")) {
-                    final var failure = assertThrows(InvocationTargetException.class,
+                    final var failure = assertThrows(
+                            InvocationTargetException.class,
                             () -> generated.getMethod(methodName, Object.class).invoke(null, "text"));
                     assertEquals(ClassCastException.class, failure.getCause().getClass());
                 }
@@ -661,7 +775,8 @@ public final class FlowTypingTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(0, loader.loadClass(className).getMethod("test").invoke(null));
             }
         } finally {
@@ -674,8 +789,8 @@ public final class FlowTypingTest {
         for (final var statement : statements) {
             final var nullPath = nullStatementPath(statement, "program");
             if (nullPath != null) {
-                throw new AssertionError("Parser recovered with a null statement at " + nullPath
-                        + " for source:\n" + source);
+                throw new AssertionError(
+                        "Parser recovered with a null statement at " + nullPath + " for source:\n" + source);
             }
         }
         return statements;
@@ -684,14 +799,15 @@ public final class FlowTypingTest {
     private static String nullStatementPath(final Stmt statement, final String path) {
         if (statement == null) return path;
         return switch (statement) {
-            case Stmt.Function function -> findNullInStatements(function.body(),
-                    path + ".fn " + function.name().lexeme());
+            case Stmt.Function function ->
+                findNullInStatements(
+                        function.body(), path + ".fn " + function.name().lexeme());
             case Stmt.Block block -> findNullInStatements(block.statements(), path + ".block");
             case Stmt.If iff -> {
                 final var thenPath = nullStatementPath(iff.thenBranch(), path + ".then");
-                yield thenPath != null ? thenPath
-                        : iff.elseBranch() == null ? null
-                        : nullStatementPath(iff.elseBranch(), path + ".else");
+                yield thenPath != null
+                        ? thenPath
+                        : iff.elseBranch() == null ? null : nullStatementPath(iff.elseBranch(), path + ".else");
             }
             case Stmt.For loop -> nullStatementPath(loop.body(), path + ".for");
             case Stmt.While loop -> nullStatementPath(loop.body(), path + ".while");

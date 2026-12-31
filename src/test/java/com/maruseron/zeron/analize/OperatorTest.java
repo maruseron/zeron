@@ -1,15 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -39,12 +38,15 @@ public final class OperatorTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(-7, generated.getMethod("negateInt", int.class).invoke(null, 7));
-                assertEquals(-2.5, generated.getMethod("negateFloat", double.class).invoke(null, 2.5));
+                assertEquals(
+                        -2.5, generated.getMethod("negateFloat", double.class).invoke(null, 2.5));
                 assertEquals(7, generated.getMethod("positiveInt", int.class).invoke(null, 7));
-                assertEquals(2.5, generated.getMethod("positiveFloat", double.class).invoke(null, 2.5));
+                assertEquals(
+                        2.5, generated.getMethod("positiveFloat", double.class).invoke(null, 2.5));
                 assertEquals(-5, generated.getMethod("groupedNegation").invoke(null));
                 assertEquals(-3, generated.getMethod("negativeIntLiteral").invoke(null));
                 assertEquals(-2.5, generated.getMethod("negativeFloatLiteral").invoke(null));
@@ -56,9 +58,7 @@ public final class OperatorTest {
 
     @Test
     public void rejectsUnarySignsOnNonnumericValues() {
-        for (final var source : List.of(
-                "fn invalid(): Int = -true;",
-                "fn invalid(): String = +\"text\";")) {
+        for (final var source : List.of("fn invalid(): Int = -true;", "fn invalid(): String = +\"text\";")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -127,7 +127,8 @@ public final class OperatorTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("builtinAdd").invoke(null));
                 assertEquals(5L, generated.getMethod("builtinLongAdd").invoke(null));
@@ -154,13 +155,10 @@ public final class OperatorTest {
 
     @Test
     public void requiresNumericEvidenceForEachOperator() {
-        for (final var source : List.of(
-                "fn invalid<T>(left: T, right: T): T = left + right;",
-                """
+        for (final var source : List.of("fn invalid<T>(left: T, right: T): T = left + right;", """
                 import zeron.numeric.Numeric;
                 fn invalid<T: Numeric<T>>(left: T, right: T): T = left / right;
-                """,
-                """
+                """, """
                 class Fake {
                     public constructor new;
                     public add(other: Fake): Fake = this;
@@ -208,7 +206,8 @@ public final class OperatorTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(2, generated.getMethod("integerRemainder").invoke(null));
                 assertEquals(-2, generated.getMethod("negativeRemainder").invoke(null));
@@ -220,7 +219,8 @@ public final class OperatorTest {
                 assertEquals(7, generated.getMethod("bitwisePrecedence").invoke(null));
                 assertEquals(8, generated.getMethod("leftShift").invoke(null));
                 assertEquals(-4, generated.getMethod("signedRightShift").invoke(null));
-                assertEquals(2147483644, generated.getMethod("unsignedRightShift").invoke(null));
+                assertEquals(
+                        2147483644, generated.getMethod("unsignedRightShift").invoke(null));
                 assertEquals(12, generated.getMethod("additiveBeforeShift").invoke(null));
                 assertEquals(true, generated.getMethod("shiftBeforeComparison").invoke(null));
                 assertEquals(2, generated.getMethod("compoundOperators").invoke(null));
@@ -243,7 +243,8 @@ public final class OperatorTest {
 
     @Test
     public void comparesCustomTypesThroughComparableOrdering() throws Exception {
-        final var className = "ComparableOperators" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ComparableOperators" + UUID.randomUUID().toString().replace("-", "");
         final var source = """
                 class Rank {
                     public property value: Int;
@@ -289,7 +290,8 @@ public final class OperatorTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(true, generated.getMethod("less").invoke(null));
                 assertEquals(false, generated.getMethod("lessFalse").invoke(null));

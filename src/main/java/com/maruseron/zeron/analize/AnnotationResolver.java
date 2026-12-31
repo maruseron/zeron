@@ -5,15 +5,16 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.AnnotationConstant;
+import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.BooleanDescriptor;
 import com.maruseron.zeron.domain.ByteDescriptor;
 import com.maruseron.zeron.domain.FloatDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
 import com.maruseron.zeron.domain.LongDescriptor;
-import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.StringDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
@@ -31,22 +32,25 @@ import java.util.Map;
 import java.util.Set;
 
 final class AnnotationResolver {
-    private record Definition(String qualifiedName, String packageName,
-                              Stmt.AnnotationDeclaration declaration) {}
+    private record Definition(String qualifiedName, String packageName, Stmt.AnnotationDeclaration declaration) {}
 
     private record Constant(Object value, TypeDescriptor type) {}
 
     private AnnotationResolver() {}
 
-    static void validateDefault(final ResolutionContext context, final CompilationUnit unit,
-                                final Stmt.AnnotationParameter parameter) {
+    static void validateDefault(
+            final ResolutionContext context, final CompilationUnit unit, final Stmt.AnnotationParameter parameter) {
         try {
             parameter.resolveDefault(toAnnotationConstant(
                     constant(parameter.defaultValue(), parameter.type()).value()));
         } catch (IllegalArgumentException exception) {
-            record(context, unit, parameter.name(), "Default for annotation parameter '"
-                    + parameter.name().lexeme() + "' must be a supported constant of type "
-                    + parameter.type() + ".");
+            record(
+                    context,
+                    unit,
+                    parameter.name(),
+                    "Default for annotation parameter '"
+                            + parameter.name().lexeme() + "' must be a supported constant of type "
+                            + parameter.type() + ".");
         }
     }
 
@@ -55,13 +59,18 @@ final class AnnotationResolver {
         for (final var unit : units) {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 if (!(member.declaration() instanceof Stmt.AnnotationDeclaration declaration)) continue;
-                final var qualifiedName = qualifiedName(unit.packageName(), member.namespaceName(),
+                final var qualifiedName = qualifiedName(
+                        unit.packageName(),
+                        member.namespaceName(),
                         declaration.name().lexeme());
                 final var definition = new Definition(qualifiedName, unit.packageName(), declaration);
                 final var previous = definitions.putIfAbsent(qualifiedName, definition);
                 if (previous != null) {
-                    record(context, unit, declaration.name(), "Duplicate annotation declaration '"
-                            + qualifiedName + "'.");
+                    record(
+                            context,
+                            unit,
+                            declaration.name(),
+                            "Duplicate annotation declaration '" + qualifiedName + "'.");
                 }
             }
         }
@@ -70,53 +79,77 @@ final class AnnotationResolver {
             final Set<Stmt.AnnotationApplication> visited =
                     Collections.newSetFromMap(new java.util.IdentityHashMap<>());
             for (final var site : unit.annotationSites()) {
-                validateSite(context, unit, definitions, site.target(), site.isPublic(),
-                        site.applications(), visited);
+                validateSite(context, unit, definitions, site.target(), site.isPublic(), site.applications(), visited);
             }
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 if (member.annotations().isEmpty()) continue;
-                final var unvisited = member.annotations().stream().filter(visited::add).toList();
+                final var unvisited =
+                        member.annotations().stream().filter(visited::add).toList();
                 if (!unvisited.isEmpty()) {
-                    validateSite(context, unit, definitions, targetOf(member.declaration()),
-                            isPublic(member.declaration()), unvisited, visited);
+                    validateSite(
+                            context,
+                            unit,
+                            definitions,
+                            targetOf(member.declaration()),
+                            isPublic(member.declaration()),
+                            unvisited,
+                            visited);
                 }
             }
         }
     }
 
-    private static void validateSite(final ResolutionContext context, final CompilationUnit unit,
-                                     final Map<String, Definition> definitions,
-                                     final Stmt.AnnotationTarget target, final boolean isPublic,
-                                     final List<Stmt.AnnotationApplication> applications,
-                                     final Set<Stmt.AnnotationApplication> visited) {
+    private static void validateSite(
+            final ResolutionContext context,
+            final CompilationUnit unit,
+            final Map<String, Definition> definitions,
+            final Stmt.AnnotationTarget target,
+            final boolean isPublic,
+            final List<Stmt.AnnotationApplication> applications,
+            final Set<Stmt.AnnotationApplication> visited) {
         final var seen = new HashSet<String>();
         for (final var application : applications) {
             visited.add(application);
             final var definition = resolve(unit, application.name().lexeme(), definitions);
             if (definition == null) {
-                record(context, unit, application.name(), "Unknown annotation '"
-                        + application.name().lexeme() + "'.");
+                record(
+                        context,
+                        unit,
+                        application.name(),
+                        "Unknown annotation '" + application.name().lexeme() + "'.");
                 continue;
             }
             if (!definition.declaration().isPublic()
                     && !definition.packageName().equals(unit.packageName())) {
-                record(context, unit, application.name(), "Annotation '"
-                        + definition.qualifiedName() + "' is not public.");
+                record(
+                        context,
+                        unit,
+                        application.name(),
+                        "Annotation '" + definition.qualifiedName() + "' is not public.");
                 continue;
             }
             if (isPublic && !definition.declaration().isPublic()) {
-                record(context, unit, application.name(), "Annotation '"
-                        + definition.qualifiedName() + "' must be public when applied to public API.");
+                record(
+                        context,
+                        unit,
+                        application.name(),
+                        "Annotation '" + definition.qualifiedName() + "' must be public when applied to public API.");
                 continue;
             }
             if (target == null || !definition.declaration().targets().contains(target)) {
-                record(context, unit, application.location(), "Annotation '"
-                        + definition.qualifiedName() + "' does not target this declaration.");
+                record(
+                        context,
+                        unit,
+                        application.location(),
+                        "Annotation '" + definition.qualifiedName() + "' does not target this declaration.");
                 continue;
             }
             if (!seen.add(definition.qualifiedName())) {
-                record(context, unit, application.location(), "Annotation '"
-                        + definition.qualifiedName() + "' may only be applied once.");
+                record(
+                        context,
+                        unit,
+                        application.location(),
+                        "Annotation '" + definition.qualifiedName() + "' may only be applied once.");
                 continue;
             }
             validateArguments(context, unit, definition, application);
@@ -138,8 +171,8 @@ final class AnnotationResolver {
         };
     }
 
-    private static String qualifiedName(final String packageName, final String namespaceName,
-                                        final String declarationName) {
+    private static String qualifiedName(
+            final String packageName, final String namespaceName, final String declarationName) {
         final var simpleName = declarationName.substring(declarationName.lastIndexOf('.') + 1);
         final var packageAndNamespace = namespaceName == null || namespaceName.isEmpty()
                 ? packageName
@@ -147,8 +180,8 @@ final class AnnotationResolver {
         return packageAndNamespace.isEmpty() ? simpleName : packageAndNamespace + "." + simpleName;
     }
 
-    private static Definition resolve(final CompilationUnit unit, final String name,
-                                      final Map<String, Definition> definitions) {
+    private static Definition resolve(
+            final CompilationUnit unit, final String name, final Map<String, Definition> definitions) {
         if (name.contains(".")) return definitions.get(name);
 
         final var local = qualify(unit.packageName(), name);
@@ -183,32 +216,44 @@ final class AnnotationResolver {
             case Stmt.NewtypeDecl ignored -> Stmt.AnnotationTarget.NEWTYPE;
             case Stmt.ExternalFunction ignored -> Stmt.AnnotationTarget.FUNCTION;
             case Stmt.FunctionDeclaration function ->
-                    function instanceof Stmt.ExtensionMethod
-                            ? Stmt.AnnotationTarget.METHOD : Stmt.AnnotationTarget.FUNCTION;
+                function instanceof Stmt.ExtensionMethod
+                        ? Stmt.AnnotationTarget.METHOD
+                        : Stmt.AnnotationTarget.FUNCTION;
             default -> null;
         };
     }
 
-    private static void validateArguments(final ResolutionContext context, final CompilationUnit unit,
-                                         final Definition definition,
-                                         final Stmt.AnnotationApplication application) {
+    private static void validateArguments(
+            final ResolutionContext context,
+            final CompilationUnit unit,
+            final Definition definition,
+            final Stmt.AnnotationApplication application) {
         final var parameters = definition.declaration().parameters();
         final var supplied = new HashMap<String, Expr>();
         var valid = true;
         var positionalIndex = 0;
         for (final var argument : application.arguments()) {
             final var parameterName = argument.name() == null
-                    ? positionalIndex < parameters.size() ? parameters.get(positionalIndex++).name().lexeme() : null
+                    ? positionalIndex < parameters.size()
+                            ? parameters.get(positionalIndex++).name().lexeme()
+                            : null
                     : argument.name().lexeme();
-            if (parameterName == null || parameters.stream()
-                    .noneMatch(parameter -> parameter.name().lexeme().equals(parameterName))) {
-                record(context, unit, argument.name() == null ? application.location() : argument.name(),
+            if (parameterName == null
+                    || parameters.stream()
+                            .noneMatch(parameter -> parameter.name().lexeme().equals(parameterName))) {
+                record(
+                        context,
+                        unit,
+                        argument.name() == null ? application.location() : argument.name(),
                         "Unknown or excess argument for annotation '" + definition.qualifiedName() + "'.");
                 valid = false;
                 continue;
             }
             if (supplied.putIfAbsent(parameterName, argument.value()) != null) {
-                record(context, unit, argument.name() == null ? application.location() : argument.name(),
+                record(
+                        context,
+                        unit,
+                        argument.name() == null ? application.location() : argument.name(),
                         "Annotation argument '" + parameterName + "' is supplied more than once.");
                 valid = false;
             }
@@ -219,27 +264,37 @@ final class AnnotationResolver {
             var value = supplied.get(parameter.name().lexeme());
             if (value == null) value = parameter.defaultValue();
             if (value == null) {
-                record(context, unit, application.location(), "Missing required annotation argument '"
-                        + parameter.name().lexeme() + "'.");
+                record(
+                        context,
+                        unit,
+                        application.location(),
+                        "Missing required annotation argument '"
+                                + parameter.name().lexeme() + "'.");
                 valid = false;
                 continue;
             }
             try {
-                resolved.put(parameter.name().lexeme(),
+                resolved.put(
+                        parameter.name().lexeme(),
                         toAnnotationConstant(constant(value, parameter.type()).value()));
             } catch (IllegalArgumentException exception) {
-                record(context, unit, value instanceof Expr.Literal literal
+                record(
+                        context,
+                        unit,
+                        value instanceof Expr.Literal literal
                                 ? literal.numericToken() == null ? parameter.name() : literal.numericToken()
                                 : parameter.name(),
-                        "Annotation argument '" + parameter.name().lexeme()
-                                + "' must be a supported constant of type " + parameter.type() + ".");
+                        "Annotation argument '" + parameter.name().lexeme() + "' must be a supported constant of type "
+                                + parameter.type() + ".");
                 valid = false;
             }
         }
         if (valid) {
-            application.resolve(definition.qualifiedName(), resolved.entrySet().stream()
-                    .map(entry -> new Stmt.ResolvedAnnotationArgument(entry.getKey(), entry.getValue()))
-                    .toList());
+            application.resolve(
+                    definition.qualifiedName(),
+                    resolved.entrySet().stream()
+                            .map(entry -> new Stmt.ResolvedAnnotationArgument(entry.getKey(), entry.getValue()))
+                            .toList());
         }
     }
 
@@ -249,15 +304,16 @@ final class AnnotationResolver {
         if (value instanceof Boolean bool) return new AnnotationConstant.BooleanValue(bool);
         if (value instanceof BigInteger integer) return new AnnotationConstant.IntegerValue(integer);
         if (value instanceof BigDecimal decimal) return new AnnotationConstant.DecimalValue(decimal);
-        if (value instanceof List<?> values) return new AnnotationConstant.ArrayValue(values.stream()
-                .map(AnnotationResolver::toAnnotationConstant).toList());
+        if (value instanceof List<?> values)
+            return new AnnotationConstant.ArrayValue(values.stream()
+                    .map(AnnotationResolver::toAnnotationConstant)
+                    .toList());
         throw new IllegalArgumentException("Unsupported annotation value.");
     }
 
     private static Constant constant(final Expr expression, final TypeDescriptor expected) {
         if (expression instanceof Expr.Grouping grouping) return constant(grouping.expression, expected);
-        final var valueType = expected instanceof NullableDescriptor nullable
-                ? nullable.baseType() : expected;
+        final var valueType = expected instanceof NullableDescriptor nullable ? nullable.baseType() : expected;
         if (expression instanceof Expr.Literal literal) {
             if (literal.value == null) {
                 if (expected instanceof NullableDescriptor) return new Constant(null, expected);
@@ -303,12 +359,12 @@ final class AnnotationResolver {
 
     private static Constant integer(final BigInteger value, final TypeDescriptor expected) {
         final var range = switch (expected) {
-            case ByteDescriptor ignored -> new BigInteger[] {
-                    BigInteger.valueOf(Byte.MIN_VALUE), BigInteger.valueOf(Byte.MAX_VALUE)};
-            case IntDescriptor ignored -> new BigInteger[] {
-                    BigInteger.valueOf(Integer.MIN_VALUE), BigInteger.valueOf(Integer.MAX_VALUE)};
-            case LongDescriptor ignored -> new BigInteger[] {
-                    BigInteger.valueOf(Long.MIN_VALUE), BigInteger.valueOf(Long.MAX_VALUE)};
+            case ByteDescriptor ignored ->
+                new BigInteger[] {BigInteger.valueOf(Byte.MIN_VALUE), BigInteger.valueOf(Byte.MAX_VALUE)};
+            case IntDescriptor ignored ->
+                new BigInteger[] {BigInteger.valueOf(Integer.MIN_VALUE), BigInteger.valueOf(Integer.MAX_VALUE)};
+            case LongDescriptor ignored ->
+                new BigInteger[] {BigInteger.valueOf(Long.MIN_VALUE), BigInteger.valueOf(Long.MAX_VALUE)};
             case FloatDescriptor ignored -> null;
             default -> throw new IllegalArgumentException();
         };
@@ -327,9 +383,9 @@ final class AnnotationResolver {
         return new Constant(value, expected);
     }
 
-    private static void record(final ResolutionContext context, final CompilationUnit unit,
-                               final Token token, final String message) {
-        context.diagnostics.record(new ResolutionError(DiagnosticCatalog.INVALID_ANNOTATION,
-                token, message), unit.sourcePath());
+    private static void record(
+            final ResolutionContext context, final CompilationUnit unit, final Token token, final String message) {
+        context.diagnostics.record(
+                new ResolutionError(DiagnosticCatalog.INVALID_ANNOTATION, token, message), unit.sourcePath());
     }
 }

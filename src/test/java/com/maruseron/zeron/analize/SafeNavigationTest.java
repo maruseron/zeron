@@ -1,16 +1,15 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -41,7 +40,8 @@ public final class SafeNavigationTest {
     public void safeNavigationBranchesAndEvaluatesReceiverAndArgumentsOnce() throws Exception {
         final var className = "SafeNavigation" + UUID.randomUUID().toString().replace("-", "");
         final var boxName = "SafeBox" + UUID.randomUUID().toString().replace("-", "");
-        final var source = """
+        final var source =
+                """
                 class %s {
                     value: Int;
                     public constructor new;
@@ -71,8 +71,7 @@ public final class SafeNavigationTest {
                 fn increment(box: &%s?): Unit? = box?.increment(1);
                 fn readOnce(value: Int?): Int? = makeBox(value)?.read();
                 fn counts(): Int = receiverCalls * 10 + argumentCalls;
-                """.formatted(boxName, boxName, boxName, boxName, boxName,
-                        boxName, boxName, boxName, boxName, boxName);
+                """.formatted(boxName, boxName, boxName, boxName, boxName, boxName, boxName, boxName, boxName, boxName);
         final var output = Path.of("dist", className + ".class");
         final var boxOutput = Path.of("dist", boxName + ".class");
 
@@ -82,25 +81,26 @@ public final class SafeNavigationTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final var boxType = loader.loadClass(boxName);
                 final var constructor = boxType.getDeclaredConstructor(int.class);
                 constructor.setAccessible(true);
                 final var box = constructor.newInstance(7);
                 assertEquals(7, generated.getMethod("read", boxType).invoke(null, box));
-                assertNull(generated.getMethod("read", boxType).invoke(null, new Object[]{null}));
+                assertNull(generated.getMethod("read", boxType).invoke(null, new Object[] {null}));
                 assertEquals(7, generated.getMethod("readProperty", boxType).invoke(null, box));
-                assertNull(generated.getMethod("readProperty", boxType).invoke(null, new Object[]{null}));
+                assertNull(generated.getMethod("readProperty", boxType).invoke(null, new Object[] {null}));
                 assertEquals(7, generated.getMethod("same", boxType).invoke(null, box));
-                assertNull(generated.getMethod("combine", boxType).invoke(null, new Object[]{null}));
-                assertNull(generated.getMethod("increment", boxType).invoke(null, new Object[]{null}));
+                assertNull(generated.getMethod("combine", boxType).invoke(null, new Object[] {null}));
+                assertNull(generated.getMethod("increment", boxType).invoke(null, new Object[] {null}));
                 assertNotNull(generated.getMethod("increment", boxType).invoke(null, box));
                 assertEquals(8, generated.getMethod("read", boxType).invoke(null, box));
                 assertEquals(0, generated.getMethod("counts").invoke(null));
                 assertEquals(13, generated.getMethod("combine", boxType).invoke(null, box));
                 assertEquals(1, generated.getMethod("counts").invoke(null));
-                assertNull(generated.getMethod("readOnce", Integer.class).invoke(null, new Object[]{null}));
+                assertNull(generated.getMethod("readOnce", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(11, generated.getMethod("counts").invoke(null));
                 assertEquals(4, generated.getMethod("readOnce", Integer.class).invoke(null, 4));
                 assertEquals(21, generated.getMethod("counts").invoke(null));

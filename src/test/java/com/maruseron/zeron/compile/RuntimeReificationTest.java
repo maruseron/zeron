@@ -1,18 +1,16 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
-import org.junit.Test;
 import zeron.runtime.AppliedTypeDescriptor;
 
-import java.net.URLClassLoader;
+import org.junit.Test;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -37,23 +35,20 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("callInt").invoke(null));
                 assertEquals("reified", main.getMethod("callString").invoke(null));
 
-                final var identity = main.getMethod("identity", Object.class,
-                        AppliedTypeDescriptor.class);
-                assertEquals(7, identity.invoke(null, 7,
-                        AppliedTypeDescriptor.of("zeron.lang.Int")));
-                assertTrue(main.getMethod("chained", Object.class,
-                        AppliedTypeDescriptor.class).getParameterTypes()[1]
+                final var identity = main.getMethod("identity", Object.class, AppliedTypeDescriptor.class);
+                assertEquals(7, identity.invoke(null, 7, AppliedTypeDescriptor.of("zeron.lang.Int")));
+                assertTrue(main.getMethod("chained", Object.class, AppliedTypeDescriptor.class)
+                        .getParameterTypes()[1]
                         .equals(AppliedTypeDescriptor.class));
             }
         } finally {
@@ -73,15 +68,15 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(5, loader.loadClass(packageName + ".Main")
-                        .getMethod("use").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        5,
+                        loader.loadClass(packageName + ".Main").getMethod("use").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -106,13 +101,12 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(12, main.getMethod("callExplicit").invoke(null));
                 assertEquals("value", main.getMethod("callInferred").invoke(null));
@@ -137,20 +131,18 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var box = loader.loadClass(packageName + ".Box");
                 assertEquals(9, main.getMethod("callMethod").invoke(null));
                 final var echo = box.getMethod("echo", Object.class, AppliedTypeDescriptor.class);
                 final var instance = box.getConstructor(int.class).newInstance(0);
-                assertEquals("value", echo.invoke(instance, "value",
-                        AppliedTypeDescriptor.of("zeron.lang.String")));
+                assertEquals("value", echo.invoke(instance, "value", AppliedTypeDescriptor.of("zeron.lang.String")));
             }
         } finally {
             deleteTree(output);
@@ -170,19 +162,22 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(21, main.getMethod("use").invoke(null));
-                assertEquals(4, main.getMethod("outer", Object.class, AppliedTypeDescriptor.class)
-                        .invoke(null, 4, AppliedTypeDescriptor.of("zeron.lang.Int")));
-                assertEquals("inner", main.getMethod("inner", Object.class, AppliedTypeDescriptor.class)
-                        .invoke(null, "inner", AppliedTypeDescriptor.of("zeron.lang.String")));
+                assertEquals(
+                        4,
+                        main.getMethod("outer", Object.class, AppliedTypeDescriptor.class)
+                                .invoke(null, 4, AppliedTypeDescriptor.of("zeron.lang.Int")));
+                assertEquals(
+                        "inner",
+                        main.getMethod("inner", Object.class, AppliedTypeDescriptor.class)
+                                .invoke(null, "inner", AppliedTypeDescriptor.of("zeron.lang.String")));
             }
         } finally {
             deleteTree(output);
@@ -207,8 +202,13 @@ public final class RuntimeReificationTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
@@ -217,21 +217,33 @@ public final class RuntimeReificationTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".identity"))
-                    .findFirst().orElseThrow();
-            final TypeParameterDescriptor parameter = function.signature().typeParameters().getFirst();
+                    .findFirst()
+                    .orElseThrow();
+            final TypeParameterDescriptor parameter =
+                    function.signature().typeParameters().getFirst();
             assertTrue(parameter.isReified());
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), clientPackage + ".Main", clientPackage,
-                    List.of(index), false, List.of(), clientOutput);
+                    List.of(client),
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    false,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals(5, loader.loadClass(clientPackage + ".Main")
-                        .getMethod("use").invoke(null));
+                assertEquals(
+                        5,
+                        loader.loadClass(clientPackage + ".Main")
+                                .getMethod("use")
+                                .invoke(null));
             }
         } finally {
             deleteTree(libraryOutput);
@@ -256,19 +268,21 @@ public final class RuntimeReificationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals("contract", loader.loadClass(packageName + ".Main")
-                        .getMethod("use").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "contract",
+                        loader.loadClass(packageName + ".Main").getMethod("use").invoke(null));
                 final var box = loader.loadClass(packageName + ".Box");
                 final var instance = box.getConstructor().newInstance();
-                assertEquals("value", box.getMethod("echo", Object.class, AppliedTypeDescriptor.class)
-                        .invoke(instance, "value", AppliedTypeDescriptor.of("zeron.lang.String")));
+                assertEquals(
+                        "value",
+                        box.getMethod("echo", Object.class, AppliedTypeDescriptor.class)
+                                .invoke(instance, "value", AppliedTypeDescriptor.of("zeron.lang.String")));
             }
         } finally {
             deleteTree(output);
@@ -290,8 +304,7 @@ public final class RuntimeReificationTest {
                 }
                 """.formatted(packageName));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 
@@ -305,8 +318,7 @@ public final class RuntimeReificationTest {
                 public fn relay<T>(value: T): T = identity(value);
                 """.formatted(packageName));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var error = assertThrows(ResolutionError.class, compiler::resolve);
         assertTrue(error.getMessage().contains("mark it 'reified'"));
     }
@@ -323,8 +335,7 @@ public final class RuntimeReificationTest {
                 }
                 """.formatted(packageName));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var error = assertThrows(ResolutionError.class, compiler::resolve);
         assertTrue(error.getMessage().contains("cannot be reified"));
     }
@@ -334,8 +345,7 @@ public final class RuntimeReificationTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

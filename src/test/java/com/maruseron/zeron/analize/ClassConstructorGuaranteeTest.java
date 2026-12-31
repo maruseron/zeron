@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -13,7 +14,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -489,9 +489,14 @@ public final class ClassConstructorGuaranteeTest {
                 """);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         final var unit = parsed.compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "guarantees", function -> function.typeDescriptor(),
-                value -> value.type(), _ -> "guarantees", "guarantees", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "guarantees",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "guarantees",
+                "guarantees",
+                true);
         final var path = Path.of("target", "class-guarantee-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -528,9 +533,14 @@ public final class ClassConstructorGuaranteeTest {
                 }
                 """);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(parsed.compilationUnit()),
-                _ -> "guarantees", function -> function.typeDescriptor(),
-                value -> value.type(), _ -> "guarantees", "guarantees", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(parsed.compilationUnit()),
+                _ -> "guarantees",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "guarantees",
+                "guarantees",
+                true);
         final var path = Path.of("target", "bad-guarantee-index-" + UUID.randomUUID() + ".bin");
         final var corrupted = Path.of("target", "bad-guarantee-index-corrupt-" + UUID.randomUUID() + ".bin");
         try {
@@ -540,9 +550,15 @@ public final class ClassConstructorGuaranteeTest {
             // onceConstructors(1), scopedConstructors(0) right after the empty contracts count (0).
             var flipped = false;
             for (var i = 0; i + 4 <= bytes.length; i++) {
-                if (bytes[i] == 1 && bytes[i + 1] == 1 && bytes[i + 2] == 1 && bytes[i + 3] == 0
-                        && i >= 4 && bytes[i - 4] == 0 && bytes[i - 3] == 0
-                        && bytes[i - 2] == 0 && bytes[i - 1] == 0) {
+                if (bytes[i] == 1
+                        && bytes[i + 1] == 1
+                        && bytes[i + 2] == 1
+                        && bytes[i + 3] == 0
+                        && i >= 4
+                        && bytes[i - 4] == 0
+                        && bytes[i - 3] == 0
+                        && bytes[i - 2] == 0
+                        && bytes[i - 1] == 0) {
                     bytes[i + 1] = 0;
                     flipped = true;
                     break;
@@ -562,7 +578,8 @@ public final class ClassConstructorGuaranteeTest {
                 .filter(Stmt.ClassDecl.class::isInstance)
                 .map(Stmt.ClassDecl.class::cast)
                 .filter(declaration -> declaration.name().lexeme().equals(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
     private static ZeronLibraryIndex.ClassExport findExport(final ZeronLibraryIndex index, final String name) {
@@ -570,7 +587,8 @@ public final class ClassConstructorGuaranteeTest {
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(exported -> exported.qualifiedName().equals(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
     private static List<Stmt> parse(final String source) {
@@ -600,7 +618,8 @@ public final class ClassConstructorGuaranteeTest {
         final var parsed = parseWithDiagnostics(source);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(parsed.compilationUnit()));
-        assertTrue("Expected error containing '" + expected + "' but got: " + result.errors(),
+        assertTrue(
+                "Expected error containing '" + expected + "' but got: " + result.errors(),
                 result.errors().stream().anyMatch(error -> error.message().contains(expected)));
     }
 }

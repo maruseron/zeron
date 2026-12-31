@@ -1,9 +1,9 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertFalse;
@@ -432,16 +432,16 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = CompiledStandardLibraryFixture
-                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
-                org.junit.Assert.assertEquals(151103,
-                        generated.getMethod("makeAndRun").invoke(null));
+                org.junit.Assert.assertEquals(
+                        151103, generated.getMethod("makeAndRun").invoke(null));
             }
         } finally {
             java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("dist", program + ".class"));
@@ -468,17 +468,17 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = CompiledStandardLibraryFixture
-                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertTrue(java.util.Arrays.toString(generated.getMethods()).contains("makeAndSum"));
-                org.junit.Assert.assertEquals(15,
-                        generated.getMethod("makeAndSum").invoke(null));
+                org.junit.Assert.assertEquals(
+                        15, generated.getMethod("makeAndSum").invoke(null));
             }
         } finally {
             java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("dist", program + ".class"));
@@ -606,29 +606,34 @@ public final class Zep0238AcceptanceTest {
                 }
                 """;
         try {
-            final var compiler = CompiledStandardLibraryFixture
-                    .forCompilationUnits(java.util.List.of(parseUnit(source)), program, "");
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    java.util.List.of(parseUnit(source)), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{java.nio.file.Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {java.nio.file.Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 for (final var method : java.util.List.of(
-                        "mutateArrayList", "mutateArrayDeque", "mutateLinkedList",
-                        "mutateHashSet", "mutateSortedSet", "mutateHashMap",
-                        "mutateSortedMap", "mutateBaseIterator")) {
+                        "mutateArrayList",
+                        "mutateArrayDeque",
+                        "mutateLinkedList",
+                        "mutateHashSet",
+                        "mutateSortedSet",
+                        "mutateHashMap",
+                        "mutateSortedMap",
+                        "mutateBaseIterator")) {
                     final var failure = org.junit.Assert.assertThrows(
                             java.lang.reflect.InvocationTargetException.class,
                             () -> generated.getMethod(method).invoke(null));
-                    assertTrue(method + ": " + failure.getCause(),
-                            failure.getCause() instanceof IllegalStateException);
-                    org.junit.Assert.assertEquals(method,
+                    assertTrue(method + ": " + failure.getCause(), failure.getCause() instanceof IllegalStateException);
+                    org.junit.Assert.assertEquals(
+                            method,
                             "A collection was modified during iteration.",
                             failure.getCause().getMessage());
                 }
-                org.junit.Assert.assertEquals(13,
-                        generated.getMethod("replaceWithoutMutation").invoke(null));
+                org.junit.Assert.assertEquals(
+                        13, generated.getMethod("replaceWithoutMutation").invoke(null));
             }
         } finally {
             java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("dist", program + ".class"));
@@ -658,22 +663,23 @@ public final class Zep0238AcceptanceTest {
     }
 
     private static void assertNoResolutionErrors(final String source) {
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
+        final var result =
+                CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
+        final var result =
+                CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(java.util.List.of(parseUnit(source)));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static com.maruseron.zeron.ast.CompilationUnit parseUnit(final String source) {
         return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn").compilationUnit();
+                .parseCompilationUnitWithDiagnostics("test.zn")
+                .compilationUnit();
     }
 }

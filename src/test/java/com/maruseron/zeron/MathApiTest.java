@@ -4,13 +4,12 @@ import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.analize.ResolutionError;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -94,20 +93,22 @@ public final class MathApiTest {
         try {
             deleteTree(Path.of("dist"));
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), className, "",
-                    List.of(), true, List.of(), output);
+                    List.of(unit), className, "", List.of(), true, List.of(), output);
             compiler.resolve();
             assertNull(numericLiteralIn(unit, "intFromLiteral").numericConversionCall());
             assertNull(numericLiteralIn(unit, "longFromLiteral").numericConversionCall());
             assertNotNull(numericLiteralIn(unit, "genericOne").numericConversionCall());
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals("123456789012345678901234567890",
+                assertEquals(
+                        "123456789012345678901234567890",
                         generated.getMethod("largeInteger").invoke(null).toString());
-                assertEquals("12345678901234567890", generated.getMethod("integerDisplay").invoke(null));
+                assertEquals(
+                        "12345678901234567890",
+                        generated.getMethod("integerDisplay").invoke(null));
                 assertEquals("3/10", generated.getMethod("rationalDisplay").invoke(null));
                 assertEquals(1, generated.getMethod("integerComparison").invoke(null));
                 assertEquals(-1, generated.getMethod("rationalComparison").invoke(null));
@@ -117,19 +118,29 @@ public final class MathApiTest {
                 generated.getMethod("integerHash").invoke(null);
                 generated.getMethod("rationalHash").invoke(null);
                 assertEquals("7", generated.getMethod("integerAdd").invoke(null).toString());
-                assertEquals("1", generated.getMethod("rationalLiteralNumerator").invoke(null));
-                assertEquals("8", generated.getMethod("rationalLiteralDenominator").invoke(null));
+                assertEquals(
+                        "1", generated.getMethod("rationalLiteralNumerator").invoke(null));
+                assertEquals(
+                        "8", generated.getMethod("rationalLiteralDenominator").invoke(null));
                 assertEquals("3", generated.getMethod("rationalNumerator").invoke(null));
                 assertEquals("10", generated.getMethod("rationalDenominator").invoke(null));
                 assertEquals("1", generated.getMethod("rationalDivideNumerator").invoke(null));
-                assertEquals("3", generated.getMethod("rationalDivideDenominator").invoke(null));
-                assertEquals("1", generated.getMethod("genericRationalNumerator").invoke(null));
-                assertEquals("1", generated.getMethod("genericRationalDenominator").invoke(null));
-                assertEquals(1.0d / 10.0d, (double) generated.getMethod("floatFromRational").invoke(null), 0.0d);
-                assertEquals(2.0d, (double) generated.getMethod("floatFromInteger").invoke(null), 0.0d);
+                assertEquals(
+                        "3", generated.getMethod("rationalDivideDenominator").invoke(null));
+                assertEquals(
+                        "1", generated.getMethod("genericRationalNumerator").invoke(null));
+                assertEquals(
+                        "1", generated.getMethod("genericRationalDenominator").invoke(null));
+                assertEquals(
+                        1.0d / 10.0d,
+                        (double) generated.getMethod("floatFromRational").invoke(null),
+                        0.0d);
+                assertEquals(
+                        2.0d, (double) generated.getMethod("floatFromInteger").invoke(null), 0.0d);
                 assertEquals(42, generated.getMethod("intFromLiteral").invoke(null));
                 assertEquals(2147483648L, generated.getMethod("longFromLiteral").invoke(null));
-                final var divisionByZero = assertThrows(InvocationTargetException.class,
+                final var divisionByZero = assertThrows(
+                        InvocationTargetException.class,
                         () -> generated.getMethod("divisionByZero").invoke(null));
                 assertTrue(divisionByZero.getCause() instanceof ArithmeticException);
             }
@@ -145,8 +156,7 @@ public final class MathApiTest {
                 fn outOfRange(): Int = 2147483648;
                 """);
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit), "OutOfRange", "",
-                List.of(), true, List.of(), Path.of("target", "zeron-out-of-range"));
+                List.of(unit), "OutOfRange", "", List.of(), true, List.of(), Path.of("target", "zeron-out-of-range"));
 
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -197,100 +207,109 @@ public final class MathApiTest {
         try {
             deleteTree(Path.of("dist"));
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), className, "",
-                    List.of(), true, List.of(), output);
+                    List.of(unit), className, "", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals(Integer.MIN_VALUE, invoke(generated, "intAbs",
-                        new Class<?>[]{int.class}, Integer.MIN_VALUE));
-                assertEquals(Long.MIN_VALUE, invoke(generated, "longAbs",
-                        new Class<?>[]{long.class}, Long.MIN_VALUE));
-                assertEquals(7, invoke(generated, "intMin",
-                        new Class<?>[]{int.class, int.class}, 7, 9));
-                assertEquals(7L, invoke(generated, "longMin",
-                        new Class<?>[]{long.class, long.class}, 7L, 9L));
-                assertEquals(-2, invoke(generated, "intMax",
-                        new Class<?>[]{int.class, int.class}, -2, -5));
-                assertEquals(-2L, invoke(generated, "longMax",
-                        new Class<?>[]{long.class, long.class}, -2L, -5L));
-                assertEquals(4, invoke(generated, "intClamp",
-                        new Class<?>[]{int.class, int.class, int.class}, 9, 1, 4));
-                assertEquals(4L, invoke(generated, "longClamp",
-                        new Class<?>[]{long.class, long.class, long.class}, 9L, 1L, 4L));
-                assertEquals(4.0d, (double) invoke(generated, "floatClamp",
-                        new Class<?>[]{double.class, double.class, double.class}, 9.0d, 1.0d, 4.0d), 0.0d);
+                assertEquals(
+                        Integer.MIN_VALUE, invoke(generated, "intAbs", new Class<?>[] {int.class}, Integer.MIN_VALUE));
+                assertEquals(Long.MIN_VALUE, invoke(generated, "longAbs", new Class<?>[] {long.class}, Long.MIN_VALUE));
+                assertEquals(7, invoke(generated, "intMin", new Class<?>[] {int.class, int.class}, 7, 9));
+                assertEquals(7L, invoke(generated, "longMin", new Class<?>[] {long.class, long.class}, 7L, 9L));
+                assertEquals(-2, invoke(generated, "intMax", new Class<?>[] {int.class, int.class}, -2, -5));
+                assertEquals(-2L, invoke(generated, "longMax", new Class<?>[] {long.class, long.class}, -2L, -5L));
+                assertEquals(
+                        4, invoke(generated, "intClamp", new Class<?>[] {int.class, int.class, int.class}, 9, 1, 4));
+                assertEquals(
+                        4L,
+                        invoke(
+                                generated,
+                                "longClamp",
+                                new Class<?>[] {long.class, long.class, long.class},
+                                9L,
+                                1L,
+                                4L));
+                assertEquals(
+                        4.0d,
+                        (double) invoke(
+                                generated,
+                                "floatClamp",
+                                new Class<?>[] {double.class, double.class, double.class},
+                                9.0d,
+                                1.0d,
+                                4.0d),
+                        0.0d);
 
-                assertEquals(3.0d, (double) invoke(generated, "sqrt",
-                        new Class<?>[]{double.class}, 9.0d), 0.0d);
-                assertEquals(8.0d, (double) invoke(generated, "pow",
-                        new Class<?>[]{double.class, double.class}, 2.0d, 3.0d), 0.0d);
-                assertEquals(Math.E, (double) invoke(generated, "exp",
-                        new Class<?>[]{double.class}, 1.0d), 0.0d);
-                assertEquals(1.0d, (double) invoke(generated, "ln",
-                        new Class<?>[]{double.class}, Math.E), 0.0d);
-                assertEquals(2.0d, (double) invoke(generated, "log10",
-                        new Class<?>[]{double.class}, 100.0d), 0.0d);
-                assertEquals(1.0d, (double) invoke(generated, "sin",
-                        new Class<?>[]{double.class}, Math.PI / 2.0d), 1.0e-15d);
-                assertEquals(1.0d, (double) invoke(generated, "cos",
-                        new Class<?>[]{double.class}, 0.0d), 0.0d);
-                assertEquals(0.0d, (double) invoke(generated, "tan",
-                        new Class<?>[]{double.class}, 0.0d), 0.0d);
-                assertEquals(Math.PI / 2.0d, (double) invoke(generated, "asin",
-                        new Class<?>[]{double.class}, 1.0d), 0.0d);
-                assertEquals(0.0d, (double) invoke(generated, "acos",
-                        new Class<?>[]{double.class}, 1.0d), 0.0d);
-                assertEquals(Math.PI / 4.0d, (double) invoke(generated, "atan",
-                        new Class<?>[]{double.class}, 1.0d), 0.0d);
-                assertEquals(Math.PI / 2.0d, (double) invoke(generated, "atan2",
-                        new Class<?>[]{double.class, double.class}, 1.0d, 0.0d), 0.0d);
+                assertEquals(3.0d, (double) invoke(generated, "sqrt", new Class<?>[] {double.class}, 9.0d), 0.0d);
+                assertEquals(
+                        8.0d,
+                        (double) invoke(generated, "pow", new Class<?>[] {double.class, double.class}, 2.0d, 3.0d),
+                        0.0d);
+                assertEquals(Math.E, (double) invoke(generated, "exp", new Class<?>[] {double.class}, 1.0d), 0.0d);
+                assertEquals(1.0d, (double) invoke(generated, "ln", new Class<?>[] {double.class}, Math.E), 0.0d);
+                assertEquals(2.0d, (double) invoke(generated, "log10", new Class<?>[] {double.class}, 100.0d), 0.0d);
+                assertEquals(
+                        1.0d,
+                        (double) invoke(generated, "sin", new Class<?>[] {double.class}, Math.PI / 2.0d),
+                        1.0e-15d);
+                assertEquals(1.0d, (double) invoke(generated, "cos", new Class<?>[] {double.class}, 0.0d), 0.0d);
+                assertEquals(0.0d, (double) invoke(generated, "tan", new Class<?>[] {double.class}, 0.0d), 0.0d);
+                assertEquals(
+                        Math.PI / 2.0d, (double) invoke(generated, "asin", new Class<?>[] {double.class}, 1.0d), 0.0d);
+                assertEquals(0.0d, (double) invoke(generated, "acos", new Class<?>[] {double.class}, 1.0d), 0.0d);
+                assertEquals(
+                        Math.PI / 4.0d, (double) invoke(generated, "atan", new Class<?>[] {double.class}, 1.0d), 0.0d);
+                assertEquals(
+                        Math.PI / 2.0d,
+                        (double) invoke(generated, "atan2", new Class<?>[] {double.class, double.class}, 1.0d, 0.0d),
+                        0.0d);
 
-                assertEquals(1.0d, (double) invoke(generated, "floor",
-                        new Class<?>[]{double.class}, 1.9d), 0.0d);
-                assertEquals(2.0d, (double) invoke(generated, "ceil",
-                        new Class<?>[]{double.class}, 1.1d), 0.0d);
-                assertEquals(-1.0d, (double) invoke(generated, "trunc",
-                        new Class<?>[]{double.class}, -1.9d), 0.0d);
-                assertEquals(0L, invoke(generated, "round", new Class<?>[]{double.class}, -0.5d));
-                assertEquals(2L, invoke(generated, "round", new Class<?>[]{double.class}, 1.5d));
-                assertEquals(0L, invoke(generated, "round",
-                        new Class<?>[]{double.class}, Double.NaN));
-                assertEquals(Long.MAX_VALUE, invoke(generated, "round",
-                        new Class<?>[]{double.class}, Double.POSITIVE_INFINITY));
+                assertEquals(1.0d, (double) invoke(generated, "floor", new Class<?>[] {double.class}, 1.9d), 0.0d);
+                assertEquals(2.0d, (double) invoke(generated, "ceil", new Class<?>[] {double.class}, 1.1d), 0.0d);
+                assertEquals(-1.0d, (double) invoke(generated, "trunc", new Class<?>[] {double.class}, -1.9d), 0.0d);
+                assertEquals(0L, invoke(generated, "round", new Class<?>[] {double.class}, -0.5d));
+                assertEquals(2L, invoke(generated, "round", new Class<?>[] {double.class}, 1.5d));
+                assertEquals(0L, invoke(generated, "round", new Class<?>[] {double.class}, Double.NaN));
+                assertEquals(
+                        Long.MAX_VALUE,
+                        invoke(generated, "round", new Class<?>[] {double.class}, Double.POSITIVE_INFINITY));
 
-                assertEquals(Math.PI, (double) invoke(generated, "pi", new Class<?>[]{}), 0.0d);
-                assertEquals(2.0d * Math.PI, (double) invoke(generated, "tau", new Class<?>[]{}), 0.0d);
-                assertEquals(Math.E, (double) invoke(generated, "e", new Class<?>[]{}), 0.0d);
-                assertTrue(Double.isNaN((double) invoke(generated, "nan", new Class<?>[]{})));
-                assertEquals(Double.POSITIVE_INFINITY,
-                        (double) invoke(generated, "positiveInfinity", new Class<?>[]{}), 0.0d);
-                assertEquals(Double.NEGATIVE_INFINITY,
-                        (double) invoke(generated, "negativeInfinity", new Class<?>[]{}), 0.0d);
+                assertEquals(Math.PI, (double) invoke(generated, "pi", new Class<?>[] {}), 0.0d);
+                assertEquals(2.0d * Math.PI, (double) invoke(generated, "tau", new Class<?>[] {}), 0.0d);
+                assertEquals(Math.E, (double) invoke(generated, "e", new Class<?>[] {}), 0.0d);
+                assertTrue(Double.isNaN((double) invoke(generated, "nan", new Class<?>[] {})));
+                assertEquals(
+                        Double.POSITIVE_INFINITY,
+                        (double) invoke(generated, "positiveInfinity", new Class<?>[] {}),
+                        0.0d);
+                assertEquals(
+                        Double.NEGATIVE_INFINITY,
+                        (double) invoke(generated, "negativeInfinity", new Class<?>[] {}),
+                        0.0d);
 
-                final var minZero = (double) invoke(generated, "floatMin",
-                        new Class<?>[]{double.class, double.class}, -0.0d, 0.0d);
-                final var maxZero = (double) invoke(generated, "floatMax",
-                        new Class<?>[]{double.class, double.class}, -0.0d, 0.0d);
+                final var minZero = (double)
+                        invoke(generated, "floatMin", new Class<?>[] {double.class, double.class}, -0.0d, 0.0d);
+                final var maxZero = (double)
+                        invoke(generated, "floatMax", new Class<?>[] {double.class, double.class}, -0.0d, 0.0d);
                 assertEquals(Double.doubleToRawLongBits(-0.0d), Double.doubleToRawLongBits(minZero));
                 assertEquals(Double.doubleToRawLongBits(0.0d), Double.doubleToRawLongBits(maxZero));
-                assertTrue(Double.isNaN((double) invoke(generated, "floatMin",
-                        new Class<?>[]{double.class, double.class}, Double.NaN, 1.0d)));
-                assertTrue(Double.isNaN((double) invoke(generated, "sqrt",
-                        new Class<?>[]{double.class}, -1.0d)));
-                assertEquals(Double.NEGATIVE_INFINITY,
-                        (double) invoke(generated, "ln", new Class<?>[]{double.class}, 0.0d), 0.0d);
-                assertEquals(3.0d, (double) invoke(generated, "floatAbs",
-                        new Class<?>[]{double.class}, -3.0d), 0.0d);
-                assertEquals(0L, Double.doubleToRawLongBits((double) invoke(generated, "floatAbs",
-                        new Class<?>[]{double.class}, -0.0d)));
+                assertTrue(Double.isNaN((double)
+                        invoke(generated, "floatMin", new Class<?>[] {double.class, double.class}, Double.NaN, 1.0d)));
+                assertTrue(Double.isNaN((double) invoke(generated, "sqrt", new Class<?>[] {double.class}, -1.0d)));
+                assertEquals(
+                        Double.NEGATIVE_INFINITY,
+                        (double) invoke(generated, "ln", new Class<?>[] {double.class}, 0.0d),
+                        0.0d);
+                assertEquals(3.0d, (double) invoke(generated, "floatAbs", new Class<?>[] {double.class}, -3.0d), 0.0d);
+                assertEquals(0L, Double.doubleToRawLongBits((double)
+                        invoke(generated, "floatAbs", new Class<?>[] {double.class}, -0.0d)));
 
-                final var invalidClamp = assertThrows(InvocationTargetException.class,
-                        () -> invoke(generated, "intClamp",
-                                new Class<?>[]{int.class, int.class, int.class}, 2, 4, 1));
+                final var invalidClamp = assertThrows(
+                        InvocationTargetException.class,
+                        () -> invoke(generated, "intClamp", new Class<?>[] {int.class, int.class, int.class}, 2, 4, 1));
                 assertTrue(invalidClamp.getCause() instanceof IllegalArgumentException);
             }
         } finally {
@@ -319,18 +338,23 @@ public final class MathApiTest {
             assertEquals(0, Zeron.runCli("--build-stdlib", libraryOutput.toString()));
 
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli(sourceFile.toString(), "--stdlib", "compiled",
-                    "--library", libraryOutput.toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(sourceFile.toString(), "--stdlib", "compiled", "--library", libraryOutput.toString()));
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(packageName + ".MathLibraryClient");
                 assertEquals(9.0d, (double) client.getMethod("squareRoot").invoke(null), 0.0d);
                 assertEquals(Math.PI, (double) client.getMethod("pi").invoke(null), 0.0d);
                 assertEquals(10, client.getMethod("clamp", int.class).invoke(null, 12));
-                assertEquals(Double.POSITIVE_INFINITY,
-                        (double) client.getMethod("infinity").invoke(null), 0.0d);
+                assertEquals(
+                        Double.POSITIVE_INFINITY,
+                        (double) client.getMethod("infinity").invoke(null),
+                        0.0d);
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -338,16 +362,17 @@ public final class MathApiTest {
         }
     }
 
-    private static Object invoke(final Class<?> generated,
-                                 final String methodName,
-                                 final Class<?>[] parameterTypes,
-                                 final Object... arguments) throws ReflectiveOperationException {
+    private static Object invoke(
+            final Class<?> generated,
+            final String methodName,
+            final Class<?>[] parameterTypes,
+            final Object... arguments)
+            throws ReflectiveOperationException {
         return generated.getMethod(methodName, parameterTypes).invoke(null, arguments);
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static Expr.Literal numericLiteralIn(final CompilationUnit unit, final String functionName) {
@@ -355,20 +380,23 @@ public final class MathApiTest {
                 .filter(Stmt.Function.class::isInstance)
                 .map(Stmt.Function.class::cast)
                 .filter(candidate -> candidate.name().lexeme().equals(functionName))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         return function.body().stream()
                 .filter(Stmt.Return.class::isInstance)
                 .map(Stmt.Return.class::cast)
                 .map(Stmt.Return::value)
                 .filter(Expr.Literal.class::isInstance)
                 .map(Expr.Literal.class::cast)
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

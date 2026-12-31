@@ -1,18 +1,17 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.FunctionShapeNames;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -34,7 +33,9 @@ public final class FunctionReferenceProjectionTest {
 
         final var function = (Stmt.Function) statements.getFirst();
         final var callableType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
-        assertEquals(new ReferenceDescriptor(callableType), function.typeDescriptor().parameters().getFirst());
+        assertEquals(
+                new ReferenceDescriptor(callableType),
+                function.typeDescriptor().parameters().getFirst());
         assertEquals(callableType, function.typeDescriptor().returnType());
     }
 
@@ -49,7 +50,8 @@ public final class FunctionReferenceProjectionTest {
 
     @Test
     public void compilerKeepsTheSameSamAbiForProjection() throws Exception {
-        final var className = "FunctionReferenceProjection" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "FunctionReferenceProjection" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
             fn project(operation: &(Boolean) -> String): (Boolean) -> String = operation;
@@ -61,13 +63,12 @@ public final class FunctionReferenceProjectionTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
-                final var callableType = TypeDescriptor.functionOf("", TypeDescriptor.ofString(),
-                    TypeDescriptor.ofBoolean());
+                final var callableType =
+                        TypeDescriptor.functionOf("", TypeDescriptor.ofString(), TypeDescriptor.ofBoolean());
                 final var samType = loader.loadClass(FunctionShapeNames.interfaceName(callableType));
-                final var callable = Proxy.newProxyInstance(loader, new Class<?>[]{samType},
-                    (_, _, _) -> "callable");
+                final var callable = Proxy.newProxyInstance(loader, new Class<?>[] {samType}, (_, _, _) -> "callable");
                 final var project = loader.loadClass(className).getMethod("project", samType);
 
                 assertSame(callable, project.invoke(null, callable));

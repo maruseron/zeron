@@ -1,19 +1,17 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -38,15 +36,26 @@ public final class SelfTypeTest {
                 }
                 """).getFirst();
 
-        assertEquals("Array<Box<T>>", TypeFormatter.format(declaration.fields().getFirst().type()));
-        assertEquals("Box<T>", TypeFormatter.format(method(declaration, "put").typeDescriptor()
-                .returnType()));
-        assertEquals("Box<T>", TypeFormatter.format(method(declaration, "copy").typeDescriptor()
-                .parameters().getFirst()));
-        assertEquals("Box<T>?", TypeFormatter.format(method(declaration, "maybe").typeDescriptor()
-                .returnType()));
-        assertEquals("&Box<T>", TypeFormatter.format(method(declaration, "view").typeDescriptor()
-                .returnType()));
+        assertEquals(
+                "Array<Box<T>>",
+                TypeFormatter.format(declaration.fields().getFirst().type()));
+        assertEquals(
+                "Box<T>",
+                TypeFormatter.format(method(declaration, "put").typeDescriptor().returnType()));
+        assertEquals(
+                "Box<T>",
+                TypeFormatter.format(method(declaration, "copy")
+                        .typeDescriptor()
+                        .parameters()
+                        .getFirst()));
+        assertEquals(
+                "Box<T>?",
+                TypeFormatter.format(
+                        method(declaration, "maybe").typeDescriptor().returnType()));
+        assertEquals(
+                "&Box<T>",
+                TypeFormatter.format(
+                        method(declaration, "view").typeDescriptor().returnType()));
     }
 
     @Test
@@ -170,17 +179,27 @@ public final class SelfTypeTest {
                 }
                 fn run(): Int = %s.new(7).duplicate().value;
                 fn describe(): String = %s.new().describe();
-                """.formatted(contractName, className, contractName, readableName, readableClass,
-                readableName, className, readableClass);
+                """.formatted(
+                        contractName,
+                        className,
+                        contractName,
+                        readableName,
+                        readableClass,
+                        readableName,
+                        className,
+                        readableClass);
         try {
             deleteTree(Path.of("dist"));
             final var program = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
             program.resolve();
             program.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass(programName).getMethod("run").invoke(null));
-                assertEquals("ok", loader.loadClass(programName).getMethod("describe").invoke(null));
+                assertEquals(
+                        "ok",
+                        loader.loadClass(programName).getMethod("describe").invoke(null));
                 final var implementation = loader.loadClass(className);
                 final var contract = loader.loadClass(contractName);
                 final var returns = Arrays.stream(implementation.getDeclaredMethods())
@@ -204,9 +223,14 @@ public final class SelfTypeTest {
                     property copy: Self;
                 }
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "self", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "self", "self", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "self",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "self",
+                "self",
+                true);
         final var path = Path.of("target", "self-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -215,9 +239,9 @@ public final class SelfTypeTest {
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("self.Cloneable"))
-                    .findFirst().orElseThrow();
-            assertTrue(contract.methods().getFirst().signature().returnType()
-                    instanceof SelfDescriptor);
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(contract.methods().getFirst().signature().returnType() instanceof SelfDescriptor);
             assertTrue(contract.properties().getFirst().type() instanceof SelfDescriptor);
         } finally {
             Files.deleteIfExists(path);
@@ -249,17 +273,18 @@ public final class SelfTypeTest {
 
     private static void assertResolutionError(final String source) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
     }
 
     private static void assertParseError(final String source) {
         final var result = parseWithDiagnostics(source);
-        assertFalse("Expected a parse error for: " + source, result.diagnostics().isEmpty());
+        assertFalse(
+                "Expected a parse error for: " + source, result.diagnostics().isEmpty());
     }
 
     private static ParseResult parseWithDiagnostics(final String source) {
-        return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
     }
 
     private static List<Stmt> parse(final String source) {
@@ -269,7 +294,8 @@ public final class SelfTypeTest {
     private static void deleteTree(final Path root) throws IOException {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

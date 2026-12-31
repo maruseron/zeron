@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -30,7 +31,9 @@ public final class ScopedValueTest {
                 """);
 
         final var file = (Stmt.ClassDecl) declarations.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .findFirst()
+                .orElseThrow();
         final var checksum = method(file, "checksum");
         final var view = method(file, "view");
         assertTrue(checksum.typeDescriptor().scopedReceiver());
@@ -417,9 +420,14 @@ public final class ScopedValueTest {
                     public scoped fn view(): scoped Self = this;
                 }
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "scoped", function -> function.typeDescriptor(), value -> value.type(),
-                _ -> "scoped", "scoped", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "scoped",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "scoped",
+                "scoped",
+                true);
         final var path = Path.of("target", "scoped-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -428,10 +436,12 @@ public final class ScopedValueTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("scoped.File"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var view = file.methods().stream()
                     .filter(method -> method.name().equals("view"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(view.signature().scopedReceiver());
             assertTrue(view.signature().scopedResult());
         } finally {
@@ -442,7 +452,8 @@ public final class ScopedValueTest {
     private static Stmt.Method method(final Stmt.ClassDecl declaration, final String name) {
         return declaration.methods().stream()
                 .filter(method -> method.name().lexeme().equals(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
     private static void assertNoResolutionErrors(final String source) {
@@ -452,25 +463,26 @@ public final class ScopedValueTest {
 
     private static void assertResolutionError(final String source) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static void assertParseError(final String source) {
         final var result = parseWithDiagnostics(source);
-        assertFalse("Expected a parse error for: " + source, result.diagnostics().isEmpty());
+        assertFalse(
+                "Expected a parse error for: " + source, result.diagnostics().isEmpty());
     }
 
     private static ParseResult parseWithDiagnostics(final String source) {
-        return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
     }
 
     private static List<Stmt> parse(final String source) {

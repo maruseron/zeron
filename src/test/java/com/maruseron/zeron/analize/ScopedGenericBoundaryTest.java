@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertFalse;
@@ -138,33 +139,35 @@ public final class ScopedGenericBoundaryTest {
     }
 
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
-        final var result = new ResolutionService().resolveWithDiagnostics(
-                parse(source).compilationUnit().declarations());
+        final var result = new ResolutionService()
+                .resolveWithDiagnostics(parse(source).compilationUnit().declarations());
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static void assertNoResolutionErrors(final String source) {
-        final var result = new ResolutionService().resolveWithDiagnostics(
-                parse(source).compilationUnit().declarations());
+        final var result = new ResolutionService()
+                .resolveWithDiagnostics(parse(source).compilationUnit().declarations());
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
 
     private static void assertParseError(final String source) {
-        assertFalse("Expected a parse error for: " + source, parse(source).diagnostics().isEmpty());
+        assertFalse(
+                "Expected a parse error for: " + source,
+                parse(source).diagnostics().isEmpty());
     }
 
     private static void assertParseDiagnosticContaining(final String source, final String fragment) {
         final var diagnostics = parse(source).diagnostics();
         assertFalse("Expected a parse diagnostic for: " + source, diagnostics.isEmpty());
-        assertTrue("Expected a diagnostic containing '" + fragment + "' but got: " + diagnostics,
+        assertTrue(
+                "Expected a diagnostic containing '" + fragment + "' but got: " + diagnostics,
                 diagnostics.stream().anyMatch(diagnostic -> diagnostic.message().contains(fragment)));
     }
 
     private static ParseResult parse(final String source) {
-        return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
     }
 }

@@ -1,11 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.nio.file.Files;
@@ -202,8 +203,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     target.putAll(other);
                 }
                 """.formatted(hashPackage);
-        assertResolutionContains(parse("Main.zn", hashSource), hashPackage + ".Main",
-                hashPackage, "HashMap");
+        assertResolutionContains(parse("Main.zn", hashSource), hashPackage + ".Main", hashPackage, "HashMap");
 
         final var mergePackage = "indexedcollections.mixedmerge" + suffix();
         final var mergeSource = """
@@ -230,8 +230,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     return left.merge(right).size;
                 }
                 """.formatted(mergePackage);
-        assertResolutionContains(parse("Main.zn", mergeSource), mergePackage + ".Main",
-                mergePackage, "HashMap");
+        assertResolutionContains(parse("Main.zn", mergeSource), mergePackage + ".Main", mergePackage, "HashMap");
 
         final var fromMapPackage = "indexedcollections.mixedset" + suffix();
         final var fromMapSource = """
@@ -258,8 +257,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     return HashSet<Key>.fromMap(map).size;
                 }
                 """.formatted(fromMapPackage);
-        assertResolutionContains(parse("Main.zn", fromMapSource), fromMapPackage + ".Main",
-                fromMapPackage, "Expected");
+        assertResolutionContains(parse("Main.zn", fromMapSource), fromMapPackage + ".Main", fromMapPackage, "Expected");
     }
 
     @Test
@@ -294,8 +292,8 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     target.putAll(other);
                 }
                 """.formatted(sortedMapPackage);
-        assertResolutionContains(parse("Main.zn", sortedMapSource), sortedMapPackage + ".Main",
-                sortedMapPackage, "SortedMap");
+        assertResolutionContains(
+                parse("Main.zn", sortedMapSource), sortedMapPackage + ".Main", sortedMapPackage, "SortedMap");
 
         final var sortedSetPackage = "indexedcollections.mixedsortedset" + suffix();
         final var sortedSetSource = """
@@ -327,8 +325,8 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     return left.union(right).size;
                 }
                 """.formatted(sortedSetPackage);
-        assertResolutionContains(parse("Main.zn", sortedSetSource), sortedSetPackage + ".Main",
-                sortedSetPackage, "SortedSet");
+        assertResolutionContains(
+                parse("Main.zn", sortedSetSource), sortedSetPackage + ".Main", sortedSetPackage, "SortedSet");
 
         final var mergePackage = "indexedcollections.mixedgenericmerge" + suffix();
         final var mergeSource = """
@@ -359,8 +357,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     return mergeMaps(left, right).size;
                 }
                 """.formatted(mergePackage);
-        assertResolutionContains(parse("Main.zn", mergeSource), mergePackage + ".Main",
-                mergePackage, "HashMap");
+        assertResolutionContains(parse("Main.zn", mergeSource), mergePackage + ".Main", mergePackage, "HashMap");
     }
 
     @Test
@@ -385,8 +382,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                 public fn take(map: &HashMap<Key, Int>): Int = map.size;
                 public fn call(map: Map<Key, Int>): Int = take(map);
                 """.formatted(usePackage);
-        assertResolutionContains(parse("Main.zn", useSource), usePackage + ".Main",
-                usePackage, "HashMap");
+        assertResolutionContains(parse("Main.zn", useSource), usePackage + ".Main", usePackage, "HashMap");
 
         final var builderPackage = "indexedcollections.builder" + suffix();
         final var builderSource = """
@@ -406,8 +402,8 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                 }
                 public fn count(): Int = Set.of(Key.new(1)).size;
                 """.formatted(builderPackage);
-        assertResolutionContains(parse("Main.zn", builderSource), builderPackage + ".Main",
-                builderPackage, "Canonical evidence");
+        assertResolutionContains(
+                parse("Main.zn", builderSource), builderPackage + ".Main", builderPackage, "Canonical evidence");
     }
 
     @Test
@@ -446,20 +442,17 @@ public final class EvidenceIndexedCollectionAdoptionTest {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + ".Main", packageName,
-                    List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()},
+                    new java.net.URL[] {output.toUri().toURL()},
                     EvidenceIndexedCollectionAdoptionTest.class.getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(7, main.getMethod("run").invoke(null));
                 final var mapClass = loader.loadClass("zeron.collections.HashMap");
-                assertEquals(mapClass,
-                        main.getMethod("canonicalSize", mapClass).getParameterTypes()[0]);
-                assertEquals(mapClass,
-                        main.getMethod("indexedSize", mapClass).getParameterTypes()[0]);
+                assertEquals(mapClass, main.getMethod("canonicalSize", mapClass).getParameterTypes()[0]);
+                assertEquals(mapClass, main.getMethod("indexedSize", mapClass).getParameterTypes()[0]);
             }
         } finally {
             deleteTree(output);
@@ -473,30 +466,58 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(candidate -> candidate.qualifiedName().equals("zeron.collections.HashMap"))
-                .findFirst().orElseThrow();
-        assertEquals("kh", hashMapExport.typeParameters().getFirst()
-                .witnessBinders().getFirst().name());
+                .findFirst()
+                .orElseThrow();
+        assertEquals(
+                "kh",
+                hashMapExport
+                        .typeParameters()
+                        .getFirst()
+                        .witnessBinders()
+                        .getFirst()
+                        .name());
         final var hashSetExport = standardIndex.declarations().stream()
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(candidate -> candidate.qualifiedName().equals("zeron.collections.HashSet"))
-                .findFirst().orElseThrow();
-        assertEquals("kt", hashSetExport.typeParameters().getFirst()
-                .witnessBinders().getFirst().name());
+                .findFirst()
+                .orElseThrow();
+        assertEquals(
+                "kt",
+                hashSetExport
+                        .typeParameters()
+                        .getFirst()
+                        .witnessBinders()
+                        .getFirst()
+                        .name());
         final var sortedMapExport = standardIndex.declarations().stream()
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(candidate -> candidate.qualifiedName().equals("zeron.collections.SortedMap"))
-                .findFirst().orElseThrow();
-        assertEquals("ko", sortedMapExport.typeParameters().getFirst()
-                .witnessBinders().getFirst().name());
+                .findFirst()
+                .orElseThrow();
+        assertEquals(
+                "ko",
+                sortedMapExport
+                        .typeParameters()
+                        .getFirst()
+                        .witnessBinders()
+                        .getFirst()
+                        .name());
         final var sortedSetExport = standardIndex.declarations().stream()
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(candidate -> candidate.qualifiedName().equals("zeron.collections.SortedSet"))
-                .findFirst().orElseThrow();
-        assertEquals("ks", sortedSetExport.typeParameters().getFirst()
-                .witnessBinders().getFirst().name());
+                .findFirst()
+                .orElseThrow();
+        assertEquals(
+                "ks",
+                sortedSetExport
+                        .typeParameters()
+                        .getFirst()
+                        .witnessBinders()
+                        .getFirst()
+                        .name());
 
         final var suffix = suffix();
         final var libraryPackage = "indexedcollectionlib" + suffix;
@@ -518,7 +539,8 @@ public final class EvidenceIndexedCollectionAdoptionTest {
                     fn hash(): Long = 0L;
                 }
                 """.formatted(libraryPackage));
-        final var client = parse("Main.zn", """
+        final var client =
+                parse("Main.zn", """
                 package %s;
                 import zeron.collections.HashMap;
                 import %s.Key;
@@ -546,14 +568,15 @@ public final class EvidenceIndexedCollectionAdoptionTest {
 
             deleteTree(Path.of("dist"));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), clientPackage + ".Main", clientPackage,
-                    List.of(libraryIndex));
+                    List.of(client), clientPackage + ".Main", clientPackage, List.of(libraryIndex));
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.classLoader(
-                    Path.of("dist"), libraryRoot)) {
-                assertEquals(19, loader.loadClass(clientPackage + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
+                assertEquals(
+                        19,
+                        loader.loadClass(clientPackage + ".Main")
+                                .getMethod("run")
+                                .invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -561,15 +584,14 @@ public final class EvidenceIndexedCollectionAdoptionTest {
         }
     }
 
-    private static void assertResolutionContains(final CompilationUnit unit, final String mainClass,
-                                                 final String packageName, final String expected) {
+    private static void assertResolutionContains(
+            final CompilationUnit unit, final String mainClass, final String packageName, final String expected) {
         final var error = resolutionError(unit, mainClass, packageName);
         assertTrue(error.getMessage(), error.getMessage().contains(expected));
     }
 
-    private static ResolutionError resolutionError(final CompilationUnit unit,
-                                                   final String mainClass,
-                                                   final String packageName) {
+    private static ResolutionError resolutionError(
+            final CompilationUnit unit, final String mainClass, final String packageName) {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
@@ -580,20 +602,21 @@ public final class EvidenceIndexedCollectionAdoptionTest {
         }
     }
 
-    private static Object runStatic(final CompilationUnit unit, final String packageName,
-                                    final String className, final String methodName) throws Exception {
+    private static Object runStatic(
+            final CompilationUnit unit, final String packageName, final String className, final String methodName)
+            throws Exception {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + "." + className, packageName,
-                    List.of(), true, List.of(), output);
+                    List.of(unit), packageName + "." + className, packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()},
+                    new java.net.URL[] {output.toUri().toURL()},
                     EvidenceIndexedCollectionAdoptionTest.class.getClassLoader())) {
                 return loader.loadClass(packageName + "." + className)
-                        .getMethod(methodName).invoke(null);
+                        .getMethod(methodName)
+                        .invoke(null);
             }
         } finally {
             deleteTree(output);
@@ -601,8 +624,7 @@ public final class EvidenceIndexedCollectionAdoptionTest {
     }
 
     private static CompilationUnit parse(final String path, final String source) {
-        final var parsed = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var parsed = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         if (!parsed.diagnostics().isEmpty()) {
             throw new AssertionError(parsed.diagnostics().toString());
         }

@@ -1,14 +1,13 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -33,8 +32,8 @@ public final class NullableTypeParameterBodyTest {
 
     @Test
     public void rejectsUncheckedUsesOfNullableTypeParameterValues() {
-        final var memberAccess = CONTRACTS
-                + "fn describe<T: Printable admits nullable>(value: T): String = value.text();";
+        final var memberAccess =
+                CONTRACTS + "fn describe<T: Printable admits nullable>(value: T): String = value.text();";
         final var useBeforeCheck = CONTRACTS + """
                 fn checkedTooLate<T: Printable admits nullable>(value: T): String {
                     let text = value.text();
@@ -59,11 +58,12 @@ public final class NullableTypeParameterBodyTest {
                 }
                 """;
 
-        for (final var source : List.of(memberAccess, useBeforeCheck, leakedArgument,
-                boundOperation, invalidatedRefinement)) {
-            final var failure = assertThrows(source, ResolutionError.class,
-                    () -> new ResolutionService().resolve(parse(source)));
-            assertEquals(source, "ZR2025", failure.toDiagnostic("nullable.zn").code().toString());
+        for (final var source :
+                List.of(memberAccess, useBeforeCheck, leakedArgument, boundOperation, invalidatedRefinement)) {
+            final var failure =
+                    assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
+            assertEquals(
+                    source, "ZR2025", failure.toDiagnostic("nullable.zn").code().toString());
             assertTrue(source, failure.getMessage().contains("may be null"));
         }
     }
@@ -132,15 +132,14 @@ public final class NullableTypeParameterBodyTest {
                 "fn firstOf<T admits nullable>(values: Array<T>): T = values[0]; "
                         + "let nulls: Array<String?> = [null]; "
                         + "let bad: String = firstOf(nulls);")) {
-            assertThrows(source, ResolutionError.class,
-                    () -> new ResolutionService().resolve(parse(source)));
+            assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
 
     @Test
     public void movesNullableTypeParameterValuesWithoutRunTimeChecks() throws Exception {
-        final var className = "NullableTypeParameterValue"
-                + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "NullableTypeParameterValue" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var source = parse("""
                 fn identityOf<T admits nullable>(value: T): T = value;
@@ -154,7 +153,8 @@ public final class NullableTypeParameterBodyTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertNull(generated.getMethod("describeNull").invoke(null));
                 assertEquals("text", generated.getMethod("describeText").invoke(null));
@@ -166,10 +166,11 @@ public final class NullableTypeParameterBodyTest {
     }
 
     private static List<Stmt> parse(final String source) {
-        final var parsed = Parser.of(Scanner.from(source, "NullableTypeParameters.zn")
-                        .scanWithDiagnostics())
+        final var parsed = Parser.of(
+                        Scanner.from(source, "NullableTypeParameters.zn").scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics("NullableTypeParameters.zn");
-        if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
+        if (!parsed.diagnostics().isEmpty())
+            throw new AssertionError(parsed.diagnostics().toString());
         return parsed.compilationUnit().declarations();
     }
 }

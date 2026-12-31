@@ -1,15 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.runtime.HashSupport;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -49,23 +48,31 @@ public final class HashableTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42L, generated.getMethod("hashInt").invoke(null));
-                assertEquals(Double.doubleToLongBits(Double.NaN),
+                assertEquals(
+                        Double.doubleToLongBits(Double.NaN),
                         generated.getMethod("hashFloat", double.class).invoke(null, Double.NaN));
-                assertEquals(Double.doubleToLongBits(-0.0d),
+                assertEquals(
+                        Double.doubleToLongBits(-0.0d),
                         generated.getMethod("hashFloat", double.class).invoke(null, -0.0d));
-                assertEquals(Double.doubleToLongBits(0.0d),
+                assertEquals(
+                        Double.doubleToLongBits(0.0d),
                         generated.getMethod("hashFloat", double.class).invoke(null, 0.0d));
-                assertEquals(1231L,
-                        generated.getMethod("hashBoolean", boolean.class).invoke(null, true));
-                assertEquals(HashSupport.hashString("Zeron"),
+                assertEquals(
+                        1231L, generated.getMethod("hashBoolean", boolean.class).invoke(null, true));
+                assertEquals(
+                        HashSupport.hashString("Zeron"),
                         generated.getMethod("hashString", String.class).invoke(null, "Zeron"));
                 assertEquals(0L, generated.getMethod("hashUnit").invoke(null));
-                assertEquals(42L, generated.getMethod("hashNullableInt", Integer.class).invoke(null, 42));
-                assertEquals(0L, generated.getMethod("hashNullableInt", Integer.class)
-                        .invoke(null, new Object[]{null}));
+                assertEquals(
+                        42L,
+                        generated.getMethod("hashNullableInt", Integer.class).invoke(null, 42));
+                assertEquals(
+                        0L,
+                        generated.getMethod("hashNullableInt", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(0L, generated.getMethod("hashNullableNull").invoke(null));
                 assertEquals(43L, generated.getMethod("hashNullableGenericInt").invoke(null));
                 assertEquals(0L, generated.getMethod("hashNullableGenericNull").invoke(null));
@@ -74,7 +81,8 @@ public final class HashableTest {
                 final var low = 0x0000_0002_0000_0001L;
                 assertEquals(high, generated.getMethod("hashLong", long.class).invoke(null, high));
                 assertEquals(low, generated.getMethod("hashLong", long.class).invoke(null, low));
-                assertNotEquals(generated.getMethod("hashLong", long.class).invoke(null, high),
+                assertNotEquals(
+                        generated.getMethod("hashLong", long.class).invoke(null, high),
                         generated.getMethod("hashLong", long.class).invoke(null, low));
             }
         } finally {

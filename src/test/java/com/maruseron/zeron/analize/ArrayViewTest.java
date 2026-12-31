@@ -1,20 +1,19 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.IntrinsicDefinition;
 import com.maruseron.zeron.domain.IntrinsicId;
 import com.maruseron.zeron.domain.IntrinsicRegistry;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,10 +39,10 @@ public final class ArrayViewTest {
 
         final var result = resolver.resolve(statements);
 
-        assertEquals(new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())),
+        assertEquals(
+                new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())),
                 bindingType(result, statements, "values"));
-        assertEquals(TypeDescriptor.arrayOf(TypeDescriptor.ofInt()),
-                bindingType(result, statements, "readonly"));
+        assertEquals(TypeDescriptor.arrayOf(TypeDescriptor.ofInt()), bindingType(result, statements, "readonly"));
         assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "firstValue"));
         assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "size"));
     }
@@ -59,23 +58,20 @@ public final class ArrayViewTest {
 
         final var declaration = (Stmt.Var) statements.getFirst();
         final var literal = (Expr.ArrayLiteral) declaration.initializer();
-        assertEquals(new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())),
-                literal.getType());
+        assertEquals(new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())), literal.getType());
         assertEquals(IntrinsicId.ARRAY_LITERAL, literal.intrinsicOperation().id());
         assertTrue(literal.intrinsicOperation().parameterTypes().isEmpty());
 
         final var fromArgument = (Stmt.Function) statements.get(2);
         final var call = (Expr.Call) ((Stmt.Return) fromArgument.body().getFirst()).value();
         final var argument = (Expr.ArrayLiteral) call.arguments.getFirst();
-        assertEquals(new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())),
-                argument.getType());
+        assertEquals(new ReferenceDescriptor(TypeDescriptor.arrayOf(TypeDescriptor.ofInt())), argument.getType());
 
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse("let values = [];")));
+        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("let values = [];")));
     }
 
-        @Test
-        public void resolvesArraySyntaxToStableTypedIntrinsicOperations() {
+    @Test
+    public void resolvesArraySyntaxToStableTypedIntrinsicOperations() {
         final var statements = parse("""
             let values = [1, 2];
             fn first(values: Array<Int>): Int { return values[0]; }
@@ -92,46 +88,49 @@ public final class ArrayViewTest {
         assertEquals(TypeDescriptor.ofInt(), literalOperation.parameterTypes().getFirst());
         assertEquals(literal.getType(), literalOperation.resultType());
 
-        final var read = (Expr.Index) ((Stmt.Return) ((Stmt.Function) statements.get(1)).body().getFirst()).value();
+        final var read = (Expr.Index)
+                ((Stmt.Return) ((Stmt.Function) statements.get(1)).body().getFirst()).value();
         assertEquals(IntrinsicId.ARRAY_READ, read.intrinsicOperation().id());
         assertEquals(2, read.intrinsicOperation().parameterTypes().size());
         assertEquals(TypeDescriptor.ofInt(), read.intrinsicOperation().resultType());
 
         final var write = (Expr.IndexAssignment)
-            ((Stmt.Expression) ((Stmt.Function) statements.get(2)).body().getFirst()).expression();
+                ((Stmt.Expression) ((Stmt.Function) statements.get(2)).body().getFirst()).expression();
         assertEquals(IntrinsicId.ARRAY_WRITE, write.intrinsicOperation().id());
-        assertEquals(TypeDescriptor.ofInt(), write.intrinsicOperation().parameterTypes().get(2));
+        assertEquals(
+                TypeDescriptor.ofInt(),
+                write.intrinsicOperation().parameterTypes().get(2));
         assertEquals(TypeDescriptor.ofUnit(), write.intrinsicOperation().resultType());
         assertEquals(TypeDescriptor.ofInt(), write.getType());
 
         final var length = (Expr.Property)
-            ((Stmt.Return) ((Stmt.Function) statements.get(3)).body().getFirst()).value();
+                ((Stmt.Return) ((Stmt.Function) statements.get(3)).body().getFirst()).value();
         assertEquals(IntrinsicId.ARRAY_LENGTH, length.intrinsicOperation().id());
         assertEquals(TypeDescriptor.ofInt(), length.intrinsicOperation().resultType());
-        }
+    }
 
-        @Test
-        public void rejectsDuplicateIntrinsicIdsAndPropertyBindings() {
+    @Test
+    public void rejectsDuplicateIntrinsicIdsAndPropertyBindings() {
         final var registry = IntrinsicRegistry.standard();
         final var length = registry.require(IntrinsicId.ARRAY_LENGTH);
         final var read = registry.require(IntrinsicId.ARRAY_READ);
 
-        assertThrows(IllegalArgumentException.class,
-            () -> IntrinsicRegistry.of(List.of(length, length)));
-        assertThrows(IllegalArgumentException.class,
-            () -> IntrinsicRegistry.of(List.of(
-                new IntrinsicDefinition(length.id(), length.signature(), "size"),
-                new IntrinsicDefinition(read.id(), read.signature(), "size"))));
-        }
+        assertThrows(IllegalArgumentException.class, () -> IntrinsicRegistry.of(List.of(length, length)));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> IntrinsicRegistry.of(List.of(
+                        new IntrinsicDefinition(length.id(), length.signature(), "size"),
+                        new IntrinsicDefinition(read.id(), read.signature(), "size"))));
+    }
 
     @Test
     public void rejectsWritingThroughReadOnlyArrayAndUpgradingItsView() {
         for (final var source : List.of(
-            "fn test() { let values: Array<Int> = [1]; values[0] = 2; }",
-            "fn test() { let values: Array<Int> = [1]; let writable: &Array<Int> = values; }",
-            "fn test() { let mut values: Array<Int> = [1]; values[0] = 2; }",
-            "fn test() { let values: &Array<Int> = [1]; values[0] = \"wrong\"; }",
-            "fn test() { let values: &Array<Int> = [1]; let wrong: Array<String> = values; }")) {
+                "fn test() { let values: Array<Int> = [1]; values[0] = 2; }",
+                "fn test() { let values: Array<Int> = [1]; let writable: &Array<Int> = values; }",
+                "fn test() { let mut values: Array<Int> = [1]; values[0] = 2; }",
+                "fn test() { let values: &Array<Int> = [1]; values[0] = \"wrong\"; }",
+                "fn test() { let values: &Array<Int> = [1]; let wrong: Array<String> = values; }")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -186,7 +185,8 @@ public final class ArrayViewTest {
 
     @Test
     public void writesThroughMutableViewAndCompilerExecutesArrayOperations() throws Exception {
-        final var className = "ArrayViewGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ArrayViewGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn arrayRead(index: Int): Int {
@@ -220,26 +220,32 @@ public final class ArrayViewTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var method = loader.loadClass(className).getMethod("arrayRead", int.class);
                 assertEquals(10, method.invoke(null, 1));
                 final Object[] values = {2};
-                assertEquals(16, loader.loadClass(className)
-                        .getMethod("arrayWriteResult", Object[].class, int.class, int.class)
-                        .invoke(null, values, 0, 8));
+                assertEquals(
+                        16,
+                        loader.loadClass(className)
+                                .getMethod("arrayWriteResult", Object[].class, int.class, int.class)
+                                .invoke(null, values, 0, 8));
                 assertEquals(8, values[0]);
                 final Object[] longValues = {1L};
-                assertEquals(9L, loader.loadClass(className)
-                        .getMethod("longWriteResult", Object[].class, long.class)
-                        .invoke(null, longValues, 9L));
+                assertEquals(
+                        9L,
+                        loader.loadClass(className)
+                                .getMethod("longWriteResult", Object[].class, long.class)
+                                .invoke(null, longValues, 9L));
                 assertEquals(9L, longValues[0]);
-                final var failure = assertThrows(InvocationTargetException.class,
-                        () -> method.invoke(null, 2));
+                final var failure = assertThrows(InvocationTargetException.class, () -> method.invoke(null, 2));
                 assertTrue(failure.getCause() instanceof IndexOutOfBoundsException);
                 assertNull(loader.loadClass(className).getMethod("nullableRead").invoke(null));
-                assertEquals(2.5, loader.loadClass(className).getMethod("floatRead").invoke(null));
-                assertEquals(false, loader.loadClass(className).getMethod("booleanRead").invoke(null));
+                assertEquals(
+                        2.5, loader.loadClass(className).getMethod("floatRead").invoke(null));
+                assertEquals(
+                        false,
+                        loader.loadClass(className).getMethod("booleanRead").invoke(null));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -248,7 +254,8 @@ public final class ArrayViewTest {
 
     @Test
     public void emitsByteArrayLengthReadsAndWritesAgainstJvmByteArrays() throws Exception {
-        final var className = "ByteArrayGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ByteArrayGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn byteRead(values: ByteArray, index: Int): Byte = values[index];
@@ -266,16 +273,21 @@ public final class ArrayViewTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 final byte[] bytes = {(byte) 0x80, 0};
                 assertEquals(2, generated.getMethod("byteLength", byte[].class).invoke(null, (Object) bytes));
-                assertEquals((byte) 0x80,
+                assertEquals(
+                        (byte) 0x80,
                         generated.getMethod("byteRead", byte[].class, int.class).invoke(null, bytes, 0));
-                assertEquals((byte) 0xFF, generated.getMethod("byteWriteResult", byte[].class, int.class, byte.class)
-                        .invoke(null, bytes, 1, (byte) 0xFF));
-                generated.getMethod("byteWrite", byte[].class, int.class, byte.class)
+                assertEquals(
+                        (byte) 0xFF,
+                        generated
+                                .getMethod("byteWriteResult", byte[].class, int.class, byte.class)
+                                .invoke(null, bytes, 1, (byte) 0xFF));
+                generated
+                        .getMethod("byteWrite", byte[].class, int.class, byte.class)
                         .invoke(null, bytes, 1, (byte) 0xFF);
                 assertEquals((byte) 0xFF, bytes[1]);
             }
@@ -286,7 +298,8 @@ public final class ArrayViewTest {
 
     @Test
     public void convertsBytesUsingUnsignedLanguageValues() throws Exception {
-        final var className = "ByteConversionsGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ByteConversionsGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn byteToInt(value: Byte): Int = value.toInt();
@@ -302,7 +315,7 @@ public final class ArrayViewTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(0, generated.getMethod("byteToInt", byte.class).invoke(null, (byte) 0));
@@ -320,7 +333,8 @@ public final class ArrayViewTest {
 
     @Test
     public void contextualArrayLiteralArgumentsProjectMutableElementsInConstructorsAndGenericCalls() throws Exception {
-        final var className = "ArrayContextualGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ArrayContextualGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 type Address = (city: String, country: String);
@@ -352,7 +366,8 @@ public final class ArrayViewTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("Paris", generated.getMethod("personCity").invoke(null));
                 assertEquals(1, generated.getMethod("explicitBoxSize").invoke(null));
@@ -369,26 +384,22 @@ public final class ArrayViewTest {
 
     @Test
     public void contextualArrayLiteralsStillRejectMutableElementUpgradesAndInvariantReferences() {
-        for (final var source : List.of(
-                """
+        for (final var source : List.of("""
                 type Address = (city: String, country: String);
                 fn takes(values: Array<&Address>): Unit = ();
                 fn invalid(plain: Address): Unit = takes([plain]);
-                """,
-                """
+                """, """
                 type Address = (city: String, country: String);
                 class Box<T> {
                     items: Array<T>;
                     public constructor new;
                 }
                 fn invalid(plain: Address): Box<&Address> = Box<&Address>.new([plain]);
-                """,
-                """
+                """, """
                 type Address = (city: String, country: String);
                 fn first<T>(values: Array<T>): T = values[0];
                 fn invalid(plain: Address): &Address = first<&Address>([plain]);
-                """,
-                """
+                """, """
                 type Address = (city: String, country: String);
                 fn invalid(values: &Array<&Address>): Unit {
                     let upgraded: &Array<Address> = values;
@@ -402,9 +413,8 @@ public final class ArrayViewTest {
         return Parser.of(Scanner.from(source).scanTokens()).parse();
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                              final List<Stmt> statements,
-                                              final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)

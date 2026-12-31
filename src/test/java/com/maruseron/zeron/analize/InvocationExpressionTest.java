@@ -1,14 +1,13 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -63,14 +62,17 @@ public final class InvocationExpressionTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42, generated.getMethod("threeLevels").invoke(null));
                 assertEquals(42, generated.getMethod("curried").invoke(null));
                 assertEquals(81, generated.getMethod("partialResult").invoke(null));
                 assertEquals(42, generated.getMethod("grouped").invoke(null));
-                assertEquals(42, generated.getMethod("conditional", boolean.class).invoke(null, true));
-                assertEquals(40, generated.getMethod("conditional", boolean.class).invoke(null, false));
+                assertEquals(
+                        42, generated.getMethod("conditional", boolean.class).invoke(null, true));
+                assertEquals(
+                        40, generated.getMethod("conditional", boolean.class).invoke(null, false));
                 assertEquals(42, generated.getMethod("trailing").invoke(null));
                 assertEquals(84, generated.getMethod("readCallback").invoke(null));
                 assertEquals(42, generated.getMethod("indexed").invoke(null));
@@ -78,8 +80,11 @@ public final class InvocationExpressionTest {
                 assertEquals(42, generated.getMethod("safeCall", boolean.class).invoke(null, true));
                 assertNull(generated.getMethod("safeCall", boolean.class).invoke(null, false));
                 assertEquals(42, generated.getMethod("safeNonNull").invoke(null));
-                assertEquals(1, generated.getMethod("safeWithArgument", boolean.class).invoke(null, true));
-                assertNull(generated.getMethod("safeWithArgument", boolean.class).invoke(null, false));
+                assertEquals(
+                        1,
+                        generated.getMethod("safeWithArgument", boolean.class).invoke(null, true));
+                assertNull(
+                        generated.getMethod("safeWithArgument", boolean.class).invoke(null, false));
                 assertEquals(1, generated.getMethod("argumentCount").invoke(null));
             }
         } finally {
@@ -89,7 +94,8 @@ public final class InvocationExpressionTest {
 
     @Test
     public void invokesGenericAndRankTwoFunctionValues() throws Exception {
-        final var className = "InvokeGenericValues" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "InvokeGenericValues" + UUID.randomUUID().toString().replace("-", "");
         final var source = parse("""
                 fn makeIdentity(): <T> (T) -> T = <T> (value: T) -> value;
                 let selfIdentity: <T> (T) -> T = <T> (value: T) -> value;
@@ -105,11 +111,13 @@ public final class InvocationExpressionTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(42, generated.getMethod("genericResult").invoke(null));
                 assertEquals("value", generated.getMethod("rankTwoResult").invoke(null));
-                assertEquals(42, generated.getMethod("safeGeneric", boolean.class).invoke(null, true));
+                assertEquals(
+                        42, generated.getMethod("safeGeneric", boolean.class).invoke(null, true));
                 assertNull(generated.getMethod("safeGeneric", boolean.class).invoke(null, false));
             }
         } finally {
@@ -147,7 +155,8 @@ public final class InvocationExpressionTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(1, generated.getMethod("invoked").invoke(null));
                 assertEquals(1, generated.getMethod("count").invoke(null));
@@ -167,11 +176,14 @@ public final class InvocationExpressionTest {
                 "class Runner { public run(): Int = 1; }"
                         + " fn makeReceiver(): Runner.() -> Int = () -> 1;"
                         + " fn invalid(): Int = makeReceiver()();")) {
-            final var error = assertThrows(ResolutionError.class,
+            final var error = assertThrows(
+                    ResolutionError.class,
                     () -> new ResolutionService().resolve(parse(source).declarations()));
-            assertTrue(error.getMessage(), error.getMessage().contains("function value")
-                    || error.getMessage().contains("null")
-                    || error.getMessage().contains("receiver"));
+            assertTrue(
+                    error.getMessage(),
+                    error.getMessage().contains("function value")
+                            || error.getMessage().contains("null")
+                            || error.getMessage().contains("receiver"));
         }
     }
 

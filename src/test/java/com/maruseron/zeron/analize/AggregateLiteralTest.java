@@ -1,17 +1,17 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -95,7 +95,7 @@ import zeron.collections.ArrayList;
         compiler.resolve();
         compiler.compile();
         try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                new java.net.URL[] {Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
             final var program = loader.loadClass(programName);
             assertEquals(42, program.getMethod("productLiteral").invoke(null));
             assertEquals(7, program.getMethod("dataLiteral").invoke(null));
@@ -143,7 +143,9 @@ public class Hidden {
                 }
                 fn invalid(): Hidden = [1, 2];
                 """);
-        assertThrows(ResolutionError.class, () -> compileUnit("""
+        assertThrows(
+                ResolutionError.class,
+                () -> compileUnit("""
                 import zeron.collections.HashSet;
                 public class Box {
                     public constructor new;
@@ -175,11 +177,15 @@ public type Pair<A, B> = (left: A, right: B);
                     """.formatted(libraryPackage);
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("library/Shelf.zn", librarySource)),
-                    libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var clientSource = """
                     package %s;
                     import %s.Shelf;
@@ -188,14 +194,24 @@ public type Pair<A, B> = (left: A, right: B);
                     """.formatted(clientPackage, libraryPackage);
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseUnit("client/Main.zn", clientSource)),
-                    clientPackage + ".Main", clientPackage, List.of(index), true, List.of(), clientOutput);
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals(3, loader.loadClass(clientPackage + ".Main")
-                        .getMethod("run").invoke(null));
+                assertEquals(
+                        3,
+                        loader.loadClass(clientPackage + ".Main")
+                                .getMethod("run")
+                                .invoke(null));
             }
         } finally {
             deleteTree(clientOutput);
@@ -215,13 +231,16 @@ public type Pair<A, B> = (left: A, right: B);
                 public fn inferredFromTypeParameter(value: List<Int>): Int =
                     genericIdentity([4, 5])[0] + value.size;
                 """, "AggregateLegacyProgram").resolve();
-        assertThrows(ResolutionError.class, () -> compileUnit("""
+        assertThrows(
+                ResolutionError.class,
+                () -> compileUnit("""
                 fn invalid(): Array<Int> = ["text"];
                 """, "AggregateInvalidArray").resolve());
     }
 
     private static void assertDiagnostic(final String source) {
-        final var error = assertThrows(ResolutionError.class,
+        final var error = assertThrows(
+                ResolutionError.class,
                 () -> compileUnit(source, "AggregateInvalid").resolve());
         assertTrue(error.getMessage(), error.getMessage().toLowerCase().contains("aggregate literal"));
     }
@@ -236,8 +255,7 @@ public type Pair<A, B> = (left: A, right: B);
     }
 
     private static CompilationUnit parseUnit(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path root) throws IOException {

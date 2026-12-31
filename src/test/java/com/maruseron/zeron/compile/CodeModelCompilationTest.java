@@ -1,22 +1,19 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 public final class CodeModelCompilationTest {
     private static final String SOURCE_PATH = "CodeModelTest.zn";
@@ -479,15 +476,19 @@ public final class CodeModelCompilationTest {
     public void reportsSourceLocations() throws Exception {
         withCompiledFixture((main, loader) -> {
             assertEquals(SOURCE_PATH, invoke(main, "modelLocationFile"));
-            assertEquals(lineContaining(FIXTURE, "preserveUser(user -> user.active).location.startLine"),
+            assertEquals(
+                    lineContaining(FIXTURE, "preserveUser(user -> user.active).location.startLine"),
                     invoke(main, "modelLocationLine"));
-            assertEquals(lineContaining(FIXTURE,
-                            "preserveUser(user -> user.active and user.age > 3).body.location.startLine"),
+            assertEquals(
+                    lineContaining(
+                            FIXTURE, "preserveUser(user -> user.active and user.age > 3).body.location.startLine"),
                     invoke(main, "nodeLocationLine"));
             assertEquals(SOURCE_PATH, invoke(main, "synthesizedLocationFile"));
-            assertEquals(lineContaining(FIXTURE, "preserveText(User::name).location.startLine"),
+            assertEquals(
+                    lineContaining(FIXTURE, "preserveText(User::name).location.startLine"),
                     invoke(main, "synthesizedLocationLine"));
-            assertEquals(lineContaining(FIXTURE, "preserveText/*marker*/(user -> user.name)"),
+            assertEquals(
+                    lineContaining(FIXTURE, "preserveText/*marker*/(user -> user.name)"),
                     invoke(main, "lambdaLocationLine"));
         });
     }
@@ -550,7 +551,8 @@ public final class CodeModelCompilationTest {
     }
 
     private static void assertResolutionFails(final String packageName, final String body) {
-        final var compiler = compilerFor(packageName, """
+        final var compiler =
+                compilerFor(packageName, """
                 package %s;
                 %s
                 """.formatted(packageName, body), Path.of("target", "zeron-" + packageName));
@@ -566,12 +568,11 @@ public final class CodeModelCompilationTest {
         final var unit = parse(SOURCE_PATH, FIXTURE);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    "codemodelfixture.Main", "codemodelfixture", List.of(), true, List.of(), output);
+                    List.of(unit), "codemodelfixture.Main", "codemodelfixture", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, CodeModelCompilationTest.class.getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, CodeModelCompilationTest.class.getClassLoader())) {
                 check.run(loader.loadClass("codemodelfixture.Main"), loader);
             }
         } finally {
@@ -579,19 +580,22 @@ public final class CodeModelCompilationTest {
         }
     }
 
-    private static Object invoke(final Class<?> main, final String name, final Object... arguments)
-            throws Exception {
+    private static Object invoke(final Class<?> main, final String name, final Object... arguments) throws Exception {
         final var types = new Class<?>[arguments.length];
         for (int index = 0; index < arguments.length; index++) {
             final var argument = arguments[index];
-            types[index] = argument == null ? String.class
-                    : argument instanceof Integer ? int.class
-                    : argument instanceof Long ? long.class
-                    : argument instanceof Character ? char.class
-                    : argument instanceof Class<?> type ? type
-                    : argument.getClass();
+            types[index] = argument == null
+                    ? String.class
+                    : argument instanceof Integer
+                            ? int.class
+                            : argument instanceof Long
+                                    ? long.class
+                                    : argument instanceof Character
+                                            ? char.class
+                                            : argument instanceof Class<?> type ? type : argument.getClass();
         }
-        if (name.equals("captureNullableTag") || name.equals("captureNullableType")
+        if (name.equals("captureNullableTag")
+                || name.equals("captureNullableType")
                 || name.equals("captureNullableText")) {
             types[0] = String.class;
         }
@@ -610,12 +614,15 @@ public final class CodeModelCompilationTest {
         throw new AssertionError("Source does not contain '" + needle + "'");
     }
 
-    private static CompilationService compilerFor(final String packageName,
-                                                  final String source,
-                                                  final Path output) {
+    private static CompilationService compilerFor(final String packageName, final String source, final Path output) {
         return CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parse(SOURCE_PATH, source)),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                packageName + ".Main",
+                packageName,
+                List.of(),
+                true,
+                List.of(),
+                output);
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
@@ -630,7 +637,8 @@ public final class CodeModelCompilationTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

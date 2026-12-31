@@ -3,15 +3,16 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.FunctionShapeNames;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
-import java.net.URLClassLoader;
 import java.lang.reflect.Proxy;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -64,7 +65,7 @@ public final class GenericFunctionTest {
 
     @Test
     public void mutableAdmissibilityDefaultsToReadOnlyAndCanBeOptedInto() {
-                new ResolutionService().resolve(parse("""
+        new ResolutionService().resolve(parse("""
                         class Widget { public constructor new; }
                         fn carry<T admits mutable>(value: T): T = value;
                         fn nullableAndMutable<T admits nullable + mutable>(value: T): T = value;
@@ -72,14 +73,14 @@ public final class GenericFunctionTest {
                         fn useNullable(value: Widget?): Widget? = nullableAndMutable(value);
                         """));
 
-                for (final var source : List.of(
-                        "class Widget { public constructor new; } "
-                                + "fn identity<T>(value: T): T = value; "
-                                + "fn invalid(value: &Widget): &Widget = identity(value);",
-                        "fn identity<T>(value: T): T = value; "
-                                + "fn forward<T admits mutable>(value: T): T = identity(value);")) {
-                    assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
-                }
+        for (final var source : List.of(
+                "class Widget { public constructor new; } "
+                        + "fn identity<T>(value: T): T = value; "
+                        + "fn invalid(value: &Widget): &Widget = identity(value);",
+                "fn identity<T>(value: T): T = value; "
+                        + "fn forward<T admits mutable>(value: T): T = identity(value);")) {
+            assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
+        }
     }
 
     @Test
@@ -143,8 +144,7 @@ public final class GenericFunctionTest {
                 "class Operations { public constructor new; "
                         + "public identity<T>(value: T): T = value; } "
                         + "fn invalid(value: String?): String? = Operations.new().identity(value);",
-                "fn identity<T>(value: T): T = value; "
-                        + "fn invalid(value: String?): String? = identity(value);",
+                "fn identity<T>(value: T): T = value; " + "fn invalid(value: String?): String? = identity(value);",
                 "fn invalid(value: Int?): Result<Int?, String> = Result<Int?, String>.Ok(value);")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
@@ -186,7 +186,8 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("inferredCall").invoke(null));
                 assertEquals("explicit", generated.getMethod("explicitCall").invoke(null));
@@ -203,8 +204,7 @@ public final class GenericFunctionTest {
                 assertEquals("U", echoMethod.getGenericReturnType().getTypeName());
                 final var chooseMethod = echoClass.getMethod("choose", Object.class);
                 assertEquals("T", chooseMethod.getGenericReturnType().getTypeName());
-                final var contractMethod = loader.loadClass("Transform")
-                        .getMethod("echo", Object.class);
+                final var contractMethod = loader.loadClass("Transform").getMethod("echo", Object.class);
                 assertEquals("V", contractMethod.getTypeParameters()[0].getName());
             }
         } finally {
@@ -244,9 +244,9 @@ public final class GenericFunctionTest {
                 "fn narrow(value: Int): Unit = (); "
                         + "fn use(callback: (Any?) -> Unit): Unit = callback(null); "
                         + "fn invalid(): Unit = use(narrow);",
-            "fn identity<T>(value: T): T = value; let value = identity<Missing>(1);",
-            "fn use<T>(operation: (T) -> Unit): Unit {} "
-                    + "fn test(): Unit { use(value -> { print(value); }); }")) {
+                "fn identity<T>(value: T): T = value; let value = identity<Missing>(1);",
+                "fn use<T>(operation: (T) -> Unit): Unit {} "
+                        + "fn test(): Unit { use(value -> { print(value); }); }")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -254,8 +254,7 @@ public final class GenericFunctionTest {
     @Test
     public void rejectsOperationsWithoutAValidReadonlyContractBound() {
         for (final var source : List.of(
-                "contract Named { name(): String; } "
-                        + "fn invalid<T>(value: T): String = value.name();",
+                "contract Named { name(): String; } " + "fn invalid<T>(value: T): String = value.name();",
                 "contract Named { name(): String; } "
                         + "fn display<T: Named>(value: T): String = value.name(); "
                         + "fn invalid(): String = display(42);",
@@ -268,7 +267,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void resolvesAndExecutesReadonlyContractBounds() throws Exception {
-        final var className = "GenericContractBounds" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "GenericContractBounds" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var personFile = Path.of("dist", "Person.class");
         final var contractFile = Path.of("dist", "Named.class");
@@ -294,7 +294,8 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("Ada", generated.getMethod("inferred").invoke(null));
                 assertEquals("Grace", generated.getMethod("explicit").invoke(null));
@@ -309,7 +310,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void resolvesMultipleContractBoundsOnFunctionsAndMethods() throws Exception {
-        final var className = "MultipleContractBounds" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "MultipleContractBounds" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var itemFile = Path.of("dist", "MultiBoundItem.class");
         final var formatterFile = Path.of("dist", "FormatterImpl.class");
@@ -356,29 +358,44 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("A[A]", generated.getMethod("inferredFunctionCall").invoke(null));
                 assertEquals("B[B]", generated.getMethod("explicitFunctionCall").invoke(null));
-                assertEquals("E[E]", generated.getMethod("specializedFunctionReference").invoke(null));
+                assertEquals(
+                        "E[E]",
+                        generated.getMethod("specializedFunctionReference").invoke(null));
                 assertEquals("C[C]", generated.getMethod("genericMethodCall").invoke(null));
                 assertEquals("D[D]", generated.getMethod("contractMethodCall").invoke(null));
 
-                final var functionBounds = generated.getMethod("combine", Object.class)
-                        .getTypeParameters()[0].getBounds();
-                assertEquals(List.of("Object", "Named", "Encodable"),
+                final var functionBounds = generated
+                        .getMethod("combine", Object.class)
+                        .getTypeParameters()[0]
+                        .getBounds();
+                assertEquals(
+                        List.of("Object", "Named", "Encodable"),
                         java.util.Arrays.stream(functionBounds)
-                                .map(type -> ((Class<?>) type).getSimpleName()).toList());
+                                .map(type -> ((Class<?>) type).getSimpleName())
+                                .toList());
                 final var methodBounds = loader.loadClass("FormatterImpl")
-                        .getMethod("format", Object.class).getTypeParameters()[0].getBounds();
-                assertEquals(List.of("Object", "Named", "Encodable"),
+                        .getMethod("format", Object.class)
+                        .getTypeParameters()[0]
+                        .getBounds();
+                assertEquals(
+                        List.of("Object", "Named", "Encodable"),
                         java.util.Arrays.stream(methodBounds)
-                                .map(type -> ((Class<?>) type).getSimpleName()).toList());
+                                .map(type -> ((Class<?>) type).getSimpleName())
+                                .toList());
                 final var contractBounds = loader.loadClass("Formatter")
-                        .getMethod("format", Object.class).getTypeParameters()[0].getBounds();
-                assertEquals(List.of("Object", "Named", "Encodable"),
+                        .getMethod("format", Object.class)
+                        .getTypeParameters()[0]
+                        .getBounds();
+                assertEquals(
+                        List.of("Object", "Named", "Encodable"),
                         java.util.Arrays.stream(contractBounds)
-                                .map(type -> ((Class<?>) type).getSimpleName()).toList());
+                                .map(type -> ((Class<?>) type).getSimpleName())
+                                .toList());
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -405,14 +422,14 @@ public final class GenericFunctionTest {
                         + "contract Formatter { format<T: Named + Encodable>(value: T): String; } "
                         + "class Invalid is Formatter { public constructor new; "
                         + "public format<T: Named>(value: T): String = value.name(); }")) {
-            assertThrows(source, ResolutionError.class,
-                    () -> new ResolutionService().resolve(parse(source)));
+            assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
 
     @Test
     public void resolvesAppliedGenericContractBoundsAndInstanceCalls() {
-        final var parsed = Parser.of(Scanner.from("""
+        final var parsed =
+                Parser.of(Scanner.from("""
                 contract Box<T> {
                     unwrap(): T;
                 }
@@ -426,9 +443,11 @@ public final class GenericFunctionTest {
                 """).scanTokens()).parseCompilationUnitWithDiagnostics("applied-bounds.zn");
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         final List<Stmt> statements = parsed.compilationUnit().declarations();
-        assertTrue(statements.toString(), statements.stream()
-                .anyMatch(statement -> statement instanceof Stmt.Function function
-                        && function.name().lexeme().equals("fetchBound")));
+        assertTrue(
+                statements.toString(),
+                statements.stream()
+                        .anyMatch(statement -> statement instanceof Stmt.Function function
+                                && function.name().lexeme().equals("fetchBound")));
 
         final var result = new ResolutionService().resolve(statements);
 
@@ -449,26 +468,27 @@ public final class GenericFunctionTest {
                 fn fetchBound<E, C: Box<E>>(value: C): E = value.unwrap();
                 fn invalid(): Int = fetchBound::<Int, Holder<String>>(Holder<String>.new("text"));
                 """;
-        assertThrows(source, ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        assertThrows(source, ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
     }
 
     @Test
     public void supportsClassAndContractDeclarationBounds() {
-        final var classResult = Parser.of(Scanner.from(
-                "contract Named { name(): String; } class Box<T: Named> {}").scanTokens())
+        final var classResult = Parser.of(Scanner.from("contract Named { name(): String; } class Box<T: Named> {}")
+                        .scanTokens())
                 .parseCompilationUnitWithDiagnostics("class-bounds.zn");
         assertTrue(classResult.diagnostics().isEmpty());
 
-        final var contractResult = Parser.of(Scanner.from(
-                "contract Named { name(): String; } contract Box<T: Named> {}").scanTokens())
+        final var contractResult = Parser.of(
+                        Scanner.from("contract Named { name(): String; } contract Box<T: Named> {}")
+                                .scanTokens())
                 .parseCompilationUnitWithDiagnostics("contract-bounds.zn");
         assertTrue(contractResult.diagnostics().isEmpty());
     }
 
     @Test
     public void specializesGenericFunctionValuesExplicitlyAndFromExpectedTypes() throws Exception {
-        final var className = "GenericFunctionValues" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "GenericFunctionValues" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn identity<T>(value: T): T = value;
@@ -514,7 +534,8 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(41, program.getMethod("explicitBinding").invoke(null));
                 assertEquals(49, program.getMethod("explicitImmediateCall").invoke(null));
@@ -524,14 +545,25 @@ public final class GenericFunctionTest {
                 assertEquals(43, program.getMethod("expectedArgument").invoke(null));
                 assertEquals(44, program.getMethod("returnedCallback").invoke(null));
                 assertEquals(45, program.getMethod("genericCallbackBridge").invoke(null));
-                assertEquals(48, program.getMethod("inferredGenericCallbackBridge").invoke(null));
+                assertEquals(
+                        48, program.getMethod("inferredGenericCallbackBridge").invoke(null));
                 assertEquals(46, program.getMethod("localShadowTest").invoke(null));
                 final var explicitReturn = program.getMethod("explicitReturn").invoke(null);
                 final var expectedReturn = program.getMethod("expectedReturn").invoke(null);
-                assertEquals(true, explicitReturn.getClass().getInterfaces()[0]
-                        .getMethod("invoke", boolean.class).invoke(explicitReturn, true));
-                assertEquals(false, expectedReturn.getClass().getInterfaces()[0]
-                        .getMethod("invoke", boolean.class).invoke(expectedReturn, false));
+                assertEquals(
+                        true,
+                        explicitReturn
+                                .getClass()
+                                .getInterfaces()[0]
+                                .getMethod("invoke", boolean.class)
+                                .invoke(explicitReturn, true));
+                assertEquals(
+                        false,
+                        expectedReturn
+                                .getClass()
+                                .getInterfaces()[0]
+                                .getMethod("invoke", boolean.class)
+                                .invoke(expectedReturn, false));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -542,10 +574,8 @@ public final class GenericFunctionTest {
     public void rejectsGenericFunctionValuesWithoutAValidSpecialization() {
         for (final var source : List.of(
                 "fn identity<T>(value: T): T = value; let operation = identity;",
-                "fn identity<T>(value: T): T = value; "
-                        + "fn invalid(): (Int) -> String = identity;",
-                "fn identity<T>(value: T): T = value; "
-                        + "let operation: (Int) -> Int = identity::<Int, String>;",
+                "fn identity<T>(value: T): T = value; " + "fn invalid(): (Int) -> String = identity;",
+                "fn identity<T>(value: T): T = value; " + "let operation: (Int) -> Int = identity::<Int, String>;",
                 "contract Named { name(): String; } "
                         + "fn display<T: Named>(value: T): String = value.name(); "
                         + "fn invalid(): (String) -> String = display;")) {
@@ -555,7 +585,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void generalizesImmutableLambdasAndInstantiatesAtEachUse() throws Exception {
-        final var className = "PolymorphicLambdas" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "PolymorphicLambdas" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn applyInt(operation: (Int) -> Int, value: Int): Int = operation(value);
@@ -585,14 +616,22 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("poly", program.getMethod("polymorphicIdentity").invoke(null));
-                assertEquals(38, program.getMethod("polymorphicCallbackArgument").invoke(null));
-                assertEquals("constant", program.getMethod("polymorphicConstant").invoke(null));
-                final var callback = program.getMethod("polymorphicCallbackReturn").invoke(null);
-                assertEquals(39, callback.getClass().getInterfaces()[0]
-                        .getMethod("invoke", int.class).invoke(callback, 39));
+                assertEquals(
+                        38, program.getMethod("polymorphicCallbackArgument").invoke(null));
+                assertEquals(
+                        "constant", program.getMethod("polymorphicConstant").invoke(null));
+                final var callback =
+                        program.getMethod("polymorphicCallbackReturn").invoke(null);
+                assertEquals(
+                        39,
+                        callback.getClass()
+                                .getInterfaces()[0]
+                                .getMethod("invoke", int.class)
+                                .invoke(callback, 39));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -601,7 +640,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void infersContractBoundsForLetBoundLambdas() throws Exception {
-        final var className = "ConstrainedLambdas" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ConstrainedLambdas" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var source = parse("""
                 public contract Named { name(): String; }
@@ -657,14 +697,18 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("AdaParis", generated.getMethod("directMembers").invoke(null));
                 assertEquals("Grace", generated.getMethod("inheritedBounds").invoke(null));
                 assertEquals("Lin", generated.getMethod("callbackArgument").invoke(null));
-                assertEquals("name:Mira", generated.getMethod("capturedMemberUse").invoke(null));
-                assertEquals("Nia", generated.getMethod("invokeReturnedCallback").invoke(null));
-                assertEquals("Zeron[Zeron]", generated.getMethod("multipleBounds").invoke(null));
+                assertEquals(
+                        "name:Mira", generated.getMethod("capturedMemberUse").invoke(null));
+                assertEquals(
+                        "Nia", generated.getMethod("invokeReturnedCallback").invoke(null));
+                assertEquals(
+                        "Zeron[Zeron]", generated.getMethod("multipleBounds").invoke(null));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -683,17 +727,16 @@ public final class GenericFunctionTest {
                     return readName("not named");
                 }
                 """;
-        final var failure = assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        final var failure = assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         assertTrue(failure.getMessage().contains("readName"));
     }
 
     @Test
     public void doesNotGeneralizeMutableLambdaBindings() {
         for (final var source : List.of(
-            "fn invalid(): Unit { let mut identity = value -> value; "
-                + "let integer = identity(1); let text = identity(\"text\"); }",
-            "fn invalid(): Unit { let identity = value -> value; let mut alias = identity; }")) {
+                "fn invalid(): Unit { let mut identity = value -> value; "
+                        + "let integer = identity(1); let text = identity(\"text\"); }",
+                "fn invalid(): Unit { let identity = value -> value; let mut alias = identity; }")) {
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
         }
     }
@@ -730,7 +773,8 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 final var identity = program.getMethod("identity", Object.class);
                 assertEquals("T", identity.getTypeParameters()[0].getName());
@@ -779,7 +823,8 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("seven", program.getMethod("intToString").invoke(null));
                 assertEquals(8, program.getMethod("intToInt").invoke(null));
@@ -805,7 +850,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void adaptsCapturedCallbacksAcrossReturnedAndStoredGenericBoundaries() throws Exception {
-        final var className = "CapturedGenericCallbacks" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "CapturedGenericCallbacks" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var source = """
                 fn apply<T, R>(value: T, transform: (T) -> R): R = transform(value);
@@ -837,7 +883,8 @@ public final class GenericFunctionTest {
             final var firstMainClass = Files.readAllBytes(classFile);
             final var firstLambdaClasses = generatedLambdaClasses();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertCapturedCallbackResults(loader, className);
             }
 
@@ -848,11 +895,14 @@ public final class GenericFunctionTest {
             final var secondLambdaClasses = generatedLambdaClasses();
             assertEquals(firstLambdaClasses.keySet(), secondLambdaClasses.keySet());
             for (final var entry : firstLambdaClasses.entrySet()) {
-                assertArrayEquals("recompiled lambda interface " + entry.getKey(),
-                        entry.getValue(), secondLambdaClasses.get(entry.getKey()));
+                assertArrayEquals(
+                        "recompiled lambda interface " + entry.getKey(),
+                        entry.getValue(),
+                        secondLambdaClasses.get(entry.getKey()));
             }
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertCapturedCallbackResults(loader, className);
             }
         } finally {
@@ -862,7 +912,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void reusesDirectionalAdapterHelpersAcrossCallSites() throws Exception {
-        final var className = "CallbackAdapterReuse" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "CallbackAdapterReuse" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn apply<T, R>(value: T, transform: (T) -> R): R = transform(value);
@@ -881,12 +932,14 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals("first", program.getMethod("firstString").invoke(null));
                 assertEquals("second", program.getMethod("secondString").invoke(null));
                 assertEquals("integer", program.getMethod("intToString").invoke(null));
-                assertEquals("returned", program.getMethod("returnedStringCallback").invoke(null));
+                assertEquals(
+                        "returned", program.getMethod("returnedStringCallback").invoke(null));
 
                 final var adapterCount = java.util.Arrays.stream(program.getDeclaredMethods())
                         .filter(method -> method.getName().startsWith("$adapter$"))
@@ -903,7 +956,8 @@ public final class GenericFunctionTest {
 
     @Test
     public void adaptsNestedNullableAndMutableFunctionCallbacks() throws Exception {
-        final var className = "GenericCallbackShapes" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "GenericCallbackShapes" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn echoNested<T, R>(operation: ((T) -> R) -> R): ((T) -> R) -> R = operation;
@@ -935,24 +989,30 @@ public final class GenericFunctionTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(6, program.getMethod("nestedCallback").invoke(null));
-                final var functionType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(),
-                    TypeDescriptor.ofInt());
+                final var functionType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
                 final var samType = loader.loadClass(FunctionShapeNames.interfaceName(functionType));
-                final var operation = Proxy.newProxyInstance(loader, new Class<?>[]{samType},
-                    (_, _, arguments) -> (int) arguments[0] + 3);
+                final var operation = Proxy.newProxyInstance(
+                        loader, new Class<?>[] {samType}, (_, _, arguments) -> (int) arguments[0] + 3);
                 assertEquals(8, program.getMethod("mutableCallback", samType).invoke(null, operation));
                 assertNull(program.getMethod("nullableElementCallback", Integer.class)
-                    .invoke(null, new Object[]{null}));
-                assertEquals("present", program.getMethod("nullableElementCallback", Integer.class)
-                    .invoke(null, 4));
+                        .invoke(null, new Object[] {null}));
+                assertEquals(
+                        "present",
+                        program.getMethod("nullableElementCallback", Integer.class)
+                                .invoke(null, 4));
 
                 final var callback = program.getMethod("nullableCallback").invoke(null);
                 assertNotNull(callback);
-                assertEquals(9, callback.getClass().getInterfaces()[0]
-                        .getMethod("invoke", int.class).invoke(callback, 4));
+                assertEquals(
+                        9,
+                        callback.getClass()
+                                .getInterfaces()[0]
+                                .getMethod("invoke", int.class)
+                                .invoke(callback, 4));
                 assertNull(program.getMethod("nullCallback").invoke(null));
             }
         } finally {
@@ -1037,21 +1097,36 @@ public final class GenericFunctionTest {
                     return source.applyText(value ->
                         if (value == 53) then "fifty-three" else "other", 53);
                 }
-                """.formatted(boxName, contractName, sourceName, contractName,
-                boxName, boxName, boxName, boxName, contractName, sourceName,
-                contractName, sourceName, contractName, sourceName, contractName, sourceName));
+                """.formatted(
+                        boxName,
+                        contractName,
+                        sourceName,
+                        contractName,
+                        boxName,
+                        boxName,
+                        boxName,
+                        boxName,
+                        contractName,
+                        sourceName,
+                        contractName,
+                        sourceName,
+                        contractName,
+                        sourceName,
+                        contractName,
+                        sourceName));
         final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
-            try {
-                compiler.resolve();
-            } catch (final ResolutionError error) {
-                throw new AssertionError("Resolution failed at '" + error.token.lexeme()
-                    + "' on line " + error.token.line(), error);
-            }
+        try {
+            compiler.resolve();
+        } catch (final ResolutionError error) {
+            throw new AssertionError(
+                    "Resolution failed at '" + error.token.lexeme() + "' on line " + error.token.line(), error);
+        }
 
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
                 assertEquals(41, program.getMethod("constructorPath").invoke(null));
                 assertEquals(42, program.getMethod("methodArgumentPath").invoke(null));
@@ -1059,61 +1134,74 @@ public final class GenericFunctionTest {
                 assertEquals(44, program.getMethod("fieldAssignmentPath").invoke(null));
                 assertEquals(45, program.getMethod("contractBridgePath").invoke(null));
                 assertEquals(46, program.getMethod("contractArgumentBridgePath").invoke(null));
-                assertEquals("fifty-two", program.getMethod("contractTextResultBridgePath").invoke(null));
-                assertEquals("fifty-three", program.getMethod("contractTextArgumentBridgePath").invoke(null));
+                assertEquals(
+                        "fifty-two",
+                        program.getMethod("contractTextResultBridgePath").invoke(null));
+                assertEquals(
+                        "fifty-three",
+                        program.getMethod("contractTextArgumentBridgePath").invoke(null));
 
-                final var erasedCallbackType = TypeDescriptor.functionOf("",
-                    TypeDescriptor.ofName("java.lang.Object"),
-                    TypeDescriptor.ofName("java.lang.Object"));
+                final var erasedCallbackType = TypeDescriptor.functionOf(
+                        "", TypeDescriptor.ofName("java.lang.Object"), TypeDescriptor.ofName("java.lang.Object"));
                 final var erasedCallbackInterface = FunctionShapeNames.interfaceName(erasedCallbackType);
                 final var generatedSource = loader.loadClass(sourceName);
                 final var resultBridge = java.util.Arrays.stream(generatedSource.getDeclaredMethods())
-                    .filter(method -> method.getName().equals("getTransform") && method.isBridge())
-                    .findFirst()
-                    .orElseThrow();
+                        .filter(method -> method.getName().equals("getTransform") && method.isBridge())
+                        .findFirst()
+                        .orElseThrow();
                 assertTrue(resultBridge.isSynthetic());
                 assertTrue(java.lang.reflect.Modifier.isPublic(resultBridge.getModifiers()));
-                assertEquals("contract callback result descriptor", erasedCallbackInterface,
-                    resultBridge.getReturnType().getName());
+                assertEquals(
+                        "contract callback result descriptor",
+                        erasedCallbackInterface,
+                        resultBridge.getReturnType().getName());
 
                 final var argumentBridge = java.util.Arrays.stream(generatedSource.getDeclaredMethods())
-                    .filter(method -> method.getName().equals("apply") && method.isBridge())
-                    .findFirst()
-                    .orElseThrow();
-                assertEquals("contract callback parameter descriptor", erasedCallbackInterface,
-                    argumentBridge.getParameterTypes()[0].getName());
-                assertEquals("contract type parameter descriptor", Object.class,
-                    argumentBridge.getParameterTypes()[1]);
-                assertEquals("contract generic result descriptor", Object.class,
-                    argumentBridge.getReturnType());
+                        .filter(method -> method.getName().equals("apply") && method.isBridge())
+                        .findFirst()
+                        .orElseThrow();
+                assertEquals(
+                        "contract callback parameter descriptor",
+                        erasedCallbackInterface,
+                        argumentBridge.getParameterTypes()[0].getName());
+                assertEquals(
+                        "contract type parameter descriptor",
+                        Object.class,
+                        argumentBridge.getParameterTypes()[1]);
+                assertEquals("contract generic result descriptor", Object.class, argumentBridge.getReturnType());
 
-                final var erasedTextCallbackType = TypeDescriptor.functionOf("",
-                    TypeDescriptor.ofString(), TypeDescriptor.ofName("java.lang.Object"));
+                final var erasedTextCallbackType = TypeDescriptor.functionOf(
+                        "", TypeDescriptor.ofString(), TypeDescriptor.ofName("java.lang.Object"));
                 final var erasedTextCallbackInterface = FunctionShapeNames.interfaceName(erasedTextCallbackType);
                 final var textResultBridge = java.util.Arrays.stream(generatedSource.getDeclaredMethods())
-                    .filter(method -> method.getName().equals("getTextTransform") && method.isBridge())
-                    .findFirst()
-                    .orElseThrow();
-                assertEquals("mixed-shape contract callback result descriptor", erasedTextCallbackInterface,
-                    textResultBridge.getReturnType().getName());
+                        .filter(method -> method.getName().equals("getTextTransform") && method.isBridge())
+                        .findFirst()
+                        .orElseThrow();
+                assertEquals(
+                        "mixed-shape contract callback result descriptor",
+                        erasedTextCallbackInterface,
+                        textResultBridge.getReturnType().getName());
 
                 final var textArgumentBridge = java.util.Arrays.stream(generatedSource.getDeclaredMethods())
-                    .filter(method -> method.getName().equals("applyText") && method.isBridge())
-                    .findFirst()
-                    .orElseThrow();
-                assertEquals("mixed-shape contract callback parameter descriptor", erasedTextCallbackInterface,
-                    textArgumentBridge.getParameterTypes()[0].getName());
+                        .filter(method -> method.getName().equals("applyText") && method.isBridge())
+                        .findFirst()
+                        .orElseThrow();
+                assertEquals(
+                        "mixed-shape contract callback parameter descriptor",
+                        erasedTextCallbackInterface,
+                        textArgumentBridge.getParameterTypes()[0].getName());
                 assertEquals(Object.class, textArgumentBridge.getParameterTypes()[1]);
                 assertEquals(String.class, textArgumentBridge.getReturnType());
 
                 final var adapterMethods = java.util.Arrays.stream(program.getDeclaredMethods())
-                    .filter(method -> method.getName().startsWith("$adapter$")
-                        || method.getName().startsWith("$nullableAdapter$"))
-                    .toList();
+                        .filter(method -> method.getName().startsWith("$adapter$")
+                                || method.getName().startsWith("$nullableAdapter$"))
+                        .toList();
                 assertTrue(!adapterMethods.isEmpty());
-                assertTrue(adapterMethods.stream().allMatch(method -> method.isSynthetic()
-                    && java.lang.reflect.Modifier.isPublic(method.getModifiers())
-                    && java.lang.reflect.Modifier.isStatic(method.getModifiers())));
+                assertTrue(adapterMethods.stream()
+                        .allMatch(method -> method.isSynthetic()
+                                && java.lang.reflect.Modifier.isPublic(method.getModifiers())
+                                && java.lang.reflect.Modifier.isStatic(method.getModifiers())));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -1172,28 +1260,37 @@ public final class GenericFunctionTest {
                     let box = %s<Int, Int>.new(operation);
                     return box.apply(47);
                 }
-                """.formatted(nullableBoxName, nestedBoxName, referenceBoxName,
-                nullableBoxName, nullableBoxName, nestedBoxName, referenceBoxName));
+                """.formatted(
+                        nullableBoxName,
+                        nestedBoxName,
+                        referenceBoxName,
+                        nullableBoxName,
+                        nullableBoxName,
+                        nestedBoxName,
+                        referenceBoxName));
         final var compiler = CompiledStandardLibraryFixture.compilationService(statements, className);
         compiler.resolve();
 
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(className);
-                final var nullableCallback = program.getMethod("nullableCallbackPath").invoke(null);
-                final var callbackType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(),
-                    TypeDescriptor.ofInt());
+                final var nullableCallback =
+                        program.getMethod("nullableCallbackPath").invoke(null);
+                final var callbackType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
                 final var callbackInterface = loader.loadClass(FunctionShapeNames.interfaceName(callbackType));
-                assertEquals(51, callbackInterface.getMethod("invoke", int.class)
-                    .invoke(nullableCallback, 50));
+                assertEquals(
+                        51, callbackInterface.getMethod("invoke", int.class).invoke(nullableCallback, 50));
                 assertNull(program.getMethod("nullableNullPath").invoke(null));
                 assertEquals(53, program.getMethod("nestedCallbackPath").invoke(null));
-                final var operation = Proxy.newProxyInstance(loader, new Class<?>[]{callbackInterface},
-                        (_, _, arguments) -> (int) arguments[0] + 2);
-                assertEquals(49, program.getMethod("referenceCallbackPath", callbackInterface)
-                        .invoke(null, operation));
+                final var operation = Proxy.newProxyInstance(
+                        loader, new Class<?>[] {callbackInterface}, (_, _, arguments) -> (int) arguments[0] + 2);
+                assertEquals(
+                        49,
+                        program.getMethod("referenceCallbackPath", callbackInterface)
+                                .invoke(null, operation));
             }
         } finally {
             Files.deleteIfExists(classFile);
@@ -1210,8 +1307,8 @@ public final class GenericFunctionTest {
     private static Map<String, byte[]> generatedLambdaClasses() throws IOException {
         final var lambdaClasses = new HashMap<String, byte[]>();
         try (final var files = Files.walk(Path.of("dist"))) {
-            for (final var file : files
-                    .filter(path -> path.getFileName().toString()
+            for (final var file : files.filter(path -> path.getFileName()
+                            .toString()
                             .startsWith("Lambda$" + FunctionShapeNames.NAME_FORMAT_VERSION + "$"))
                     .toList()) {
                 lambdaClasses.put(Path.of("dist").relativize(file).toString(), Files.readAllBytes(file));
@@ -1220,17 +1317,17 @@ public final class GenericFunctionTest {
         return lambdaClasses;
     }
 
-    private static void assertCapturedCallbackResults(final URLClassLoader loader,
-                                                      final String className) throws Exception {
+    private static void assertCapturedCallbackResults(final URLClassLoader loader, final String className)
+            throws Exception {
         final var program = loader.loadClass(className);
         assertEquals(41, program.getMethod("returnedPrimitiveCallback").invoke(null));
         assertEquals("captured", program.getMethod("returnedReferenceCallback").invoke(null));
-        assertEquals(42, program.getMethod("callerCaptureThroughGenericCallback").invoke(null));
+        assertEquals(
+                42, program.getMethod("callerCaptureThroughGenericCallback").invoke(null));
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                             final List<Stmt> statements,
-                                             final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)

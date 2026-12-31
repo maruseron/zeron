@@ -1,17 +1,16 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,8 +25,15 @@ public final class NullCoalescingTest {
     public void scansCoalescingAsOneOperatorDistinctFromSafeNavigation() {
         final var tokens = Scanner.from("value ?? fallback ?.member ? other").scanTokens();
 
-        assertEquals(List.of(TokenType.IDENTIFIER, TokenType.HUH_HUH, TokenType.IDENTIFIER,
-                        TokenType.HUH_DOT, TokenType.IDENTIFIER, TokenType.HUH, TokenType.IDENTIFIER,
+        assertEquals(
+                List.of(
+                        TokenType.IDENTIFIER,
+                        TokenType.HUH_HUH,
+                        TokenType.IDENTIFIER,
+                        TokenType.HUH_DOT,
+                        TokenType.IDENTIFIER,
+                        TokenType.HUH,
+                        TokenType.IDENTIFIER,
                         TokenType.EOF),
                 tokens.stream().map(token -> token.type()).toList());
     }
@@ -130,31 +136,42 @@ public final class NullCoalescingTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(4, generated.getMethod("coalesce", Integer.class).invoke(null, 4));
                 assertEquals(10, generated.getMethod("counts").invoke(null));
-                assertEquals(9, generated.getMethod("coalesce", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(9, generated.getMethod("coalesce", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(21, generated.getMethod("counts").invoke(null));
                 assertEquals("fallback", generated.getMethod("coalesceNullOnly").invoke(null));
-                assertEquals(5, generated.getMethod("nullableResult", Integer.class).invoke(null, 5));
-                assertNull(generated.getMethod("nullableResult", Integer.class).invoke(null, new Object[]{null}));
-                assertEquals(7, generated.getMethod("coalesceNullablePrimitive", Integer.class)
-                        .invoke(null, new Object[]{null}));
-                assertEquals(6, generated.getMethod("coalesceNullablePrimitive", Integer.class).invoke(null, 6));
-                assertEquals("value", generated.getMethod("coalesceAny", Object.class).invoke(null, "value"));
-                assertEquals("fallback", generated.getMethod("coalesceAny", Object.class)
-                        .invoke(null, new Object[]{null}));
-                final var callbackType = TypeDescriptor.functionOf("",
-                        TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
-                final var callbackInterface = loader.loadClass(
-                        com.maruseron.zeron.domain.FunctionShapeNames.interfaceName(callbackType));
+                assertEquals(
+                        5, generated.getMethod("nullableResult", Integer.class).invoke(null, 5));
+                assertNull(generated.getMethod("nullableResult", Integer.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        7,
+                        generated
+                                .getMethod("coalesceNullablePrimitive", Integer.class)
+                                .invoke(null, new Object[] {null}));
+                assertEquals(
+                        6,
+                        generated
+                                .getMethod("coalesceNullablePrimitive", Integer.class)
+                                .invoke(null, 6));
+                assertEquals(
+                        "value",
+                        generated.getMethod("coalesceAny", Object.class).invoke(null, "value"));
+                assertEquals(
+                        "fallback",
+                        generated.getMethod("coalesceAny", Object.class).invoke(null, new Object[] {null}));
+                final var callbackType = TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt());
+                final var callbackInterface =
+                        loader.loadClass(com.maruseron.zeron.domain.FunctionShapeNames.interfaceName(callbackType));
                 final var chooseCallback = generated.getMethod("coalesceCallback", callbackInterface);
-                final var callback = java.lang.reflect.Proxy.newProxyInstance(loader,
-                        new Class<?>[]{callbackInterface}, (_, _, arguments) -> (int) arguments[0] + 5);
+                final var callback = java.lang.reflect.Proxy.newProxyInstance(
+                        loader, new Class<?>[] {callbackInterface}, (_, _, arguments) -> (int) arguments[0] + 5);
                 final var provided = chooseCallback.invoke(null, callback);
                 assertEquals(9, callbackInterface.getMethod("invoke", int.class).invoke(provided, 4));
-                final var defaulted = chooseCallback.invoke(null, new Object[]{null});
+                final var defaulted = chooseCallback.invoke(null, new Object[] {null});
                 assertEquals(5, callbackInterface.getMethod("invoke", int.class).invoke(defaulted, 4));
             }
         } finally {
@@ -166,9 +183,8 @@ public final class NullCoalescingTest {
         return Parser.of(Scanner.from(source).scanTokens()).parse();
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                              final List<Stmt> statements,
-                                              final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)

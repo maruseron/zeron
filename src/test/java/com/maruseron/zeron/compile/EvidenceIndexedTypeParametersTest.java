@@ -1,13 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.nio.file.Files;
@@ -40,17 +41,21 @@ public final class EvidenceIndexedTypeParametersTest {
                 .filter(Stmt.ClassDecl.class::isInstance)
                 .map(Stmt.ClassDecl.class::cast)
                 .filter(candidate -> candidate.name().lexeme().endsWith("Box"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         final var parameter = box.typeParameters().getFirst();
         assertEquals(1, parameter.witnessBinders().size());
         assertEquals("w", parameter.witnessBinders().getFirst().name());
-        assertEquals("Tag<T>", TypeFormatter.format(
-                parameter.witnessBinders().getFirst().contract()).replaceFirst("^.*\\.", ""));
+        assertEquals(
+                "Tag<T>",
+                TypeFormatter.format(parameter.witnessBinders().getFirst().contract())
+                        .replaceFirst("^.*\\.", ""));
         final var check = parsed.declarations().stream()
                 .filter(Stmt.Function.class::isInstance)
                 .map(Stmt.Function.class::cast)
                 .filter(candidate -> candidate.name().lexeme().endsWith("check"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertTrue(TypeFormatter.format(check.typeDescriptor()).contains("with w:"));
     }
 
@@ -155,8 +160,9 @@ public final class EvidenceIndexedTypeParametersTest {
                     let box = Box<String with ci: Tag<String>>.new("x");
                 }
                 """);
-        assertTrue(qualified.toString(), qualified.stream()
-                .anyMatch(message -> message.contains("does not repeat a contract")));
+        assertTrue(
+                qualified.toString(),
+                qualified.stream().anyMatch(message -> message.contains("does not repeat a contract")));
 
         final var badArgument = parse("Bad2.zn", """
                 package indexed.badarg;
@@ -181,8 +187,7 @@ public final class EvidenceIndexedTypeParametersTest {
                     public constructor new;
                 }
                 """);
-        assertTrue(covariant.toString(), covariant.stream()
-                .anyMatch(message -> message.contains("invariant")));
+        assertTrue(covariant.toString(), covariant.stream().anyMatch(message -> message.contains("invariant")));
 
         final var wildcard = parseDiagnostics("Wildcard.zn", """
                 package indexed.wildcard;
@@ -194,8 +199,7 @@ public final class EvidenceIndexedTypeParametersTest {
                 witness first: Tag<String> for String { fn tag(): String = "first"; }
                 public fn bad(box: Box<_ with first>): Unit = ();
                 """);
-        assertTrue(wildcard.toString(), wildcard.stream()
-                .anyMatch(message -> message.contains("wildcard")));
+        assertTrue(wildcard.toString(), wildcard.stream().anyMatch(message -> message.contains("wildcard")));
     }
 
     @Test
@@ -333,7 +337,8 @@ public final class EvidenceIndexedTypeParametersTest {
                     let canonical = label(Box<Key>.new(Key.of("canonical")));
                     return accept(Box<Key with ci>.new(Key.of("accepted"))) + ":" + named + ":" + canonical;
                 }
-                """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
+                """.formatted(
+                        clientPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
         try {
             deleteTree(Path.of("dist"));
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
@@ -346,14 +351,31 @@ public final class EvidenceIndexedTypeParametersTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".label"))
-                    .findFirst().orElseThrow();
-            assertEquals(1, exportedLabel.signature().typeParameters().getFirst().witnessBinders().size());
-            assertEquals("w", exportedLabel.signature().typeParameters().getFirst()
-                    .witnessBinders().getFirst().name());
-            final var parameter = (com.maruseron.zeron.domain.GenericDescriptor)
-                    ((com.maruseron.zeron.domain.ReferenceDescriptor)
-                            exportedLabel.signature().parameters().getFirst()).baseType();
-            assertEquals(com.maruseron.zeron.domain.WitnessReference.Kind.VARIABLE,
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    1,
+                    exportedLabel
+                            .signature()
+                            .typeParameters()
+                            .getFirst()
+                            .witnessBinders()
+                            .size());
+            assertEquals(
+                    "w",
+                    exportedLabel
+                            .signature()
+                            .typeParameters()
+                            .getFirst()
+                            .witnessBinders()
+                            .getFirst()
+                            .name());
+            final var parameter =
+                    (com.maruseron.zeron.domain.GenericDescriptor) ((com.maruseron.zeron.domain.ReferenceDescriptor)
+                                    exportedLabel.signature().parameters().getFirst())
+                            .baseType();
+            assertEquals(
+                    com.maruseron.zeron.domain.WitnessReference.Kind.VARIABLE,
                     parameter.witnessesFor(0).getFirst().kind());
 
             deleteTree(Path.of("dist"));
@@ -366,17 +388,22 @@ public final class EvidenceIndexedTypeParametersTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(clientPackage + ".accept"))
-                    .findFirst().orElseThrow();
-            final var acceptParameter = (com.maruseron.zeron.domain.GenericDescriptor)
-                    ((com.maruseron.zeron.domain.ReferenceDescriptor)
-                            exportedAccept.signature().parameters().getFirst()).baseType();
+                    .findFirst()
+                    .orElseThrow();
+            final var acceptParameter =
+                    (com.maruseron.zeron.domain.GenericDescriptor) ((com.maruseron.zeron.domain.ReferenceDescriptor)
+                                    exportedAccept.signature().parameters().getFirst())
+                            .baseType();
             assertEquals("ci", acceptParameter.witnessesFor(0).getFirst().sourceName());
-            assertEquals(com.maruseron.zeron.domain.WitnessReference.Kind.NAMED,
+            assertEquals(
+                    com.maruseron.zeron.domain.WitnessReference.Kind.NAMED,
                     acceptParameter.witnessesFor(0).getFirst().kind());
-            try (final var loader = CompiledStandardLibraryFixture.classLoader(
-                    Path.of("dist"), libraryRoot)) {
-                assertEquals("ci:ci:canonical", loader.loadClass(clientPackage + ".Main")
-                        .getMethod("run").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.classLoader(Path.of("dist"), libraryRoot)) {
+                assertEquals(
+                        "ci:ci:canonical",
+                        loader.loadClass(clientPackage + ".Main")
+                                .getMethod("run")
+                                .invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -520,8 +547,9 @@ public final class EvidenceIndexedTypeParametersTest {
                     public constructor new;
                 }
                 """);
-        assertTrue(diagnostics.toString(), diagnostics.stream()
-                .anyMatch(message -> message.contains("already repeated as an ordinary bound")));
+        assertTrue(
+                diagnostics.toString(),
+                diagnostics.stream().anyMatch(message -> message.contains("already repeated as an ordinary bound")));
     }
 
     @Test
@@ -578,36 +606,52 @@ public final class EvidenceIndexedTypeParametersTest {
         final var key = new com.maruseron.zeron.domain.NominalDescriptor("Key");
         final var leftParameter = new com.maruseron.zeron.domain.TypeParameterDescriptor(
                 com.maruseron.zeron.domain.TypeParameterDescriptor.nextScopeId(), "K", List.of());
-        leftParameter.initializeWitnessBinders(List.of(
-                new com.maruseron.zeron.domain.WitnessBinder("kh", contract, false, 0)));
+        leftParameter.initializeWitnessBinders(
+                List.of(new com.maruseron.zeron.domain.WitnessBinder("kh", contract, false, 0)));
         final var rightParameter = new com.maruseron.zeron.domain.TypeParameterDescriptor(
                 com.maruseron.zeron.domain.TypeParameterDescriptor.nextScopeId(), "U", List.of());
-        rightParameter.initializeWitnessBinders(List.of(
-                new com.maruseron.zeron.domain.WitnessBinder("ku", contract, false, 0)));
+        rightParameter.initializeWitnessBinders(
+                List.of(new com.maruseron.zeron.domain.WitnessBinder("ku", contract, false, 0)));
         final var leftRef = com.maruseron.zeron.domain.WitnessReference.boundVariable(
                 leftParameter, 0, "kh", contract, leftParameter);
         final var rightRef = com.maruseron.zeron.domain.WitnessReference.boundVariable(
                 rightParameter, 0, "ku", contract, rightParameter);
         final var left = new com.maruseron.zeron.domain.GenericDescriptor(
                 new com.maruseron.zeron.domain.NominalDescriptor("Box"),
-                List.of(leftParameter), false, false, List.of(), List.of(), List.of(List.of(leftRef)));
+                List.of(leftParameter),
+                false,
+                false,
+                List.of(),
+                List.of(),
+                List.of(List.of(leftRef)));
         final var right = new com.maruseron.zeron.domain.GenericDescriptor(
                 new com.maruseron.zeron.domain.NominalDescriptor("Box"),
-                List.of(rightParameter), false, false, List.of(), List.of(), List.of(List.of(rightRef)));
+                List.of(rightParameter),
+                false,
+                false,
+                List.of(),
+                List.of(),
+                List.of(List.of(rightRef)));
         final var renamed = com.maruseron.zeron.domain.TypeSubstitution.substitute(
                 right, java.util.Map.of(rightParameter, leftParameter));
         assertEquals(left, renamed);
 
         final var canonicalLeft = new com.maruseron.zeron.domain.GenericDescriptor(
                 new com.maruseron.zeron.domain.NominalDescriptor("Box"),
-                List.of(key), false, false, List.of(), List.of(),
-                List.of(List.of(com.maruseron.zeron.domain.WitnessReference.canonical(
-                        "first", contract, key))));
+                List.of(key),
+                false,
+                false,
+                List.of(),
+                List.of(),
+                List.of(List.of(com.maruseron.zeron.domain.WitnessReference.canonical("first", contract, key))));
         final var canonicalRight = new com.maruseron.zeron.domain.GenericDescriptor(
                 new com.maruseron.zeron.domain.NominalDescriptor("Box"),
-                List.of(key), false, false, List.of(), List.of(),
-                List.of(List.of(com.maruseron.zeron.domain.WitnessReference.canonical(
-                        "second", contract, key))));
+                List.of(key),
+                false,
+                false,
+                List.of(),
+                List.of(),
+                List.of(List.of(com.maruseron.zeron.domain.WitnessReference.canonical("second", contract, key))));
         assertEquals(canonicalLeft, canonicalRight);
         assertEquals(canonicalLeft.hashCode(), canonicalRight.hashCode());
         assertTrue(!leftRef.equals(com.maruseron.zeron.domain.WitnessReference.boundVariable(
@@ -628,25 +672,31 @@ public final class EvidenceIndexedTypeParametersTest {
                 .filter(Stmt.Function.class::isInstance)
                 .map(Stmt.Function.class::cast)
                 .toList();
-        final var inner = (com.maruseron.zeron.domain.GenericDescriptor) functions.getFirst()
-                .typeDescriptor().parameters().getFirst()
-                .getClass().cast(functions.getFirst().typeDescriptor().parameters().getFirst());
-        final var innerArgument = (com.maruseron.zeron.domain.GenericDescriptor) inner.typeParameters().getFirst();
+        final var inner = (com.maruseron.zeron.domain.GenericDescriptor) functions
+                .getFirst()
+                .typeDescriptor()
+                .parameters()
+                .getFirst()
+                .getClass()
+                .cast(functions.getFirst().typeDescriptor().parameters().getFirst());
+        final var innerArgument = (com.maruseron.zeron.domain.GenericDescriptor)
+                inner.typeParameters().getFirst();
         assertEquals(1, innerArgument.witnessArguments().size());
         assertEquals("ci", innerArgument.witnessesFor(0).getFirst().sourceName());
         assertTrue(inner.witnessArguments().isEmpty());
-        final var outer = (com.maruseron.zeron.domain.GenericDescriptor) functions.getLast()
-                .typeDescriptor().parameters().getFirst();
+        final var outer = (com.maruseron.zeron.domain.GenericDescriptor)
+                functions.getLast().typeDescriptor().parameters().getFirst();
         assertEquals("cj", outer.witnessesFor(0).getFirst().sourceName());
-        assertTrue(((com.maruseron.zeron.domain.GenericDescriptor) outer.typeParameters().getFirst())
-                .witnessArguments().isEmpty());
+        assertTrue(((com.maruseron.zeron.domain.GenericDescriptor)
+                        outer.typeParameters().getFirst())
+                .witnessArguments()
+                .isEmpty());
     }
 
     private static com.maruseron.zeron.domain.TypeDescriptor boxType(final Stmt.ClassDecl declaration) {
         return com.maruseron.zeron.domain.TypeDescriptor.genericOf(
                 com.maruseron.zeron.domain.TypeDescriptor.ofName("Box"),
-                new java.util.ArrayList<com.maruseron.zeron.domain.TypeDescriptor>(
-                        declaration.typeParameters()));
+                new java.util.ArrayList<com.maruseron.zeron.domain.TypeDescriptor>(declaration.typeParameters()));
     }
 
     private static CompilationUnit parse(final String path, final String source) {
@@ -654,8 +704,7 @@ public final class EvidenceIndexedTypeParametersTest {
     }
 
     private static CompilationUnit parseCompilationUnit(final String path, final String source) {
-        final var parsed = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var parsed = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         if (!parsed.diagnostics().isEmpty()) {
             throw new AssertionError(parsed.diagnostics().toString());
         }
@@ -663,16 +712,14 @@ public final class EvidenceIndexedTypeParametersTest {
     }
 
     private static List<String> parseDiagnostics(final String path, final String source) {
-        final var parsed = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var parsed = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         final var messages = new ArrayList<String>();
         parsed.diagnostics().forEach(diagnostic -> messages.add(diagnostic.message()));
         return messages;
     }
 
-    private static ResolutionError resolutionError(final CompilationUnit unit,
-                                                   final String mainClass,
-                                                   final String packageName) {
+    private static ResolutionError resolutionError(
+            final CompilationUnit unit, final String mainClass, final String packageName) {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
@@ -683,20 +730,21 @@ public final class EvidenceIndexedTypeParametersTest {
         }
     }
 
-    private static Object runStatic(final CompilationUnit unit, final String packageName,
-                                    final String className, final String methodName) throws Exception {
+    private static Object runStatic(
+            final CompilationUnit unit, final String packageName, final String className, final String methodName)
+            throws Exception {
         final var output = newOutputDirectory();
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + "." + className, packageName,
-                    List.of(), true, List.of(), output);
+                    List.of(unit), packageName + "." + className, packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()},
+                    new java.net.URL[] {output.toUri().toURL()},
                     EvidenceIndexedTypeParametersTest.class.getClassLoader())) {
                 return loader.loadClass(packageName + "." + className)
-                        .getMethod(methodName).invoke(null);
+                        .getMethod(methodName)
+                        .invoke(null);
             }
         } finally {
             deleteTree(output);

@@ -1,6 +1,5 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationOptions;
@@ -18,6 +17,7 @@ import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.diagnostic.TerminalColorSupport;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronLibraryJar;
 import com.maruseron.zeron.scan.Scanner;
@@ -1339,10 +1339,6 @@ public class Zeron {
     public static void error(final Token token, final String message) {
         reportParseDiagnostic(Diagnostic.atToken(
                 DiagnosticCatalog.EXPECTED_SYNTAX, token, token.span().sourcePath(), message));
-    }
-
-    public static void resolutionError(final ResolutionError error) {
-        throw error;
     }
 
     public static void reportResolutionError(final ResolutionError error) {

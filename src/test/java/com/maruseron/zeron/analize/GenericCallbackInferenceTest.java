@@ -1,14 +1,13 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -51,12 +50,11 @@ public final class GenericCallbackInferenceTest {
         final var output = Files.createTempDirectory("zeron-generic-callback-");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(parse(BROAD_CALLBACK)), "app.Main", "app", List.of(), true,
-                    List.of(), output);
+                    List.of(parse(BROAD_CALLBACK)), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(7, loader.loadClass("app.Main").getMethod("result").invoke(null));
             }
         } finally {
@@ -69,8 +67,7 @@ public final class GenericCallbackInferenceTest {
         final var output = Files.createTempDirectory("zeron-generic-callback-reject-");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(parse(NARROW_CALLBACK)), "app.Main", "app", List.of(), true,
-                    List.of(), output);
+                    List.of(parse(NARROW_CALLBACK)), "app.Main", "app", List.of(), true, List.of(), output);
             assertThrows(ResolutionError.class, compiler::resolve);
         } finally {
             deleteTree(output);
@@ -78,8 +75,8 @@ public final class GenericCallbackInferenceTest {
     }
 
     private static CompilationUnit parse(final String source) {
-        final var result = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
+        final var result =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
         if (!result.diagnostics().isEmpty()) {
             throw new AssertionError(result.diagnostics().toString());
         }
@@ -89,7 +86,8 @@ public final class GenericCallbackInferenceTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

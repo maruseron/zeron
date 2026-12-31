@@ -4,12 +4,12 @@ import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -24,7 +24,8 @@ import static org.junit.Assert.assertTrue;
 public final class NewtypeTest {
     @Test
     public void witnessHelpersForFunctionNewtypesUseCarrierSignatures() throws Exception {
-        final var programName = "NewtypeWitnessProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "NewtypeWitnessProgram" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory("zeron-newtype-witness-");
         final var unit = parse("newtype-witness.zn", """
                 import zeron.control.Functor;
@@ -42,15 +43,16 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass(programName).getMethod("value").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        42, loader.loadClass(programName).getMethod("value").invoke(null));
             }
             try (final var classes = Files.walk(output)) {
-                for (final var path : classes.filter(file -> file.toString().endsWith(".class")).toList()) {
+                for (final var path : classes.filter(file -> file.toString().endsWith(".class"))
+                        .toList()) {
                     final var bytes = Files.readAllBytes(path);
                     final var text = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
-                    assertFalse(path + " retains a newtype generic signature",
-                            text.contains("LIO<"));
+                    assertFalse(path + " retains a newtype generic signature", text.contains("LIO<"));
                 }
             }
         } finally {
@@ -90,8 +92,10 @@ public final class NewtypeTest {
             secondCompiler.resolve();
             secondCompiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{secondOutput.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(1, loader.loadClass(programName).getMethod("result").invoke(null));
+                    new java.net.URL[] {secondOutput.toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        1, loader.loadClass(programName).getMethod("result").invoke(null));
             }
         } finally {
             deleteTree(firstOutput);
@@ -103,7 +107,8 @@ public final class NewtypeTest {
     public void compiledLibraryPreservesGenericFunctionNewtypeCarrier() throws Exception {
         final var libraryOutput = Files.createTempDirectory("zeron-function-newtype-library");
         final var clientOutput = Files.createTempDirectory("zeron-function-newtype-client");
-        final var libraryPackage = "functionnewtypelib" + UUID.randomUUID().toString().replace("-", "");
+        final var libraryPackage =
+                "functionnewtypelib" + UUID.randomUUID().toString().replace("-", "");
         final var library = parse("library/IO.zn", """
                 package %s;
                 public newtype IO<A admits mutable> = () -> A;
@@ -112,18 +117,23 @@ public final class NewtypeTest {
                 }
                 """.formatted(libraryPackage));
         final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(library), libraryPackage + ".Library", libraryPackage,
-                List.of(), true, List.of(), libraryOutput);
+                List.of(library),
+                libraryPackage + ".Library",
+                libraryPackage,
+                List.of(),
+                true,
+                List.of(),
+                libraryOutput);
         try {
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(
-                    ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var exportedType = index.declarations().stream()
                     .filter(ZeronLibraryIndex.NewtypeExport.class::isInstance)
                     .map(ZeronLibraryIndex.NewtypeExport.class::cast)
                     .filter(newtype -> newtype.qualifiedName().equals(libraryPackage + ".IO"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(1, exportedType.typeParameters().size());
             assertTrue(exportedType.underlyingType() instanceof com.maruseron.zeron.domain.FunctionDescriptor);
 
@@ -133,15 +143,16 @@ public final class NewtypeTest {
                     fn reads(): Int = IO.new(() -> 42).run();
                     """.formatted(libraryPackage));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), "client.Main", "client",
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client), "client.Main", "client", List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass("client.Main")
-                        .getMethod("reads").invoke(null));
+                assertEquals(
+                        42, loader.loadClass("client.Main").getMethod("reads").invoke(null));
             }
         } finally {
             deleteTree(clientOutput);
@@ -152,7 +163,8 @@ public final class NewtypeTest {
     @Test
     public void functionShapedNewtypesUseTheirRepresentationForOperations() throws Exception {
         final var output = Files.createTempDirectory("zeron-function-newtype-test");
-        final var programName = "FunctionNewtypeProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "FunctionNewtypeProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("function-newtypes.zn", """
                 public newtype IO<A admits mutable> = () -> A;
                 public extension<A admits mutable> IO<A> {
@@ -175,7 +187,7 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("mapped").invoke(null));
                 assertEquals(42, program.getMethod("chained").invoke(null));
@@ -189,7 +201,8 @@ public final class NewtypeTest {
     @Test
     public void functionNewtypeInvocationUsesTheCarrier() throws Exception {
         final var output = Files.createTempDirectory("zeron-function-newtype-value-");
-        final var programName = "FunctionNewtypeValue" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "FunctionNewtypeValue" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("function-newtype-value.zn", """
                 public newtype Doubler = Int -> Int;
                 public class Calculator {
@@ -208,7 +221,7 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("direct").invoke(null));
                 assertEquals(42, program.getMethod("throughField").invoke(null));
@@ -248,7 +261,7 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("accepted").invoke(null));
                 assertTrue((Boolean) program.getMethod("rejected").invoke(null));
@@ -266,22 +279,31 @@ public final class NewtypeTest {
 
     @Test
     public void rejectsUncheckedValidatedConstructionIdentityAndNonBooleanValidators() {
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("bad-new.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("bad-new.zn", """
                 newtype UserId = String where value != "";
                 fn invalid(): UserId = UserId.new("forged");
                 """).declarations()));
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("identity.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("identity.zn", """
                 newtype UserId = String where value != "";
                 fn invalid(first: UserId, second: UserId): Boolean = first === second;
                 """).declarations()));
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("validator.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("validator.zn", """
                 newtype UserId = String where value;
                 """).declarations()));
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("value.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("value.zn", """
                 newtype UserId = String;
                 fn invalid(userId: UserId): String = userId.value;
                 """).declarations()));
-        final var guardedReference = Parser.of(Scanner.from("""
+        final var guardedReference = Parser.of(
+                        Scanner.from("""
                 data class Point(x: Int, y: Int) {}
                 newtype Invalid = Point where value.x > 0;
                 """, "invalid-representation.zn").scanTokens())
@@ -312,18 +334,20 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(5, program.getMethod("literal").invoke(null));
                 assertEquals(7, program.getMethod("proven", int.class).invoke(null, 7));
                 assertEquals(7, program.getMethod("dynamic", int.class).invoke(null, 7));
-                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var failure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> program.getMethod("dynamic", int.class).invoke(null, -1));
-                assertTrue(String.valueOf(failure.getCause()),
+                assertTrue(
+                        String.valueOf(failure.getCause()),
                         failure.getCause() instanceof zeron.runtime.ValidationException);
-                assertTrue(String.valueOf(failure.getCause()),
-                        failure.getCause() instanceof IllegalArgumentException);
-                assertFalse("message=" + failure.getCause().getMessage(),
+                assertTrue(String.valueOf(failure.getCause()), failure.getCause() instanceof IllegalArgumentException);
+                assertFalse(
+                        "message=" + failure.getCause().getMessage(),
                         failure.getCause().getMessage().contains("-1"));
                 assertFalse((Boolean) program.getMethod("stillTotal", int.class).invoke(null, -1));
             }
@@ -335,7 +359,8 @@ public final class NewtypeTest {
     @Test
     public void checkedConstructionEvaluatesItsArgumentOnce() throws Exception {
         final var output = Files.createTempDirectory("zeron-newtype-once-");
-        final var programName = "CheckedNewtypeOnce" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "CheckedNewtypeOnce" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("checked-once.zn", """
                 public newtype Positive = Int where value > 0;
                 class Box {
@@ -358,8 +383,9 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass(programName).getMethod("counted").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertTrue((Boolean)
+                        loader.loadClass(programName).getMethod("counted").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -383,14 +409,18 @@ public final class NewtypeTest {
         assertTrue(factError.getMessage(), factError.getMessage().contains("validator is false"));
     }
 
-    private static ResolutionError resolveError(final String sourcePath, final String source)
-            throws Exception {
+    private static ResolutionError resolveError(final String sourcePath, final String source) throws Exception {
         final var output = Files.createTempDirectory("zeron-newtype-reject-");
         try {
             final var unit = parse(sourcePath, source);
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    "Rejected" + UUID.randomUUID().toString().replace("-", ""), "",
-                    List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit),
+                    "Rejected" + UUID.randomUUID().toString().replace("-", ""),
+                    "",
+                    List.of(),
+                    true,
+                    List.of(),
+                    output);
             return assertThrows(ResolutionError.class, compiler::resolve);
         } finally {
             deleteTree(output);
@@ -400,7 +430,8 @@ public final class NewtypeTest {
     @Test
     public void comparisonFactsAreInvalidatedByAssignment() throws Exception {
         final var output = Files.createTempDirectory("zeron-newtype-invalidate-");
-        final var programName = "CheckedNewtypeInvalidation" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "CheckedNewtypeInvalidation" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("checked-invalidation.zn", """
                 public newtype Positive = Int where value > 0;
                 fn afterWrite(seed: Int): Int {
@@ -418,11 +449,14 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                final var failure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> loader.loadClass(programName)
-                                .getMethod("afterWrite", int.class).invoke(null, 5));
-                assertTrue(String.valueOf(failure.getCause()),
+                                .getMethod("afterWrite", int.class)
+                                .invoke(null, 5));
+                assertTrue(
+                        String.valueOf(failure.getCause()),
                         failure.getCause() instanceof zeron.runtime.ValidationException);
             }
         } finally {
@@ -437,13 +471,16 @@ public final class NewtypeTest {
                 """, "variance.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("variance.zn");
         assertFalse(parsed.diagnostics().isEmpty());
-        assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().stream()
-                .anyMatch(diagnostic -> diagnostic.message().contains("invariant")));
+        assertTrue(
+                parsed.diagnostics().toString(),
+                parsed.diagnostics().stream()
+                        .anyMatch(diagnostic -> diagnostic.message().contains("invariant")));
     }
 
     @Test
     public void acceptsGenericAndNominalRepresentations() throws Exception {
-        final var programName = "GenericNewtypeProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "GenericNewtypeProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("generic-newtypes.zn", """
                 public newtype Sum<A> = A;
                 data class Point(x: Int, y: Int) {}
@@ -458,7 +495,8 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(42, program.getMethod("generic").invoke(null));
                 assertEquals(3, program.getMethod("nominal").invoke(null));
@@ -470,11 +508,15 @@ public final class NewtypeTest {
 
     @Test
     public void rejectsRuntimeTypeTestsAndCastsOnNewtypes() {
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("test.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("test.zn", """
                 newtype UserId = String;
                 fn invalid(value: UserId): Boolean = value is UserId;
                 """).declarations()));
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("cast.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("cast.zn", """
                 newtype UserId = String;
                 fn invalid(value: UserId): UserId = value as UserId;
                 """).declarations()));
@@ -482,7 +524,8 @@ public final class NewtypeTest {
 
     @Test
     public void newtypeExtensionsOperateOnTheRepresentation() throws Exception {
-        final var programName = "NewtypeExtensionProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "NewtypeExtensionProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("newtype-extension.zn", """
                 newtype UserId = String;
                 extension UserId { fn text(): String = this + "!"; }
@@ -493,8 +536,11 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals("alice!", loader.loadClass(programName).getMethod("read").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        "alice!",
+                        loader.loadClass(programName).getMethod("read").invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -511,18 +557,23 @@ public final class NewtypeTest {
                 public newtype UserId = String where value != "";
                 """.formatted(libraryPackage));
         final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(library), libraryPackage + ".Library", libraryPackage,
-                List.of(), true, List.of(), libraryOutput);
+                List.of(library),
+                libraryPackage + ".Library",
+                libraryPackage,
+                List.of(),
+                true,
+                List.of(),
+                libraryOutput);
         try {
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(
-                    ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var exportedType = index.declarations().stream()
                     .filter(ZeronLibraryIndex.NewtypeExport.class::isInstance)
                     .map(ZeronLibraryIndex.NewtypeExport.class::cast)
                     .filter(newtype -> newtype.qualifiedName().equals(libraryPackage + ".UserId"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(exportedType.validated());
             assertNotNull(exportedType.predicateEncoding());
             assertTrue(index.declarations().stream()
@@ -541,21 +592,25 @@ public final class NewtypeTest {
                     fn createsDynamic(value: String): String = UserId.new(value);
                     """.formatted(libraryPackage));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), "client.Main", "client",
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client), "client.Main", "client", List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var program = loader.loadClass("client.Main");
                 assertTrue((Boolean) program.getMethod("createsValue").invoke(null));
                 assertEquals("alice", program.getMethod("createsDirect").invoke(null));
-                assertEquals("alice", program.getMethod("createsDynamic", String.class)
-                        .invoke(null, "alice"));
-                final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                assertEquals(
+                        "alice",
+                        program.getMethod("createsDynamic", String.class).invoke(null, "alice"));
+                final var failure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> program.getMethod("createsDynamic", String.class).invoke(null, ""));
-                assertTrue(String.valueOf(failure.getCause()),
+                assertTrue(
+                        String.valueOf(failure.getCause()),
                         failure.getCause() instanceof zeron.runtime.ValidationException);
             }
         } finally {
@@ -586,12 +641,14 @@ public final class NewtypeTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertTrue((Boolean) program.getMethod("constructedEquality").invoke(null));
                 assertFalse((Boolean) program.getMethod("constructedInequality").invoke(null));
-                assertEquals("table: users", program.getMethod("concatenated", String.class)
-                        .invoke(null, "users"));
+                assertEquals(
+                        "table: users",
+                        program.getMethod("concatenated", String.class).invoke(null, "users"));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -600,11 +657,15 @@ public final class NewtypeTest {
 
     @Test
     public void carrierValuesDoNotSubstituteForTheNewtype() {
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("write.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("write.zn", """
                 newtype TableId = String;
                 fn invalid(): TableId = "users";
                 """).declarations()));
-        assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse("argument.zn", """
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService().resolve(parse("argument.zn", """
                 newtype TableId = String;
                 fn takes(table: TableId): Boolean = true;
                 fn invalid(): Boolean = takes("users");
@@ -618,7 +679,8 @@ public final class NewtypeTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

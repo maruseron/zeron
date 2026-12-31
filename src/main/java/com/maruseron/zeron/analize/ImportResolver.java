@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BuiltinTypes;
 import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.domain.ResolutionError;
 
 import java.util.ArrayList;
 import java.util.HashSet;

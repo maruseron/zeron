@@ -2,13 +2,12 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.analize.ResolutionError;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -61,7 +60,8 @@ public final class NamespaceTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(17, loader.loadClass(mainClass).getMethod("result").invoke(null));
             }
         } finally {
@@ -99,8 +99,8 @@ public final class NamespaceTest {
                     List.of(library), libraryPackage + ".LibraryEntry", libraryPackage);
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(
-                    Path.of("dist").resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index =
+                    ZeronLibraryIndex.readFrom(Path.of("dist").resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var computeExport = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
@@ -120,8 +120,9 @@ public final class NamespaceTest {
             try {
                 try (var redirectedOutput = new PrintStream(dumpOutput)) {
                     System.setOut(redirectedOutput);
-                    ZeronLibraryIndexDump.main(
-                            Path.of("dist").resolve(ZeronVersions.API_INDEX_RELATIVE_PATH).toString());
+                    ZeronLibraryIndexDump.main(Path.of("dist")
+                            .resolve(ZeronVersions.API_INDEX_RELATIVE_PATH)
+                            .toString());
                 }
             } finally {
                 System.setOut(originalOutput);
@@ -130,16 +131,19 @@ public final class NamespaceTest {
             assertTrue(normalizedDump.contains("namespace " + libraryPackage + ".Settings ("));
             assertTrue(normalizedDump.contains("namespace " + libraryPackage + ".Int"));
             assertTrue(normalizedDump.contains("  extension fn twice(): Int"));
-            assertTrue(normalizedDump, normalizedDump.contains(
-                    "  function compute(): Int\n  documentation:\n    Computes the answer."));
+            assertTrue(
+                    normalizedDump,
+                    normalizedDump.contains("  function compute(): Int\n  documentation:\n    Computes the answer."));
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(client), clientMain, clientPackage, List.of(index));
             clientCompiler.resolve();
             clientCompiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(84, loader.loadClass(clientMain).getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        84, loader.loadClass(clientMain).getMethod("result").invoke(null));
             }
         } finally {
             if (Files.exists(Path.of("dist"))) deleteTree(Path.of("dist"));
@@ -148,7 +152,8 @@ public final class NamespaceTest {
 
     @Test
     public void namespaceValuesAreImmutable() {
-        final var packageName = "namespaceImmutable" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "namespaceImmutable" + UUID.randomUUID().toString().replace("-", "");
         final var source = parse("Immutable.zn", """
                 package %s;
                 namespace Config {
@@ -183,8 +188,8 @@ public final class NamespaceTest {
 
     @Test
     public void safeNavigationCannotBeAppliedToNamespaceValues() {
-        final var packageName = "namespaceSafeNavigation"
-                + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "namespaceSafeNavigation" + UUID.randomUUID().toString().replace("-", "");
         final var source = parse("SafeNavigation.zn", """
                 package %s;
                 namespace Config {
@@ -209,7 +214,8 @@ public final class NamespaceTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

@@ -179,7 +179,7 @@ final class ResolutionContext {
             final RunDiagnostics runDiagnostics) {
         this.runDiagnostics = runDiagnostics == null ? new RunDiagnostics() : runDiagnostics;
         this.diagnostics = new ResolutionDiagnostics(this.runDiagnostics);
-        this.symbols = new SymbolTable(this.runDiagnostics);
+        this.symbols = new SymbolTable(this.runDiagnostics, this.diagnostics::abort);
         this.packageName = packageName == null ? "" : packageName;
         this.libraryImmutabilityFacts = Map.copyOf(libraryImmutabilityFacts);
         this.libraryTypes = Set.copyOf(libraryTypes);

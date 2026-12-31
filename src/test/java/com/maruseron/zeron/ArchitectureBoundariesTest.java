@@ -53,8 +53,7 @@ public final class ArchitectureBoundariesTest {
             "compile", Set.of("diagnostic", "scan", "domain", "ast", "verify", "compile"),
             "api", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api"),
             "lsp", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api", "lsp"));
-    private static final Set<String> PUBLIC_RESOLUTION_TYPES =
-            Set.of("ResolutionService", "ResolutionResult", "ResolutionError");
+    private static final Set<String> PUBLIC_RESOLUTION_TYPES = Set.of("ResolutionService", "ResolutionResult");
 
     private static final Set<String> VIOLATIONS = new TreeSet<>();
 

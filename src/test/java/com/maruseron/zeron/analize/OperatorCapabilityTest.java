@@ -1,11 +1,11 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.util.List;
@@ -34,22 +34,23 @@ public final class OperatorCapabilityTest {
 
     @Test
     public void subtractionRequiresItsOwnCapability() {
-        assertTrue(rejected(COUNTER
-                + "fn difference(left: Counter, right: Counter): Int = (left - right).value;")
-                .getMessage().contains("Subtractive"));
+        assertTrue(rejected(COUNTER + "fn difference(left: Counter, right: Counter): Int = (left - right).value;")
+                .getMessage()
+                .contains("Subtractive"));
     }
 
     @Test
     public void multiplicationRequiresItsOwnCapability() {
-        assertTrue(rejected(COUNTER
-                + "fn product(left: Counter, right: Counter): Int = (left * right).value;")
-                .getMessage().contains("Multiplicative"));
+        assertTrue(rejected(COUNTER + "fn product(left: Counter, right: Counter): Int = (left * right).value;")
+                .getMessage()
+                .contains("Multiplicative"));
     }
 
     @Test
     public void negationRequiresItsOwnCapability() {
         assertTrue(rejected(COUNTER + "fn inverted(value: Counter): Int = (-value).value;")
-                .getMessage().contains("Negatable"));
+                .getMessage()
+                .contains("Negatable"));
     }
 
     @Test
@@ -87,7 +88,8 @@ public final class OperatorCapabilityTest {
     }
 
     private static void resolves(final String source) {
-        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app")
+                .resolve();
     }
 
     private static ResolutionError rejected(final String source) {
@@ -95,7 +97,6 @@ public final class OperatorCapabilityTest {
     }
 
     private static CompilationUnit unit(final String source) {
-        return Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnit("Main.zn");
+        return Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnit("Main.zn");
     }
 }

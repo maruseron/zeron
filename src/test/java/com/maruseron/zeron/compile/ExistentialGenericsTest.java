@@ -1,15 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -210,8 +209,7 @@ public final class ExistentialGenericsTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + ".Library", packageName, List.of(), true,
-                    List.of(), output);
+                    List.of(unit), packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
@@ -222,10 +220,14 @@ public final class ExistentialGenericsTest {
                     .toList();
             final var describe = functions.stream()
                     .filter(function -> function.qualifiedName().equals(packageName + ".describe"))
-                    .findFirst().orElseThrow().signature();
+                    .findFirst()
+                    .orElseThrow()
+                    .signature();
             final var reified = functions.stream()
                     .filter(function -> function.qualifiedName().equals(packageName + ".isIntBox"))
-                    .findFirst().orElseThrow().signature();
+                    .findFirst()
+                    .orElseThrow()
+                    .signature();
             assertEquals(1, describe.typeParameters().size());
             assertTrue(describe.typeParameters().getFirst().isAnonymousExistential());
             assertTrue(describe.explicitTypeParameters().isEmpty());
@@ -377,10 +379,8 @@ public final class ExistentialGenericsTest {
     @Test
     public void storedExistentialFieldWorksAcrossSeparateCompilation() throws Exception {
         final var libraryPackage = "zep0106Separate" + suffix();
-        final var libraryOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-zep0106-library-");
-        final var clientOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-zep0106-client-");
+        final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-zep0106-library-");
+        final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-zep0106-client-");
         final var libraryUnit = parse("Library.zn", """
                 package %s;
                 public contract Render {
@@ -401,8 +401,13 @@ public final class ExistentialGenericsTest {
                 """.formatted(libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(libraryUnit), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(libraryUnit),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -418,16 +423,26 @@ public final class ExistentialGenericsTest {
                     }
                     """.formatted(clientPackage, libraryPackage));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(clientUnit), clientPackage + ".Client", clientPackage,
-                    List.of(index), false, List.of(libraryOutput), clientOutput);
+                    List.of(clientUnit),
+                    clientPackage + ".Client",
+                    clientPackage,
+                    List.of(index),
+                    false,
+                    List.of(libraryOutput),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     ExistentialGenericsTest.class.getClassLoader())) {
-                assertEquals("text", loader.loadClass(clientPackage + ".Client")
-                        .getMethod("use").invoke(null));
+                assertEquals(
+                        "text",
+                        loader.loadClass(clientPackage + ".Client")
+                                .getMethod("use")
+                                .invoke(null));
             }
         } finally {
             deleteTree(libraryOutput);
@@ -552,10 +567,8 @@ public final class ExistentialGenericsTest {
     @Test
     public void storedCollectionFieldWorksAcrossSeparateCompilation() throws Exception {
         final var libraryPackage = "zep0106CollectionLibrary" + suffix();
-        final var libraryOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-zep0106-collection-library-");
-        final var clientOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-zep0106-collection-client-");
+        final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-zep0106-collection-library-");
+        final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-zep0106-collection-client-");
         final var libraryUnit = parse("Library.zn", """
                 package %s;
                 import zeron.collections.*;
@@ -582,8 +595,13 @@ public final class ExistentialGenericsTest {
                 """.formatted(libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(libraryUnit), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(libraryUnit),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -595,16 +613,26 @@ public final class ExistentialGenericsTest {
                     fn use(): String = make().first();
                     """.formatted(clientPackage, libraryPackage));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(clientUnit), clientPackage + ".Client", clientPackage,
-                    List.of(index), false, List.of(libraryOutput), clientOutput);
+                    List.of(clientUnit),
+                    clientPackage + ".Client",
+                    clientPackage,
+                    List.of(index),
+                    false,
+                    List.of(libraryOutput),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     ExistentialGenericsTest.class.getClassLoader())) {
-                assertEquals("text", loader.loadClass(clientPackage + ".Client")
-                        .getMethod("use").invoke(null));
+                assertEquals(
+                        "text",
+                        loader.loadClass(clientPackage + ".Client")
+                                .getMethod("use")
+                                .invoke(null));
             }
         } finally {
             deleteTree(libraryOutput);
@@ -652,8 +680,7 @@ public final class ExistentialGenericsTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), packageName + ".Library", packageName, List.of(), true,
-                    List.of(), output);
+                    List.of(unit), packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
@@ -662,18 +689,21 @@ public final class ExistentialGenericsTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(packageName + ".Holder"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var property = holder.properties().stream()
                     .filter(candidate -> candidate.name().equals("box"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(property.type() instanceof com.maruseron.zeron.domain.GenericDescriptor);
             final var argument = ((com.maruseron.zeron.domain.GenericDescriptor) property.type())
-                    .typeParameters().getFirst();
+                    .typeParameters()
+                    .getFirst();
             assertTrue(argument instanceof com.maruseron.zeron.domain.TypeParameterDescriptor);
             final var binder = (com.maruseron.zeron.domain.TypeParameterDescriptor) argument;
             assertTrue(binder.isStoredExistential());
             assertTrue(binder.isReified());
-            //assertEquals(ZeronLibraryIndex.VERSION, 20);
+            // assertEquals(ZeronLibraryIndex.VERSION, 20);
         } finally {
             deleteTree(output);
         }
@@ -788,24 +818,24 @@ public final class ExistentialGenericsTest {
         }
     }
 
-    private static void assertCompiledResult(final String testName,
-                                             final String source,
-                                             final String method,
-                                             final Object expected) throws Exception {
+    private static void assertCompiledResult(
+            final String testName, final String source, final String method, final Object expected) throws Exception {
         final var packageName = "zep0104" + testName + suffix();
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0104-");
         final var unit = parse("Main.zn", source.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, ExistentialGenericsTest.class.getClassLoader())) {
-                assertEquals(expected, loader.loadClass(packageName + ".Main")
-                        .getMethod(method).invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, ExistentialGenericsTest.class.getClassLoader())) {
+                assertEquals(
+                        expected,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod(method)
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -813,26 +843,35 @@ public final class ExistentialGenericsTest {
     }
 
     private static void assertRejected(final String source) {
-        final var unit = parse("Main.zn", "package zep0104Rejected%s;\n".formatted(suffix())
-                + source);
+        final var unit = parse("Main.zn", "package zep0104Rejected%s;\n".formatted(suffix()) + source);
         final var packageName = unit.packageName();
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(),
+                packageName + ".Main",
+                packageName,
+                List.of(),
+                true,
+                List.of(),
                 Path.of("target", "zeron-zep0104-rejected-" + suffix()));
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 
     private static void assertInvalidSource(final String source, final String description) {
         final var packageName = "zep0104Invalid" + suffix();
-        final var result = Parser.of(Scanner.from("package " + packageName + ";\n" + source,
-                "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
+        final var result = Parser.of(Scanner.from("package " + packageName + ";\n" + source, "Main.zn")
+                        .scanTokens())
+                .parseCompilationUnitWithDiagnostics("Main.zn");
         if (!result.diagnostics().isEmpty()) return;
         try {
             CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(result.compilationUnit()),
-                    packageName + ".Main", packageName, List.of(), true, List.of(),
-                    Path.of("target", "zeron-zep0104-invalid-" + suffix())).resolve();
+                            List.of(result.compilationUnit()),
+                            packageName + ".Main",
+                            packageName,
+                            List.of(),
+                            true,
+                            List.of(),
+                            Path.of("target", "zeron-zep0104-invalid-" + suffix()))
+                    .resolve();
         } catch (RuntimeException expected) {
             return;
         }
@@ -844,8 +883,7 @@ public final class ExistentialGenericsTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

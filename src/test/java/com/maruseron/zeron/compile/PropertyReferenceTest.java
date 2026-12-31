@@ -1,16 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -67,18 +65,18 @@ public final class PropertyReferenceTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertTrue((Boolean) main.getMethod("sameReference").invoke(null));
                 assertFalse((Boolean) main.getMethod("differentProperties").invoke(null));
                 assertEquals("name", main.getMethod("nameOf").invoke(null));
-                assertEquals(packageName + ".User#name", main.getMethod("identityOf").invoke(null));
+                assertEquals(
+                        packageName + ".User#name", main.getMethod("identityOf").invoke(null));
                 assertEquals("Katherine", main.getMethod("annotated").invoke(null));
                 assertEquals("Dorothy", main.getMethod("labelled").invoke(null));
                 assertEquals("Ada", main.getMethod("readName").invoke(null));
@@ -151,16 +149,18 @@ public final class PropertyReferenceTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
-                assertEquals(packageName + ".User#name", main.getMethod("classIdentity").invoke(null));
-                assertEquals(packageName + ".Named#name",
+                assertEquals(
+                        packageName + ".User#name",
+                        main.getMethod("classIdentity").invoke(null));
+                assertEquals(
+                        packageName + ".Named#name",
                         main.getMethod("contractIdentity").invoke(null));
                 assertEquals(Boolean.TRUE, main.getMethod("distinctIdentities").invoke(null));
                 assertEquals("Ada", main.getMethod("readThroughContract").invoke(null));
@@ -183,7 +183,6 @@ public final class PropertyReferenceTest {
                 fn broken(): String = (User::secret).name;
                 """);
     }
-
 
     @Test
     public void preservesIdentityAcrossSeparateCompilation() throws Exception {
@@ -219,31 +218,48 @@ public final class PropertyReferenceTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
             final var index = com.maruseron.zeron.domain.ZeronLibraryIndex.readFromDirectory(libraryOutput);
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), clientPackage + ".Main", clientPackage,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client),
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var libraryClass = loader.loadClass(libraryPackage + ".Library");
                 final var main = loader.loadClass(clientPackage + ".Main");
                 final var propertyRefClass = loader.loadClass("zeron.lang.PropertyRef");
                 final var reference = libraryClass.getMethod("libraryReference").invoke(null);
-                assertEquals(libraryPackage + ".User#name",
+                assertEquals(
+                        libraryPackage + ".User#name",
                         main.getMethod("clientIdentity").invoke(null));
-                assertEquals(Boolean.TRUE, main.getMethod("matchesLibraryReference",
-                        propertyRefClass).invoke(null, reference));
-                assertEquals("Ada", main.getMethod("readsThroughLibraryReference",
-                        propertyRefClass).invoke(null, reference));
+                assertEquals(
+                        Boolean.TRUE,
+                        main.getMethod("matchesLibraryReference", propertyRefClass)
+                                .invoke(null, reference));
+                assertEquals(
+                        "Ada",
+                        main.getMethod("readsThroughLibraryReference", propertyRefClass)
+                                .invoke(null, reference));
             }
         } finally {
             deleteTree(clientOutput);
@@ -281,13 +297,12 @@ public final class PropertyReferenceTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals("Ada", main.getMethod("optionalName").invoke(null));
                 assertEquals("none", main.getMethod("emptyOptionalName").invoke(null));
@@ -301,9 +316,13 @@ public final class PropertyReferenceTest {
     private static void assertResolutionFails(final String packageName, final String body) {
         final var output = Path.of("target", "zeron-property-reference-invalid-" + packageName);
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(parse(
-                        "package " + packageName + ";\n" + body)),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(parse("package " + packageName + ";\n" + body)),
+                packageName + ".Main",
+                packageName,
+                List.of(),
+                true,
+                List.of(),
+                output);
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 
@@ -323,7 +342,8 @@ public final class PropertyReferenceTest {
     private static void deleteTree(final Path root) throws IOException {
         if (!Files.exists(root)) return;
         try (var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

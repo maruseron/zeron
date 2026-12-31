@@ -1,8 +1,6 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.Bind;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -19,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public final class SymbolTable {
     /*
@@ -87,13 +86,21 @@ public final class SymbolTable {
      */
     private final List<String> locals = new ArrayList<>();
     private final RunDiagnostics diagnostics;
+    private final Consumer<ResolutionError> abort;
 
     public SymbolTable() {
         this(new RunDiagnostics());
     }
 
     public SymbolTable(final RunDiagnostics diagnostics) {
+        this(diagnostics, error -> {
+            throw error;
+        });
+    }
+
+    public SymbolTable(final RunDiagnostics diagnostics, final Consumer<ResolutionError> abort) {
         this.diagnostics = Objects.requireNonNull(diagnostics);
+        this.abort = Objects.requireNonNull(abort);
     }
 
     public boolean containsFunction(final Token name) {
@@ -110,7 +117,7 @@ public final class SymbolTable {
 
     public Bind getFunction(final Token name) {
         if (!functions.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
@@ -119,7 +126,7 @@ public final class SymbolTable {
 
     public FunctionDescriptor getFunctionType(final Token name) {
         if (!functions.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
@@ -128,7 +135,7 @@ public final class SymbolTable {
 
     public Bind getSymbol(final Token name) {
         if (!symbols.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
@@ -137,7 +144,7 @@ public final class SymbolTable {
 
     public Bind getAnySymbol(final Token name) {
         if (!allSymbols.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
@@ -154,7 +161,7 @@ public final class SymbolTable {
 
     public void declareFunction(final Stmt declaration, final Token name, final TypeDescriptor type) {
         if (containsFunction(name)) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a function bound to this name."));
             return;
         }
@@ -183,7 +190,7 @@ public final class SymbolTable {
     private int declareGlobal(
             final Stmt declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
         if (containsSymbol(name)) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a symbol bound to this name."));
             return -2;
         }
@@ -209,7 +216,7 @@ public final class SymbolTable {
             final BindingMutability mutability,
             final boolean reportShadowing) {
         if (!scope.names.add(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a symbol bound to this name."));
             return -2;
         }
@@ -257,7 +264,7 @@ public final class SymbolTable {
 
     public void define(Token name) {
         if (!containsSymbol(name)) {
-            Zeron.resolutionError(
+            abort.accept(
                     new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: " + name.lexeme()));
             return;
         }
@@ -271,7 +278,7 @@ public final class SymbolTable {
                 && (function.returnType() instanceof InferDescriptor
                         || function.parameters().stream().anyMatch(parameter -> parameter instanceof InferDescriptor));
         if (!containsSymbol(name) || !(currentType instanceof InferDescriptor || isInferredFunction)) {
-            Zeron.resolutionError(new ResolutionError(
+            abort.accept(new ResolutionError(
                     DiagnosticCatalog.TYPE_INFERENCE_FAILURE, name, "Cannot resolve type of non-inferred bind."));
         }
 

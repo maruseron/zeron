@@ -1,19 +1,19 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,14 +52,16 @@ public final class DataClassTest {
                     return same(left, right);
                 }
                 fn hashed(): Long = hash(%s.new(3, 4));
-                """.formatted(className, className, className, className, className,
-                className, className, className, className, className);
+                """.formatted(
+                        className, className, className, className, className, className, className, className,
+                        className, className);
         final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(25, program.getMethod("components").invoke(null));
                 assertEquals(7, program.getMethod("auxiliaryInitializer").invoke(null));
@@ -68,8 +70,10 @@ public final class DataClassTest {
                 assertTrue((Boolean) program.getMethod("auxiliaryStateIgnored").invoke(null));
                 assertTrue((Long) program.getMethod("hashed").invoke(null) != 0L);
                 final var dataClass = loader.loadClass(className);
-                assertTrue(java.lang.reflect.Modifier.isFinal(dataClass.getDeclaredField("x").getModifiers()));
-                assertTrue(java.lang.reflect.Modifier.isFinal(dataClass.getDeclaredField("y").getModifiers()));
+                assertTrue(java.lang.reflect.Modifier.isFinal(
+                        dataClass.getDeclaredField("x").getModifiers()));
+                assertTrue(java.lang.reflect.Modifier.isFinal(
+                        dataClass.getDeclaredField("y").getModifiers()));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -97,8 +101,10 @@ public final class DataClassTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(18, loader.loadClass(programName).getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        18, loader.loadClass(programName).getMethod("result").invoke(null));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -125,8 +131,10 @@ public final class DataClassTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(7, loader.loadClass(programName).getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        7, loader.loadClass(programName).getMethod("result").invoke(null));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -141,8 +149,7 @@ public final class DataClassTest {
                     auxiliary: Int;
                 }
                 """;
-        org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        org.junit.Assert.assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
     }
 
     @Test
@@ -160,8 +167,10 @@ public final class DataClassTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass(programName).getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertTrue((Boolean)
+                        loader.loadClass(programName).getMethod("result").invoke(null));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -186,19 +195,33 @@ public final class DataClassTest {
                 fn handled(): Any = handle (%s.new(1)) with {
                     case %s -> true;
                 };
-                """.formatted(effectName, className, className, effectName, effectName,
-                className, effectName, className, className, effectName));
+                """.formatted(
+                        effectName,
+                        className,
+                        className,
+                        effectName,
+                        effectName,
+                        className,
+                        effectName,
+                        className,
+                        className,
+                        effectName));
         final var declaration = (Stmt.ClassDecl) effectful.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).map(Stmt.ClassDecl.class::cast)
-                .filter(classDeclaration -> !classDeclaration.isEffect()).findFirst().orElseThrow();
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .map(Stmt.ClassDecl.class::cast)
+                .filter(classDeclaration -> !classDeclaration.isEffect())
+                .findFirst()
+                .orElseThrow();
         assertEquals(1, declaration.constructorEffects().size());
         final var effectfulCompiler = CompiledStandardLibraryFixture.compilationService(effectful, programName);
         try {
             effectfulCompiler.resolve();
             effectfulCompiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass(programName).getMethod("handled").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertTrue((Boolean)
+                        loader.loadClass(programName).getMethod("handled").invoke(null));
             }
         } finally {
             Files.deleteIfExists(Path.of("dist", programName + ".class"));
@@ -206,7 +229,9 @@ public final class DataClassTest {
             Files.deleteIfExists(Path.of("dist", effectName + ".class"));
         }
         final var create = (Stmt.Function) effectful.stream()
-                .filter(Stmt.Function.class::isInstance).findFirst().orElseThrow();
+                .filter(Stmt.Function.class::isInstance)
+                .findFirst()
+                .orElseThrow();
         final var createCall = (Expr.MemberCall) ((Stmt.Return) create.body().getFirst()).value();
         assertEquals(1, createCall.resolvedDescriptor().raisedEffects().size());
 
@@ -217,8 +242,10 @@ public final class DataClassTest {
                 }
                 fn create(): %s = %s.new(1);
                 """.formatted(effectName, className, className, effectName, className, className));
-        org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.compilationService(unhandled, "UnhandledDataConstruction" + suffix).resolve());
+        org.junit.Assert.assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.compilationService(unhandled, "UnhandledDataConstruction" + suffix)
+                        .resolve());
     }
 
     @Test
@@ -236,17 +263,23 @@ public final class DataClassTest {
                     }
                     """.formatted(libraryPackage));
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(
-                    com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(
+                    libraryOutput.resolve(com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var sourceExport = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".Source"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(sourceExport.dataClass());
             assertEquals(1, sourceExport.canonicalConstructorEffects().size());
 
@@ -263,10 +296,13 @@ public final class DataClassTest {
                     List.of(client), "client.Main", "client", List.of(index), true, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass("client.Main").getMethod("equal").invoke(null));
+                assertTrue((Boolean)
+                        loader.loadClass("client.Main").getMethod("equal").invoke(null));
             }
 
             final var invalidClient = parseUnit("client/Invalid.zn", """
@@ -310,13 +346,15 @@ public final class DataClassTest {
                 fn segment(): Int =
                     segmentLengthSquared(Segment.new(Point.new(1, 1), Point.new(4, 5)));
                 """;
-        final var programName = "DataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "DataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
         final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(25, program.getMethod("length").invoke(null));
                 assertEquals("origin", program.getMethod("classifyOrigin").invoke(null));
@@ -330,8 +368,7 @@ public final class DataClassTest {
     }
 
     @Test
-    public void genericDataClassPatternsInferTypeArgumentsAndIgnoreAuxiliaryProperties()
-            throws Exception {
+    public void genericDataClassPatternsInferTypeArgumentsAndIgnoreAuxiliaryProperties() throws Exception {
         final var source = """
                 data class Box<A admits mutable>(value: A) {
                     public property doubled: A {
@@ -356,13 +393,15 @@ public final class DataClassTest {
                 fn otherValue(): String = explicit(Box<Int>.new(9));
                 fn auxiliaryValue(): Int = auxiliary(Box<Int>.new(11));
                 """;
-        final var programName = "GenericDataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "GenericDataPatternProgram" + UUID.randomUUID().toString().replace("-", "");
         final var compiler = CompiledStandardLibraryFixture.compilationService(parse(source), programName);
         try {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(7, program.getMethod("inferredValue").invoke(null));
                 assertEquals("zero", program.getMethod("zeroValue").invoke(null));
@@ -383,8 +422,10 @@ public final class DataClassTest {
                     case Point(x) -> x;
                 };
                 """;
-        final var arityError = org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.compilationService(parse(arity), "BadDataArity").resolve());
+        final var arityError = org.junit.Assert.assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.compilationService(parse(arity), "BadDataArity")
+                        .resolve());
         assertTrue(arityError.getMessage().contains("expects 2 component patterns"));
 
         final var componentType = """
@@ -393,8 +434,10 @@ public final class DataClassTest {
                     case Point("x", y) -> y;
                 };
                 """;
-        org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> CompiledStandardLibraryFixture.compilationService(parse(componentType), "BadDataComponent").resolve());
+        org.junit.Assert.assertThrows(
+                ResolutionError.class,
+                () -> CompiledStandardLibraryFixture.compilationService(parse(componentType), "BadDataComponent")
+                        .resolve());
     }
 
     private static List<com.maruseron.zeron.ast.Stmt> parse(final String source) {
@@ -413,7 +456,8 @@ public final class DataClassTest {
     private static void deleteTree(final Path root) throws IOException {
         if (!Files.exists(root)) return;
         try (var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

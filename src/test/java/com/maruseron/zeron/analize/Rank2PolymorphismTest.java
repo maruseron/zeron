@@ -1,18 +1,17 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -31,7 +30,8 @@ public final class Rank2PolymorphismTest {
         new ResolutionService().resolve(statements);
 
         final var declaration = (Stmt.Function) statements.getFirst();
-        final var parameter = (FunctionDescriptor) declaration.typeDescriptor().parameters().getFirst();
+        final var parameter =
+                (FunctionDescriptor) declaration.typeDescriptor().parameters().getFirst();
         assertEquals(1, parameter.typeParameters().size());
         assertEquals("T", parameter.typeParameters().getFirst().name());
     }
@@ -89,8 +89,7 @@ public final class Rank2PolymorphismTest {
                 let second: <T> (T) -> Int = first;
                 """);
 
-        org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(statements));
+        org.junit.Assert.assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(statements));
     }
 
     @Test
@@ -123,7 +122,8 @@ public final class Rank2PolymorphismTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(7, generated.getMethod("appliedNumber").invoke(null));
                 assertEquals("text", generated.getMethod("appliedText").invoke(null));
@@ -141,8 +141,8 @@ public final class Rank2PolymorphismTest {
                 let mut identity = <T> (value: T) -> value;
                 """);
 
-        final var error = org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(statements));
+        final var error =
+                org.junit.Assert.assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(statements));
         org.junit.Assert.assertTrue(error.getMessage().contains("immutable binding"));
     }
 
@@ -160,7 +160,8 @@ public final class Rank2PolymorphismTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("typed", generated.getMethod("reifiedValue").invoke(null));
             }
@@ -189,7 +190,8 @@ public final class Rank2PolymorphismTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals("item", generated.getMethod("bounded").invoke(null));
             }
@@ -200,8 +202,8 @@ public final class Rank2PolymorphismTest {
 
     @Test
     public void passesLetBoundBoundedAndReifiedGenericLambdaAsValue() throws Exception {
-        final var className = "Rank2ReifiedBoundedValue"
-                + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "Rank2ReifiedBoundedValue" + UUID.randomUUID().toString().replace("-", "");
         final var statements = parse("""
                 contract Monoid<R> {
                     combine(other: R): R;
@@ -221,7 +223,8 @@ public final class Rank2PolymorphismTest {
         try {
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("result").invoke(null));
             }
@@ -284,13 +287,18 @@ public final class Rank2PolymorphismTest {
                 fn result(): String =
                     applyRenderer(<T: Render> (value: T) -> value.render(), Item.new());
                 fn reifiedResult(): String = applyReified(<reified T> (value: T) -> "typed", 1);
-                """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage,
-                        libraryPackage));
+                """.formatted(
+                        clientPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
 
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -298,25 +306,37 @@ public final class Rank2PolymorphismTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".applyRenderer"))
-                    .findFirst().orElseThrow();
-            final var callback = (FunctionDescriptor) applyRenderer.signature().parameters().getFirst();
+                    .findFirst()
+                    .orElseThrow();
+            final var callback =
+                    (FunctionDescriptor) applyRenderer.signature().parameters().getFirst();
             assertEquals(1, callback.typeParameters().size());
             assertEquals(1, callback.typeParameters().getFirst().bounds().size());
             final var reifiedCallback = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".applyReified"))
-                    .map(function -> (FunctionDescriptor) function.signature().parameters().getFirst())
-                    .findFirst().orElseThrow();
-            org.junit.Assert.assertTrue(reifiedCallback.typeParameters().getFirst().isReified());
+                    .map(function -> (FunctionDescriptor)
+                            function.signature().parameters().getFirst())
+                    .findFirst()
+                    .orElseThrow();
+            org.junit.Assert.assertTrue(
+                    reifiedCallback.typeParameters().getFirst().isReified());
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), clientPackage + ".Main", clientPackage,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client),
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(clientPackage + ".Main");
                 assertEquals("item", generated.getMethod("result").invoke(null));
@@ -335,13 +355,11 @@ public final class Rank2PolymorphismTest {
                 fn invalid(): Int = apply(<T> (value: T) -> value);
                 """);
 
-        org.junit.Assert.assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(statements));
+        org.junit.Assert.assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(statements));
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                              final List<Stmt> statements,
-                                              final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)
@@ -356,8 +374,7 @@ public final class Rank2PolymorphismTest {
     }
 
     private static CompilationUnit parseUnit(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path root) throws Exception {

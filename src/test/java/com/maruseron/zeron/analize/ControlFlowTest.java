@@ -1,16 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -24,7 +22,8 @@ import static org.junit.Assert.assertTrue;
 public final class ControlFlowTest {
     @Test
     public void compilesWhileUntilLoopAndNestedBreak() throws Exception {
-        final var className = "ControlFlowGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "ControlFlowGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var statements = parse("""
                 fn whileOnce(): Int {
@@ -68,7 +67,7 @@ public final class ControlFlowTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(1, generated.getMethod("whileOnce").invoke(null));
@@ -191,7 +190,8 @@ public final class ControlFlowTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(10, generated.getMethod("arraySum").invoke(null));
                 assertEquals(4.0, generated.getMethod("floatSum").invoke(null));
@@ -199,11 +199,28 @@ public final class ControlFlowTest {
                 assertEquals(6, generated.getMethod("descendingSum").invoke(null));
                 assertEquals(7, generated.getMethod("singletonSum").invoke(null));
                 assertEquals(6, generated.getMethod("storedRangeSum").invoke(null));
-                assertEquals(6, generated.getMethod("variableEndpointSum", int.class, int.class).invoke(null, 1, 3));
-                assertEquals(14, generated.getMethod("variableEndpointSum", int.class, int.class).invoke(null, 2, 5));
-                assertEquals(9, generated.getMethod("computedEndpointSum", int.class, int.class).invoke(null, 2, 3));
-                assertEquals(10, generated.getMethod("parenthesizedRangeSum", int.class, int.class).invoke(null, 1, 4));
-                assertEquals(6, generated.getMethod("reassignedRangeSum", int.class).invoke(null, 3));
+                assertEquals(
+                        6,
+                        generated
+                                .getMethod("variableEndpointSum", int.class, int.class)
+                                .invoke(null, 1, 3));
+                assertEquals(
+                        14,
+                        generated
+                                .getMethod("variableEndpointSum", int.class, int.class)
+                                .invoke(null, 2, 5));
+                assertEquals(
+                        9,
+                        generated
+                                .getMethod("computedEndpointSum", int.class, int.class)
+                                .invoke(null, 2, 3));
+                assertEquals(
+                        10,
+                        generated
+                                .getMethod("parenthesizedRangeSum", int.class, int.class)
+                                .invoke(null, 1, 4));
+                assertEquals(
+                        6, generated.getMethod("reassignedRangeSum", int.class).invoke(null, 3));
                 final var valuesRangeSum = java.util.Arrays.stream(generated.getMethods())
                         .filter(method -> method.getName().equals("valuesRangeSum"))
                         .filter(method -> method.getParameterCount() == 1)
@@ -225,7 +242,8 @@ public final class ControlFlowTest {
 
     @Test
     public void rejectsNonIterableForSources() {
-        assertThrows(ResolutionError.class,
+        assertThrows(
+                ResolutionError.class,
                 () -> new ResolutionService().resolve(parse("fn invalid() { for (let value in 1) {} }")));
     }
 
@@ -285,7 +303,8 @@ public final class ControlFlowTest {
 
     @Test
     public void compilesForUserDefinedIterableWithBreakContinueAndSingleEvaluation() throws Exception {
-        final var className = "IterableForGenerated" + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "IterableForGenerated" + UUID.randomUUID().toString().replace("-", "");
         final var classFile = Path.of("dist", className + ".class");
         final var declarations = parseUnit("""
                 import zeron.collections.Step;
@@ -344,13 +363,14 @@ public final class ControlFlowTest {
                 """);
 
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(declarations), className, "");
+            final var compiler =
+                    CompiledStandardLibraryFixture.forCompilationUnits(List.of(declarations), className, "");
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(5, generated.getMethod("sum").invoke(null));
                 assertEquals(7, generated.getMethod("genericSum").invoke(null));
@@ -404,10 +424,15 @@ public final class ControlFlowTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertEquals("void", generated.getMethod("earlyReturn").getReturnType().getName());
-                assertEquals("void", generated.getMethod("methodReturn").getReturnType().getName());
+                assertEquals(
+                        "void",
+                        generated.getMethod("earlyReturn").getReturnType().getName());
+                assertEquals(
+                        "void",
+                        generated.getMethod("methodReturn").getReturnType().getName());
                 assertNull(generated.getMethod("earlyReturn").invoke(null));
                 assertNull(generated.getMethod("methodReturn").invoke(null));
             }
@@ -462,8 +487,10 @@ public final class ControlFlowTest {
                 """));
 
         assertEquals(5, result.errors().size());
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .allMatch(error -> error.code().toString().equals("ZR2011")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream()
+                        .allMatch(error -> error.code().toString().equals("ZR2011")));
     }
 
     @Test
@@ -552,7 +579,8 @@ public final class ControlFlowTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertEquals(12, generated.getMethod("whileContinue").invoke(null));
                 assertEquals(8, generated.getMethod("untilContinue").invoke(null));

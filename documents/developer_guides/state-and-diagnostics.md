@@ -64,8 +64,9 @@ Follow these rules:
   at the declaration boundary, record it, and continue with other declarations where the resolver
   can recover. Route aborts through the single resolution-error policy point on the per-run
   diagnostics object (`ResolutionDiagnostics.abort`). Do not add new direct
-  `throw new ResolutionError` sites; rethrowing a caught error is allowed. Legacy
-  `domain.SymbolTable` calls still go through `Zeron.resolutionError` until that domain debt moves.
+  `throw new ResolutionError` sites; rethrowing a caught error is allowed. `ResolutionError` lives
+  in `domain`; `domain.SymbolTable` receives an injected abort callback that forwards to the same
+  per-run policy point, so the domain layer keeps no dependency on `analize` or `Zeron`.
 - **Abort is cheap.** `ResolutionError` does not capture a stack trace, because resolution uses it
   as control flow. Do not enable stack capture on abort paths.
 - **Probes do not throw.** Speculative checks (overload or extension applicability, imported
@@ -104,8 +105,8 @@ relevant part when touching the code.
 
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
-| `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`; 9 `Zeron.resolutionError` calls (only legacy `domain.SymbolTable`). Phase warnings, lint, and debug now use per-run `RunDiagnostics` | Move the remaining flags into the CLI invocation object; move the `SymbolTable` policy point off `Zeron` in Part 2 |
-| `scan` and `domain.SymbolTable` import `Zeron` | `Scanner` reports through `Zeron`; `SymbolTable` uses the legacy `Zeron.resolutionError` policy point | Return scanner diagnostics through `ScanResult`; move `ResolutionError` to `domain` and inject the abort callback |
+| `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`. Phase warnings, lint, debug, and resolution aborts now use per-run handles | Move the remaining flags into the CLI invocation object |
+| `scan` imports `Zeron` | `Scanner` reports through `Zeron` | Return scanner diagnostics through `ScanResult` |
 | Global newtype registry | `domain/NewtypeRepresentations.REPRESENTATIONS` static map, cleared by `ResolutionService.resolveUnitsWithDiagnostics` | Store registrations in `ResolutionContext`/`ResolutionResult` |
 | Global synthetic scope counters | `analize/Resolver.LAMBDA_TYPE_SCOPES`, `analize/LambdaConstraintCollector.SCOPES`, `domain/CapturedTypeDescriptor.NEXT_ID`, `domain/JavaGenericSignatureParser.SCOPE_IDS`, `domain/TypeParameterDescriptor.NEXT_SCOPE_ID`, `domain/ZeronLibraryIndex.READ_SCOPE_IDS` | Allocate scope and synthetic IDs in the per-run context |
 | Global AST flatten cache | `ast/NamespaceMembers.FLATTEN_CACHE` static map and `FLATTEN_QUEUE` static queue | Keep only if pure, immutable-keyed, and thread-safe; otherwise move to the per-run context |

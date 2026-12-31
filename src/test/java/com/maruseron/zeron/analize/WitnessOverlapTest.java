@@ -3,12 +3,13 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,8 +27,7 @@ public final class WitnessOverlapTest {
                 witness<A, B> Marker<Array<A>> for Box<A, B> {}
                 """;
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        final var error = assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
 
         assertTrue(error.getMessage().contains("Witness patterns overlap"));
     }
@@ -57,8 +57,7 @@ public final class WitnessOverlapTest {
                 witness<U> Marker<Pair<U, Int>> for Box<U> {}
                 """;
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        final var error = assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
 
         assertTrue(error.getMessage().contains("Witness patterns overlap"));
     }
@@ -85,8 +84,7 @@ public final class WitnessOverlapTest {
                 witness Functor<Pair<Int, _>> for Pair<Int, _> {}
                 """;
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parse(source)));
+        final var error = assertThrows(ResolutionError.class, () -> new ResolutionService().resolve(parse(source)));
 
         assertTrue(error.getMessage().contains("Witness patterns overlap"));
     }
@@ -158,8 +156,14 @@ public final class WitnessOverlapTest {
                 """);
         new ResolutionService().resolveUnits(List.of(firstLibrary, secondLibrary, clientWithoutImports));
 
-        final var index = ZeronLibraryIndex.fromCompilation(libraries,
-                _ -> null, function -> function.typeDescriptor(), _ -> null, _ -> null, "WitnessLibrary", false);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                libraries,
+                _ -> null,
+                function -> function.typeDescriptor(),
+                _ -> null,
+                _ -> null,
+                "WitnessLibrary",
+                false);
         final var indexPath = Files.createTempFile("zeron-witness-overlap", ".bin");
         try {
             index.writeTo(indexPath);
@@ -169,12 +173,12 @@ public final class WitnessOverlapTest {
                     import overlap.a.*;
                     import overlap.b.*;
                     """);
-            final var compilation = new ArrayList<CompilationUnit>(restoredLibrary
-                    .toCompilationUnits("witness-library"));
+            final var compilation =
+                    new ArrayList<CompilationUnit>(restoredLibrary.toCompilationUnits("witness-library"));
             compilation.add(consumer);
 
-            final var error = assertThrows(ResolutionError.class,
-                    () -> new ResolutionService().resolveUnits(compilation));
+            final var error =
+                    assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(compilation));
 
             assertTrue(error.getMessage().contains("Witness patterns overlap"));
         } finally {
@@ -198,8 +202,14 @@ public final class WitnessOverlapTest {
 
         new ResolutionService().resolveUnits(libraries);
 
-        final var index = ZeronLibraryIndex.fromCompilation(libraries,
-                _ -> null, function -> function.typeDescriptor(), _ -> null, _ -> null, "HktWitnessLibrary", false);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                libraries,
+                _ -> null,
+                function -> function.typeDescriptor(),
+                _ -> null,
+                _ -> null,
+                "HktWitnessLibrary",
+                false);
         final var indexPath = Files.createTempFile("zeron-hkt-witness-overlap", ".bin");
         try {
             index.writeTo(indexPath);
@@ -209,12 +219,12 @@ public final class WitnessOverlapTest {
                     import overlap.hkt.*;
                     import overlap.types.*;
                     """);
-            final var compilation = new ArrayList<CompilationUnit>(restoredLibrary
-                    .toCompilationUnits("hkt-witness-library"));
+            final var compilation =
+                    new ArrayList<CompilationUnit>(restoredLibrary.toCompilationUnits("hkt-witness-library"));
             compilation.add(consumer);
 
-            final var error = assertThrows(ResolutionError.class,
-                    () -> new ResolutionService().resolveUnits(compilation));
+            final var error =
+                    assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(compilation));
 
             assertTrue(error.getMessage().contains("Witness patterns overlap"));
         } finally {

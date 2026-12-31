@@ -1,14 +1,13 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -70,10 +69,10 @@ public final class IndexingCapabilityTest {
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
-        assertTrue("compile: " + compilation.errors() + " warnings: " + compilation.warnings(),
-                compilation.successful());
+        assertTrue(
+                "compile: " + compilation.errors() + " warnings: " + compilation.warnings(), compilation.successful());
         try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
             final var generated = loader.loadClass(className);
             assertEquals(3, generated.getMethod("read").invoke(null));
             assertEquals(9, generated.getMethod("written").invoke(null));
@@ -96,33 +95,33 @@ public final class IndexingCapabilityTest {
         compiler.resolve();
         compiler.compile();
         try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
             final var generated = loader.loadClass(className);
-            final var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+            final var failure = assertThrows(
+                    java.lang.reflect.InvocationTargetException.class,
                     () -> generated.getMethod("missing").invoke(null));
-            assertTrue(failure.getCause().toString(),
-                    failure.getCause() instanceof IndexOutOfBoundsException);
+            assertTrue(failure.getCause().toString(), failure.getCause() instanceof IndexOutOfBoundsException);
         }
     }
 
     @Test
     public void writesRequireMutableIndexEvidence() {
-        final var error = assertThrows(ResolutionError.class, () -> resolve(
-                BOX.replace("""
+        final var error = assertThrows(
+                ResolutionError.class,
+                () -> resolve(BOX.replace("""
                         witness MutableIndex<Int, Int> for Box {
                             fn set(this: &Box, key: Int, value: Int): Unit {
                                 if (key < this.slots.length) this.slots[key] = value;
                             }
                         }
-                        """, "")
-                        + "fn write(box: &Box): Unit { box[0] = 1; }\n"));
+                        """, "") + "fn write(box: &Box): Unit { box[0] = 1; }\n"));
         assertTrue(error.getMessage(), error.getMessage().contains("MutableIndex"));
     }
 
     @Test
     public void writesRequireAMutableReceiver() {
-        final var error = assertThrows(ResolutionError.class, () -> resolve(
-                BOX + "fn write(box: Box): Unit { box[0] = 1; }\n"));
+        final var error =
+                assertThrows(ResolutionError.class, () -> resolve(BOX + "fn write(box: Box): Unit { box[0] = 1; }\n"));
         assertTrue(error.getMessage(), error.getMessage().contains("mutable"));
     }
 
@@ -153,7 +152,8 @@ public final class IndexingCapabilityTest {
     }
 
     private static void resolve(final String source) {
-        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app")
+                .resolve();
     }
 
     private static CompilationUnit unit(final String source) {

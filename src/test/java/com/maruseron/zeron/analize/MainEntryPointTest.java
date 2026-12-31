@@ -1,11 +1,11 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -30,7 +30,8 @@ public final class MainEntryPointTest {
                 """, "inferredunit");
         try (final var loader = loader(compiled.output())) {
             final var capture = captureOut(() -> loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]));
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]));
             assertEquals("inferred", capture.strip());
         }
     }
@@ -43,7 +44,8 @@ public final class MainEntryPointTest {
                 """, "inferredint");
         try (final var loader = loader(compiled.output())) {
             loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]);
         }
     }
 
@@ -55,7 +57,8 @@ public final class MainEntryPointTest {
                 """, "unit");
         try (final var loader = loader(compiled.output())) {
             final var capture = captureOut(() -> loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]));
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]));
             assertEquals("hello", capture.strip());
         }
     }
@@ -68,7 +71,8 @@ public final class MainEntryPointTest {
                 """, "args");
         try (final var loader = loader(compiled.output())) {
             final var capture = captureOut(() -> loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[]{"a", "b"}));
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[] {"a", "b"}));
             assertEquals("2", capture.strip());
         }
     }
@@ -81,7 +85,8 @@ public final class MainEntryPointTest {
                 """, "int");
         try (final var loader = loader(compiled.output())) {
             loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]);
         }
     }
 
@@ -100,7 +105,8 @@ public final class MainEntryPointTest {
                 """, "user");
         try (final var loader = loader(compiled.output())) {
             final var capture = captureOut(() -> loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]));
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]));
             assertEquals("started", capture.strip());
         }
     }
@@ -114,7 +120,8 @@ public final class MainEntryPointTest {
                 """, "result");
         try (final var loader = loader(compiled.output())) {
             loader.loadClass(compiled.packageName() + ".Main")
-                    .getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[0]);
         }
     }
 
@@ -127,8 +134,8 @@ public final class MainEntryPointTest {
                 """.formatted(pkg), "Main.zn");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-main-missing-");
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    pkg + ".Main", pkg, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), pkg + ".Main", pkg, List.of(), true, List.of(), output);
             compiler.resolve();
             fail("Expected missing Main evidence to be diagnosed");
         } catch (final ResolutionError error) {
@@ -143,7 +150,12 @@ public final class MainEntryPointTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-main-" + name + "-");
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parse(source.formatted(pkg), "Main.zn")),
-                pkg + ".Main", pkg, List.of(), true, List.of(), output);
+                pkg + ".Main",
+                pkg,
+                List.of(),
+                true,
+                List.of(),
+                output);
         compiler.resolve();
         compiler.compile();
         return new Compiled(output, pkg);
@@ -152,8 +164,8 @@ public final class MainEntryPointTest {
     private record Compiled(Path output, String packageName) {}
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                MainEntryPointTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, MainEntryPointTest.class.getClassLoader());
     }
 
     private static String captureOut(final ThrowingRunnable action) throws Exception {

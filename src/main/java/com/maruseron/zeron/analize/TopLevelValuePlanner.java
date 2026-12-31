@@ -7,6 +7,7 @@ import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

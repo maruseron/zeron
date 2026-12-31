@@ -1,15 +1,13 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.Zeron;
-import com.maruseron.zeron.analize.ResolutionError;
-import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.classfile.ClassFile;
@@ -29,8 +27,8 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public final class ArrayIterableConformanceTest {
-    private URLClassLoader makeStandardLoader(final Path outputDirectory,
-                                              final List<Path> additionalLibraries) throws Exception {
+    private URLClassLoader makeStandardLoader(final Path outputDirectory, final List<Path> additionalLibraries)
+            throws Exception {
         final var urls = new ArrayList<URL>();
         urls.add(outputDirectory.toUri().toURL());
         urls.add(Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL());
@@ -39,7 +37,8 @@ public final class ArrayIterableConformanceTest {
             urls.add(library.toUri().toURL());
         }
 
-        return CompiledStandardLibraryFixture.urlClassLoader(urls.toArray(URL[]::new), getClass().getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                urls.toArray(URL[]::new), getClass().getClassLoader());
     }
 
     @Test
@@ -103,22 +102,30 @@ public final class ArrayIterableConformanceTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             final var program = ClassFile.of().parse(Path.of("dist", packageName, "Main.class"));
             final var directLoop = program.methods().stream()
                     .filter(method -> method.methodName().equalsString("directArrayLoop"))
-                    .findFirst().orElseThrow();
-            assertFalse(directLoop.code().orElseThrow().elementStream()
+                    .findFirst()
+                    .orElseThrow();
+            assertFalse(directLoop
+                    .code()
+                    .orElseThrow()
+                    .elementStream()
                     .filter(InvokeInstruction.class::isInstance)
                     .map(InvokeInstruction.class::cast)
-                    .anyMatch(invoke -> invoke.owner().asInternalName()
-                            .equals("zeron/runtime/ArrayIterable")
+                    .anyMatch(invoke -> invoke.owner().asInternalName().equals("zeron/runtime/ArrayIterable")
                             && invoke.name().equalsString("wrap")));
             try (final var loader = makeStandardLoader(Path.of("dist"), List.of())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var iterableType = loader.loadClass("zeron.collections.Iterable");
-                final var values = new Object[]{1, 2, 3};
+                final var values = new Object[] {1, 2, 3};
                 final var first = main.getMethod("returned", Object[].class).invoke(null, (Object) values);
                 final var second = main.getMethod("returned", Object[].class).invoke(null, (Object) values);
 
@@ -140,19 +147,16 @@ public final class ArrayIterableConformanceTest {
 
     @Test
     public void requiresExactElementTypesAndDoesNotExposeIterableMembersOnArrays() {
-        for (final var source : List.of(
-                """
+        for (final var source : List.of("""
                 package arrayiterablebad;
                 import zeron.collections.Iterable;
                 fn consume(values: Iterable<Long>): Unit {}
                 fn invalid(values: Array<Int>): Unit = consume(values);
-                """,
-                """
+                """, """
                 package arrayiterablebad;
                 import zeron.collections.Iterable;
                 fn invalid(values: Array<Int>?): Iterable<Int> = values;
-                """,
-                """
+                """, """
                 package arrayiterablebad;
                 fn invalid(values: Array<Int>): Unit {
                     values.forEach(value -> {});
@@ -197,12 +201,14 @@ public final class ArrayIterableConformanceTest {
             clientCompiler.resolve();
             clientCompiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(), libraryRoot.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var client = loader.loadClass(clientPackage + ".Client");
-                assertEquals(17, client.getMethod("fromArray", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2}));
+                assertEquals(17, client.getMethod("fromArray", Object[].class).invoke(null, (Object)
+                        new Object[] {1, 2}));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -232,7 +238,8 @@ public final class ArrayIterableConformanceTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var files = Files.walk(path)) {
-            for (final var file : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    files.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

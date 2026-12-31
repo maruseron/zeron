@@ -15,6 +15,7 @@ import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.TypeConstructorDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;

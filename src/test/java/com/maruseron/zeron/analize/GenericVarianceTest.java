@@ -1,16 +1,15 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -37,8 +36,7 @@ public final class GenericVarianceTest {
                 fn widenNullable(source: CovariantSum<Dog>?): CovariantSum<Animal>? = source;
                 """);
 
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(unit));
+        final var result = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
@@ -56,8 +54,7 @@ public final class GenericVarianceTest {
                 fn widenResult(source: Result<Dog, String>): Result<Animal, String> = source;
                 """);
 
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(unit));
+        final var result = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
@@ -126,13 +123,13 @@ public final class GenericVarianceTest {
                 """);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), "variance.Program", "variance",
-                    List.of(), false, List.of(), output);
+                    List.of(unit), "variance.Program", "variance", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass("variance.Program").getMethod("run").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertTrue((Boolean)
+                        loader.loadClass("variance.Program").getMethod("run").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -228,8 +225,7 @@ public final class GenericVarianceTest {
                 fn write(source: Cell<in Dog>, value: Dog): Unit = source.set(value);
                 fn rejectOutWrite(source: Cell<out Animal>, value: Dog): Unit = source.set(value);
                 """);
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolveUnits(List.of(unit)));
+        assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(List.of(unit)));
     }
 
     @Test
@@ -326,8 +322,13 @@ public final class GenericVarianceTest {
                 """);
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), "variance.adtlibrary.Library", "variance.adtlibrary",
-                    List.of(), false, List.of(), libraryOutput);
+                    List.of(library),
+                    "variance.adtlibrary.Library",
+                    "variance.adtlibrary",
+                    List.of(),
+                    false,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
@@ -336,20 +337,29 @@ public final class GenericVarianceTest {
                     .filter(ZeronLibraryIndex.SumExport.class::isInstance)
                     .map(ZeronLibraryIndex.SumExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("variance.adtlibrary.Maybe"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var duo = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ProductExport.class::isInstance)
                     .map(ZeronLibraryIndex.ProductExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("variance.adtlibrary.Duo"))
-                    .findFirst().orElseThrow();
-            assertEquals(TypeParameterDescriptor.Variance.COVARIANT,
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    TypeParameterDescriptor.Variance.COVARIANT,
                     maybe.typeParameters().getFirst().variance());
-            assertEquals(TypeParameterDescriptor.Variance.COVARIANT,
+            assertEquals(
+                    TypeParameterDescriptor.Variance.COVARIANT,
                     duo.typeParameters().getFirst().variance());
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), "variance.adtclient.Client", "variance.adtclient",
-                    List.of(index), false, List.of(), clientOutput);
+                    List.of(client),
+                    "variance.adtclient.Client",
+                    "variance.adtclient",
+                    List.of(index),
+                    false,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
         } finally {
@@ -387,8 +397,13 @@ public final class GenericVarianceTest {
                 """);
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), "variance.library.Library", "variance.library",
-                    List.of(), false, List.of(), libraryOutput);
+                    List.of(library),
+                    "variance.library.Library",
+                    "variance.library",
+                    List.of(),
+                    false,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -396,35 +411,49 @@ public final class GenericVarianceTest {
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("variance.library.Producer"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var empty = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("variance.library.Empty"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var projectedViews = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("variance.library.ProjectedViews"))
-                    .findFirst().orElseThrow();
-            assertEquals(TypeParameterDescriptor.Variance.COVARIANT,
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    TypeParameterDescriptor.Variance.COVARIANT,
                     producer.typeParameters().getFirst().variance());
-            assertEquals(TypeParameterDescriptor.Variance.COVARIANT,
+            assertEquals(
+                    TypeParameterDescriptor.Variance.COVARIANT,
                     empty.typeParameters().getFirst().variance());
             final var projectedParameter = (com.maruseron.zeron.domain.GenericDescriptor)
                     projectedViews.methods().getFirst().signature().parameters().getFirst();
-            assertEquals(com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.OUT,
+            assertEquals(
+                    com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.OUT,
                     ((com.maruseron.zeron.domain.TypeProjectionDescriptor)
-                            projectedParameter.typeParameters().getFirst()).kind());
+                                    projectedParameter.typeParameters().getFirst())
+                            .kind());
             final var projectedReturn = (com.maruseron.zeron.domain.GenericDescriptor)
                     projectedViews.methods().getFirst().signature().returnType();
-            assertEquals(com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.OUT,
+            assertEquals(
+                    com.maruseron.zeron.domain.TypeProjectionDescriptor.Kind.OUT,
                     ((com.maruseron.zeron.domain.TypeProjectionDescriptor)
-                            projectedReturn.typeParameters().getFirst()).kind());
+                                    projectedReturn.typeParameters().getFirst())
+                            .kind());
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), "variance.client.Client", "variance.client",
-                    List.of(index), false, List.of(), clientOutput);
+                    List.of(client),
+                    "variance.client.Client",
+                    "variance.client",
+                    List.of(index),
+                    false,
+                    List.of(),
+                    clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
         } finally {
@@ -434,8 +463,10 @@ public final class GenericVarianceTest {
     }
 
     private static void assertInvalid(final String source) {
-        assertThrows(ResolutionError.class,
-                () -> new ResolutionService().resolve(parseUnit("InvalidVariance.zn", source).declarations()));
+        assertThrows(
+                ResolutionError.class,
+                () -> new ResolutionService()
+                        .resolve(parseUnit("InvalidVariance.zn", source).declarations()));
     }
 
     private static CompilationUnit parseUnit(final String sourcePath, final String source) {
@@ -445,7 +476,8 @@ public final class GenericVarianceTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

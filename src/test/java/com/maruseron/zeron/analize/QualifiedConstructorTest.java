@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -69,7 +70,9 @@ public final class QualifiedConstructorTest {
                 }
                 """);
         final var stream = (Stmt.ClassDecl) declarations.stream()
-                .filter(Stmt.ClassDecl.class::isInstance).findFirst().orElseThrow();
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .findFirst()
+                .orElseThrow();
         assertTrue(stream.constructor().onceResult());
         assertTrue(stream.canonicalConstructorOnceResult());
         final var named = stream.namedConstructors().getFirst();
@@ -240,9 +243,14 @@ public final class QualifiedConstructorTest {
                 """);
         assertTrue(parsed.diagnostics().isEmpty());
         final var unit = parsed.compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "qualified", function -> function.typeDescriptor(),
-                value -> value.type(), _ -> "qualified", "qualified", true);
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "qualified",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "qualified",
+                "qualified",
+                true);
         final var path = Path.of("target", "qualified-index-" + UUID.randomUUID() + ".bin");
         try {
             index.writeTo(path);
@@ -251,7 +259,8 @@ public final class QualifiedConstructorTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(exported -> exported.qualifiedName().equals("qualified.Stream"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(stream.canonicalConstructorOnce());
             assertEquals(1, stream.namedConstructors().size());
             assertTrue(stream.namedConstructors().getFirst().signature().onceResult());
@@ -360,9 +369,13 @@ public final class QualifiedConstructorTest {
                 class Plain {
                     public constructor new;
                 }
-                """).stream().filter(Stmt.ClassDecl.class::isInstance)
-                .map(Stmt.ClassDecl.class::cast).findFirst().orElseThrow()
-                .constructor().onceResult());
+                """).stream()
+                .filter(Stmt.ClassDecl.class::isInstance)
+                .map(Stmt.ClassDecl.class::cast)
+                .findFirst()
+                .orElseThrow()
+                .constructor()
+                .onceResult());
     }
 
     private static void assertNoResolutionErrors(final String source) {
@@ -373,24 +386,26 @@ public final class QualifiedConstructorTest {
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static void assertParseError(final String source) {
         final var result = parseWithDiagnostics(source);
-        assertFalse("Expected a parse error for: " + source, result.diagnostics().isEmpty());
+        assertFalse(
+                "Expected a parse error for: " + source, result.diagnostics().isEmpty());
     }
 
     private static ParseResult parseWithDiagnostics(final String source) {
-        return Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        return Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
     }
 
     private static List<Stmt> parse(final String source) {
         final var result = parseWithDiagnostics(source);
-        assertTrue("Unexpected parse diagnostics: " + result.diagnostics(), result.diagnostics().isEmpty());
+        assertTrue(
+                "Unexpected parse diagnostics: " + result.diagnostics(),
+                result.diagnostics().isEmpty());
         return result.compilationUnit().declarations();
     }
 }

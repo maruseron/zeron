@@ -1,12 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 
 import java.io.IOException;

@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.ArrayList;

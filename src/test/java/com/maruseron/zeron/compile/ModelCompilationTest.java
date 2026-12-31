@@ -1,23 +1,20 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.AnnotationConstant;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -393,22 +390,23 @@ public final class ModelCompilationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-model-test-");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(parse(SOURCE)),
-                    "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
+                    List.of(parse(SOURCE)), "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("modeltest.Main");
                 assertEquals("user_name", main.getMethod("externalNameOfName").invoke(null));
                 assertEquals("Ada", main.getMethod("readsName").invoke(null));
                 assertEquals(41, main.getMethod("writesAge").invoke(null));
                 assertTrue((Boolean) main.getMethod("readOnlyNameHasNoWriter").invoke(null));
-                assertEquals("displayName", main.getMethod("documentExternalName").invoke(null));
+                assertEquals(
+                        "displayName", main.getMethod("documentExternalName").invoke(null));
                 assertEquals("people", main.getMethod("documentCollection").invoke(null));
                 assertTrue((Boolean) main.getMethod("mapsAge").invoke(null));
                 assertTrue((Boolean) main.getMethod("ignoresUnmappedProperty").invoke(null));
-                assertEquals("users", main.getMethod("passesModelAsContractValue").invoke(null));
+                assertEquals(
+                        "users", main.getMethod("passesModelAsContractValue").invoke(null));
                 assertEquals("users", main.getMethod("bindsModelToContract").invoke(null));
                 assertEquals(2, main.getMethod("genericModelFieldCount").invoke(null));
                 assertEquals(1, main.getMethod("genericDocumentFieldCount").invoke(null));
@@ -418,15 +416,16 @@ public final class ModelCompilationTest {
                 assertEquals("Ada", main.getMethod("contractTypedLookup").invoke(null));
                 assertEquals(0, main.getMethod("emptyModelHasNoFields").invoke(null));
                 assertEquals("user_name,user_age", main.getMethod("fieldOrder").invoke(null));
-                assertEquals("user_name", main.getMethod("codeModelPropertyLookup").invoke(null));
+                assertEquals(
+                        "user_name", main.getMethod("codeModelPropertyLookup").invoke(null));
                 assertEquals(7, main.getMethod("genericTargetReads").invoke(null));
                 assertTrue((Boolean) main.getMethod("sourceIdMatchesReference").invoke(null));
-                assertTrue((Boolean) main.getMethod("unmappedTypedLookupFindsNothing").invoke(null));
+                assertTrue((Boolean)
+                        main.getMethod("unmappedTypedLookupFindsNothing").invoke(null));
                 assertEquals(9, main.getMethod("writesThroughCustomSetter").invoke(null));
                 final var modelClass = loader.loadClass("modeltest.UserSql$model");
                 assertTrue(java.util.Arrays.stream(modelClass.getDeclaredConstructors())
-                        .allMatch(constructor -> java.lang.reflect.Modifier.isPublic(
-                                constructor.getModifiers())));
+                        .allMatch(constructor -> java.lang.reflect.Modifier.isPublic(constructor.getModifiers())));
             }
         } finally {
             deleteTree(output);
@@ -440,8 +439,12 @@ public final class ModelCompilationTest {
         try {
             final var library = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(LIBRARY_SOURCE)),
-                    "modellib.Library", "modellib",
-                    List.of(), true, List.of(), libraryOutput);
+                    "modellib.Library",
+                    "modellib",
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             library.resolve();
             library.compile();
 
@@ -449,41 +452,56 @@ public final class ModelCompilationTest {
             final var model = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ModelExport.class::isInstance)
                     .map(ZeronLibraryIndex.ModelExport.class::cast)
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals("modellib.UserSql", model.qualifiedName());
             assertEquals("modellib.SqlModel", model.contract().qualifiedName());
-            assertEquals(List.of("modellib.User#name", "modellib.User#age"),
+            assertEquals(
+                    List.of("modellib.User#name", "modellib.User#age"),
                     model.fields().stream()
-                            .map(ZeronLibraryIndex.ModelFieldExport::propertyId).toList());
-            assertEquals(List.of("user_name", "user_age"), model.fields().stream()
-                    .map(ZeronLibraryIndex.ModelFieldExport::externalName).toList());
-            assertEquals(List.of("modellib.PrimaryKey"), model.fields().getFirst().annotations()
-                    .stream()
-                    .map(ZeronLibraryIndex.ModelFieldAnnotationExport::annotationQualifiedName)
-                    .toList());
+                            .map(ZeronLibraryIndex.ModelFieldExport::propertyId)
+                            .toList());
+            assertEquals(
+                    List.of("user_name", "user_age"),
+                    model.fields().stream()
+                            .map(ZeronLibraryIndex.ModelFieldExport::externalName)
+                            .toList());
+            assertEquals(
+                    List.of("modellib.PrimaryKey"),
+                    model.fields().getFirst().annotations().stream()
+                            .map(ZeronLibraryIndex.ModelFieldAnnotationExport::annotationQualifiedName)
+                            .toList());
             final var column = model.fields().get(1).annotations().getFirst();
             assertEquals("modellib.Column", column.annotationQualifiedName());
             assertEquals("length", column.arguments().getFirst().name());
-            assertEquals(new AnnotationConstant.IntegerValue(java.math.BigInteger.valueOf(64)),
+            assertEquals(
+                    new AnnotationConstant.IntegerValue(java.math.BigInteger.valueOf(64)),
                     column.arguments().getFirst().value());
-            assertTrue(index.declarations().stream().anyMatch(export ->
-                    export instanceof ZeronLibraryIndex.ClassExport classExport
+            assertTrue(index.declarations().stream()
+                    .anyMatch(export -> export instanceof ZeronLibraryIndex.ClassExport classExport
                             && classExport.qualifiedName().equals("modellib.UserSql$model")));
 
             final var client = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(CLIENT_SOURCE)),
-                    "modelapp.Main", "modelapp",
-                    List.of(index), true, List.of(), clientOutput);
+                    "modelapp.Main",
+                    "modelapp",
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             client.resolve();
             client.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass("modelapp.Main");
                 assertEquals("user_name", main.getMethod("externalNameOfName").invoke(null));
                 assertEquals("Ada", main.getMethod("readsName").invoke(null));
                 assertEquals(44, main.getMethod("writesAge").invoke(null));
-                assertEquals("users", main.getMethod("passesModelAsContractValue").invoke(null));
+                assertEquals(
+                        "users", main.getMethod("passesModelAsContractValue").invoke(null));
                 assertEquals(2, main.getMethod("genericModelFieldCount").invoke(null));
             }
         } finally {
@@ -500,35 +518,52 @@ public final class ModelCompilationTest {
         try {
             final var target = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse("Target.zn", FOREIGN_TARGET_SOURCE)),
-                    "forgeintarget.Target", "forgeintarget",
-                    List.of(), true, List.of(), targetOutput);
+                    "forgeintarget.Target",
+                    "forgeintarget",
+                    List.of(),
+                    true,
+                    List.of(),
+                    targetOutput);
             target.resolve();
             target.compile();
             final var targetIndex = ZeronLibraryIndex.readFromDirectory(targetOutput);
 
             final var model = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse("Model.zn", FOREIGN_MODEL_SOURCE)),
-                    "foreignmodel.Model", "foreignmodel",
-                    List.of(targetIndex), true, List.of(), modelOutput);
+                    "foreignmodel.Model",
+                    "foreignmodel",
+                    List.of(targetIndex),
+                    true,
+                    List.of(),
+                    modelOutput);
             model.resolve();
             model.compile();
             final var modelIndex = ZeronLibraryIndex.readFromDirectory(modelOutput);
             final var export = modelIndex.declarations().stream()
                     .filter(ZeronLibraryIndex.ModelExport.class::isInstance)
                     .map(ZeronLibraryIndex.ModelExport.class::cast)
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals("foreignmodel.PersonSql", export.qualifiedName());
             assertEquals("forgeintarget.Person", export.targetType().name());
 
             final var client = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse("Client.zn", FOREIGN_CLIENT_SOURCE)),
-                    "foreignclient.Main", "foreignclient",
-                    List.of(targetIndex, modelIndex), true, List.of(), clientOutput);
+                    "foreignclient.Main",
+                    "foreignclient",
+                    List.of(targetIndex, modelIndex),
+                    true,
+                    List.of(),
+                    clientOutput);
             client.resolve();
             client.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), modelOutput.toUri().toURL(),
-                    targetOutput.toUri().toURL()}, getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(),
+                        modelOutput.toUri().toURL(),
+                        targetOutput.toUri().toURL()
+                    },
+                    getClass().getClassLoader())) {
                 final var main = loader.loadClass("foreignclient.Main");
                 assertEquals("person_name", main.getMethod("externalName").invoke(null));
                 assertEquals("Ada", main.getMethod("reads").invoke(null));
@@ -542,8 +577,8 @@ public final class ModelCompilationTest {
 
     @Test
     public void rejectsDuplicateMappings() throws Exception {
-        assertRejected(SOURCE.replace("    name -> \"user_name\";",
-                "    name -> \"user_name\";\n    name -> \"name_again\";"));
+        assertRejected(SOURCE.replace(
+                "    name -> \"user_name\";", "    name -> \"user_name\";\n    name -> \"name_again\";"));
     }
 
     @Test
@@ -565,8 +600,8 @@ public final class ModelCompilationTest {
 
     @Test
     public void rejectsDuplicateContractPropertyAssignments() throws Exception {
-        assertRejected(SOURCE.replace("tableName = \"users\";",
-                "tableName = \"users\";\n    tableName = \"users_again\";"));
+        assertRejected(
+                SOURCE.replace("tableName = \"users\";", "tableName = \"users\";\n    tableName = \"users_again\";"));
     }
 
     @Test
@@ -586,8 +621,7 @@ public final class ModelCompilationTest {
 
     @Test
     public void rejectsNonConstantContractPropertyAssignments() throws Exception {
-        assertRejected(SOURCE.replace("tableName = \"users\";",
-                "tableName = \"users\" + \"_v2\";"));
+        assertRejected(SOURCE.replace("tableName = \"users\";", "tableName = \"users\" + \"_v2\";"));
     }
 
     @Test
@@ -599,8 +633,7 @@ public final class ModelCompilationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-model-rejected-");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(parse(source)),
-                    "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
+                    List.of(parse(source)), "modeltest.Main", "modeltest", List.of(), true, List.of(), output);
             assertThrows(ResolutionError.class, compiler::resolve);
         } finally {
             deleteTree(output);
@@ -623,7 +656,8 @@ public final class ModelCompilationTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

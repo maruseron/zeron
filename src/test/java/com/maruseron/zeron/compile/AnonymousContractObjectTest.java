@@ -1,14 +1,13 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.analize.ResolutionError;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -95,12 +94,14 @@ public final class AnonymousContractObjectTest {
             compiler.compile();
 
             try (var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass("anonymousfixture.AnonymousContractObjectMain");
                 assertEquals(41, main.getMethod("result").invoke(null));
                 assertEquals(42, main.getMethod("genericResult").invoke(null));
-                assertEquals(" objectanonymous", main.getMethod("customPropertyResult").invoke(null));
+                assertEquals(
+                        " objectanonymous",
+                        main.getMethod("customPropertyResult").invoke(null));
                 assertEquals(42, main.getMethod("functionPropertyResult").invoke(null));
                 assertEquals(42, main.getMethod("safeFunctionPropertyResult").invoke(null));
             }
@@ -119,7 +120,8 @@ public final class AnonymousContractObjectTest {
                     return value.read();
                 }
                 """);
-        final var captureError = assertThrows(ResolutionError.class,
+        final var captureError = assertThrows(
+                ResolutionError.class,
                 () -> CompiledStandardLibraryFixture.forCompilationUnits(List.of(mutableCapture), "CaptureMain", "")
                         .resolve());
         assertTrue(captureError.getMessage().contains("Cannot capture mutable binding"));
@@ -130,7 +132,8 @@ public final class AnonymousContractObjectTest {
                     public create(): Int = 1;
                 };
                 """);
-        CompiledStandardLibraryFixture.forCompilationUnits(List.of(behavioralContract), "FactoryMain", "").resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(behavioralContract), "FactoryMain", "")
+                .resolve();
     }
 
     private static CompilationUnit parse(final String source) {
@@ -141,7 +144,8 @@ public final class AnonymousContractObjectTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

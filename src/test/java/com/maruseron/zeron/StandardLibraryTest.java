@@ -1,26 +1,26 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
-import com.maruseron.zeron.analize.ResolutionError;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.Instruction;
 import java.lang.classfile.Opcode;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.ArrayList;
 import java.util.jar.JarFile;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -33,9 +33,9 @@ public final class StandardLibraryTest {
 
     private URLClassLoader makeStandardLoader() throws Exception {
         return CompiledStandardLibraryFixture.urlClassLoader(
-                new URL[]{
-                        Path.of("dist").toUri().toURL(),
-                        Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()
+                new URL[] {
+                    Path.of("dist").toUri().toURL(),
+                    Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()
                 },
                 getClass().getClassLoader());
     }
@@ -86,25 +86,42 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var node = loader.loadClass(packageName + ".Node");
                 final var end = loader.loadClass(packageName + ".End");
                 final var tree = loader.loadClass(packageName + ".Tree");
                 final var endValue = end.getConstructor().newInstance();
-                final var nested = node.getConstructor(int.class, tree).newInstance(20,
-                        node.getConstructor(int.class, tree).newInstance(22, endValue));
-                assertEquals(42, main.getMethod("nested", loader.loadClass(packageName + ".Tree"))
-                        .invoke(null, nested));
-                assertEquals(7, main.getMethod("positive", loader.loadClass(packageName + ".Tree"))
-                        .invoke(null, node.getConstructor(int.class, tree).newInstance(7, endValue)));
-                assertEquals(0, main.getMethod("positive", loader.loadClass(packageName + ".Tree"))
-                        .invoke(null, node.getConstructor(int.class, tree).newInstance(-1, endValue)));
+                final var nested = node.getConstructor(int.class, tree)
+                        .newInstance(20, node.getConstructor(int.class, tree).newInstance(22, endValue));
+                assertEquals(
+                        42,
+                        main.getMethod("nested", loader.loadClass(packageName + ".Tree"))
+                                .invoke(null, nested));
+                assertEquals(
+                        7,
+                        main.getMethod("positive", loader.loadClass(packageName + ".Tree"))
+                                .invoke(
+                                        null,
+                                        node.getConstructor(int.class, tree).newInstance(7, endValue)));
+                assertEquals(
+                        0,
+                        main.getMethod("positive", loader.loadClass(packageName + ".Tree"))
+                                .invoke(
+                                        null,
+                                        node.getConstructor(int.class, tree).newInstance(-1, endValue)));
                 final var leaf = loader.loadClass(packageName + ".Leaf")
-                        .getConstructor(int.class, tree).newInstance(9, endValue);
+                        .getConstructor(int.class, tree)
+                        .newInstance(9, endValue);
                 assertEquals(9, main.getMethod("alternative", tree).invoke(null, leaf));
             }
         } finally {
@@ -152,12 +169,13 @@ public final class StandardLibraryTest {
                 import %s.*;
                 fn require<T: Clash>(value: T): Unit {}
                 """.formatted(appPackage, firstPackage, secondPackage));
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(first, second, app), "Main", appPackage);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(first, second, app), "Main", appPackage);
 
         final var resolution = compiler.resolveWithDiagnostics();
 
-        assertTrue(resolution.errors().toString(),
+        assertTrue(
+                resolution.errors().toString(),
                 resolution.errors().stream().anyMatch(error -> error.message().contains("Ambiguous type 'Clash'")));
     }
 
@@ -203,8 +221,13 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             try (final var loader = makeStandardLoader()) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("someResult").invoke(null));
@@ -212,9 +235,9 @@ public final class StandardLibraryTest {
                 assertEquals(-1, main.getMethod("noneResult").invoke(null));
                 assertEquals(7, main.getMethod("wildcardResult").invoke(null));
                 final var optionClass = loader.loadClass("zeron.lang.Option");
-                final var nullFailure = assertThrows(java.lang.reflect.InvocationTargetException.class,
-                        () -> main.getMethod("acceptsExternalNull", optionClass)
-                                .invoke(null, new Object[]{null}));
+                final var nullFailure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
+                        () -> main.getMethod("acceptsExternalNull", optionClass).invoke(null, new Object[] {null}));
                 assertTrue(nullFailure.getCause() instanceof IllegalStateException);
             }
         } finally {
@@ -251,15 +274,19 @@ public final class StandardLibraryTest {
                     };
                 }
                 """);
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
-                "MatchHierarchyRegression", "", List.of(), true, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(source), "MatchHierarchyRegression", "", List.of(), true, List.of(), output);
 
         try {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(5, loader.loadClass("MatchHierarchyRegression").getMethod("result").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        5,
+                        loader.loadClass("MatchHierarchyRegression")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -298,17 +325,18 @@ public final class StandardLibraryTest {
                 """);
 
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
-                    "ClassInferenceRegression", "", List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(source), "ClassInferenceRegression", "", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("ClassInferenceRegression");
                 assertEquals(3, main.getMethod("inferredFromValues").invoke(null));
                 assertEquals(0, main.getMethod("inferredFromAnnotation").invoke(null));
                 final var returnedList = main.getMethod("returnsInferredList").invoke(null);
-                assertEquals(0, returnedList.getClass().getMethod("$zeron$get$size").invoke(returnedList));
+                assertEquals(
+                        0, returnedList.getClass().getMethod("$zeron$get$size").invoke(returnedList));
                 assertEquals(0, main.getMethod("inferredFromArgument").invoke(null));
                 assertEquals(7, main.getMethod("inferredCanonicalConstructor").invoke(null));
                 assertEquals(9, main.getMethod("inferredNamedConstructor").invoke(null));
@@ -325,16 +353,16 @@ public final class StandardLibraryTest {
                 import zeron.collections.ArrayList;
                 fn result() = ArrayList.empty();
                 """);
-        final var noEvidenceCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(noEvidence), "ClassInferenceMissing", "");
+        final var noEvidenceCompiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(noEvidence), "ClassInferenceMissing", "");
         assertThrows(ResolutionError.class, noEvidenceCompiler::resolve);
 
         final var conflicting = parse("Main.zn", """
                 import zeron.collections.ArrayList;
                 fn result() = ArrayList.of(1, "text");
                 """);
-        final var conflictingCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(conflicting), "ClassInferenceConflict", "");
+        final var conflictingCompiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(conflicting), "ClassInferenceConflict", "");
         assertThrows(ResolutionError.class, conflictingCompiler::resolve);
 
         final var incompatibleExpectedType = parse("ExpectedType.zn", """
@@ -367,8 +395,8 @@ public final class StandardLibraryTest {
                 }
                 fn result() = Box.make(1);
                 """);
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
-                "ClassNamespaceAmbiguity", "");
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), "ClassNamespaceAmbiguity", "");
 
         final var error = assertThrows(ResolutionError.class, compiler::resolve);
 
@@ -384,8 +412,8 @@ public final class StandardLibraryTest {
                 }
                 fn result(): &Factory<String> = Factory.create("value");
                 """);
-        final var nonMatchingCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(nonMatchingFactory),
-                "ClassNamespaceSelection", "");
+        final var nonMatchingCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(nonMatchingFactory), "ClassNamespaceSelection", "");
         final var nonMatchingError = assertThrows(ResolutionError.class, nonMatchingCompiler::resolve);
         assertTrue(nonMatchingError.getMessage().contains("Ambiguous name"));
     }
@@ -420,8 +448,13 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             try (final var loader = makeStandardLoader()) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var some = main.getMethod("some").invoke(null);
@@ -431,16 +464,11 @@ public final class StandardLibraryTest {
                 final var bad = main.getMethod("bad").invoke(null);
                 final var optionClass = loader.loadClass("zeron.lang.Option");
                 final var resultClass = loader.loadClass("zeron.lang.Result");
-                assertEquals(42, main.getMethod("optionValue", optionClass)
-                        .invoke(null, some));
-                assertEquals(0, main.getMethod("optionValue", optionClass)
-                        .invoke(null, negative));
-                assertEquals(-1, main.getMethod("optionValue", optionClass)
-                        .invoke(null, none));
-                assertEquals(9, main.getMethod("resultValue", resultClass)
-                        .invoke(null, ok));
-                assertEquals(7, main.getMethod("resultValue", resultClass)
-                        .invoke(null, bad));
+                assertEquals(42, main.getMethod("optionValue", optionClass).invoke(null, some));
+                assertEquals(0, main.getMethod("optionValue", optionClass).invoke(null, negative));
+                assertEquals(-1, main.getMethod("optionValue", optionClass).invoke(null, none));
+                assertEquals(9, main.getMethod("resultValue", resultClass).invoke(null, ok));
+                assertEquals(7, main.getMethod("resultValue", resultClass).invoke(null, bad));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -520,8 +548,8 @@ public final class StandardLibraryTest {
             deleteTree(Path.of("dist"));
             assertEquals(0, Zeron.runCli(source.toString()));
             try (final var loader = makeStandardLoader()) {
-                final var main = loader.loadClass(packageName + "." +
-                        source.getFileName().toString().replaceFirst("\\.zn$", ""));
+                final var main = loader.loadClass(
+                        packageName + "." + source.getFileName().toString().replaceFirst("\\.zn$", ""));
                 assertEquals(4, main.getMethod("compute", int.class).invoke(null, 2));
                 assertEquals(2, main.getMethod("evaluationCount").invoke(null));
                 final var contract = loader.loadClass(packageName + ".Incrementer");
@@ -581,8 +609,8 @@ public final class StandardLibraryTest {
             deleteTree(Path.of("dist"));
             assertEquals(0, Zeron.runCli(source.toString()));
             try (final var loader = makeStandardLoader()) {
-                final var main = loader.loadClass(packageName + "." +
-                        source.getFileName().toString().replaceFirst("\\.zn$", ""));
+                final var main = loader.loadClass(
+                        packageName + "." + source.getFileName().toString().replaceFirst("\\.zn$", ""));
                 assertEquals(10, main.getMethod("empty").invoke(null));
                 assertEquals(13, main.getMethod("many").invoke(null));
                 assertEquals(3, main.getMethod("generic").invoke(null));
@@ -606,7 +634,8 @@ public final class StandardLibraryTest {
 
     @Test
     public void contractImplementationsMustPreserveVariadicParameterIdentity() {
-        final var packageName = "variadicMismatch" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "variadicMismatch" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("Mismatch.zn", """
                 package %s;
                 contract Collector {
@@ -617,8 +646,7 @@ public final class StandardLibraryTest {
                 }
                 """.formatted(packageName));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Mismatch", packageName);
+                List.of(unit), packageName + ".Mismatch", packageName);
 
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -631,15 +659,15 @@ public final class StandardLibraryTest {
                 fn invalid(first: Int = second, second: Int = 1): Int = first;
                 """.formatted(packageName));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(source),
-                packageName + ".InvalidDefaults", packageName);
+                List.of(source), packageName + ".InvalidDefaults", packageName);
 
         assertThrows(ResolutionError.class, compiler::resolve);
     }
 
     @Test
     public void externalFunctionDefaultsUseTheRegisteredFullArityBinding() throws Exception {
-        final var packageName = "externalDefaults" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "externalDefaults" + UUID.randomUUID().toString().replace("-", "");
         final var source = parse("ExternalDefaults.zn", """
                 package %s;
                 external fn nativeAdd(left: Int, right: Int = left + 5): Int;
@@ -656,11 +684,11 @@ public final class StandardLibraryTest {
                 "nativeCount",
                 com.maruseron.zeron.domain.TypeDescriptor.ofInt(),
                 com.maruseron.zeron.domain.TypeDescriptor.ofInt(),
-                com.maruseron.zeron.domain.TypeDescriptor.arrayOf(
-                        com.maruseron.zeron.domain.TypeDescriptor.ofInt()));
+                com.maruseron.zeron.domain.TypeDescriptor.arrayOf(com.maruseron.zeron.domain.TypeDescriptor.ofInt()));
         final var bindings = com.maruseron.zeron.domain.FunctionBindingRegistry.of(java.util.Map.of(
                 packageName + ".nativeAdd",
-                new com.maruseron.zeron.domain.FunctionBindingRegistry.Binding(signature,
+                new com.maruseron.zeron.domain.FunctionBindingRegistry.Binding(
+                        signature,
                         new com.maruseron.zeron.domain.FunctionBindingRegistry.StaticMethod(
                                 java.lang.constant.ClassDesc.of("com.maruseron.zeron.StandardLibraryTest"),
                                 "nativeAdd",
@@ -669,7 +697,8 @@ public final class StandardLibraryTest {
                                         java.lang.constant.ConstantDescs.CD_int,
                                         java.lang.constant.ConstantDescs.CD_int))),
                 packageName + ".nativeCount",
-                new com.maruseron.zeron.domain.FunctionBindingRegistry.Binding(variadicSignature,
+                new com.maruseron.zeron.domain.FunctionBindingRegistry.Binding(
+                        variadicSignature,
                         new com.maruseron.zeron.domain.FunctionBindingRegistry.StaticMethod(
                                 java.lang.constant.ClassDesc.of("com.maruseron.zeron.StandardLibraryTest"),
                                 "nativeCount",
@@ -680,17 +709,29 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(source),
-                    packageName + ".ExternalDefaults", packageName, List.of(), true,
-                    List.of(TestPaths.projectFile("target", "test-classes")), bindings);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(source),
+                    packageName + ".ExternalDefaults",
+                    packageName,
+                    List.of(),
+                    true,
+                    List.of(TestPaths.projectFile("target", "test-classes")),
+                    bindings);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(19, loader.loadClass(packageName + ".ExternalDefaults")
-                        .getMethod("result").invoke(null));
-                assertEquals(13, loader.loadClass(packageName + ".ExternalDefaults")
-                        .getMethod("variadicResult").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        19,
+                        loader.loadClass(packageName + ".ExternalDefaults")
+                                .getMethod("result")
+                                .invoke(null));
+                assertEquals(
+                        13,
+                        loader.loadClass(packageName + ".ExternalDefaults")
+                                .getMethod("variadicResult")
+                                .invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -720,14 +761,23 @@ public final class StandardLibraryTest {
         assertEquals(expectedSources, StandardLibrary.BUNDLED_SOURCE_PATHS);
         try (final var index = StandardLibrary.class.getResourceAsStream("/stdlib/sources.index")) {
             assertTrue(index != null);
-            assertEquals(expectedSources,
-                    new String(index.readAllBytes(), StandardCharsets.UTF_8).lines().sorted().toList());
+            assertEquals(
+                    expectedSources,
+                    new String(index.readAllBytes(), StandardCharsets.UTF_8)
+                            .lines()
+                            .sorted()
+                            .toList());
         }
         for (final var resourcePath : StandardLibrary.BUNDLED_SOURCE_PATHS) {
             final var sourcePath = sourceRoot.resolve(resourcePath.substring("/stdlib/".length()));
-            final var relativeDirectory = sourceRoot.relativize(sourcePath).getParent()
-                    .toString().replace('\\', '.').replace('/', '.');
-            final var sourceUnit = Parser.of(Scanner.from(Files.readString(sourcePath)).scanTokens())
+            final var relativeDirectory = sourceRoot
+                    .relativize(sourcePath)
+                    .getParent()
+                    .toString()
+                    .replace('\\', '.')
+                    .replace('/', '.');
+            final var sourceUnit = Parser.of(
+                            Scanner.from(Files.readString(sourcePath)).scanTokens())
                     .parseCompilationUnit(sourcePath.toString());
             assertEquals(sourcePath.toString(), relativeDirectory, sourceUnit.packageName());
         }
@@ -739,7 +789,10 @@ public final class StandardLibraryTest {
                 .resolveUnitsWithDiagnostics(StandardLibrary.bundledUnits());
         final var vector2Errors = result.errors().stream()
                 .filter(diagnostic -> diagnostic.primarySpan().sourcePath() != null
-                        && diagnostic.primarySpan().sourcePath().replace('\\', '/')
+                        && diagnostic
+                                .primarySpan()
+                                .sourcePath()
+                                .replace('\\', '/')
                                 .endsWith("/zeron/numeric/vector2.zn"))
                 .toList();
 
@@ -750,15 +803,17 @@ public final class StandardLibraryTest {
     public void installedStandardLibrarySourcesResolveFromDistributionRoot() throws Exception {
         final var distribution = Files.createTempDirectory("zeron-stdlib-distribution");
         final var relativePath = Path.of("zeron", "lang", "option.zn");
-        final var source = distribution.resolve("share").resolve("zeron").resolve("stdlib")
-                .resolve(relativePath);
+        final var source =
+                distribution.resolve("share").resolve("zeron").resolve("stdlib").resolve(relativePath);
         Files.createDirectories(source.getParent());
         Files.copy(TestPaths.projectFile("src", "main", "resources", "stdlib").resolve(relativePath), source);
         final var previousHome = System.getProperty("zeron.home");
         try {
             System.setProperty("zeron.home", distribution.toString());
-            assertEquals(source.toAbsolutePath().normalize(),
-                    StandardLibrary.bundledSourceFile("/stdlib/zeron/lang/option.zn").orElseThrow());
+            assertEquals(
+                    source.toAbsolutePath().normalize(),
+                    StandardLibrary.bundledSourceFile("/stdlib/zeron/lang/option.zn")
+                            .orElseThrow());
         } finally {
             if (previousHome == null) System.clearProperty("zeron.home");
             else System.setProperty("zeron.home", previousHome);
@@ -771,8 +826,8 @@ public final class StandardLibraryTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var invalidSource = Files.createTempFile(Path.of("target"), "InvalidCli" + suffix, ".zn");
         final var validSource = Files.createTempFile(Path.of("target"), "ValidCli" + suffix, ".zn");
-        final var generatedClass = Path.of("dist", validSource.getFileName().toString()
-                .replaceFirst("\\.zn$", "") + ".class");
+        final var generatedClass =
+                Path.of("dist", validSource.getFileName().toString().replaceFirst("\\.zn$", "") + ".class");
         Files.writeString(invalidSource, "fn invalid(): Int = missing;");
         Files.writeString(validSource, "fn valid(): Int = 42;");
 
@@ -811,10 +866,14 @@ public final class StandardLibraryTest {
             assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(), "--entry", "app/Main.zn"));
             assertTrue(Files.exists(mainClass));
             try (final var generatedClasses = Files.list(Path.of("dist", "app"))) {
-                assertTrue(generatedClasses.filter(path -> path.toString().endsWith(".class")).count() >= 2);
+                assertTrue(generatedClasses
+                                .filter(path -> path.toString().endsWith(".class"))
+                                .count()
+                        >= 2);
             }
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
 
@@ -848,8 +907,8 @@ public final class StandardLibraryTest {
                     System.out?.println("direct");
                 }
                 """.formatted(packageName));
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(source), className, packageName);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, packageName);
 
         try {
             compiler.resolve();
@@ -859,14 +918,16 @@ public final class StandardLibraryTest {
             try (final var capture = new PrintStream(output, true, StandardCharsets.UTF_8)) {
                 System.setOut(capture);
                 try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                        new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                        new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                        getClass().getClassLoader())) {
                     loader.loadClass(className).getMethod("emit").invoke(null);
                 } finally {
                     System.setOut(originalOutput);
                 }
             }
-            assertEquals("a42b" + System.lineSeparator() + "null" + System.lineSeparator()
-                            + "direct" + System.lineSeparator(),
+            assertEquals(
+                    "a42b" + System.lineSeparator() + "null" + System.lineSeparator() + "direct"
+                            + System.lineSeparator(),
                     output.toString(StandardCharsets.UTF_8));
         } finally {
             deleteTree(outputDirectory);
@@ -885,21 +946,25 @@ public final class StandardLibraryTest {
                     println("launched");
                 }
                 """.formatted(packageName));
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(source), className, packageName);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(source), className, packageName);
 
         try {
             deleteTree(Path.of("dist"));
             compiler.resolve();
             compiler.compile();
 
-            final var javaCommand = Path.of(System.getProperty("java.home"), "bin",
+            final var javaCommand = Path.of(
+                    System.getProperty("java.home"),
+                    "bin",
                     System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
-            final var process = new ProcessBuilder(javaCommand.toString(), "-cp",
-                    Path.of("dist").toAbsolutePath().toString()
-                            + java.io.File.pathSeparator
-                            + CompiledStandardLibraryFixture.classDirectory(),
-                    className)
+            final var process = new ProcessBuilder(
+                            javaCommand.toString(),
+                            "-cp",
+                            Path.of("dist").toAbsolutePath().toString()
+                                    + java.io.File.pathSeparator
+                                    + CompiledStandardLibraryFixture.classDirectory(),
+                            className)
                     .redirectErrorStream(true)
                     .start();
             final var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -915,7 +980,8 @@ public final class StandardLibraryTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "runClient" + suffix;
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-run-project-" + suffix)
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var sourcePath = projectRoot.resolve("src").resolve(packageName).resolve("Main.zn");
         final var manifest = projectRoot.resolve("zeron.toml");
         Files.createDirectories(sourcePath.getParent());
@@ -932,7 +998,8 @@ public final class StandardLibraryTest {
 
         try {
             assertEquals(0, Zeron.runCli("run", "--manifest", manifest.toString()));
-            assertTrue(Files.isRegularFile(projectRoot.resolve("output").resolve(packageName).resolve("Main.class")));
+            assertTrue(Files.isRegularFile(
+                    projectRoot.resolve("output").resolve(packageName).resolve("Main.class")));
         } finally {
             deleteTree(projectRoot);
         }
@@ -1002,20 +1069,24 @@ public final class StandardLibraryTest {
             compiler.resolve();
             compiler.compile();
 
-                final var iteratorModel = ClassFile.of().parse(iteratorFile);
-                final var nextMethod = iteratorModel.methods().stream()
+            final var iteratorModel = ClassFile.of().parse(iteratorFile);
+            final var nextMethod = iteratorModel.methods().stream()
                     .filter(method -> method.methodName().equalsString("next")
-                        && method.methodType().equalsString("()Lzeron/collections/Step;"))
+                            && method.methodType().equalsString("()Lzeron/collections/Step;"))
                     .findFirst()
                     .orElseThrow();
-                assertTrue(nextMethod.code().orElseThrow().elementStream()
+            assertTrue(nextMethod
+                    .code()
+                    .orElseThrow()
+                    .elementStream()
                     .filter(Instruction.class::isInstance)
                     .map(Instruction.class::cast)
                     .map(Instruction::opcode)
                     .anyMatch(opcode -> opcode == Opcode.GETSTATIC));
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 assertEquals(9, loader.loadClass(className).getMethod("total").invoke(null));
             }
         } finally {
@@ -1056,11 +1127,15 @@ public final class StandardLibraryTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL(),
-                            Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()},
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(),
+                        Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals(6, loader.loadClass(className).getMethod("consTotal").invoke(null));
-                assertEquals(15, loader.loadClass(className).getMethod("linkedTotal").invoke(null));
+                assertEquals(
+                        6, loader.loadClass(className).getMethod("consTotal").invoke(null));
+                assertEquals(
+                        15, loader.loadClass(className).getMethod("linkedTotal").invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -1096,9 +1171,13 @@ public final class StandardLibraryTest {
         try {
             assertEquals(0, Zeron.runCli(appSource.toString(), geometrySource.toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass(appPackage + "." + mainName)
-                        .getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        42,
+                        loader.loadClass(appPackage + "." + mainName)
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             Files.deleteIfExists(generatedMain);
@@ -1133,11 +1212,15 @@ public final class StandardLibraryTest {
                 """.formatted(mathPackage));
 
         try {
-            assertEquals(0, Zeron.runCli(
-                    "--root", projectRoot.toString(), "--entry", entryRelativePath.toString()));
+            assertEquals(0, Zeron.runCli("--root", projectRoot.toString(), "--entry", entryRelativePath.toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        42,
+                        loader.loadClass(appPackage + ".Main")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(appOutput);
@@ -1172,13 +1255,28 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--root", appRoot.toString(),
-                    "--root", configRoot.toString(), "--entry", Path.of(appPackage, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            appRoot.toString(),
+                            "--root",
+                            configRoot.toString(),
+                            "--entry",
+                            Path.of(appPackage, "Main.zn").toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
-                assertEquals(40, loader.loadClass(appPackage + ".Main")
-                        .getMethod("starImportedValue").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        42,
+                        loader.loadClass(appPackage + ".Main")
+                                .getMethod("result")
+                                .invoke(null));
+                assertEquals(
+                        40,
+                        loader.loadClass(appPackage + ".Main")
+                                .getMethod("starImportedValue")
+                                .invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -1189,22 +1287,24 @@ public final class StandardLibraryTest {
 
     @Test
     public void rejectsDirectAndFunctionMediatedProjectValueCycles() throws Exception {
-        assertRejected(List.of(
-                parse("Main.zn", """
+        assertRejected(
+                List.of(parse("Main.zn", """
                         package app;
                         let first: Int = readSecond();
                         fn readSecond(): Int = second;
                         fn result(): Int = first;
-                        """),
-                parse("Second.zn", "package app; let second: Int = first;")), "app.Main", "app");
+                        """), parse("Second.zn", "package app; let second: Int = first;")),
+                "app.Main",
+                "app");
 
-        assertRejected(List.of(
-                parse("Main.zn", """
+        assertRejected(
+                List.of(parse("Main.zn", """
                         package app;
                         let first: Int = second;
                         fn result(): Int = first;
-                        """),
-                parse("Second.zn", "package app; let second: Int = first;")), "app.Main", "app");
+                        """), parse("Second.zn", "package app; let second: Int = first;")),
+                "app.Main",
+                "app");
     }
 
     @Test
@@ -1236,18 +1336,26 @@ public final class StandardLibraryTest {
                 """);
 
         try {
-            assertEquals(0, Zeron.runCli("--root", firstRoot.toString(),
-                    "--root", secondRoot.toString(), "--entry", Path.of("app", "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            firstRoot.toString(),
+                            "--root",
+                            secondRoot.toString(),
+                            "--entry",
+                            Path.of("app", "Main.zn").toString()));
             final var output = new ByteArrayOutputStream();
             final var originalOutput = System.out;
             try (final var capture = new PrintStream(output, true, StandardCharsets.UTF_8);
-                 final var loader = makeStandardLoader()) {
+                    final var loader = makeStandardLoader()) {
                 System.setOut(capture);
                 assertEquals(3, loader.loadClass("app.Main").getMethod("result").invoke(null));
             } finally {
                 System.setOut(originalOutput);
             }
-            assertEquals("first" + System.lineSeparator() + "second" + System.lineSeparator(),
+            assertEquals(
+                    "first" + System.lineSeparator() + "second" + System.lineSeparator(),
                     output.toString(StandardCharsets.UTF_8));
         } finally {
             deleteTree(Path.of("dist"));
@@ -1273,16 +1381,23 @@ public final class StandardLibraryTest {
                 """.formatted(packageName));
 
         try {
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             final var output = new ByteArrayOutputStream();
             final var originalOutput = System.out;
             try (final var capture = new PrintStream(output, true, StandardCharsets.UTF_8);
-                 final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                         new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                            new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                            getClass().getClassLoader())) {
                 System.setOut(capture);
                 final var mainClass = loader.loadClass(packageName + ".Main");
-                final var failure = assertThrows(ExceptionInInitializerError.class,
+                final var failure = assertThrows(
+                        ExceptionInInitializerError.class,
                         () -> mainClass.getMethod("main", String[].class).invoke(null, (Object) new String[0]));
                 assertTrue(failure.getCause() instanceof ArithmeticException);
             } finally {
@@ -1310,12 +1425,19 @@ public final class StandardLibraryTest {
                 """.formatted(packageName));
 
         try {
-            assertEquals(0, Zeron.runCli("--root", sourceRoot.toString(),
-                    "--entry", Path.of(packageName, "Main.zn").toString()));
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            "--root",
+                            sourceRoot.toString(),
+                            "--entry",
+                            Path.of(packageName, "Main.zn").toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
                 final var mainClass = loader.loadClass(packageName + ".Main");
-                final var failure = assertThrows(ExceptionInInitializerError.class,
+                final var failure = assertThrows(
+                        ExceptionInInitializerError.class,
                         () -> mainClass.getMethod("result").invoke(null));
                 assertTrue(failure.getCause() instanceof IllegalStateException);
                 assertTrue(failure.getCause().getMessage().contains("reader"));
@@ -1329,8 +1451,7 @@ public final class StandardLibraryTest {
     @Test
     public void projectValuesRequireInitializersAndPublicMutabilityIsRejected() throws Exception {
         assertRejected(List.of(parse("Main.zn", "package app; let value: Int?;")), "app.Main", "app");
-        assertRejected(List.of(parse("Main.zn", "package app; public let mut value: Int = 1;")),
-                "app.Main", "app");
+        assertRejected(List.of(parse("Main.zn", "package app; public let mut value: Int = 1;")), "app.Main", "app");
     }
 
     @Test
@@ -1344,8 +1465,12 @@ public final class StandardLibraryTest {
                 """);
 
         try {
-            assertTrue(Zeron.runCli("--root", projectRoot.toString(),
-                    "--entry", Path.of("app", "Main.zn").toString()) != 0);
+            assertTrue(Zeron.runCli(
+                            "--root",
+                            projectRoot.toString(),
+                            "--entry",
+                            Path.of("app", "Main.zn").toString())
+                    != 0);
         } finally {
             deleteTree(projectRoot);
             deleteTree(Path.of("dist", "wrong"));
@@ -1391,11 +1516,15 @@ public final class StandardLibraryTest {
                 """.formatted(mathPackage));
 
         try {
-            assertEquals(0, Zeron.runCli("--root", projectRoot.toString(),
-                    "--entry", entryRelative.toString()));
+            assertEquals(0, Zeron.runCli("--root", projectRoot.toString(), "--entry", entryRelative.toString()));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(43, loader.loadClass(appPackage + ".Main").getMethod("result").invoke(null));
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        43,
+                        loader.loadClass(appPackage + ".Main")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist", appPackage));
@@ -1426,8 +1555,7 @@ public final class StandardLibraryTest {
                 public fn score(): Int = 2;
                 """.formatted(secondPackage));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(consumer, first, second),
-                consumerPackage + ".Main", consumerPackage);
+                List.of(consumer, first, second), consumerPackage + ".Main", consumerPackage);
 
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -1438,7 +1566,8 @@ public final class StandardLibraryTest {
         final var consumerPackage = "typeImportConsumer" + suffix;
         final var firstPackage = "typeImportFirst" + suffix;
         final var secondPackage = "typeImportSecond" + suffix;
-        final var consumer = parse("Main.zn", """
+        final var consumer =
+                parse("Main.zn", """
                 package %s;
                 import %s.*;
                 import %s.*;
@@ -1454,8 +1583,7 @@ public final class StandardLibraryTest {
                 public class Point { public read(): Int = 2; }
                 """.formatted(secondPackage));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(consumer, first, second),
-                consumerPackage + ".Main", consumerPackage);
+                List.of(consumer, first, second), consumerPackage + ".Main", consumerPackage);
 
         compiler.resolve();
     }
@@ -1481,8 +1609,7 @@ public final class StandardLibraryTest {
                 public class Point { public read(): Int = 2; }
                 """.formatted(secondPackage));
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(consumer, first, second),
-                consumerPackage + ".Main", consumerPackage);
+                List.of(consumer, first, second), consumerPackage + ".Main", consumerPackage);
 
         assertThrows(ResolutionError.class, compiler::resolve);
     }
@@ -1534,16 +1661,19 @@ public final class StandardLibraryTest {
                     fn contractCall(): Int = counter().increment(10);
                     fn classCall(): Int = Counter.new().increment(10);
                     fn defaultMethodCall(): Int = LocalCounter.new().increment(10);
-                    """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage,
-                            libraryPackage, libraryPackage));
+                    """.formatted(
+                    appPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
             assertEquals(0, Zeron.runCli(clientSource.toString(), "--library", libraryRoot.toString()));
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(),
-                    Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL(),
-                    libraryRoot.toUri().toURL()}, getClass().getClassLoader())) {
-                final var main = loader.loadClass(appPackage + "." +
-                        clientSource.getFileName().toString().replaceFirst("\\.zn$", ""));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(),
+                        Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL(),
+                        libraryRoot.toUri().toURL()
+                    },
+                    getClass().getClassLoader())) {
+                final var main = loader.loadClass(
+                        appPackage + "." + clientSource.getFileName().toString().replaceFirst("\\.zn$", ""));
                 assertEquals(80, main.getMethod("result").invoke(null));
                 assertEquals(22, main.getMethod("contractCall").invoke(null));
                 assertEquals(22, main.getMethod("classCall").invoke(null));
@@ -1565,7 +1695,8 @@ public final class StandardLibraryTest {
         final var clientSource = Files.createTempFile(Path.of("target"), "ZeronJarClient" + suffix, ".zn");
         final var libraryJar = Path.of("target", "zeron-library-" + suffix + ".jar");
         final var secondLibraryJar = Path.of("target", "zeron-library-repeat-" + suffix + ".jar");
-        final var clientClass = appPackage + "." + clientSource.getFileName().toString().replaceFirst("\\.zn$", "");
+        final var clientClass =
+                appPackage + "." + clientSource.getFileName().toString().replaceFirst("\\.zn$", "");
         Files.writeString(librarySource, """
                 package %s;
                 public class Answer {
@@ -1589,15 +1720,19 @@ public final class StandardLibraryTest {
             assertArrayEquals(Files.readAllBytes(libraryJar), Files.readAllBytes(secondLibraryJar));
             try (final var jar = new JarFile(libraryJar.toFile())) {
                 assertTrue(jar.getJarEntry(ZeronVersions.API_INDEX_JAR_ENTRY) != null);
-                assertTrue(jar.stream().anyMatch(entry -> entry.getName().equals(
-                        libraryPackage.replace('.', '/') + "/Answer.class")));
+                assertTrue(jar.stream()
+                        .anyMatch(entry -> entry.getName().equals(libraryPackage.replace('.', '/') + "/Answer.class")));
             }
 
             deleteTree(Path.of("dist"));
             assertEquals(0, Zeron.runCli(clientSource.toString(), "--library", libraryJar.toString()));
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(), libraryJar.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass(clientClass).getMethod("result").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(), libraryJar.toUri().toURL()
+                    },
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        42, loader.loadClass(clientClass).getMethod("result").invoke(null));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -1619,8 +1754,7 @@ public final class StandardLibraryTest {
         final var apiIndex = libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH);
         final var iterableClass = libraryOutput.resolve(Path.of("zeron", "collections", "Iterable.class"));
         final var iteratorClass = libraryOutput.resolve(Path.of("zeron", "collections", "Iterator.class"));
-        final var arrayIteratorClass = libraryOutput.resolve(
-                Path.of("zeron", "collections", "ArrayIterator.class"));
+        final var arrayIteratorClass = libraryOutput.resolve(Path.of("zeron", "collections", "ArrayIterator.class"));
         final var stepClass = libraryOutput.resolve(Path.of("zeron", "collections", "Step.class"));
         final var rangeClass = libraryOutput.resolve(Path.of("zeron", "ranges", "IntRange.class"));
         final var cellClass = libraryOutput.resolve(Path.of("zeron", "lang", "Cell.class"));
@@ -1690,8 +1824,8 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli("--build-stdlib", libraryOutput.toString(),
-                    "--jar-output", libraryJar.toString()));
+            assertEquals(
+                    0, Zeron.runCli("--build-stdlib", libraryOutput.toString(), "--jar-output", libraryJar.toString()));
             assertTrue(Files.exists(apiIndex));
             assertTrue(Files.exists(iterableClass));
             assertTrue(Files.exists(iteratorClass));
@@ -1705,15 +1839,20 @@ public final class StandardLibraryTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .anyMatch(export -> export.qualifiedName().equals("zeron.lang.Cell")
-                            && export.methods().stream().anyMatch(method -> method.name().equals("get"))
-                            && export.methods().stream().anyMatch(method -> method.name().equals("set"))));
+                            && export.methods().stream()
+                                    .anyMatch(method -> method.name().equals("get"))
+                            && export.methods().stream()
+                                    .anyMatch(method -> method.name().equals("set"))));
             assertTrue(standardLibraryIndex.declarations().stream()
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .map(ZeronLibraryIndex.ContractExport::qualifiedName)
                     .toList()
-                    .containsAll(List.of("zeron.numeric.Ratio", "zeron.numeric.Numeric",
-                            "zeron.numeric.Integral", "zeron.numeric.Fractional",
+                    .containsAll(List.of(
+                            "zeron.numeric.Ratio",
+                            "zeron.numeric.Numeric",
+                            "zeron.numeric.Integral",
+                            "zeron.numeric.Fractional",
                             "zeron.numeric.Floating")));
             try (final var jar = new JarFile(libraryJar.toFile())) {
                 assertTrue(jar.getJarEntry(ZeronVersions.API_INDEX_JAR_ENTRY) != null);
@@ -1723,21 +1862,25 @@ public final class StandardLibraryTest {
             }
 
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli(sourceFile.toString(), "--stdlib", "compiled",
-                    "--library", libraryJar.toString()));
+            assertEquals(
+                    0, Zeron.runCli(sourceFile.toString(), "--stdlib", "compiled", "--library", libraryJar.toString()));
             final var output = new ByteArrayOutputStream();
             final var originalOutput = System.out;
             try (final var capture = new PrintStream(output, true, StandardCharsets.UTF_8)) {
                 System.setOut(capture);
-                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                        Path.of("dist").toUri().toURL(), libraryJar.toUri().toURL()}, getClass().getClassLoader())) {
+                try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                        new java.net.URL[] {
+                            Path.of("dist").toUri().toURL(), libraryJar.toUri().toURL()
+                        },
+                        getClass().getClassLoader())) {
                     final var client = loader.loadClass(appPackage + "." + entryName);
                     assertEquals(42, client.getMethod("cellResult").invoke(null));
                     assertEquals(2, client.getMethod("stringSplitResult").invoke(null));
                     assertEquals("a-b", client.getMethod("stringJoinResult").invoke(null));
                     assertEquals(6, client.getMethod("result").invoke(null));
                     assertEquals(10, client.getMethod("arrayIteratorResult").invoke(null));
-                    assertEquals(1, client.getMethod("nullableArrayIteratorResult").invoke(null));
+                    assertEquals(
+                            1, client.getMethod("nullableArrayIteratorResult").invoke(null));
                     assertEquals(42, client.getMethod("numericResult").invoke(null));
                     assertEquals(0.5, client.getMethod("reciprocalResult").invoke(null));
                     client.getMethod("announce").invoke(null);
@@ -1759,7 +1902,8 @@ public final class StandardLibraryTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "javaClient" + suffix;
         final var sourceFile = Files.createTempFile(Path.of("target"), "JavaClassPathClient", ".zn");
-        final var className = packageName + "." + sourceFile.getFileName().toString().replaceFirst("\\.zn$", "");
+        final var className =
+                packageName + "." + sourceFile.getFileName().toString().replaceFirst("\\.zn$", "");
         final var classFile = Path.of("dist", packageName, className.substring(packageName.length() + 1) + ".class");
         Files.writeString(sourceFile, """
                 package %s;
@@ -1769,12 +1913,17 @@ public final class StandardLibraryTest {
 
         try {
             deleteTree(Path.of("dist"));
-            assertEquals(0, Zeron.runCli(
-                    sourceFile.toString(), "--java-classpath",
-                    TestPaths.projectFile("target", "test-classes").toString()));
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    Path.of("dist").toUri().toURL(),
-                    TestPaths.projectFile("target", "test-classes").toUri().toURL()},
+            assertEquals(
+                    0,
+                    Zeron.runCli(
+                            sourceFile.toString(),
+                            "--java-classpath",
+                            TestPaths.projectFile("target", "test-classes").toString()));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        Path.of("dist").toUri().toURL(),
+                        TestPaths.projectFile("target", "test-classes").toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 assertEquals(42, loader.loadClass(className).getMethod("result").invoke(null));
             }
@@ -1789,7 +1938,7 @@ public final class StandardLibraryTest {
         final var iterator = iterable.getClass().getMethod("iterator").invoke(iterable);
         final var next = iterator.getClass().getMethod("next");
         final var values = new ArrayList<Integer>();
-        for (;;) {
+        for (; ; ) {
             final var step = next.invoke(iterator);
             if (!step.getClass().getName().endsWith("Step$$sum$Yield")) break;
             values.add((Integer) step.getClass().getMethod("$zeron$payload$0").invoke(step));
@@ -1797,15 +1946,13 @@ public final class StandardLibraryTest {
         return values;
     }
 
-    private static void assertSourceRejected(final String packageName,
-                                             final String sourcePath,
-                                             final String source) throws Exception {
+    private static void assertSourceRejected(final String packageName, final String sourcePath, final String source)
+            throws Exception {
         assertRejected(List.of(parse(sourcePath, source)), packageName + ".Result", packageName);
     }
 
-    private static void assertRejected(final List<CompilationUnit> units,
-                                       final String mainClassName,
-                                       final String packageName) throws Exception {
+    private static void assertRejected(
+            final List<CompilationUnit> units, final String mainClassName, final String packageName) throws Exception {
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName, packageName);
         final var resolution = compiler.resolveWithDiagnostics();
         if (!resolution.errors().isEmpty()) return;
@@ -1816,7 +1963,8 @@ public final class StandardLibraryTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

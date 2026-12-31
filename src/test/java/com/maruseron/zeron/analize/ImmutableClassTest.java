@@ -5,10 +5,10 @@ import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.IOException;
@@ -203,11 +203,9 @@ public final class ImmutableClassTest {
                     public view(): &Self = this;
                 }
                 """, "member 'view' exposes a mutable view", 1, 8);
-        assertCheckedImmutableDiagnostic(
-                resolveWithStandardLibrary("""
+        assertCheckedImmutableDiagnostic(resolveWithStandardLibrary("""
                         public immutable data class Bad(value: Array<Int>) {}
-                        """),
-                "component 'value'", 1, 8);
+                        """), "component 'value'", 1, 8);
     }
 
     @Test
@@ -258,14 +256,16 @@ public final class ImmutableClassTest {
         assertFalse(plainPoint.immutable());
         assertTrue(checkedPoint.immutable());
         assertEquals(plainPoint.immutability(), checkedPoint.immutability());
-        assertEquals(ZeronLibraryIndex.ImmutabilityState.IMMUTABLE,
+        assertEquals(
+                ZeronLibraryIndex.ImmutabilityState.IMMUTABLE,
                 checkedPoint.immutability().state());
         final var plainBox = findExport(plainIndex, "commitments.Box");
         final var checkedBox = findExport(checkedIndex, "commitments.Box");
         assertFalse(plainBox.immutable());
         assertTrue(checkedBox.immutable());
         assertEquals(plainBox.immutability(), checkedBox.immutability());
-        assertEquals(ZeronLibraryIndex.ImmutabilityState.CONDITIONAL,
+        assertEquals(
+                ZeronLibraryIndex.ImmutabilityState.CONDITIONAL,
                 checkedBox.immutability().state());
         assertEquals(1, checkedBox.immutability().requirements().size());
 
@@ -275,7 +275,9 @@ public final class ImmutableClassTest {
             final var loaded = ZeronLibraryIndex.readFrom(path);
             assertTrue(findExport(loaded, "commitments.Point").immutable());
             assertTrue(findExport(loaded, "commitments.Box").immutable());
-            assertEquals(checkedBox.immutability(), findExport(loaded, "commitments.Box").immutability());
+            assertEquals(
+                    checkedBox.immutability(),
+                    findExport(loaded, "commitments.Box").immutability());
         } finally {
             Files.deleteIfExists(path);
         }
@@ -296,48 +298,53 @@ public final class ImmutableClassTest {
 
     private static ZeronLibraryIndex index(final ParseResult parsed) {
         final var unit = parsed.compilationUnit();
-        return ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "commitments", function -> function.typeDescriptor(),
-                value -> value.type(), _ -> "commitments", "commitments", true,
+        return ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                _ -> "commitments",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "commitments",
+                "commitments",
+                true,
                 name -> switch (name) {
-                    case "commitments.Point" ->
-                            ZeronLibraryIndex.ImmutabilityFactExport.IMMUTABLE;
-                    case "commitments.Box" -> ZeronLibraryIndex.ImmutabilityFactExport.conditional(
-                            List.of(new ZeronLibraryIndex.ParameterRequirementExport(0)));
+                    case "commitments.Point" -> ZeronLibraryIndex.ImmutabilityFactExport.IMMUTABLE;
+                    case "commitments.Box" ->
+                        ZeronLibraryIndex.ImmutabilityFactExport.conditional(
+                                List.of(new ZeronLibraryIndex.ParameterRequirementExport(0)));
                     default -> null;
                 });
     }
 
-    private static ZeronLibraryIndex.ClassExport findExport(final ZeronLibraryIndex index,
-                                                             final String name) {
+    private static ZeronLibraryIndex.ClassExport findExport(final ZeronLibraryIndex index, final String name) {
         return index.declarations().stream()
                 .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                 .map(ZeronLibraryIndex.ClassExport.class::cast)
                 .filter(exported -> exported.qualifiedName().equals(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
-    private static void assertCheckedImmutableError(final String source,
-                                                    final String expectedCause,
-                                                    final int line,
-                                                    final int column) {
+    private static void assertCheckedImmutableError(
+            final String source, final String expectedCause, final int line, final int column) {
         final var parsed = parseWithDiagnostics(source);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        assertCheckedImmutableDiagnostic(new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(parsed.compilationUnit())), expectedCause, line, column);
+        assertCheckedImmutableDiagnostic(
+                new ResolutionService().resolveUnitsWithDiagnostics(List.of(parsed.compilationUnit())),
+                expectedCause,
+                line,
+                column);
     }
 
-    private static void assertCheckedImmutableDiagnostic(final ResolutionResult result,
-                                                         final String expectedCause,
-                                                         final int line,
-                                                         final int column) {
+    private static void assertCheckedImmutableDiagnostic(
+            final ResolutionResult result, final String expectedCause, final int line, final int column) {
         final var diagnostic = result.errors().stream()
-                .filter(error -> error.code().equals(
-                        DiagnosticCatalog.CHECKED_IMMUTABILITY_NOT_SATISFIED.code()))
-                .findFirst().orElseThrow(() -> new AssertionError(result.errors().toString()));
+                .filter(error -> error.code().equals(DiagnosticCatalog.CHECKED_IMMUTABILITY_NOT_SATISFIED.code()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(result.errors().toString()));
         assertEquals(line, diagnostic.primarySpan().start().line());
         assertEquals(column, diagnostic.primarySpan().start().column().intValue());
-        assertTrue("Expected related label for '" + expectedCause + "' in " + diagnostic.labels(),
+        assertTrue(
+                "Expected related label for '" + expectedCause + "' in " + diagnostic.labels(),
                 diagnostic.labels().stream().anyMatch(label -> label.message().contains(expectedCause)));
         assertTrue(diagnostic.message(), diagnostic.message().contains("does not satisfy deep immutability"));
     }
@@ -346,7 +353,7 @@ public final class ImmutableClassTest {
         final var parsed = parseWithDiagnostics(source);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         return CompiledStandardLibraryFixture.compilationService(
-                parsed.compilationUnit().declarations(), "ImmutableClassProgram")
+                        parsed.compilationUnit().declarations(), "ImmutableClassProgram")
                 .resolveWithDiagnostics();
     }
 
@@ -355,7 +362,8 @@ public final class ImmutableClassTest {
                 .filter(Stmt.ClassDecl.class::isInstance)
                 .map(Stmt.ClassDecl.class::cast)
                 .filter(declaration -> declaration.name().lexeme().equals(name))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
     }
 
     private static List<Stmt> parse(final String source) {
@@ -377,17 +385,16 @@ public final class ImmutableClassTest {
     private static void assertNoResolutionErrors(final String source) {
         final var parsed = parseWithDiagnostics(source);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(parsed.compilationUnit()));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(parsed.compilationUnit()));
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
 
     private static void assertResolutionErrorContaining(final String source, final String expected) {
         final var parsed = parseWithDiagnostics(source);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(parsed.compilationUnit()));
-        assertTrue("Expected error containing '" + expected + "' but got: " + result.errors(),
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(parsed.compilationUnit()));
+        assertTrue(
+                "Expected error containing '" + expected + "' but got: " + result.errors(),
                 result.errors().stream().anyMatch(error -> error.message().contains(expected)));
     }
 }

@@ -1,18 +1,16 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.ParameterMode;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -282,15 +280,16 @@ public final class BorrowParameterTest {
                     let dropped = list.filter((value) -> value < 0);
                     return dropped.isEmpty();
                 }
-                """.formatted(container, container, container, container, container,
-                container, container, container, container, container);
+                """.formatted(
+                        container, container, container, container, container, container, container, container,
+                        container, container);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parseWithDiagnostics(source).compilationUnit()), program, "");
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new URL[]{Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
+                    new URL[] {Path.of("dist").toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(program);
                 assertEquals(1, generated.getMethod("keptSize").invoke(null));
                 assertEquals(true, generated.getMethod("droppedEmpty").invoke(null));
@@ -307,7 +306,8 @@ public final class BorrowParameterTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var libraryPackage = "borrowindex" + suffix;
         final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-borrow-index-");
-        final var library = Parser.of(Scanner.from("""
+        final var library = Parser.of(
+                        Scanner.from("""
                 package %s;
                 public class Box {
                     public constructor new;
@@ -325,8 +325,13 @@ public final class BorrowParameterTest {
                 .parseCompilationUnitWithDiagnostics("Library.zn");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library.compilationUnit()), libraryPackage + ".Api", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library.compilationUnit()),
+                    libraryPackage + ".Api",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             compiler.resolve();
             compiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -334,7 +339,8 @@ public final class BorrowParameterTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().endsWith(".keep"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(ParameterMode.ORDINARY, keep.signature().parameterMode(0));
             assertEquals(ParameterMode.ONCE, keep.signature().parameterMode(1));
             final var callback = (com.maruseron.zeron.domain.FunctionDescriptor)
@@ -344,10 +350,12 @@ public final class BorrowParameterTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().endsWith(".AffineList"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var filter = container.methods().stream()
                     .filter(method -> method.name().equals("filter"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var predicate = (com.maruseron.zeron.domain.FunctionDescriptor)
                     filter.signature().parameters().getFirst();
             assertEquals(ParameterMode.BORROW, predicate.parameterMode(0));
@@ -394,9 +402,9 @@ public final class BorrowParameterTest {
     private static void assertResolutionErrorContaining(final String source, final String fragment) {
         final var result = new ResolutionService().resolveWithDiagnostics(parse(source));
         final var messages = result.errors().toString();
-        assertFalse("Expected a resolution error for: " + source, result.errors().isEmpty());
-        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages,
-                messages.contains(fragment));
+        assertFalse(
+                "Expected a resolution error for: " + source, result.errors().isEmpty());
+        assertTrue("Expected an error containing '" + fragment + "' but got: " + messages, messages.contains(fragment));
     }
 
     private static List<Stmt> parse(final String source) {
@@ -404,8 +412,8 @@ public final class BorrowParameterTest {
     }
 
     private static ParseResult parseWithDiagnostics(final String source) {
-        final ParseResult result = Parser.of(Scanner.from(source).scanTokens())
-                .parseCompilationUnitWithDiagnostics("test.zn");
+        final ParseResult result =
+                Parser.of(Scanner.from(source).scanTokens()).parseCompilationUnitWithDiagnostics("test.zn");
         assertTrue(result.diagnostics().toString(), result.diagnostics().isEmpty());
         return result;
     }
@@ -413,7 +421,8 @@ public final class BorrowParameterTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var entries = Files.walk(path)) {
-            for (final var entry : entries.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    entries.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

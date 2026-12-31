@@ -1,19 +1,15 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -144,32 +140,31 @@ public final class LambdaConstraintExpansionTest {
         assertEquals(42, main.getMethod("invoke").invoke(null));
     }
 
-
     private static Class<?> compileAndLoad(final String source, final String className) throws Exception {
         final var unit = unit(source);
         // The default output directory also receives the generated function-shape interfaces.
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit), className, "app",
-                List.of(), true);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), className, "app", List.of(), true);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue("compile: " + compilation.errors(), compilation.successful());
         final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                new java.net.URL[] {Path.of("dist").toUri().toURL()},
                 LambdaConstraintExpansionTest.class.getClassLoader());
         return loader.loadClass(className);
     }
 
     private static void resolve(final String source) {
-        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)),
-                "app.Main", "app", List.of(), true).resolve();
+        CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit(source)), "app.Main", "app", List.of(), true)
+                .resolve();
     }
 
     private static CompilationUnit unit(final String source) {
-        final var parsed = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
-        if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
+        final var parsed =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
+        if (!parsed.diagnostics().isEmpty())
+            throw new AssertionError(parsed.diagnostics().toString());
         return parsed.compilationUnit();
     }
 }

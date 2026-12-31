@@ -1,14 +1,13 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.analize.ResolutionError;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -52,7 +51,7 @@ public final class WitnessBundleTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(12, main.getMethod("selected").invoke(null));
                 assertEquals(12, main.getMethod("selectedCall").invoke(null));
@@ -80,7 +79,7 @@ public final class WitnessBundleTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(7, main.getMethod("ambient").invoke(null));
             }
@@ -137,7 +136,7 @@ public final class WitnessBundleTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(7, main.getMethod("additive").invoke(null));
                 assertEquals(12, main.getMethod("multiplicative").invoke(null));
@@ -194,8 +193,7 @@ public final class WitnessBundleTest {
                 """);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library, alternative, application), "app.Main", "app",
-                    List.of(), false, List.of(), output);
+                    List.of(library, alternative, application), "app.Main", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
         } finally {
@@ -225,8 +223,7 @@ public final class WitnessBundleTest {
     }
 
     private static CompilationUnit parse(final String path, final String source) {
-        final var result = Parser.of(Scanner.from(source, path).scanTokens())
-                .parseCompilationUnitWithDiagnostics(path);
+        final var result = Parser.of(Scanner.from(source, path).scanTokens()).parseCompilationUnitWithDiagnostics(path);
         if (!result.diagnostics().isEmpty()) {
             throw new AssertionError(result.diagnostics().toString());
         }

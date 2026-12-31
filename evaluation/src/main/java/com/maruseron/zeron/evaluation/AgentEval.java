@@ -6,7 +6,6 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,12 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * Repository-owned agent task evaluation harness for ZEP-0240.
@@ -41,10 +38,10 @@ public final class AgentEval {
     static final String TRANSCRIPT_SCHEMA_VERSION = "1";
     static final long PROBE_TIMEOUT_MILLIS = 10_000L;
     static final int OUTPUT_LIMIT = 200_000;
-    static final List<String> EXCLUDED_COPY_DIRECTORIES = List.of(
-            ".git", ".hg", ".svn", "dist", "target", "build", ".gradle");
-    static final Set<String> OUTCOMES = Set.of(
-            "passed", "failed", "timeout", "missing_capability", "client_error", "harness_error");
+    static final List<String> EXCLUDED_COPY_DIRECTORIES =
+            List.of(".git", ".hg", ".svn", "dist", "target", "build", ".gradle");
+    static final Set<String> OUTCOMES =
+            Set.of("passed", "failed", "timeout", "missing_capability", "client_error", "harness_error");
 
     private AgentEval() {}
 
@@ -67,8 +64,7 @@ public final class AgentEval {
     }
 
     static int dispatch(final String[] args) throws Exception {
-        if (args.length == 0 || args[0].equals("--help") || args[0].equals("-h")
-                || args[0].equals("help")) {
+        if (args.length == 0 || args[0].equals("--help") || args[0].equals("-h") || args[0].equals("help")) {
             System.out.print(usage());
             return 0;
         }
@@ -126,8 +122,7 @@ public final class AgentEval {
         }
     }
 
-    record ParsedOptions(Map<String, String> single, Map<String, List<String>> multi,
-                         Set<String> flags) {
+    record ParsedOptions(Map<String, String> single, Map<String, List<String>> multi, Set<String> flags) {
         String value(final String name) {
             return single.get(name);
         }
@@ -141,10 +136,12 @@ public final class AgentEval {
         }
     }
 
-    static ParsedOptions parseOptions(final String[] args, final int start,
-                                      final Set<String> valueOptions,
-                                      final Set<String> multiOptions,
-                                      final Set<String> flagOptions) {
+    static ParsedOptions parseOptions(
+            final String[] args,
+            final int start,
+            final Set<String> valueOptions,
+            final Set<String> multiOptions,
+            final Set<String> flagOptions) {
         final var single = new LinkedHashMap<String, String>();
         final var multi = new LinkedHashMap<String, List<String>>();
         final var flags = new LinkedHashSet<String>();
@@ -182,21 +179,56 @@ public final class AgentEval {
         return new ParsedOptions(single, multi, flags);
     }
 
-    record RunConfig(Path suite, Path toolchain, String agentMode, String stubMode, Path agent,
-                     List<String> agentArgs, Path transcript, List<String> tasks, String variant,
-                     int trials, Path resultPath, Path artifactsBase, String cohortOverride,
-                     String clientId, String clientVersion, String modelId, String modelSettings,
-                     Path clientReport, Long tokenInput, Long tokenOutput, Long tokenTotal,
-                     Long clientInvocations) {}
+    record RunConfig(
+            Path suite,
+            Path toolchain,
+            String agentMode,
+            String stubMode,
+            Path agent,
+            List<String> agentArgs,
+            Path transcript,
+            List<String> tasks,
+            String variant,
+            int trials,
+            Path resultPath,
+            Path artifactsBase,
+            String cohortOverride,
+            String clientId,
+            String clientVersion,
+            String modelId,
+            String modelSettings,
+            Path clientReport,
+            Long tokenInput,
+            Long tokenOutput,
+            Long tokenTotal,
+            Long clientInvocations) {}
 
     static int runCommand(final String[] args) throws Exception {
-        final var options = parseOptions(args, 1,
-                Set.of("--zeron", "--suite", "--stub-agent", "--agent", "--transcript", "--variant",
-                        "--trials", "--result", "--artifacts", "--cohort", "--client-id",
-                        "--client-version", "--model-id", "--model-settings", "--client-report",
-                        "--tokens-input", "--tokens-output", "--tokens-total",
+        final var options = parseOptions(
+                args,
+                1,
+                Set.of(
+                        "--zeron",
+                        "--suite",
+                        "--stub-agent",
+                        "--agent",
+                        "--transcript",
+                        "--variant",
+                        "--trials",
+                        "--result",
+                        "--artifacts",
+                        "--cohort",
+                        "--client-id",
+                        "--client-version",
+                        "--model-id",
+                        "--model-settings",
+                        "--client-report",
+                        "--tokens-input",
+                        "--tokens-output",
+                        "--tokens-total",
                         "--client-invocations"),
-                Set.of("--agent-arg", "--task"), Set.of());
+                Set.of("--agent-arg", "--task"),
+                Set.of());
         final var zeron = options.value("--zeron");
         if (zeron == null) throw new UsageException("run requires --zeron <toolchain-path>.");
         final var modes = new ArrayList<String>();
@@ -217,24 +249,41 @@ public final class AgentEval {
         final var trials = parsePositiveInt(options.value("--trials"), "--trials", 1);
         final var suiteRoot = locateSuite(options.value("--suite"));
         final var toolchain = resolveExecutable(zeron, "--zeron");
-        final var transcript = options.value("--transcript") == null ? null
+        final var transcript = options.value("--transcript") == null
+                ? null
                 : existingFile(options.value("--transcript"), "--transcript");
-        final var agent = options.value("--agent") == null ? null
-                : resolveExecutable(options.value("--agent"), "--agent");
-        final var resultPath = options.value("--result") == null ? null
+        final var agent =
+                options.value("--agent") == null ? null : resolveExecutable(options.value("--agent"), "--agent");
+        final var resultPath = options.value("--result") == null
+                ? null
                 : Path.of(options.value("--result")).toAbsolutePath().normalize();
-        final var artifactsBase = options.value("--artifacts") == null ? null
+        final var artifactsBase = options.value("--artifacts") == null
+                ? null
                 : Path.of(options.value("--artifacts")).toAbsolutePath().normalize();
-        final var clientReport = options.value("--client-report") == null ? null
+        final var clientReport = options.value("--client-report") == null
+                ? null
                 : existingFile(options.value("--client-report"), "--client-report");
-        final var config = new RunConfig(suiteRoot, toolchain,
-                options.value("--stub-agent") != null ? "stub_agent"
+        final var config = new RunConfig(
+                suiteRoot,
+                toolchain,
+                options.value("--stub-agent") != null
+                        ? "stub_agent"
                         : options.value("--agent") != null ? "external_agent" : "transcript",
-                stubMode, agent, List.copyOf(agentArgs), transcript, options.values("--task"),
-                options.value("--variant"), trials, resultPath, artifactsBase,
-                options.value("--cohort"), options.value("--client-id"),
-                options.value("--client-version"), options.value("--model-id"),
-                options.value("--model-settings"), clientReport,
+                stubMode,
+                agent,
+                List.copyOf(agentArgs),
+                transcript,
+                options.values("--task"),
+                options.value("--variant"),
+                trials,
+                resultPath,
+                artifactsBase,
+                options.value("--cohort"),
+                options.value("--client-id"),
+                options.value("--client-version"),
+                options.value("--model-id"),
+                options.value("--model-settings"),
+                clientReport,
                 parseOptionalLong(options.value("--tokens-input"), "--tokens-input"),
                 parseOptionalLong(options.value("--tokens-output"), "--tokens-output"),
                 parseOptionalLong(options.value("--tokens-total"), "--tokens-total"),
@@ -342,35 +391,62 @@ public final class AgentEval {
 
     record InjectSpec(String from, String to) {}
 
-    record CheckSpec(String id, String kind, String path, List<String> paths, String text,
-                     List<String> required, Map<String, Object> equals,
-                     Map<String, Object> startsWith, Map<String, Object> contains,
-                     List<String> argv, List<InjectSpec> inject, int expectExit,
-                     List<String> expectStdoutContains, List<String> expectStderrContains,
-                     Long timeoutSeconds) {}
+    record CheckSpec(
+            String id,
+            String kind,
+            String path,
+            List<String> paths,
+            String text,
+            List<String> required,
+            Map<String, Object> equals,
+            Map<String, Object> startsWith,
+            Map<String, Object> contains,
+            List<String> argv,
+            List<InjectSpec> inject,
+            int expectExit,
+            List<String> expectStdoutContains,
+            List<String> expectStderrContains,
+            Long timeoutSeconds) {}
 
-    record VariantSpec(String id, String description, List<String> requires, Path prompt,
-                       List<CheckSpec> checks, List<String> requiredObserved) {}
+    record VariantSpec(
+            String id,
+            String description,
+            List<String> requires,
+            Path prompt,
+            List<CheckSpec> checks,
+            List<String> requiredObserved) {}
 
-    record TaskSpec(String id, int version, String title, Path taskDir, Path prompt,
-                    Path fixtureDir, String answerFile, List<String> capabilities,
-                    List<String> allowedEnvironment, String pathMode, CommandSpec toolchain,
-                    Timeouts timeouts, List<CheckSpec> checks, List<String> requiredObserved,
-                    List<VariantSpec> variants, String hash) {}
+    record TaskSpec(
+            String id,
+            int version,
+            String title,
+            Path taskDir,
+            Path prompt,
+            Path fixtureDir,
+            String answerFile,
+            List<String> capabilities,
+            List<String> allowedEnvironment,
+            String pathMode,
+            CommandSpec toolchain,
+            Timeouts timeouts,
+            List<CheckSpec> checks,
+            List<String> requiredObserved,
+            List<VariantSpec> variants,
+            String hash) {}
 
-    record Suite(Path root, int taskSetVersion, String taskSetHash, List<String> taskOrder,
-                 Map<String, TaskSpec> tasks) {}
+    record Suite(
+            Path root, int taskSetVersion, String taskSetHash, List<String> taskOrder, Map<String, TaskSpec> tasks) {}
 
-    record SelectedVariant(String id, List<String> requires, Path prompt,
-                           List<CheckSpec> checks, List<String> requiredObserved) {}
+    record SelectedVariant(
+            String id, List<String> requires, Path prompt, List<CheckSpec> checks, List<String> requiredObserved) {}
 
     static Suite loadSuite(final Path root) throws IOException {
         final var tasksetFile = root.resolve("taskset.json");
         if (!Files.isRegularFile(tasksetFile)) {
             throw new UsageException("Evaluation suite is missing taskset.json: " + root);
         }
-        final var taskset = Json.object(Json.parse(Files.readString(tasksetFile, StandardCharsets.UTF_8)),
-                "taskset.json");
+        final var taskset =
+                Json.object(Json.parse(Files.readString(tasksetFile, StandardCharsets.UTF_8)), "taskset.json");
         final var schema = intValue(taskset.get("schemaVersion"), "taskset.json schemaVersion");
         if (schema != 1) throw new UsageException("Unsupported taskset schemaVersion: " + schema);
         final var taskSetVersion = intValue(taskset.get("taskSetVersion"), "taskset.json taskSetVersion");
@@ -388,7 +464,7 @@ public final class AgentEval {
         }
         final var digest = sha256();
         update(digest, "taskset.json\n");
-        update(digest, Files.readAllBytes(tasksetFile));
+        update(digest, normalizedLineEndings(Files.readAllBytes(tasksetFile)));
         for (final var taskHash : hashes) {
             update(digest, "\n" + taskHash);
         }
@@ -396,14 +472,13 @@ public final class AgentEval {
         return new Suite(root, taskSetVersion, taskSetHash, List.copyOf(taskOrder), tasks);
     }
 
-    static TaskSpec loadTask(final Path suiteRoot, final Path taskDir, final String expectedId)
-            throws IOException {
+    static TaskSpec loadTask(final Path suiteRoot, final Path taskDir, final String expectedId) throws IOException {
         final var manifestFile = taskDir.resolve("task.json");
         if (!Files.isRegularFile(manifestFile)) {
             throw new UsageException("Task manifest is missing: " + manifestFile);
         }
-        final var manifest = Json.object(Json.parse(Files.readString(manifestFile, StandardCharsets.UTF_8)),
-                "task " + expectedId);
+        final var manifest =
+                Json.object(Json.parse(Files.readString(manifestFile, StandardCharsets.UTF_8)), "task " + expectedId);
         final var schema = intValue(manifest.get("schemaVersion"), "task " + expectedId + " schemaVersion");
         if (schema != 1) throw new UsageException("Unsupported task manifest schemaVersion: " + schema);
         final var id = requiredString(manifest, "id", "task " + expectedId);
@@ -413,16 +488,16 @@ public final class AgentEval {
         final var version = intValue(manifest.get("version"), "task " + id + " version");
         if (version < 1) throw new UsageException("Task version must be positive: " + id);
         final var title = requiredString(manifest, "title", "task " + id);
-        final var prompt = taskRelativeFile(taskDir, requiredString(manifest, "prompt", "task " + id),
-                "prompt", id);
-        final var fixtureDir = taskRelativeDir(taskDir, requiredString(manifest, "fixture", "task " + id),
-                "fixture", id);
+        final var prompt = taskRelativeFile(taskDir, requiredString(manifest, "prompt", "task " + id), "prompt", id);
+        final var fixtureDir =
+                taskRelativeDir(taskDir, requiredString(manifest, "fixture", "task " + id), "fixture", id);
         final var answerFile = manifest.containsKey("answerFile")
-                ? requiredString(manifest, "answerFile", "task " + id) : "answer.json";
+                ? requiredString(manifest, "answerFile", "task " + id)
+                : "answer.json";
         validateRelativeString(answerFile, "answerFile of task " + id);
         final var capabilities = stringList(manifest.get("capabilities"), "task " + id + " capabilities");
-        final var allowedEnvironment = stringList(manifest.get("allowedEnvironment"),
-                "task " + id + " allowedEnvironment");
+        final var allowedEnvironment =
+                stringList(manifest.get("allowedEnvironment"), "task " + id + " allowedEnvironment");
         String pathMode = "inherited";
         if (manifest.containsKey("environment")) {
             final var environment = Json.object(manifest.get("environment"), "task " + id + " environment");
@@ -437,14 +512,14 @@ public final class AgentEval {
                 stringList(toolchainMap.get("observe"), "task " + id + " toolchain.observe"));
         if (toolchain.command().isBlank()) throw new UsageException("Task toolchain.command is empty: " + id);
         final var timeoutsMap = Json.object(manifest.get("timeouts"), "task " + id + " timeouts");
-        final long runnerSeconds = positiveLong(timeoutsMap.get("runnerSeconds"),
-                "task " + id + " timeouts.runnerSeconds");
-        final long checkSeconds = positiveLong(timeoutsMap.get("checkSeconds"),
-                "task " + id + " timeouts.checkSeconds");
+        final long runnerSeconds =
+                positiveLong(timeoutsMap.get("runnerSeconds"), "task " + id + " timeouts.runnerSeconds");
+        final long checkSeconds =
+                positiveLong(timeoutsMap.get("checkSeconds"), "task " + id + " timeouts.checkSeconds");
         final var checks = parseChecks(manifest.get("checks"), taskDir, "task " + id);
         if (checks.isEmpty()) throw new UsageException("Task must declare at least one check: " + id);
-        final var requiredObserved = optionalStringList(manifest.get("requiredObserved"),
-                "task " + id + " requiredObserved");
+        final var requiredObserved =
+                optionalStringList(manifest.get("requiredObserved"), "task " + id + " requiredObserved");
         final var variants = new ArrayList<VariantSpec>();
         if (manifest.containsKey("variants")) {
             final var variantValues = Json.array(manifest.get("variants"), "task " + id + " variants");
@@ -458,37 +533,51 @@ public final class AgentEval {
                 final var description = variantMap.containsKey("description")
                         ? requiredString(variantMap, "description", "task " + id + " variant " + variantId)
                         : "";
-                final var requires = stringList(variantMap.get("requires"),
-                        "task " + id + " variant " + variantId + " requires");
+                final var requires =
+                        stringList(variantMap.get("requires"), "task " + id + " variant " + variantId + " requires");
                 final var variantPrompt = variantMap.containsKey("prompt")
-                        ? taskRelativeFile(taskDir, requiredString(variantMap, "prompt",
-                        "task " + id + " variant " + variantId), "variant prompt", id)
+                        ? taskRelativeFile(
+                                taskDir,
+                                requiredString(variantMap, "prompt", "task " + id + " variant " + variantId),
+                                "variant prompt",
+                                id)
                         : prompt;
                 final var variantChecks = variantMap.containsKey("checks")
-                        ? parseChecks(variantMap.get("checks"), taskDir,
-                        "task " + id + " variant " + variantId)
+                        ? parseChecks(variantMap.get("checks"), taskDir, "task " + id + " variant " + variantId)
                         : checks;
                 if (variantChecks.isEmpty()) {
-                    throw new UsageException("Task variant must declare at least one check: "
-                            + id + "/" + variantId);
+                    throw new UsageException("Task variant must declare at least one check: " + id + "/" + variantId);
                 }
                 final var variantRequiredObserved = variantMap.containsKey("requiredObserved")
-                        ? optionalStringList(variantMap.get("requiredObserved"),
-                        "task " + id + " variant " + variantId + " requiredObserved")
+                        ? optionalStringList(
+                                variantMap.get("requiredObserved"),
+                                "task " + id + " variant " + variantId + " requiredObserved")
                         : requiredObserved;
-                variants.add(new VariantSpec(variantId, description, requires, variantPrompt,
-                        variantChecks, variantRequiredObserved));
+                variants.add(new VariantSpec(
+                        variantId, description, requires, variantPrompt, variantChecks, variantRequiredObserved));
             }
         }
         final var hash = hashTaskDirectory(taskDir);
-        return new TaskSpec(id, version, title, taskDir, prompt, fixtureDir, answerFile,
-                capabilities, allowedEnvironment, pathMode, toolchain,
-                new Timeouts(runnerSeconds, checkSeconds), checks, requiredObserved,
-                List.copyOf(variants), hash);
+        return new TaskSpec(
+                id,
+                version,
+                title,
+                taskDir,
+                prompt,
+                fixtureDir,
+                answerFile,
+                capabilities,
+                allowedEnvironment,
+                pathMode,
+                toolchain,
+                new Timeouts(runnerSeconds, checkSeconds),
+                checks,
+                requiredObserved,
+                List.copyOf(variants),
+                hash);
     }
 
-    static Path taskRelativeFile(final Path taskDir, final String relative, final String what,
-                                 final String taskId) {
+    static Path taskRelativeFile(final Path taskDir, final String relative, final String what, final String taskId) {
         validateRelativeString(relative, what + " of task " + taskId);
         final var path = taskDir.resolve(relative).normalize();
         if (!path.startsWith(taskDir.normalize()) || !Files.isRegularFile(path)) {
@@ -497,8 +586,7 @@ public final class AgentEval {
         return path;
     }
 
-    static Path taskRelativeDir(final Path taskDir, final String relative, final String what,
-                                final String taskId) {
+    static Path taskRelativeDir(final Path taskDir, final String relative, final String what, final String taskId) {
         validateRelativeString(relative, what + " of task " + taskId);
         final var path = taskDir.resolve(relative).normalize();
         if (!path.startsWith(taskDir.normalize()) || !Files.isDirectory(path)) {
@@ -514,7 +602,8 @@ public final class AgentEval {
         final var path = Path.of(value);
         if (path.isAbsolute()) throw new UsageException(what + " must be relative: " + value);
         final var normalized = path.normalize();
-        if (normalized.toString().equals("..") || normalized.startsWith("..")
+        if (normalized.toString().equals("..")
+                || normalized.startsWith("..")
                 || value.replace('\\', '/').startsWith("../")) {
             throw new UsageException(what + " must not escape its base directory: " + value);
         }
@@ -564,7 +653,8 @@ public final class AgentEval {
                     path = requiredString(map, "path", context + " check " + id);
                     validateRelativeString(path, "check path");
                     required = map.containsKey("required")
-                            ? stringList(map.get("required"), context + " check " + id + " required") : List.of();
+                            ? stringList(map.get("required"), context + " check " + id + " required")
+                            : List.of();
                     equals = optionalMap(map.get("equals"), context + " check " + id + " equals");
                     startsWith = optionalMap(map.get("startsWith"), context + " check " + id + " startsWith");
                     contains = optionalMap(map.get("contains"), context + " check " + id + " contains");
@@ -573,21 +663,19 @@ public final class AgentEval {
                     argv = stringList(map.get("argv"), context + " check " + id + " argv");
                     if (argv.isEmpty()) throw new UsageException("command check requires argv: " + id);
                     if (map.containsKey("inject")) {
-                        final var injectValues = Json.array(map.get("inject"),
-                                context + " check " + id + " inject");
+                        final var injectValues = Json.array(map.get("inject"), context + " check " + id + " inject");
                         final var injectList = new ArrayList<InjectSpec>();
                         for (final var injectValue : injectValues) {
                             final var injectMap = Json.object(injectValue, context + " check " + id + " inject");
-                            final var from = requiredString(injectMap, "from",
-                                    context + " check " + id + " inject.from");
-                            final var to = requiredString(injectMap, "to",
-                                    context + " check " + id + " inject.to");
+                            final var from =
+                                    requiredString(injectMap, "from", context + " check " + id + " inject.from");
+                            final var to = requiredString(injectMap, "to", context + " check " + id + " inject.to");
                             validateRelativeString(from, "trusted source path");
                             validateRelativeString(to, "trusted destination path");
                             final var source = taskDir.resolve(from).normalize();
                             if (!source.startsWith(taskDir.normalize()) || !Files.isRegularFile(source)) {
-                                throw new UsageException("Trusted check asset is missing for task check '"
-                                        + id + "': " + from);
+                                throw new UsageException(
+                                        "Trusted check asset is missing for task check '" + id + "': " + from);
                             }
                             injectList.add(new InjectSpec(from, to));
                         }
@@ -597,20 +685,35 @@ public final class AgentEval {
                         expectExit = intValue(map.get("expectExit"), context + " check " + id + " expectExit");
                     }
                     expectStdoutContains = map.containsKey("expectStdoutContains")
-                            ? stringList(map.get("expectStdoutContains"),
-                            context + " check " + id + " expectStdoutContains") : List.of();
+                            ? stringList(
+                                    map.get("expectStdoutContains"), context + " check " + id + " expectStdoutContains")
+                            : List.of();
                     expectStderrContains = map.containsKey("expectStderrContains")
-                            ? stringList(map.get("expectStderrContains"),
-                            context + " check " + id + " expectStderrContains") : List.of();
+                            ? stringList(
+                                    map.get("expectStderrContains"), context + " check " + id + " expectStderrContains")
+                            : List.of();
                     if (map.containsKey("timeoutSeconds")) {
-                        timeoutSeconds = positiveLong(map.get("timeoutSeconds"),
-                                context + " check " + id + " timeoutSeconds");
+                        timeoutSeconds =
+                                positiveLong(map.get("timeoutSeconds"), context + " check " + id + " timeoutSeconds");
                     }
                 }
-                default -> { }
+                default -> {}
             }
-            checks.add(new CheckSpec(id, kind, path, paths, text, required, equals, startsWith,
-                    contains, argv, inject, expectExit, expectStdoutContains, expectStderrContains,
+            checks.add(new CheckSpec(
+                    id,
+                    kind,
+                    path,
+                    paths,
+                    text,
+                    required,
+                    equals,
+                    startsWith,
+                    contains,
+                    argv,
+                    inject,
+                    expectExit,
+                    expectStdoutContains,
+                    expectStderrContains,
                     timeoutSeconds));
         }
         return List.copyOf(checks);
@@ -625,8 +728,7 @@ public final class AgentEval {
         return result;
     }
 
-    static String requiredString(final Map<String, Object> map, final String key,
-                                 final String context) {
+    static String requiredString(final Map<String, Object> map, final String key, final String context) {
         final var value = map.get(key);
         if (!(value instanceof String string) || string.isBlank()) {
             throw new UsageException(context + " requires string field '" + key + "'.");
@@ -675,10 +777,30 @@ public final class AgentEval {
             final var relative = relativeSlash(taskDir, file);
             update(digest, relative);
             update(digest, "\0");
-            update(digest, Files.readAllBytes(file));
+            update(digest, normalizedLineEndings(Files.readAllBytes(file)));
             update(digest, "\0");
         }
         return hex(digest.digest());
+    }
+
+    static byte[] normalizedLineEndings(final byte[] bytes) {
+        var crlf = false;
+        for (var index = 0; index + 1 < bytes.length; index++) {
+            if (bytes[index] == '\r' && bytes[index + 1] == '\n') {
+                crlf = true;
+                break;
+            }
+        }
+        if (!crlf) return bytes;
+        final var normalized = new byte[bytes.length];
+        var length = 0;
+        for (var index = 0; index < bytes.length; index++) {
+            if (bytes[index] == '\r' && index + 1 < bytes.length && bytes[index + 1] == '\n') {
+                continue;
+            }
+            normalized[length++] = bytes[index];
+        }
+        return Arrays.copyOf(normalized, length);
     }
 
     static String relativeSlash(final Path base, final Path path) {
@@ -711,26 +833,26 @@ public final class AgentEval {
 
     static List<SelectedVariant> selectableVariants(final TaskSpec task) {
         final var result = new ArrayList<SelectedVariant>();
-        result.add(new SelectedVariant("base", task.capabilities(), task.prompt(), task.checks(),
-                task.requiredObserved()));
+        result.add(new SelectedVariant(
+                "base", task.capabilities(), task.prompt(), task.checks(), task.requiredObserved()));
         for (final var variant : task.variants()) {
-            result.add(new SelectedVariant(variant.id(), variant.requires(), variant.prompt(),
-                    variant.checks(), variant.requiredObserved()));
+            result.add(new SelectedVariant(
+                    variant.id(), variant.requires(), variant.prompt(), variant.checks(), variant.requiredObserved()));
         }
         return result;
     }
 
     record Selection(SelectedVariant variant, List<String> missingCapabilities) {}
 
-    static Selection selectVariant(final TaskSpec task, final String requestedVariant,
-                                   final Map<String, Probe> probes) {
+    static Selection selectVariant(
+            final TaskSpec task, final String requestedVariant, final Map<String, Probe> probes) {
         final var options = selectableVariants(task);
         if (requestedVariant != null) {
             final var selected = options.stream()
                     .filter(variant -> variant.id().equals(requestedVariant))
                     .findFirst()
-                    .orElseThrow(() -> new UsageException("Unknown variant '" + requestedVariant
-                            + "' for task '" + task.id() + "'."));
+                    .orElseThrow(() -> new UsageException(
+                            "Unknown variant '" + requestedVariant + "' for task '" + task.id() + "'."));
             return new Selection(selected, missingFor(selected.requires(), probes));
         }
         for (final var variant : options) {
@@ -756,16 +878,27 @@ public final class AgentEval {
 
     record Probe(String name, boolean available, List<String> argv, Integer exitCode, String detail) {
         Map<String, Object> toJson() {
-            return obj("name", name, "available", available,
-                    "probe", obj("argv", argv, "exitCode", exitCode, "detail", detail));
+            return obj(
+                    "name",
+                    name,
+                    "available",
+                    available,
+                    "probe",
+                    obj("argv", argv, "exitCode", exitCode, "detail", detail));
         }
     }
 
-    record ProcessResult(int exitCode, boolean timedOut, long durationMillis,
-                         String stdout, String stderr, Path stdoutPath, Path stderrPath) {}
+    record ProcessResult(
+            int exitCode,
+            boolean timedOut,
+            long durationMillis,
+            String stdout,
+            String stderr,
+            Path stdoutPath,
+            Path stderrPath) {}
 
-    static Map<String, Probe> probeCapabilities(final Suite suite, final Path toolchain,
-                                                final Path runRoot) throws IOException {
+    static Map<String, Probe> probeCapabilities(final Suite suite, final Path toolchain, final Path runRoot)
+            throws IOException {
         final var names = new LinkedHashSet<String>();
         for (final var task : suite.tasks().values()) {
             names.addAll(task.capabilities());
@@ -775,7 +908,9 @@ public final class AgentEval {
         var index = 0;
         for (final var name : names) {
             final var declared = suite.tasks().values().stream()
-                    .findFirst().map(task -> task.toolchain().command()).orElse("zeron");
+                    .findFirst()
+                    .map(task -> task.toolchain().command())
+                    .orElse("zeron");
             final List<String> arguments = switch (name) {
                 case "zeron-compiler" -> List.of("version");
                 case "zeron-check" -> List.of("help", "check");
@@ -785,8 +920,10 @@ public final class AgentEval {
                 default -> null;
             };
             if (arguments == null) {
-                probes.put(name, new Probe(name, false, List.of(), null,
-                        "No probe is registered for capability '" + name + "'."));
+                probes.put(
+                        name,
+                        new Probe(
+                                name, false, List.of(), null, "No probe is registered for capability '" + name + "'."));
                 continue;
             }
             final var probeDir = runRoot.resolve("probes");
@@ -795,18 +932,20 @@ public final class AgentEval {
             final var stdoutFile = probeDir.resolve("probe-" + probeIndex + ".out");
             final var stderrFile = probeDir.resolve("probe-" + probeIndex + ".err");
             final var command = prepareCommand(toolchain.toString(), arguments);
-            final var result = runProcess(command, runRoot, null, PROBE_TIMEOUT_MILLIS,
-                    stdoutFile, stderrFile);
+            final var result = runProcess(command, runRoot, null, PROBE_TIMEOUT_MILLIS, stdoutFile, stderrFile);
             final var output = result.stdout() + result.stderr();
-            final var available = !result.timedOut() && result.exitCode() == 0
+            final var available = !result.timedOut()
+                    && result.exitCode() == 0
                     && switch (name) {
                         case "zeron-compiler" -> !output.isBlank();
                         case "zeron-dump-bytecode" -> output.contains("dump bytecode");
                         default -> true;
                     };
-            final var detail = result.timedOut() ? "probe timed out"
-                    : result.exitCode() == 0 ? (available ? "probe succeeded" : "probe output did not match")
-                    : "probe exited with status " + result.exitCode();
+            final var detail = result.timedOut()
+                    ? "probe timed out"
+                    : result.exitCode() == 0
+                            ? (available ? "probe succeeded" : "probe output did not match")
+                            : "probe exited with status " + result.exitCode();
             final var argv = new ArrayList<String>();
             argv.add(declared);
             argv.addAll(arguments);
@@ -819,13 +958,15 @@ public final class AgentEval {
         Path source = null;
         final var launcherSource = System.getProperty("jdk.launcher.sourcefile");
         if (launcherSource != null && !launcherSource.isBlank()) {
-            final var sibling = Path.of(launcherSource).toAbsolutePath().normalize()
-                    .resolveSibling("AgentEvalWrapper.java");
+            final var sibling =
+                    Path.of(launcherSource).toAbsolutePath().normalize().resolveSibling("AgentEvalWrapper.java");
             if (Files.isRegularFile(sibling)) source = sibling;
         }
         if (source == null) {
-            final var fallback = Path.of("evaluation/src/main/java/com/maruseron/zeron/evaluation/AgentEvalWrapper.java")
-                    .toAbsolutePath().normalize();
+            final var fallback = Path.of(
+                            "evaluation/src/main/java/com/maruseron/zeron/evaluation/AgentEvalWrapper.java")
+                    .toAbsolutePath()
+                    .normalize();
             if (Files.isRegularFile(fallback)) source = fallback;
         }
         if (source == null) {
@@ -833,10 +974,14 @@ public final class AgentEval {
         }
         final var classes = runRoot.resolve("wrapper/classes");
         Files.createDirectories(classes);
-        final var javac = Path.of(System.getProperty("java.home"), "bin",
-                isWindows() ? "javac.exe" : "javac").toString();
-        final var result = runProcess(List.of(javac, "-d", classes.toString(), source.toString()),
-                runRoot, null, 60_000L, runRoot.resolve("wrapper/javac.out"),
+        final var javac = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "javac.exe" : "javac")
+                .toString();
+        final var result = runProcess(
+                List.of(javac, "-d", classes.toString(), source.toString()),
+                runRoot,
+                null,
+                60_000L,
+                runRoot.resolve("wrapper/javac.out"),
                 runRoot.resolve("wrapper/javac.err"));
         if (result.timedOut() || result.exitCode() != 0) {
             throw new IllegalStateException("Failed to compile AgentEvalWrapper: "
@@ -845,15 +990,15 @@ public final class AgentEval {
         return classes;
     }
 
-    static Map<String, Path> createShims(final Suite suite, final Path runRoot,
-                                         final Path wrapperClasses) throws IOException {
+    static Map<String, Path> createShims(final Suite suite, final Path runRoot, final Path wrapperClasses)
+            throws IOException {
         final var shimDir = runRoot.resolve("shims");
         Files.createDirectories(shimDir);
         final var names = new LinkedHashSet<String>();
         for (final var task : suite.tasks().values()) names.add(task.toolchain().command());
         if (names.isEmpty()) names.add("zeron");
-        final var java = Path.of(System.getProperty("java.home"), "bin",
-                isWindows() ? "java.exe" : "java").toString();
+        final var java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java")
+                .toString();
         final var shims = new LinkedHashMap<String, Path>();
         for (final var name : names) {
             final var posix = shimDir.resolve(name);
@@ -864,11 +1009,16 @@ public final class AgentEval {
                     + shellQuote(name) + " \"$@\"\n";
             Files.writeString(posix, posixText, StandardCharsets.UTF_8);
             try {
-                Files.setPosixFilePermissions(posix, Set.of(
-                        PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
-                        PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_READ,
-                        PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_READ,
-                        PosixFilePermission.OTHERS_EXECUTE));
+                Files.setPosixFilePermissions(
+                        posix,
+                        Set.of(
+                                PosixFilePermission.OWNER_READ,
+                                PosixFilePermission.OWNER_WRITE,
+                                PosixFilePermission.OWNER_EXECUTE,
+                                PosixFilePermission.GROUP_READ,
+                                PosixFilePermission.GROUP_EXECUTE,
+                                PosixFilePermission.OTHERS_READ,
+                                PosixFilePermission.OTHERS_EXECUTE));
             } catch (final UnsupportedOperationException ignored) {
                 // Windows filesystems do not use POSIX permissions.
             }
@@ -904,14 +1054,29 @@ public final class AgentEval {
         return null;
     }
 
-    static Map<String, String> trialEnvironment(final TaskSpec task, final VariantSpec selected,
-                                                final Path toolchain, final Path shimDir,
-                                                final Path trialDir, final Path workspace,
-                                                final Path promptFile, final Path wrapperLog,
-                                                final Path clientReport, final int trialIndex) {
+    static Map<String, String> trialEnvironment(
+            final TaskSpec task,
+            final VariantSpec selected,
+            final Path toolchain,
+            final Path shimDir,
+            final Path trialDir,
+            final Path workspace,
+            final Path promptFile,
+            final Path wrapperLog,
+            final Path clientReport,
+            final int trialIndex) {
         final var env = new LinkedHashMap<String, String>();
-        final var always = List.of("SystemRoot", "windir", "ComSpec", "PATHEXT",
-                "HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME");
+        final var always = List.of(
+                "SystemRoot",
+                "windir",
+                "ComSpec",
+                "PATHEXT",
+                "HOME",
+                "USERPROFILE",
+                "TEMP",
+                "TMP",
+                "TMPDIR",
+                "JAVA_HOME");
         for (final var name : always) {
             final var value = hostEnv(name);
             if (value != null) env.put(name, value);
@@ -925,8 +1090,9 @@ public final class AgentEval {
         final var hostPath = hostEnv("PATH");
         final var path = task.pathMode().equals("toolchain-only")
                 ? shimDir + java.io.File.pathSeparator + javaBin
-                : shimDir + java.io.File.pathSeparator
-                + (hostPath == null ? javaBin : hostPath + java.io.File.pathSeparator + javaBin);
+                : shimDir
+                        + java.io.File.pathSeparator
+                        + (hostPath == null ? javaBin : hostPath + java.io.File.pathSeparator + javaBin);
         env.put("PATH", path);
         env.put("ZERON_EVAL_PROMPT_FILE", promptFile.toString());
         env.put("ZERON_EVAL_PROMPT", readString(promptFile));
@@ -957,13 +1123,13 @@ public final class AgentEval {
     // ---------------------------------------------------------------------------------------------
 
     static List<String> prepareCommand(final String executable, final List<String> arguments) {
-        if (isWindows() && (executable.toLowerCase(Locale.ROOT).endsWith(".cmd")
-                || executable.toLowerCase(Locale.ROOT).endsWith(".bat"))) {
+        if (isWindows()
+                && (executable.toLowerCase(Locale.ROOT).endsWith(".cmd")
+                        || executable.toLowerCase(Locale.ROOT).endsWith(".bat"))) {
             final var line = new StringBuilder();
             line.append('"').append(executable).append('"');
             for (final var argument : arguments) line.append(' ').append(windowsQuote(argument));
-            return List.of(System.getenv().getOrDefault("ComSpec", "cmd.exe"),
-                    "/d", "/s", "/c", "\"" + line + "\"");
+            return List.of(System.getenv().getOrDefault("ComSpec", "cmd.exe"), "/d", "/s", "/c", "\"" + line + "\"");
         }
         final var command = new ArrayList<String>();
         command.add(executable);
@@ -973,19 +1139,27 @@ public final class AgentEval {
 
     static String windowsQuote(final String argument) {
         if (argument.isEmpty()) return "\"\"";
-        if (argument.indexOf(' ') < 0 && argument.indexOf('\t') < 0
-                && argument.indexOf('"') < 0 && argument.indexOf('&') < 0
-                && argument.indexOf('|') < 0 && argument.indexOf('<') < 0
-                && argument.indexOf('>') < 0 && argument.indexOf('^') < 0) {
+        if (argument.indexOf(' ') < 0
+                && argument.indexOf('\t') < 0
+                && argument.indexOf('"') < 0
+                && argument.indexOf('&') < 0
+                && argument.indexOf('|') < 0
+                && argument.indexOf('<') < 0
+                && argument.indexOf('>') < 0
+                && argument.indexOf('^') < 0) {
             return argument;
         }
         return "\"" + argument.replace("\"", "\\\"") + "\"";
     }
 
-    static ProcessResult runProcess(final List<String> command, final Path cwd,
-                                    final Map<String, String> environment,
-                                    final long timeoutMillis, final Path stdoutFile,
-                                    final Path stderrFile) throws IOException {
+    static ProcessResult runProcess(
+            final List<String> command,
+            final Path cwd,
+            final Map<String, String> environment,
+            final long timeoutMillis,
+            final Path stdoutFile,
+            final Path stderrFile)
+            throws IOException {
         final var parent = stdoutFile.toAbsolutePath().normalize().getParent();
         if (parent != null) Files.createDirectories(parent);
         final var errParent = stderrFile.toAbsolutePath().normalize().getParent();
@@ -1015,10 +1189,9 @@ public final class AgentEval {
             Thread.currentThread().interrupt();
         }
         final long duration = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
-        final int exitCode = process.isAlive() ? -1
-                : finished ? process.exitValue() : 124;
-        return new ProcessResult(exitCode, !finished, duration,
-                readCapped(stdoutFile), readCapped(stderrFile), stdoutFile, stderrFile);
+        final int exitCode = process.isAlive() ? -1 : finished ? process.exitValue() : 124;
+        return new ProcessResult(
+                exitCode, !finished, duration, readCapped(stdoutFile), readCapped(stderrFile), stdoutFile, stderrFile);
     }
 
     static String readCapped(final Path file) {
@@ -1037,8 +1210,7 @@ public final class AgentEval {
         final var descendants = handle.descendants().toList();
         if (isWindows()) {
             try {
-                final var taskkill = new ProcessBuilder("taskkill", "/PID",
-                        Long.toString(process.pid()), "/T", "/F");
+                final var taskkill = new ProcessBuilder("taskkill", "/PID", Long.toString(process.pid()), "/T", "/F");
                 taskkill.redirectOutput(ProcessBuilder.Redirect.DISCARD);
                 taskkill.redirectError(ProcessBuilder.Redirect.DISCARD);
                 final var killer = taskkill.start();
@@ -1097,12 +1269,14 @@ public final class AgentEval {
         final var probes = probeCapabilities(suite, config.toolchain(), runRoot);
         final var toolchainVersionResult = runProcess(
                 prepareCommand(config.toolchain().toString(), List.of("version")),
-                suite.root(), null, PROBE_TIMEOUT_MILLIS,
+                suite.root(),
+                null,
+                PROBE_TIMEOUT_MILLIS,
                 runRoot.resolve("probes/toolchain-version.out"),
                 runRoot.resolve("probes/toolchain-version.err"));
-        final var toolchainVersionText = (toolchainVersionResult.stdout()
-                + toolchainVersionResult.stderr()).trim();
-        final String toolchainVersion = toolchainVersionText.isEmpty() ? null
+        final var toolchainVersionText = (toolchainVersionResult.stdout() + toolchainVersionResult.stderr()).trim();
+        final String toolchainVersion = toolchainVersionText.isEmpty()
+                ? null
                 : toolchainVersionText.lines().findFirst().orElse(toolchainVersionText);
         final var declaredCommands = new ArrayList<String>();
         for (final var task : suite.tasks().values()) {
@@ -1116,8 +1290,8 @@ public final class AgentEval {
         // Validate transcript input before running any trials.
         Map<String, Object> transcriptDocument = null;
         if (config.transcript() != null) {
-            transcriptDocument = validateTranscript(config.transcript(),
-                    suite.tasks().get(taskOrder.getFirst()), config.variant());
+            transcriptDocument =
+                    validateTranscript(config.transcript(), suite.tasks().get(taskOrder.getFirst()), config.variant());
         }
 
         final List<Object> results = new ArrayList<>();
@@ -1136,11 +1310,10 @@ public final class AgentEval {
             for (var trialIndex = 0; trialIndex < config.trials(); trialIndex++) {
                 final Map<String, Object> trialResult;
                 if (!selection.missingCapabilities().isEmpty()) {
-                    trialResult = missingCapabilityResult(task, selected, trialIndex,
-                            selection.missingCapabilities());
+                    trialResult = missingCapabilityResult(task, selected, trialIndex, selection.missingCapabilities());
                 } else {
-                    trialResult = runTrial(config, suite, task, materialized,
-                            trialIndex, runRoot, shims, probes, transcriptDocument);
+                    trialResult = runTrial(
+                            config, suite, task, materialized, trialIndex, runRoot, shims, probes, transcriptDocument);
                 }
                 results.add(trialResult);
             }
@@ -1173,19 +1346,28 @@ public final class AgentEval {
                 "version", toolchainVersion,
                 "declaredCommand", declaredCommand,
                 "declaredCommands", declaredCommands,
-                "state", obj(
-                        "projectLocalState", "fresh-copy-per-trial",
-                        "residentDaemon", "not-reset-recorded",
-                        "note", "Each trial starts from a fresh project copy; persistent external "
-                                + "toolchain state and resident daemons are not reset."));
+                "state",
+                        obj(
+                                "projectLocalState", "fresh-copy-per-trial",
+                                "residentDaemon", "not-reset-recorded",
+                                "note",
+                                        "Each trial starts from a fresh project copy; persistent external "
+                                                + "toolchain state and resident daemons are not reset."));
         final var environment = obj(
-                "os", System.getProperty("os.name") + " " + System.getProperty("os.version"),
-                "arch", System.getProperty("os.arch"),
-                "javaVersion", System.getProperty("java.version"),
-                "harnessJdk", System.getProperty("java.vm.version"),
-                "isolation", "filesystem-copy-only",
-                "sandbox", false,
-                "note", "Isolation is a clean filesystem copy only, not a security or network sandbox.");
+                "os",
+                System.getProperty("os.name") + " " + System.getProperty("os.version"),
+                "arch",
+                System.getProperty("os.arch"),
+                "javaVersion",
+                System.getProperty("java.version"),
+                "harnessJdk",
+                System.getProperty("java.vm.version"),
+                "isolation",
+                "filesystem-copy-only",
+                "sandbox",
+                false,
+                "note",
+                "Isolation is a clean filesystem copy only, not a security or network sandbox.");
         final var result = obj(
                 "schemaVersion", intValue(1L, "schemaVersion"),
                 "harnessVersion", HARNESS_VERSION,
@@ -1202,17 +1384,22 @@ public final class AgentEval {
 
     static VariantSpec materializeVariant(final TaskSpec task, final SelectedVariant selected) {
         if (selected.id().equals("base")) {
-            return new VariantSpec("base", "Base task criterion.", selected.requires(),
-                    selected.prompt(), selected.checks(), selected.requiredObserved());
+            return new VariantSpec(
+                    "base",
+                    "Base task criterion.",
+                    selected.requires(),
+                    selected.prompt(),
+                    selected.checks(),
+                    selected.requiredObserved());
         }
-        return task.variants().stream().filter(variant -> variant.id().equals(selected.id()))
-                .findFirst().orElseThrow();
+        return task.variants().stream()
+                .filter(variant -> variant.id().equals(selected.id()))
+                .findFirst()
+                .orElseThrow();
     }
 
-    static Map<String, Object> missingCapabilityResult(final TaskSpec task,
-                                                       final SelectedVariant selected,
-                                                       final int trialIndex,
-                                                       final List<String> missing) {
+    static Map<String, Object> missingCapabilityResult(
+            final TaskSpec task, final SelectedVariant selected, final int trialIndex, final List<String> missing) {
         return obj(
                 "taskId", task.id(),
                 "taskVersion", task.version(),
@@ -1226,27 +1413,55 @@ public final class AgentEval {
                 "observedDurationMillis", 0L,
                 "checkDurationMillis", 0L,
                 "checks", List.of(),
-                "invocations", obj("source", "wrapper", "total", 0L,
-                        "durationMillisSum", 0L, "bySubcommand", Map.of(), "items", List.of()),
-                "clientReported", obj(
-                        "invocations", obj("value", null, "source", null),
-                        "toolCalls", List.of()),
+                "invocations",
+                        obj(
+                                "source",
+                                "wrapper",
+                                "total",
+                                0L,
+                                "durationMillisSum",
+                                0L,
+                                "bySubcommand",
+                                Map.of(),
+                                "items",
+                                List.of()),
+                "clientReported",
+                        obj(
+                                "invocations", obj("value", null, "source", null),
+                                "toolCalls", List.of()),
                 "tokens", obj("input", null, "output", null, "total", null, "source", null),
-                "artifacts", obj("workspace", null, "grading", null, "prompt", null,
-                        "stdout", null, "stderr", null, "wrapperLog", null, "transcript", null),
-                "environment", obj("pathMode", task.pathMode(),
-                        "allowedEnvironment", task.allowedEnvironment()));
+                "artifacts",
+                        obj(
+                                "workspace",
+                                null,
+                                "grading",
+                                null,
+                                "prompt",
+                                null,
+                                "stdout",
+                                null,
+                                "stderr",
+                                null,
+                                "wrapperLog",
+                                null,
+                                "transcript",
+                                null),
+                "environment", obj("pathMode", task.pathMode(), "allowedEnvironment", task.allowedEnvironment()));
     }
 
-    static Map<String, Object> runTrial(final RunConfig config, final Suite suite,
-                                        final TaskSpec task, final VariantSpec variant,
-                                        final int trialIndex, final Path runRoot,
-                                        final Map<String, Path> shims,
-                                        final Map<String, Probe> probes,
-                                        final Map<String, Object> transcriptDocument)
+    static Map<String, Object> runTrial(
+            final RunConfig config,
+            final Suite suite,
+            final TaskSpec task,
+            final VariantSpec variant,
+            final int trialIndex,
+            final Path runRoot,
+            final Map<String, Path> shims,
+            final Map<String, Probe> probes,
+            final Map<String, Object> transcriptDocument)
             throws Exception {
-        final var trialDir = runRoot.resolve("trials").resolve(
-                safeName(task.id()) + "-" + safeName(variant.id()) + "-t" + trialIndex);
+        final var trialDir = runRoot.resolve("trials")
+                .resolve(safeName(task.id()) + "-" + safeName(variant.id()) + "-t" + trialIndex);
         Files.createDirectories(trialDir);
         final var workspace = trialDir.resolve("workspace");
         final var grading = trialDir.resolve("grading");
@@ -1258,8 +1473,17 @@ public final class AgentEval {
         final var stdoutFile = trialDir.resolve("agent.stdout");
         final var stderrFile = trialDir.resolve("agent.stderr");
         final var shimDir = runRoot.resolve("shims");
-        final var env = trialEnvironment(task, variant, config.toolchain(), shimDir, trialDir,
-                workspace, promptFile, wrapperLog, clientReportFile, trialIndex);
+        final var env = trialEnvironment(
+                task,
+                variant,
+                config.toolchain(),
+                shimDir,
+                trialDir,
+                workspace,
+                promptFile,
+                wrapperLog,
+                clientReportFile,
+                trialIndex);
         final var trialStarted = System.nanoTime();
         String outcome = null;
         Integer clientExit = null;
@@ -1267,21 +1491,20 @@ public final class AgentEval {
         final var checks = new ArrayList<Map<String, Object>>();
         var timedOut = false;
         if (config.agentMode().equals("stub_agent")) {
-            final var stubResult = runStubAgent(config.stubMode(), task, variant, workspace,
-                    trialDir, env, shimDir, config.toolchain());
+            final var stubResult = runStubAgent(
+                    config.stubMode(), task, variant, workspace, trialDir, env, shimDir, config.toolchain());
             timedOut = stubResult.timedOut();
         } else if (config.agentMode().equals("transcript")) {
-            final var transcriptResult = replayTranscript(transcriptDocument, task, variant,
-                    workspace, trialDir, env, shims, config.toolchain());
+            final var transcriptResult = replayTranscript(
+                    transcriptDocument, task, variant, workspace, trialDir, env, shims, config.toolchain());
             timedOut = transcriptResult.timedOut();
         } else {
             final var command = new ArrayList<String>();
             command.add(config.agent().toString());
             command.addAll(config.agentArgs());
-            final var prepared = prepareCommand(command.getFirst(),
-                    command.subList(1, command.size()));
-            final var agentResult = runProcess(prepared, workspace, env,
-                    task.timeouts().runnerSeconds() * 1000L, stdoutFile, stderrFile);
+            final var prepared = prepareCommand(command.getFirst(), command.subList(1, command.size()));
+            final var agentResult = runProcess(
+                    prepared, workspace, env, task.timeouts().runnerSeconds() * 1000L, stdoutFile, stderrFile);
             clientExit = agentResult.exitCode();
             timedOut = agentResult.timedOut();
         }
@@ -1290,31 +1513,32 @@ public final class AgentEval {
         final var tokens = tokenMap(config, clientFacts);
         final Map<String, Object> reportMap = stringKeyMapOrNull(clientFacts.get("report"));
         final var trialClientMetadata = clientMetadata(config, reportMap, config.agentMode());
-        final var trialModelMetadata = modelMetadata(config, reportMap, config.agentMode(),
-                config.stubMode());
+        final var trialModelMetadata = modelMetadata(config, reportMap, config.agentMode(), config.stubMode());
         if (timedOut) {
             outcome = "timeout";
             detail = "process timed out and its process tree was terminated";
-        } else if (config.agentMode().equals("external_agent") && clientExit != null
-                && clientExit != 0) {
+        } else if (config.agentMode().equals("external_agent") && clientExit != null && clientExit != 0) {
             outcome = "client_error";
             detail = "agent command exited with status " + clientExit;
         } else {
             copyTree(workspace, grading, true);
             checks.addAll(runChecks(task, variant, grading, trialDir, config.toolchain()));
-            final var requiredMissing = requiredObservedMissing(variant.requiredObserved(),
-                    invocations);
+            final var requiredMissing = requiredObservedMissing(variant.requiredObserved(), invocations);
             if (!requiredMissing.isEmpty()) {
                 checks.add(obj(
-                        "id", "required-observed-invocations",
-                        "kind", "observed",
-                        "passed", false,
-                        "durationMillis", 0L,
-                        "detail", "Missing required observed command(s): "
-                                + String.join(", ", requiredMissing)));
+                        "id",
+                        "required-observed-invocations",
+                        "kind",
+                        "observed",
+                        "passed",
+                        false,
+                        "durationMillis",
+                        0L,
+                        "detail",
+                        "Missing required observed command(s): " + String.join(", ", requiredMissing)));
             }
-            final var checksPassed = !checks.isEmpty()
-                    && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
+            final var checksPassed =
+                    !checks.isEmpty() && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
             outcome = checksPassed ? "passed" : "failed";
             if (!checksPassed) detail = "one or more harness-owned checks failed";
         }
@@ -1325,9 +1549,10 @@ public final class AgentEval {
         final var observedDurationMillis = invocations.entrySet().stream()
                 .filter(entry -> entry.getKey().equals("items"))
                 .flatMap(entry -> ((List<?>) entry.getValue()).stream())
-                .map(item -> item instanceof Map<?, ?> map && map.get("durationMillis") instanceof Long value
-                        ? value : 0L)
-                .mapToLong(Long::longValue).sum();
+                .map(item ->
+                        item instanceof Map<?, ?> map && map.get("durationMillis") instanceof Long value ? value : 0L)
+                .mapToLong(Long::longValue)
+                .sum();
         checkInvocationMap(invocations, wallMillis, outcome, detail);
         final var result = obj(
                 "taskId", task.id(),
@@ -1344,27 +1569,28 @@ public final class AgentEval {
                 "checkDurationMillis", checkDurationMillis,
                 "checks", checks,
                 "invocations", invocations,
-                "clientReported", obj(
-                        "invocations", clientFacts.get("invocations"),
-                        "toolCalls", clientFacts.get("toolCalls")),
+                "clientReported",
+                        obj(
+                                "invocations", clientFacts.get("invocations"),
+                                "toolCalls", clientFacts.get("toolCalls")),
                 "tokens", tokens,
-                "artifacts", obj(
-                        "workspace", pathString(workspace),
-                        "grading", Files.exists(grading) ? pathString(grading) : null,
-                        "prompt", outputOrNull(promptFile),
-                        "stdout", outputOrNull(stdoutFile),
-                        "stderr", outputOrNull(stderrFile),
-                        "wrapperLog", outputOrNull(wrapperLog),
-                        "transcript", config.transcript() == null ? null : pathString(config.transcript())),
-                "environment", obj("pathMode", task.pathMode(),
-                        "allowedEnvironment", task.allowedEnvironment()));
+                "artifacts",
+                        obj(
+                                "workspace", pathString(workspace),
+                                "grading", Files.exists(grading) ? pathString(grading) : null,
+                                "prompt", outputOrNull(promptFile),
+                                "stdout", outputOrNull(stdoutFile),
+                                "stderr", outputOrNull(stderrFile),
+                                "wrapperLog", outputOrNull(wrapperLog),
+                                "transcript", config.transcript() == null ? null : pathString(config.transcript())),
+                "environment", obj("pathMode", task.pathMode(), "allowedEnvironment", task.allowedEnvironment()));
         result.put("_clientMetadata", trialClientMetadata);
         result.put("_modelMetadata", trialModelMetadata);
         return result;
     }
 
-    static void checkInvocationMap(final Map<String, Object> invocations, final long wallMillis,
-                                   final String outcome, final String detail) {
+    static void checkInvocationMap(
+            final Map<String, Object> invocations, final long wallMillis, final String outcome, final String detail) {
         // Invocation map is already complete; these arguments are retained for clarity at call sites.
         Objects.requireNonNull(invocations);
         Objects.requireNonNull(outcome);
@@ -1384,8 +1610,7 @@ public final class AgentEval {
         return value.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
-    static List<String> requiredObservedMissing(final List<String> required,
-                                                final Map<String, Object> invocations) {
+    static List<String> requiredObservedMissing(final List<String> required, final Map<String, Object> invocations) {
         if (required.isEmpty()) return List.of();
         final var observed = new LinkedHashSet<String>();
         if (invocations.get("bySubcommand") instanceof Map<?, ?> counts) {
@@ -1403,12 +1628,19 @@ public final class AgentEval {
     // ---------------------------------------------------------------------------------------------
 
     record StubResult(boolean timedOut) {}
+
     record TranscriptReplayResult(boolean timedOut) {}
 
-    static StubResult runStubAgent(final String mode, final TaskSpec task,
-                                   final VariantSpec variant, final Path workspace,
-                                   final Path trialDir, final Map<String, String> env,
-                                   final Path shimDir, final Path toolchain) throws IOException {
+    static StubResult runStubAgent(
+            final String mode,
+            final TaskSpec task,
+            final VariantSpec variant,
+            final Path workspace,
+            final Path trialDir,
+            final Map<String, String> env,
+            final Path shimDir,
+            final Path toolchain)
+            throws IOException {
         final var commandName = task.toolchain().command();
         final var shim = shimPath(shimDir, commandName);
         if (mode.equals("pass")) {
@@ -1423,8 +1655,13 @@ public final class AgentEval {
 
                             public fn describe<T: Label<T>>(value: T): String = "label=" + value.label();
                             """);
-                    yield runObservedStub(shim, List.of("test", "unit", "--manifest", "zeron.toml"),
-                            workspace, trialDir, env, task.timeouts().runnerSeconds());
+                    yield runObservedStub(
+                            shim,
+                            List.of("test", "unit", "--manifest", "zeron.toml"),
+                            workspace,
+                            trialDir,
+                            env,
+                            task.timeouts().runnerSeconds());
                 }
                 case "repair-diagnostic" -> {
                     writeWorkspace(workspace, "src/app/Main.zn", """
@@ -1443,8 +1680,13 @@ public final class AgentEval {
 
                             public fn nameOf<T: Named>(value: T): String = value.name();
                             """);
-                    yield runObservedStub(shim, List.of("test", "unit", "--manifest", "zeron.toml"),
-                            workspace, trialDir, env, task.timeouts().runnerSeconds());
+                    yield runObservedStub(
+                            shim,
+                            List.of("test", "unit", "--manifest", "zeron.toml"),
+                            workspace,
+                            trialDir,
+                            env,
+                            task.timeouts().runnerSeconds());
                 }
                 case "explore-api" -> {
                     writeWorkspace(workspace, "src/app/Main.zn", """
@@ -1465,8 +1707,13 @@ public final class AgentEval {
                               "effect": "TestFailure"
                             }
                             """);
-                    yield runObservedStub(shim, List.of("build", "--manifest", "zeron.toml"),
-                            workspace, trialDir, env, task.timeouts().runnerSeconds());
+                    yield runObservedStub(
+                            shim,
+                            List.of("build", "--manifest", "zeron.toml"),
+                            workspace,
+                            trialDir,
+                            env,
+                            task.timeouts().runnerSeconds());
                 }
                 case "inspect-lowering" -> {
                     writeWorkspace(workspace, "answer.json", """
@@ -1475,14 +1722,22 @@ public final class AgentEval {
                               "lambdaMethod": "$lambda$0"
                             }
                             """);
-                    final var build = runObservedStub(shim,
-                            List.of("build", "--manifest", "zeron.toml"), workspace, trialDir,
-                            env, task.timeouts().runnerSeconds());
+                    final var build = runObservedStub(
+                            shim,
+                            List.of("build", "--manifest", "zeron.toml"),
+                            workspace,
+                            trialDir,
+                            env,
+                            task.timeouts().runnerSeconds());
                     if (build.timedOut()) yield build;
                     if (!variant.id().equals("pre-inspector")) {
-                        final var dump = runObservedStub(shim,
+                        final var dump = runObservedStub(
+                                shim,
                                 List.of("dump", "bytecode", "dist", "--json", "--show-hidden"),
-                                workspace, trialDir, env, task.timeouts().runnerSeconds());
+                                workspace,
+                                trialDir,
+                                env,
+                                task.timeouts().runnerSeconds());
                         if (dump.timedOut()) yield dump;
                     }
                     yield build;
@@ -1502,8 +1757,13 @@ public final class AgentEval {
                                 println("workflow-ok");
                             }
                             """);
-                    yield runObservedStub(shim, List.of("run", "--manifest", "zeron.toml"),
-                            workspace, trialDir, env, task.timeouts().runnerSeconds());
+                    yield runObservedStub(
+                            shim,
+                            List.of("run", "--manifest", "zeron.toml"),
+                            workspace,
+                            trialDir,
+                            env,
+                            task.timeouts().runnerSeconds());
                 }
                 default -> throw new IllegalStateException("No stub solution for task " + task.id());
             };
@@ -1575,18 +1835,26 @@ public final class AgentEval {
         return new StubResult(false);
     }
 
-    static StubResult runObservedStub(final Path shim, final List<String> arguments,
-                                      final Path workspace, final Path trialDir,
-                                      final Map<String, String> env, final long timeoutSeconds)
+    static StubResult runObservedStub(
+            final Path shim,
+            final List<String> arguments,
+            final Path workspace,
+            final Path trialDir,
+            final Map<String, String> env,
+            final long timeoutSeconds)
             throws IOException {
         final var command = prepareCommand(shim.toString(), arguments);
-        final var result = runProcess(command, workspace, env, timeoutSeconds * 1000L,
-                trialDir.resolve("stub-command.out"), trialDir.resolve("stub-command.err"));
+        final var result = runProcess(
+                command,
+                workspace,
+                env,
+                timeoutSeconds * 1000L,
+                trialDir.resolve("stub-command.out"),
+                trialDir.resolve("stub-command.err"));
         return new StubResult(result.timedOut());
     }
 
-    static void writeWorkspace(final Path workspace, final String relative, final String content)
-            throws IOException {
+    static void writeWorkspace(final Path workspace, final String relative, final String content) throws IOException {
         final var target = workspace.resolve(relative).normalize();
         if (!target.startsWith(workspace.normalize())) {
             throw new IllegalStateException("Unsafe workspace path: " + relative);
@@ -1595,12 +1863,11 @@ public final class AgentEval {
         Files.writeString(target, content, StandardCharsets.UTF_8);
     }
 
-    static Map<String, Object> validateTranscript(final Path transcriptFile, final TaskSpec task,
-                                                  final String requestedVariant) {
+    static Map<String, Object> validateTranscript(
+            final Path transcriptFile, final TaskSpec task, final String requestedVariant) {
         final Map<String, Object> document;
         try {
-            document = Json.object(Json.parse(Files.readString(transcriptFile, StandardCharsets.UTF_8)),
-                    "transcript");
+            document = Json.object(Json.parse(Files.readString(transcriptFile, StandardCharsets.UTF_8)), "transcript");
         } catch (final IOException exception) {
             throw new UsageException("Cannot read transcript " + transcriptFile + ": " + message(exception));
         } catch (final JsonException exception) {
@@ -1611,15 +1878,14 @@ public final class AgentEval {
         if (document.containsKey("taskId")) {
             final var taskId = requiredString(document, "taskId", "transcript");
             if (!taskId.equals(task.id())) {
-                throw new UsageException("Transcript taskId '" + taskId + "' does not match task '"
-                        + task.id() + "'.");
+                throw new UsageException("Transcript taskId '" + taskId + "' does not match task '" + task.id() + "'.");
             }
         }
         if (document.containsKey("taskVersion")) {
             final var version = intValue(document.get("taskVersion"), "transcript taskVersion");
             if (version != task.version()) {
-                throw new UsageException("Transcript taskVersion '" + version + "' does not match task version "
-                        + task.version() + ".");
+                throw new UsageException(
+                        "Transcript taskVersion '" + version + "' does not match task version " + task.version() + ".");
             }
         }
         if (document.containsKey("variant")) {
@@ -1657,25 +1923,27 @@ public final class AgentEval {
         return document;
     }
 
-    static TranscriptReplayResult replayTranscript(final Map<String, Object> document,
-                                                   final TaskSpec task, final VariantSpec variant,
-                                                   final Path workspace, final Path trialDir,
-                                                   final Map<String, String> env,
-                                                   final Map<String, Path> shims,
-                                                   final Path toolchain) throws IOException {
+    static TranscriptReplayResult replayTranscript(
+            final Map<String, Object> document,
+            final TaskSpec task,
+            final VariantSpec variant,
+            final Path workspace,
+            final Path trialDir,
+            final Map<String, String> env,
+            final Map<String, Path> shims,
+            final Path toolchain)
+            throws IOException {
         final var events = Json.array(document.get("events"), "transcript events");
         var index = 0;
         for (final var eventValue : events) {
             final var event = Json.object(eventValue, "transcript event");
             final var type = requiredString(event, "type", "transcript event");
             if (type.equals("write")) {
-                final var target = safeWorkspacePath(workspace, requiredString(event, "path",
-                        "transcript write"));
+                final var target = safeWorkspacePath(workspace, requiredString(event, "path", "transcript write"));
                 Files.createDirectories(target.getParent());
                 Files.writeString(target, (String) event.get("content"), StandardCharsets.UTF_8);
             } else if (type.equals("delete")) {
-                final var target = safeWorkspacePath(workspace, requiredString(event, "path",
-                        "transcript delete"));
+                final var target = safeWorkspacePath(workspace, requiredString(event, "path", "transcript delete"));
                 if (Files.isDirectory(target)) {
                     copyDeleteTree(target);
                 } else {
@@ -1699,7 +1967,11 @@ public final class AgentEval {
                     executable = null;
                     command = new ArrayList<>(argv);
                 }
-                final var result = runProcess(command, workspace, env, timeoutSeconds * 1000L,
+                final var result = runProcess(
+                        command,
+                        workspace,
+                        env,
+                        timeoutSeconds * 1000L,
                         trialDir.resolve("transcript-" + index + ".out"),
                         trialDir.resolve("transcript-" + index + ".err"));
                 index++;
@@ -1745,10 +2017,10 @@ public final class AgentEval {
                         for (final var value : list) arguments.add(String.valueOf(value));
                     }
                     final var subcommand = arguments.isEmpty() ? "" : arguments.getFirst();
-                    final var exitCode = entry.get("exitCode") instanceof Number number
-                            ? number.longValue() : null;
+                    final var exitCode = entry.get("exitCode") instanceof Number number ? number.longValue() : null;
                     final var duration = entry.get("durationMillis") instanceof Number number
-                            ? Math.max(0L, number.longValue()) : 0L;
+                            ? Math.max(0L, number.longValue())
+                            : 0L;
                     durationSum += duration;
                     bySubcommand.merge(subcommand, 1L, Long::sum);
                     items.add(obj(
@@ -1763,28 +2035,45 @@ public final class AgentEval {
             } catch (final IOException | JsonException exception) {
                 // A malformed wrapper log is surfaced by the caller's aggregate checks only when
                 // it matters; keep the partial data and record the parse error as an item.
-                items.add(obj("sequence", items.size() + 1L, "command", "wrapper-log",
-                        "subcommand", "", "arguments", List.of(), "exitCode", null,
-                        "durationMillis", 0L, "source", "wrapper",
-                        "error", "malformed wrapper log: " + message(exception)));
+                items.add(obj(
+                        "sequence",
+                        items.size() + 1L,
+                        "command",
+                        "wrapper-log",
+                        "subcommand",
+                        "",
+                        "arguments",
+                        List.of(),
+                        "exitCode",
+                        null,
+                        "durationMillis",
+                        0L,
+                        "source",
+                        "wrapper",
+                        "error",
+                        "malformed wrapper log: " + message(exception)));
             }
         }
         return obj(
-                "source", "wrapper",
-                "total", (long) items.size(),
-                "durationMillisSum", durationSum,
-                "bySubcommand", new LinkedHashMap<String, Object>(bySubcommand),
-                "items", items);
+                "source",
+                "wrapper",
+                "total",
+                (long) items.size(),
+                "durationMillisSum",
+                durationSum,
+                "bySubcommand",
+                new LinkedHashMap<String, Object>(bySubcommand),
+                "items",
+                items);
     }
 
-    static Map<String, Object> readClientFacts(final RunConfig config, final Path defaultReport,
-                                               final Path actualReport, final int trialIndex) {
+    static Map<String, Object> readClientFacts(
+            final RunConfig config, final Path defaultReport, final Path actualReport, final int trialIndex) {
         Map<String, Object> report = null;
         final var reportPath = config.clientReport() != null ? config.clientReport() : defaultReport;
         if (reportPath != null && Files.isRegularFile(reportPath)) {
             try {
-                report = Json.object(Json.parse(Files.readString(reportPath, StandardCharsets.UTF_8)),
-                        "client report");
+                report = Json.object(Json.parse(Files.readString(reportPath, StandardCharsets.UTF_8)), "client report");
             } catch (final IOException | JsonException exception) {
                 // Invalid client reports are supplemental only; ignore malformed data as missing.
                 report = null;
@@ -1805,9 +2094,9 @@ public final class AgentEval {
                     if (!(value instanceof Map<?, ?> map)) continue;
                     final var name = map.get("name") == null ? "" : String.valueOf(map.get("name"));
                     final var duration = map.get("durationMillis") instanceof Number number
-                            ? Math.max(0L, number.longValue()) : null;
-                    toolCalls.add(obj("name", name, "durationMillis", duration,
-                            "source", "client_report"));
+                            ? Math.max(0L, number.longValue())
+                            : null;
+                    toolCalls.add(obj("name", name, "durationMillis", duration, "source", "client_report"));
                 }
             }
         }
@@ -1826,8 +2115,8 @@ public final class AgentEval {
         String source = input != null || output != null || total != null ? "runner_option" : null;
         final var report = (Map<String, Object>) clientFacts.get("report");
         if (report != null && report.get("tokens") instanceof Map<?, ?> tokens) {
-            if (source == null && (tokens.containsKey("input") || tokens.containsKey("output")
-                    || tokens.containsKey("total"))) {
+            if (source == null
+                    && (tokens.containsKey("input") || tokens.containsKey("output") || tokens.containsKey("total"))) {
                 source = "client_report";
                 if (tokens.get("input") instanceof Number number) input = Math.max(0L, number.longValue());
                 if (tokens.get("output") instanceof Number number) output = Math.max(0L, number.longValue());
@@ -1837,8 +2126,8 @@ public final class AgentEval {
         return obj("input", input, "output", output, "total", total, "source", source);
     }
 
-    static Map<String, Object> clientMetadata(final RunConfig config, final Map<String, Object> report,
-                                              final String mode) {
+    static Map<String, Object> clientMetadata(
+            final RunConfig config, final Map<String, Object> report, final String mode) {
         String id = config.clientId();
         String version = config.clientVersion();
         String source = id != null || version != null ? "runner_option" : null;
@@ -1866,8 +2155,8 @@ public final class AgentEval {
         return obj("id", id, "version", version, "source", source);
     }
 
-    static Map<String, Object> modelMetadata(final RunConfig config, final Map<String, Object> report,
-                                             final String mode, final String stubMode) {
+    static Map<String, Object> modelMetadata(
+            final RunConfig config, final Map<String, Object> report, final String mode, final String stubMode) {
         String id = config.modelId();
         String settings = config.modelSettings();
         String source = id != null || settings != null ? "runner_option" : null;
@@ -1909,26 +2198,42 @@ public final class AgentEval {
         return value instanceof Map<?, ?> map ? stringKeyMap(map) : null;
     }
 
-    static Map<String, Object> cohortMap(final RunConfig config,
-                                         final Map<String, Object> client,
-                                         final Map<String, Object> model,
-                                         final String toolchainVersion) {
-        final var id = config.cohortOverride() != null ? config.cohortOverride()
+    static Map<String, Object> cohortMap(
+            final RunConfig config,
+            final Map<String, Object> client,
+            final Map<String, Object> model,
+            final String toolchainVersion) {
+        final var id = config.cohortOverride() != null
+                ? config.cohortOverride()
                 : "client=" + client.get("id") + "/" + client.get("version")
-                + ";model=" + model.get("id") + "/" + model.get("settings")
-                + ";toolchain=" + toolchainVersion;
-        return obj("id", id, "clientId", client.get("id"),
-                "clientVersion", client.get("version"), "modelId", model.get("id"),
-                "modelSettings", model.get("settings"), "toolchainVersion", toolchainVersion);
+                        + ";model=" + model.get("id") + "/" + model.get("settings")
+                        + ";toolchain=" + toolchainVersion;
+        return obj(
+                "id",
+                id,
+                "clientId",
+                client.get("id"),
+                "clientVersion",
+                client.get("version"),
+                "modelId",
+                model.get("id"),
+                "modelSettings",
+                model.get("settings"),
+                "toolchainVersion",
+                toolchainVersion);
     }
 
     // ---------------------------------------------------------------------------------------------
     // Trusted checks
     // ---------------------------------------------------------------------------------------------
 
-    static List<Map<String, Object>> runChecks(final TaskSpec task, final VariantSpec variant,
-                                               final Path grading, final Path trialDir,
-                                               final Path toolchain) throws IOException {
+    static List<Map<String, Object>> runChecks(
+            final TaskSpec task,
+            final VariantSpec variant,
+            final Path grading,
+            final Path trialDir,
+            final Path toolchain)
+            throws IOException {
         final var results = new ArrayList<Map<String, Object>>();
         for (final var check : variant.checks()) {
             final var started = System.nanoTime();
@@ -1979,16 +2284,16 @@ public final class AgentEval {
                                 } else {
                                     final var failures = new ArrayList<String>();
                                     for (final var field : check.required()) {
-                                        if (!answer.containsKey(field) || answer.get(field) == null
-                                                || (answer.get(field) instanceof String string
-                                                && string.isBlank())) {
+                                        if (!answer.containsKey(field)
+                                                || answer.get(field) == null
+                                                || (answer.get(field) instanceof String string && string.isBlank())) {
                                             failures.add("missing required field '" + field + "'");
                                         }
                                     }
                                     for (final var expected : check.equals().entrySet()) {
                                         if (!answer.containsKey(expected.getKey())
-                                                || !jsonValueEquals(answer.get(expected.getKey()),
-                                                expected.getValue())) {
+                                                || !jsonValueEquals(
+                                                        answer.get(expected.getKey()), expected.getValue())) {
                                             failures.add("field '" + expected.getKey()
                                                     + "' did not equal the expected value");
                                         }
@@ -2026,9 +2331,9 @@ public final class AgentEval {
                     }
                     case "command" -> {
                         for (final var injection : check.inject()) {
-                            final var source = task.taskDir().resolve(injection.from()).normalize();
-                            if (!source.startsWith(task.taskDir().normalize())
-                                    || !Files.isRegularFile(source)) {
+                            final var source =
+                                    task.taskDir().resolve(injection.from()).normalize();
+                            if (!source.startsWith(task.taskDir().normalize()) || !Files.isRegularFile(source)) {
                                 throw new IOException("trusted check asset is missing: " + injection.from());
                             }
                             final var destination = safeResolve(grading, injection.to());
@@ -2037,19 +2342,23 @@ public final class AgentEval {
                         }
                         final var argv = new ArrayList<String>();
                         for (final var argument : check.argv()) {
-                            argv.add(argument
-                                    .replace("{zeron}", toolchain.toString())
-                                    .replace("{suite}", task.taskDir().getParent().getParent().toString()));
+                            argv.add(argument.replace("{zeron}", toolchain.toString())
+                                    .replace(
+                                            "{suite}",
+                                            task.taskDir()
+                                                    .getParent()
+                                                    .getParent()
+                                                    .toString()));
                         }
                         final var executable = argv.getFirst();
-                        final var prepared = prepareCommand(executable,
-                                argv.subList(1, argv.size()));
+                        final var prepared = prepareCommand(executable, argv.subList(1, argv.size()));
                         final var timeoutSeconds = check.timeoutSeconds() != null
-                                ? check.timeoutSeconds() : task.timeouts().checkSeconds();
+                                ? check.timeoutSeconds()
+                                : task.timeouts().checkSeconds();
                         final var outFile = trialDir.resolve("check-" + safeName(check.id()) + ".out");
                         final var errFile = trialDir.resolve("check-" + safeName(check.id()) + ".err");
-                        final var processResult = runProcess(prepared, grading, null,
-                                timeoutSeconds * 1000L, outFile, errFile);
+                        final var processResult =
+                                runProcess(prepared, grading, null, timeoutSeconds * 1000L, outFile, errFile);
                         extra.put("exitCode", processResult.exitCode());
                         extra.put("stdout", processResult.stdout());
                         extra.put("stderr", processResult.stderr());
@@ -2057,8 +2366,8 @@ public final class AgentEval {
                         if (processResult.timedOut()) {
                             failures.add("trusted check command timed out");
                         } else if (processResult.exitCode() != check.expectExit()) {
-                            failures.add("expected exit " + check.expectExit() + " but got "
-                                    + processResult.exitCode());
+                            failures.add(
+                                    "expected exit " + check.expectExit() + " but got " + processResult.exitCode());
                         }
                         for (final var expected : check.expectStdoutContains()) {
                             if (!processResult.stdout().contains(expected)) {
@@ -2084,8 +2393,17 @@ public final class AgentEval {
                 detail.append(message(exception));
             }
             final var duration = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
-            final var record = obj("id", check.id(), "kind", check.kind(), "passed", passed[0],
-                    "durationMillis", duration, "detail", detail.toString());
+            final var record = obj(
+                    "id",
+                    check.id(),
+                    "kind",
+                    check.kind(),
+                    "passed",
+                    passed[0],
+                    "durationMillis",
+                    duration,
+                    "detail",
+                    detail.toString());
             record.putAll(extra);
             results.add(record);
         }
@@ -2112,8 +2430,7 @@ public final class AgentEval {
     // Copying, aggregation, baselines, comparison
     // ---------------------------------------------------------------------------------------------
 
-    static void copyTree(final Path source, final Path target, final boolean excludeBuildOutputs)
-            throws IOException {
+    static void copyTree(final Path source, final Path target, final boolean excludeBuildOutputs) throws IOException {
         Files.createDirectories(target);
         final List<Path> paths;
         try (var stream = Files.walk(source)) {
@@ -2153,8 +2470,8 @@ public final class AgentEval {
             results.add(Json.object(value, "result"));
         }
         final var outcomeCounts = new LinkedHashMap<String, Object>();
-        for (final var outcome : List.of("passed", "failed", "timeout", "missing_capability",
-                "client_error", "harness_error")) {
+        for (final var outcome :
+                List.of("passed", "failed", "timeout", "missing_capability", "client_error", "harness_error")) {
             outcomeCounts.put(outcome, 0L);
         }
         long scored = 0L;
@@ -2181,8 +2498,7 @@ public final class AgentEval {
                 invocationTotal += numberLong(invocations.get("total"));
                 if (invocations.get("bySubcommand") instanceof Map<?, ?> map) {
                     for (final var entry : map.entrySet()) {
-                        bySubcommand.merge(String.valueOf(entry.getKey()),
-                                numberLong(entry.getValue()), Long::sum);
+                        bySubcommand.merge(String.valueOf(entry.getKey()), numberLong(entry.getValue()), Long::sum);
                     }
                 }
             }
@@ -2210,28 +2526,41 @@ public final class AgentEval {
         aggregates.put("outcomes", outcomeCounts);
         aggregates.put("scored", scored);
         aggregates.put("passRate", scored == 0 ? null : (double) passed / (double) scored);
-        aggregates.put("excludedFromPassRate", obj(
-                "missingCapability", outcomeCounts.get("missing_capability"),
-                "clientError", outcomeCounts.get("client_error"),
-                "harnessError", outcomeCounts.get("harness_error")));
+        aggregates.put(
+                "excludedFromPassRate",
+                obj(
+                        "missingCapability", outcomeCounts.get("missing_capability"),
+                        "clientError", outcomeCounts.get("client_error"),
+                        "harnessError", outcomeCounts.get("harness_error")));
         aggregates.put("wallClockMillisTotal", wallTotal);
         aggregates.put("observedInvocationsTotal", invocationTotal);
         aggregates.put("observedDurationMillisTotal", observedDurationTotal);
         aggregates.put("checkDurationMillisTotal", checkDurationTotal);
         aggregates.put("observedBySubcommand", new LinkedHashMap<String, Object>(bySubcommand));
-        aggregates.put("tokens", obj(
-                "input", tokenAggregate(measuredInput, results.size()),
-                "output", tokenAggregate(measuredOutput, results.size()),
-                "total", tokenAggregate(measuredTotal, results.size()),
-                "coverage", results.isEmpty() ? 0.0 : (double) tokenReports / (double) results.size(),
-                "sources", new ArrayList<Object>(tokenSources)));
+        aggregates.put(
+                "tokens",
+                obj(
+                        "input", tokenAggregate(measuredInput, results.size()),
+                        "output", tokenAggregate(measuredOutput, results.size()),
+                        "total", tokenAggregate(measuredTotal, results.size()),
+                        "coverage", results.isEmpty() ? 0.0 : (double) tokenReports / (double) results.size(),
+                        "sources", new ArrayList<Object>(tokenSources)));
         return aggregates;
     }
 
     static Map<String, Object> tokenAggregate(final List<Long> values, final int total) {
-        final Long sum = values.isEmpty() ? null : values.stream().mapToLong(Long::longValue).sum();
-        return obj("sum", sum, "measured", (long) values.size(), "total", (long) total,
-                "coverage", total == 0 ? 0.0 : (double) values.size() / (double) total);
+        final Long sum = values.isEmpty()
+                ? null
+                : values.stream().mapToLong(Long::longValue).sum();
+        return obj(
+                "sum",
+                sum,
+                "measured",
+                (long) values.size(),
+                "total",
+                (long) total,
+                "coverage",
+                total == 0 ? 0.0 : (double) values.size() / (double) total);
     }
 
     static long longField(final Map<String, Object> map, final String key) {
@@ -2302,21 +2631,29 @@ public final class AgentEval {
                     "observedInvocations", stats(observedCounts),
                     "observedDurationMillis", stats(observedDurations),
                     "checkDurationMillis", stats(checkDurations),
-                    "tokens", obj(
-                            "input", tokenAggregate(tokenInput, trials.size()),
-                            "output", tokenAggregate(tokenOutput, trials.size()),
-                            "total", tokenAggregate(tokenTotal, trials.size()))));
+                    "tokens",
+                            obj(
+                                    "input", tokenAggregate(tokenInput, trials.size()),
+                                    "output", tokenAggregate(tokenOutput, trials.size()),
+                                    "total", tokenAggregate(tokenTotal, trials.size()))));
         }
         return obj(
-                "schemaVersion", 1L,
-                "kind", "zeron-agent-eval-baseline",
-                "cohort", result.get("cohort"),
-                "taskSet", result.get("taskSet"),
-                "toolchainVersion", result.get("toolchain") instanceof Map<?, ?> toolchain
-                        ? toolchain.get("version") : null,
-                "agent", result.get("agent"),
-                "tasks", taskSummaries,
-                "aggregates", result.get("aggregates"));
+                "schemaVersion",
+                1L,
+                "kind",
+                "zeron-agent-eval-baseline",
+                "cohort",
+                result.get("cohort"),
+                "taskSet",
+                result.get("taskSet"),
+                "toolchainVersion",
+                result.get("toolchain") instanceof Map<?, ?> toolchain ? toolchain.get("version") : null,
+                "agent",
+                result.get("agent"),
+                "tasks",
+                taskSummaries,
+                "aggregates",
+                result.get("aggregates"));
     }
 
     static Map<String, Object> stats(final List<Long> values) {
@@ -2328,41 +2665,44 @@ public final class AgentEval {
             median = sorted.get(sorted.size() / 2).doubleValue();
         } else {
             median = (sorted.get(sorted.size() / 2 - 1).doubleValue()
-                    + sorted.get(sorted.size() / 2).doubleValue()) / 2.0;
+                            + sorted.get(sorted.size() / 2).doubleValue())
+                    / 2.0;
         }
         return obj("min", sorted.getFirst(), "median", median, "max", sorted.getLast());
     }
 
     static int baselineCommand(final String[] args) throws Exception {
-        final var options = parseOptions(args, 1,
-                Set.of("--result", "--output", "--reproduction-command", "--cohort"),
-                Set.of(), Set.of());
-        final var resultPath = existingFile(requiredOption(options, "--result", "baseline"),
-                "--result");
-        final var outputPath = options.value("--output") == null ? null
+        final var options = parseOptions(
+                args, 1, Set.of("--result", "--output", "--reproduction-command", "--cohort"), Set.of(), Set.of());
+        final var resultPath = existingFile(requiredOption(options, "--result", "baseline"), "--result");
+        final var outputPath = options.value("--output") == null
+                ? null
                 : Path.of(options.value("--output")).toAbsolutePath().normalize();
         final var reproduction = requiredOption(options, "--reproduction-command", "baseline");
         if (reproduction.isBlank()) {
             throw new UsageException("baseline --reproduction-command must not be blank.");
         }
-        final var result = Json.object(Json.parse(Files.readString(resultPath, StandardCharsets.UTF_8)),
-                "result");
+        final var result = Json.object(Json.parse(Files.readString(resultPath, StandardCharsets.UTF_8)), "result");
         final var schema = intValue(result.get("schemaVersion"), "result schemaVersion");
         if (schema != 1) throw new UsageException("Unsupported result schemaVersion: " + schema);
         final var baseline = summarizeResult(result);
         baseline.put("reproductionCommand", reproduction);
         if (options.value("--cohort") != null) {
-            baseline.put("cohort", obj("id", options.value("--cohort"),
-                    "clientId", result.get("cohort") instanceof Map<?, ?> cohort
-                            ? cohort.get("clientId") : null,
-                    "clientVersion", result.get("cohort") instanceof Map<?, ?> cohort
-                            ? cohort.get("clientVersion") : null,
-                    "modelId", result.get("cohort") instanceof Map<?, ?> cohort
-                            ? cohort.get("modelId") : null,
-                    "modelSettings", result.get("cohort") instanceof Map<?, ?> cohort
-                            ? cohort.get("modelSettings") : null,
-                    "toolchainVersion", result.get("cohort") instanceof Map<?, ?> cohort
-                            ? cohort.get("toolchainVersion") : null));
+            baseline.put(
+                    "cohort",
+                    obj(
+                            "id",
+                            options.value("--cohort"),
+                            "clientId",
+                            result.get("cohort") instanceof Map<?, ?> cohort ? cohort.get("clientId") : null,
+                            "clientVersion",
+                            result.get("cohort") instanceof Map<?, ?> cohort ? cohort.get("clientVersion") : null,
+                            "modelId",
+                            result.get("cohort") instanceof Map<?, ?> cohort ? cohort.get("modelId") : null,
+                            "modelSettings",
+                            result.get("cohort") instanceof Map<?, ?> cohort ? cohort.get("modelSettings") : null,
+                            "toolchainVersion",
+                            result.get("cohort") instanceof Map<?, ?> cohort ? cohort.get("toolchainVersion") : null));
         }
         final var json = Json.write(baseline) + "\n";
         if (outputPath != null) writeAtomically(outputPath, json);
@@ -2378,24 +2718,20 @@ public final class AgentEval {
 
     @SuppressWarnings("unchecked")
     static int compareCommand(final String[] args) throws Exception {
-        final var options = parseOptions(args, 1,
-                Set.of("--baseline", "--result", "--output", "--task"), Set.of(), Set.of());
-        final var baselinePath = existingFile(requiredOption(options, "--baseline", "compare"),
-                "--baseline");
-        final var resultPath = existingFile(requiredOption(options, "--result", "compare"),
-                "--result");
-        final var outputPath = options.value("--output") == null ? null
+        final var options =
+                parseOptions(args, 1, Set.of("--baseline", "--result", "--output", "--task"), Set.of(), Set.of());
+        final var baselinePath = existingFile(requiredOption(options, "--baseline", "compare"), "--baseline");
+        final var resultPath = existingFile(requiredOption(options, "--result", "compare"), "--result");
+        final var outputPath = options.value("--output") == null
+                ? null
                 : Path.of(options.value("--output")).toAbsolutePath().normalize();
-        final var baseline = Json.object(Json.parse(Files.readString(baselinePath, StandardCharsets.UTF_8)),
-                "baseline");
-        final var result = Json.object(Json.parse(Files.readString(resultPath, StandardCharsets.UTF_8)),
-                "result");
+        final var baseline =
+                Json.object(Json.parse(Files.readString(baselinePath, StandardCharsets.UTF_8)), "baseline");
+        final var result = Json.object(Json.parse(Files.readString(resultPath, StandardCharsets.UTF_8)), "result");
         final var baselineSchema = intValue(baseline.get("schemaVersion"), "baseline schemaVersion");
         final var resultSchema = intValue(result.get("schemaVersion"), "result schemaVersion");
-        if (baselineSchema != 1) throw new UsageException("Unsupported baseline schemaVersion: "
-                + baselineSchema);
-        if (resultSchema != 1) throw new UsageException("Unsupported result schemaVersion: "
-                + resultSchema);
+        if (baselineSchema != 1) throw new UsageException("Unsupported baseline schemaVersion: " + baselineSchema);
+        if (resultSchema != 1) throw new UsageException("Unsupported result schemaVersion: " + resultSchema);
         final var reasons = new ArrayList<String>();
         if (!Objects.equals(baseline.get("taskSet"), result.get("taskSet"))) {
             reasons.add("taskSet version or hash differs");
@@ -2427,13 +2763,21 @@ public final class AgentEval {
             comparison.put("variant", resultTask.get("variant"));
             comparison.put("baseline", baselineTask);
             comparison.put("result", resultTask);
-            comparison.put("delta", obj(
-                    "passRate", delta(numberValue(baselineTask.get("passRate")),
-                            numberValue(resultTask.get("passRate"))),
-                    "wallClockMillisMedian", delta(statsMedian(baselineTask, "wallClockMillis"),
-                            statsMedian(resultTask, "wallClockMillis")),
-                    "observedInvocationsMedian", delta(statsMedian(baselineTask, "observedInvocations"),
-                            statsMedian(resultTask, "observedInvocations"))));
+            comparison.put(
+                    "delta",
+                    obj(
+                            "passRate",
+                                    delta(
+                                            numberValue(baselineTask.get("passRate")),
+                                            numberValue(resultTask.get("passRate"))),
+                            "wallClockMillisMedian",
+                                    delta(
+                                            statsMedian(baselineTask, "wallClockMillis"),
+                                            statsMedian(resultTask, "wallClockMillis")),
+                            "observedInvocationsMedian",
+                                    delta(
+                                            statsMedian(baselineTask, "observedInvocations"),
+                                            statsMedian(resultTask, "observedInvocations"))));
             comparisons.add(comparison);
         }
         for (final var key : baselineTasks.keySet()) {
@@ -2445,15 +2789,19 @@ public final class AgentEval {
                 "reasons", reasons,
                 "cohort", result.get("cohort"),
                 "taskSet", result.get("taskSet"),
-                "baseline", obj("taskSet", baseline.get("taskSet"),
-                        "reproductionCommand", baseline.get("reproductionCommand")),
+                "baseline",
+                        obj(
+                                "taskSet",
+                                baseline.get("taskSet"),
+                                "reproductionCommand",
+                                baseline.get("reproductionCommand")),
                 "result", obj("taskSet", result.get("taskSet")),
                 "tasks", comparisons,
-                "aggregates", obj(
-                        "baseline", baseline.get("aggregates"),
-                        "result", result.get("aggregates"),
-                        "delta", aggregateDelta(baseline.get("aggregates"),
-                                result.get("aggregates"))));
+                "aggregates",
+                        obj(
+                                "baseline", baseline.get("aggregates"),
+                                "result", result.get("aggregates"),
+                                "delta", aggregateDelta(baseline.get("aggregates"), result.get("aggregates"))));
         final var json = Json.write(document) + "\n";
         if (outputPath != null) writeAtomically(outputPath, json);
         System.out.print(json);
@@ -2493,19 +2841,22 @@ public final class AgentEval {
 
     static Map<String, Object> aggregateDelta(final Object baselineValue, final Object currentValue) {
         final var result = new LinkedHashMap<String, Object>();
-        if (!(baselineValue instanceof Map<?, ?> baseline)
-                || !(currentValue instanceof Map<?, ?> current)) {
+        if (!(baselineValue instanceof Map<?, ?> baseline) || !(currentValue instanceof Map<?, ?> current)) {
             result.put("passRate", null);
             result.put("wallClockMillisTotal", null);
             result.put("observedInvocationsTotal", null);
             return result;
         }
-        result.put("passRate", delta(numberValue(baseline.get("passRate")),
-                numberValue(current.get("passRate"))));
-        result.put("wallClockMillisTotal", delta(numberValue(baseline.get("wallClockMillisTotal")),
-                numberValue(current.get("wallClockMillisTotal"))));
-        result.put("observedInvocationsTotal",
-                delta(numberValue(baseline.get("observedInvocationsTotal")),
+        result.put("passRate", delta(numberValue(baseline.get("passRate")), numberValue(current.get("passRate"))));
+        result.put(
+                "wallClockMillisTotal",
+                delta(
+                        numberValue(baseline.get("wallClockMillisTotal")),
+                        numberValue(current.get("wallClockMillisTotal"))));
+        result.put(
+                "observedInvocationsTotal",
+                delta(
+                        numberValue(baseline.get("observedInvocationsTotal")),
                         numberValue(current.get("observedInvocationsTotal"))));
         result.put("outcomes", current.get("outcomes"));
         return result;
@@ -2515,13 +2866,12 @@ public final class AgentEval {
         final var target = destination.toAbsolutePath().normalize();
         final var parent = target.getParent();
         if (parent != null) Files.createDirectories(parent);
-        final var temporary = Files.createTempFile(parent == null ? Path.of(".") : parent,
-                ".zeron-agent-eval-", ".json");
+        final var temporary =
+                Files.createTempFile(parent == null ? Path.of(".") : parent, ".zeron-agent-eval-", ".json");
         try {
             Files.writeString(temporary, content, StandardCharsets.UTF_8);
             try {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (final AtomicMoveNotSupportedException exception) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -2591,8 +2941,7 @@ public final class AgentEval {
         private void skipWhitespace() {
             while (index < text.length()) {
                 final char character = text.charAt(index);
-                if (character == ' ' || character == '\n' || character == '\r'
-                        || character == '\t') {
+                if (character == ' ' || character == '\n' || character == '\r' || character == '\t') {
                     index++;
                 } else {
                     break;
@@ -2754,8 +3103,7 @@ public final class AgentEval {
             return builder.toString();
         }
 
-        private static void writeValue(final StringBuilder builder, final Object value,
-                                       final int indent) {
+        private static void writeValue(final StringBuilder builder, final Object value, final int indent) {
             if (value == null) {
                 builder.append("null");
             } else if (value instanceof String string) {
@@ -2769,8 +3117,7 @@ public final class AgentEval {
                     final double doubleValue = number.doubleValue();
                     if (!Double.isFinite(doubleValue)) {
                         builder.append("null");
-                    } else if (doubleValue == Math.rint(doubleValue)
-                            && Math.abs(doubleValue) < 1e15) {
+                    } else if (doubleValue == Math.rint(doubleValue) && Math.abs(doubleValue) < 1e15) {
                         builder.append((long) doubleValue);
                     } else {
                         builder.append(doubleValue);

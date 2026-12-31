@@ -3,4 +3,5 @@
 # Run scripts/format-changed.ps1 after editing Java files; it formats changed
 # files and adds new ones here. -Check verifies changed files in CI.
 # Do not remove entries for files that still exist.
+evaluation/src/main/java/com/maruseron/zeron/evaluation/AgentEval.java
 src/test/java/com/maruseron/zeron/ArchitectureBoundariesTest.java

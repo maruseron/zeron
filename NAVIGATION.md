@@ -157,6 +157,8 @@ Each set has a different job. Keep them separate:
   state ownership, diagnostics, and exception policy.
 - [`java-style.md`](./documents/developer_guides/java-style.md) — Java formatting, imports,
   documentation, and naming.
+- [`architecture-migration.md`](./documents/developer_guides/architecture-migration.md) — migration
+  process stages, baseline counts, and track status.
 - [`compiler-changes.md`](./documents/developer_guides/compiler-changes.md) — statements,
   declarations, expressions.
 - [`syntax-surface-checklist.md`](./documents/developer_guides/syntax-surface-checklist.md) — every

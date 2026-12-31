@@ -113,8 +113,9 @@ records `missing_capability`; a fallback criterion is always a separate versione
 silent weakening of the base task.
 
 Each result and baseline records a SHA-256 `taskHash` over the task manifest, prompt, fixture, and
-trusted files, plus a suite `taskSet` version and hash. Changing any task file changes its hash;
-comparisons reject mismatched task versions/hashes.
+trusted files, plus a suite `taskSet` version and hash. Hashes normalize CRLF line endings to LF so
+they are stable across repository checkouts. Changing any task file changes its hash; comparisons
+reject mismatched task versions/hashes.
 
 ### Capability probes
 

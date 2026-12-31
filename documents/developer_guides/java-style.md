@@ -172,6 +172,7 @@ rather than adding another copy of a parse or compile helper. See
 ## Related
 
 - [`architecture-boundaries.md`](./architecture-boundaries.md) — Java package layers and dependency rules.
+- [`architecture-migration.md`](./architecture-migration.md) — migration process stages, baseline counts, and track status.
 - [`state-and-diagnostics.md`](./state-and-diagnostics.md) — per-run state, diagnostics, and exceptions.
 - [`style-conventions.md`](./style-conventions.md) — Zeron naming, API, and data-modeling conventions.
 - [`testing-and-verification.md`](./testing-and-verification.md) — test layout and focused runs.

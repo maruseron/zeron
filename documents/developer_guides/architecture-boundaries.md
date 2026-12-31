@@ -121,6 +121,7 @@ baseline entry without review.
 
 - [`state-and-diagnostics.md`](./state-and-diagnostics.md) — per-run state, diagnostics, and exceptions.
 - [`java-style.md`](./java-style.md) — Java formatting, imports, documentation, and naming.
+- [`architecture-migration.md`](./architecture-migration.md) — migration process stages, baseline counts, and track status.
 - [`change-surface-map.md`](./change-surface-map.md) — task-to-files routing.
 - [`compiler-changes.md`](./compiler-changes.md) — statement, declaration, and expression plumbing.
 - [`registries-and-modules.md`](./registries-and-modules.md) — bindings, intrinsics, and package spelling.

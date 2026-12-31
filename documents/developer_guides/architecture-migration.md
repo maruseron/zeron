@@ -1,0 +1,176 @@
+# Java architecture and state migration
+
+| Field | Value |
+| --- | --- |
+| Status | Active migration tracker |
+| Scope | Java layer boundaries, state ownership, diagnostics flow, formatting, build, and CI enforcement |
+| Last updated | 2026-12-30 |
+| Authoritative baseline | [`src/test/fixtures/architecture/legacy-baseline.txt`](../../src/test/fixtures/architecture/legacy-baseline.txt) |
+| Authoritative formatting list | [`java-formatting-checklist.txt`](./java-formatting-checklist.txt) |
+
+This document tracks the migration from the current codebase to the rules in
+[`architecture-boundaries.md`](./architecture-boundaries.md),
+[`state-and-diagnostics.md`](./state-and-diagnostics.md), and
+[`java-style.md`](./java-style.md). It is a status document, not a parallel source of truth: the
+checked-in baseline and formatting checklist define the exact current debt. Update this page whenever
+the baseline count, a stage, or a migration track changes.
+
+## Process stages
+
+| Stage | Goal | Status | Evidence / exit criterion |
+| --- | --- | --- | --- |
+| 0. Audit | Measure current layering, state, diagnostics, formatting, and build gaps | Complete | Baseline counts recorded below; migration debt documented in the three guides |
+| 1. Rules | Make the target layers, state rules, and Java style normative | Complete | `architecture-boundaries.md`, `state-and-diagnostics.md`, and `java-style.md` linked from `AGENTS.md` and `NAVIGATION.md` |
+| 2. Enforcement | Make new violations and formatting drift fail automatically | In progress | Architecture test, Spotless/checklist script, wrapper, `.editorconfig`, and PR CI are added locally; first CI run and merge are pending |
+| 3. Debt reduction | Migrate existing code in scoped changes without expanding the baseline | In progress | Formatting checklist is active; no legacy baseline category has been retired yet |
+| 4. Ratchet | Remove fixed baseline entries and keep rules current | In progress | `ArchitectureBoundariesTest` fails on stale baseline entries; remove entries as each fix lands |
+| 5. Close | Empty the migration baseline and keep the rules enforced by stable tests and CI | Not started | Baseline contains no debt entries (only header or reviewed exceptions encoded in rules), all active Java files are formatted or listed, and CI gates changes |
+
+## Current snapshot
+
+Source Java files in the formatting scope: **541** across `src/main/java`, `src/test/java`,
+`src/continuation/java`, and `evaluation/src/main/java`.
+
+| Measure | Count | Where tracked |
+| --- | --- | --- |
+| Architecture/state baseline entries | **138** | `legacy-baseline.txt` |
+| Forbidden import entries | 89 | `legacy-baseline.txt` (`import\|...`) |
+| Mutable static state entries in phase packages | 10 | `legacy-baseline.txt` (`static-state\|...`) |
+| Root-package file entries | 35 | `legacy-baseline.txt` (`root-file\|...`) |
+| Bare invariant throw entries | 3 | `legacy-baseline.txt` (`bare-throw\|...`) |
+| Phase output/exit entries | 1 | `legacy-baseline.txt` (`output\|...`) |
+| Files on the formatting checklist | 1 / 541 | `java-formatting-checklist.txt` |
+
+Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
+`bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
+lazy: the 540 files not on the checklist are not required to be reformatted up front; a file is
+formatted and added when it is changed.
+
+## Migration tracks
+
+### T1. Formatting and style
+
+- **Status:** In progress (lazy ratchet active).
+- **Baseline:** 540 Java files not yet on the formatting checklist; new Java files and touched files
+  must use Palantir Java Format through Spotless.
+- **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
+  are listed and formatted.
+- **Next work:** Add files to the checklist as they are touched or as formatting-only changes are
+  reviewed; resolve wildcard imports before adding a file.
+
+### T2. Layer imports
+
+- **Status:** Not started; baseline frozen at 89 entries.
+- **Rules:** [`architecture-boundaries.md`](./architecture-boundaries.md).
+- **Baseline breakdown:**
+
+| Source layer | Forbidden target | Entries | Migration direction |
+| --- | --- | --- | --- |
+| `diagnostic` | `scan` | 4 | Move token-aware wrapping/highlighting out of `diagnostic` or invert helpers |
+| `diagnostic` | `ast` | 1 | Keep `diagnostic` free of parser/AST dependencies |
+| `scan` | root `Zeron` | 1 | Return scanner diagnostics through `ScanResult` |
+| `domain` | `ast` | 7 | Split AST-facing symbol/index work out of domain |
+| `domain` | `verify` | 4 | Keep pure verification terms out of domain metadata |
+| `domain` | `analize` | 4 | Move small vocabulary records (`Bind`, `Width`, etc.) down to `domain` |
+| `domain` | root `Zeron` | 1 | Remove CLI coupling from domain |
+| `domain` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
+| `domain` | root `ZeronVersions` | 1 | Move shared type to the lowest owning layer |
+| `ast` | `analize` | 2 | Move `Resolver` protocol records to `domain` or `ast` |
+| `ast` | root `UnitLiteral` | 1 | Move shared type to the lowest owning layer |
+| `ast` | root `Zeron` | 1 | Stop parser/CLI coupling |
+| `analize` | root `Zeron` | 34 | Report through `ResolutionContext`/`ResolutionResult`; throw `ResolutionError` directly |
+| `compile` | `analize` internals | 18 | Use only `ResolutionService`, `ResolutionResult`, `ResolutionError`, or move shared records to `domain` |
+| `compile` | root `UnitLiteral` | 1 | Move shared type to the lowest owning layer |
+| `compile` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
+| `compile` | root `Zeron` | 1 | Remove CLI coupling from compilation |
+| `compile` | root `ZeronVersions` | 1 | Move shared type to the lowest owning layer |
+| `lsp` | root `ProjectAnalysisWorkspace` | 4 | Move workspace orchestration into a tooling subpackage if the root is split |
+| `lsp` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
+
+- **Next work:** Start with highest-leverage or already-touched edges, especially
+  `analize -> Zeron` and `compile -> analize` internals. Do not widen the baseline for new imports.
+
+### T3. State ownership and diagnostics flow
+
+- **Status:** Not started for legacy code; enforcement active.
+- **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md).
+- **Baseline mutable static entries in phase packages (10):**
+
+| File | Field | Target |
+| --- | --- | --- |
+| `analize/LambdaConstraintCollector.java` | `SCOPES` | Per-run scope allocation |
+| `analize/Resolver.java` | `LAMBDA_TYPE_SCOPES` | Per-run scope allocation |
+| `ast/NamespaceMembers.java` | `FLATTEN_CACHE`, `FLATTEN_QUEUE` | Move cache/queue to per-run context or justify as pure concurrent cache |
+| `diagnostic/DiagnosticExplanations.java` | `CACHE` | Review as pure immutable-keyed cache; encode exception in rule/test if retained |
+| `domain/CapturedTypeDescriptor.java` | `NEXT_ID` | Per-run ID allocation |
+| `domain/JavaGenericSignatureParser.java` | `SCOPE_IDS` | Per-run scope allocation |
+| `domain/NewtypeRepresentations.java` | `REPRESENTATIONS` | Store registrations in `ResolutionContext`/`ResolutionResult` |
+| `domain/TypeParameterDescriptor.java` | `NEXT_SCOPE_ID` | Per-run scope allocation |
+| `domain/ZeronLibraryIndex.java` | `READ_SCOPE_IDS` | Per-run scope allocation |
+
+- **Root CLI state is tracked separately:** `Zeron` mutable static flags, warning/lint/source
+  collections, `Repl.warningsMode`, and `Repl`/LSP global policies are documented in
+  `state-and-diagnostics.md`. Root is exempt from the phase static-field scan, so removing these is
+  tracked here as planned work even though it has no baseline lines.
+- **Next work:** Move per-run counters/registries to `ResolutionContext`/`CompilationContext`, then
+  remove the matching baseline entries. Replace `Zeron.resolutionError` call sites with direct
+  `ResolutionError` throws and per-run diagnostic recording.
+
+### T4. Root package thinning
+
+- **Status:** Not started; baseline frozen at 35 root classes.
+- **Rule:** Keep `com.maruseron.zeron` for composition and launcher wiring; put feature code in
+  focused subpackages (`cli`, `repl`, `format`, `project`, `tooling`).
+- **Baseline:** 35 `root-file` entries in `legacy-baseline.txt`.
+- **Next work:** Split CLI parsing/execution, REPL, formatter, project workspace, and standard-library
+  helpers into focused packages, removing each baseline entry as its class moves. Do not add new root
+  classes without review.
+
+### T5. Exceptions, output, and diagnostics
+
+- **Status:** Not started; 3 `bare-throw` entries and 1 `output` entry.
+- **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md) and
+  [`java-style.md`](./java-style.md).
+- **Bare invariant throw entries:**
+  - `analize/AnnotationResolver.java` — `IllegalArgumentException` (one baseline key, multiple sites)
+  - `compile/BytecodeEmitter.java` — `IllegalStateException`
+  - `compile/ConstantFolder.java` — `IllegalStateException`
+- **Output entry:** `lsp/LspServer.java` uses `System.out` as the LSP protocol transport. Confirm and
+  encode a protocol-transport exception in the test rule if retained; keep all new printing out of
+  LSP stdout and phase packages.
+- **Next work:** Add explanatory messages or catalogued diagnostics when touching the listed files;
+  migrate warnings/lint/debug state from `Zeron` to per-run options/results.
+
+## Update procedure
+
+1. Run the focused rule test and formatting check:
+   ```powershell
+   .\mvnw.cmd -q -Dtest=ArchitectureBoundariesTest test
+   powershell -ExecutionPolicy Bypass -File scripts/format-changed.ps1 -Check
+   ```
+2. When a fix removes a violation, delete its line from `legacy-baseline.txt`; the test will fail
+   until the stale entry is removed.
+3. Refresh the counts in this document and mark the affected stage/track status.
+4. Never add a baseline entry without review. If a pattern is an accepted exception, encode the
+   exception in the rule and test and document it in the relevant guide instead of leaving it in the
+   debt baseline.
+5. Update the source guides when a rule or exception changes, and keep this tracker linked from the
+   architecture, state, and style guides.
+
+## Completion criteria
+
+- `legacy-baseline.txt` contains no unreviewed debt entries.
+- All active Java files are formatted and listed in `java-formatting-checklist.txt` (or the checklist
+  check is replaced by a formatter gate over the full source set).
+- Phase packages do not import root CLI state, declare mutable static state, print/exit, or add
+  unwrapped invariant throws.
+- Package dependencies follow the target layer table with no new cycles.
+- PR CI runs the architecture test, formatting check, compile, and full test suite on every change.
+
+## Related
+
+- [`architecture-boundaries.md`](./architecture-boundaries.md) — target layers and dependency rules.
+- [`state-and-diagnostics.md`](./state-and-diagnostics.md) — per-run state and diagnostic flow rules.
+- [`java-style.md`](./java-style.md) — formatting, imports, declarations, and naming rules.
+- [`testing-and-verification.md`](./testing-and-verification.md) — test commands and focused runs.
+- [`change-surface-map.md`](./change-surface-map.md) — task-to-files routing.

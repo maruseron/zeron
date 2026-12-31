@@ -123,6 +123,7 @@ as the state moves into per-run objects.
 ## Related
 
 - [`architecture-boundaries.md`](./architecture-boundaries.md) — package layers and allowed dependencies.
+- [`architecture-migration.md`](./architecture-migration.md) — migration process stages, baseline counts, and track status.
 - [`diagnostics-and-error-codes.md`](./diagnostics-and-error-codes.md) — catalog entries, explanations, and severities.
 - [`java-style.md`](./java-style.md) — source formatting, imports, and documentation rules.
 - [`change-surface-map.md`](./change-surface-map.md) — task-to-files routing.

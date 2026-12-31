@@ -35,6 +35,8 @@ Workflow guides:
   state ownership, reentrancy, diagnostic flow, and exception policy.
 - [`java-style.md`](./documents/developer_guides/java-style.md) — Java formatting, imports,
   declarations, documentation, and naming.
+- [`architecture-migration.md`](./documents/developer_guides/architecture-migration.md) — migration
+  process stages, baseline counts, and track status.
 - [`style-conventions.md`](./documents/developer_guides/style-conventions.md) — naming, feature
   grouping, declaration choice, data modeling, parameters, and fluent APIs.
 - [`compiler-changes.md`](./documents/developer_guides/compiler-changes.md) — statements,

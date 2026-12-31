@@ -188,6 +188,7 @@ transcript, result schema, baseline comparison, and non-sandbox boundary.
 
 - [`agent-evaluation-harness.md`](./agent-evaluation-harness.md)
 - [`architecture-boundaries.md`](./architecture-boundaries.md)
+- [`architecture-migration.md`](./architecture-migration.md)
 - [`java-style.md`](./java-style.md)
 - [`state-and-diagnostics.md`](./state-and-diagnostics.md)
 - [`compiler-changes.md`](./compiler-changes.md)

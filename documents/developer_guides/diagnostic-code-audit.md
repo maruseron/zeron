@@ -29,7 +29,7 @@ retained by design under the literal-domain exception defined by
 
 1. Every `DiagnosticCatalog.<CONST>` reference in `src/main/java` was counted as one emission site.
    Test sources are excluded. Helper paths (`Resolver.entryError`, `AnnotationResolver.record`,
-   `Zeron.resolutionError`) funnel many logical errors through one catalog reference, so the site
+   `ResolutionDiagnostics.abort`) funnel many logical errors through one catalog reference, so the site
    counts below are a lower bound on how many distinct rules a code actually carries.
 2. The message literal at each site was extracted and grouped by the language rule it enforces,
    then cross-checked against the surrounding resolver or parser code.

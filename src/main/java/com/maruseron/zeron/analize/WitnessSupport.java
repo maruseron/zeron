@@ -1,8 +1,15 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeFormatter;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeProjectionDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
+import com.maruseron.zeron.domain.WitnessBinder;
+import com.maruseron.zeron.domain.WitnessReference;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.ArrayList;
@@ -19,19 +26,23 @@ final class WitnessSupport {
     /// Binds witness variables from a generic function's formal parameter type to the witness
     /// indexes carried by the concrete argument type. The first binding for a variable wins so a
     /// later argument with a different witness fails ordinary type compatibility.
-    static void bindArgumentWitnesses(final TypeDescriptor formal,
-                                      final TypeDescriptor actual,
-                                      final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
+    static void bindArgumentWitnesses(
+            final TypeDescriptor formal,
+            final TypeDescriptor actual,
+            final Map<TypeParameterDescriptor, List<WitnessReference>> witnessIndexes) {
         final var left = unwrap(formal);
         final var right = unwrap(actual);
         if (left instanceof GenericDescriptor leftGeneric
                 && right instanceof GenericDescriptor rightGeneric
                 && leftGeneric.baseType().name().equals(rightGeneric.baseType().name())) {
-            final var count = Math.min(leftGeneric.typeParameters().size(),
+            final var count = Math.min(
+                    leftGeneric.typeParameters().size(),
                     rightGeneric.typeParameters().size());
             for (int index = 0; index < count; index++) {
-                bindArgumentWitnesses(leftGeneric.typeParameters().get(index),
-                        rightGeneric.typeParameters().get(index), witnessIndexes);
+                bindArgumentWitnesses(
+                        leftGeneric.typeParameters().get(index),
+                        rightGeneric.typeParameters().get(index),
+                        witnessIndexes);
             }
             for (int index = 0; index < count; index++) {
                 final var formals = leftGeneric.witnessesFor(index);
@@ -44,7 +55,8 @@ final class WitnessSupport {
                     if (!actualWitness.isResolved()) continue;
                     final var owner = formalWitness.variableOwner();
                     if (owner == null) continue;
-                    final var bindings = witnessIndexes.computeIfAbsent(owner,
+                    final var bindings = witnessIndexes.computeIfAbsent(
+                            owner,
                             ignored -> new ArrayList<>(java.util.Collections.nCopies(
                                     owner.witnessBinders().size(), (WitnessReference) null)));
                     while (bindings.size() < owner.witnessBinders().size()) bindings.add(null);
@@ -70,8 +82,7 @@ final class WitnessSupport {
     }
 
     static Map<TypeParameterDescriptor, List<WitnessReference>> byParameter(
-            final List<TypeParameterDescriptor> parameters,
-            final List<List<WitnessReference>> witnessArguments) {
+            final List<TypeParameterDescriptor> parameters, final List<List<WitnessReference>> witnessArguments) {
         if (parameters.isEmpty() || witnessArguments == null || witnessArguments.isEmpty()) return Map.of();
         final var result = new LinkedHashMap<TypeParameterDescriptor, List<WitnessReference>>();
         for (int index = 0; index < parameters.size(); index++) {
@@ -102,11 +113,13 @@ final class WitnessSupport {
             final var parameter = parameters.get(position);
             final var binders = parameter.witnessBinders();
             final var raw = rawWitnesses != null && position < rawWitnesses.size()
-                    ? rawWitnesses.get(position) : List.<WitnessReference>of();
+                    ? rawWitnesses.get(position)
+                    : List.<WitnessReference>of();
             final TypeDescriptor actual;
             if (position < arguments.size()) {
                 actual = arguments.get(position) instanceof TypeProjectionDescriptor projection
-                        ? projection.bound() : arguments.get(position);
+                        ? projection.bound()
+                        : arguments.get(position);
             } else if (substitutionMap.containsKey(parameter)) {
                 actual = substitutionMap.get(parameter);
             } else {
@@ -114,8 +127,9 @@ final class WitnessSupport {
             }
             if (binders.isEmpty()) {
                 if (!raw.isEmpty()) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                            where,
                             "Type parameter '" + parameter.name() + "' of '" + declarationName
                                     + "' does not declare a witness binder."));
                 }
@@ -123,8 +137,9 @@ final class WitnessSupport {
                 continue;
             }
             if (!raw.isEmpty() && raw.size() < binders.size()) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        where,
                         "A partial witness list is not allowed for type parameter '"
                                 + parameter.name() + "' of '" + declarationName
                                 + "': supply all " + binders.size()
@@ -133,20 +148,25 @@ final class WitnessSupport {
             final var normalized = new ArrayList<WitnessReference>(binders.size());
             for (int binderIndex = 0; binderIndex < binders.size(); binderIndex++) {
                 final var binder = binders.get(binderIndex);
-                final var expectedContract = TypeSubstitution.substitute(
-                        binder.contract(), substitutionMap);
+                final var expectedContract = TypeSubstitution.substitute(binder.contract(), substitutionMap);
                 final var expectedTarget = actual;
                 if (raw.isEmpty() || binderIndex >= raw.size()) {
-                    final var canonical = WitnessReference.canonical(null,
-                            expectedContract, expectedTarget);
+                    final var canonical = WitnessReference.canonical(null, expectedContract, expectedTarget);
                     requireCanonical(context, expectedContract, expectedTarget, where);
                     normalized.add(canonical);
                     continue;
                 }
                 final var reference = raw.get(binderIndex);
-                final var resolvedReference = resolveBinderReference(context, declarationName,
-                        parameter, binder, binderIndex, reference, expectedContract,
-                        expectedTarget, where);
+                final var resolvedReference = resolveBinderReference(
+                        context,
+                        declarationName,
+                        parameter,
+                        binder,
+                        binderIndex,
+                        reference,
+                        expectedContract,
+                        expectedTarget,
+                        where);
                 normalized.add(resolvedReference);
             }
             resolved.add(List.copyOf(normalized));
@@ -168,10 +188,11 @@ final class WitnessSupport {
             case CANONICAL -> {
                 if (!TypeClassEvidence.sameContract(reference.contract(), expectedContract)
                         || !sameTarget(reference.target(), expectedTarget)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
-                            "The canonical witness index for type parameter '" + parameter.name()
-                                    + "' of '" + declarationName + "' does not match the binder contract."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                            where,
+                            "The canonical witness index for type parameter '" + parameter.name() + "' of '"
+                                    + declarationName + "' does not match the binder contract."));
                 }
                 if (!binder.isCanonical()) {
                     // Parser-produced canonical indexes are only created by defaulting or by a
@@ -183,8 +204,9 @@ final class WitnessSupport {
             }
             case NAMED -> {
                 if (binder.isCanonical()) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                            where,
                             "Witness reference '" + reference.sourceName()
                                     + "' cannot satisfy canonical binder '" + binder.name()
                                     + "' of type parameter '" + parameter.name() + "'."));
@@ -193,49 +215,51 @@ final class WitnessSupport {
                 if (reference.contract() != null && reference.stableKey() != null) {
                     if (!TypeClassEvidence.sameContract(reference.contract(), expectedContract)
                             || !sameTarget(reference.target(), expectedTarget)) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                                where,
                                 "Witness reference '" + reference.sourceName()
                                         + "' does not match the contract and target of binder '"
                                         + binder.name() + "'."));
                     }
-                    return WitnessReference.namedResolved(reference.sourceName(),
-                            reference.stableKey(), expectedContract, expectedTarget);
+                    return WitnessReference.namedResolved(
+                            reference.sourceName(), reference.stableKey(), expectedContract, expectedTarget);
                 }
-                final var entry = TypeClassEvidence.resolveNamedWitness(context,
-                        reference.sourceName(), where);
+                final var entry = TypeClassEvidence.resolveNamedWitness(context, reference.sourceName(), where);
                 if (entry == null) return reference;
                 final var key = TypeClassEvidence.witnessDeclarationKey(entry);
-                if (!TypeClassEvidence.namedWitnessMatches(context, entry,
-                        expectedContract, expectedTarget)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
+                if (!TypeClassEvidence.namedWitnessMatches(context, entry, expectedContract, expectedTarget)) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                            where,
                             "Witness '" + reference.sourceName() + "' does not provide '"
                                     + TypeFormatter.format(expectedContract) + "' for '"
                                     + TypeFormatter.format(expectedTarget)
                                     + "' required by binder '" + binder.name() + "'."));
                 }
-                return WitnessReference.namedResolved(reference.sourceName(), key,
-                        expectedContract, expectedTarget);
+                return WitnessReference.namedResolved(reference.sourceName(), key, expectedContract, expectedTarget);
             }
             case VARIABLE -> {
                 final var owner = reference.variableOwner();
-                if (owner == null || reference.binderIndex() < 0
+                if (owner == null
+                        || reference.binderIndex() < 0
                         || reference.binderIndex() >= owner.witnessBinders().size()) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                            where,
                             "Witness variable '" + reference.sourceName()
                                     + "' does not name a bound witness in scope."));
                     return reference;
                 }
                 final var sourceBinder = owner.witnessBinders().get(reference.binderIndex());
-                final var sourceContract = reference.contract() != null
-                        ? reference.contract() : sourceBinder.contract();
+                final var sourceContract =
+                        reference.contract() != null ? reference.contract() : sourceBinder.contract();
                 final var sourceTarget = reference.target() != null ? reference.target() : owner;
                 if (!TypeClassEvidence.sameContract(sourceContract, expectedContract)
                         || !sameTarget(sourceTarget, expectedTarget)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                            where,
                             "Witness variable '" + reference.sourceName()
                                     + "' has contract '" + TypeFormatter.format(sourceContract)
                                     + "' for '" + TypeFormatter.format(sourceTarget)
@@ -246,18 +270,18 @@ final class WitnessSupport {
                 }
                 if (sourceBinder.isCanonical()) {
                     requireCanonical(context, expectedContract, expectedTarget, where);
-                    return WitnessReference.canonical(reference.sourceName(),
-                            expectedContract, expectedTarget);
+                    return WitnessReference.canonical(reference.sourceName(), expectedContract, expectedTarget);
                 }
                 if (binder.isCanonical()) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                            where,
                             "Arbitrary witness variable '" + reference.sourceName()
                                     + "' cannot forward to canonical binder '" + binder.name()
                                     + "' of '" + declarationName + "'."));
                 }
-                return WitnessReference.boundVariable(owner, reference.binderIndex(),
-                        reference.sourceName(), expectedContract, expectedTarget);
+                return WitnessReference.boundVariable(
+                        owner, reference.binderIndex(), reference.sourceName(), expectedContract, expectedTarget);
             }
             default -> {
                 return reference;
@@ -267,14 +291,14 @@ final class WitnessSupport {
 
     private static boolean sameTarget(final TypeDescriptor left, final TypeDescriptor right) {
         if (left == null || right == null) return left == right;
-        return left.equals(right)
-                || TypeClassEvidence.sameContract(left, right);
+        return left.equals(right) || TypeClassEvidence.sameContract(left, right);
     }
 
-    private static void requireCanonical(final ResolutionContext context,
-                                         final TypeDescriptor contract,
-                                         final TypeDescriptor target,
-                                         final Token where) {
+    private static void requireCanonical(
+            final ResolutionContext context,
+            final TypeDescriptor contract,
+            final TypeDescriptor target,
+            final Token where) {
         TypeClassEvidence.requireEvidence(context, contract, target, where, true);
     }
 }

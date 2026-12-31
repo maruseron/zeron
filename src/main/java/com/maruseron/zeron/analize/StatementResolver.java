@@ -5,11 +5,22 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.BuiltinTypes;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.NeverDescriptor;
+import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.ReceiverContext;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.SymbolTable;
+import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 final class StatementResolver {
     record ConditionFlows(FlowState whenTrue, FlowState whenFalse) {}
@@ -27,7 +38,7 @@ final class StatementResolver {
     void resolve(final Stmt stmt) {
         switch (stmt) {
             case Stmt.Namespace _ ->
-                    throw new IllegalStateException("Namespace members must be flattened before resolution.");
+                throw new IllegalStateException("Namespace members must be flattened before resolution.");
             case Stmt.AnnotationDeclaration _ -> {}
             case Stmt.AnnotatedDeclaration annotated -> resolve(annotated.declaration());
             case Stmt.ClassDecl declaration -> DeclarationResolver.resolveClass(context, declaration);
@@ -48,12 +59,14 @@ final class StatementResolver {
             case Stmt.WitnessSelection selection -> resolveWitnessSelection(selection);
             case Stmt.Break(Token keyword) -> {
                 if (context.frame.resolvingPattern) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT, keyword,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
+                            keyword,
                             "Pattern bodies cannot break out of control flow."));
                 }
                 if (context.frame.loopDepth == 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
                             keyword,
                             "Can only break inside of a loop."));
                 }
@@ -64,12 +77,14 @@ final class StatementResolver {
             }
             case Stmt.Continue(Token keyword) -> {
                 if (context.frame.resolvingPattern) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT, keyword,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
+                            keyword,
                             "Pattern bodies cannot continue control flow."));
                 }
                 if (context.frame.loopDepth == 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
                             keyword,
                             "Can only continue inside of a loop."));
                 }
@@ -114,8 +129,10 @@ final class StatementResolver {
                         || context.contracts.containsKey(receiverName)
                         || context.sums.containsKey(receiverName);
                 if (!isNominalReceiver && !isSupportedBuiltinExtensionReceiver(extension.receiverType())) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
-                            extension.name(), "Extensions can target only nominal Zeron types and supported built-in types."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                            extension.name(),
+                            "Extensions can target only nominal Zeron types and supported built-in types."));
                 }
                 if (isNominalReceiver) {
                     final var isPublic = context.classes.containsKey(receiverName)
@@ -137,42 +154,38 @@ final class StatementResolver {
             case Stmt.For(Token iterationBind, Token _, Expr iterable, Stmt body) -> {
                 context.symbols.beginScope();
                 final var iterableType = resolve(iterable);
-                final var scopedIteration = context.scopedFlow.originOf(iterable) != null
-                        || ContainerQualifiers.isScoped(iterableType);
-                final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind,
-                        scopedIteration);
+                final var scopedIteration =
+                        context.scopedFlow.originOf(iterable) != null || ContainerQualifiers.isScoped(iterableType);
+                final var elementType = Resolver.ensureIterable(context, iterableType, iterationBind, scopedIteration);
                 final var protocol = context.iterationProtocols.get(iterationBind);
                 if (context.frame.resolvingContractDefault != null && protocol != null) {
                     final var iterableContract = context.contracts.get(protocol.iterableName());
                     if (iterableContract != null) {
-                        final var wanted = protocol.scoped()
-                                ? ReceiverContext.SCOPED : ReceiverContext.ORDINARY;
+                        final var wanted = protocol.scoped() ? ReceiverContext.SCOPED : ReceiverContext.ORDINARY;
                         iterableContract.methods().stream()
                                 .filter(method -> method.name().lexeme().equals("iterator")
                                         && method.typeDescriptor().receiverContext() == wanted)
                                 .findFirst()
                                 .ifPresent(method -> context.contractDefaultDependencies
-                                        .computeIfAbsent(context.frame.resolvingContractDefault,
-                                                _ -> new LinkedHashSet<>()).add(method));
+                                        .computeIfAbsent(
+                                                context.frame.resolvingContractDefault, _ -> new LinkedHashSet<>())
+                                        .add(method));
                     }
                 }
                 // A scoped view gets a receiver-tied cursor and binds each payload at the iterable's
                 // origin. An ordinary iterable keeps the sealing rejection.
-                final var scopedRefinement = scopedIteration
-                        || protocol != null && protocol.scoped();
+                final var scopedRefinement = scopedIteration || protocol != null && protocol.scoped();
                 if (!scopedRefinement) context.scopedFlow.rejectIteration(iterable, iterationBind);
                 context.affinityFlow.rejectIteration(iterable, iterationBind);
-                final var scopedIterationOrigin = scopedRefinement
-                        ? context.scopedFlow.originOf(iterable) : null;
+                final var scopedIterationOrigin = scopedRefinement ? context.scopedFlow.originOf(iterable) : null;
                 context.iterationElementTypes.put(iterationBind, elementType);
                 context.recordDeclarationType(iterationBind, elementType);
-                context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, iterationBind,
-                        elementType, BindingMutability.IMMUTABLE);
+                context.symbols.declareSymbol(
+                        Resolver.SYNTHETIC_VAR, iterationBind, elementType, BindingMutability.IMMUTABLE);
                 context.symbols.define(iterationBind);
                 final var beforeLoop = context.frame.flowState.copy();
                 final var loopBase = beforeLoop.copy();
-                final var rangeLoop = RangeLoopFacts.prepare(context, iterable, iterationBind,
-                        loopBase, elementType);
+                final var rangeLoop = RangeLoopFacts.prepare(context, iterable, iterationBind, loopBase, elementType);
                 if (rangeLoop != null) {
                     context.loopRangeDetails.put(iterationBind, rangeLoop.detail);
                 } else {
@@ -236,17 +249,17 @@ final class StatementResolver {
             }
             case Stmt.If(Token keyword, Expr condition, Stmt thenBranch, Stmt elseBranch) -> {
                 final var incoming = context.frame.flowState.copy();
-                final var conditionFlows = ExpressionFlowResolver.resolveCondition(context, condition, incoming, keyword);
+                final var conditionFlows =
+                        ExpressionFlowResolver.resolveCondition(context, condition, incoming, keyword);
                 context.frame.flowState = conditionFlows.whenTrue().copy();
-                final var matchBindings = ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(
-                        context, condition, true);
+                final var matchBindings =
+                        ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(context, condition, true);
                 ExpressionFlowResolver.beginOpeningPatternScope(context, condition, true);
                 final FlowState thenFlow;
                 try {
                     resolve(thenBranch);
                 } finally {
-                    ExpressionFlowResolver.discardOpeningPatternRefinement(
-                            context, condition, context.frame.flowState);
+                    ExpressionFlowResolver.discardOpeningPatternRefinement(context, condition, context.frame.flowState);
                     ExpressionFlowResolver.endOpeningPatternScope(context, condition, true);
                     ExpressionFlowResolver.endSuccessfulSumCaseTestScope(context, matchBindings);
                 }
@@ -257,8 +270,8 @@ final class StatementResolver {
                     elseFlow = conditionFlows.whenFalse();
                 } else {
                     context.frame.flowState = conditionFlows.whenFalse().copy();
-                    final var elseBindings = ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(
-                            context, condition, false);
+                    final var elseBindings =
+                            ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(context, condition, false);
                     try {
                         resolve(elseBranch);
                     } finally {
@@ -270,14 +283,15 @@ final class StatementResolver {
             }
             case Stmt.Return(Expr value, Token location) -> {
                 if (context.frame.resolvingPattern) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT, location,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.CONTROL_STATEMENT_OUTSIDE_CONTEXT,
+                            location,
                             "Pattern bodies cannot return before assigning their outputs."));
                 }
                 final var expectedReturnType = context.frame.expectedReturnTypes.peek();
                 final var previousReturnTail = context.frame.returnTailExpression;
-                context.frame.returnTailExpression = value == null ? null
-                        : ReturnRefinementResolver.ifExpression(value);
+                context.frame.returnTailExpression =
+                        value == null ? null : ReturnRefinementResolver.ifExpression(value);
                 final TypeDescriptor returnType;
                 try {
                     returnType = value == null
@@ -289,17 +303,19 @@ final class StatementResolver {
                 context.scopedFlow.checkReturn(value, location);
                 context.affinityFlow.checkReturn(value, location);
                 if (context.containsEscapingOpeningBinder(returnType)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_OPENING_PATTERN, location,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                            location,
                             "A type bound to an opening pattern escapes its branch through the return type."));
                 }
                 if (!context.frame.expectedReturnTypes.isEmpty()
                         && !(context.frame.resolvingConstructorBody
-                        && ScopedFlow.isRelativeOwnerContainerBridge(context,
-                        context.frame.currentMethodOwner,
-                        context.frame.expectedReturnTypes.peek(), returnType))) {
-                    Resolver.ensureAssignable(context, context.frame.expectedReturnTypes.peek(),
-                            returnType, location);
+                                && ScopedFlow.isRelativeOwnerContainerBridge(
+                                        context,
+                                        context.frame.currentMethodOwner,
+                                        context.frame.expectedReturnTypes.peek(),
+                                        returnType))) {
+                    Resolver.ensureAssignable(context, context.frame.expectedReturnTypes.peek(), returnType, location);
                 }
                 if (ReturnRefinementResolver.ifExpression(value) == null) {
                     ReturnRefinementResolver.checkReturn(context, value, location);
@@ -329,10 +345,10 @@ final class StatementResolver {
         }
         TypeDescriptor resolvedType = var.type();
 
-        if (!(resolvedType instanceof InferDescriptor)
-                && var.initializer() == null
-                && !resolvedType.isNullable()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING, var.name(),
+        if (!(resolvedType instanceof InferDescriptor) && var.initializer() == null && !resolvedType.isNullable()) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    var.name(),
                     "A variable with no initializer must be of a nullable type."));
         }
 
@@ -340,24 +356,26 @@ final class StatementResolver {
             if (var.initializer() instanceof Expr.Lambda lambda
                     && !lambda.typeParameters().isEmpty()
                     && var.mutability().isReassignable()) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, var.name(),
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        var.name(),
                         "Polymorphic function values require an immutable binding."));
             }
             final var explicitGenericLambda = var.mutability() == BindingMutability.IMMUTABLE
-                    && var.initializer() instanceof Expr.Lambda lambda
-                    && !lambda.typeParameters().isEmpty()
+                            && var.initializer() instanceof Expr.Lambda lambda
+                            && !lambda.typeParameters().isEmpty()
                     ? LambdaResolver.resolveExplicitGenericLambda(context, lambda)
                     : null;
             final var constrainedLambda = explicitGenericLambda == null
-                    && globalToken == null
-                    && var.type() instanceof InferDescriptor
-                    && var.mutability() == BindingMutability.IMMUTABLE
-                    && var.initializer() instanceof Expr.Lambda lambda
+                            && globalToken == null
+                            && var.type() instanceof InferDescriptor
+                            && var.mutability() == BindingMutability.IMMUTABLE
+                            && var.initializer() instanceof Expr.Lambda lambda
                     ? LambdaResolver.resolveConstrainedLambda(context, lambda)
                     : null;
             resolvedType = var.type() instanceof InferDescriptor
-                    ? explicitGenericLambda != null ? explicitGenericLambda
+                    ? explicitGenericLambda != null
+                            ? explicitGenericLambda
                             : constrainedLambda == null ? resolve(var.initializer()) : constrainedLambda
                     : MemberInteropResolver.resolveArgument(context, var.initializer(), var.type());
             if (var.type() instanceof InferDescriptor
@@ -370,12 +388,14 @@ final class StatementResolver {
             if (var.mutability().isReassignable()
                     && resolvedType instanceof FunctionDescriptor functionType
                     && functionType.isGeneric()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, var.name(),
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        var.name(),
                         "Polymorphic function values require an immutable binding."));
             }
             resolvedType = Resolver.ensureAssignable(context, var.type(), resolvedType, var.name());
             if (var.type() instanceof InferDescriptor && resolvedType instanceof NullDescriptor) {
-                Zeron.resolutionError(ResolutionError.withHelp(
+                context.diagnostics.abort(ResolutionError.withHelp(
                         DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                         var.name(),
                         "Cannot infer a type from a null value.",
@@ -385,16 +405,13 @@ final class StatementResolver {
         }
 
         if (resolvedType instanceof InferDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
-                    var.name(),
-                    "Cannot infer type from declaration."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TYPE_INFERENCE_FAILURE, var.name(), "Cannot infer type from declaration."));
         }
         context.recordDeclarationType(var.name(), resolvedType);
         if (var.initializer() != null) {
-            context.scopedFlow.initializeLocal(var.name(), var.initializer(),
-                    var.mutability(), globalToken != null);
-            context.affinityFlow.initializeLocal(var.name(), var.initializer(),
-                    var.mutability(), globalToken != null);
+            context.scopedFlow.initializeLocal(var.name(), var.initializer(), var.mutability(), globalToken != null);
+            context.affinityFlow.initializeLocal(var.name(), var.initializer(), var.mutability(), globalToken != null);
         }
         if (!context.activeOpeningBinders().isEmpty()
                 && context.symbols.containsSymbol(var.name())
@@ -403,17 +420,15 @@ final class StatementResolver {
         }
 
         if (!(var.type() instanceof InferDescriptor)) {
-            Zeron.debug(" resolved variable " + var.name().lexeme() + " "
-                    + var.type() + " from explicit type");
+            Zeron.debug(" resolved variable " + var.name().lexeme() + " " + var.type() + " from explicit type");
         } else {
-            Zeron.debug(" resolved variable " + var.name().lexeme() + " "
-                    + resolvedType + " from initializer");
+            Zeron.debug(" resolved variable " + var.name().lexeme() + " " + resolvedType + " from initializer");
         }
         context.symbols.define(symbolName);
         if (globalToken == null) ReturnRefinementResolver.attachCallResultFact(context, var);
         if (var.initializer() != null && RangeLoopFacts.isIntRange(resolvedType)) {
-            RangeLoopFacts.recordMetadataFacts(context,
-                    context.symbols.getSymbol(symbolName).name(), var.initializer());
+            RangeLoopFacts.recordMetadataFacts(
+                    context, context.symbols.getSymbol(symbolName).name(), var.initializer());
         }
     }
 
@@ -422,8 +437,8 @@ final class StatementResolver {
         context.selectedWitnessBundles.push(selected);
         context.symbols.beginScope();
         try {
-            resolveStatements(selection.body() instanceof Stmt.Block block
-                    ? block.statements() : List.of(selection.body()));
+            resolveStatements(
+                    selection.body() instanceof Stmt.Block block ? block.statements() : List.of(selection.body()));
         } finally {
             context.symbols.endScope();
             context.selectedWitnessBundles.pop();
@@ -433,15 +448,15 @@ final class StatementResolver {
     private void resolveUsing(final Stmt.Using using) {
         context.symbols.beginScope();
         try {
-            final var disposableType = new ReferenceDescriptor(
-                    TypeDescriptor.ofName("zeron.resource.Disposable"));
+            final var disposableType = new ReferenceDescriptor(TypeDescriptor.ofName("zeron.resource.Disposable"));
             for (final var resource : using.resources()) {
                 final var declaration = resource.declaration();
                 resolveVariable(declaration);
-                final var resourceType = context.symbols.getSymbol(declaration.name()).type();
+                final var resourceType =
+                        context.symbols.getSymbol(declaration.name()).type();
                 if (!(resourceType instanceof ReferenceDescriptor)
                         || !context.typeCompatibility.canAssign(disposableType, resourceType)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
                             declaration.name(),
                             "A using resource must have a mutable reference type conforming to "
@@ -449,12 +464,17 @@ final class StatementResolver {
                     continue;
                 }
 
-                final var method = new Token(TokenType.IDENTIFIER, "dispose", null, declaration.name().span());
+                final var method = new Token(
+                        TokenType.IDENTIFIER,
+                        "dispose",
+                        null,
+                        declaration.name().span());
                 final var receiver = new Expr.Variable(declaration.name(), resourceType);
-                final var call = new Expr.MemberCall(receiver, method, method, List.of(), List.of(),
-                        TypeDescriptor.ofInfer());
+                final var call =
+                        new Expr.MemberCall(receiver, method, method, List.of(), List.of(), TypeDescriptor.ofInfer());
                 final var resultType = resolve(call);
-                context.typeCompatibility.ensureAssignable(TypeDescriptor.ofUnit(), resultType, method);
+                context.typeCompatibility.ensureAssignable(
+                        context.diagnostics, TypeDescriptor.ofUnit(), resultType, method);
                 resource.setDisposerCall(call);
             }
             resolveStatements(using.body());
@@ -476,14 +496,13 @@ final class StatementResolver {
             try {
                 conditionFlows = ExpressionFlowResolver.resolveCondition(context, condition, headerState, keyword);
                 context.frame.flowState = conditionFlows.whenTrue().copy();
-                final var matchBindings = ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(
-                        context, condition, true);
+                final var matchBindings =
+                        ExpressionFlowResolver.beginSuccessfulSumCaseTestScope(context, condition, true);
                 ExpressionFlowResolver.beginOpeningPatternScope(context, condition, true);
                 try {
                     resolve(body);
                 } finally {
-                    ExpressionFlowResolver.discardOpeningPatternRefinement(
-                            context, condition, context.frame.flowState);
+                    ExpressionFlowResolver.discardOpeningPatternRefinement(context, condition, context.frame.flowState);
                     ExpressionFlowResolver.endOpeningPatternScope(context, condition, true);
                     ExpressionFlowResolver.endSuccessfulSumCaseTestScope(context, matchBindings);
                     for (final var state : loopFlow.continueStates) {

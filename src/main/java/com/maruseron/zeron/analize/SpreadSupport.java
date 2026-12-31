@@ -1,36 +1,45 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
-import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.scan.Token;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
 /** Shared checking and normalization for `...value` variadic arguments. */
 final class SpreadSupport {
     record Spread(int index, Token token) {
-        boolean present() { return index >= 0; }
+        boolean present() {
+            return index >= 0;
+        }
     }
 
     private SpreadSupport() {}
 
-    static Spread unwrap(final List<Expr> arguments, final Token where) {
+    static Spread unwrap(final ResolutionContext context, final List<Expr> arguments, final Token where) {
         Expr.Spread selected = null;
         var selectedIndex = -1;
         for (int index = 0; index < arguments.size(); index++) {
             if (!(arguments.get(index) instanceof Expr.Spread spread)) continue;
             if (selected != null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        spread.ellipsis, "A call may contain at most one spread argument."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        spread.ellipsis,
+                        "A call may contain at most one spread argument."));
             }
             if (index != arguments.size() - 1) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        spread.ellipsis, "A spread argument must be the final argument."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        spread.ellipsis,
+                        "A spread argument must be the final argument."));
             }
             selected = spread;
             selectedIndex = index;
@@ -40,22 +49,29 @@ final class SpreadSupport {
         return new Spread(selectedIndex, selected.ellipsis);
     }
 
-    static void requireVariadic(final Spread spread, final boolean variadic,
-                                final int fixedArity, final Token where) {
+    static void requireVariadic(
+            final ResolutionContext context,
+            final Spread spread,
+            final boolean variadic,
+            final int fixedArity,
+            final Token where) {
         if (!spread.present()) return;
         if (!variadic) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                    spread.token(), "Only a variadic parameter can receive a spread argument."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                    spread.token(),
+                    "Only a variadic parameter can receive a spread argument."));
         }
     }
 
-    static TypeDescriptor elementType(final ResolutionContext context,
-                                      final TypeDescriptor actualType,
-                                      final Token where) {
+    static TypeDescriptor elementType(
+            final ResolutionContext context, final TypeDescriptor actualType, final Token where) {
         final var actual = strip(actualType);
         if (actual.isNullable() || actual instanceof NullDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
-                    where, "A nullable value cannot be spread; check it for null first."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    where,
+                    "A nullable value cannot be spread; check it for null first."));
             return null;
         }
         if (actual instanceof ArrayDescriptor array) return array.elementType();
@@ -69,8 +85,11 @@ final class SpreadSupport {
         return iterableElement(context, actual);
     }
 
-    static boolean accepts(final ResolutionContext context, final TypeDescriptor elementType,
-                           final TypeDescriptor actualType, final Token where) {
+    static boolean accepts(
+            final ResolutionContext context,
+            final TypeDescriptor elementType,
+            final TypeDescriptor actualType,
+            final Token where) {
         final var actual = strip(actualType);
         if (actual instanceof ArrayDescriptor array) {
             return context.typeCompatibility.canAssign(elementType, array.elementType())
@@ -81,19 +100,17 @@ final class SpreadSupport {
         return context.typeCompatibility.canAssign(elementType, element);
     }
 
-    private static TypeDescriptor iterableElement(final ResolutionContext context,
-                                                  final TypeDescriptor type) {
+    private static TypeDescriptor iterableElement(final ResolutionContext context, final TypeDescriptor type) {
         final var actual = strip(type);
         final var name = TypeClassEvidence.nominalName(actual);
         if (name == null) return null;
-        final var arguments = actual instanceof GenericDescriptor generic
-                ? generic.typeParameters() : List.<TypeDescriptor>of();
+        final var arguments =
+                actual instanceof GenericDescriptor generic ? generic.typeParameters() : List.<TypeDescriptor>of();
 
         final var declaration = context.classes.get(name);
         if (declaration != null) {
             final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
-            for (int index = 0; index < declaration.typeParameters().size()
-                    && index < arguments.size(); index++) {
+            for (int index = 0; index < declaration.typeParameters().size() && index < arguments.size(); index++) {
                 substitutions.put(declaration.typeParameters().get(index), arguments.get(index));
             }
             for (final var applied : ContractComposition.forClass(context, declaration)) {
@@ -108,8 +125,7 @@ final class SpreadSupport {
         final var contract = context.contracts.get(name);
         if (contract == null) return null;
         final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
-        for (int index = 0; index < contract.typeParameters().size()
-                && index < arguments.size(); index++) {
+        for (int index = 0; index < contract.typeParameters().size() && index < arguments.size(); index++) {
             substitutions.put(contract.typeParameters().get(index), arguments.get(index));
         }
         for (final var required : contract.requiredContracts()) {

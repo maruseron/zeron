@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.domain;
 
 public record UnitLiteral() {
     @Override

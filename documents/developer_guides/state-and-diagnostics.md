@@ -57,10 +57,18 @@ Follow these rules:
 - **Warnings and lint are per-run data.** Collect warnings, lint errors, and their de-duplication
   keys in the per-run context or a per-run diagnostics collector, not in a static list. The
   effective lint policy is passed in as an option and applied by the phase that emits the lint.
-- **Fail fast locally, recover at declaration boundaries.** Throw `ResolutionError` directly
-  inside declaration-local resolution when continuing would be unsound; catch it at the
-  declaration boundary, record it, and continue with other declarations where the resolver can
-  recover. Do not route throws through `Zeron.resolutionError` or another CLI helper.
+- **Abort through one policy point, and recover at declaration boundaries.** Stop
+  declaration-local resolution with `ResolutionError` when continuing would be unsound; catch it
+  at the declaration boundary, record it, and continue with other declarations where the resolver
+  can recover. Route aborts through the single resolution-error policy point on the per-run
+  diagnostics object (`ResolutionDiagnostics.abort`). Do not add new direct
+  `throw new ResolutionError` sites; rethrowing a caught error is allowed. Legacy
+  `domain.SymbolTable` calls still go through `Zeron.resolutionError` until that domain debt moves.
+- **Abort is cheap.** `ResolutionError` does not capture a stack trace, because resolution uses it
+  as control flow. Do not enable stack capture on abort paths.
+- **Probes do not throw.** Speculative checks (overload or extension applicability, imported
+  metadata decoding, optional conversions) return a not-found result instead of throwing
+  `ResolutionError`. Throw only when the caller must report the failure.
 - **Prefer reporting independent errors.** When recovery is safe, record each independent
   diagnostic so a user sees the full set instead of aborting on the first one. Do not weaken
   soundness or invent facts to continue after an unrecoverable failure.
@@ -94,8 +102,8 @@ relevant part when touching the code.
 
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
-| `Zeron` global diagnostic, warning, lint, and debug state | 13 mutable static flags and 6 static mutable collections in `Zeron.java`; 763 `Zeron.resolutionError` calls, 56 `Zeron.lint` calls, and 13 `Zeron.debug` calls | Move flags/warnings/lint into the per-run context or CLI invocation object; replace `Zeron.resolutionError(error)` with `throw error` |
-| `analize` imports `Zeron` | 34 of 66 resolver files; also `Parser`, `Scanner`, `SymbolTable`, and `BytecodeEmitter` | Route diagnostics through the phase result/context; remove the imports |
+| `Zeron` global diagnostic, warning, lint, and debug state | 13 mutable static flags and 6 static mutable collections in `Zeron.java`; 9 `Zeron.resolutionError` calls (only legacy `domain.SymbolTable`), 56 `Zeron.lint` calls, and 13 `Zeron.debug` calls | Move flags/warnings/lint into the per-run context or CLI invocation object; resolution aborts already route through per-run `ResolutionDiagnostics.abort` and stay cheap; move the remaining `SymbolTable` policy point and lint/debug calls into per-run handles |
+| `analize` imports `Zeron` | 8 of 66 resolver files; also `Parser`, `Scanner`, `SymbolTable`, and `BytecodeEmitter` | Route diagnostics through the phase result/context; remove the imports |
 | Global warnings consumed by resolution and compilation | `Resolver` passes `Zeron.warnings()` into `ResolutionResult`; `Compiler` reads `Zeron.warnings()` and calls `Zeron.setLintPolicy` | Return warnings/lint from the context; pass lint policy as an option |
 | Global newtype registry | `domain/NewtypeRepresentations.REPRESENTATIONS` static map, cleared by `ResolutionService.resolveUnitsWithDiagnostics` | Store registrations in `ResolutionContext`/`ResolutionResult` |
 | Global synthetic scope counters | `analize/Resolver.LAMBDA_TYPE_SCOPES`, `analize/LambdaConstraintCollector.SCOPES`, `domain/CapturedTypeDescriptor.NEXT_ID`, `domain/JavaGenericSignatureParser.SCOPE_IDS`, `domain/TypeParameterDescriptor.NEXT_SCOPE_ID`, `domain/ZeronLibraryIndex.READ_SCOPE_IDS` | Allocate scope and synthetic IDs in the per-run context |

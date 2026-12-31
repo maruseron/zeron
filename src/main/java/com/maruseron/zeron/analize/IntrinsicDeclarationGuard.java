@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -21,14 +20,13 @@ final class IntrinsicDeclarationGuard {
         if (qualifiedName == null || IntrinsicFunctions.isIntrinsicDeclaration(qualifiedName)) return;
         final var selfCall = bareSelfCall(function);
         if (selfCall == null) return;
-        Zeron.resolutionError(ResolutionError.withHelp(
+        context.diagnostics.abort(ResolutionError.withHelp(
                 DiagnosticCatalog.INTRINSIC_HELPER_OUTSIDE_STDLIB,
                 selfCall.callee,
                 "Function '" + simpleName + "' only calls itself and is not the standard-library "
                         + "intrinsic declaration; it compiles as unbounded recursion.",
-                new DiagnosticHelp(
-                        "Allocate arrays with 'zeron.internal.generateArray(size, initializer)' "
-                                + "or use a collection type such as 'ArrayList<T>'.")));
+                new DiagnosticHelp("Allocate arrays with 'zeron.internal.generateArray(size, initializer)' "
+                        + "or use a collection type such as 'ArrayList<T>'.")));
     }
 
     /// A body consisting of one call to the enclosing function that forwards exactly its own
@@ -50,7 +48,9 @@ final class IntrinsicDeclarationGuard {
         if (call.arguments.size() != function.parameters().size()) return null;
         for (var index = 0; index < call.arguments.size(); index++) {
             if (!(call.arguments.get(index) instanceof Expr.Variable variable)
-                    || !variable.name.lexeme().equals(function.parameters().get(index).lexeme())) {
+                    || !variable.name
+                            .lexeme()
+                            .equals(function.parameters().get(index).lexeme())) {
                 return null;
             }
         }

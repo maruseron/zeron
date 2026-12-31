@@ -1,18 +1,32 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.StringDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.scan.Token;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 final class LambdaConstraintCollector {
-    record Result(List<TypeDescriptor> parameterTypes,
-                  List<TypeParameterDescriptor> typeParameters) {}
+    record Result(List<TypeDescriptor> parameterTypes, List<TypeParameterDescriptor> typeParameters) {}
 
     private static final AtomicInteger SCOPES = new AtomicInteger();
 
@@ -61,8 +75,7 @@ final class LambdaConstraintCollector {
         final var argumentTypes = new ArrayList<TypeDescriptor>(call.arguments.size());
         for (final var argument : call.arguments) {
             final var known = inferKnownType(argument);
-            argumentTypes.add(known != null ? known
-                    : provisionalParameters.get(freshNode()));
+            argumentTypes.add(known != null ? known : provisionalParameters.get(freshNode()));
         }
         final var resultType = provisionalParameters.get(freshNode());
         final var shape = (FunctionDescriptor) TypeDescriptor.functionOf(
@@ -74,7 +87,8 @@ final class LambdaConstraintCollector {
             // A second invocation must have the same arity and unify its argument and result types
             // with the first.
             if (existing.arity() != shape.arity()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                         call.callee,
                         "Lambda binding '" + call.callee.lexeme()
                                 + "' is invoked at two arities; annotate its function type."));
@@ -104,8 +118,7 @@ final class LambdaConstraintCollector {
     }
 
     private int nodeIndex(final TypeDescriptor type) {
-        return type instanceof TypeParameterDescriptor parameter
-                ? nodeIndices.getOrDefault(parameter, -1) : -1;
+        return type instanceof TypeParameterDescriptor parameter ? nodeIndices.getOrDefault(parameter, -1) : -1;
     }
 
     private void markReferencedNodes(final TypeDescriptor type) {
@@ -134,7 +147,8 @@ final class LambdaConstraintCollector {
         final var provisionalToCanonical = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         for (int index = 0; index < collector.parents.size(); index++) {
             if (rootIndices.contains(collector.root(index))) {
-                provisionalToCanonical.put(collector.provisionalParameters.get(index),
+                provisionalToCanonical.put(
+                        collector.provisionalParameters.get(index),
                         collector.provisionalParameters.get(collector.root(index)));
             }
         }
@@ -151,8 +165,7 @@ final class LambdaConstraintCollector {
         for (final var boundsForParameter : canonicalBounds.values()) {
             for (final var bound : boundsForParameter) {
                 for (int index = 0; index < collector.provisionalParameters.size(); index++) {
-                    if (collector.containsTypeParameter(
-                            bound, collector.provisionalParameters.get(index))) {
+                    if (collector.containsTypeParameter(bound, collector.provisionalParameters.get(index))) {
                         rootIndices.add(collector.root(index));
                     }
                 }
@@ -167,8 +180,8 @@ final class LambdaConstraintCollector {
         for (final var root : rootIndices) {
             if (collector.concreteTypes.containsKey(root)) continue;
             final var canonical = collector.provisionalParameters.get(root);
-            final var parameter = new TypeParameterDescriptor(scope, canonical.name(),
-                    List.copyOf(canonicalBounds.getOrDefault(root, new LinkedHashSet<>())));
+            final var parameter = new TypeParameterDescriptor(
+                    scope, canonical.name(), List.copyOf(canonicalBounds.getOrDefault(root, new LinkedHashSet<>())));
             typeParameters.add(parameter);
             canonicalToFinal.put(canonical, parameter);
         }
@@ -181,13 +194,14 @@ final class LambdaConstraintCollector {
             final var concrete = collector.concreteTypes.get(root);
             final var shape = collector.callableShapes.get(root);
             final var canonical = collector.provisionalParameters.get(root);
-            parameters.add(concrete != null
-                    ? concrete
-                    : shape != null
-                    ? TypeSubstitution.substitute(shape, canonicalToFinal)
-                    : rootIndices.contains(root)
-                    ? canonicalToFinal.get(canonical)
-                    : TypeDescriptor.ofInfer());
+            parameters.add(
+                    concrete != null
+                            ? concrete
+                            : shape != null
+                                    ? TypeSubstitution.substitute(shape, canonicalToFinal)
+                                    : rootIndices.contains(root)
+                                            ? canonicalToFinal.get(canonical)
+                                            : TypeDescriptor.ofInfer());
         }
         return new Result(List.copyOf(parameters), List.copyOf(typeParameters));
     }
@@ -201,8 +215,8 @@ final class LambdaConstraintCollector {
         for (int index = 0; index < collector.parents.size(); index++) {
             final var root = collector.root(index);
             if (rootIndices.contains(root)) {
-                provisionalToCanonical.put(collector.provisionalParameters.get(index),
-                        collector.provisionalParameters.get(root));
+                provisionalToCanonical.put(
+                        collector.provisionalParameters.get(index), collector.provisionalParameters.get(root));
             }
         }
         final var expandedBounds = new LinkedHashMap<Integer, LinkedHashSet<TypeDescriptor>>();
@@ -216,8 +230,8 @@ final class LambdaConstraintCollector {
         final var canonicalToFinal = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         for (final var root : rootIndices) {
             final var canonical = collector.provisionalParameters.get(root);
-            final var parameter = new TypeParameterDescriptor(scope, canonical.name(),
-                    List.copyOf(expandedBounds.getOrDefault(root, new LinkedHashSet<>())));
+            final var parameter = new TypeParameterDescriptor(
+                    scope, canonical.name(), List.copyOf(expandedBounds.getOrDefault(root, new LinkedHashSet<>())));
             typeParameters.add(parameter);
             canonicalToFinal.put(canonical, parameter);
         }
@@ -225,11 +239,12 @@ final class LambdaConstraintCollector {
         for (int index = 0; index < collector.lambda.params.size(); index++) {
             final var root = collector.root(index);
             final var shape = collector.callableShapes.get(root);
-            parameters.add(shape != null
-                    ? TypeSubstitution.substitute(shape, canonicalToFinal)
-                    : rootIndices.contains(root)
-                    ? canonicalToFinal.get(collector.provisionalParameters.get(root))
-                    : TypeDescriptor.ofInfer());
+            parameters.add(
+                    shape != null
+                            ? TypeSubstitution.substitute(shape, canonicalToFinal)
+                            : rootIndices.contains(root)
+                                    ? canonicalToFinal.get(collector.provisionalParameters.get(root))
+                                    : TypeDescriptor.ofInfer());
         }
         return new Result(List.copyOf(parameters), List.copyOf(typeParameters));
     }
@@ -258,7 +273,8 @@ final class LambdaConstraintCollector {
                 scan(loop.body());
             }
             case Stmt.Using using -> {
-                for (final var resource : using.resources()) scan(resource.declaration().initializer());
+                for (final var resource : using.resources())
+                    scan(resource.declaration().initializer());
                 scan(using.body());
             }
             default -> {}
@@ -411,8 +427,7 @@ final class LambdaConstraintCollector {
                 scan(reference.reader());
                 scan(reference.callable());
             }
-            case Expr.ModelLiteral literal ->
-                literal.assignments.forEach(assignment -> scan(assignment.value()));
+            case Expr.ModelLiteral literal -> literal.assignments.forEach(assignment -> scan(assignment.value()));
             case Expr.PropertyIdReference _ -> {}
         }
     }
@@ -431,8 +446,8 @@ final class LambdaConstraintCollector {
         final var left = lambdaParameter(binary.left);
         final var right = lambdaParameter(binary.right);
         if (left < 0 && right < 0) return;
-        if (operator == com.maruseron.zeron.scan.TokenType.PLUS
-                && inferStringConcatenation(binary, left, right)) return;
+        if (operator == com.maruseron.zeron.scan.TokenType.PLUS && inferStringConcatenation(binary, left, right))
+            return;
         if (left >= 0 && right >= 0) union(left, right);
         final var target = left >= 0 ? left : right;
         final var other = left >= 0 ? binary.right : binary.left;
@@ -467,10 +482,12 @@ final class LambdaConstraintCollector {
     private void addDisplayBound(final int parameterIndex, final Token where) {
         final var contract = context.contracts.values().stream()
                 .filter(candidate -> candidate.name().lexeme().equals("zeron.lang.Display"))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (contract == null) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    where,
                     "The standard zeron.lang.Display contract is not available."));
             return;
         }
@@ -489,36 +506,36 @@ final class LambdaConstraintCollector {
     }
 
     private static boolean isNumericLiteral(final Expr expression) {
-        final var candidate = expression instanceof Expr.Grouping grouping
-                ? grouping.expression : expression;
+        final var candidate = expression instanceof Expr.Grouping grouping ? grouping.expression : expression;
         return candidate instanceof Expr.Literal literal
-                && (literal.value instanceof Integer || literal.value instanceof Long
-                    || literal.value instanceof Double || literal.value instanceof Byte);
+                && (literal.value instanceof Integer
+                        || literal.value instanceof Long
+                        || literal.value instanceof Double
+                        || literal.value instanceof Byte);
     }
 
     private void inferUnaryOperatorBound(final Expr.Unary unary) {
         if (unary.operator.type() != com.maruseron.zeron.scan.TokenType.MINUS) return;
         final var operand = lambdaParameter(unary.right);
         if (operand < 0) return;
-        final var contractName = isNumericLiteral(unary.right)
-                ? "zeron.numeric.Numeric" : "zeron.lang.Negatable";
+        final var contractName = isNumericLiteral(unary.right) ? "zeron.numeric.Numeric" : "zeron.lang.Negatable";
         addOperatorBound(operand, contractName, unary.operator);
     }
 
-    private void addOperatorBound(final int parameterIndex, final String contractName,
-                                  final Token where) {
+    private void addOperatorBound(final int parameterIndex, final String contractName, final Token where) {
         final var contract = context.contracts.values().stream()
                 .filter(candidate -> candidate.name().lexeme().equals(contractName))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (contract == null || contract.typeParameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    where,
                     "The standard " + contractName + " contract is not available."));
             return;
         }
         final var bound = TypeDescriptor.genericOf(
-                TypeDescriptor.ofName(contract.name().lexeme()),
-                provisionalParameters.get(root(parameterIndex)));
+                TypeDescriptor.ofName(contract.name().lexeme()), provisionalParameters.get(root(parameterIndex)));
         bounds.computeIfAbsent(root(parameterIndex), _ -> new ArrayList<>()).add(bound);
         generalized.add(root(parameterIndex));
     }
@@ -527,14 +544,18 @@ final class LambdaConstraintCollector {
         final var candidates = new ArrayList<TypeDescriptor>();
         for (final var contract : context.contracts.values()) {
             for (final var method : contract.methods()) {
-                if (!method.name().lexeme().equals(call.name.lexeme()) || method.isMutating()
+                if (!method.name().lexeme().equals(call.name.lexeme())
+                        || method.isMutating()
                         || method.typeDescriptor().isGeneric()
-                        || !acceptsArity(method.minimumArity(), method.typeDescriptor().arity(),
-                                method.variadic(), call.arguments.size())) {
+                        || !acceptsArity(
+                                method.minimumArity(),
+                                method.typeDescriptor().arity(),
+                                method.variadic(),
+                                call.arguments.size())) {
                     continue;
                 }
-                final var substitutions = inferContractArguments(contract, method.typeDescriptor(),
-                        call.arguments, parameterIndex);
+                final var substitutions =
+                        inferContractArguments(contract, method.typeDescriptor(), call.arguments, parameterIndex);
                 if (substitutions == null) continue;
                 candidates.add(appliedContractType(contract, substitutions));
             }
@@ -555,8 +576,10 @@ final class LambdaConstraintCollector {
     }
 
     private Map<TypeParameterDescriptor, TypeDescriptor> inferContractArguments(
-            final Stmt.ContractDecl contract, final FunctionDescriptor signature,
-            final List<Expr> arguments, final int receiverIndex) {
+            final Stmt.ContractDecl contract,
+            final FunctionDescriptor signature,
+            final List<Expr> arguments,
+            final int receiverIndex) {
         final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
         final var contractParameters = new HashSet<>(contract.typeParameters());
         for (int index = 0; index < arguments.size(); index++) {
@@ -567,16 +590,13 @@ final class LambdaConstraintCollector {
                 expected = array.elementType();
             }
             final var actual = inferKnownType(arguments.get(index));
-            if (actual != null && !constrainContractArguments(
-                    expected, actual, contractParameters, substitutions)) {
+            if (actual != null && !constrainContractArguments(expected, actual, contractParameters, substitutions)) {
                 return null;
             }
         }
         if (contract.typeParameters().size() == 1) {
-            substitutions.putIfAbsent(contract.typeParameters().getFirst(),
-                    provisionalParameters.get(receiverIndex));
-        } else if (contract.typeParameters().stream().anyMatch(parameter ->
-                !substitutions.containsKey(parameter))) {
+            substitutions.putIfAbsent(contract.typeParameters().getFirst(), provisionalParameters.get(receiverIndex));
+        } else if (contract.typeParameters().stream().anyMatch(parameter -> !substitutions.containsKey(parameter))) {
             return null;
         }
         return substitutions;
@@ -626,40 +646,48 @@ final class LambdaConstraintCollector {
     }
 
     private boolean constrainContractArguments(
-            final TypeDescriptor pattern, final TypeDescriptor actual,
+            final TypeDescriptor pattern,
+            final TypeDescriptor actual,
             final Set<TypeParameterDescriptor> contractParameters,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
         if (pattern instanceof TypeParameterDescriptor parameter && contractParameters.contains(parameter)) {
             final var previous = substitutions.putIfAbsent(parameter, actual);
             return previous == null || previous.equals(actual);
         }
-        if (pattern instanceof GenericDescriptor expected && actual instanceof GenericDescriptor found
+        if (pattern instanceof GenericDescriptor expected
+                && actual instanceof GenericDescriptor found
                 && expected.baseType().equals(found.baseType())
                 && expected.typeParameters().size() == found.typeParameters().size()) {
             for (int index = 0; index < expected.typeParameters().size(); index++) {
-                if (!constrainContractArguments(expected.typeParameters().get(index),
-                        found.typeParameters().get(index), contractParameters, substitutions)) return false;
+                if (!constrainContractArguments(
+                        expected.typeParameters().get(index),
+                        found.typeParameters().get(index),
+                        contractParameters,
+                        substitutions)) return false;
             }
             return true;
         }
         if (pattern instanceof ArrayDescriptor expected && actual instanceof ArrayDescriptor found) {
-            return constrainContractArguments(expected.elementType(), found.elementType(),
-                    contractParameters, substitutions);
+            return constrainContractArguments(
+                    expected.elementType(), found.elementType(), contractParameters, substitutions);
         }
-        return pattern instanceof TypeParameterDescriptor || pattern.equals(actual)
+        return pattern instanceof TypeParameterDescriptor
+                || pattern.equals(actual)
                 || actual instanceof TypeParameterDescriptor;
     }
 
     private TypeDescriptor defaultContractType(final Stmt.ContractDecl contract, final int receiverIndex) {
         final var arguments = contract.typeParameters().stream()
-                .map(_ -> (TypeDescriptor) provisionalParameters.get(receiverIndex)).toList();
+                .map(_ -> (TypeDescriptor) provisionalParameters.get(receiverIndex))
+                .toList();
         return appliedContractType(contract, mapContractArguments(contract, arguments));
     }
 
     private TypeDescriptor appliedContractType(
             final Stmt.ContractDecl contract, final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
         final var arguments = contract.typeParameters().stream()
-                .map(parameter -> substitutions.get(parameter)).toList();
+                .map(parameter -> substitutions.get(parameter))
+                .toList();
         return arguments.isEmpty()
                 ? TypeDescriptor.ofName(contract.name().lexeme())
                 : TypeDescriptor.genericOf(TypeDescriptor.ofName(contract.name().lexeme()), arguments);
@@ -674,11 +702,13 @@ final class LambdaConstraintCollector {
         return substitutions;
     }
 
-    private void addUniqueMemberBound(final int parameterIndex, final Token member,
-                                      final List<TypeDescriptor> candidates) {
+    private void addUniqueMemberBound(
+            final int parameterIndex, final Token member, final List<TypeDescriptor> candidates) {
         final var distinct = new LinkedHashSet<>(candidates);
         if (distinct.size() > 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, member,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    member,
                     "Cannot infer a unique contract bound for member '" + member.lexeme()
                             + "' in this polymorphic lambda."));
         }
@@ -699,8 +729,8 @@ final class LambdaConstraintCollector {
             if (!(calleeType instanceof FunctionDescriptor function)) return;
             functionType = function;
         } else {
-            final var functionName = MemberInteropResolver.resolveFunctionName(
-                    context, call.callee.lexeme(), call.callee);
+            final var functionName =
+                    MemberInteropResolver.resolveFunctionName(context, call.callee.lexeme(), call.callee);
             final var declaration = functionName == null ? null : context.functions.get(functionName);
             if (declaration == null || declaration instanceof Stmt.ExtensionMethod) return;
             functionType = declaration.typeDescriptor();
@@ -717,7 +747,9 @@ final class LambdaConstraintCollector {
             if (lambdaIndex < 0) {
                 fixedParameters.add(typeParameter);
             } else {
-                mappedParameters.computeIfAbsent(typeParameter, _ -> new ArrayList<>()).add(lambdaIndex);
+                mappedParameters
+                        .computeIfAbsent(typeParameter, _ -> new ArrayList<>())
+                        .add(lambdaIndex);
             }
         }
         fixedParameters.forEach(mappedParameters::remove);
@@ -727,8 +759,8 @@ final class LambdaConstraintCollector {
             for (int index = 1; index < indexes.size(); index++) union(indexes.getFirst(), indexes.get(index));
         }
         final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>();
-        mappedParameters.forEach((parameter, indexes) ->
-                substitutions.put(parameter, provisionalParameters.get(indexes.getFirst())));
+        mappedParameters.forEach(
+                (parameter, indexes) -> substitutions.put(parameter, provisionalParameters.get(indexes.getFirst())));
         for (final var entry : mappedParameters.entrySet()) {
             final var lambdaIndex = entry.getValue().getFirst();
             for (final var bound : entry.getKey().bounds()) {
@@ -749,17 +781,17 @@ final class LambdaConstraintCollector {
         }
     }
 
-    private boolean containsTypeParameter(final TypeDescriptor type,
-                                         final TypeParameterDescriptor parameter) {
+    private boolean containsTypeParameter(final TypeDescriptor type, final TypeParameterDescriptor parameter) {
         if (type.equals(parameter)) return true;
         return switch (type) {
             case NullableDescriptor nullable -> containsTypeParameter(nullable.baseType(), parameter);
             case ReferenceDescriptor reference -> containsTypeParameter(reference.baseType(), parameter);
             case ArrayDescriptor array -> containsTypeParameter(array.elementType(), parameter);
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .anyMatch(argument -> containsTypeParameter(argument, parameter));
-            case FunctionDescriptor function -> containsTypeParameter(function.returnType(), parameter)
-                    || function.parameters().stream().anyMatch(value -> containsTypeParameter(value, parameter));
+            case GenericDescriptor generic ->
+                generic.typeParameters().stream().anyMatch(argument -> containsTypeParameter(argument, parameter));
+            case FunctionDescriptor function ->
+                containsTypeParameter(function.returnType(), parameter)
+                        || function.parameters().stream().anyMatch(value -> containsTypeParameter(value, parameter));
             default -> false;
         };
     }
@@ -772,8 +804,7 @@ final class LambdaConstraintCollector {
         return -1;
     }
 
-    private boolean acceptsArity(final int minimum, final int maximum, final boolean variadic,
-                                 final int actual) {
+    private boolean acceptsArity(final int minimum, final int maximum, final boolean variadic, final int actual) {
         return actual >= minimum && (variadic || actual <= maximum);
     }
 

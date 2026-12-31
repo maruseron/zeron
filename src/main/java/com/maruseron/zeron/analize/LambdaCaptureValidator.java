@@ -1,9 +1,8 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
-import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.SymbolTable;
@@ -18,15 +17,17 @@ import java.util.Set;
 
 final class LambdaCaptureValidator {
     private final SymbolTable symbols;
+    private final ResolutionDiagnostics diagnostics;
     private final String captureDescription;
     private final Map<String, Token> anonymousCaptures = new LinkedHashMap<>();
 
-    LambdaCaptureValidator(final SymbolTable symbols) {
-        this(symbols, "a lambda");
+    LambdaCaptureValidator(final ResolutionContext context) {
+        this(context, "a lambda");
     }
 
-    LambdaCaptureValidator(final SymbolTable symbols, final String captureDescription) {
-        this.symbols = symbols;
+    LambdaCaptureValidator(final ResolutionContext context, final String captureDescription) {
+        this.symbols = context.symbols;
+        this.diagnostics = context.diagnostics;
         this.captureDescription = captureDescription;
     }
 
@@ -45,8 +46,9 @@ final class LambdaCaptureValidator {
                 walkCaptureUsage(property.getterBody(), new HashSet<>());
             }
             if (property.setterBody() != null) {
-                walkCaptureUsage(property.setterBody(), new HashSet<>(Set.of(
-                        property.setterParameter().lexeme())));
+                walkCaptureUsage(
+                        property.setterBody(),
+                        new HashSet<>(Set.of(property.setterParameter().lexeme())));
             }
         }
         return List.copyOf(anonymousCaptures.values());
@@ -93,7 +95,7 @@ final class LambdaCaptureValidator {
                 if (value != null) walkCaptureUsage(value, localNames);
             }
             case Stmt.Expression(Expr expression) -> walkCaptureUsage(expression, localNames);
-            case Stmt.Var(Token name, TypeDescriptor _, Expr initializer, BindingMutability _, _) -> {
+            case Stmt.Var(Token name, TypeDescriptor _, Expr initializer, BindingMutability _, boolean isPublic) -> {
                 if (initializer != null) walkCaptureUsage(initializer, localNames);
                 localNames.add(name.lexeme());
             }
@@ -107,9 +109,19 @@ final class LambdaCaptureValidator {
                 loopNames.add(bind.lexeme());
                 walkCaptureUsage(body, loopNames);
             }
-            case Stmt.Function(Token _, List<Token> parameters, FunctionDescriptor _, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _,
-                               List<Stmt.ParameterRefinement> _, Stmt.ReturnRefinement _) -> {
+            case Stmt.Function(
+                    Token _,
+                    List<Token> parameters,
+                    FunctionDescriptor _,
+                    List<Stmt> body,
+                    boolean _,
+                    List<Expr> _,
+                    int _,
+                    boolean _,
+                    boolean _,
+                    String _,
+                    List<Stmt.ParameterRefinement> _,
+                    Stmt.ReturnRefinement _) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 for (final var parameter : parameters) {
                     nestedNames.add(parameter.lexeme());
@@ -198,10 +210,12 @@ final class LambdaCaptureValidator {
                 for (final var arm : match.effectArms) {
                     final var armNames = new HashSet<>(localNames);
                     arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
-                    if (arm.suppressedBinding() != null) armNames.add(arm.suppressedBinding().lexeme());
+                    if (arm.suppressedBinding() != null)
+                        armNames.add(arm.suppressedBinding().lexeme());
                     if (arm.guard() != null) walkCaptureUsage(arm.guard(), armNames);
                     final var bodyNames = new HashSet<>(armNames);
-                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    if (arm.resumeBinding() != null)
+                        bodyNames.add(arm.resumeBinding().lexeme());
                     walkCaptureUsage(arm.expression(), bodyNames);
                 }
             }
@@ -252,15 +266,17 @@ final class LambdaCaptureValidator {
                 if (localNames.contains(variable.name.lexeme())) return;
                 if (symbols.containsSymbol(variable.name)
                         && symbols.getSymbol(variable.name).mutability().isReassignable()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             variable.name,
-                            "Cannot capture mutable binding '" + variable.name.lexeme()
-                                    + "' in " + captureDescription + "."));
+                            "Cannot capture mutable binding '" + variable.name.lexeme() + "' in " + captureDescription
+                                    + "."));
                 }
                 if (symbols.containsSymbol(variable.name)
                         && symbols.getSymbol(variable.name).lvt() != SymbolTable.GLOBAL
                         && variable.name.type() != com.maruseron.zeron.scan.TokenType.THIS) {
-                    anonymousCaptures.putIfAbsent(variable.name.lexeme(),
+                    anonymousCaptures.putIfAbsent(
+                            variable.name.lexeme(),
                             symbols.getSymbol(variable.name).name());
                 }
             }
@@ -268,8 +284,7 @@ final class LambdaCaptureValidator {
         }
     }
 
-    private static Set<String> namesWithConditionBindings(final Expr condition,
-                                                           final Set<String> localNames) {
+    private static Set<String> namesWithConditionBindings(final Expr condition, final Set<String> localNames) {
         final var names = new HashSet<>(localNames);
         final var candidate = condition instanceof Expr.Grouping grouping ? grouping.expression : condition;
         if (candidate instanceof Expr.SumCaseTest test) {

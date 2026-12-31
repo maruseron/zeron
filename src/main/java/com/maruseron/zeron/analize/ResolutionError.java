@@ -19,12 +19,11 @@ public final class ResolutionError extends RuntimeException {
         this(catalogEntry, token, message, null);
     }
 
-    public ResolutionError(DiagnosticCatalog.Entry catalogEntry,
-                           Token token,
-                           String message,
-                           String sourcePath) {
-        this(Diagnostic.atToken(Objects.requireNonNull(catalogEntry),
-                Objects.requireNonNull(token), sourcePath, message), token);
+    public ResolutionError(DiagnosticCatalog.Entry catalogEntry, Token token, String message, String sourcePath) {
+        this(
+                Diagnostic.atToken(
+                        Objects.requireNonNull(catalogEntry), Objects.requireNonNull(token), sourcePath, message),
+                token);
     }
 
     private ResolutionError(final Diagnostic diagnostic, final Token token) {
@@ -38,13 +37,21 @@ public final class ResolutionError extends RuntimeException {
         this(diagnostic, null);
     }
 
-    public static ResolutionError withHelp(final DiagnosticCatalog.Entry catalogEntry,
-                                           final Token token,
-                                           final String message,
-                                           final DiagnosticHelp help) {
+    /// Resolution errors are abort signals used as control flow. Skip stack capture so every
+    /// reported error and every caught probe stays cheap.
+    @Override
+    public Throwable fillInStackTrace() {
+        return this;
+    }
+
+    public static ResolutionError withHelp(
+            final DiagnosticCatalog.Entry catalogEntry,
+            final Token token,
+            final String message,
+            final DiagnosticHelp help) {
         final var diagnostic = Diagnostic.atToken(
-            Objects.requireNonNull(catalogEntry),
-            Objects.requireNonNull(token), null, message).withHelps(List.of(Objects.requireNonNull(help)));
+                        Objects.requireNonNull(catalogEntry), Objects.requireNonNull(token), null, message)
+                .withHelps(List.of(Objects.requireNonNull(help)));
         return new ResolutionError(diagnostic, token);
     }
 
@@ -69,9 +76,14 @@ public final class ResolutionError extends RuntimeException {
         final var diagnosticSourcePath = span.sourcePath() == null ? fallbackSourcePath : span.sourcePath();
         if (Objects.equals(span.sourcePath(), diagnosticSourcePath)) return diagnostic;
 
-        return new Diagnostic(diagnostic.code(), diagnostic.severity(), diagnostic.message(),
+        return new Diagnostic(
+                diagnostic.code(),
+                diagnostic.severity(),
+                diagnostic.message(),
                 new SourceSpan(diagnosticSourcePath, span.start(), span.end()),
-                diagnostic.labels(), diagnostic.notes(), diagnostic.helps(),
+                diagnostic.labels(),
+                diagnostic.notes(),
+                diagnostic.helps(),
                 diagnostic.suggestions());
     }
 }

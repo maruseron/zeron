@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.BindingMutability;
@@ -52,9 +51,11 @@ final class AffinityFlow {
         final LinkedHashSet<Token> usedBorrowed = new LinkedHashSet<>();
         final LinkedHashSet<Token> usedCallScoped = new LinkedHashSet<>();
 
-        CaptureFrame(final Token where, final IdentityHashMap<Token, String> enclosing,
-                     final IdentityHashMap<Token, String> enclosingBorrowed,
-                     final IdentityHashMap<Token, String> enclosingCallScoped) {
+        CaptureFrame(
+                final Token where,
+                final IdentityHashMap<Token, String> enclosing,
+                final IdentityHashMap<Token, String> enclosingBorrowed,
+                final IdentityHashMap<Token, String> enclosingCallScoped) {
             this.where = where;
             this.enclosing = enclosing;
             this.enclosingBorrowed = enclosingBorrowed;
@@ -111,8 +112,10 @@ final class AffinityFlow {
         final var frame = captures.pop();
         try {
             for (final var declaration : frame.used) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        frame.where, "A 'once' value cannot be captured by a lambda; the closure could "
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        frame.where,
+                        "A 'once' value cannot be captured by a lambda; the closure could "
                                 + "consume it more than once."));
             }
             if (!frame.usedBorrowed.isEmpty() || !frame.usedCallScoped.isEmpty()) {
@@ -147,8 +150,7 @@ final class AffinityFlow {
 
     boolean isCallScoped(final Expr expression) {
         if (expression == null) return false;
-        if (expression instanceof Expr.Lambda lambda
-                && callScopedLambdas.containsKey(lambda.arrow)) {
+        if (expression instanceof Expr.Lambda lambda && callScopedLambdas.containsKey(lambda.arrow)) {
             return true;
         }
         final var declaration = declarationOf(expression);
@@ -213,9 +215,10 @@ final class AffinityFlow {
             case null -> false;
             case Expr.Property ignored -> true;
             case Expr.Index ignored -> true;
-            case Expr.Variable variable -> variable.implicitFieldReceiver() != null
-                    || variable.name.type() == TokenType.THIS
-                    || resolvesToGlobal(variable.name);
+            case Expr.Variable variable ->
+                variable.implicitFieldReceiver() != null
+                        || variable.name.type() == TokenType.THIS
+                        || resolvesToGlobal(variable.name);
             case Expr.Grouping grouping -> isNonMovablePlace(grouping.expression);
             case Expr.Cast cast -> isNonMovablePlace(cast.value);
             case Expr.Unsafe unsafe -> isNonMovablePlace(unsafe.expression);
@@ -262,7 +265,8 @@ final class AffinityFlow {
 
     private Token movableSymbol(final Token name) {
         final var binding = context.symbols.containsSymbol(name)
-                ? context.symbols.getSymbol(name) : context.symbols.getAnySymbol(name);
+                ? context.symbols.getSymbol(name)
+                : context.symbols.getAnySymbol(name);
         if (binding == null || binding.lvt() == SymbolTable.GLOBAL) return null;
         return binding.name();
     }
@@ -273,24 +277,29 @@ final class AffinityFlow {
         final var declaration = declarationOf(expression);
         if (declaration == null) {
             if (isNonMovablePlace(expression)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        where,
                         "A 'once' value can only be consumed on a movable local or parameter; this "
                                 + "value is not movable."));
             }
             return;
         }
         final var name = declaration.lexeme();
-        if (context.frame.flowState.isConsumed(declaration)
-                && consumedArguments.get(expression) == declaration) return;
+        if (context.frame.flowState.isConsumed(declaration) && consumedArguments.get(expression) == declaration) return;
         if (context.frame.flowState.isConsumed(declaration)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
-                    "A 'once' value was already consumed; '" + name + "' cannot be passed to "
-                            + operation + " again."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
+                    "A 'once' value was already consumed; '" + name + "' cannot be passed to " + operation
+                            + " again."));
             return;
         }
         final var declarationDepth = context.frame.flowState.affineLoopDepth(declaration);
         if (declarationDepth >= 0 && declarationDepth < context.frame.loopDepth) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "Cannot consume a 'once' value inside a loop; it cannot be reinitialized between "
                             + "iterations."));
             return;
@@ -306,14 +315,15 @@ final class AffinityFlow {
     }
 
     /// A binding initialized from an affine value becomes affine, and the source binding is moved.
-    void initializeLocal(final Token local, final Expr initializer,
-                         final BindingMutability mutability, final boolean global) {
+    void initializeLocal(
+            final Token local, final Expr initializer, final BindingMutability mutability, final boolean global) {
         context.frame.flowState.clearConsumed(local);
         if (initializer != null && isCallScoped(initializer)) {
             if (global) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        local, "A lambda that captures a borrowed value is call-scoped and cannot "
-                                + "outlive the call."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        local,
+                        "A lambda that captures a borrowed value is call-scoped and cannot " + "outlive the call."));
                 return;
             }
             context.frame.flowState.markCallScoped(local);
@@ -321,9 +331,10 @@ final class AffinityFlow {
         }
         if (initializer != null && isBorrowed(initializer)) {
             if (global) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        local, "A 'borrow' parameter cannot be stored, returned, or used as an "
-                                + "effect payload."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        local,
+                        "A 'borrow' parameter cannot be stored, returned, or used as an " + "effect payload."));
                 return;
             }
             context.frame.flowState.markBorrowed(local);
@@ -331,24 +342,30 @@ final class AffinityFlow {
         }
         if (initializer == null || !isAffine(initializer)) return;
         if (global) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                    local, "A 'once' value cannot be stored in a global."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE, local, "A 'once' value cannot be stored in a global."));
             return;
         }
         if (mutability.isReassignable()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                    local, "A 'once' value can initialize only an immutable 'let' binding."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    local,
+                    "A 'once' value can initialize only an immutable 'let' binding."));
         }
         final var source = declarationOf(initializer);
         if (source != null) {
             if (context.frame.flowState.isConsumed(source)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        local, "'" + source.lexeme() + "' was already consumed and cannot be moved again."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        local,
+                        "'" + source.lexeme() + "' was already consumed and cannot be moved again."));
             } else {
                 final var declarationDepth = context.frame.flowState.affineLoopDepth(source);
                 if (declarationDepth >= 0 && declarationDepth < context.frame.loopDepth) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                            local, "Cannot consume a 'once' value inside a loop; it cannot be "
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                            local,
+                            "Cannot consume a 'once' value inside a loop; it cannot be "
                                     + "reinitialized between iterations."));
                 } else {
                     context.frame.flowState.markConsumed(source);
@@ -365,9 +382,12 @@ final class AffinityFlow {
     void checkArgument(final Expr argument, final ParameterMode mode, final Token where) {
         if (argument == null) return;
         final var declaration = declarationOf(argument);
-        if (declaration != null && context.frame.flowState.isConsumed(declaration)
+        if (declaration != null
+                && context.frame.flowState.isConsumed(declaration)
                 && consumedArguments.get(argument) != declaration) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     mode == ParameterMode.BORROW
                             ? "The 'once' value '" + declaration.lexeme()
                                     + "' was already consumed and cannot be borrowed."
@@ -381,14 +401,18 @@ final class AffinityFlow {
             return;
         }
         if (isBorrowed(argument)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     mode == ParameterMode.ONCE
                             ? "A 'borrow' parameter cannot be passed to a 'once' parameter."
                             : "A 'borrow' parameter cannot be passed to an ordinary parameter."));
             return;
         }
         if (isCallScoped(argument)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
             return;
         }
@@ -397,21 +421,22 @@ final class AffinityFlow {
             return;
         }
         if (isAffine(argument)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "Cannot use a 'once' value as an ordinary argument; pass it to a 'once' parameter "
                             + "or call a 'borrow' member."));
         }
     }
 
-    void checkArguments(final Token where, final List<Expr> arguments,
-                        final FunctionDescriptor descriptor) {
+    void checkArguments(final Token where, final List<Expr> arguments, final FunctionDescriptor descriptor) {
         checkArguments(where, arguments, descriptor, 0);
     }
 
     /// @param offset descriptor positions consumed by the receiver, so an extension method's first
     ///               parameter is not compared with its first argument.
-    void checkArguments(final Token where, final List<Expr> arguments,
-                        final FunctionDescriptor descriptor, final int offset) {
+    void checkArguments(
+            final Token where, final List<Expr> arguments, final FunctionDescriptor descriptor, final int offset) {
         if (descriptor == null) return;
         for (int index = 0; index < arguments.size() && index + offset < descriptor.arity(); index++) {
             final var parameterIndex = index + offset;
@@ -419,8 +444,10 @@ final class AffinityFlow {
             final var mode = declared == ParameterMode.BORROW
                     ? ParameterMode.BORROW
                     : descriptor.isOnceParameter(parameterIndex)
-                            || ContainerQualifiers.isOnce(descriptor.parameters().get(parameterIndex))
-                            ? ParameterMode.ONCE : ParameterMode.ORDINARY;
+                                    || ContainerQualifiers.isOnce(
+                                            descriptor.parameters().get(parameterIndex))
+                            ? ParameterMode.ONCE
+                            : ParameterMode.ORDINARY;
             checkArgument(arguments.get(index), mode, where);
         }
     }
@@ -429,9 +456,10 @@ final class AffinityFlow {
         if (checkedMemberCalls.put(call, Boolean.TRUE) != null) return;
         final var receiver = declarationOf(call.receiver);
         if (receiver != null && context.frame.flowState.isConsumed(receiver)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                    call.name, "A 'once' value was already consumed; '" + receiver.lexeme()
-                            + "' cannot be used again."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    call.name,
+                    "A 'once' value was already consumed; '" + receiver.lexeme() + "' cannot be used again."));
             return;
         }
         final var descriptor = resolvedDescriptor(call);
@@ -442,33 +470,35 @@ final class AffinityFlow {
         // transfers the element, and the element stays at-most-once. ZEP-0237 makes the lookup per
         // declared position, so `get` on a map reads the affinity of the value position. The
         // affinity may come from the position or from an affine binding of a plain application.
-        final var elementPosition = applied != null
-                ? ContainerQualifiers.elementPosition(context, applied, call) : -1;
-        final var affineReceiverView = applied != null && elementPosition >= 0
+        final var elementPosition = applied != null ? ContainerQualifiers.elementPosition(context, applied, call) : -1;
+        final var affineReceiverView = applied != null
+                && elementPosition >= 0
                 && (applied.isOnceAt(elementPosition) || isAffine(call.receiver));
         // A resolved call-site descriptor can be a rebuilt copy; the source method keeps the
         // declaration's receiver mode.
         final var sourceDescriptor = call.resolvedSourceMethod() != null
-                ? call.resolvedSourceMethod().typeDescriptor() : null;
-        final var consumesReceiver = descriptor != null && (extension
-                ? descriptor.isOnceParameter(0)
-                : descriptor.onceReceiver())
-                || sourceDescriptor != null && (extension
-                    ? sourceDescriptor.isOnceParameter(0)
-                    : sourceDescriptor.onceReceiver())
-                || affineReceiverView;
+                ? call.resolvedSourceMethod().typeDescriptor()
+                : null;
+        final var consumesReceiver =
+                descriptor != null && (extension ? descriptor.isOnceParameter(0) : descriptor.onceReceiver())
+                        || sourceDescriptor != null
+                                && (extension ? sourceDescriptor.isOnceParameter(0) : sourceDescriptor.onceReceiver())
+                        || affineReceiverView;
         final var borrowsReceiver = descriptor != null && descriptor.borrowReceiver()
                 || sourceDescriptor != null && sourceDescriptor.borrowReceiver();
         if (isBorrowed(call.receiver) && consumesReceiver) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                    call.name, "A 'borrow' parameter cannot be consumed; '" + call.name.lexeme()
-                            + "' consumes its receiver."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    call.name,
+                    "A 'borrow' parameter cannot be consumed; '" + call.name.lexeme() + "' consumes its receiver."));
         }
         final var sealed = isSealed(call.receiver);
         if (sealed && !consumesReceiver && !borrowsReceiver) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                    call.name, "A 'once' value can only be used through 'once' or 'borrow' members; '"
-                            + call.name.lexeme() + "' is neither."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    call.name,
+                    "A 'once' value can only be used through 'once' or 'borrow' members; '" + call.name.lexeme()
+                            + "' is neither."));
         }
         final var introduction = introduceAffineContainer(call);
         if (descriptor != null) {
@@ -489,20 +519,23 @@ final class AffinityFlow {
     private boolean introduceAffineContainer(final Expr.MemberCall call) {
         if (call.resolvedClassName() == null) return false;
         final var declaration = context.classes.get(call.resolvedClassName());
-        if (declaration == null || declaration.typeParameters().stream()
-                .noneMatch(parameter -> parameter.admitsOnceArguments())) return false;
+        if (declaration == null
+                || declaration.typeParameters().stream().noneMatch(parameter -> parameter.admitsOnceArguments()))
+            return false;
         var introduced = false;
         for (final var argument : call.arguments) {
             if (isBorrowed(argument)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        call.name, "A 'borrow' parameter cannot be stored, returned, or used as an "
-                                + "effect payload."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        call.name,
+                        "A 'borrow' parameter cannot be stored, returned, or used as an " + "effect payload."));
                 continue;
             }
             if (isCallScoped(argument)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        call.name, "A lambda that captures a borrowed value is call-scoped and cannot "
-                                + "outlive the call."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        call.name,
+                        "A lambda that captures a borrowed value is call-scoped and cannot " + "outlive the call."));
                 continue;
             }
             if (!isAffine(argument)) continue;
@@ -516,29 +549,37 @@ final class AffinityFlow {
     void checkProperty(final Expr.Property property) {
         if (property.borrowReceiverProperty()) return;
         if (isSealed(property.receiver)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                    property.name, "A 'once' value cannot read field or property '"
-                            + property.name.lexeme() + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    property.name,
+                    "A 'once' value cannot read field or property '" + property.name.lexeme() + "'."));
         }
     }
 
     void checkReturn(final Expr value, final Token where) {
         if (value == null) return;
         final var constructorOwner = context.frame.constructorFreshnessOwner;
-        if (constructorOwner != null && context.frame.callableReceivers.isEmpty()
+        if (constructorOwner != null
+                && context.frame.callableReceivers.isEmpty()
                 && !isFreshConstructionRoot(value, constructorOwner)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'once' constructor must return a fresh instance of '" + constructorOwner
                             + "' rooted in construction or delegation."));
             return;
         }
         if (isBorrowed(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'borrow' parameter cannot be returned through an ordinary or 'once' result."));
             return;
         }
         if (isCallScoped(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
             return;
         }
@@ -550,7 +591,9 @@ final class AffinityFlow {
                 consume(value, where, "an admitted 'once' container");
                 return;
             }
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'once' value cannot leave through an ordinary result; declare the result 'once'."));
             return;
         }
@@ -559,33 +602,42 @@ final class AffinityFlow {
 
     void rejectStore(final Expr value, final Token where, final String destination) {
         if (isBorrowed(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'borrow' parameter cannot be stored, returned, or used as an effect payload."));
             return;
         }
         if (isCallScoped(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A lambda that captures a borrowed value is call-scoped and cannot outlive the call."));
             return;
         }
         if (isUsedUp(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'once' value cannot be stored in " + destination + "."));
         }
     }
 
     void rejectIndexing(final Expr value, final Token where) {
         if (isSealed(value)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
                     "A 'once' value cannot be indexed; its elements would escape the binding."));
         }
     }
 
     void rejectIteration(final Expr iterable, final Token where) {
         if (isSealed(iterable)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
-                    "A 'once' value cannot be iterated or ranged over; its elements would escape the "
-                            + "binding."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                    where,
+                    "A 'once' value cannot be iterated or ranged over; its elements would escape the " + "binding."));
         }
     }
 
@@ -611,15 +663,19 @@ final class AffinityFlow {
     private void rejectPayloadArguments(final List<Expr> arguments, final Token where) {
         for (final var argument : arguments) {
             if (isBorrowed(argument)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
-                        where, "A 'borrow' parameter cannot be stored, returned, or used as an "
-                                + "effect payload."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        where,
+                        "A 'borrow' parameter cannot be stored, returned, or used as an " + "effect payload."));
             } else if (isCallScoped(argument)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
-                        "A lambda that captures a borrowed value is call-scoped and cannot outlive "
-                                + "the call."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        where,
+                        "A lambda that captures a borrowed value is call-scoped and cannot outlive " + "the call."));
             } else if (isAffine(argument)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ONCE_VALUE_USE, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_ONCE_VALUE_USE,
+                        where,
                         "A 'once' value cannot be raised as an effect payload; the handler would own it "
                                 + "as well."));
             }
@@ -647,16 +703,18 @@ final class AffinityFlow {
             case Expr.Cast cast -> isFreshConstructionRoot(cast.value, ownerName);
             case Expr.Unsafe unsafe -> isFreshConstructionRoot(unsafe.expression, ownerName);
             case Expr.ValueBlock block -> isFreshConstructionRoot(block.value, ownerName);
-            case Expr.If condition -> isFreshConstructionRoot(condition.thenExpr, ownerName)
-                    && isFreshConstructionRoot(condition.elseExpr, ownerName);
+            case Expr.If condition ->
+                isFreshConstructionRoot(condition.thenExpr, ownerName)
+                        && isFreshConstructionRoot(condition.elseExpr, ownerName);
             case Expr.Match match -> {
                 final var producingArms = new ArrayList<Expr>();
                 for (final var arm : match.arms) producingArms.add(arm.expression());
                 for (final var arm : match.effectArms) {
                     if (arm.resumeBinding() == null) producingArms.add(arm.expression());
                 }
-                yield !producingArms.isEmpty() && producingArms.stream()
-                        .allMatch(armExpression -> isFreshConstructionRoot(armExpression, ownerName));
+                yield !producingArms.isEmpty()
+                        && producingArms.stream()
+                                .allMatch(armExpression -> isFreshConstructionRoot(armExpression, ownerName));
             }
             case Expr.MemberCall call -> ownerName.equals(call.resolvedClassName());
             default -> false;
@@ -665,9 +723,12 @@ final class AffinityFlow {
 
     private static FunctionDescriptor resolvedDescriptor(final Expr.MemberCall call) {
         if (call.resolvedDescriptor() != null) return call.resolvedDescriptor();
-        if (call.resolvedSourceMethod() != null) return call.resolvedSourceMethod().typeDescriptor();
-        if (call.resolvedContractMethod() != null) return call.resolvedContractMethod().typeDescriptor();
-        if (call.resolvedExtensionMethod() != null) return call.resolvedExtensionMethod().typeDescriptor();
+        if (call.resolvedSourceMethod() != null)
+            return call.resolvedSourceMethod().typeDescriptor();
+        if (call.resolvedContractMethod() != null)
+            return call.resolvedContractMethod().typeDescriptor();
+        if (call.resolvedExtensionMethod() != null)
+            return call.resolvedExtensionMethod().typeDescriptor();
         return null;
     }
 }

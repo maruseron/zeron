@@ -7,33 +7,52 @@ import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticHelp;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.IntrinsicId;
+import com.maruseron.zeron.domain.IterationProtocol;
+import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.domain.NewtypeRepresentations;
+import com.maruseron.zeron.domain.NominalDescriptor;
+import com.maruseron.zeron.domain.ReceiverContext;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ResolvedIntrinsicOperation;
+import com.maruseron.zeron.domain.SinkProtocol;
+import com.maruseron.zeron.domain.StringDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeFormatter;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
+import com.maruseron.zeron.domain.UnitDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class Resolver {
-    public record IterationProtocol(String iterableName, String iteratorName, boolean scoped,
-                                    String iteratorMethodName) {}
-    public record SinkProtocol(String sinkName, String addName) {}
-
-    public record DefaultMethodSelection(String ownerName, Stmt.ContractMethod method,
-                                         FunctionDescriptor instantiatedType,
-                                         TypeDescriptor receiverPattern) {}
+    public record DefaultMethodSelection(
+            String ownerName,
+            Stmt.ContractMethod method,
+            FunctionDescriptor instantiatedType,
+            TypeDescriptor receiverPattern) {}
 
     static final AtomicInteger LAMBDA_TYPE_SCOPES = new AtomicInteger(Integer.MIN_VALUE + 1_000);
 
-    public static final Token SYNTHETIC_IDENTIFIER = new Token(
-            TokenType.IDENTIFIER,"<synthetic>", null, -1);
+    public static final Token SYNTHETIC_IDENTIFIER = new Token(TokenType.IDENTIFIER, "<synthetic>", null, -1);
 
-    public static final Stmt SYNTHETIC_VAR = new Stmt.Var(
-            SYNTHETIC_IDENTIFIER,
-            TypeDescriptor.ofNever(),
-            null,
-            BindingMutability.IMMUTABLE);
-            
+    public static final Stmt SYNTHETIC_VAR =
+            new Stmt.Var(SYNTHETIC_IDENTIFIER, TypeDescriptor.ofNever(), null, BindingMutability.IMMUTABLE);
+
     public static final Stmt SYNTHETIC_FUN = new Stmt.Function(
             SYNTHETIC_IDENTIFIER,
             List.of(),
@@ -42,35 +61,36 @@ public final class Resolver {
             false);
 
     static String qualify(final String ownerPackage, final String simpleName) {
-        return ownerPackage == null || ownerPackage.isEmpty()
-                ? simpleName
-                : ownerPackage + "." + simpleName;
+        return ownerPackage == null || ownerPackage.isEmpty() ? simpleName : ownerPackage + "." + simpleName;
     }
 
     static ResolutionResult resolve(final ResolutionContext context, final List<Stmt> statements) {
-        return resolveUnits(context,
-                List.of(new CompilationUnit(null, context.packageName, statements)));
+        return resolveUnits(context, List.of(new CompilationUnit(null, context.packageName, statements)));
     }
 
-    static ResolutionResult resolveUnits(
-            final ResolutionContext context, final List<CompilationUnit> units) {
+    static ResolutionResult resolveUnits(final ResolutionContext context, final List<CompilationUnit> units) {
         context.entrySourcePath = units.isEmpty() ? null : units.getFirst().sourcePath();
         for (final var unit : units) {
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = entry.declaration();
                 if (declaration instanceof Stmt.AnnotationDeclaration annotation) {
-                    final var simpleName = annotation.name().lexeme()
+                    final var simpleName = annotation
+                            .name()
+                            .lexeme()
                             .substring(annotation.name().lexeme().lastIndexOf('.') + 1);
                     final var packageAndNamespace = entry.namespaceName() == null
                             ? unit.packageName()
-                            : unit.packageName().isEmpty() ? entry.namespaceName()
+                            : unit.packageName().isEmpty()
+                                    ? entry.namespaceName()
                                     : unit.packageName() + "." + entry.namespaceName();
-                    final var qualifiedName = packageAndNamespace.isEmpty()
-                            ? simpleName : packageAndNamespace + "." + simpleName;
+                    final var qualifiedName =
+                            packageAndNamespace.isEmpty() ? simpleName : packageAndNamespace + "." + simpleName;
                     context.annotationDeclarations.putIfAbsent(qualifiedName, annotation);
                 }
-                if (declaration instanceof Stmt.ClassDecl || declaration instanceof Stmt.ContractDecl
-                        || declaration instanceof Stmt.SumDecl || declaration instanceof Stmt.ProductDecl
+                if (declaration instanceof Stmt.ClassDecl
+                        || declaration instanceof Stmt.ContractDecl
+                        || declaration instanceof Stmt.SumDecl
+                        || declaration instanceof Stmt.ProductDecl
                         || declaration instanceof Stmt.NewtypeDecl) {
                     final var declarationName = declarationName(declaration);
                     if (declarationName != null) {
@@ -80,9 +100,13 @@ public final class Resolver {
                 if (declarationName(declaration) != null
                         && (declaration instanceof Stmt.FunctionDeclaration || declaration instanceof Stmt.Var)) {
                     final var qualifiedName = entry.namespaceName() == null
-                            ? qualify(unit.packageName(), declarationName(declaration).lexeme())
-                            : NamespaceMembers.qualifiedName(unit.packageName(), entry.namespaceName(),
-                                declarationName(declaration).lexeme());
+                            ? qualify(
+                                    unit.packageName(),
+                                    declarationName(declaration).lexeme())
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(),
+                                    entry.namespaceName(),
+                                    declarationName(declaration).lexeme());
                     context.declarationPackages.put(qualifiedName, unit.packageName());
                     if (entry.namespaceName() != null) {
                         context.namespaceMemberPackages.put(qualifiedName, unit.packageName());
@@ -91,9 +115,10 @@ public final class Resolver {
                 context.sourcePathsByDeclaration.put(declaration, unit.sourcePath());
                 if (entry.namespaceName() != null) {
                     context.namespaceNamesByDeclaration.put(declaration, entry.namespaceName());
-                    context.namespaces.add(unit.packageName().isEmpty()
-                            ? entry.namespaceName()
-                            : unit.packageName() + "." + entry.namespaceName());
+                    context.namespaces.add(
+                            unit.packageName().isEmpty()
+                                    ? entry.namespaceName()
+                                    : unit.packageName() + "." + entry.namespaceName());
                 }
                 final var name = declarationName(declaration);
                 if (name != null) context.sourcePathsByToken.put(name, unit.sourcePath());
@@ -104,26 +129,40 @@ public final class Resolver {
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = entry.declaration();
                 if (declaration instanceof Stmt.ClassDecl classDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(classDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(classDeclaration)));
                 } else if (declaration instanceof Stmt.ContractDecl contractDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(contractDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(contractDeclaration)));
                 } else if (declaration instanceof Stmt.SumDecl sumDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(sumDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(sumDeclaration)));
                 } else if (declaration instanceof Stmt.ProductDecl productDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(productDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(productDeclaration)));
                 } else if (declaration instanceof Stmt.NewtypeDecl newtypeDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(newtypeDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(newtypeDeclaration)));
                 } else if (declaration instanceof Stmt.EffectAliasDecl aliasDeclaration) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(aliasDeclaration)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(aliasDeclaration)));
                 } else if (declaration instanceof Stmt.ExternalClass externalClass) {
-                    attempt(context, () -> context.declarationRegistrar.registerTypes(
-                            unit.packageName(), List.of(externalClass)));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTypes(
+                                    unit.packageName(), List.of(externalClass)));
                 }
             }
         }
@@ -135,8 +174,10 @@ public final class Resolver {
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = entry.declaration();
                 if (declaration instanceof Stmt.Var variable) {
-                    attempt(context, () -> context.declarationRegistrar.registerTopLevelValue(
-                            unit, variable, entry.namespaceName()));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerTopLevelValue(
+                                    unit, variable, entry.namespaceName()));
                 }
                 if (!(declaration instanceof Stmt.FunctionDeclaration function)) continue;
                 TypeResolver.resolveTypeNames(context, function.typeDescriptor(), function.name());
@@ -144,23 +185,31 @@ public final class Resolver {
                     TypeResolver.resolveTypeNames(context, extension.receiverType(), function.name());
                 }
                 if (unitIndex > 0 && function.typeDescriptor().returnType() instanceof InferDescriptor) {
-                    attempt(context, () -> Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, function.name(),
-                            "Non-entry compilation-unit functions require an explicit return type.")));
+                    attempt(
+                            context,
+                            () -> context.diagnostics.abort(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE,
+                                    function.name(),
+                                    "Non-entry compilation-unit functions require an explicit return type.")));
                     continue;
                 }
                 if (!(function.typeDescriptor().returnType() instanceof InferDescriptor)) {
-                    attempt(context, () -> context.declarationRegistrar.registerFunction(
-                            unit.packageName(), entry.namespaceName(), function));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.registerFunction(
+                                    unit.packageName(), entry.namespaceName(), function));
                 }
             }
         }
         for (final var value : context.topLevelValues.entrySet()) {
             if (context.functions.containsKey(value.getKey())) {
                 context.currentSourcePath = context.sourcePath(value.getValue());
-                attempt(context, () -> Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, value.getValue().name(),
-                        "A top-level function and value cannot share the name '" + value.getKey() + "'.")));
+                attempt(
+                        context,
+                        () -> context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                                value.getValue().name(),
+                                "A top-level function and value cannot share the name '" + value.getKey() + "'.")));
             }
         }
         final var importsByUnit = new IdentityHashMap<CompilationUnit, ImportResolver.ImportEnvironment>();
@@ -184,8 +233,7 @@ public final class Resolver {
                     for (final var parameter : annotation.parameters()) {
                         TypeResolver.resolveTypeNames(context, parameter.type(), parameter.name());
                         if (parameter.defaultValue() != null) {
-                            attempt(context, () -> AnnotationResolver.validateDefault(
-                                    context, unit, parameter));
+                            attempt(context, () -> AnnotationResolver.validateDefault(context, unit, parameter));
                         }
                     }
                 }
@@ -221,8 +269,13 @@ public final class Resolver {
             context.invalidImportAliases = invalidAliasesByUnit.get(unit);
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 if (entry.declaration() instanceof Stmt.ExternalClass externalClass) {
-                    attempt(context, () -> context.declarationRegistrar.validateExternalClass(
-                            externalClass, qualify(unit.packageName(), externalClass.name().lexeme())));
+                    attempt(
+                            context,
+                            () -> context.declarationRegistrar.validateExternalClass(
+                                    externalClass,
+                                    qualify(
+                                            unit.packageName(),
+                                            externalClass.name().lexeme())));
                 }
             }
         }
@@ -238,22 +291,30 @@ public final class Resolver {
                     for (final var method : externalClass.methods()) {
                         final var javaMethod = javaClass.methods().stream()
                                 .filter(candidate -> DeclarationRegistry.matchesExternalMethod(method, candidate))
-                                .findFirst().orElse(null);
+                                .findFirst()
+                                .orElse(null);
                         if (javaMethod != null) {
-                            attempt(context, () -> MemberInteropResolver.validateExternalExceptionMappings(
-                                    context, method, javaMethod));
+                            attempt(
+                                    context,
+                                    () -> MemberInteropResolver.validateExternalExceptionMappings(
+                                            context, method, javaMethod));
                         }
                     }
                     for (final var constructor : externalClass.constructors()) {
-                        constructor.parameterTypes().forEach(parameterType ->
-                                TypeResolver.resolveTypeNames(context, parameterType, constructor.name()));
+                        constructor
+                                .parameterTypes()
+                                .forEach(parameterType ->
+                                        TypeResolver.resolveTypeNames(context, parameterType, constructor.name()));
                         final var javaConstructor = javaClass.methods().stream()
-                                .filter(candidate -> DeclarationRegistry.matchesExternalConstructor(
-                                        constructor, candidate))
-                                .findFirst().orElse(null);
+                                .filter(candidate ->
+                                        DeclarationRegistry.matchesExternalConstructor(constructor, candidate))
+                                .findFirst()
+                                .orElse(null);
                         if (javaConstructor != null) {
-                            attempt(context, () -> MemberInteropResolver.validateExternalExceptionMappings(
-                                    context, constructor, javaConstructor));
+                            attempt(
+                                    context,
+                                    () -> MemberInteropResolver.validateExternalExceptionMappings(
+                                            context, constructor, javaConstructor));
                         }
                     }
                 } else if (entry.declaration() instanceof Stmt.ExternalFunction externalFunction) {
@@ -262,8 +323,7 @@ public final class Resolver {
                         if (binding == null) return;
                         final var mappings = MemberInteropResolver.resolveExternalFunctionExceptionMappings(
                                 context, externalFunction);
-                        context.externalFunctionBindings.put(externalFunction,
-                                binding.withExceptionMappings(mappings));
+                        context.externalFunctionBindings.put(externalFunction, binding.withExceptionMappings(mappings));
                     });
                 }
             }
@@ -277,16 +337,20 @@ public final class Resolver {
                 final var declaration = entry.declaration();
                 final var contractUses = declaration instanceof Stmt.ClassDecl classDeclaration
                         ? java.util.stream.Stream.concat(
-                                classDeclaration.contractUses().stream(),
-                                classDeclaration.higherKindedContractUses().stream()).toList()
+                                        classDeclaration.contractUses().stream(),
+                                        classDeclaration.higherKindedContractUses().stream())
+                                .toList()
                         : declaration instanceof Stmt.ContractDecl contractDeclaration
-                            ? java.util.stream.Stream.concat(
-                                    contractDeclaration.requiredContracts().stream(),
-                                    contractDeclaration.permittedClasses().stream()).toList()
-                            : List.<Stmt.ContractUse>of();
+                                ? java.util.stream.Stream.concat(
+                                                contractDeclaration.requiredContracts().stream(),
+                                                contractDeclaration.permittedClasses().stream())
+                                        .toList()
+                                : List.<Stmt.ContractUse>of();
                 for (final var contractUse : contractUses) {
-                    attempt(context, () -> contractUse.resolveName(TypeResolver.resolveTypeName(
-                            context, contractUse.name().lexeme(), contractUse.name())));
+                    attempt(
+                            context,
+                            () -> contractUse.resolveName(TypeResolver.resolveTypeName(
+                                    context, contractUse.name().lexeme(), contractUse.name())));
                 }
             }
         }
@@ -297,8 +361,7 @@ public final class Resolver {
             context.invalidImportAliases = invalidAliasesByUnit.get(unit);
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 if (entry.declaration() instanceof Stmt.Witness witness) {
-                    attempt(context, () -> TypeClassEvidence.register(
-                            context, witness, unit.packageName()));
+                    attempt(context, () -> TypeClassEvidence.register(context, witness, unit.packageName()));
                 }
             }
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
@@ -306,8 +369,9 @@ public final class Resolver {
                         || entry.declaration() instanceof Stmt.SumDecl
                         || entry.declaration() instanceof Stmt.ProductDecl
                         || entry.declaration() instanceof Stmt.NewtypeDecl)) continue;
-                attempt(context, () -> TypeClassEvidence.registerDerived(
-                        context, entry.declaration(), unit.packageName()));
+                attempt(
+                        context,
+                        () -> TypeClassEvidence.registerDerived(context, entry.declaration(), unit.packageName()));
             }
         }
         final var reportedWitnessPairs = new HashSet<Long>();
@@ -318,14 +382,19 @@ public final class Resolver {
             context.currentImports = importsByUnit.get(unit);
             context.invalidImportAliases = invalidAliasesByUnit.get(unit);
             for (final var error : TypeClassEvidence.activeOverlapErrors(context, reportedWitnessPairs)) {
-                attempt(context, () -> { throw error; });
+                attempt(context, () -> {
+                    throw error;
+                });
             }
-            for (final var error : TypeClassEvidence.canonicalDeclarationErrors(
-                    context, reportedCanonicalProviders)) {
-                attempt(context, () -> { throw error; });
+            for (final var error : TypeClassEvidence.canonicalDeclarationErrors(context, reportedCanonicalProviders)) {
+                attempt(context, () -> {
+                    throw error;
+                });
             }
             for (final var error : TypeClassEvidence.witnessImportErrors(context, units)) {
-                attempt(context, () -> { throw error; });
+                attempt(context, () -> {
+                    throw error;
+                });
             }
         }
         for (final var unit : units) {
@@ -339,15 +408,16 @@ public final class Resolver {
                 if (variable.type() instanceof InferDescriptor) continue;
                 final var symbol = context.topLevelTokensByDeclaration.get(variable);
                 if (symbol != null && !context.symbols.containsSymbol(symbol)) {
-                    attempt(context,
-                            () -> context.symbols.declareSymbol(variable, symbol, variable.type(), variable.mutability()));
+                    attempt(
+                            context,
+                            () -> context.symbols.declareSymbol(
+                                    variable, symbol, variable.type(), variable.mutability()));
                 }
             }
         }
         List<TopLevelValuePlanner.SourceValue> valueOrder;
         try {
-            valueOrder = context.topLevelValuePlanner.resolutionOrder(
-                    units);
+            valueOrder = context.topLevelValuePlanner.resolutionOrder(units);
         } catch (final ResolutionError error) {
             context.diagnostics.record(error, context.sourcePath(error.token));
             valueOrder = List.of();
@@ -377,7 +447,8 @@ public final class Resolver {
             if (unit.metadataOnly()) continue;
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 final var statement = entry.declaration();
-                if (!(statement instanceof Stmt.Var) && !(statement instanceof Stmt.ExternalClass)
+                if (!(statement instanceof Stmt.Var)
+                        && !(statement instanceof Stmt.ExternalClass)
                         && !(statement instanceof Stmt.Witness)) {
                     context.currentNamespaceName = entry.namespaceName();
                     attempt(context, () -> resolve(context, statement));
@@ -389,11 +460,12 @@ public final class Resolver {
         WarningAnalysis.analyze(context, units);
         for (final var lambda : context.resolvedLambdas) {
             if (LambdaResolver.containsInfer(context, lambda.getType())) {
-                context.diagnostics.record(ResolutionError.withHelp(
-                        DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
-                        lambda.arrow,
-                        "Cannot infer the lambda's function type.",
-                        new DiagnosticHelp("Add an explicit function type annotation to the binding.")),
+                context.diagnostics.record(
+                        ResolutionError.withHelp(
+                                DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                                lambda.arrow,
+                                "Cannot infer the lambda's function type.",
+                                new DiagnosticHelp("Add an explicit function type annotation to the binding.")),
                         lambda.arrow.span().sourcePath());
             }
         }
@@ -428,7 +500,8 @@ public final class Resolver {
                 context.callSiteFunctionTypes,
                 Zeron.warnings(),
                 context.typeClassWitnesses.stream()
-                        .map(TypeClassEvidence.WitnessEntry::declaration).toList(),
+                        .map(TypeClassEvidence.WitnessEntry::declaration)
+                        .toList(),
                 predicateEncodings(context),
                 predicateDisplays(context),
                 new IdentityHashMap<>(context.parameterRefinementDetails),
@@ -440,7 +513,8 @@ public final class Resolver {
     }
 
     private static ResolutionResult.EntryPoint resolveEntryPoint(
-            final ResolutionContext context, final List<CompilationUnit> units,
+            final ResolutionContext context,
+            final List<CompilationUnit> units,
             final Map<CompilationUnit, ImportResolver.ImportEnvironment> importsByUnit) {
         if (units.isEmpty()) return null;
         final var entryUnit = units.getFirst();
@@ -460,8 +534,7 @@ public final class Resolver {
         final var withArguments = new ArrayList<Stmt.Function>();
         for (final var main : mains) {
             if (!main.typeDescriptor().typeParameters().isEmpty()) {
-                entryError(context, main.name(),
-                        "Entry point 'main' cannot declare type parameters.");
+                entryError(context, main.name(), "Entry point 'main' cannot declare type parameters.");
                 continue;
             }
             if (main.typeDescriptor().parameters().isEmpty()) {
@@ -471,45 +544,52 @@ public final class Resolver {
                     && array.elementType() instanceof StringDescriptor) {
                 withArguments.add(main);
             } else {
-                entryError(context, main.name(),
+                entryError(
+                        context,
+                        main.name(),
                         "Entry point 'main' must have no parameters or one Array<String> parameter.");
             }
         }
         for (final var candidates : List.of(zeroArgument, withArguments)) {
             if (candidates.size() > 1) {
-                entryError(context, candidates.get(1).name(),
+                entryError(
+                        context,
+                        candidates.get(1).name(),
                         "Multiple entry points named 'main' have the same parameter shape.");
             }
         }
-        final var selected = withArguments.isEmpty()
-                ? zeroArgument.stream().findFirst().orElse(null)
-                : withArguments.getFirst();
+        final var selected =
+                withArguments.isEmpty() ? zeroArgument.stream().findFirst().orElse(null) : withArguments.getFirst();
         if (selected == null) return null;
         final var passArguments = !withArguments.isEmpty();
-        if (!zeroArgument.isEmpty() && !withArguments.isEmpty()
-                && !effectiveEntryType(context, zeroArgument.getFirst()).returnType()
-                        .equals(effectiveEntryType(context, withArguments.getFirst()).returnType())) {
-            entryError(context, selected.name(),
+        if (!zeroArgument.isEmpty()
+                && !withArguments.isEmpty()
+                && !effectiveEntryType(context, zeroArgument.getFirst())
+                        .returnType()
+                        .equals(effectiveEntryType(context, withArguments.getFirst())
+                                .returnType())) {
+            entryError(
+                    context,
+                    selected.name(),
                     "The zero-argument and Array<String> 'main' forms return different entry value types.");
         }
         final var valueType = effectiveEntryType(context, selected).returnType();
         if (valueType instanceof UnitDescriptor) {
-            return new ResolutionResult.EntryPoint(selected, passArguments, valueType, null,
-                    context.entryAwaits);
+            return new ResolutionResult.EntryPoint(selected, passArguments, valueType, null, context.entryAwaits);
         }
         final var evidence = TypeClassEvidence.selectEntryEvidence(context, valueType, selected.name());
         if (evidence == null) {
-            entryError(context, selected.name(),
+            entryError(
+                    context,
+                    selected.name(),
                     "Entry point 'main' returns '" + TypeFormatter.format(valueType)
                             + "', but no Main<" + TypeFormatter.format(valueType)
                             + "> evidence is available. Declare a witness for that type or return Unit.");
         }
-        return new ResolutionResult.EntryPoint(selected, passArguments, valueType, evidence,
-                context.entryAwaits);
+        return new ResolutionResult.EntryPoint(selected, passArguments, valueType, evidence, context.entryAwaits);
     }
 
-    private static FunctionDescriptor effectiveEntryType(final ResolutionContext context,
-                                                         final Stmt.Function main) {
+    private static FunctionDescriptor effectiveEntryType(final ResolutionContext context, final Stmt.Function main) {
         if (!(main.typeDescriptor().returnType() instanceof InferDescriptor)) {
             return main.typeDescriptor();
         }
@@ -518,10 +598,9 @@ public final class Resolver {
         return resolved instanceof FunctionDescriptor function ? function : main.typeDescriptor();
     }
 
-    private static void entryError(final ResolutionContext context, final Token token,
-                                   final String message) {
-        context.diagnostics.record(new ResolutionError(
-                DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, token, message),
+    private static void entryError(final ResolutionContext context, final Token token, final String message) {
+        context.diagnostics.record(
+                new ResolutionError(DiagnosticCatalog.INVALID_DECLARATION_OR_PROGRAM_STRUCTURE, token, message),
                 context.entrySourcePath);
     }
 
@@ -535,12 +614,12 @@ public final class Resolver {
         return encodings;
     }
 
-    private static Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>>
-            parameterRefinementFormulas(final ResolutionContext context) {
-        final var formulas = new IdentityHashMap<Stmt.FunctionDeclaration,
-                List<com.maruseron.zeron.verify.Formula>>();
+    private static Map<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>> parameterRefinementFormulas(
+            final ResolutionContext context) {
+        final var formulas = new IdentityHashMap<Stmt.FunctionDeclaration, List<com.maruseron.zeron.verify.Formula>>();
         context.parameterRefinements.forEach((declaration, info) -> {
-            if (info.metadataKnown() && !info.formulas().isEmpty()
+            if (info.metadataKnown()
+                    && !info.formulas().isEmpty()
                     && info.formulas().stream().anyMatch(java.util.Objects::nonNull)) {
                 formulas.put(declaration, info.formulas());
             }
@@ -559,8 +638,7 @@ public final class Resolver {
         return encodings;
     }
 
-    private static Map<Stmt.FunctionDeclaration, String> returnRefinementEncodings(
-            final ResolutionContext context) {
+    private static Map<Stmt.FunctionDeclaration, String> returnRefinementEncodings(final ResolutionContext context) {
         final var encodings = new IdentityHashMap<Stmt.FunctionDeclaration, String>();
         context.returnRefinements.forEach((declaration, info) -> {
             if (info.encoding() != null) encodings.put(declaration, info.encoding());
@@ -593,7 +671,9 @@ public final class Resolver {
             final var token = new Token(TokenType.IDENTIFIER, error.binaryName(), null, 1);
             final var diagnostic = new ResolutionError(
                     DiagnosticCatalog.UNSUPPORTED_OR_INVALID_JAVA_INTEROP,
-                    token, error.getMessage(), context.currentSourcePath);
+                    token,
+                    error.getMessage(),
+                    context.currentSourcePath);
             context.diagnostics.record(diagnostic, context.currentSourcePath);
             context.recoverAfterDeclarationFailure();
             return false;
@@ -617,16 +697,17 @@ public final class Resolver {
             final var token = new Token(TokenType.IDENTIFIER, error.binaryName(), null, 1);
             final var diagnostic = new ResolutionError(
                     DiagnosticCatalog.UNSUPPORTED_OR_INVALID_JAVA_INTEROP,
-                    token, error.getMessage(), context.currentSourcePath);
+                    token,
+                    error.getMessage(),
+                    context.currentSourcePath);
             context.diagnostics.record(diagnostic, context.currentSourcePath);
             recoverAfterMemberFailure(context, scopeDepth, frame);
             return false;
         }
     }
 
-    private static void recoverAfterMemberFailure(final ResolutionContext context,
-                                                  final int scopeDepth,
-                                                  final FunctionResolutionFrame.Checkpoint frame) {
+    private static void recoverAfterMemberFailure(
+            final ResolutionContext context, final int scopeDepth, final FunctionResolutionFrame.Checkpoint frame) {
         final var currentDepth = context.symbols.scopeDepth();
         if (currentDepth < scopeDepth) {
             throw new IllegalStateException("Member resolution unwound a scope owned by its enclosing declaration.");
@@ -659,17 +740,21 @@ public final class Resolver {
         DeclarationResolver.resolveClass(context, declaration);
     }
 
-    static Resolver.DefaultMethodSelection defaultMethodFor(final ResolutionContext context,
-            final Stmt.ClassDecl declaration, final Stmt.ContractUse requiredUse,
+    static Resolver.DefaultMethodSelection defaultMethodFor(
+            final ResolutionContext context,
+            final Stmt.ClassDecl declaration,
+            final Stmt.ContractUse requiredUse,
             final Stmt.ContractMethod required) {
         return DeclarationResolver.defaultMethodFor(context, declaration, requiredUse, required);
     }
 
-    static void validateFunctionTypes(final ResolutionContext context, final FunctionDescriptor function, final Token where) {
+    static void validateFunctionTypes(
+            final ResolutionContext context, final FunctionDescriptor function, final Token where) {
         TypeResolver.validateFunctionTypes(context, function, where);
     }
 
-    static void validateTypeParameterBound(final ResolutionContext context, final TypeParameterDescriptor parameter, final Token where) {
+    static void validateTypeParameterBound(
+            final ResolutionContext context, final TypeParameterDescriptor parameter, final Token where) {
         TypeResolver.validateTypeParameterBound(context, parameter, where);
     }
 
@@ -682,7 +767,9 @@ public final class Resolver {
     }
 
     static Map<TypeParameterDescriptor, TypeDescriptor> substitutionsFor(
-            final ResolutionContext context, final List<TypeParameterDescriptor> parameters, final TypeDescriptor receiverType) {
+            final ResolutionContext context,
+            final List<TypeParameterDescriptor> parameters,
+            final TypeDescriptor receiverType) {
         return TypeResolver.substitutionsFor(context, parameters, receiverType);
     }
 
@@ -698,8 +785,8 @@ public final class Resolver {
         return ExpressionFlowResolver.resolveExpression(context, expression);
     }
 
-    static StatementResolver.ConditionFlows resolveCondition(final ResolutionContext context,
-            final Expr expression, final FlowState incoming, final Token where) {
+    static StatementResolver.ConditionFlows resolveCondition(
+            final ResolutionContext context, final Expr expression, final FlowState incoming, final Token where) {
         return ExpressionFlowResolver.resolveCondition(context, expression, incoming, where);
     }
 
@@ -719,18 +806,18 @@ public final class Resolver {
         return MemberInteropResolver.resolveTopLevelValueSymbol(context, name);
     }
 
-    static TypeDescriptor resolveArgument(final ResolutionContext context, final Expr argument,
-            final TypeDescriptor expectedType) {
+    static TypeDescriptor resolveArgument(
+            final ResolutionContext context, final Expr argument, final TypeDescriptor expectedType) {
         return MemberInteropResolver.resolveArgument(context, argument, expectedType);
     }
 
-    static FunctionDescriptor generalizeLambda(final ResolutionContext context, final Expr.Lambda lambda,
-            final FunctionDescriptor inferredType) {
+    static FunctionDescriptor generalizeLambda(
+            final ResolutionContext context, final Expr.Lambda lambda, final FunctionDescriptor inferredType) {
         return LambdaResolver.generalizeLambda(context, lambda, inferredType);
     }
 
-    static FunctionDescriptor resolveLambda(final ResolutionContext context, final Expr.Lambda lambda,
-            final FunctionDescriptor expectedType) {
+    static FunctionDescriptor resolveLambda(
+            final ResolutionContext context, final Expr.Lambda lambda, final FunctionDescriptor expectedType) {
         return LambdaResolver.resolveLambda(context, lambda, expectedType);
     }
 
@@ -744,13 +831,13 @@ public final class Resolver {
         return baseType instanceof NominalDescriptor nominal ? nominal.name() : "";
     }
 
-    static void ensureTypeAccessible(final ResolutionContext context, final String name,
-                                      final Token where,
-                                      final boolean isPublic) {
-        if (!packageOf(name).equals(context.packageName) && !isPublic
+    static void ensureTypeAccessible(
+            final ResolutionContext context, final String name, final Token where, final boolean isPublic) {
+        if (!packageOf(name).equals(context.packageName)
+                && !isPublic
                 && !context.currentImports.types().containsValue(name)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
-                    where, "Type '" + name + "' is not public."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INACCESSIBLE_DECLARATION, where, "Type '" + name + "' is not public."));
         }
     }
 
@@ -772,18 +859,19 @@ public final class Resolver {
         context.symbols.endScope();
     }
 
-    static void declare(final ResolutionContext context, final Stmt declaration,
-                         final Token name,
-                         final TypeDescriptor type,
-                         final BindingMutability mutability) {
+    static void declare(
+            final ResolutionContext context,
+            final Stmt declaration,
+            final Token name,
+            final TypeDescriptor type,
+            final BindingMutability mutability) {
         context.symbols.declareSymbol(declaration, name, type, mutability);
         context.recordDeclarationType(name, type);
     }
 
     /// Declares a compiler-generated capture binding. Its name comes from an enclosing local, so it
     /// is not user-authored shadowing and must not produce a shadowing warning.
-    static void declareCapture(final ResolutionContext context, final Token name,
-                               final TypeDescriptor type) {
+    static void declareCapture(final ResolutionContext context, final Token name, final TypeDescriptor type) {
         context.symbols.declareSymbol(SYNTHETIC_VAR, name, type, BindingMutability.IMMUTABLE, false);
         context.recordDeclarationType(name, type);
     }
@@ -792,75 +880,84 @@ public final class Resolver {
         context.symbols.define(name);
     }
 
-    static TypeDescriptor arrayElementType(final ResolutionContext context, final TypeDescriptor resultType, final Token where) {
+    static TypeDescriptor arrayElementType(
+            final ResolutionContext context, final TypeDescriptor resultType, final Token where) {
         return IntrinsicResolver.arrayElementType(context, resultType, where);
     }
 
-    static ArrayDescriptor resolveArrayType(final ResolutionContext context, final TypeDescriptor type, final Token where) {
+    static ArrayDescriptor resolveArrayType(
+            final ResolutionContext context, final TypeDescriptor type, final Token where) {
         return IntrinsicResolver.resolveArrayType(context, type, where);
     }
 
-    static ResolvedIntrinsicOperation resolveIntrinsic(final ResolutionContext context, final IntrinsicId id,
-            final List<TypeDescriptor> typeArguments, final List<TypeDescriptor> argumentTypes, final Token where) {
+    static ResolvedIntrinsicOperation resolveIntrinsic(
+            final ResolutionContext context,
+            final IntrinsicId id,
+            final List<TypeDescriptor> typeArguments,
+            final List<TypeDescriptor> argumentTypes,
+            final Token where) {
         return IntrinsicResolver.resolveIntrinsic(context, id, typeArguments, argumentTypes, where);
     }
 
-    static TypeDescriptor ensureReturns(final ResolutionContext context, final Token where,
-                                        final TypeDescriptor expectedType,
-                                        final List<Stmt> statements) {
+    static TypeDescriptor ensureReturns(
+            final ResolutionContext context,
+            final Token where,
+            final TypeDescriptor expectedType,
+            final List<Stmt> statements) {
         var currentType = expectedType;
         for (final var statement : statements) {
             if (statement instanceof Stmt.Return(Expr value, Token location)) {
-                final var returnType = value == null
-                        ? TypeDescriptor.ofUnit()
-                        : resolveArgument(context, value, expectedType);
-                if (currentType instanceof InferDescriptor)
-                    currentType = returnType;
-                else
-                    ensureAssignable(context, currentType, returnType, location == null ? where : location);
+                final var returnType =
+                        value == null ? TypeDescriptor.ofUnit() : resolveArgument(context, value, expectedType);
+                if (currentType instanceof InferDescriptor) currentType = returnType;
+                else ensureAssignable(context, currentType, returnType, location == null ? where : location);
             }
         }
         return currentType instanceof InferDescriptor ? TypeDescriptor.ofUnit() : currentType;
     }
 
-    static void ensureReturnsOnAllPaths(final ResolutionContext context, final Token where,
-                                        final TypeDescriptor returnType) {
+    static void ensureReturnsOnAllPaths(
+            final ResolutionContext context, final Token where, final TypeDescriptor returnType) {
         if (!context.frame.flowState.isReachable()) return;
         if (returnType instanceof UnitDescriptor || returnType instanceof InferDescriptor) return;
-        Zeron.resolutionError(new ResolutionError(
-                DiagnosticCatalog.INVALID_CONTROL_FLOW_OR_INITIALIZATION_FLOW, where,
+        context.diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_CONTROL_FLOW_OR_INITIALIZATION_FLOW,
+                where,
                 "A function with a non-Unit return type must return a value on every normal path."));
     }
 
-    static TypeDescriptor ensureExact(final ResolutionContext context, final Token where,
-                                      final TypeDescriptor typeA,
-                                      final TypeDescriptor typeB) {
-        return context.typeCompatibility.ensureExact(where, typeA, typeB);
+    static TypeDescriptor ensureExact(
+            final ResolutionContext context,
+            final Token where,
+            final TypeDescriptor typeA,
+            final TypeDescriptor typeB) {
+        return context.typeCompatibility.ensureExact(context.diagnostics, where, typeA, typeB);
     }
 
-    static TypeDescriptor ensureCommonParent(final ResolutionContext context, final Token where,
-                                             final TypeDescriptor typeA,
-                                             final TypeDescriptor typeB) {
+    static TypeDescriptor ensureCommonParent(
+            final ResolutionContext context,
+            final Token where,
+            final TypeDescriptor typeA,
+            final TypeDescriptor typeB) {
         return context.typeCompatibility.ensureCommonParent(where, typeA, typeB);
     }
 
-    static TypeDescriptor ensureAssignable(final ResolutionContext context, TypeDescriptor expectedType, TypeDescriptor resolvedType) {
+    static TypeDescriptor ensureAssignable(
+            final ResolutionContext context, TypeDescriptor expectedType, TypeDescriptor resolvedType) {
         return ensureAssignable(context, expectedType, resolvedType, SYNTHETIC_IDENTIFIER);
     }
 
-    static TypeDescriptor ensureAssignable(final ResolutionContext context, TypeDescriptor expectedType,
-                                            TypeDescriptor resolvedType,
-                                            Token where) {
+    static TypeDescriptor ensureAssignable(
+            final ResolutionContext context, TypeDescriptor expectedType, TypeDescriptor resolvedType, Token where) {
         if (context.representationContext) {
             expectedType = NewtypeRepresentations.resolve(expectedType);
             resolvedType = NewtypeRepresentations.resolve(resolvedType);
         }
-        return context.typeCompatibility.ensureAssignable(expectedType, resolvedType, where);
+        return context.typeCompatibility.ensureAssignable(context.diagnostics, expectedType, resolvedType, where);
     }
 
-    static boolean isContractProjection(final ResolutionContext context,
-                                        final TypeDescriptor expectedType,
-                                        final TypeDescriptor resolvedType) {
+    static boolean isContractProjection(
+            final ResolutionContext context, final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {
         return context.typeCompatibility.isContractProjection(expectedType, resolvedType);
     }
 
@@ -869,25 +966,25 @@ public final class Resolver {
     }
 
     static void ensureBoolean(final ResolutionContext context, TypeDescriptor type, Token where) {
-        context.typeCompatibility.ensureBoolean(type, where);
+        context.typeCompatibility.ensureBoolean(context.diagnostics, type, where);
     }
 
     static void ensureIterable(final ResolutionContext context, final TypeDescriptor type) {
         ensureIterable(context, type, SYNTHETIC_IDENTIFIER);
     }
 
-    static TypeDescriptor ensureIterable(final ResolutionContext context, final TypeDescriptor type, final Token where) {
+    static TypeDescriptor ensureIterable(
+            final ResolutionContext context, final TypeDescriptor type, final Token where) {
         return ensureIterable(context, type, where, ContainerQualifiers.isScoped(type));
     }
 
-    static TypeDescriptor ensureIterable(final ResolutionContext context, final TypeDescriptor type,
-                                         final Token where, final boolean scoped) {
-        final var arrayType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType()
-                : type;
+    static TypeDescriptor ensureIterable(
+            final ResolutionContext context, final TypeDescriptor type, final Token where, final boolean scoped) {
+        final var arrayType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
         if (arrayType.isNullableTypeParameter()) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.NULLABLE_TYPE_PARAMETER_REQUIRES_NULL_CHECK, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_TYPE_PARAMETER_REQUIRES_NULL_CHECK,
+                    where,
                     "`" + where.lexeme() + "` has type `" + arrayType.name()
                             + "`, which may be null. Check it against `null` before using it."));
         }
@@ -903,40 +1000,49 @@ public final class Resolver {
         final var declaration = context.classes.get(baseName);
         if (declaration != null) {
             final var substitutions = substitutionsFor(context, declaration.typeParameters(), arrayType);
-            final var elementType = transitiveIterableElement(context, declaration.contractUses(),
-                    substitutions, where, new HashSet<>(), scoped);
+            final var elementType = transitiveIterableElement(
+                    context, declaration.contractUses(), substitutions, where, new HashSet<>(), scoped);
             if (elementType != null) return elementType;
         }
         final var contract = context.contracts.get(baseName);
         if (contract != null) {
             final var substitutions = substitutionsFor(context, contract.typeParameters(), arrayType);
-            final var elementType = transitiveIterableElement(context, contract.requiredContracts(),
-                    substitutions, where, new HashSet<>(), scoped);
+            final var elementType = transitiveIterableElement(
+                    context, contract.requiredContracts(), substitutions, where, new HashSet<>(), scoped);
             if (elementType != null) return elementType;
         }
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_ITERABLE, where,
-                "Iterative control flow requires Array<T>, an integer range literal, or a type conforming to Iterable<T>."));
+        context.diagnostics.abort(
+                new ResolutionError(
+                        DiagnosticCatalog.INVALID_ITERABLE,
+                        where,
+                        "Iterative control flow requires Array<T>, an integer range literal, or a type conforming to Iterable<T>."));
         return TypeDescriptor.ofInfer();
     }
 
     private static TypeDescriptor transitiveIterableElement(
-            final ResolutionContext context, final List<Stmt.ContractUse> uses,
+            final ResolutionContext context,
+            final List<Stmt.ContractUse> uses,
             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
-            final Token where, final Set<String> visited, final boolean scoped) {
+            final Token where,
+            final Set<String> visited,
+            final boolean scoped) {
         for (final var use : uses) {
             final var arguments = use.typeArguments().stream()
                     .map(argument -> TypeSubstitution.substitute(argument, substitutions))
                     .toList();
-            final var element = transitiveIterableElement(context, use.name().lexeme(), arguments,
-                    where, visited, scoped);
+            final var element =
+                    transitiveIterableElement(context, use.name().lexeme(), arguments, where, visited, scoped);
             if (element != null) return element;
         }
         return null;
     }
 
     private static TypeDescriptor transitiveIterableElement(
-            final ResolutionContext context, final String contractName,
-            final List<TypeDescriptor> arguments, final Token where, final Set<String> visited,
+            final ResolutionContext context,
+            final String contractName,
+            final List<TypeDescriptor> arguments,
+            final Token where,
+            final Set<String> visited,
             final boolean scoped) {
         final var iterableName = "zeron.collections.Iterable";
         if (iterableName.equals(contractName) && arguments.size() == 1) {
@@ -951,17 +1057,15 @@ public final class Resolver {
         for (var index = 0; index < Math.min(contract.typeParameters().size(), arguments.size()); index++) {
             substitutions.put(contract.typeParameters().get(index), arguments.get(index));
         }
-        return transitiveIterableElement(context, contract.requiredContracts(), substitutions, where, visited,
-                scoped);
+        return transitiveIterableElement(context, contract.requiredContracts(), substitutions, where, visited, scoped);
     }
 
     static TypeDescriptor ensureSink(final ResolutionContext context, final TypeDescriptor type, final Token where) {
-        final var baseType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType()
-                : type;
+        final var baseType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
         final var baseName = className(context, baseType);
         final var sinkName = "zeron.collections.Sink";
-        if (baseName.equals(sinkName) && baseType instanceof GenericDescriptor generic
+        if (baseName.equals(sinkName)
+                && baseType instanceof GenericDescriptor generic
                 && generic.typeParameters().size() == 1) {
             recordSinkProtocol(context, where, sinkName);
             return generic.typeParameters().getFirst();
@@ -976,16 +1080,22 @@ public final class Resolver {
                 return TypeSubstitution.substitute(contractUse.typeArguments().getFirst(), substitutions);
             }
         }
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_COLLECTOR, where,
+        context.diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_COLLECTOR,
+                where,
                 "For expression collection requires a type conforming to Sink<T>."));
         return TypeDescriptor.ofInfer();
     }
 
-    public static IterationProtocol getIterationProtocolFor(final ResolutionContext context, final Token iterationBind,
-                                                           final String iterableName, final boolean scoped) {
+    public static IterationProtocol getIterationProtocolFor(
+            final ResolutionContext context,
+            final Token iterationBind,
+            final String iterableName,
+            final boolean scoped) {
         final var iterable = context.contracts.get(iterableName);
         if (iterable == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     iterationBind,
                     "Missing iterator protocol contract '" + iterableName + "'."));
         }
@@ -997,7 +1107,8 @@ public final class Resolver {
                 .or(() -> iterable.methods().stream()
                         .filter(method -> method.name().lexeme().equals("iterator"))
                         .findFirst())
-                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                .orElseThrow(() -> new ResolutionError(
+                        DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                         iterationBind,
                         "Iterable contract must declare iterator()."));
         var iteratorType = iteratorMethod.typeDescriptor().returnType();
@@ -1006,44 +1117,51 @@ public final class Resolver {
                 ? generic.baseType().name()
                 : iteratorType instanceof NominalDescriptor nominal ? nominal.name() : null;
         if (iteratorName == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     iterationBind,
                     "Iterable.iterator() must return an Iterator<T> reference."));
         }
         final var protocolScoped = iteratorMethod.typeDescriptor().receiverContext() == ReceiverContext.SCOPED;
-        final var iteratorMethodName = ReceiverVariants.jvmName(context, iterableName, "iterator",
+        final var iteratorMethodName = ReceiverVariants.jvmName(
+                context,
+                iterableName,
+                "iterator",
                 iteratorMethod.typeDescriptor().receiverContext());
-        return new Resolver.IterationProtocol(iterableName, iteratorName, protocolScoped,
-                iteratorMethodName);
+        return new IterationProtocol(iterableName, iteratorName, protocolScoped, iteratorMethodName);
     }
 
-    private static void recordIterationProtocol(final ResolutionContext context, final Token iterationBind,
-                                                final String iterableName, final boolean scoped) {
-        context.iterationProtocols.put(iterationBind,
-                getIterationProtocolFor(context, iterationBind, iterableName, scoped));
+    private static void recordIterationProtocol(
+            final ResolutionContext context,
+            final Token iterationBind,
+            final String iterableName,
+            final boolean scoped) {
+        context.iterationProtocols.put(
+                iterationBind, getIterationProtocolFor(context, iterationBind, iterableName, scoped));
     }
 
     private static void recordSinkProtocol(final ResolutionContext context, final Token where, final String sinkName) {
         final var sink = context.contracts.get(sinkName);
         if (sink == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                     where,
                     "Missing sink protocol contract '" + sinkName + "'."));
         }
         final var addMethod = sink.methods().stream()
                 .filter(method -> method.name().lexeme().equals("add"))
                 .findFirst()
-                .orElseThrow(() -> new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                .orElseThrow(() -> new ResolutionError(
+                        DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
                         where,
                         "Sink contract must declare add(T)."));
         var addType = addMethod.typeDescriptor().parameters().getFirst();
         if (addType instanceof ReferenceDescriptor reference) addType = reference.baseType();
         final String addName = addType instanceof TypeParameterDescriptor typeParameter ? typeParameter.name() : null;
         if (addName == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    where,
-                    "Sink.add(T) must take a T."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED, where, "Sink.add(T) must take a T."));
         }
-        context.sinkProtocols.put(where, new Resolver.SinkProtocol(sinkName, addName));
+        context.sinkProtocols.put(where, new SinkProtocol(sinkName, addName));
     }
 }

@@ -28,7 +28,6 @@ import com.maruseron.zeron.verify.Truth;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,40 +38,43 @@ import java.util.Set;
 final class ParameterRefinementResolver {
     private ParameterRefinementResolver() {}
 
-    record ParameterRefinementInfo(List<PredicateResolver.ParamInfo> params,
-                                   List<Formula> formulas,
-                                   List<String> displays,
-                                   List<String> encodings,
-                                   boolean metadataKnown) {}
+    record ParameterRefinementInfo(
+            List<PredicateResolver.ParamInfo> params,
+            List<Formula> formulas,
+            List<String> displays,
+            List<String> encodings,
+            boolean metadataKnown) {}
 
-    private record Restored(String packageName, String sourcePath,
-                            ImportResolver.ImportEnvironment imports,
-                            Set<String> invalidImportAliases, String namespaceName) {}
+    private record Restored(
+            String packageName,
+            String sourcePath,
+            ImportResolver.ImportEnvironment imports,
+            Set<String> invalidImportAliases,
+            String namespaceName) {}
 
-    static ParameterRefinementInfo info(final ResolutionContext context,
-                                        final Stmt.FunctionDeclaration declaration) {
+    static ParameterRefinementInfo info(final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
         return context.parameterRefinements.get(declaration);
     }
 
-    static boolean hasRefinements(final ResolutionContext context,
-                                  final Stmt.FunctionDeclaration declaration) {
+    static boolean hasRefinements(final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
         final var info = info(context, declaration);
         return info != null && info.formulas().stream().anyMatch(java.util.Objects::nonNull);
     }
 
-    static String encoding(final ResolutionContext context,
-                           final Stmt.FunctionDeclaration declaration,
-                           final int parameterIndex) {
+    static String encoding(
+            final ResolutionContext context, final Stmt.FunctionDeclaration declaration, final int parameterIndex) {
         final var info = info(context, declaration);
-        if (info == null || parameterIndex < 0
+        if (info == null
+                || parameterIndex < 0
                 || parameterIndex >= info.encodings().size()) return null;
         return info.encodings().get(parameterIndex);
     }
 
-    static void resolveAll(final ResolutionContext context,
-                           final List<CompilationUnit> units,
-                           final Map<CompilationUnit, ImportResolver.ImportEnvironment> importsByUnit,
-                           final Map<CompilationUnit, Set<String>> invalidAliasesByUnit) {
+    static void resolveAll(
+            final ResolutionContext context,
+            final List<CompilationUnit> units,
+            final Map<CompilationUnit, ImportResolver.ImportEnvironment> importsByUnit,
+            final Map<CompilationUnit, Set<String>> invalidAliasesByUnit) {
         context.parameterRefinements.clear();
         context.parameterRefinementDetails.clear();
         for (final var unit : units) {
@@ -80,8 +82,13 @@ final class ParameterRefinementResolver {
                 final var declaration = entry.declaration();
                 if (!(declaration instanceof Stmt.FunctionDeclaration function)) continue;
                 if (!unit.metadataOnly()) {
-                    resolveSource(context, unit, entry.namespaceName(), function,
-                            importsByUnit.get(unit), invalidAliasesByUnit.getOrDefault(unit, Set.of()));
+                    resolveSource(
+                            context,
+                            unit,
+                            entry.namespaceName(),
+                            function,
+                            importsByUnit.get(unit),
+                            invalidAliasesByUnit.getOrDefault(unit, Set.of()));
                 } else {
                     resolveImported(context, unit, function);
                 }
@@ -90,8 +97,13 @@ final class ParameterRefinementResolver {
             for (final var entry : NamespaceMembers.flatten(unit.declarations())) {
                 if (!(entry.declaration() instanceof Stmt.ClassDecl classDeclaration)) continue;
                 for (final var method : classDeclaration.methods()) {
-                    resolveSource(context, unit, entry.namespaceName(), method,
-                            importsByUnit.get(unit), invalidAliasesByUnit.getOrDefault(unit, Set.of()));
+                    resolveSource(
+                            context,
+                            unit,
+                            entry.namespaceName(),
+                            method,
+                            importsByUnit.get(unit),
+                            invalidAliasesByUnit.getOrDefault(unit, Set.of()));
                 }
             }
         }
@@ -107,19 +119,19 @@ final class ParameterRefinementResolver {
         }
     }
 
-    private static void resolveSource(final ResolutionContext context,
-                                      final CompilationUnit unit,
-                                      final String namespaceName,
-                                      final Stmt.FunctionDeclaration declaration,
-                                      final ImportResolver.ImportEnvironment imports,
-                                      final Set<String> invalidAliases) {
+    private static void resolveSource(
+            final ResolutionContext context,
+            final CompilationUnit unit,
+            final String namespaceName,
+            final Stmt.FunctionDeclaration declaration,
+            final ImportResolver.ImportEnvironment imports,
+            final Set<String> invalidAliases) {
         final var refinements = declaration.parameterRefinements();
         if (refinements == null) return;
-        if (refinements.stream().allMatch(java.util.Objects::isNull)
-                && panelEmpty(declaration)) {
+        if (refinements.stream().allMatch(java.util.Objects::isNull) && panelEmpty(declaration)) {
             // Still record a known, empty metadata entry so callers do not treat it as missing.
-            context.parameterRefinements.put(declaration,
-                    new ParameterRefinementInfo(List.of(), List.of(), List.of(), List.of(), true));
+            context.parameterRefinements.put(
+                    declaration, new ParameterRefinementInfo(List.of(), List.of(), List.of(), List.of(), true));
             return;
         }
         final var restored = enter(context, unit, namespaceName, imports, invalidAliases);
@@ -134,22 +146,23 @@ final class ParameterRefinementResolver {
         return declaration.parameterRefinements().stream().allMatch(java.util.Objects::isNull);
     }
 
-    private static void resolveLocalDeclaration(final ResolutionContext context,
-                                                final Stmt.FunctionDeclaration declaration) {
+    private static void resolveLocalDeclaration(
+            final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
         final var refinements = declaration.parameterRefinements();
         if (refinements.stream().anyMatch(java.util.Objects::nonNull)
                 && (declaration.variadic() || !declaration.defaultValues().isEmpty())) {
-            throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, declaration.name(),
+            throw error(
+                    context,
+                    DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                    declaration.name(),
                     "A refined declaration cannot use variadic parameters or parameter defaults in version 1.");
         }
         final var params = parameterInfos(context, declaration);
-        final var formulas = new ArrayList<Formula>(
-                Collections.nCopies(params.size(), null));
-        final var displays = new ArrayList<String>(
-                Collections.nCopies(params.size(), null));
-        final var encodings = new ArrayList<String>(
-                Collections.nCopies(params.size(), null));
-        final var placeholders = params.stream().map(PredicateResolver.ParamInfo::placeholder).toList();
+        final var formulas = new ArrayList<Formula>(Collections.nCopies(params.size(), null));
+        final var displays = new ArrayList<String>(Collections.nCopies(params.size(), null));
+        final var encodings = new ArrayList<String>(Collections.nCopies(params.size(), null));
+        final var placeholders =
+                params.stream().map(PredicateResolver.ParamInfo::placeholder).toList();
         for (int index = 0; index < params.size(); index++) {
             final var refinement = refinements.get(index);
             if (refinement == null) continue;
@@ -177,7 +190,9 @@ final class ParameterRefinementResolver {
             if (declaration.isPublic()) {
                 encoding = PredicateEncoding.encode(formula, placeholders);
                 if (encoding == null) {
-                    throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                    throw error(
+                            context,
+                            DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
                             refinement.where(),
                             "The parameter predicate cannot be exported in encoding version "
                                     + PredicateEncoding.VERSION + ".");
@@ -189,21 +204,26 @@ final class ParameterRefinementResolver {
             displays.set(index, display);
             encodings.set(index, encoding);
         }
-        final var info = new ParameterRefinementInfo(List.copyOf(params),
-                Collections.unmodifiableList(formulas), Collections.unmodifiableList(displays),
-                Collections.unmodifiableList(encodings), true);
+        final var info = new ParameterRefinementInfo(
+                List.copyOf(params),
+                Collections.unmodifiableList(formulas),
+                Collections.unmodifiableList(displays),
+                Collections.unmodifiableList(encodings),
+                true);
         context.parameterRefinements.put(declaration, info);
         recordDetails(context, declaration, info);
     }
 
-    private static void recordDetails(final ResolutionContext context,
-                                      final Stmt.FunctionDeclaration declaration,
-                                      final ParameterRefinementInfo info) {
+    private static void recordDetails(
+            final ResolutionContext context,
+            final Stmt.FunctionDeclaration declaration,
+            final ParameterRefinementInfo info) {
         final var details = new ArrayList<String>();
         for (int index = 0; index < info.formulas().size(); index++) {
             if (info.formulas().get(index) == null) continue;
             final var parameter = declaration.parameters().get(index);
-            final var detail = "where " + parameter.lexeme() + ": " + info.displays().get(index);
+            final var detail =
+                    "where " + parameter.lexeme() + ": " + info.displays().get(index);
             details.add(detail);
             context.parameterRefinementDetails.put(parameter, List.of(detail));
         }
@@ -212,24 +232,25 @@ final class ParameterRefinementResolver {
         }
     }
 
-    private static void resolveImported(final ResolutionContext context,
-                                        final CompilationUnit unit,
-                                        final Stmt.FunctionDeclaration declaration) {
+    private static void resolveImported(
+            final ResolutionContext context, final CompilationUnit unit, final Stmt.FunctionDeclaration declaration) {
         final var refinements = declaration.parameterRefinements();
         if (refinements == null) {
-            context.parameterRefinements.put(declaration, new ParameterRefinementInfo(
-                    List.of(), List.of(), List.of(), List.of(), false));
+            context.parameterRefinements.put(
+                    declaration, new ParameterRefinementInfo(List.of(), List.of(), List.of(), List.of(), false));
             return;
         }
         if (refinements.stream().allMatch(java.util.Objects::isNull)) {
-            context.parameterRefinements.put(declaration, new ParameterRefinementInfo(
-                    List.of(), List.of(), List.of(), List.of(), true));
+            context.parameterRefinements.put(
+                    declaration, new ParameterRefinementInfo(List.of(), List.of(), List.of(), List.of(), true));
             return;
         }
         final var restored = enter(context, unit, null, null, Set.of());
         try {
             final var params = parameterInfos(context, declaration);
-            final var placeholders = params.stream().map(PredicateResolver.ParamInfo::placeholder).toList();
+            final var placeholders = params.stream()
+                    .map(PredicateResolver.ParamInfo::placeholder)
+                    .toList();
             final var formulas = new ArrayList<Formula>(Collections.nCopies(params.size(), null));
             final var displays = new ArrayList<String>(Collections.nCopies(params.size(), null));
             final var encodings = new ArrayList<String>(Collections.nCopies(params.size(), null));
@@ -259,9 +280,12 @@ final class ParameterRefinementResolver {
                 displays.set(index, PredicateResolver.displayFormula(normalized, names));
                 encodings.set(index, encoding);
             }
-            final var info = new ParameterRefinementInfo(List.copyOf(params),
-                    Collections.unmodifiableList(formulas), Collections.unmodifiableList(displays),
-                    Collections.unmodifiableList(encodings), known);
+            final var info = new ParameterRefinementInfo(
+                    List.copyOf(params),
+                    Collections.unmodifiableList(formulas),
+                    Collections.unmodifiableList(displays),
+                    Collections.unmodifiableList(encodings),
+                    known);
             context.parameterRefinements.put(declaration, info);
             recordDetails(context, declaration, info);
         } finally {
@@ -270,8 +294,7 @@ final class ParameterRefinementResolver {
     }
 
     static List<PredicateResolver.ParamInfo> parameterInfos(
-            final ResolutionContext context,
-            final Stmt.FunctionDeclaration declaration) {
+            final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
         final var params = new ArrayList<PredicateResolver.ParamInfo>();
         for (int index = 0; index < declaration.parameters().size(); index++) {
             final var type = declaration.typeDescriptor().parameters().get(index);
@@ -279,21 +302,60 @@ final class ParameterRefinementResolver {
                 params.add(PredicateResolver.parameterInfo(context, declaration, index, type, true));
             } else {
                 final var name = declaration.parameters().get(index);
-                final var placeholderToken = new Token(TokenType.IDENTIFIER,
-                        "$zeron$predicate$p" + index, null, declaration.name().line());
-                params.add(new PredicateResolver.ParamInfo(name, type,
-                        PredicateResolver.ParamKind.ARRAY, ScalarType.INT, false,
+                final var placeholderToken = new Token(
+                        TokenType.IDENTIFIER,
+                        "$zeron$predicate$p" + index,
+                        null,
+                        declaration.name().line());
+                params.add(new PredicateResolver.ParamInfo(
+                        name,
+                        type,
+                        PredicateResolver.ParamKind.ARRAY,
+                        ScalarType.INT,
+                        false,
                         new Term.Path(placeholderToken, List.of(), ScalarType.INT)));
             }
         }
         return params;
     }
 
-    private static boolean supportedParameterType(final ResolutionContext context,
-                                                  final TypeDescriptor type) {
-        if (type instanceof IntDescriptor || type instanceof LongDescriptor
-                || type instanceof BooleanDescriptor || type instanceof StringDescriptor
-                || type instanceof ArrayDescriptor || type instanceof ByteArrayDescriptor) {
+    /// Non-throwing variant used when decoding imported metadata: a parameter that cannot be
+    /// represented yields no refinement facts instead of an error.
+    static List<PredicateResolver.ParamInfo> tryParameterInfos(
+            final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
+        final var params = new ArrayList<PredicateResolver.ParamInfo>();
+        for (int index = 0; index < declaration.parameters().size(); index++) {
+            final var type = declaration.typeDescriptor().parameters().get(index);
+            if (supportedParameterType(context, type)) {
+                final var info = PredicateResolver.tryParameterInfo(context, declaration, index, type);
+                if (info == null) return null;
+                params.add(info);
+            } else {
+                final var name = declaration.parameters().get(index);
+                final var placeholderToken = new Token(
+                        TokenType.IDENTIFIER,
+                        "$zeron$predicate$p" + index,
+                        null,
+                        declaration.name().line());
+                params.add(new PredicateResolver.ParamInfo(
+                        name,
+                        type,
+                        PredicateResolver.ParamKind.ARRAY,
+                        ScalarType.INT,
+                        false,
+                        new Term.Path(placeholderToken, List.of(), ScalarType.INT)));
+            }
+        }
+        return params;
+    }
+
+    private static boolean supportedParameterType(final ResolutionContext context, final TypeDescriptor type) {
+        if (type instanceof IntDescriptor
+                || type instanceof LongDescriptor
+                || type instanceof BooleanDescriptor
+                || type instanceof StringDescriptor
+                || type instanceof ArrayDescriptor
+                || type instanceof ByteArrayDescriptor) {
             return true;
         }
         if (type instanceof NominalDescriptor nominal) {
@@ -303,30 +365,38 @@ final class ParameterRefinementResolver {
         return false;
     }
 
-    private static void validateTarget(final ResolutionContext context,
-                                       final Stmt.FunctionDeclaration declaration,
-                                       final int index) {
+    private static void validateTarget(
+            final ResolutionContext context, final Stmt.FunctionDeclaration declaration, final int index) {
         final var type = declaration.typeDescriptor().parameters().get(index);
         final var parameter = declaration.parameters().get(index);
         if (type instanceof NominalDescriptor nominal && context.newtypes.containsKey(nominal.name())) {
-            throw error(context, DiagnosticCatalog.UNSUPPORTED_PARAMETER_REFINEMENT_TARGET, parameter,
+            throw error(
+                    context,
+                    DiagnosticCatalog.UNSUPPORTED_PARAMETER_REFINEMENT_TARGET,
+                    parameter,
                     "Parameter refinements on newtype-typed parameters are not supported in version 1; "
                             + "the guarded newtype already carries its invariant.");
         }
-        if (type instanceof IntDescriptor || type instanceof LongDescriptor
-                || type instanceof BooleanDescriptor || type instanceof StringDescriptor
-                || type instanceof ArrayDescriptor || type instanceof ByteArrayDescriptor) {
+        if (type instanceof IntDescriptor
+                || type instanceof LongDescriptor
+                || type instanceof BooleanDescriptor
+                || type instanceof StringDescriptor
+                || type instanceof ArrayDescriptor
+                || type instanceof ByteArrayDescriptor) {
             return;
         }
-        throw error(context, DiagnosticCatalog.UNSUPPORTED_PARAMETER_REFINEMENT_TARGET, parameter,
-                "A parameter refinement target must be Int, Long, Boolean, String, or an array in "
-                        + "version 1.");
+        throw error(
+                context,
+                DiagnosticCatalog.UNSUPPORTED_PARAMETER_REFINEMENT_TARGET,
+                parameter,
+                "A parameter refinement target must be Int, Long, Boolean, String, or an array in " + "version 1.");
     }
 
-    private static void validateExpression(final ResolutionContext context,
-                                           final Stmt.FunctionDeclaration declaration,
-                                           final int targetIndex,
-                                           final Expr expression) {
+    private static void validateExpression(
+            final ResolutionContext context,
+            final Stmt.FunctionDeclaration declaration,
+            final int targetIndex,
+            final Expr expression) {
         final var byName = new LinkedHashMap<String, Integer>();
         for (int index = 0; index < declaration.parameters().size(); index++) {
             final var name = declaration.parameters().get(index);
@@ -335,30 +405,35 @@ final class ParameterRefinementResolver {
         walkExpression(context, declaration, targetIndex, expression, byName);
     }
 
-    private static void walkExpression(final ResolutionContext context,
-                                       final Stmt.FunctionDeclaration declaration,
-                                       final int targetIndex,
-                                       final Expr expression,
-                                       final Map<String, Integer> byName) {
+    private static void walkExpression(
+            final ResolutionContext context,
+            final Stmt.FunctionDeclaration declaration,
+            final int targetIndex,
+            final Expr expression,
+            final Map<String, Integer> byName) {
         switch (expression) {
-            case Expr.Grouping grouping -> walkExpression(context, declaration, targetIndex,
-                    grouping.expression, byName);
+            case Expr.Grouping grouping ->
+                walkExpression(context, declaration, targetIndex, grouping.expression, byName);
             case Expr.Variable variable -> {
                 if (variable.name.type() == TokenType.THIS) {
                     throw thisError(context, variable.name);
                 }
                 final var index = byName.get(variable.name.lexeme());
                 if (index != null && index > targetIndex) {
-                    throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, variable.name,
-                            "A parameter predicate cannot reference later parameter '"
-                                    + variable.name.lexeme() + "'.");
+                    throw error(
+                            context,
+                            DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                            variable.name,
+                            "A parameter predicate cannot reference later parameter '" + variable.name.lexeme() + "'.");
                 }
                 if (index != null) {
                     final var type = declaration.typeDescriptor().parameters().get(index);
                     if (!supportedParameterType(context, type)
                             || type instanceof NominalDescriptor nominal
-                            && context.newtypes.containsKey(nominal.name())) {
-                        throw error(context, DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION,
+                                    && context.newtypes.containsKey(nominal.name())) {
+                        throw error(
+                                context,
+                                DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION,
                                 variable.name,
                                 "Parameter predicate cannot observe '" + variable.name.lexeme()
                                         + "': only immutable scalar parameters and fixed array or "
@@ -368,7 +443,10 @@ final class ParameterRefinementResolver {
             }
             case Expr.Literal literal -> {
                 if (literal.value == null) {
-                    throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, declaration.name(),
+                    throw error(
+                            context,
+                            DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                            declaration.name(),
                             "Null is not an allowed parameter predicate term in version 1.");
                 }
             }
@@ -383,37 +461,50 @@ final class ParameterRefinementResolver {
             }
             case Expr.Property property -> {
                 if (containsThis(property.receiver)) throw thisError(context, property.name);
-                if (!property.safeNavigation() && property.name.lexeme().equals("length")
-                        && isAllowedLengthReceiver(context, declaration, targetIndex,
-                                property.receiver, byName)) {
+                if (!property.safeNavigation()
+                        && property.name.lexeme().equals("length")
+                        && isAllowedLengthReceiver(context, declaration, targetIndex, property.receiver, byName)) {
                     return;
                 }
-                throw error(context, DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION, property.name,
+                throw error(
+                        context,
+                        DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION,
+                        property.name,
                         "A parameter predicate cannot observe fields, properties, or custom getters; "
                                 + "only '.length' on an array or string parameter is allowed. Snapshot "
                                 + "the value into an immutable local before the call.");
             }
             case Expr.MemberCall call -> {
                 if (containsThis(call.receiver)) throw thisError(context, call.name);
-                if (call.name.lexeme().equals("length") && call.arguments.isEmpty()
+                if (call.name.lexeme().equals("length")
+                        && call.arguments.isEmpty()
                         && isStringLengthReceiver(declaration, targetIndex, call.receiver, byName)) {
                     return;
                 }
-                throw error(context, DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION, call.name,
+                throw error(
+                        context,
+                        DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION,
+                        call.name,
                         "A parameter predicate cannot call methods or read call results; snapshot the "
                                 + "value into an immutable local before the call.");
             }
-            case Expr.Index index -> throw error(context,
-                    DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION, declaration.name(),
-                    "A parameter predicate cannot observe an array element; snapshot the element into "
-                            + "an immutable local before the call.");
+            case Expr.Index index ->
+                throw error(
+                        context,
+                        DiagnosticCatalog.PARAMETER_REFINEMENT_OBSERVATION,
+                        declaration.name(),
+                        "A parameter predicate cannot observe an array element; snapshot the element into "
+                                + "an immutable local before the call.");
             case Expr.Call call -> {
                 if (call.callee.type() == TokenType.THIS) throw thisError(context, call.callee);
-                final var functionName = MemberInteropResolver.resolveFunctionName(context,
-                        call.callee.lexeme(), call.callee);
+                final var functionName =
+                        MemberInteropResolver.resolveFunctionName(context, call.callee.lexeme(), call.callee);
                 final var declarationCall = functionName == null ? null : context.functions.get(functionName);
                 if (!(declarationCall instanceof Stmt.Function callee) || !callee.predicate()) {
-                    throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, call.callee,
+                    throw error(
+                            context,
+                            DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                            call.callee,
                             "A parameter predicate may call only predicate functions; ordinary "
                                     + "functions, constructors, and method calls are not allowed.");
                 }
@@ -421,16 +512,25 @@ final class ParameterRefinementResolver {
                     walkExpression(context, declaration, targetIndex, argument, byName);
                 }
             }
-            case Expr.TypeTest test -> throw error(context,
-                    DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, test.operator,
-                    "Type and null tests are not allowed in a parameter predicate in version 1.");
-            case Expr.Unsafe _ -> throw error(context,
-                    DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT, declaration.name(),
-                    "Unsafe expressions are not allowed in a parameter predicate.");
-            default -> throw error(context, DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
-                    declaration.name(),
-                    "A parameter predicate must be a single Boolean expression over the refined "
-                            + "parameter, earlier parameters, constants, and fixed structural observations.");
+            case Expr.TypeTest test ->
+                throw error(
+                        context,
+                        DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                        test.operator,
+                        "Type and null tests are not allowed in a parameter predicate in version 1.");
+            case Expr.Unsafe _ ->
+                throw error(
+                        context,
+                        DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                        declaration.name(),
+                        "Unsafe expressions are not allowed in a parameter predicate.");
+            default ->
+                throw error(
+                        context,
+                        DiagnosticCatalog.INVALID_PARAMETER_REFINEMENT,
+                        declaration.name(),
+                        "A parameter predicate must be a single Boolean expression over the refined "
+                                + "parameter, earlier parameters, constants, and fixed structural observations.");
         }
     }
 
@@ -442,11 +542,12 @@ final class ParameterRefinementResolver {
         };
     }
 
-    private static boolean isAllowedLengthReceiver(final ResolutionContext context,
-                                                   final Stmt.FunctionDeclaration declaration,
-                                                   final int targetIndex,
-                                                   final Expr receiver,
-                                                   final Map<String, Integer> byName) {
+    private static boolean isAllowedLengthReceiver(
+            final ResolutionContext context,
+            final Stmt.FunctionDeclaration declaration,
+            final int targetIndex,
+            final Expr receiver,
+            final Map<String, Integer> byName) {
         if (isStringLengthReceiver(declaration, targetIndex, receiver, byName)) return true;
         final var variable = receiver instanceof Expr.Variable v ? v : null;
         if (variable == null) return false;
@@ -456,10 +557,11 @@ final class ParameterRefinementResolver {
         return type instanceof ArrayDescriptor || type instanceof ByteArrayDescriptor;
     }
 
-    private static boolean isStringLengthReceiver(final Stmt.FunctionDeclaration declaration,
-                                                  final int targetIndex,
-                                                  final Expr receiver,
-                                                  final Map<String, Integer> byName) {
+    private static boolean isStringLengthReceiver(
+            final Stmt.FunctionDeclaration declaration,
+            final int targetIndex,
+            final Expr receiver,
+            final Map<String, Integer> byName) {
         final var variable = receiver instanceof Expr.Variable v ? v : null;
         if (variable == null) return false;
         final var index = byName.get(variable.name.lexeme());
@@ -468,25 +570,34 @@ final class ParameterRefinementResolver {
     }
 
     private static ResolutionError thisError(final ResolutionContext context, final Token token) {
-        return error(context, DiagnosticCatalog.PARAMETER_REFINEMENT_THIS, token,
+        return error(
+                context,
+                DiagnosticCatalog.PARAMETER_REFINEMENT_THIS,
+                token,
                 "A parameter predicate cannot use 'this'; pass a receiver-derived bound as an "
                         + "explicit parameter or use a guarded newtype.");
     }
 
-    private static ResolutionError error(final ResolutionContext context,
-                                         final DiagnosticCatalog.Entry code,
-                                         final Token token,
-                                         final String message) {
+    private static ResolutionError error(
+            final ResolutionContext context,
+            final DiagnosticCatalog.Entry code,
+            final Token token,
+            final String message) {
         return new ResolutionError(code, token, message, context.currentSourcePath);
     }
 
-    private static Restored enter(final ResolutionContext context,
-                                  final CompilationUnit unit,
-                                  final String namespaceName,
-                                  final ImportResolver.ImportEnvironment imports,
-                                  final Set<String> invalidAliases) {
-        final var restored = new Restored(context.packageName, context.currentSourcePath,
-                context.currentImports, context.invalidImportAliases, context.currentNamespaceName);
+    private static Restored enter(
+            final ResolutionContext context,
+            final CompilationUnit unit,
+            final String namespaceName,
+            final ImportResolver.ImportEnvironment imports,
+            final Set<String> invalidAliases) {
+        final var restored = new Restored(
+                context.packageName,
+                context.currentSourcePath,
+                context.currentImports,
+                context.invalidImportAliases,
+                context.currentNamespaceName);
         context.packageName = unit.packageName();
         context.currentSourcePath = unit.sourcePath();
         context.currentImports = imports != null ? imports : context.currentImports;
@@ -503,8 +614,7 @@ final class ParameterRefinementResolver {
         context.currentNamespaceName = restored.namespaceName();
     }
 
-    static void injectEntryFacts(final ResolutionContext context,
-                                 final Stmt.FunctionDeclaration declaration) {
+    static void injectEntryFacts(final ResolutionContext context, final Stmt.FunctionDeclaration declaration) {
         final var info = info(context, declaration);
         if (info == null || !info.metadataKnown() || info.formulas().isEmpty()) return;
         final var replacements = new LinkedHashMap<Term, Term>();
@@ -521,17 +631,19 @@ final class ParameterRefinementResolver {
         }
     }
 
-    static void checkCall(final ResolutionContext context,
-                          final Stmt.FunctionDeclaration declaration,
-                          final List<Expr> arguments,
-                          final Token token,
-                          final Expr callExpression) {
+    static void checkCall(
+            final ResolutionContext context,
+            final Stmt.FunctionDeclaration declaration,
+            final List<Expr> arguments,
+            final Token token,
+            final Expr callExpression) {
         if (declaration == null || callExpression == null) return;
         if (!context.checkedRefinementCalls.add(callExpression)) return;
         final var info = info(context, declaration);
         if (info == null) return;
         if (!info.metadataKnown()) {
-            com.maruseron.zeron.Zeron.lint(token,
+            com.maruseron.zeron.Zeron.lint(
+                    token,
                     DiagnosticCatalog.PARAMETER_REFINEMENT_METADATA_MISSING,
                     "Call to '" + declaration.name().lexeme() + "' cannot be verified statically: "
                             + "the compiled library does not export its parameter predicate metadata; "
@@ -563,16 +675,15 @@ final class ParameterRefinementResolver {
                 replacements.put(placeholder, term);
             }
             final var facts = callFacts(context, arguments);
-            final var required = complete
-                    ? Formulas.substitute(formula, replacements) : null;
+            final var required = complete ? Formulas.substitute(formula, replacements) : null;
             final var truth = required == null ? Truth.UNKNOWN : facts.decide(required);
             final var original = info.displays().get(index);
-            final var substituted = required == null ? "unavailable"
-                    : displaySubstituted(required);
+            final var substituted = required == null ? "unavailable" : displaySubstituted(required);
             if (truth == Truth.TRUE) continue;
             if (truth == Truth.FALSE) {
-                com.maruseron.zeron.Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.PARAMETER_REFINEMENT_FALSE, token,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.PARAMETER_REFINEMENT_FALSE,
+                        token,
                         "Call to '" + declaration.name().lexeme() + "' violates the refinement on "
                                 + "parameter '" + parameter.name().lexeme() + "': requires "
                                 + original + "; the predicate is false for these arguments ("
@@ -581,7 +692,8 @@ final class ParameterRefinementResolver {
             }
             final var available = facts.facts().isEmpty() ? "none" : facts.describe();
             final var error = new ResolutionError(
-                    DiagnosticCatalog.PARAMETER_REFINEMENT_NOT_PROVABLE, token,
+                    DiagnosticCatalog.PARAMETER_REFINEMENT_NOT_PROVABLE,
+                    token,
                     "Call to '" + declaration.name().lexeme() + "' cannot prove the refinement on "
                             + "parameter '" + parameter.name().lexeme() + "': requires " + original
                             + "; substituted predicate: " + substituted
@@ -592,17 +704,17 @@ final class ParameterRefinementResolver {
                 final var span = token.span();
                 final var start = span.start();
                 final var lineStart = start.offset() != null && start.column() != null
-                        ? start.offset() - (start.column() - 1) : start.offset();
+                        ? start.offset() - (start.column() - 1)
+                        : start.offset();
                 final var linePosition = new SourcePosition(start.line(), 1, lineStart);
                 final var insertion = new SourceSpan(span.sourcePath(), linePosition, linePosition);
                 final var suggestion = DiagnosticSuggestion.candidate(
                         "Guard call with '" + condition + "'",
                         "Wrap the risky call line in an if statement with the required predicate.",
                         new DiagnosticEdit(insertion, "if (" + condition + ") "));
-                com.maruseron.zeron.Zeron.resolutionError(error.withSuggestions(
-                        List.of(suggestion)));
+                context.diagnostics.abort(error.withSuggestions(List.of(suggestion)));
             } else {
-                com.maruseron.zeron.Zeron.resolutionError(error);
+                context.diagnostics.abort(error);
             }
         }
     }
@@ -626,7 +738,7 @@ final class ParameterRefinementResolver {
                 collectTermPaths(atom.right(), paths);
             }
             case Formula.NamedPredicate predicate ->
-                    predicate.arguments().forEach(term -> collectTermPaths(term, paths));
+                predicate.arguments().forEach(term -> collectTermPaths(term, paths));
             case Formula.And and -> and.operands().forEach(operand -> collectFormulaPaths(operand, paths));
             case Formula.Or or -> or.operands().forEach(operand -> collectFormulaPaths(operand, paths));
             case Formula.Not not -> collectFormulaPaths(not.operand(), paths);
@@ -665,9 +777,8 @@ final class ParameterRefinementResolver {
         return facts;
     }
 
-    private static Term argumentTerm(final ResolutionContext context,
-                                     final PredicateResolver.ParamInfo parameter,
-                                     final Expr expression) {
+    private static Term argumentTerm(
+            final ResolutionContext context, final PredicateResolver.ParamInfo parameter, final Expr expression) {
         if (expression == null) return null;
         if (parameter.kind() == PredicateResolver.ParamKind.ARRAY) {
             final var path = ExpressionFlowResolver.stablePath(context, expression);

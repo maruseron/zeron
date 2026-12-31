@@ -3,19 +3,18 @@ package com.maruseron.zeron.domain;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ResolutionError;
-import com.maruseron.zeron.analize.Width;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashSet;
 import java.util.Set;
 
 public final class SymbolTable {
@@ -64,6 +63,7 @@ public final class SymbolTable {
         final Set<String> names = new HashSet<>();
         final List<String> declarations = new ArrayList<>();
     }
+
     private Scope scope = null;
     private final Map<String, Deque<Bind>> shadowedSymbols = new HashMap<>();
 
@@ -98,8 +98,8 @@ public final class SymbolTable {
 
     public Bind getFunction(final Token name) {
         if (!functions.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                    "Unknown symbol: '" + name.lexeme() + "'"));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
         return functions.get(name.lexeme());
@@ -107,8 +107,8 @@ public final class SymbolTable {
 
     public FunctionDescriptor getFunctionType(final Token name) {
         if (!functions.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                    "Unknown symbol: '" + name.lexeme() + "'"));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
         return (FunctionDescriptor) functions.get(name.lexeme()).type();
@@ -116,8 +116,8 @@ public final class SymbolTable {
 
     public Bind getSymbol(final Token name) {
         if (!symbols.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                    "Unknown symbol: '" + name.lexeme() + "'"));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
         return symbols.get(name.lexeme());
@@ -125,8 +125,8 @@ public final class SymbolTable {
 
     public Bind getAnySymbol(final Token name) {
         if (!allSymbols.containsKey(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                    "Unknown symbol: '" + name.lexeme() + "'"));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'"));
         }
 
         return allSymbols.get(name.lexeme());
@@ -140,73 +140,65 @@ public final class SymbolTable {
         return locals;
     }
 
-    public void declareFunction(final Stmt declaration,
-                                final Token name,
-                                final TypeDescriptor type) {
+    public void declareFunction(final Stmt declaration, final Token name, final TypeDescriptor type) {
         if (containsFunction(name)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name,
-                    "Already a function bound to this name."));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a function bound to this name."));
             return;
         }
 
-        functions.put(name.lexeme(), new Bind(
-                declaration,
-                name,
-                GLOBAL,
-                type,
-                Width.FUNCTION,
-                true,
-                BindingMutability.IMMUTABLE));
+        functions.put(
+                name.lexeme(),
+                new Bind(declaration, name, GLOBAL, type, Width.FUNCTION, true, BindingMutability.IMMUTABLE));
     }
 
-    public int declareSymbol(final Stmt declaration,
-                             final Token name,
-                             final TypeDescriptor type,
-                             final BindingMutability mutability) {
+    public int declareSymbol(
+            final Stmt declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
         return declareSymbol(declaration, name, type, mutability, true);
     }
 
-    public int declareSymbol(final Stmt declaration,
-                             final Token name,
-                             final TypeDescriptor type,
-                             final BindingMutability mutability,
-                             final boolean reportShadowing) {
-        if (scope == null)
-            return declareGlobal(declaration, name, type, mutability); // -1
+    public int declareSymbol(
+            final Stmt declaration,
+            final Token name,
+            final TypeDescriptor type,
+            final BindingMutability mutability,
+            final boolean reportShadowing) {
+        if (scope == null) return declareGlobal(declaration, name, type, mutability); // -1
 
         return declareLocal(declaration, name, type, mutability, reportShadowing); // last lvt idx
     }
 
-    private int declareGlobal(final Stmt declaration,
-                              final Token name,
-                              final TypeDescriptor type,
-                              final BindingMutability mutability) {
+    private int declareGlobal(
+            final Stmt declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
         if (containsSymbol(name)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name,
-                    "Already a symbol bound to this name."));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a symbol bound to this name."));
             return -2;
         }
 
-        symbols.put(name.lexeme(), new Bind(
-                declaration,
-                name,
-                GLOBAL,
-                type,
-                type.isDoubleWidth() ? Width.DOUBLE : Width.SINGLE,
-                false,
-                mutability));
+        symbols.put(
+                name.lexeme(),
+                new Bind(
+                        declaration,
+                        name,
+                        GLOBAL,
+                        type,
+                        type.isDoubleWidth() ? Width.DOUBLE : Width.SINGLE,
+                        false,
+                        mutability));
         allSymbols.put(name.lexeme(), symbols.get(name.lexeme()));
         return GLOBAL;
     }
 
-    private int declareLocal(final Stmt declaration,
-                             final Token name,
-                             final TypeDescriptor type,
-                             final BindingMutability mutability,
-                             final boolean reportShadowing) {
+    private int declareLocal(
+            final Stmt declaration,
+            final Token name,
+            final TypeDescriptor type,
+            final BindingMutability mutability,
+            final boolean reportShadowing) {
         if (!scope.names.add(name.lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name,
-                    "Already a symbol bound to this name."));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a symbol bound to this name."));
             return -2;
         }
 
@@ -215,24 +207,28 @@ public final class SymbolTable {
         if (previous != null) {
             // Implicit receivers (`this`) are compiler-generated and cannot be renamed, so a nested
             // receiver shadowing an outer one is not actionable for the user.
-            if (reportShadowing
-                    && !name.lexeme().equals("_")
-                    && name.type() != TokenType.THIS) {
-                Zeron.lint(name, DiagnosticCatalog.SHADOWED_LOCAL,
+            if (reportShadowing && !name.lexeme().equals("_") && name.type() != TokenType.THIS) {
+                Zeron.lint(
+                        name,
+                        DiagnosticCatalog.SHADOWED_LOCAL,
                         "Local '" + name.lexeme() + "' shadows an outer declaration.");
             }
-            shadowedSymbols.computeIfAbsent(name.lexeme(), _ -> new ArrayDeque<>()).push(previous);
+            shadowedSymbols
+                    .computeIfAbsent(name.lexeme(), _ -> new ArrayDeque<>())
+                    .push(previous);
         }
-        symbols.put(name.lexeme(), new Bind(
-                declaration,
-                name,
-                lvt,
-                type,
-                type.isDoubleWidth() ? Width.DOUBLE : Width.SINGLE,
-                false,
-                mutability));
+        symbols.put(
+                name.lexeme(),
+                new Bind(
+                        declaration,
+                        name,
+                        lvt,
+                        type,
+                        type.isDoubleWidth() ? Width.DOUBLE : Width.SINGLE,
+                        false,
+                        mutability));
         allSymbols.put(name.lexeme(), symbols.get(name.lexeme()));
-            scope.declarations.add(name.lexeme());
+        scope.declarations.add(name.lexeme());
 
         if (type.isDoubleWidth()) {
             scope.size += 2;
@@ -248,8 +244,8 @@ public final class SymbolTable {
 
     public void define(Token name) {
         if (!containsSymbol(name)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                    "Unknown symbol: " + name.lexeme()));
+            Zeron.resolutionError(
+                    new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: " + name.lexeme()));
             return;
         }
 
@@ -260,10 +256,10 @@ public final class SymbolTable {
         final var currentType = getSymbol(name).type();
         final var isInferredFunction = currentType instanceof FunctionDescriptor function
                 && (function.returnType() instanceof InferDescriptor
-                    || function.parameters().stream().anyMatch(parameter -> parameter instanceof InferDescriptor));
+                        || function.parameters().stream().anyMatch(parameter -> parameter instanceof InferDescriptor));
         if (!containsSymbol(name) || !(currentType instanceof InferDescriptor || isInferredFunction)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE, name,
-                    "Cannot resolve type of non-inferred bind."));
+            Zeron.resolutionError(new ResolutionError(
+                    DiagnosticCatalog.TYPE_INFERENCE_FAILURE, name, "Cannot resolve type of non-inferred bind."));
         }
 
         symbols.computeIfPresent(name.lexeme(), (_, v) -> v.withType(resolvedType));
@@ -272,8 +268,7 @@ public final class SymbolTable {
 
     public void setResolvedReturnType(final Token name, final TypeDescriptor resolvedType) {
         functions.computeIfPresent(
-                name.lexeme(),
-                (_, v) -> v.withType(((FunctionDescriptor)v.type()).toReturnType(resolvedType)));
+                name.lexeme(), (_, v) -> v.withType(((FunctionDescriptor) v.type()).toReturnType(resolvedType)));
     }
 
     public void beginScope() {
@@ -335,13 +330,19 @@ public final class SymbolTable {
     public String toString() {
         final var sb = new StringBuilder("[ >>= Top level functions ]\n");
         for (final var entry : functions.entrySet()) {
-            sb.append(">  ").append(entry.getKey())
-                    .append(": ").append(entry.getValue()).append("\n");
+            sb.append(">  ")
+                    .append(entry.getKey())
+                    .append(": ")
+                    .append(entry.getValue())
+                    .append("\n");
         }
         sb.append("[ >>= Top level symbols ]\n");
         for (final var entry : symbols.entrySet()) {
-            sb.append(">  ").append(entry.getKey())
-              .append(": ").append(entry.getValue()).append("\n");
+            sb.append(">  ")
+                    .append(entry.getKey())
+                    .append(": ")
+                    .append(entry.getValue())
+                    .append("\n");
         }
         return sb.toString();
     }

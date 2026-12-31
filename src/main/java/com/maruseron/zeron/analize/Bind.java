@@ -1,19 +1,21 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.Width;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.Objects;
 
-public record Bind(Stmt declaration,
-                   Token name,
-                   int lvt,
-                   TypeDescriptor type,
-                   Width width,
-                   boolean isInit,
-                   BindingMutability mutability) {
+public record Bind(
+        Stmt declaration,
+        Token name,
+        int lvt,
+        TypeDescriptor type,
+        Width width,
+        boolean isInit,
+        BindingMutability mutability) {
 
     public Bind init() {
         return new Bind(declaration, name, lvt, type, width, true, mutability);

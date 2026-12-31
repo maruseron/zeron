@@ -1,9 +1,16 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.AppliedConstructorDescriptor;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.TypeConstructorDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.List;
@@ -19,8 +26,7 @@ final class VariancePositionValidator {
     private final ResolutionContext context;
     private final Token declarationName;
 
-    private VariancePositionValidator(final ResolutionContext context,
-                                      final Token declarationName) {
+    private VariancePositionValidator(final ResolutionContext context, final Token declarationName) {
         this.context = context;
         this.classes = context.classes;
         this.contracts = context.contracts;
@@ -63,15 +69,20 @@ final class VariancePositionValidator {
         }
     }
 
-    private void validateClassParameter(final Stmt.ClassDecl declaration,
-                                        final TypeParameterDescriptor parameter) {
+    private void validateClassParameter(final Stmt.ClassDecl declaration, final TypeParameterDescriptor parameter) {
         if (parameter.variance() != TypeParameterDescriptor.Variance.COVARIANT) return;
         for (final var field : declaration.fields()) {
-            check(parameter, field.type(), field.readOnly() ? COVARIANT : INVARIANT,
+            check(
+                    parameter,
+                    field.type(),
+                    field.readOnly() ? COVARIANT : INVARIANT,
                     "field '" + field.name().lexeme() + "'");
         }
         for (final var property : declaration.properties()) {
-            check(parameter, property.type(), property.isMutating() ? INVARIANT : COVARIANT,
+            check(
+                    parameter,
+                    property.type(),
+                    property.isMutating() ? INVARIANT : COVARIANT,
                     "property '" + property.name().lexeme() + "'");
         }
         for (final var method : declaration.methods()) {
@@ -79,7 +90,11 @@ final class VariancePositionValidator {
         }
         for (final var pattern : declaration.patterns()) {
             for (final var output : pattern.outputs()) {
-                check(parameter, output.type(), COVARIANT, "pattern output '" + output.name().lexeme() + "'");
+                check(
+                        parameter,
+                        output.type(),
+                        COVARIANT,
+                        "pattern output '" + output.name().lexeme() + "'");
             }
         }
         for (final var contractUse : declaration.contractUses()) {
@@ -90,42 +105,48 @@ final class VariancePositionValidator {
         }
     }
 
-    private void validateProductParameter(final Stmt.ProductDecl declaration,
-                                          final TypeParameterDescriptor parameter) {
+    private void validateProductParameter(final Stmt.ProductDecl declaration, final TypeParameterDescriptor parameter) {
         if (parameter.variance() != TypeParameterDescriptor.Variance.COVARIANT) return;
         for (final var component : declaration.components()) {
-            check(parameter, component.type(), COVARIANT,
+            check(
+                    parameter,
+                    component.type(),
+                    COVARIANT,
                     "component '" + component.name().lexeme() + "'");
         }
         checkDerivedContracts(parameter, declaration.derivedContracts());
     }
 
-    private void validateSumParameter(final Stmt.SumDecl declaration,
-                                      final TypeParameterDescriptor parameter) {
+    private void validateSumParameter(final Stmt.SumDecl declaration, final TypeParameterDescriptor parameter) {
         if (parameter.variance() != TypeParameterDescriptor.Variance.COVARIANT) return;
         for (final var sumCase : declaration.cases()) {
             for (final var payload : sumCase.payloads()) {
-                check(parameter, payload.type(), COVARIANT, "payload '" + payload.name().lexeme()
-                        + "' of case '" + sumCase.name().lexeme() + "'");
+                check(
+                        parameter,
+                        payload.type(),
+                        COVARIANT,
+                        "payload '" + payload.name().lexeme() + "' of case '"
+                                + sumCase.name().lexeme() + "'");
             }
         }
         checkDerivedContracts(parameter, declaration.derivedContracts());
     }
 
-    private void checkDerivedContracts(final TypeParameterDescriptor parameter,
-                                       final List<Token> derivedContracts) {
+    private void checkDerivedContracts(final TypeParameterDescriptor parameter, final List<Token> derivedContracts) {
         for (final var derived : derivedContracts) {
             final var contractName = TypeResolver.resolveTypeName(context, derived.lexeme(), derived);
             final var contract = contracts.get(contractName);
             if (contract == null || contract.typeParameters().isEmpty()) continue;
-            final var variance = contract.typeParameters().getFirst().variance()
-                    == TypeParameterDescriptor.Variance.COVARIANT ? COVARIANT : INVARIANT;
+            final var variance =
+                    contract.typeParameters().getFirst().variance() == TypeParameterDescriptor.Variance.COVARIANT
+                            ? COVARIANT
+                            : INVARIANT;
             check(parameter, parameter, variance, "derived contract '" + derived.lexeme() + "'");
         }
     }
 
-    private void validateContractParameter(final Stmt.ContractDecl declaration,
-                                           final TypeParameterDescriptor parameter) {
+    private void validateContractParameter(
+            final Stmt.ContractDecl declaration, final TypeParameterDescriptor parameter) {
         if (parameter.variance() != TypeParameterDescriptor.Variance.COVARIANT) return;
         for (final var required : declaration.requiredContracts()) {
             checkContractUse(parameter, required);
@@ -134,33 +155,40 @@ final class VariancePositionValidator {
             checkFunction(parameter, method.typeDescriptor(), method.name().lexeme());
         }
         for (final var property : declaration.properties()) {
-            check(parameter, property.type(), property.isMutating() ? INVARIANT : COVARIANT,
+            check(
+                    parameter,
+                    property.type(),
+                    property.isMutating() ? INVARIANT : COVARIANT,
                     "contract property '" + property.name().lexeme() + "'");
         }
     }
 
-    private void checkContractUse(final TypeParameterDescriptor parameter,
-                                 final Stmt.ContractUse contractUse) {
-        checkContractUse(parameter, contractUse.name(), contractUse.typeArguments(),
+    private void checkContractUse(final TypeParameterDescriptor parameter, final Stmt.ContractUse contractUse) {
+        checkContractUse(
+                parameter,
+                contractUse.name(),
+                contractUse.typeArguments(),
                 "contract use '" + contractUse.name().lexeme() + "'");
     }
 
-    private void checkContractUse(final TypeParameterDescriptor parameter,
-                                  final Token name,
-                                  final List<TypeDescriptor> typeArguments,
-                                  final String contextName) {
+    private void checkContractUse(
+            final TypeParameterDescriptor parameter,
+            final Token name,
+            final List<TypeDescriptor> typeArguments,
+            final String contextName) {
         final var contract = contracts.get(name.lexeme());
         if (contract == null || contract.typeParameters().size() != typeArguments.size()) return;
         for (int index = 0; index < typeArguments.size(); index++) {
-            final var variance = contract.typeParameters().get(index).variance()
-                    == TypeParameterDescriptor.Variance.COVARIANT ? COVARIANT : INVARIANT;
+            final var variance =
+                    contract.typeParameters().get(index).variance() == TypeParameterDescriptor.Variance.COVARIANT
+                            ? COVARIANT
+                            : INVARIANT;
             check(parameter, typeArguments.get(index), variance, contextName);
         }
     }
 
-    private void checkFunction(final TypeParameterDescriptor parameter,
-                               final FunctionDescriptor function,
-                               final String memberName) {
+    private void checkFunction(
+            final TypeParameterDescriptor parameter, final FunctionDescriptor function, final String memberName) {
         for (final var argument : function.parameters()) {
             check(parameter, argument, CONTRAVARIANT, "parameter of '" + memberName + "'");
         }
@@ -175,29 +203,30 @@ final class VariancePositionValidator {
         }
     }
 
-    private void check(final TypeParameterDescriptor parameter,
-                       final TypeDescriptor type,
-                       final int position,
-                       final String context) {
+    private void check(
+            final TypeParameterDescriptor parameter,
+            final TypeDescriptor type,
+            final int position,
+            final String context) {
         switch (type) {
             case TypeParameterDescriptor occurrence -> {
                 if (occurrence.equals(parameter) && position != COVARIANT) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
+                    this.context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_GENERIC_DECLARATION,
                             declarationName,
-                            "Covariant type parameter '" + parameter.name()
-                                    + "' occurs in an unsafe " + context + "."));
+                            "Covariant type parameter '" + parameter.name() + "' occurs in an unsafe " + context
+                                    + "."));
                 }
             }
             case NullableDescriptor nullable -> check(parameter, nullable.baseType(), position, context);
-            case ReferenceDescriptor reference ->
-                    check(parameter, reference.baseType(), INVARIANT, context);
+            case ReferenceDescriptor reference -> check(parameter, reference.baseType(), INVARIANT, context);
             case ArrayDescriptor array -> check(parameter, array.elementType(), INVARIANT, context);
             case GenericDescriptor generic -> {
-                final var variances = variancesFor(generic.baseType().name(), generic.typeParameters().size());
+                final var variances = variancesFor(
+                        generic.baseType().name(), generic.typeParameters().size());
                 for (int index = 0; index < generic.typeParameters().size(); index++) {
-                    final var nestedPosition = variances.get(index)
-                            == TypeParameterDescriptor.Variance.COVARIANT
-                            ? position : INVARIANT;
+                    final var nestedPosition =
+                            variances.get(index) == TypeParameterDescriptor.Variance.COVARIANT ? position : INVARIANT;
                     check(parameter, generic.typeParameters().get(index), nestedPosition, context);
                 }
             }
@@ -224,8 +253,7 @@ final class VariancePositionValidator {
                     check(parameter, argument, INVARIANT, context);
                 }
             }
-            default -> {
-            }
+            default -> {}
         }
     }
 
@@ -233,12 +261,14 @@ final class VariancePositionValidator {
         final var classDeclaration = classes.get(typeName);
         if (classDeclaration != null && classDeclaration.typeParameters().size() == arity) {
             return classDeclaration.typeParameters().stream()
-                    .map(TypeParameterDescriptor::variance).toList();
+                    .map(TypeParameterDescriptor::variance)
+                    .toList();
         }
         final var contractDeclaration = contracts.get(typeName);
         if (contractDeclaration != null && contractDeclaration.typeParameters().size() == arity) {
             return contractDeclaration.typeParameters().stream()
-                    .map(TypeParameterDescriptor::variance).toList();
+                    .map(TypeParameterDescriptor::variance)
+                    .toList();
         }
         return java.util.Collections.nCopies(arity, TypeParameterDescriptor.Variance.INVARIANT);
     }

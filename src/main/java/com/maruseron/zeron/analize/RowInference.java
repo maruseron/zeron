@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.EffectRowDescriptor;
 import com.maruseron.zeron.domain.EffectRows;
@@ -21,16 +20,13 @@ import java.util.Map;
  */
 final class RowInference {
     private final Map<TypeParameterDescriptor, EffectRowDescriptor> lowerBounds = new LinkedHashMap<>();
-    private final Map<TypeParameterDescriptor, List<EffectRowDescriptor>> upperBounds =
-            new LinkedHashMap<>();
+    private final Map<TypeParameterDescriptor, List<EffectRowDescriptor>> upperBounds = new LinkedHashMap<>();
     private final EffectSubtyping subtyping;
+    private final ResolutionDiagnostics diagnostics;
 
-    RowInference() {
-        this(EffectSubtyping.exact());
-    }
-
-    RowInference(final EffectSubtyping subtyping) {
+    RowInference(final EffectSubtyping subtyping, final ResolutionDiagnostics diagnostics) {
         this.subtyping = subtyping;
+        this.diagnostics = diagnostics;
     }
 
     void addLowerBound(final TypeParameterDescriptor variable, final EffectRowDescriptor bound) {
@@ -47,8 +43,16 @@ final class RowInference {
         return lowerBounds.containsKey(variable) || upperBounds.containsKey(variable);
     }
 
-    void solve(final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
-               final Token where) {
+    void solve(final Map<TypeParameterDescriptor, TypeDescriptor> substitutions, final Token where) {
+        solve(substitutions, where, false);
+    }
+
+    boolean trySolve(final Map<TypeParameterDescriptor, TypeDescriptor> substitutions, final Token where) {
+        return solve(substitutions, where, true);
+    }
+
+    private boolean solve(
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions, final Token where, final boolean probe) {
         final var variables = new java.util.LinkedHashSet<TypeParameterDescriptor>();
         variables.addAll(lowerBounds.keySet());
         variables.addAll(upperBounds.keySet());
@@ -56,17 +60,20 @@ final class RowInference {
             final var existing = substitutions.get(variable);
             final var solution = existing == null ? solution(variable) : EffectRows.asRow(existing);
             if (existing == null) substitutions.put(variable, solution);
-            checkLowerBounds(variable, solution, where);
-            checkUpperBounds(variable, solution, where);
+            if (!checkLowerBounds(variable, solution, where, probe)
+                    || !checkUpperBounds(variable, solution, where, probe)) {
+                return false;
+            }
         }
+        return true;
     }
 
     /**
      * Adds an empty lower bound for a row parameter that did not occur in the inferred signature,
      * so that the minimal solution is the empty row.
      */
-    static void defaultEmpty(final TypeParameterDescriptor variable,
-                             final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
+    static void defaultEmpty(
+            final TypeParameterDescriptor variable, final Map<TypeParameterDescriptor, TypeDescriptor> substitutions) {
         if (!substitutions.containsKey(variable)) {
             substitutions.put(variable, EffectRowDescriptor.empty());
         }
@@ -77,58 +84,91 @@ final class RowInference {
         return lower == null ? EffectRowDescriptor.empty() : lower;
     }
 
-    private void checkLowerBounds(final TypeParameterDescriptor variable,
-                                  final EffectRowDescriptor solution,
-                                  final Token where) {
+    private boolean checkLowerBounds(
+            final TypeParameterDescriptor variable,
+            final EffectRowDescriptor solution,
+            final Token where,
+            final boolean probe) {
         final var lower = lowerBounds.get(variable);
-        if (lower == null) return;
-        final var offender = EffectRows.firstUnpermitted(List.copyOf(lower.effects()),
-                List.copyOf(solution.effects()), subtyping);
+        if (lower == null) return true;
+        final var offender =
+                EffectRows.firstUnpermitted(List.copyOf(lower.effects()), List.copyOf(solution.effects()), subtyping);
         if (offender != null) {
-            error(variable, solution, offender, where);
+            return error(variable, solution, offender, where, probe);
         }
         for (final var lowerVariable : lower.variables()) {
             if (!solution.variables().contains(lowerVariable)) {
-                error(variable, solution, lowerVariable, where);
+                return error(variable, solution, lowerVariable, where, probe);
             }
         }
+        return true;
     }
 
-    private void checkUpperBounds(final TypeParameterDescriptor variable,
-                                  final EffectRowDescriptor solution,
-                                  final Token where) {
+    private boolean checkUpperBounds(
+            final TypeParameterDescriptor variable,
+            final EffectRowDescriptor solution,
+            final Token where,
+            final boolean probe) {
         final var upper = upperBounds.get(variable);
-        if (upper == null) return;
+        if (upper == null) return true;
         for (final var bound : upper) {
-            final var offender = EffectRows.firstUnpermitted(List.copyOf(solution.effects()),
-                    List.copyOf(bound.effects()), subtyping);
+            final var offender = EffectRows.firstUnpermitted(
+                    List.copyOf(solution.effects()), List.copyOf(bound.effects()), subtyping);
             if (offender != null) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
-                        "Effect '" + TypeFormatter.format(offender)
-                                + "' inferred for row '" + variable.name()
-                                + "' is not permitted by the enclosing callback type."));
+                return upperEffectError(variable, offender, where, probe);
             }
             for (final var solutionVariable : solution.variables()) {
                 if (!bound.variables().contains(solutionVariable)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
-                            "Row variable '" + solutionVariable.name()
-                                    + "' inferred for row '" + variable.name()
-                                    + "' is not permitted by the enclosing callback type."));
+                    return upperVariableError(variable, solutionVariable, where, probe);
                 }
             }
         }
+        return true;
     }
 
-    private void error(final TypeParameterDescriptor variable,
-                       final EffectRowDescriptor solution,
-                       final TypeDescriptor offender,
-                       final Token where) {
-        Zeron.resolutionError(new ResolutionError(
-                DiagnosticCatalog.INVALID_EFFECT_DECLARATION, where,
+    private boolean upperEffectError(
+            final TypeParameterDescriptor variable,
+            final TypeDescriptor offender,
+            final Token where,
+            final boolean probe) {
+        if (probe) return false;
+        diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                where,
+                "Effect '" + TypeFormatter.format(offender)
+                        + "' inferred for row '" + variable.name()
+                        + "' is not permitted by the enclosing callback type."));
+        return true;
+    }
+
+    private boolean upperVariableError(
+            final TypeParameterDescriptor variable,
+            final TypeParameterDescriptor solutionVariable,
+            final Token where,
+            final boolean probe) {
+        if (probe) return false;
+        diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                where,
+                "Row variable '" + solutionVariable.name()
+                        + "' inferred for row '" + variable.name()
+                        + "' is not permitted by the enclosing callback type."));
+        return true;
+    }
+
+    private boolean error(
+            final TypeParameterDescriptor variable,
+            final EffectRowDescriptor solution,
+            final TypeDescriptor offender,
+            final Token where,
+            final boolean probe) {
+        if (probe) return false;
+        diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                where,
                 "Effect '" + TypeFormatter.format(offender)
                         + "' does not fit effect row '" + variable.name()
                         + "' (inferred row " + solution.name() + ")."));
+        return true;
     }
 }

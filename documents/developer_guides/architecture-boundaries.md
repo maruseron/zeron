@@ -81,11 +81,10 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | --- | --- | --- |
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
 | `scan → root` | `Scanner` calls `Zeron` | Return scanner diagnostics through `ScanResult`; see [`state-and-diagnostics.md`](./state-and-diagnostics.md) |
-| `ast → analize` | `Expr` imports `Resolver.IterationProtocol` and `Resolver.SinkProtocol` | Move the protocol records to `domain` or `ast` |
-| `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind`, `ResolutionError`, and `Width` | Move small vocabulary records (`Bind`, `Width`) to `domain`; split AST-facing index/symbol-table work out of pure domain metadata |
-| `analize → root` | 34 resolver files import `Zeron`; 763 `Zeron.resolutionError` calls, plus `Zeron.lint` and `Zeron.debug` | Report through `ResolutionContext`/`ResolutionResult`; throw `ResolutionError` directly |
+| `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind`, `ResolutionError`, and root `Zeron` | Move `Bind` to `domain` after dropping its AST field; split AST-facing index/symbol-table work out of pure domain metadata |
+| `analize → root` | 8 resolver files import `Zeron` for `Zeron.lint`, `Zeron.debug`, `Zeron.warnings`, and `Zeron.drainLintErrors`; resolution aborts use the per-run `ResolutionDiagnostics.abort` policy point | Report lint, warnings, and debug through `ResolutionContext`/`ResolutionResult`; remove the imports |
 | `compile → analize` internals | `NominalTypeEmitter` imports `DeclarationResolver`, `HktDefaultSupport`, and `ReceiverVariants`; several emitters import `ContractComposition`, `Bind`, and `Resolver` nested types | Move shared records to `domain` or expose the needed fact through `ResolutionResult` |
-| Shared types in root | `UnitLiteral` is imported by `ast` and `compile`; `StandardLibrary` and `ZeronVersions` are imported by `domain` and `compile` | Move each type to the lowest layer that owns it |
+| Shared types in root | `StandardLibrary` and `ZeronVersions` are imported by `domain`, `compile`, and `lsp` | Move each type to the lowest layer that owns it |
 | Tooling types reachable from phases | `lsp` imports root `ProjectAnalysisWorkspace` | Acceptable while the root is a composition package; move workspace orchestration into a tooling subpackage if root is split |
 
 `ArchitectureBoundariesTest` parses `src/main/java` and enforces these rules: forbidden layer and

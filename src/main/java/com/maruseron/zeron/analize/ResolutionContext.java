@@ -2,18 +2,45 @@ package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.FunctionBindingRegistry;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.IntrinsicRegistry;
+import com.maruseron.zeron.domain.IterationProtocol;
+import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.domain.SinkProtocol;
+import com.maruseron.zeron.domain.SymbolTable;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.scan.Token;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 final class ResolutionContext {
-    record PendingReifiedSelection(List<TypeParameterDescriptor> typeParameters,
-                                   Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
-                                   Token where, List<List<TypeParameterDescriptor>> inferableScopes,
-                                   Consumer<List<TypeDescriptor>> setter) {}
+    record PendingReifiedSelection(
+            List<TypeParameterDescriptor> typeParameters,
+            Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            Token where,
+            List<List<TypeParameterDescriptor>> inferableScopes,
+            Consumer<List<TypeDescriptor>> setter) {}
+
     private record OpeningScope(Set<TypeParameterDescriptor> binders, Set<Token> locals) {}
+
     final ResolutionDiagnostics diagnostics = new ResolutionDiagnostics();
     final SymbolTable symbols = new SymbolTable();
     final Set<String> types = new HashSet<>();
@@ -27,8 +54,7 @@ final class ResolutionContext {
     final Map<String, Stmt.EffectAliasDecl> effectAliases = new LinkedHashMap<>();
     /// Deep-immutability facts pinned by the libraries this compilation was resolved against
     /// (ZEP-0196). These take precedence over reconstructed library declarations.
-    final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
-            libraryImmutabilityFacts;
+    final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport> libraryImmutabilityFacts;
     /// Public nominal types defined by the compiled libraries this compilation uses. Their pinned
     /// facts are authoritative; a missing fact means "not immutable".
     final Set<String> libraryTypes;
@@ -47,56 +73,47 @@ final class ResolutionContext {
     final Map<String, Stmt.FunctionDeclaration> functions = new LinkedHashMap<>();
     final Map<String, List<Stmt.ExtensionMethod>> extensionMethods = new LinkedHashMap<>();
     final Map<String, Stmt.Var> topLevelValues = new LinkedHashMap<>();
-    final Map<Stmt.Function, PredicateResolver.PredicateInfo> predicateInfos =
-            new IdentityHashMap<>();
+    final Map<Stmt.Function, PredicateResolver.PredicateInfo> predicateInfos = new IdentityHashMap<>();
     /// ZEP-0144 parameter refinement formulas, displays, and API-index encodings.
-    final Map<Stmt.FunctionDeclaration, ParameterRefinementResolver.ParameterRefinementInfo>
-            parameterRefinements = new IdentityHashMap<>();
+    final Map<Stmt.FunctionDeclaration, ParameterRefinementResolver.ParameterRefinementInfo> parameterRefinements =
+            new IdentityHashMap<>();
     final Map<Token, List<String>> parameterRefinementDetails = new IdentityHashMap<>();
     /// ZEP-0256 return refinement formulas, displays, and API-index encodings.
-    final Map<Stmt.FunctionDeclaration, ReturnRefinementResolver.ReturnRefinementInfo>
-            returnRefinements = new IdentityHashMap<>();
-    final Map<Token, String> returnRefinementDetails = new IdentityHashMap<>();
-    final Set<Expr> checkedRefinementCalls =
-            Collections.newSetFromMap(new IdentityHashMap<>());
-    final Map<Stmt.Function, PredicateResolver.PredicateLocation> predicateLocations =
+    final Map<Stmt.FunctionDeclaration, ReturnRefinementResolver.ReturnRefinementInfo> returnRefinements =
             new IdentityHashMap<>();
-    final Set<Stmt.Function> failedPredicates =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    final Map<Token, String> returnRefinementDetails = new IdentityHashMap<>();
+    final Set<Expr> checkedRefinementCalls = Collections.newSetFromMap(new IdentityHashMap<>());
+    final Map<Stmt.Function, PredicateResolver.PredicateLocation> predicateLocations = new IdentityHashMap<>();
+    final Set<Stmt.Function> failedPredicates = Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<String, Token> topLevelValueSymbols = new LinkedHashMap<>();
     final IdentityHashMap<Stmt.Var, Token> topLevelTokensByDeclaration = new IdentityHashMap<>();
     final Map<String, Token> functionSymbolTokens = new LinkedHashMap<>();
     final IdentityHashMap<Token, String> functionNamesByDeclaration = new IdentityHashMap<>();
-    final IdentityHashMap<Stmt.ExternalFunction, FunctionBindingRegistry.Binding>
-            externalFunctionBindings = new IdentityHashMap<>();
+    final IdentityHashMap<Stmt.ExternalFunction, FunctionBindingRegistry.Binding> externalFunctionBindings =
+            new IdentityHashMap<>();
     final IdentityHashMap<Stmt.Function, String> higherKindedImplementationOwners = new IdentityHashMap<>();
     final Map<Token, TypeDescriptor> iterationElementTypes = new IdentityHashMap<>();
-    final Map<Token, Resolver.IterationProtocol> iterationProtocols = new IdentityHashMap<>();
-    final Map<Token, Resolver.SinkProtocol> sinkProtocols = new IdentityHashMap<>();
+    final Map<Token, IterationProtocol> iterationProtocols = new IdentityHashMap<>();
+    final Map<Token, SinkProtocol> sinkProtocols = new IdentityHashMap<>();
     final Map<Token, Token> referenceTargets = new IdentityHashMap<>();
-    final IdentityHashMap<Token, LinkedHashSet<Token>> referenceUsesByTarget =
-            new IdentityHashMap<>();
+    final IdentityHashMap<Token, LinkedHashSet<Token>> referenceUsesByTarget = new IdentityHashMap<>();
     final Map<Token, String> loopRangeDetails = new IdentityHashMap<>();
     int rangeSnapshotCounter;
     final Set<Token> mutableUses = new java.util.LinkedHashSet<>();
     final Set<Token> reassignedBindings = new java.util.LinkedHashSet<>();
     final Set<String> reassignedBindingNames = new java.util.LinkedHashSet<>();
-    final Set<Stmt.Function> newtypeWitnessHelpers =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    final Set<Stmt.Function> newtypeWitnessHelpers = Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<Token, TypeDescriptor> referenceTypes = new IdentityHashMap<>();
     /// ZEP-0253: same-contract method variants called by each contract default body.
-    final Map<Stmt.ContractMethod, Set<Stmt.ContractMethod>> contractDefaultDependencies =
-            new IdentityHashMap<>();
+    final Map<Stmt.ContractMethod, Set<Stmt.ContractMethod>> contractDefaultDependencies = new IdentityHashMap<>();
     /// ZEP-0253: contract method slots that each generic type parameter actually uses.
-    final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots =
-            new IdentityHashMap<>();
+    final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots = new IdentityHashMap<>();
     final Map<Token, FunctionDescriptor> callSiteFunctionTypes = new IdentityHashMap<>();
     private final Deque<OpeningScope> openingScopes = new ArrayDeque<>();
     boolean resolvingOpeningCondition;
     Map<TypeParameterDescriptor, TypeDescriptor> activeTypeSubstitutions = Map.of();
     private final Deque<List<TypeParameterDescriptor>> inferableReifiedScopes = new ArrayDeque<>();
-    private final Map<Expr, PendingReifiedSelection> pendingReifiedSelections =
-            new IdentityHashMap<>();
+    private final Map<Expr, PendingReifiedSelection> pendingReifiedSelections = new IdentityHashMap<>();
     final List<Expr.Lambda> resolvedLambdas = new ArrayList<>();
     private final Set<Expr.Lambda> trackedLambdas = Collections.newSetFromMap(new IdentityHashMap<>());
     final IdentityHashMap<Stmt, String> sourcePathsByDeclaration = new IdentityHashMap<>();
@@ -121,39 +138,67 @@ final class ResolutionContext {
     final CallResolver callResolver;
     String packageName;
     String entrySourcePath;
-    ImportResolver.ImportEnvironment currentImports =
-            new ImportResolver.ImportEnvironment(
-                    Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of());
+    ImportResolver.ImportEnvironment currentImports = new ImportResolver.ImportEnvironment(
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of());
     Set<String> invalidImportAliases = Set.of();
     String currentSourcePath;
     String currentNamespaceName;
 
-    ResolutionContext(final String packageName,
-                      final JavaClassPath javaClassPath,
-                      final FunctionBindingRegistry functionBindings) {
+    ResolutionContext(
+            final String packageName,
+            final JavaClassPath javaClassPath,
+            final FunctionBindingRegistry functionBindings) {
         this(packageName, javaClassPath, functionBindings, Map.of(), Set.of());
     }
 
-    ResolutionContext(final String packageName,
-                      final JavaClassPath javaClassPath,
-                      final FunctionBindingRegistry functionBindings,
-                      final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
-                              libraryImmutabilityFacts,
-                      final Set<String> libraryTypes) {
+    ResolutionContext(
+            final String packageName,
+            final JavaClassPath javaClassPath,
+            final FunctionBindingRegistry functionBindings,
+            final Map<String, com.maruseron.zeron.domain.ZeronLibraryIndex.ImmutabilityFactExport>
+                    libraryImmutabilityFacts,
+            final Set<String> libraryTypes) {
         this.packageName = packageName == null ? "" : packageName;
         this.libraryImmutabilityFacts = Map.copyOf(libraryImmutabilityFacts);
         this.libraryTypes = Set.copyOf(libraryTypes);
         this.javaClassPath = Objects.requireNonNull(javaClassPath);
-        importResolver = new ImportResolver(types, classes, contracts, sums, functions, extensionMethods,
-                topLevelValues, annotationDeclarations, declarationPackages, namespaceMemberPackages,
-                namespaces, javaClassPath, effectAliases);
-        topLevelValuePlanner = new TopLevelValuePlanner(topLevelValues, namespaces);
+        importResolver = new ImportResolver(
+                types,
+                classes,
+                contracts,
+                sums,
+                functions,
+                extensionMethods,
+                topLevelValues,
+                annotationDeclarations,
+                declarationPackages,
+                namespaceMemberPackages,
+                namespaces,
+                javaClassPath,
+                effectAliases,
+                diagnostics);
+        topLevelValuePlanner = new TopLevelValuePlanner(topLevelValues, namespaces, diagnostics);
         declarationRegistrar = new DeclarationRegistry(
-                types, classes, externalClasses, contracts, sums, products, newtypes, effectAliases,
-                functions, extensionMethods,
-                topLevelValues, topLevelValueSymbols,
-                topLevelTokensByDeclaration, functionSymbolTokens, functionNamesByDeclaration,
-                externalFunctionBindings, symbols, javaClassPath, Objects.requireNonNull(functionBindings));
+                types,
+                classes,
+                externalClasses,
+                contracts,
+                sums,
+                products,
+                newtypes,
+                effectAliases,
+                functions,
+                extensionMethods,
+                topLevelValues,
+                topLevelValueSymbols,
+                topLevelTokensByDeclaration,
+                functionSymbolTokens,
+                functionNamesByDeclaration,
+                externalFunctionBindings,
+                symbols,
+                javaClassPath,
+                Objects.requireNonNull(functionBindings),
+                diagnostics);
         declarationRegistrar.registerRuntimeCont();
         typePackages.put("zeron.runtime.Cont", "zeron.runtime");
         statementResolver = new StatementResolver(this);
@@ -242,7 +287,8 @@ final class ResolutionContext {
         referenceTargets.put(reference, declaration);
         if (type != null) referenceTypes.put(reference, type);
         if (reference != declaration) {
-            referenceUsesByTarget.computeIfAbsent(declaration, ignored -> new LinkedHashSet<>())
+            referenceUsesByTarget
+                    .computeIfAbsent(declaration, ignored -> new LinkedHashSet<>())
                     .add(reference);
         }
     }
@@ -261,14 +307,12 @@ final class ResolutionContext {
         if (callSite != null && type != null) callSiteFunctionTypes.put(callSite, type);
     }
 
-    void enterInferableReifiedScope(final boolean exported,
-                                    final List<TypeParameterDescriptor> typeParameters) {
+    void enterInferableReifiedScope(final boolean exported, final List<TypeParameterDescriptor> typeParameters) {
         if (exported || typeParameters.isEmpty()) return;
         inferableReifiedScopes.push(List.copyOf(typeParameters));
     }
 
-    void exitInferableReifiedScope(final boolean exported,
-                                   final List<TypeParameterDescriptor> typeParameters) {
+    void exitInferableReifiedScope(final boolean exported, final List<TypeParameterDescriptor> typeParameters) {
         if (exported || typeParameters.isEmpty()) return;
         inferableReifiedScopes.pop();
     }
@@ -285,23 +329,28 @@ final class ResolutionContext {
         return false;
     }
 
-    void recordPendingReifiedSelection(final Expr expression,
-                                       final List<TypeParameterDescriptor> typeParameters,
-                                       final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
-                                       final Token where,
-                                       final Consumer<List<TypeDescriptor>> setter) {
+    void recordPendingReifiedSelection(
+            final Expr expression,
+            final List<TypeParameterDescriptor> typeParameters,
+            final Map<TypeParameterDescriptor, TypeDescriptor> substitutions,
+            final Token where,
+            final Consumer<List<TypeDescriptor>> setter) {
         if (typeParameters.isEmpty()) return;
-        pendingReifiedSelections.put(expression, new PendingReifiedSelection(
-                List.copyOf(typeParameters), new LinkedHashMap<>(substitutions), where,
-                List.copyOf(inferableReifiedScopes), setter));
+        pendingReifiedSelections.put(
+                expression,
+                new PendingReifiedSelection(
+                        List.copyOf(typeParameters),
+                        new LinkedHashMap<>(substitutions),
+                        where,
+                        List.copyOf(inferableReifiedScopes),
+                        setter));
     }
 
     Collection<PendingReifiedSelection> pendingReifiedSelections() {
         return pendingReifiedSelections.values();
     }
 
-    boolean inferReified(final TypeParameterDescriptor parameter,
-                         final List<List<TypeParameterDescriptor>> scopes) {
+    boolean inferReified(final TypeParameterDescriptor parameter, final List<List<TypeParameterDescriptor>> scopes) {
         for (final var scope : scopes) {
             for (final var candidate : scope) {
                 if (candidate.scopeId() != parameter.scopeId()) continue;

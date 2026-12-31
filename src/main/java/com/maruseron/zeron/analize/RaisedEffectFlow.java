@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.EffectRows;
 import com.maruseron.zeron.domain.TypeDescriptor;
@@ -20,23 +19,30 @@ final class RaisedEffectFlow {
         return enclosing;
     }
 
-    static void verifyCallable(final ResolutionContext context, final List<TypeDescriptor> declared,
-                               final Token where) {
+    static void verifyCallable(
+            final ResolutionContext context, final List<TypeDescriptor> declared, final Token where) {
         verifyCallable(context, declared, where, Set.of());
     }
 
     /// Verifies a callable whose boundary installs handlers for the named effects. The entry
     /// point uses this for `Await`; every other callable must declare or handle it.
-    static void verifyCallable(final ResolutionContext context, final List<TypeDescriptor> declared,
-                               final Token where, final Set<String> handledAtBoundary) {
+    static void verifyCallable(
+            final ResolutionContext context,
+            final List<TypeDescriptor> declared,
+            final Token where,
+            final Set<String> handledAtBoundary) {
         final var missing = new LinkedHashSet<TypeDescriptor>();
         for (final var effect : context.frame.raisedEffects) {
             if (handledAtBoundary.contains(effect.name())) continue;
             if (!EffectRows.coveredBy(effect, declared, context.effectHierarchy)) missing.add(effect);
         }
         if (!missing.isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
-                    where, "Undeclared raised effects: " + missing.stream().map(TypeDescriptor::name).collect(Collectors.joining(", ")) + ". Add them to the performs clause or handle them."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                    where,
+                    "Undeclared raised effects: "
+                            + missing.stream().map(TypeDescriptor::name).collect(Collectors.joining(", "))
+                            + ". Add them to the performs clause or handle them."));
         }
     }
 
@@ -50,10 +56,11 @@ final class RaisedEffectFlow {
         return enclosing;
     }
 
-    static void endHandledExpression(final ResolutionContext context,
-                                     final Set<TypeDescriptor> enclosing,
-                                     final Set<TypeDescriptor> handled,
-                                     final Token where) {
+    static void endHandledExpression(
+            final ResolutionContext context,
+            final Set<TypeDescriptor> enclosing,
+            final Set<TypeDescriptor> handled,
+            final Token where) {
         final var handledLabels = List.copyOf(handled);
         final var remaining = new LinkedHashSet<TypeDescriptor>();
         for (final var effect : context.frame.raisedEffects) {
@@ -73,14 +80,17 @@ final class RaisedEffectFlow {
         if (effects.isEmpty()) return;
         for (final var effect : effects) {
             if (context.containsEscapingOpeningBinder(effect)) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_OPENING_PATTERN, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        where,
                         "A raised effect type bound to an opening pattern escapes its branch."));
             }
         }
         if (context.frame.raisedEffects == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
-                    where, "Raised effects are not permitted in top-level initializers."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_EFFECT_DECLARATION,
+                    where,
+                    "Raised effects are not permitted in top-level initializers."));
             return;
         }
         context.frame.raisedEffects.addAll(effects);

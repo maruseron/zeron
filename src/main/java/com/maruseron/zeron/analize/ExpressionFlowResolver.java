@@ -5,84 +5,153 @@ import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.AnyDescriptor;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.BooleanDescriptor;
+import com.maruseron.zeron.domain.ByteArrayDescriptor;
+import com.maruseron.zeron.domain.ByteDescriptor;
+import com.maruseron.zeron.domain.CapturedTypeDescriptor;
+import com.maruseron.zeron.domain.CharDescriptor;
+import com.maruseron.zeron.domain.EffectRowDescriptor;
+import com.maruseron.zeron.domain.EffectRows;
+import com.maruseron.zeron.domain.EffectSubtyping;
+import com.maruseron.zeron.domain.FloatDescriptor;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.IntDescriptor;
+import com.maruseron.zeron.domain.IntrinsicId;
+import com.maruseron.zeron.domain.LongDescriptor;
+import com.maruseron.zeron.domain.NeverDescriptor;
+import com.maruseron.zeron.domain.NewtypeRepresentations;
+import com.maruseron.zeron.domain.NominalDescriptor;
+import com.maruseron.zeron.domain.NullDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.SinkProtocol;
+import com.maruseron.zeron.domain.StringDescriptor;
+import com.maruseron.zeron.domain.SymbolTable;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeFormatter;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeProjectionDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
+import com.maruseron.zeron.domain.UnitDescriptor;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
-import static com.maruseron.zeron.analize.Resolver.*;
+import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_IDENTIFIER;
+import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_VAR;
+import static com.maruseron.zeron.analize.Resolver.beginScope;
+import static com.maruseron.zeron.analize.Resolver.className;
+import static com.maruseron.zeron.analize.Resolver.declare;
+import static com.maruseron.zeron.analize.Resolver.define;
+import static com.maruseron.zeron.analize.Resolver.endScope;
+import static com.maruseron.zeron.analize.Resolver.ensureAssignable;
+import static com.maruseron.zeron.analize.Resolver.ensureBoolean;
+import static com.maruseron.zeron.analize.Resolver.ensureCommonParent;
+import static com.maruseron.zeron.analize.Resolver.ensureExact;
+import static com.maruseron.zeron.analize.Resolver.resolve;
+import static com.maruseron.zeron.analize.Resolver.resolveCondition;
+import static com.maruseron.zeron.analize.Resolver.resolveExpression;
+import static com.maruseron.zeron.analize.Resolver.simpleName;
 
 final class ExpressionFlowResolver {
     private static void ensureImmutableCaptures(final ResolutionContext context, final Expr.Lambda lambda) {
-        new LambdaCaptureValidator(context.symbols).validate(lambda);
+        new LambdaCaptureValidator(context).validate(lambda);
     }
 
     private record ResolvedNumericOperator(TypeDescriptor type, Expr.MemberCall call) {}
 
     private static ResolvedNumericOperator resolveNumericOperator(
-            final ResolutionContext context, final Expr receiver, final TypeDescriptor receiverType,
-            final String contractName, final String methodName, final List<Expr> arguments,
+            final ResolutionContext context,
+            final Expr receiver,
+            final TypeDescriptor receiverType,
+            final String contractName,
+            final String methodName,
+            final List<Expr> arguments,
             final Token operator) {
         final var targetType = operatorTargetType(receiverType);
         if (receiverType.isNullable() || receiverType instanceof NullDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
-                    operator, "Nullable operands require a null check before using this operator."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    operator,
+                    "Nullable operands require a null check before using this operator."));
         }
         requireNullCheckForTypeParameter(context, receiver, targetType, operator);
         final var requiredContract = operatorContractType(context, contractName, targetType, operator);
         if (!TypeClassEvidence.hasEvidence(context, requiredContract, targetType, operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    operator, "Operator '" + operator.lexeme() + "' requires "
-                            + TypeFormatter.format(requiredContract) + " evidence."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    operator,
+                    "Operator '" + operator.lexeme() + "' requires " + TypeFormatter.format(requiredContract)
+                            + " evidence."));
         }
         final var name = new Token(TokenType.IDENTIFIER, methodName, null, operator.span());
-        final var call = new Expr.MemberCall(receiver, name, operator, arguments, List.of(),
-                TypeDescriptor.ofInfer());
+        final var call = new Expr.MemberCall(receiver, name, operator, arguments, List.of(), TypeDescriptor.ofInfer());
         call.setRequiredContractType(requiredContract);
-        final var resolved = MemberInteropResolver.resolveOperatorContractCall(
-                context, call, receiverType, requiredContract);
+        final var resolved =
+                MemberInteropResolver.resolveOperatorContractCall(context, call, receiverType, requiredContract);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    operator, "No method witness satisfies bound '"
-                            + TypeFormatter.format(requiredContract) + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    operator,
+                    "No method witness satisfies bound '" + TypeFormatter.format(requiredContract) + "'."));
         }
         ensureExact(context, operator, targetType, resolved);
-        RaisedEffectFlow.add(context,
-                new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()), operator);
+        RaisedEffectFlow.add(
+                context, new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()), operator);
         return new ResolvedNumericOperator(targetType, call);
     }
 
     private static TypeDescriptor operatorContractType(
-            final ResolutionContext context, final String contractName,
-            final TypeDescriptor targetType, final Token operator) {
+            final ResolutionContext context,
+            final String contractName,
+            final TypeDescriptor targetType,
+            final Token operator) {
         final var contract = context.contracts.get(contractName);
         if (contract == null || contract.typeParameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    operator, "The standard " + contractName + "<T> contract is not available."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    operator,
+                    "The standard " + contractName + "<T> contract is not available."));
         }
         return TypeDescriptor.genericOf(TypeDescriptor.ofName(contract.name().lexeme()), targetType);
     }
 
     /// Resolves `receiver[key]` through the `Index` capability (ZEP-0220).
-    private static TypeDescriptor resolveIndexedRead(final ResolutionContext context,
-                                                     final Expr.Index index,
-                                                     final TypeDescriptor receiverType,
-                                                     final TypeDescriptor keyType) {
-        final var contractType = TypeClassEvidence.indexingEvidence(context,
-                "zeron.lang.Index", receiverType, keyType, SYNTHETIC_IDENTIFIER);
+    private static TypeDescriptor resolveIndexedRead(
+            final ResolutionContext context,
+            final Expr.Index index,
+            final TypeDescriptor receiverType,
+            final TypeDescriptor keyType) {
+        final var contractType = TypeClassEvidence.indexingEvidence(
+                context, "zeron.lang.Index", receiverType, keyType, SYNTHETIC_IDENTIFIER);
         if (contractType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     SYNTHETIC_IDENTIFIER,
                     "Type '" + TypeFormatter.format(receiverType) + "' has no Index capability for key '"
                             + TypeFormatter.format(keyType) + "'."));
         }
         final var call = indexedCall(index.array, "fetch", index.index);
         call.setRequiredContractType(contractType);
-        final var resolved = MemberInteropResolver.resolveOperatorContractCall(
-                context, call, receiverType, contractType);
+        final var resolved =
+                MemberInteropResolver.resolveOperatorContractCall(context, call, receiverType, contractType);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     SYNTHETIC_IDENTIFIER,
                     "No Index witness provides 'fetch' for '" + TypeFormatter.format(receiverType) + "'."));
         }
@@ -93,15 +162,17 @@ final class ExpressionFlowResolver {
     /// Resolves `receiver[key] = value` through the `MutableIndex` capability (ZEP-0220).
     ///
     /// The assignment yields the assigned value, matching intrinsic array assignment.
-    private static TypeDescriptor resolveIndexedWrite(final ResolutionContext context,
-                                                      final Expr.IndexAssignment assignment,
-                                                      final TypeDescriptor receiverType,
-                                                      final TypeDescriptor keyType,
-                                                      final TypeDescriptor valueType) {
-        final var contractType = TypeClassEvidence.indexingEvidence(context,
-                "zeron.lang.MutableIndex", receiverType, keyType, SYNTHETIC_IDENTIFIER);
+    private static TypeDescriptor resolveIndexedWrite(
+            final ResolutionContext context,
+            final Expr.IndexAssignment assignment,
+            final TypeDescriptor receiverType,
+            final TypeDescriptor keyType,
+            final TypeDescriptor valueType) {
+        final var contractType = TypeClassEvidence.indexingEvidence(
+                context, "zeron.lang.MutableIndex", receiverType, keyType, SYNTHETIC_IDENTIFIER);
         if (contractType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     SYNTHETIC_IDENTIFIER,
                     "Type '" + TypeFormatter.format(receiverType)
                             + "' has no MutableIndex capability for key '"
@@ -109,23 +180,22 @@ final class ExpressionFlowResolver {
         }
         final var call = indexedCall(assignment.array, "set", assignment.index, assignment.value);
         call.setRequiredContractType(contractType);
-        final var resolved = MemberInteropResolver.resolveOperatorContractCall(
-                context, call, receiverType, contractType);
+        final var resolved =
+                MemberInteropResolver.resolveOperatorContractCall(context, call, receiverType, contractType);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
                     SYNTHETIC_IDENTIFIER,
-                    "No MutableIndex witness provides 'set' for '"
-                            + TypeFormatter.format(receiverType) + "'."));
+                    "No MutableIndex witness provides 'set' for '" + TypeFormatter.format(receiverType) + "'."));
         }
         assignment.setResolvedCall(call);
         return valueType;
     }
 
-    private static Expr.MemberCall indexedCall(final Expr receiver, final String name,
-                                               final Expr... arguments) {
+    private static Expr.MemberCall indexedCall(final Expr receiver, final String name, final Expr... arguments) {
         final var token = new Token(TokenType.IDENTIFIER, name, null, SYNTHETIC_IDENTIFIER.span());
-        return new Expr.MemberCall(receiver, token, SYNTHETIC_IDENTIFIER, List.of(arguments),
-                List.of(), TypeDescriptor.ofInfer());
+        return new Expr.MemberCall(
+                receiver, token, SYNTHETIC_IDENTIFIER, List.of(arguments), List.of(), TypeDescriptor.ofInfer());
     }
 
     private static TypeDescriptor operatorTargetType(final TypeDescriptor type) {
@@ -133,20 +203,21 @@ final class ExpressionFlowResolver {
     }
 
     private static boolean isBuiltInArithmeticType(final TypeDescriptor type) {
-        final var baseType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType() : type;
-        return baseType instanceof IntDescriptor || baseType instanceof LongDescriptor
+        final var baseType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
+        return baseType instanceof IntDescriptor
+                || baseType instanceof LongDescriptor
                 || baseType instanceof FloatDescriptor;
     }
 
     private static boolean isNumericOperator(final TokenType operator) {
-        return operator == TokenType.PLUS || operator == TokenType.MINUS
-                || operator == TokenType.STAR || operator == TokenType.SLASH;
+        return operator == TokenType.PLUS
+                || operator == TokenType.MINUS
+                || operator == TokenType.STAR
+                || operator == TokenType.SLASH;
     }
 
-    static TypeDescriptor resolveExpectedExpression(final ResolutionContext context,
-                                                    final Expr expression,
-                                                    final TypeDescriptor expectedType) {
+    static TypeDescriptor resolveExpectedExpression(
+            final ResolutionContext context, final Expr expression, final TypeDescriptor expectedType) {
         if (expression instanceof Expr.Literal literal
                 && (literal.exactInteger() != null || literal.exactDecimal() != null)
                 && resolveNumericLiteral(context, literal, expectedType)) {
@@ -156,8 +227,7 @@ final class ExpressionFlowResolver {
             return AggregateLiteralResolver.resolve(context, literal, expectedType);
         }
         if (expression instanceof Expr.Grouping grouping) {
-            final var type = MemberInteropResolver.resolveArgument(
-                    context, grouping.expression, expectedType);
+            final var type = MemberInteropResolver.resolveArgument(context, grouping.expression, expectedType);
             grouping.setType(type);
             return type;
         }
@@ -169,27 +239,33 @@ final class ExpressionFlowResolver {
         }
         if (expression instanceof Expr.Invoke invoke) {
             final var resolved = context.callResolver.resolve(invoke);
-            RaisedEffectFlow.add(context, new LinkedHashSet<>(
-                    invoke.specializedFunctionType() != null
-                            ? invoke.specializedFunctionType().raisedEffects()
-                            : invoke.genericFunctionType() != null
-                                    ? invoke.genericFunctionType().raisedEffects()
-                                    : invoke.resolvedDescriptor() == null
-                                            ? List.of()
-                                            : invoke.resolvedDescriptor().raisedEffects()),
+            RaisedEffectFlow.add(
+                    context,
+                    new LinkedHashSet<>(
+                            invoke.specializedFunctionType() != null
+                                    ? invoke.specializedFunctionType().raisedEffects()
+                                    : invoke.genericFunctionType() != null
+                                            ? invoke.genericFunctionType().raisedEffects()
+                                            : invoke.resolvedDescriptor() == null
+                                                    ? List.of()
+                                                    : invoke.resolvedDescriptor()
+                                                            .raisedEffects()),
                     invoke.paren);
             invoke.setType(resolved);
             return resolved;
         }
-        if (expression instanceof Expr.Unary unary && unary.operator.type() == TokenType.MINUS
+        if (expression instanceof Expr.Unary unary
+                && unary.operator.type() == TokenType.MINUS
                 && isNumericExpression(unary.right)) {
             final var folded = resolveDirectlyNegatedInteger(context, unary, expectedType);
             if (folded != null) return folded;
             resolveExpectedExpression(context, unary.right, expectedType);
             return resolve(context, unary);
         }
-        if (expression instanceof Expr.Binary binary && isNumericOperator(binary.operator.type())
-                && isNumericExpression(binary.left) && isNumericExpression(binary.right)) {
+        if (expression instanceof Expr.Binary binary
+                && isNumericOperator(binary.operator.type())
+                && isNumericExpression(binary.left)
+                && isNumericExpression(binary.right)) {
             resolveExpectedExpression(context, binary.left, expectedType);
             resolveExpectedExpression(context, binary.right, expectedType);
             return resolve(context, binary);
@@ -197,9 +273,8 @@ final class ExpressionFlowResolver {
         return resolve(context, expression);
     }
 
-    private static TypeDescriptor resolveIfExpression(final ResolutionContext context,
-                                                      final Expr.If iff,
-                                                      final TypeDescriptor expectedType) {
+    private static TypeDescriptor resolveIfExpression(
+            final ResolutionContext context, final Expr.If iff, final TypeDescriptor expectedType) {
         final var incoming = context.frame.flowState.copy();
         final var conditionFlows = resolveCondition(context, iff.condition, incoming, iff.paren);
         final var returnTail = context.frame.returnTailExpression == iff;
@@ -209,8 +284,7 @@ final class ExpressionFlowResolver {
         beginOpeningPatternScope(context, iff.condition, true);
         final TypeDescriptor thenType;
         final FlowState thenFlow;
-        context.frame.returnTailExpression = returnTail
-                ? ReturnRefinementResolver.ifExpression(iff.thenExpr) : null;
+        context.frame.returnTailExpression = returnTail ? ReturnRefinementResolver.ifExpression(iff.thenExpr) : null;
         try {
             thenType = expectedType == null
                     ? resolve(context, iff.thenExpr)
@@ -229,8 +303,7 @@ final class ExpressionFlowResolver {
         context.frame.flowState = conditionFlows.whenFalse().copy();
         final var elseBindings = beginSuccessfulSumCaseTestScope(context, iff.condition, false);
         final TypeDescriptor elseType;
-        context.frame.returnTailExpression = returnTail
-                ? ReturnRefinementResolver.ifExpression(iff.elseExpr) : null;
+        context.frame.returnTailExpression = returnTail ? ReturnRefinementResolver.ifExpression(iff.elseExpr) : null;
         try {
             elseType = expectedType == null
                     ? resolve(context, iff.elseExpr)
@@ -263,9 +336,8 @@ final class ExpressionFlowResolver {
     /// A directly negated integer literal is range-checked as the signed value the program denotes.
     /// Only the bounded minimum folds; every other negative literal keeps the ordinary unary path,
     /// so a user-defined `Numeric` target still constructs the magnitude and applies negation.
-    private static TypeDescriptor resolveDirectlyNegatedInteger(final ResolutionContext context,
-                                                                final Expr.Unary unary,
-                                                                final TypeDescriptor expectedType) {
+    private static TypeDescriptor resolveDirectlyNegatedInteger(
+            final ResolutionContext context, final Expr.Unary unary, final TypeDescriptor expectedType) {
         final var literal = directIntegerLiteral(unary.right);
         if (literal == null) return null;
         final var magnitude = literal.exactInteger();
@@ -298,55 +370,64 @@ final class ExpressionFlowResolver {
                 == literal.span().start().offset().longValue();
     }
 
-    private static boolean inLongRange(final java.math.BigInteger value,
-                                       final long minimum, final long maximum) {
+    private static boolean inLongRange(final java.math.BigInteger value, final long minimum, final long maximum) {
         return value.compareTo(java.math.BigInteger.valueOf(minimum)) >= 0
                 && value.compareTo(java.math.BigInteger.valueOf(maximum)) <= 0;
     }
 
     private static boolean isNumericExpression(final Expr expression) {
         return expression instanceof Expr.Literal literal
-                && (literal.exactInteger() != null || literal.exactDecimal() != null)
+                        && (literal.exactInteger() != null || literal.exactDecimal() != null)
                 || expression instanceof Expr.Grouping grouping && isNumericExpression(grouping.expression)
-                || expression instanceof Expr.Unary unary && unary.operator.type() == TokenType.MINUS
-                    && isNumericExpression(unary.right)
-                || expression instanceof Expr.Binary binary && isNumericOperator(binary.operator.type())
-                    && isNumericExpression(binary.left) && isNumericExpression(binary.right);
+                || expression instanceof Expr.Unary unary
+                        && unary.operator.type() == TokenType.MINUS
+                        && isNumericExpression(unary.right)
+                || expression instanceof Expr.Binary binary
+                        && isNumericOperator(binary.operator.type())
+                        && isNumericExpression(binary.left)
+                        && isNumericExpression(binary.right);
     }
 
-    private static boolean resolveNumericLiteral(final ResolutionContext context,
-                                                 final Expr.Literal literal,
-                                                 final TypeDescriptor expectedType) {
+    private static boolean resolveNumericLiteral(
+            final ResolutionContext context, final Expr.Literal literal, final TypeDescriptor expectedType) {
         if (expectedType instanceof NullableDescriptor nullableExpected) {
             // An unsuffixed literal in a nullable numeric type converts to the non-null base type;
             // the enclosing context then applies the ordinary non-null-to-nullable assignability.
             return resolveNumericLiteral(context, literal, nullableExpected.baseType());
         }
-        if (expectedType instanceof NullDescriptor
-                || expectedType instanceof InferDescriptor) return false;
+        if (expectedType instanceof NullDescriptor || expectedType instanceof InferDescriptor) return false;
         final var targetType = operatorTargetType(expectedType);
         final boolean decimal = literal.exactDecimal() != null;
         final var contractName = decimal ? "zeron.numeric.Fractional" : "zeron.numeric.Numeric";
         final var contract = context.contracts.get(contractName);
         if (contract == null) return false;
-        final var requiredContract = TypeDescriptor.genericOf(
-                TypeDescriptor.ofName(contract.name().lexeme()), targetType);
+        final var requiredContract =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName(contract.name().lexeme()), targetType);
         final var where = literal.numericToken() == null ? SYNTHETIC_IDENTIFIER : literal.numericToken();
         if (!TypeClassEvidence.hasEvidence(context, requiredContract, targetType, where)) return false;
 
-        if (targetType instanceof IntDescriptor && literal.exactInteger() != null
-                && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
-                || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)
-                || targetType instanceof LongDescriptor && literal.exactInteger() != null
-                && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
-                || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                    where, "Numeric literal is outside the expected type's range."));
+        if (targetType instanceof IntDescriptor
+                        && literal.exactInteger() != null
+                        && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
+                                || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE))
+                                        > 0)
+                || targetType instanceof LongDescriptor
+                        && literal.exactInteger() != null
+                        && (literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
+                                || literal.exactInteger().compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE))
+                                        > 0)) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where,
+                    "Numeric literal is outside the expected type's range."));
         }
-        if (targetType instanceof FloatDescriptor && literal.exactDecimal() != null
+        if (targetType instanceof FloatDescriptor
+                && literal.exactDecimal() != null
                 && !Double.isFinite(literal.exactDecimal().doubleValue())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                    where, "Decimal literal is outside the finite Float range."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where,
+                    "Decimal literal is outside the finite Float range."));
         }
 
         if (expectedType instanceof IntDescriptor || expectedType instanceof LongDescriptor) {
@@ -354,28 +435,33 @@ final class ExpressionFlowResolver {
             return true;
         }
 
-        final var carrierType = TypeDescriptor.ofName(decimal
-                ? "zeron.numeric.Rational" : "zeron.numeric.Integer");
+        final var carrierType = TypeDescriptor.ofName(decimal ? "zeron.numeric.Rational" : "zeron.numeric.Integer");
         final var carrierValue = decimal
                 ? literal.exactDecimal().toString()
                 : literal.exactInteger().toString();
         final var carrierToken = new Token(TokenType.IDENTIFIER, carrierType.name(), null, where.span());
         final var carrierReceiver = new Expr.Variable(carrierToken, TypeDescriptor.ofInfer());
         final var constructorName = new Token(TokenType.IDENTIFIER, "fromLiteralText", null, where.span());
-        final var carrierCall = new Expr.MemberCall(carrierReceiver, constructorName, where,
+        final var carrierCall = new Expr.MemberCall(
+                carrierReceiver,
+                constructorName,
+                where,
                 List.of(new Expr.Literal(carrierValue, TypeDescriptor.ofString())),
-                List.of(), TypeDescriptor.ofInfer());
+                List.of(),
+                TypeDescriptor.ofInfer());
         MemberInteropResolver.resolveMemberCall(context, carrierCall);
 
         final var methodName = decimal ? "fromRational" : "fromInteger";
         final var methodToken = new Token(TokenType.IDENTIFIER, methodName, null, where.span());
         final var receiver = new Expr.Literal(null, targetType);
-        final var conversionCall = new Expr.MemberCall(receiver, methodToken, where,
-                List.of(carrierCall), List.of(), TypeDescriptor.ofInfer());
+        final var conversionCall = new Expr.MemberCall(
+                receiver, methodToken, where, List.of(carrierCall), List.of(), TypeDescriptor.ofInfer());
         final var resolvedType = MemberInteropResolver.resolveOperatorContractCall(
                 context, conversionCall, targetType, requiredContract);
         if (resolvedType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    where,
                     "No " + TypeFormatter.format(requiredContract)
                             + " witness provides the required literal conversion."));
         }
@@ -391,132 +477,167 @@ final class ExpressionFlowResolver {
     }
 
     private static TypeDescriptor resolveSuffixedLiteral(
-            final ResolutionContext context, final Expr.SuffixedLiteral literal,
-            final boolean signedInput) {
-        final var imported = context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
+            final ResolutionContext context, final Expr.SuffixedLiteral literal, final boolean signedInput) {
+        final var imported =
+                context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
         if (imported == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
-                    literal.suffix(), "Unknown or unimported numeric literal suffix '"
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
+                    literal.suffix(),
+                    "Unknown or unimported numeric literal suffix '"
                             + literal.suffix().lexeme() + "'."));
         }
         final var owner = context.classes.get(imported.ownerName());
-        final var suffix = owner == null ? null : owner.literalSuffixes().stream()
-                .filter(candidate -> candidate.name().lexeme().equals(imported.suffixName()))
-                .findFirst().orElse(null);
+        final var suffix = owner == null
+                ? null
+                : owner.literalSuffixes().stream()
+                        .filter(candidate -> candidate.name().lexeme().equals(imported.suffixName()))
+                        .findFirst()
+                        .orElse(null);
         if (suffix == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
-                    literal.suffix(), "The imported numeric literal suffix is unavailable."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
+                    literal.suffix(),
+                    "The imported numeric literal suffix is unavailable."));
         }
         final var category = literal.info().kind() == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
                 ? Stmt.LiteralSuffixCategory.INTEGER
                 : Stmt.LiteralSuffixCategory.DECIMAL;
         final var mapping = suffix.factories().stream()
                 .filter(factory -> factory.category() == category)
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (mapping == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
-                    literal.suffix(), "Suffix '" + literal.suffix().lexeme()
-                            + "' does not accept this numeric literal category."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
+                    literal.suffix(),
+                    "Suffix '" + literal.suffix().lexeme() + "' does not accept this numeric literal category."));
         }
         if (!owner.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
-                    literal.suffix(), "Numeric literal suffixes on generic classes are not supported."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
+                    literal.suffix(),
+                    "Numeric literal suffixes on generic classes are not supported."));
         }
         final var constructor = owner.namedConstructors().stream()
-                .filter(candidate -> candidate.name().lexeme().equals(mapping.constructorName().lexeme()))
-                .findFirst().orElse(null);
+                .filter(candidate -> candidate
+                        .name()
+                        .lexeme()
+                        .equals(mapping.constructorName().lexeme()))
+                .findFirst()
+                .orElse(null);
         if (constructor == null || constructor.typeDescriptor().parameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                    mapping.constructorName(), "A numeric literal suffix factory must be a unary named constructor."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
+                    mapping.constructorName(),
+                    "A numeric literal suffix factory must be a unary named constructor."));
         }
         final var parameterType = constructor.typeDescriptor().parameters().getFirst();
         final var provider = com.maruseron.zeron.domain.NumericSuffixProvider.of(
                 com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
-                imported.ownerName(), suffix.name().lexeme(), mapping);
-        final var input = provider.input() != null
-                ? provider.input() : impliedInput(parameterType, provider.category());
+                imported.ownerName(),
+                suffix.name().lexeme(),
+                mapping);
+        final var input =
+                provider.input() != null ? provider.input() : impliedInput(parameterType, provider.category());
         // Only a signed category factory includes a directly adjacent prefix minus in the value it
         // receives; an unsigned factory keeps the ordinary unary-negation meaning.
         final boolean appliesSign = signedInput && provider.signed();
         // `text` preserves the exact token spelling, including radix prefixes and separators. A
         // signed text factory also receives the leading sign.
-        final var textSpelling = appliesSign
-                ? "-" + literal.number().lexeme() : literal.number().lexeme();
+        final var textSpelling =
+                appliesSign ? "-" + literal.number().lexeme() : literal.number().lexeme();
         final var numericSpelling = appliesSign
                 ? "-" + literal.number().lexeme().replace("_", "")
                 : literal.number().lexeme().replace("_", "");
         final Expr argument = switch (input) {
             case TEXT -> {
                 if (!(parameterType instanceof StringDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                            mapping.constructorName(), "A text suffix factory must accept String."));
+                            mapping.constructorName(),
+                            "A text suffix factory must accept String."));
                 }
                 yield new Expr.Literal(textSpelling, TypeDescriptor.ofString());
             }
             case INT32 -> {
                 if (!(parameterType instanceof IntDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                            mapping.constructorName(), "An int32 suffix factory must accept Int."));
+                            mapping.constructorName(),
+                            "An int32 suffix factory must accept Int."));
                 }
                 final var value = signedInteger(literal, appliesSign);
                 if (value.compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
                         || value.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                            literal.number(), "Integer literal is outside the suffix factory's Int range."));
+                            literal.number(),
+                            "Integer literal is outside the suffix factory's Int range."));
                 }
                 yield new Expr.Literal(value.intValue(), TypeDescriptor.ofInt());
             }
             case INT64 -> {
                 if (!(parameterType instanceof LongDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                            mapping.constructorName(), "An int64 suffix factory must accept Long."));
+                            mapping.constructorName(),
+                            "An int64 suffix factory must accept Long."));
                 }
                 final var value = signedInteger(literal, appliesSign);
                 if (value.compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
                         || value.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                            literal.number(), "Integer literal is outside the suffix factory's Long range."));
+                            literal.number(),
+                            "Integer literal is outside the suffix factory's Long range."));
                 }
                 yield new Expr.Literal(value.longValue(), TypeDescriptor.ofLong());
             }
             case FLOAT64 -> {
                 if (!(parameterType instanceof FloatDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                            mapping.constructorName(), "A float64 suffix factory must accept Float."));
+                            mapping.constructorName(),
+                            "A float64 suffix factory must accept Float."));
                 }
                 final var value = Double.parseDouble(numericSpelling);
                 if (!Double.isFinite(value)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                            literal.number(), "Decimal literal is outside the finite Float range."));
+                            literal.number(),
+                            "Decimal literal is outside the finite Float range."));
                 }
                 yield new Expr.Literal(value, TypeDescriptor.ofFloat());
             }
             case EXACT -> {
                 final var carrier = TypeDescriptor.ofName(
                         category == Stmt.LiteralSuffixCategory.INTEGER
-                                ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
+                                ? "zeron.numeric.Integer"
+                                : "zeron.numeric.Rational");
                 if (!carrier.equals(parameterType)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
-                            mapping.constructorName(), "An exact suffix factory must accept "
-                                    + simpleName(carrier.name()) + "."));
+                            mapping.constructorName(),
+                            "An exact suffix factory must accept " + simpleName(carrier.name()) + "."));
                 }
-                yield exactSuffixArgument(context, literal, category, numericSpelling,
-                        mapping.constructorName());
+                yield exactSuffixArgument(context, literal, category, numericSpelling, mapping.constructorName());
             }
         };
 
-        final var classToken = new Token(TokenType.IDENTIFIER, imported.ownerName(), null, literal.number().span());
+        final var classToken = new Token(
+                TokenType.IDENTIFIER,
+                imported.ownerName(),
+                null,
+                literal.number().span());
         final var receiver = new Expr.Variable(classToken, TypeDescriptor.ofInfer());
-        final var call = new Expr.MemberCall(receiver, mapping.constructorName(), literal.suffix(),
-                List.of(argument), List.of(), TypeDescriptor.ofInfer());
+        final var call = new Expr.MemberCall(
+                receiver,
+                mapping.constructorName(),
+                literal.suffix(),
+                List.of(argument),
+                List.of(),
+                TypeDescriptor.ofInfer());
         final var resultType = MemberInteropResolver.resolveMemberCall(context, call);
         literal.setFactoryCall(call);
         literal.setType(resultType);
@@ -526,8 +647,8 @@ final class ExpressionFlowResolver {
 
     /// The shipped declaration vocabulary omitted the input form and let the factory parameter type
     /// select it. That mapping is retained for `integer: ofInt` and `decimal: ofFloat`.
-    private static Stmt.LiteralSuffixInput impliedInput(final TypeDescriptor parameterType,
-                                                        final Stmt.LiteralSuffixCategory category) {
+    private static Stmt.LiteralSuffixInput impliedInput(
+            final TypeDescriptor parameterType, final Stmt.LiteralSuffixCategory category) {
         if (parameterType instanceof StringDescriptor) return Stmt.LiteralSuffixInput.TEXT;
         if (parameterType instanceof IntDescriptor) return Stmt.LiteralSuffixInput.INT32;
         if (parameterType instanceof LongDescriptor) return Stmt.LiteralSuffixInput.INT64;
@@ -537,50 +658,58 @@ final class ExpressionFlowResolver {
 
     /// Whether the directly negated suffixed literal has a factory that opted into signed input.
     /// The probe never reports diagnostics; the ordinary resolution path owns them.
-    private static boolean suffixAcceptsSignedInput(final ResolutionContext context,
-                                                    final Expr.SuffixedLiteral literal) {
-        final var imported = context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
+    private static boolean suffixAcceptsSignedInput(
+            final ResolutionContext context, final Expr.SuffixedLiteral literal) {
+        final var imported =
+                context.currentImports.literalSuffixes().get(literal.suffix().lexeme());
         if (imported == null) return false;
         final var owner = context.classes.get(imported.ownerName());
         if (owner == null) return false;
         final var suffix = owner.literalSuffixes().stream()
                 .filter(candidate -> candidate.name().lexeme().equals(imported.suffixName()))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (suffix == null) return false;
-        final var category = literal.info().kind()
-                == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
-                ? Stmt.LiteralSuffixCategory.INTEGER : Stmt.LiteralSuffixCategory.DECIMAL;
+        final var category = literal.info().kind() == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
+                ? Stmt.LiteralSuffixCategory.INTEGER
+                : Stmt.LiteralSuffixCategory.DECIMAL;
         return suffix.factories().stream()
                 .filter(factory -> factory.category() == category)
                 .anyMatch(factory -> com.maruseron.zeron.domain.NumericSuffixProvider.of(
-                        com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
-                        imported.ownerName(), suffix.name().lexeme(), factory).signed());
+                                com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
+                                imported.ownerName(),
+                                suffix.name().lexeme(),
+                                factory)
+                        .signed());
     }
 
-    private static java.math.BigInteger signedInteger(final Expr.SuffixedLiteral literal,
-                                                      final boolean appliesSign) {
+    private static java.math.BigInteger signedInteger(final Expr.SuffixedLiteral literal, final boolean appliesSign) {
         final var magnitude = integerValue(literal);
         return appliesSign ? magnitude.negate() : magnitude;
     }
 
     /// `exact` delivers the public exact carrier rather than a compiler-private value: `Integer` for
     /// integer categories and `Rational` for decimal categories.
-    private static Expr exactSuffixArgument(final ResolutionContext context,
-                                            final Expr.SuffixedLiteral literal,
-                                            final Stmt.LiteralSuffixCategory category,
-                                            final String spelling,
-                                            final Token where) {
+    private static Expr exactSuffixArgument(
+            final ResolutionContext context,
+            final Expr.SuffixedLiteral literal,
+            final Stmt.LiteralSuffixCategory category,
+            final String spelling,
+            final Token where) {
         final var carrierType = TypeDescriptor.ofName(
-                category == Stmt.LiteralSuffixCategory.INTEGER
-                        ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
-        final var carrierToken = new Token(TokenType.IDENTIFIER, carrierType.name(), null,
-                literal.number().span());
+                category == Stmt.LiteralSuffixCategory.INTEGER ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
+        final var carrierToken = new Token(
+                TokenType.IDENTIFIER, carrierType.name(), null, literal.number().span());
         final var carrierReceiver = new Expr.Variable(carrierToken, TypeDescriptor.ofInfer());
-        final var constructorName = new Token(TokenType.IDENTIFIER, "fromLiteralText", null,
-                literal.number().span());
-        final var call = new Expr.MemberCall(carrierReceiver, constructorName, where,
+        final var constructorName = new Token(
+                TokenType.IDENTIFIER, "fromLiteralText", null, literal.number().span());
+        final var call = new Expr.MemberCall(
+                carrierReceiver,
+                constructorName,
+                where,
                 List.of(new Expr.Literal(spelling, TypeDescriptor.ofString())),
-                List.of(), TypeDescriptor.ofInfer());
+                List.of(),
+                TypeDescriptor.ofInfer());
         MemberInteropResolver.resolveMemberCall(context, call);
         return call;
     }
@@ -594,19 +723,18 @@ final class ExpressionFlowResolver {
     /// A block receiver exists only for the duration of its block. A nested lambda that reaches it
     /// as `this` would outlive it, so the reference is reported instead of resolving silently.
     private static boolean capturesScopedBlockReceiver(
-            final ResolutionContext context,
-            final FunctionResolutionFrame.ReceiverScope receiverScope) {
+            final ResolutionContext context, final FunctionResolutionFrame.ReceiverScope receiverScope) {
         final var blockToken = context.frame.scopedBlockReceiverToken;
         if (blockToken == null || receiverScope.token() != blockToken) return false;
-        final var ownReceiver = context.frame.callableReceivers.isEmpty()
-                ? null : context.frame.callableReceivers.getLast();
+        final var ownReceiver =
+                context.frame.callableReceivers.isEmpty() ? null : context.frame.callableReceivers.getLast();
         return ownReceiver != blockToken;
     }
 
     private static FunctionResolutionFrame.ReceiverScope enclosingReceiverScope(
             final ResolutionContext context, final Token qualifiedThis) {
-        final var receiverTypeName = qualifiedThis.lexeme().substring(
-                0, qualifiedThis.lexeme().length() - ".this".length());
+        final var receiverTypeName =
+                qualifiedThis.lexeme().substring(0, qualifiedThis.lexeme().length() - ".this".length());
         final var requestedName = TypeResolver.resolveTypeName(context, receiverTypeName, qualifiedThis);
         for (final var scope : context.frame.receiverScopes) {
             if (Resolver.className(context, scope.type()).equals(requestedName)) return scope;
@@ -619,11 +747,11 @@ final class ExpressionFlowResolver {
             case Expr.MemberCall call -> {
                 final TypeDescriptor resolved;
                 if (call.requiredContractType() != null) {
-                    resolved = MemberInteropResolver.resolveOperatorContractCall(context, call,
-                            resolve(context, call.receiver), call.requiredContractType());
+                    resolved = MemberInteropResolver.resolveOperatorContractCall(
+                            context, call, resolve(context, call.receiver), call.requiredContractType());
                 } else if (call.witnessDispatched()) {
-                    resolved = MemberInteropResolver.resolveWitnessDispatchedCall(context, call,
-                            resolve(context, call.receiver));
+                    resolved = MemberInteropResolver.resolveWitnessDispatchedCall(
+                            context, call, resolve(context, call.receiver));
                 } else {
                     resolved = MemberInteropResolver.resolveMemberCall(context, call);
                 }
@@ -631,24 +759,37 @@ final class ExpressionFlowResolver {
                 final var descriptor = call.resolvedDescriptor();
                 if (descriptor != null) {
                     final var parameters = call.resolvedExtensionMethod() != null
-                            && !descriptor.parameters().isEmpty()
-                            ? descriptor.parameters().subList(1, descriptor.parameters().size())
+                                    && !descriptor.parameters().isEmpty()
+                            ? descriptor
+                                    .parameters()
+                                    .subList(1, descriptor.parameters().size())
                             : descriptor.parameters();
                     final var callSiteType = descriptor.receiverType() == null
-                            ? TypeDescriptor.functionWithEffectsOf(descriptor.name(), descriptor.returnType(),
-                                    parameters, descriptor.typeParameters(), descriptor.raisedEffects())
-                            : TypeDescriptor.receiverFunctionOf(descriptor.name(), descriptor.receiverType(),
-                                    descriptor.returnType(), parameters, descriptor.typeParameters(),
+                            ? TypeDescriptor.functionWithEffectsOf(
+                                    descriptor.name(),
+                                    descriptor.returnType(),
+                                    parameters,
+                                    descriptor.typeParameters(),
+                                    descriptor.raisedEffects())
+                            : TypeDescriptor.receiverFunctionOf(
+                                    descriptor.name(),
+                                    descriptor.receiverType(),
+                                    descriptor.returnType(),
+                                    parameters,
+                                    descriptor.typeParameters(),
                                     descriptor.raisedEffects());
                     context.recordCallSiteFunctionType(call.name, callSiteType);
                 }
                 if (call.resolvedDescriptor() != null) {
-                    RaisedEffectFlow.add(context, new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()),
+                    RaisedEffectFlow.add(
+                            context,
+                            new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()),
                             call.name);
-                } else if (call.namespaceCall() != null
-                        && call.namespaceCall().genericFunctionType() != null) {
-                    RaisedEffectFlow.add(context,
-                            new LinkedHashSet<>(call.namespaceCall().genericFunctionType().raisedEffects()),
+                } else if (call.namespaceCall() != null && call.namespaceCall().genericFunctionType() != null) {
+                    RaisedEffectFlow.add(
+                            context,
+                            new LinkedHashSet<>(
+                                    call.namespaceCall().genericFunctionType().raisedEffects()),
                             call.name);
                 }
                 // Every potentially effectful call invalidates heap observations; a `&T` receiver
@@ -657,88 +798,105 @@ final class ExpressionFlowResolver {
                 yield resolved;
             }
             case Expr.PropertyAssignment assignment -> {
-                context.scopedFlow.rejectStore(assignment.value, assignment.property.name,
+                context.scopedFlow.rejectStore(
+                        assignment.value,
+                        assignment.property.name,
                         "field or property '" + assignment.property.name.lexeme() + "'");
-                context.affinityFlow.rejectStore(assignment.value, assignment.property.name,
+                context.affinityFlow.rejectStore(
+                        assignment.value,
+                        assignment.property.name,
                         "field or property '" + assignment.property.name.lexeme() + "'");
                 MutationTracking.markRoot(context, assignment.property.receiver);
                 if (assignment.property.safeNavigation()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_MEMBER_ACCESS,
                             assignment.property.name,
                             "Safe navigation cannot be used for property assignment."));
                 }
                 MemberInteropResolver.resolveProperty(context, assignment.property);
                 if (assignment.property.sumPayloadIndex() >= 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                            assignment.property.name, "Sum payloads are immutable."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                            assignment.property.name,
+                            "Sum payloads are immutable."));
                 }
                 final var javaFieldTarget = assignment.property.javaFieldTarget();
                 if (javaFieldTarget != null) {
                     if (javaFieldTarget.descriptor().equals("F")) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
                                 assignment.property.name,
                                 "Java float field writes would narrow Zeron Float values."));
                     }
                     if (javaFieldTarget.isStatic()) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                                assignment.property.name, "Static Java field writes are not supported."));
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                                assignment.property.name,
+                                "Static Java field writes are not supported."));
                     }
                     if (javaFieldTarget.isFinal()) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                                assignment.property.name, "Final Java fields are read-only."));
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                                assignment.property.name,
+                                "Final Java fields are read-only."));
                     }
                     final var receiverType = assignment.property.receiver.getType();
                     if (!(receiverType instanceof ReferenceDescriptor)) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                                 assignment.property.name,
                                 "Java field assignment requires a mutable reference."));
                     }
-                    ensureAssignable(context, assignment.property.getType(),
-                            MemberInteropResolver.resolveArgument(context, assignment.value,
-                                    assignment.property.getType()), assignment.property.name);
+                    ensureAssignable(
+                            context,
+                            assignment.property.getType(),
+                            MemberInteropResolver.resolveArgument(
+                                    context, assignment.value, assignment.property.getType()),
+                            assignment.property.name);
                     invalidateWrittenPath(context, assignment.property);
                     assignment.setType(assignment.property.getType());
                     yield assignment.property.getType();
                 }
                 if (assignment.property.extensionCall() != null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                            assignment.property.name, "Extension properties are read-only."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                            assignment.property.name,
+                            "Extension properties are read-only."));
                 }
                 final var receiverType = assignment.property.receiver.getType();
                 final var ownerName = assignment.property.resolvedOwnerName() == null
                         ? className(context, receiverType)
                         : assignment.property.resolvedOwnerName();
                 if (!(receiverType instanceof ReferenceDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             assignment.property.name,
                             "Property assignment requires a mutable reference."));
                 }
                 final var owner = context.classes.get(ownerName);
-                final var propertyDeclaration = MemberInteropResolver.findProperty(
-                        context, ownerName, assignment.property.name);
+                final var propertyDeclaration =
+                        MemberInteropResolver.findProperty(context, ownerName, assignment.property.name);
                 final TypeDescriptor expectedType;
                 if (propertyDeclaration != null) {
                     if (!propertyDeclaration.isMutating()) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                                 assignment.property.name,
                                 "Property is read-only."));
                     }
                     expectedType = MemberInteropResolver.resolvedPropertyType(
                             context, ownerName, propertyDeclaration, receiverType);
                 } else {
-                    final var field = MemberInteropResolver.findField(
-                            context, ownerName, assignment.property.name);
-                    expectedType = owner == null ? field.type()
-                            : TypeSubstitution.substitute(field.type(),
+                    final var field = MemberInteropResolver.findField(context, ownerName, assignment.property.name);
+                    expectedType = owner == null
+                            ? field.type()
+                            : TypeSubstitution.substitute(
+                                    field.type(),
                                     TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType));
                 }
-                final var assignedType = MemberInteropResolver.resolveArgument(
-                        context, assignment.value, expectedType);
-                ensureAssignable(context, expectedType,
-                    assignedType,
-                    assignment.property.name);
-                final var resultType = TypeSubstitution.containsCapture(expectedType)
-                        ? assignedType : expectedType;
+                final var assignedType = MemberInteropResolver.resolveArgument(context, assignment.value, expectedType);
+                ensureAssignable(context, expectedType, assignedType, assignment.property.name);
+                final var resultType = TypeSubstitution.containsCapture(expectedType) ? assignedType : expectedType;
                 invalidateWrittenPath(context, assignment.property);
                 assignment.setType(resultType);
                 yield resultType;
@@ -747,67 +905,76 @@ final class ExpressionFlowResolver {
                 MutationTracking.markRoot(context, assignment.property.receiver);
                 MemberInteropResolver.resolveProperty(context, assignment.property);
                 if (assignment.property.sumPayloadIndex() >= 0) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                            assignment.property.name, "Sum payloads are immutable."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                            assignment.property.name,
+                            "Sum payloads are immutable."));
                 }
                 final var javaFieldTarget = assignment.property.javaFieldTarget();
                 if (javaFieldTarget != null) {
                     if (javaFieldTarget.descriptor().equals("F")) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
                                 assignment.property.name,
                                 "Java float field writes would narrow Zeron Float values."));
                     }
                     if (javaFieldTarget.isStatic() || javaFieldTarget.isFinal()) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                                 assignment.property.name,
-                                javaFieldTarget.isStatic() ? "Static Java field writes are not supported."
+                                javaFieldTarget.isStatic()
+                                        ? "Static Java field writes are not supported."
                                         : "Final Java fields are read-only."));
                     }
                     final var receiverType = assignment.property.receiver.getType();
                     if (!(receiverType instanceof ReferenceDescriptor)) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                                 assignment.property.name,
                                 "Java field assignment requires a mutable reference."));
                     }
-                    final var operation = new Expr.Binary(assignment.property,
-                            assignment.operator, assignment.value, TypeDescriptor.ofInfer());
+                    final var operation = new Expr.Binary(
+                            assignment.property, assignment.operator, assignment.value, TypeDescriptor.ofInfer());
                     final var valueType = resolve(context, operation);
                     assignment.setResolvedOperation(operation);
-                    ensureAssignable(context, assignment.property.getType(), valueType,
-                            assignment.property.name);
+                    ensureAssignable(context, assignment.property.getType(), valueType, assignment.property.name);
                     invalidateWrittenPath(context, assignment.property);
                     assignment.setType(assignment.property.getType());
                     yield assignment.property.getType();
                 }
                 if (assignment.property.extensionCall() != null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
-                            assignment.property.name, "Extension properties are read-only."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                            assignment.property.name,
+                            "Extension properties are read-only."));
                 }
                 final var receiverType = assignment.property.receiver.getType();
                 if (!(receiverType instanceof ReferenceDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             assignment.property.name,
                             "Property compound assignment requires a mutable reference."));
                 }
                 final var ownerName = assignment.property.resolvedOwnerName() == null
                         ? className(context, receiverType)
                         : assignment.property.resolvedOwnerName();
-                final var property = MemberInteropResolver.findProperty(
-                        context, ownerName, assignment.property.name);
+                final var property = MemberInteropResolver.findProperty(context, ownerName, assignment.property.name);
                 if (property == null || !property.isMutating()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             assignment.property.name,
                             "Compound assignment requires a writable property."));
                 }
-                final var writeType = MemberInteropResolver.resolvedPropertyType(
-                        context, ownerName, property, receiverType);
+                final var writeType =
+                        MemberInteropResolver.resolvedPropertyType(context, ownerName, property, receiverType);
                 if (TypeSubstitution.containsCapture(writeType)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             assignment.property.name,
                             "Compound assignment is unavailable through a projected generic property."));
                 }
-                final var operation = new Expr.Binary(assignment.property,
-                        assignment.operator, assignment.value, TypeDescriptor.ofInfer());
+                final var operation = new Expr.Binary(
+                        assignment.property, assignment.operator, assignment.value, TypeDescriptor.ofInfer());
                 final var valueType = resolve(context, operation);
                 assignment.setResolvedOperation(operation);
                 ensureAssignable(context, assignment.property.getType(), valueType, assignment.property.name);
@@ -818,7 +985,8 @@ final class ExpressionFlowResolver {
             case Expr.Property property -> MemberInteropResolver.resolveProperty(context, property);
             case Expr.ArrayLiteral literal -> {
                 if (literal.elements.isEmpty()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                             SYNTHETIC_IDENTIFIER,
                             "Cannot infer an empty array's element type without an expected Array<T> type."));
                 }
@@ -844,13 +1012,14 @@ final class ExpressionFlowResolver {
                     }
                 }
                 if (elementType == null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                             SYNTHETIC_IDENTIFIER,
                             "Cannot infer an array element type from null values."));
                 }
                 if (hasNullElement) elementType = elementType.toNullable();
-                final var operation = IntrinsicResolver.resolveIntrinsic(context, IntrinsicId.ARRAY_LITERAL,
-                        List.of(elementType), elementTypes, SYNTHETIC_IDENTIFIER);
+                final var operation = IntrinsicResolver.resolveIntrinsic(
+                        context, IntrinsicId.ARRAY_LITERAL, List.of(elementType), elementTypes, SYNTHETIC_IDENTIFIER);
                 literal.setIntrinsicOperation(operation);
                 literal.setType(operation.resultType());
                 yield operation.resultType();
@@ -861,49 +1030,48 @@ final class ExpressionFlowResolver {
                 final var receiverType = resolve(context, index.array);
                 requireNullCheckForTypeParameter(context, index.array, receiverType, SYNTHETIC_IDENTIFIER);
                 final var indexType = resolve(context, index.index);
-                final var arrayType = receiverType instanceof ReferenceDescriptor reference
-                        ? reference.baseType() : receiverType;
+                final var arrayType =
+                        receiverType instanceof ReferenceDescriptor reference ? reference.baseType() : receiverType;
                 if (!(arrayType instanceof ByteArrayDescriptor) && !(arrayType instanceof ArrayDescriptor)) {
                     final var resultType = resolveIndexedRead(context, index, receiverType, indexType);
                     index.setType(resultType);
                     yield resultType;
                 }
-                final var id = arrayType instanceof ByteArrayDescriptor
-                        ? IntrinsicId.BYTE_ARRAY_READ : IntrinsicId.ARRAY_READ;
+                final var id =
+                        arrayType instanceof ByteArrayDescriptor ? IntrinsicId.BYTE_ARRAY_READ : IntrinsicId.ARRAY_READ;
                 final var typeArguments = arrayType instanceof ArrayDescriptor genericArray
-                        ? List.of(genericArray.elementType()) : List.<TypeDescriptor>of();
-                final var operation = IntrinsicResolver.resolveIntrinsic(context, id,
-                        typeArguments, List.of(receiverType, indexType), SYNTHETIC_IDENTIFIER);
+                        ? List.of(genericArray.elementType())
+                        : List.<TypeDescriptor>of();
+                final var operation = IntrinsicResolver.resolveIntrinsic(
+                        context, id, typeArguments, List.of(receiverType, indexType), SYNTHETIC_IDENTIFIER);
                 index.setIntrinsicOperation(operation);
                 index.setType(operation.resultType());
                 yield operation.resultType();
             }
             case Expr.IndexAssignment assignment -> {
                 context.scopedFlow.rejectIndexing(assignment.array, SYNTHETIC_IDENTIFIER);
-                context.scopedFlow.rejectStore(assignment.value, assignment.operator,
-                        "an array slot");
+                context.scopedFlow.rejectStore(assignment.value, assignment.operator, "an array slot");
                 context.affinityFlow.rejectIndexing(assignment.array, SYNTHETIC_IDENTIFIER);
-                context.affinityFlow.rejectStore(assignment.value, assignment.operator,
-                        "an array slot");
+                context.affinityFlow.rejectStore(assignment.value, assignment.operator, "an array slot");
                 MutationTracking.markRoot(context, assignment.array);
                 final var receiverType = resolve(context, assignment.array);
                 MemberInteropResolver.ensureMutationThroughThisFieldAllowed(
                         context, assignment.array, SYNTHETIC_IDENTIFIER);
                 final var capabilityReceiver = !(receiverType instanceof ReferenceDescriptor reference)
                         || !(reference.baseType() instanceof ArrayDescriptor
-                            || reference.baseType() instanceof ByteArrayDescriptor);
+                                || reference.baseType() instanceof ByteArrayDescriptor);
                 if (capabilityReceiver) {
                     // Indexed assignment mutates the receiver, so the existing mutable-receiver rule
                     // applies before the capability lookup runs.
                     if (!(receiverType instanceof ReferenceDescriptor)) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                                 assignment.operator,
                                 "Indexed assignment requires a mutable reference to the receiver."));
                     }
                     final var keyType = resolve(context, assignment.index);
                     final var storedType = resolve(context, assignment.value);
-                    final var resultType = resolveIndexedWrite(context, assignment, receiverType,
-                            keyType, storedType);
+                    final var resultType = resolveIndexedWrite(context, assignment, receiverType, keyType, storedType);
                     assignment.setType(resultType);
                     yield resultType;
                 }
@@ -911,23 +1079,26 @@ final class ExpressionFlowResolver {
                 final var indexType = resolve(context, assignment.index);
                 final var valueType = resolve(context, assignment.value);
                 final var arrayType = reference.baseType();
-                    final var id = arrayType instanceof ByteArrayDescriptor
-                            ? IntrinsicId.BYTE_ARRAY_WRITE : IntrinsicId.ARRAY_WRITE;
-                    final var typeArguments = arrayType instanceof ArrayDescriptor genericArray
-                            ? List.of(genericArray.elementType()) : List.<TypeDescriptor>of();
-                    final var operation = IntrinsicResolver.resolveIntrinsic(context, id,
-                        typeArguments, List.of(receiverType, indexType, valueType), SYNTHETIC_IDENTIFIER);
-                    assignment.setIntrinsicOperation(operation);
-                    final var resultType = operation.parameterTypes().get(2);
-                    assignment.setType(resultType);
-                    yield resultType;
+                final var id = arrayType instanceof ByteArrayDescriptor
+                        ? IntrinsicId.BYTE_ARRAY_WRITE
+                        : IntrinsicId.ARRAY_WRITE;
+                final var typeArguments = arrayType instanceof ArrayDescriptor genericArray
+                        ? List.of(genericArray.elementType())
+                        : List.<TypeDescriptor>of();
+                final var operation = IntrinsicResolver.resolveIntrinsic(
+                        context, id, typeArguments, List.of(receiverType, indexType, valueType), SYNTHETIC_IDENTIFIER);
+                assignment.setIntrinsicOperation(operation);
+                final var resultType = operation.parameterTypes().get(2);
+                assignment.setType(resultType);
+                yield resultType;
             }
             case Expr.Assignment assignment -> {
-                context.scopedFlow.rejectStore(assignment.value, assignment.name,
-                        "binding '" + assignment.name.lexeme() + "'");
+                context.scopedFlow.rejectStore(
+                        assignment.value, assignment.name, "binding '" + assignment.name.lexeme() + "'");
                 context.mutableUses.add(assignment.name);
                 final var symbolName = context.symbols.containsSymbol(assignment.name)
-                        ? assignment.name : MemberInteropResolver.resolveTopLevelValueSymbol(context, assignment.name);
+                        ? assignment.name
+                        : MemberInteropResolver.resolveTopLevelValueSymbol(context, assignment.name);
                 if (symbolName == null) {
                     final var implicitPropertyType = resolveImplicitPropertyAssignment(context, assignment);
                     if (implicitPropertyType != null) {
@@ -937,18 +1108,21 @@ final class ExpressionFlowResolver {
                     if (context.frame.dataInitializerOwner != null) {
                         final var field = context.frame.dataInitializerOwner.fields().stream()
                                 .filter(candidate -> candidate.name().lexeme().equals(assignment.name.lexeme()))
-                                .findFirst().orElse(null);
+                                .findFirst()
+                                .orElse(null);
                         if (field != null) {
-                            final var writable = context.frame.dataInitializerWritableFields
-                                    .get(assignment.name.lexeme());
+                            final var writable =
+                                    context.frame.dataInitializerWritableFields.get(assignment.name.lexeme());
                             if (writable == null) {
-                                Zeron.resolutionError(new ResolutionError(
-                                        DiagnosticCatalog.INVALID_INITIALIZER, assignment.name,
-                                        "An initializer block may assign only an auxiliary field without a direct initializer."));
+                                context.diagnostics.abort(
+                                        new ResolutionError(
+                                                DiagnosticCatalog.INVALID_INITIALIZER,
+                                                assignment.name,
+                                                "An initializer block may assign only an auxiliary field without a direct initializer."));
                             }
                             final var expectedType = field.type();
-                            final var resolvedType = MemberInteropResolver.resolveArgument(
-                                    context, assignment.value, expectedType);
+                            final var resolvedType =
+                                    MemberInteropResolver.resolveArgument(context, assignment.value, expectedType);
                             ensureAssignable(context, expectedType, resolvedType, assignment.name);
                             assignment.setDataFieldTarget(
                                     context.frame.dataInitializerOwner.name().lexeme(), expectedType);
@@ -957,7 +1131,8 @@ final class ExpressionFlowResolver {
                             yield expectedType;
                         }
                     }
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NAME_NOT_FOUND,
                             assignment.name,
                             "Unknown value '" + assignment.name.lexeme() + "'."));
                     yield TypeDescriptor.ofInfer();
@@ -965,7 +1140,8 @@ final class ExpressionFlowResolver {
                 assignment.setResolvedSymbolToken(symbolName);
                 final var binding = context.symbols.getSymbol(symbolName);
                 if (!binding.mutability().isReassignable()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.MUTATION_NOT_PERMITTED,
                             assignment.name,
                             "Cannot reassign immutable binding '" + assignment.name.lexeme() + "'."));
                 }
@@ -974,10 +1150,10 @@ final class ExpressionFlowResolver {
                 context.recordReference(assignment.name, binding.name(), binding.type());
                 final var expectedType = binding.type();
                 final var resolvedType = MemberInteropResolver.resolveArgument(context, assignment.value, expectedType);
-                if (context.containsEscapingOpeningBinder(resolvedType)
-                        && !context.isOpeningLocal(symbolName)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_OPENING_PATTERN, assignment.name,
+                if (context.containsEscapingOpeningBinder(resolvedType) && !context.isOpeningLocal(symbolName)) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                            assignment.name,
                             "A type bound to an opening pattern escapes its branch through this assignment."));
                 }
                 ensureAssignable(context, expectedType, resolvedType, assignment.name);
@@ -988,7 +1164,8 @@ final class ExpressionFlowResolver {
                         RangeLoopFacts.recordMetadataFacts(context, binding.name(), assignment.value);
                     }
                     if (context.frame.resolvingPattern
-                            && context.frame.patternOutputNames.contains(binding.name().lexeme())) {
+                            && context.frame.patternOutputNames.contains(
+                                    binding.name().lexeme())) {
                         context.frame.flowState.recordWrite(binding.name());
                     }
                     for (final var writeScope : context.frame.flowWriteScopes) writeScope.add(binding.name());
@@ -1007,14 +1184,16 @@ final class ExpressionFlowResolver {
                     if (leftIsNull && rightIsNull
                             || leftIsNull && !isIdentityComparable(context, rightType)
                             || rightIsNull && !isIdentityComparable(context, leftType)) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                                 binary.operator,
                                 "'===' requires reference-valued operands; nullable primitives and Unit "
                                         + "are not supported."));
                     }
                     if (!leftIsNull && !rightIsNull) {
                         if (!isIdentityComparable(context, leftType) || !isIdentityComparable(context, rightType)) {
-                            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                            context.diagnostics.abort(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                                     binary.operator,
                                     "'===' requires reference-valued operands; nullable primitives and Unit "
                                             + "are not supported."));
@@ -1023,7 +1202,8 @@ final class ExpressionFlowResolver {
                         final var rightView = identityViewType(context, rightType);
                         if (!context.typeCompatibility.canAssign(leftView, rightView)
                                 && !context.typeCompatibility.canAssign(rightView, leftView)) {
-                            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                            context.diagnostics.abort(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                                     binary.operator,
                                     "'===' operands must have compatible reference types."));
                         }
@@ -1031,15 +1211,15 @@ final class ExpressionFlowResolver {
                     binary.setType(TypeDescriptor.ofBoolean());
                     yield TypeDescriptor.ofBoolean();
                 }
-                if ((binary.operator.type() == TokenType.EQUAL_EQUAL
-                        || binary.operator.type() == TokenType.BANG_EQUAL)
+                if ((binary.operator.type() == TokenType.EQUAL_EQUAL || binary.operator.type() == TokenType.BANG_EQUAL)
                         && (isNullLiteral(context, binary.left) || isNullLiteral(context, binary.right))) {
                     final var leftType = resolve(context, binary.left);
                     final var rightType = resolve(context, binary.right);
                     final var comparedType = isNullLiteral(context, binary.left) ? rightType : leftType;
                     if (!isNullLiteral(context, binary.left) && !isNullLiteral(context, binary.right)
                             || isPrimitive(context, comparedType) && !comparedType.isNullable()) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                                 binary.operator,
                                 "Null comparisons require a nullable or reference value."));
                     }
@@ -1050,11 +1230,10 @@ final class ExpressionFlowResolver {
                 // carrier: `tableId == "users"` and numeric or string operations on a newtype
                 // use the representation type.
                 var leftType = NewtypeRepresentations.resolveRead(resolve(context, binary.left));
-                if (binary.operator.type() == TokenType.PLUS
-                        && leftType instanceof StringDescriptor) {
+                if (binary.operator.type() == TokenType.PLUS && leftType instanceof StringDescriptor) {
                     final var rightType = resolve(context, binary.right);
-                    final var refinedRightType = LambdaResolver.refineInferredType(
-                            context, binary.right, rightType, leftType);
+                    final var refinedRightType =
+                            LambdaResolver.refineInferredType(context, binary.right, rightType, leftType);
                     final var stringType = resolveStringConcatenation(context, binary, refinedRightType);
                     binary.setType(stringType);
                     yield stringType;
@@ -1062,8 +1241,7 @@ final class ExpressionFlowResolver {
                 if (isNumericOperator(binary.operator.type())
                         && !isBuiltInArithmeticType(leftType)
                         && !(leftType instanceof InferDescriptor)) {
-                    if (TypeSubstitution.containsTypeParameter(leftType)
-                            && binary.right instanceof Expr.Literal) {
+                    if (TypeSubstitution.containsTypeParameter(leftType) && binary.right instanceof Expr.Literal) {
                         resolveExpectedExpression(context, binary.right, leftType);
                     }
                     // Each operator selects its own capability, so a type can support addition
@@ -1082,8 +1260,14 @@ final class ExpressionFlowResolver {
                         case SLASH -> "divide";
                         default -> throw new IllegalArgumentException("Unsupported numeric operator.");
                     };
-                    final var resultType = resolveNumericOperator(context, binary.left, leftType,
-                            contractName, methodName, List.of(binary.right), binary.operator);
+                    final var resultType = resolveNumericOperator(
+                            context,
+                            binary.left,
+                            leftType,
+                            contractName,
+                            methodName,
+                            List.of(binary.right),
+                            binary.operator);
                     final var call = (Expr.MemberCall) resultType.call();
                     ensureExact(context, binary.operator, leftType, binary.right.getType());
                     binary.setOperatorCall(call);
@@ -1091,12 +1275,12 @@ final class ExpressionFlowResolver {
                     yield resultType.type();
                 }
                 var rightType = NewtypeRepresentations.resolveRead(resolve(context, binary.right));
-                final var refinedLeftType = LambdaResolver.refineInferredType(
-                        context, binary.left, leftType, rightType);
-                final var refinedRightType = LambdaResolver.refineInferredType(
-                        context, binary.right, rightType, leftType);
-                Zeron.debug("resolving binary   " + refinedLeftType + " "
-                    + binary.operator.lexeme() + " " + refinedRightType);
+                final var refinedLeftType =
+                        LambdaResolver.refineInferredType(context, binary.left, leftType, rightType);
+                final var refinedRightType =
+                        LambdaResolver.refineInferredType(context, binary.right, rightType, leftType);
+                Zeron.debug("resolving binary   " + refinedLeftType + " " + binary.operator.lexeme() + " "
+                        + refinedRightType);
                 final var equalityOperator = binary.operator.type() == TokenType.EQUAL_EQUAL
                         || binary.operator.type() == TokenType.BANG_EQUAL;
                 if (!equalityOperator) {
@@ -1104,23 +1288,29 @@ final class ExpressionFlowResolver {
                             ? refinedLeftType
                             : isNullableOperandType(refinedRightType) ? refinedRightType : null;
                     if (nullableOperandType != null) {
-                        requireNullCheckForTypeParameter(context,
+                        requireNullCheckForTypeParameter(
+                                context,
                                 nullableOperandType == refinedLeftType ? binary.left : binary.right,
-                                nullableOperandType, binary.operator);
+                                nullableOperandType,
+                                binary.operator);
                     }
                 }
-                if (!equalityOperator && !isRelationalOperator(binary.operator.type())
+                if (!equalityOperator
+                        && !isRelationalOperator(binary.operator.type())
                         && (TypeSubstitution.containsTypeParameter(refinedLeftType)
-                        || TypeSubstitution.containsTypeParameter(refinedRightType))) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                                || TypeSubstitution.containsTypeParameter(refinedRightType))) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                             binary.operator,
-                        "Operators on generic type parameters require constraints, which are not supported."));
+                            "Operators on generic type parameters require constraints, which are not supported."));
                 }
                 if ((!equalityOperator && (refinedLeftType.isNullable() || refinedRightType.isNullable()))
-                        || refinedLeftType instanceof NullDescriptor || refinedRightType instanceof NullDescriptor) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                        || refinedLeftType instanceof NullDescriptor
+                        || refinedRightType instanceof NullDescriptor) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                             binary.operator,
-                        "Nullable operands require a null check before using this operator."));
+                            "Nullable operands require a null check before using this operator."));
                 }
                 final var shiftOperator = binary.operator.type() == TokenType.SHIFT_LEFT
                         || binary.operator.type() == TokenType.SHIFT_RIGHT
@@ -1130,24 +1320,24 @@ final class ExpressionFlowResolver {
                 } else {
                     // Equality compares read values, so a reference-returning expression such as a
                     // sum case constructor is compared through the value it refers to.
-                    final var exactLeftType = equalityOperator
-                            ? operatorTargetType(refinedLeftType) : refinedLeftType;
-                    final var exactRightType = equalityOperator
-                            ? operatorTargetType(refinedRightType) : refinedRightType;
+                    final var exactLeftType = equalityOperator ? operatorTargetType(refinedLeftType) : refinedLeftType;
+                    final var exactRightType =
+                            equalityOperator ? operatorTargetType(refinedRightType) : refinedRightType;
                     ensureExact(context, binary.operator, exactLeftType, exactRightType);
                 }
                 if (equalityOperator) {
-                    context.scopedFlow.checkSameOriginContainerComparison(binary.left, binary.right,
-                            binary.operator);
+                    context.scopedFlow.checkSameOriginContainerComparison(binary.left, binary.right, binary.operator);
                     resolveEquality(context, binary, refinedLeftType);
                     binary.setType(TypeDescriptor.ofBoolean());
                     yield TypeDescriptor.ofBoolean();
                 }
                 if (isRelationalOperator(binary.operator.type())) {
-                    if (refinedLeftType.isNullable() || refinedRightType.isNullable()
+                    if (refinedLeftType.isNullable()
+                            || refinedRightType.isNullable()
                             || refinedLeftType instanceof NullDescriptor
                             || refinedRightType instanceof NullDescriptor) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                                 binary.operator,
                                 "Nullable operands require a null check before using this operator."));
                     }
@@ -1160,28 +1350,31 @@ final class ExpressionFlowResolver {
                     binary.setType(TypeDescriptor.ofBoolean());
                     yield TypeDescriptor.ofBoolean();
                 }
-                if (!(refinedLeftType instanceof InferDescriptor)
-                    && !(refinedRightType instanceof InferDescriptor)) {
+                if (!(refinedLeftType instanceof InferDescriptor) && !(refinedRightType instanceof InferDescriptor)) {
                     final var validOperands = switch (binary.operator.type()) {
-                    case PLUS -> refinedLeftType instanceof IntDescriptor
-                        || refinedLeftType instanceof LongDescriptor
-                        || refinedLeftType instanceof FloatDescriptor
-                        || refinedLeftType instanceof StringDescriptor;
-                    case MINUS, STAR, SLASH, PERCENT -> refinedLeftType instanceof IntDescriptor
-                        || refinedLeftType instanceof LongDescriptor
-                        || refinedLeftType instanceof FloatDescriptor;
-                    case AMPERSAND, PIPE, CARET, SHIFT_LEFT, SHIFT_RIGHT, UNSIGNED_SHIFT_RIGHT ->
-                        refinedLeftType instanceof IntDescriptor || refinedLeftType instanceof LongDescriptor;
-                    default -> false;
+                        case PLUS ->
+                            refinedLeftType instanceof IntDescriptor
+                                    || refinedLeftType instanceof LongDescriptor
+                                    || refinedLeftType instanceof FloatDescriptor
+                                    || refinedLeftType instanceof StringDescriptor;
+                        case MINUS, STAR, SLASH, PERCENT ->
+                            refinedLeftType instanceof IntDescriptor
+                                    || refinedLeftType instanceof LongDescriptor
+                                    || refinedLeftType instanceof FloatDescriptor;
+                        case AMPERSAND, PIPE, CARET, SHIFT_LEFT, SHIFT_RIGHT, UNSIGNED_SHIFT_RIGHT ->
+                            refinedLeftType instanceof IntDescriptor || refinedLeftType instanceof LongDescriptor;
+                        default -> false;
                     };
                     if (!validOperands) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                            binary.operator,
-                        switch (binary.operator.type()) {
-                            case AMPERSAND, PIPE, CARET, SHIFT_LEFT, SHIFT_RIGHT, UNSIGNED_SHIFT_RIGHT ->
-                                "Bitwise operators require Int or Long operands.";
-                            default -> "Arithmetic operators require numeric operands, except String concatenation with '+'.";
-                        }));
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                                binary.operator,
+                                switch (binary.operator.type()) {
+                                    case AMPERSAND, PIPE, CARET, SHIFT_LEFT, SHIFT_RIGHT, UNSIGNED_SHIFT_RIGHT ->
+                                        "Bitwise operators require Int or Long operands.";
+                                    default ->
+                                        "Arithmetic operators require numeric operands, except String concatenation with '+'.";
+                                }));
                     }
                 }
                 final var resolvedType = refinedLeftType.orElse(refinedRightType);
@@ -1198,14 +1391,17 @@ final class ExpressionFlowResolver {
             }
             case Expr.Invoke invoke -> {
                 final var resolved = context.callResolver.resolve(invoke);
-                RaisedEffectFlow.add(context, new LinkedHashSet<>(
-                        invoke.specializedFunctionType() != null
-                                ? invoke.specializedFunctionType().raisedEffects()
-                                : invoke.genericFunctionType() != null
-                                        ? invoke.genericFunctionType().raisedEffects()
-                                        : invoke.resolvedDescriptor() == null
-                                                ? List.of()
-                                                : invoke.resolvedDescriptor().raisedEffects()),
+                RaisedEffectFlow.add(
+                        context,
+                        new LinkedHashSet<>(
+                                invoke.specializedFunctionType() != null
+                                        ? invoke.specializedFunctionType().raisedEffects()
+                                        : invoke.genericFunctionType() != null
+                                                ? invoke.genericFunctionType().raisedEffects()
+                                                : invoke.resolvedDescriptor() == null
+                                                        ? List.of()
+                                                        : invoke.resolvedDescriptor()
+                                                                .raisedEffects()),
                         invoke.paren);
                 invoke.setType(resolved);
                 // A call through a function value may write heap state captured by the value.
@@ -1243,14 +1439,15 @@ final class ExpressionFlowResolver {
                 context.scopedFlow.rejectRaisedPayload(perform);
                 context.affinityFlow.rejectRaisedPayload(perform);
                 final var effectType = resolve(context, perform.effect);
-                final var nominalType = effectType instanceof ReferenceDescriptor reference
-                        ? reference.baseType() : effectType;
+                final var nominalType =
+                        effectType instanceof ReferenceDescriptor reference ? reference.baseType() : effectType;
                 TypeResolver.requireEffectType(context, nominalType, perform.keyword);
                 if ("dispose".equals(context.frame.currentMethodName)
                         && nominalType instanceof NominalDescriptor nominal
                         && nominal.name().equals("zeron.concurrent.Await")) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, perform.keyword,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                            perform.keyword,
                             "A dispose implementation cannot perform Await; cleanup must not block "
                                     + "or suspend. Move the wait outside cleanup."));
                 }
@@ -1267,7 +1464,8 @@ final class ExpressionFlowResolver {
                 final var leftType = resolve(context, coalesce.left);
                 final var afterLeft = context.frame.flowState.copy();
                 if (!(leftType instanceof NullableDescriptor) && !(leftType instanceof NullDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                             coalesce.operator,
                             "The left operand of '??' must be nullable."));
                 }
@@ -1276,9 +1474,7 @@ final class ExpressionFlowResolver {
                         ? nullable.baseType()
                         : TypeDescriptor.ofInfer();
                 coalesce.setLeftNonNullType(nonNullType);
-                final var nonNullFlow = leftType instanceof NullDescriptor
-                        ? FlowState.unreachable()
-                        : afterLeft.copy();
+                final var nonNullFlow = leftType instanceof NullDescriptor ? FlowState.unreachable() : afterLeft.copy();
                 final var nullFlow = afterLeft.copy();
                 if (!(leftType instanceof NullDescriptor)) {
                     final var variable = directVariable(context, coalesce.left);
@@ -1299,7 +1495,8 @@ final class ExpressionFlowResolver {
                 final TypeDescriptor resultType;
                 if (leftType instanceof NullDescriptor) {
                     if (fallbackType instanceof NullDescriptor) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                                 coalesce.operator,
                                 "The result type of 'null ?? null' cannot be inferred."));
                     }
@@ -1333,8 +1530,7 @@ final class ExpressionFlowResolver {
                 lambda.setType(resolvedType);
                 yield resolvedType;
             }
-            case Expr.PropertyReference reference ->
-                    PropertyReferenceResolver.resolve(context, reference, null);
+            case Expr.PropertyReference reference -> PropertyReferenceResolver.resolve(context, reference, null);
             case Expr.PropertyIdReference identity -> identity.getType();
             case Expr.AnonymousObject object -> resolveAnonymousObject(context, object);
             case Expr.Literal literal -> resolveLiteral(context, literal);
@@ -1346,19 +1542,23 @@ final class ExpressionFlowResolver {
                 final var sourceType = resolve(context, cast.value);
                 if (containsWitnessIndexedApplication(cast.targetType)) {
                     TypeResolver.validateType(context, cast.targetType, cast.operator);
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, cast.operator,
-                            "A runtime type test cannot distinguish witness indexes; test the erased nominal type instead."));
+                    context.diagnostics.abort(
+                            new ResolutionError(
+                                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                                    cast.operator,
+                                    "A runtime type test cannot distinguish witness indexes; test the erased nominal type instead."));
                 }
                 final var testTarget = safeCastTestTarget(cast);
                 validateRuntimeTestTarget(context, testTarget, sourceType, cast.operator, cast.safe);
                 if (!context.typeCompatibility.canTypeTest(sourceType, testTarget)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                             cast.operator,
                             "Cast is impossible between " + sourceType + " and " + testTarget + "."));
                 }
                 if (!cast.safe && (sourceType.isNullable() || sourceType instanceof NullDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                             cast.operator,
                             "A checked cast from a nullable value requires a non-null flow proof."));
                 }
@@ -1406,26 +1606,34 @@ final class ExpressionFlowResolver {
                         yield nonNull;
                     }
                     if (operandType instanceof NullDescriptor) {
-                        Zeron.resolutionError(new ResolutionError(
+                        context.diagnostics.abort(new ResolutionError(
                                 DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
-                                unary.operator, "'!!' requires a nullable value."));
+                                unary.operator,
+                                "'!!' requires a nullable value."));
                     }
                     unary.setType(operandType);
                     yield operandType;
                 }
-                if (unary.operator.type() == TokenType.MINUS
-                        && !isBuiltInArithmeticType(operandType)) {
-                    final var resultType = resolveNumericOperator(context, unary.right, operandType,
-                            "zeron.lang.Negatable", "negate", List.of(), unary.operator);
+                if (unary.operator.type() == TokenType.MINUS && !isBuiltInArithmeticType(operandType)) {
+                    final var resultType = resolveNumericOperator(
+                            context,
+                            unary.right,
+                            operandType,
+                            "zeron.lang.Negatable",
+                            "negate",
+                            List.of(),
+                            unary.operator);
                     unary.setOperatorCall((Expr.MemberCall) resultType.call());
                     unary.setType(resultType.type());
                     yield resultType.type();
                 }
                 requireNullCheckForTypeParameter(context, unary.right, operandType, unary.operator);
                 if (TypeSubstitution.containsTypeParameter(operandType)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                            unary.operator,
-                            "Unary operators on generic type parameters require constraints, which are not supported."));
+                    context.diagnostics.abort(
+                            new ResolutionError(
+                                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                                    unary.operator,
+                                    "Unary operators on generic type parameters require constraints, which are not supported."));
                 }
                 if (unary.operator.type() == TokenType.NOT) {
                     ensureBoolean(context, operandType, unary.operator);
@@ -1434,25 +1642,28 @@ final class ExpressionFlowResolver {
                 }
                 if (unary.operator.type() == TokenType.TILDE) {
                     if (!(operandType instanceof IntDescriptor) && !(operandType instanceof LongDescriptor)) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                                 unary.operator,
                                 "Bitwise complement requires an Int or Long operand."));
                     }
                     unary.setType(operandType);
                     yield operandType;
                 }
-                if (unary.operator.type() != TokenType.MINUS
-                        && unary.operator.type() != TokenType.PLUS) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                if (unary.operator.type() != TokenType.MINUS && unary.operator.type() != TokenType.PLUS) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                             unary.operator,
                             "The 'typeof' operator is not implemented."));
                 }
-                if (operandType instanceof IntDescriptor || operandType instanceof LongDescriptor
+                if (operandType instanceof IntDescriptor
+                        || operandType instanceof LongDescriptor
                         || operandType instanceof FloatDescriptor) {
                     unary.setType(operandType);
                     yield operandType;
                 }
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                         unary.operator,
                         "Unary '+' and '-' require a non-null Int, Long, or Float operand."));
                 yield TypeDescriptor.ofInfer();
@@ -1465,8 +1676,9 @@ final class ExpressionFlowResolver {
                             : enclosingReceiverScope(context, variable.name);
                     if (receiverScope != null) {
                         if (capturesScopedBlockReceiver(context, receiverScope)) {
-                            Zeron.resolutionError(new ResolutionError(
-                                    DiagnosticCatalog.INVALID_SCOPED_VALUE_USE, variable.name,
+                            context.diagnostics.abort(new ResolutionError(
+                                    DiagnosticCatalog.INVALID_SCOPED_VALUE_USE,
+                                    variable.name,
                                     "A scoped block receiver cannot be captured by a nested lambda. "
                                             + "Pass it as a 'scoped' parameter instead."));
                         }
@@ -1476,11 +1688,16 @@ final class ExpressionFlowResolver {
                         yield receiverScope.type();
                     }
                     if (!variable.name.lexeme().equals("this")) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND,
-                                variable.name, "No enclosing receiver matches '"
-                                        + variable.name.lexeme().substring(0,
-                                                variable.name.lexeme().length() - ".this".length())
-                                        + "'." ));
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.NAME_NOT_FOUND,
+                                variable.name,
+                                "No enclosing receiver matches '"
+                                        + variable.name
+                                                .lexeme()
+                                                .substring(
+                                                        0,
+                                                        variable.name.lexeme().length() - ".this".length())
+                                        + "'."));
                     }
                 }
                 if (variable.getType() instanceof TypeParameterDescriptor parameter) {
@@ -1488,15 +1705,19 @@ final class ExpressionFlowResolver {
                 }
                 if (variable.resolvedFunctionName() != null) {
                     final var resolvedType = variable.specializedFunctionType();
-                    context.recordReference(variable.name,
-                            functionDeclarationToken(context, variable.resolvedFunctionName()), resolvedType);
+                    context.recordReference(
+                            variable.name,
+                            functionDeclarationToken(context, variable.resolvedFunctionName()),
+                            resolvedType);
                     yield resolvedType;
                 }
                 if (!variable.explicitFunctionTypeArguments.isEmpty()) {
                     final var resolvedType = LambdaResolver.resolveFunctionReference(context, variable, null);
                     if (variable.resolvedFunctionName() != null) {
-                        context.recordReference(variable.name,
-                                functionDeclarationToken(context, variable.resolvedFunctionName()), resolvedType);
+                        context.recordReference(
+                                variable.name,
+                                functionDeclarationToken(context, variable.resolvedFunctionName()),
+                                resolvedType);
                     }
                     yield resolvedType;
                 }
@@ -1504,8 +1725,9 @@ final class ExpressionFlowResolver {
                 if (context.frame.initializerVisibleFields != null && name.type() != TokenType.THIS) {
                     final var fieldType = MemberInteropResolver.resolveImplicitFieldRead(context, variable);
                     if (fieldType == null) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_INITIALIZER, name,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_INITIALIZER,
+                                name,
                                 "A field initializer may read only fields declared earlier."));
                     }
                     yield fieldType;
@@ -1516,12 +1738,14 @@ final class ExpressionFlowResolver {
                     final var functionName = MemberInteropResolver.resolveFunctionName(context, name.lexeme(), name);
                     if (functionName != null) {
                         final var functionToken = context.functionSymbolTokens.get(functionName);
-                        final var functionType = (FunctionDescriptor) context.symbols
-                                .getFunction(functionToken).type();
+                        final var functionType = (FunctionDescriptor)
+                                context.symbols.getFunction(functionToken).type();
                         if (functionType.isGeneric()) {
-                            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
-                                    name,
-                                    "A generic function value needs explicit type arguments or an expected function type."));
+                            context.diagnostics.abort(
+                                    new ResolutionError(
+                                            DiagnosticCatalog.GENERIC_INFERENCE_FAILURE,
+                                            name,
+                                            "A generic function value needs explicit type arguments or an expected function type."));
                         }
                         final var resolvedType = LambdaResolver.resolveFunctionReference(context, variable, null);
                         context.recordReference(name, functionToken, resolvedType);
@@ -1529,15 +1753,16 @@ final class ExpressionFlowResolver {
                     }
                     final var implicitFieldType = MemberInteropResolver.resolveImplicitFieldRead(context, variable);
                     if (implicitFieldType != null) yield implicitFieldType;
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, name,
-                            "Unknown symbol: '" + name.lexeme() + "'."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NAME_NOT_FOUND, name, "Unknown symbol: '" + name.lexeme() + "'."));
                     yield TypeDescriptor.ofInfer();
                 }
                 Zeron.debug("resolving variable lookup   " + name.lexeme());
                 if (!context.symbols.getSymbol(resolvedSymbol).isInit()
                         && context.symbols.getSymbol(resolvedSymbol).lvt() != SymbolTable.GLOBAL) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_INITIALIZER, name,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_INITIALIZER,
+                            name,
                             "Can't read local variable in its own initializer."));
                 }
 
@@ -1556,36 +1781,40 @@ final class ExpressionFlowResolver {
 
     /// Resolves a call through its contextual overload and records the same raised effects as an
     /// ordinary expression call. Contextual callers must not bypass effect accounting.
-    static TypeDescriptor resolveCallWithExpected(final ResolutionContext context,
-                                                  final Expr.Call call,
-                                                  final TypeDescriptor expectedType) {
+    static TypeDescriptor resolveCallWithExpected(
+            final ResolutionContext context, final Expr.Call call, final TypeDescriptor expectedType) {
         final var resolved = expectedType == null
                 ? context.callResolver.resolve(call)
                 : context.callResolver.resolve(call, expectedType);
         if (call.genericFunctionType() != null) {
             final var specialized = call.specializedFunctionType();
-            RaisedEffectFlow.add(context,
-                    new LinkedHashSet<>(specialized == null
-                            ? call.genericFunctionType().raisedEffects() : specialized.raisedEffects()),
+            RaisedEffectFlow.add(
+                    context,
+                    new LinkedHashSet<>(
+                            specialized == null
+                                    ? call.genericFunctionType().raisedEffects()
+                                    : specialized.raisedEffects()),
                     call.callee);
         }
-        if (call.implicitMemberCall() != null
-                && call.implicitMemberCall().resolvedDescriptor() != null) {
-            RaisedEffectFlow.add(context, new LinkedHashSet<>(
-                    call.implicitMemberCall().resolvedDescriptor().raisedEffects()), call.callee);
+        if (call.implicitMemberCall() != null && call.implicitMemberCall().resolvedDescriptor() != null) {
+            RaisedEffectFlow.add(
+                    context,
+                    new LinkedHashSet<>(
+                            call.implicitMemberCall().resolvedDescriptor().raisedEffects()),
+                    call.callee);
         }
         return resolved;
     }
 
-    private static TypeDescriptor resolveAnonymousObject(final ResolutionContext context,
-                                                         final Expr.AnonymousObject object) {
+    private static TypeDescriptor resolveAnonymousObject(
+            final ResolutionContext context, final Expr.AnonymousObject object) {
         if (object.generatedClassName() == null) {
             final var declaration = object.declaration();
             for (final var contract : object.contracts()) {
-                contract.resolveName(TypeResolver.resolveTypeName(
-                        context, contract.name().lexeme(), contract.name()));
+                contract.resolveName(
+                        TypeResolver.resolveTypeName(context, contract.name().lexeme(), contract.name()));
             }
-            final var captureValidator = new LambdaCaptureValidator(context.symbols, "an anonymous object");
+            final var captureValidator = new LambdaCaptureValidator(context, "an anonymous object");
             final var captures = captureValidator.validateAnonymousObject(declaration);
             object.initializers().forEach(captureValidator::validateAnonymousInitializer);
 
@@ -1601,26 +1830,37 @@ final class ExpressionFlowResolver {
 
             final var explicitFieldCount = declaration.fields().size();
             final var propertyArgumentCount = (int) declaration.properties().stream()
-                    .filter(Stmt.Property::canonicalConstructorParameter).count();
+                    .filter(Stmt.Property::canonicalConstructorParameter)
+                    .count();
             final var constructorArguments = new ArrayList<Expr>();
             constructorArguments.addAll(object.initializers().subList(0, explicitFieldCount));
             constructorArguments.addAll(captureArguments);
-            constructorArguments.addAll(object.initializers().subList(explicitFieldCount,
-                    explicitFieldCount + propertyArgumentCount));
+            constructorArguments.addAll(
+                    object.initializers().subList(explicitFieldCount, explicitFieldCount + propertyArgumentCount));
 
             final var simpleName = declaration.name().lexeme();
             final var namespaceName = context.currentNamespaceName;
             final var generatedName = context.packageName.isEmpty()
-                    ? namespaceName == null || namespaceName.isEmpty()
-                            ? simpleName : namespaceName + "." + simpleName
+                    ? namespaceName == null || namespaceName.isEmpty() ? simpleName : namespaceName + "." + simpleName
                     : namespaceName == null || namespaceName.isEmpty()
                             ? context.packageName + "." + simpleName
                             : NamespaceMembers.qualifiedName(context.packageName, namespaceName, simpleName);
-            final var name = new Token(TokenType.IDENTIFIER, generatedName, null, object.keyword().span());
-            final var generatedDeclaration = new Stmt.ClassDecl(name, declaration.typeParameters(),
-                    object.contracts(), fields, declaration.properties(), declaration.constructor(),
-                    declaration.namedConstructors(), declaration.methods(), declaration.patterns(),
-                    false, false, declaration.derivedContracts(), declaration.storedStateOrder());
+            final var name = new Token(
+                    TokenType.IDENTIFIER, generatedName, null, object.keyword().span());
+            final var generatedDeclaration = new Stmt.ClassDecl(
+                    name,
+                    declaration.typeParameters(),
+                    object.contracts(),
+                    fields,
+                    declaration.properties(),
+                    declaration.constructor(),
+                    declaration.namedConstructors(),
+                    declaration.methods(),
+                    declaration.patterns(),
+                    false,
+                    false,
+                    declaration.derivedContracts(),
+                    declaration.storedStateOrder());
             object.setDeclaration(generatedDeclaration);
             object.setInitializers(constructorArguments);
             object.setGeneratedClassName(generatedName);
@@ -1655,61 +1895,70 @@ final class ExpressionFlowResolver {
         return type;
     }
 
-    private static Token functionDeclarationToken(final ResolutionContext context,
-                                                  final String functionName) {
+    private static Token functionDeclarationToken(final ResolutionContext context, final String functionName) {
         final var declaration = context.functions.get(functionName);
-        return declaration == null
-                ? context.functionSymbolTokens.get(functionName) : declaration.name();
+        return declaration == null ? context.functionSymbolTokens.get(functionName) : declaration.name();
     }
 
-    private static TypeDescriptor resolveStringConcatenation(final ResolutionContext context,
-                                                             final Expr.Binary binary,
-                                                             final TypeDescriptor rightType) {
+    private static TypeDescriptor resolveStringConcatenation(
+            final ResolutionContext context, final Expr.Binary binary, final TypeDescriptor rightType) {
         final var carrierRight = NewtypeRepresentations.resolveRead(rightType);
         final var nullable = carrierRight instanceof NullableDescriptor;
         return resolveStringConcatenationOf(context, binary, carrierRight, nullable);
     }
 
-    private static TypeDescriptor resolveStringConcatenationOf(final ResolutionContext context,
-                                                               final Expr.Binary binary,
-                                                               final TypeDescriptor rightType,
-                                                               final boolean nullable) {
-        var valueType = rightType instanceof NullableDescriptor nullableType
-                ? nullableType.baseType() : rightType;
+    private static TypeDescriptor resolveStringConcatenationOf(
+            final ResolutionContext context,
+            final Expr.Binary binary,
+            final TypeDescriptor rightType,
+            final boolean nullable) {
+        var valueType = rightType instanceof NullableDescriptor nullableType ? nullableType.baseType() : rightType;
         if (valueType instanceof ReferenceDescriptor reference) valueType = reference.baseType();
         binary.setNullableStringification(nullable || valueType instanceof NullDescriptor);
-        if (valueType instanceof NullDescriptor || valueType instanceof StringDescriptor
-                || valueType instanceof IntDescriptor || valueType instanceof LongDescriptor
+        if (valueType instanceof NullDescriptor
+                || valueType instanceof StringDescriptor
+                || valueType instanceof IntDescriptor
+                || valueType instanceof LongDescriptor
                 || valueType instanceof FloatDescriptor
-                || valueType instanceof BooleanDescriptor || valueType instanceof UnitDescriptor) {
+                || valueType instanceof BooleanDescriptor
+                || valueType instanceof UnitDescriptor) {
             binary.setBuiltInStringification(true);
             return TypeDescriptor.ofString();
         }
 
         final var display = context.contracts.values().stream()
                 .filter(contract -> contract.name().lexeme().equals("zeron.lang.Display"))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (display == null || !display.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    binary.operator, "String concatenation requires the zeron.lang.Display contract."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    binary.operator,
+                    "String concatenation requires the zeron.lang.Display contract."));
         }
         final var displayType = TypeDescriptor.ofName(display.name().lexeme());
         final var method = display.methods().stream()
                 .filter(candidate -> candidate.name().lexeme().equals("toString"))
-                .findFirst().orElse(null);
-        if (method == null || method.typeDescriptor().arity() != 0
+                .findFirst()
+                .orElse(null);
+        if (method == null
+                || method.typeDescriptor().arity() != 0
                 || !(method.typeDescriptor().returnType() instanceof StringDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    display.name(), "Display must declare toString(): String."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    display.name(),
+                    "Display must declare toString(): String."));
         }
 
         final var token = new Token(TokenType.IDENTIFIER, "toString", null, binary.operator.span());
-        final var call = new Expr.MemberCall(binary.right, token, binary.operator,
-                List.of(), List.of(), TypeDescriptor.ofString());
+        final var call = new Expr.MemberCall(
+                binary.right, token, binary.operator, List.of(), List.of(), TypeDescriptor.ofString());
         if (valueType instanceof TypeParameterDescriptor parameter) {
             if (parameter.bounds().stream().noneMatch(displayType::equals)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                        binary.operator, "String concatenation requires an explicit Display bound."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        binary.operator,
+                        "String concatenation requires an explicit Display bound."));
             }
             MemberInteropResolver.resolveMemberCall(context, call);
             binary.setDisplayCall(call);
@@ -1725,31 +1974,32 @@ final class ExpressionFlowResolver {
             return TypeDescriptor.ofString();
         }
 
-        final var resolved = MemberInteropResolver.resolveWitnessMethodForContract(
-                context, call, valueType, displayType);
+        final var resolved =
+                MemberInteropResolver.resolveWitnessMethodForContract(context, call, valueType, displayType);
         if (resolved == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    binary.operator, "No Display witness is in scope for '"
-                            + TypeFormatter.format(valueType) + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    binary.operator,
+                    "No Display witness is in scope for '" + TypeFormatter.format(valueType) + "'."));
         }
         binary.setDisplayCall(call);
         return TypeDescriptor.ofString();
     }
 
-    private static void resolveEquality(final ResolutionContext context,
-                                       final Expr.Binary binary,
-                                       final TypeDescriptor operandType) {
-        final var operandBaseType = operandType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : operandType;
-        final var nullableBaseType = operandBaseType instanceof NullableDescriptor nullable
-                ? nullable.baseType() : operandBaseType;
+    private static void resolveEquality(
+            final ResolutionContext context, final Expr.Binary binary, final TypeDescriptor operandType) {
+        final var operandBaseType =
+                operandType instanceof ReferenceDescriptor reference ? reference.baseType() : operandType;
+        final var nullableBaseType =
+                operandBaseType instanceof NullableDescriptor nullable ? nullable.baseType() : operandBaseType;
         final var comparableType = NewtypeRepresentations.resolveRead(
-                nullableBaseType instanceof ReferenceDescriptor reference
-                        ? reference.baseType() : nullableBaseType);
-        if (comparableType instanceof IntDescriptor || comparableType instanceof CharDescriptor
+                nullableBaseType instanceof ReferenceDescriptor reference ? reference.baseType() : nullableBaseType);
+        if (comparableType instanceof IntDescriptor
+                || comparableType instanceof CharDescriptor
                 || comparableType instanceof LongDescriptor
                 || comparableType instanceof FloatDescriptor
-                || comparableType instanceof BooleanDescriptor || comparableType instanceof StringDescriptor
+                || comparableType instanceof BooleanDescriptor
+                || comparableType instanceof StringDescriptor
                 || comparableType instanceof UnitDescriptor) {
             return;
         }
@@ -1757,131 +2007,148 @@ final class ExpressionFlowResolver {
         // ZEP-0235: structural equality reads every element, which an affine element cannot allow.
         if (comparableType instanceof GenericDescriptor affineContainer
                 && isMultiElementAffineContainer(context, affineContainer)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.AFFINE_CONTAINER_OBSERVATION,
-                    binary.operator, "Structural equality is not available for an affine container; "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.AFFINE_CONTAINER_OBSERVATION,
+                    binary.operator,
+                    "Structural equality is not available for an affine container; "
                             + "reading every element would not consume it."));
             return;
         }
 
         final var equalityContract = context.contracts.get("zeron.lang.Eq");
         if (equalityContract == null || equalityContract.typeParameters().size() != 1) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    binary.operator, "The standard Eq<T> contract is not available."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    binary.operator,
+                    "The standard Eq<T> contract is not available."));
         }
         // ZEP-0224: equality on an admitted container derives from one `Eq<T>` evidence for the
         // element type. No separate `Eq<Container<T>>` evidence is required or introduced.
-        if (comparableType instanceof GenericDescriptor container
-                && isAdmittedContainerClass(context, container)) {
+        if (comparableType instanceof GenericDescriptor container && isAdmittedContainerClass(context, container)) {
             final var element = container.typeParameters().getFirst();
             final var elementEquality = TypeDescriptor.genericOf(
                     TypeDescriptor.ofName(equalityContract.name().lexeme()), element);
             if (!TypeClassEvidence.hasEvidence(context, elementEquality, element, binary.operator)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                        binary.operator, "No Eq witness is in scope for container element '"
-                                + TypeFormatter.format(element) + "'."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                        binary.operator,
+                        "No Eq witness is in scope for container element '" + TypeFormatter.format(element) + "'."));
             }
-            final var elementEvidence = TypeClassEvidence.selectEqualityMethod(
-                    context, element, binary.operator);
+            final var elementEvidence = TypeClassEvidence.selectEqualityMethod(context, element, binary.operator);
             if (!(elementEvidence.signature().returnType() instanceof BooleanDescriptor)) {
-                Zeron.resolutionError(new ResolutionError(
+                context.diagnostics.abort(new ResolutionError(
                         DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                        binary.operator, "Eq.eq must return Boolean."));
+                        binary.operator,
+                        "Eq.eq must return Boolean."));
             }
             binary.setContainerEquality(container.baseType().name(), elementEvidence);
             return;
         }
 
-        final var equalityTarget = operandBaseType instanceof NullableDescriptor
-                ? operandBaseType : comparableType;
+        final var equalityTarget = operandBaseType instanceof NullableDescriptor ? operandBaseType : comparableType;
         final var equalityType = TypeDescriptor.genericOf(
                 TypeDescriptor.ofName(equalityContract.name().lexeme()), equalityTarget);
         if (comparableType instanceof TypeParameterDescriptor parameter
-                && parameter.bounds().stream().noneMatch(bound ->
-                        bound.equals(TypeDescriptor.genericOf(
+                && parameter.bounds().stream()
+                        .noneMatch(bound -> bound.equals(TypeDescriptor.genericOf(
                                 TypeDescriptor.ofName(equalityContract.name().lexeme()), parameter)))) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    binary.operator, "Equality on type parameter '" + parameter.name()
-                            + "' requires an explicit Eq<" + parameter.name() + "> bound."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    binary.operator,
+                    "Equality on type parameter '" + parameter.name() + "' requires an explicit Eq<" + parameter.name()
+                            + "> bound."));
         }
         if (!TypeClassEvidence.hasEvidence(context, equalityType, equalityTarget, binary.operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    binary.operator, "No Eq witness is in scope for '"
-                            + TypeFormatter.format(equalityTarget) + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    binary.operator,
+                    "No Eq witness is in scope for '" + TypeFormatter.format(equalityTarget) + "'."));
         }
-        final var equalityEvidence = TypeClassEvidence.selectEqualityMethod(
-                context, equalityTarget, binary.operator);
+        final var equalityEvidence = TypeClassEvidence.selectEqualityMethod(context, equalityTarget, binary.operator);
         if (!(equalityEvidence.signature().returnType() instanceof BooleanDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                    binary.operator, "Eq.eq must return Boolean."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                    binary.operator,
+                    "Eq.eq must return Boolean."));
         }
         binary.setSynthesizedEqualityEvidence(equalityEvidence);
     }
 
-    private static boolean isMultiElementAffineContainer(final ResolutionContext context,
-                                                         final GenericDescriptor container) {
+    private static boolean isMultiElementAffineContainer(
+            final ResolutionContext context, final GenericDescriptor container) {
         final var declaration = context.classes.get(container.baseType().name());
         return declaration != null && AdmittedContainerRules.isMultiElementAffine(declaration);
     }
 
     /// Whether the generic application names a class whose element parameter opted in with
     /// `admits scoped`, which is the admitted-container equality case.
-    private static boolean isAdmittedContainerClass(final ResolutionContext context,
-                                                    final GenericDescriptor container) {
+    private static boolean isAdmittedContainerClass(
+            final ResolutionContext context, final GenericDescriptor container) {
         if (container.typeParameters().isEmpty()) return false;
         final var declaration = context.classes.get(container.baseType().name());
         if (declaration == null) return false;
         // An affine element is rejected earlier, so only a scoped-admitting element qualifies.
         final var element = declaration.typeParameters().stream()
                 .filter(parameter -> parameter.admitsScopedArguments())
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (element == null) return false;
         // The generated helper compares stored `T` and `Array<T>` components, so at least one must
         // exist for the lowering to represent the container's elements.
         return declaration.fields().stream().anyMatch(field -> holdsElement(field.type(), element))
-                || declaration.properties().stream()
-                        .anyMatch(property -> holdsElement(property.type(), element));
+                || declaration.properties().stream().anyMatch(property -> holdsElement(property.type(), element));
     }
 
-    private static boolean holdsElement(final TypeDescriptor type,
-                                        final TypeParameterDescriptor element) {
+    private static boolean holdsElement(final TypeDescriptor type, final TypeParameterDescriptor element) {
         if (type.equals(element)) return true;
         return type instanceof com.maruseron.zeron.domain.ArrayDescriptor array
                 && array.elementType().equals(element);
     }
 
     private static boolean isRelationalOperator(final TokenType operator) {
-        return operator == TokenType.GREATER || operator == TokenType.GREATER_EQUAL
-                || operator == TokenType.LESS || operator == TokenType.LESS_EQUAL;
+        return operator == TokenType.GREATER
+                || operator == TokenType.GREATER_EQUAL
+                || operator == TokenType.LESS
+                || operator == TokenType.LESS_EQUAL;
     }
 
-    private static void resolveComparableComparison(final ResolutionContext context,
-                                                    final Expr.Binary binary,
-                                                    final TypeDescriptor operandType) {
+    private static void resolveComparableComparison(
+            final ResolutionContext context, final Expr.Binary binary, final TypeDescriptor operandType) {
         final var comparableContract = context.contracts.get("zeron.lang.Comparable");
         final var ordering = context.sums.get("zeron.lang.Ordering");
         if (comparableContract == null || comparableContract.typeParameters().size() != 1 || ordering == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    binary.operator, "The standard Comparable<T> and Ordering declarations are not available."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    binary.operator,
+                    "The standard Comparable<T> and Ordering declarations are not available."));
         }
         final var orderingCases = Set.of("Less", "Equal", "Greater");
         if (ordering.cases().size() != orderingCases.size()
-                || ordering.cases().stream().map(sumCase -> sumCase.name().lexeme()).distinct().count()
+                || ordering.cases().stream()
+                                .map(sumCase -> sumCase.name().lexeme())
+                                .distinct()
+                                .count()
                         != orderingCases.size()
-                || ordering.cases().stream().anyMatch(sumCase ->
-                        !orderingCases.contains(sumCase.name().lexeme()) || !sumCase.payloads().isEmpty())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
-                    binary.operator, "Ordering must contain exactly the nullary cases Less, Equal, and Greater."));
+                || ordering.cases().stream()
+                        .anyMatch(sumCase ->
+                                !orderingCases.contains(sumCase.name().lexeme())
+                                        || !sumCase.payloads().isEmpty())) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.STDLIB_PROTOCOL_CONTRACT_UNSATISFIED,
+                    binary.operator,
+                    "Ordering must contain exactly the nullary cases Less, Equal, and Greater."));
         }
         final var comparableType = operandType;
         final var comparableContractType = TypeDescriptor.genericOf(
                 TypeDescriptor.ofName(comparableContract.name().lexeme()), comparableType);
         final var token = new Token(TokenType.IDENTIFIER, "compareTo", null, binary.operator.span());
-        final var call = new Expr.MemberCall(binary.left, token, binary.operator,
-                List.of(binary.right), List.of(), TypeDescriptor.ofInfer());
+        final var call = new Expr.MemberCall(
+                binary.left, token, binary.operator, List.of(binary.right), List.of(), TypeDescriptor.ofInfer());
         if (!TypeClassEvidence.hasEvidence(context, comparableContractType, comparableType, binary.operator)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    binary.operator, "No Comparable<" + TypeFormatter.format(comparableType)
-                            + "> witness is in scope."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    binary.operator,
+                    "No Comparable<" + TypeFormatter.format(comparableType) + "> witness is in scope."));
         }
         final TypeDescriptor returnType;
         if (comparableType instanceof TypeParameterDescriptor
@@ -1892,17 +2159,21 @@ final class ExpressionFlowResolver {
                     context, call, comparableType, comparableContractType);
         }
         if (returnType == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
-                    binary.operator, "Comparable<" + comparableType + "> has no compareTo method."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MISSING_OR_AMBIGUOUS_WITNESS,
+                    binary.operator,
+                    "Comparable<" + comparableType + "> has no compareTo method."));
         }
         final var expectedOrdering = TypeDescriptor.ofName(ordering.name().lexeme());
         if (!expectedOrdering.equals(returnType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
-                    binary.operator, "Comparable.compareTo must return zeron.lang.Ordering."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+                    binary.operator,
+                    "Comparable.compareTo must return zeron.lang.Ordering."));
         }
         binary.setComparisonCall(call);
-        RaisedEffectFlow.add(context, new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()),
-                binary.operator);
+        RaisedEffectFlow.add(
+                context, new LinkedHashSet<>(call.resolvedDescriptor().raisedEffects()), binary.operator);
     }
 
     private static TypeDescriptor resolveHandle(final ResolutionContext context, final Expr.Handle handle) {
@@ -1915,20 +2186,20 @@ final class ExpressionFlowResolver {
             protectedType = resolve(context, handle.expression);
             for (final var arm : handle.arms) {
                 if (arm.effectType() instanceof TypeParameterDescriptor) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                            arm.keyword(),
                             "A handler case must name a concrete effect type."));
                 }
                 final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
                 arm.setResolvedEffectType(effect);
-                final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
-                        Set.of(), List.of(), MatchRootKind.SEALED);
+                final var pattern = resolveMatchPattern(
+                        context, arm.pattern(), effect, false, Set.of(), List.of(), MatchRootKind.SEALED);
                 armPatterns.add(pattern);
                 if (armCoversDomain(arm.guard() != null, pattern)) fullyHandledEffects.add(effect);
             }
         } finally {
-            RaisedEffectFlow.endHandledExpression(
-                    context, enclosingEffects, fullyHandledEffects, handle.keyword);
+            RaisedEffectFlow.endHandledExpression(context, enclosingEffects, fullyHandledEffects, handle.keyword);
         }
 
         TypeDescriptor resultType = protectedType instanceof NeverDescriptor ? null : protectedType;
@@ -1941,14 +2212,15 @@ final class ExpressionFlowResolver {
             context.symbols.beginScope();
             try {
                 for (final var binding : pattern.bindings().values()) {
-                    context.symbols.declareSymbol(SYNTHETIC_VAR, binding.name(),
-                            binding.type(), BindingMutability.IMMUTABLE);
+                    context.symbols.declareSymbol(
+                            SYNTHETIC_VAR, binding.name(), binding.type(), BindingMutability.IMMUTABLE);
                     context.symbols.define(binding.name());
                 }
                 if (arm.suppressedBinding() != null) {
-                    final var suppressedType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
-                    context.symbols.declareSymbol(SYNTHETIC_VAR, arm.suppressedBinding(),
-                            suppressedType, BindingMutability.IMMUTABLE);
+                    final var suppressedType =
+                            TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
+                    context.symbols.declareSymbol(
+                            SYNTHETIC_VAR, arm.suppressedBinding(), suppressedType, BindingMutability.IMMUTABLE);
                     context.symbols.define(arm.suppressedBinding());
                 }
                 if (arm.guard() != null) {
@@ -1957,8 +2229,8 @@ final class ExpressionFlowResolver {
                 }
                 bindResumeToken(context, arm, protectedType);
                 final var armType = resolve(context, arm.expression());
-                resultType = resultType == null ? armType
-                        : ensureCommonParent(context, arm.keyword(), resultType, armType);
+                resultType =
+                        resultType == null ? armType : ensureCommonParent(context, arm.keyword(), resultType, armType);
                 armsFlow.add(context.frame.flowState.copy());
             } finally {
                 context.symbols.endScope();
@@ -1989,8 +2261,9 @@ final class ExpressionFlowResolver {
                 if (isExactLevel2Resume(context, arm, arm.resumeBinding())) continue;
                 final var uses = context.referenceUses(arm.resumeBinding());
                 final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                        where,
                         "Using continuation '" + arm.resumeBinding().lexeme()
                                 + "' here captures a continuation; a dispose implementation cannot "
                                 + "install a handler that captures a continuation; cleanup must not suspend."));
@@ -1999,8 +2272,7 @@ final class ExpressionFlowResolver {
         if (!resumingArms.isEmpty()) {
             handle.setFrameHandler(synthesizeFrameHandler(handle, resumingArms, level3));
         }
-        var joined = protectedType instanceof NeverDescriptor
-                ? FlowState.unreachable() : protectedFlow;
+        var joined = protectedType instanceof NeverDescriptor ? FlowState.unreachable() : protectedFlow;
         for (final var flow : armsFlow) joined = FlowState.join(joined, flow);
         context.frame.flowState = joined;
         if (resultType == null) resultType = protectedType;
@@ -2008,23 +2280,23 @@ final class ExpressionFlowResolver {
         return resultType;
     }
 
-    private static void bindResumeToken(final ResolutionContext context,
-                                        final Expr.HandleArm arm,
-                                        final TypeDescriptor protectedType) {
+    private static void bindResumeToken(
+            final ResolutionContext context, final Expr.HandleArm arm, final TypeDescriptor protectedType) {
         if (arm.resumeBinding() == null) return;
         if (!EffectResponses.declaresResponse(context, arm.resolvedEffectType())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
                     arm.resumeBinding(),
                     "Effect '" + arm.resolvedEffectType().name()
                             + "' does not declare a response type, so its handler cannot resume."));
             return;
         }
         final var response = EffectResponses.responseOf(context, arm.resolvedEffectType());
-        final var continuationType = TypeDescriptor.genericOf(
-                TypeDescriptor.ofName("zeron.runtime.Cont"), response, protectedType);
+        final var continuationType =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.runtime.Cont"), response, protectedType);
         arm.setResumeTokenType(continuationType);
-        context.symbols.declareSymbol(SYNTHETIC_VAR, arm.resumeBinding(),
-                continuationType, BindingMutability.IMMUTABLE);
+        context.symbols.declareSymbol(
+                SYNTHETIC_VAR, arm.resumeBinding(), continuationType, BindingMutability.IMMUTABLE);
         context.symbols.define(arm.resumeBinding());
     }
 
@@ -2032,9 +2304,8 @@ final class ExpressionFlowResolver {
 
     /// Finds a resolved tail resume of the arm's own case argument. The receiver must resolve to
     /// the case binding, and that binding must have no other resolved use.
-    private static TailResume resolvedTailResume(final ResolutionContext context,
-                                                 final Expr.HandleArm arm,
-                                                 final Token binding) {
+    private static TailResume resolvedTailResume(
+            final ResolutionContext context, final Expr.HandleArm arm, final Token binding) {
         Expr value = arm.expression();
         if (value instanceof Expr.ValueBlock block) value = block.value;
         if (!(value instanceof Expr.MemberCall call)) return null;
@@ -2047,52 +2318,55 @@ final class ExpressionFlowResolver {
         return new TailResume(call, call.arguments.getFirst());
     }
 
-    private static boolean isExactLevel2Resume(final ResolutionContext context,
-                                               final Expr.HandleArm arm,
-                                               final Token binding) {
-        return arm.expression() instanceof Expr.MemberCall
-                && resolvedTailResume(context, arm, binding) != null;
+    private static boolean isExactLevel2Resume(
+            final ResolutionContext context, final Expr.HandleArm arm, final Token binding) {
+        return arm.expression() instanceof Expr.MemberCall && resolvedTailResume(context, arm, binding) != null;
     }
 
-    private static Expr synthesizeFrameHandler(final Expr.Handle handle,
-                                               final List<Expr.HandleArm> resumingArms,
-                                               final boolean level3) {
-        final var carrier = new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER,
-                "$zeron$frame$carrier", null, handle.keyword.span());
+    private static Expr synthesizeFrameHandler(
+            final Expr.Handle handle, final List<Expr.HandleArm> resumingArms, final boolean level3) {
+        final var carrier = new Token(
+                com.maruseron.zeron.scan.TokenType.IDENTIFIER, "$zeron$frame$carrier", null, handle.keyword.span());
         final var continuation = level3
-                ? new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER,
-                        "$zeron$frame$continuation", null, handle.keyword.span())
+                ? new Token(
+                        com.maruseron.zeron.scan.TokenType.IDENTIFIER,
+                        "$zeron$frame$continuation",
+                        null,
+                        handle.keyword.span())
                 : null;
         final var dispatch = continuation == null
                 ? new Expr.HandlerDispatch(handle.keyword, carrier, List.copyOf(resumingArms))
-                : new Expr.HandlerDispatch(handle.keyword, carrier, List.copyOf(resumingArms),
-                        continuation, true);
+                : new Expr.HandlerDispatch(handle.keyword, carrier, List.copyOf(resumingArms), continuation, true);
         dispatch.setType(TypeDescriptor.ofAny());
-        final var parameters = continuation == null
-                ? List.of(carrier) : List.of(carrier, continuation);
-        final var implementation = new Expr.Lambda(handle.keyword, parameters,
-                List.of(new Stmt.Return(dispatch, handle.keyword)), TypeDescriptor.ofInfer());
-        final var frame = new Expr.HandlerLiteral(handle.keyword, List.copyOf(resumingArms),
-                implementation);
+        final var parameters = continuation == null ? List.of(carrier) : List.of(carrier, continuation);
+        final var implementation = new Expr.Lambda(
+                handle.keyword,
+                parameters,
+                List.of(new Stmt.Return(dispatch, handle.keyword)),
+                TypeDescriptor.ofInfer());
+        final var frame = new Expr.HandlerLiteral(handle.keyword, List.copyOf(resumingArms), implementation);
         if (level3) {
             // The body returns the handled expression's value through the `Any` slot so
             // `Cont.resume` can hand it back to the case.
-            final var body = new Expr.Lambda(handle.keyword, List.of(),
+            final var body = new Expr.Lambda(
+                    handle.keyword,
+                    List.of(),
                     List.of(new Stmt.Return(handle.expression, handle.keyword)),
                     TypeDescriptor.lambdaOf(TypeDescriptor.ofAny(), null));
             handle.setLevel3Body(body);
-            frame.setType(TypeDescriptor.functionOf("", TypeDescriptor.ofAny(),
-                    TypeDescriptor.ofAny(), TypeDescriptor.ofAny()));
+            frame.setType(TypeDescriptor.functionOf(
+                    "", TypeDescriptor.ofAny(), TypeDescriptor.ofAny(), TypeDescriptor.ofAny()));
         } else {
             final var effects = resumingArms.stream()
-                    .map(Expr.HandleArm::resolvedEffectType).toList();
+                    .map(Expr.HandleArm::resolvedEffectType)
+                    .toList();
             frame.setType(TypeDescriptor.handlerOf(TypeDescriptor.ofAny(), effects, List.of()));
         }
         return frame;
     }
 
-    private static TypeDescriptor resolveHandlerLiteral(final ResolutionContext context,
-                                                        final Expr.HandlerLiteral handler) {
+    private static TypeDescriptor resolveHandlerLiteral(
+            final ResolutionContext context, final Expr.HandlerLiteral handler) {
         final var enclosingEffects = context.frame.raisedEffects;
         context.frame.raisedEffects = new LinkedHashSet<>();
         final var initialFlow = context.frame.flowState.copy();
@@ -2102,14 +2376,15 @@ final class ExpressionFlowResolver {
         try {
             for (final var arm : handler.arms) {
                 if (arm.effectType() instanceof TypeParameterDescriptor) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                            arm.keyword(),
                             "A handler case must name a concrete effect type."));
                 }
                 final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
                 arm.setResolvedEffectType(effect);
-                final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
-                        Set.of(), List.of(), MatchRootKind.SEALED);
+                final var pattern = resolveMatchPattern(
+                        context, arm.pattern(), effect, false, Set.of(), List.of(), MatchRootKind.SEALED);
                 armPatterns.add(pattern);
                 if (armCoversDomain(arm.guard() != null, pattern)) fullyHandledEffects.add(effect);
             }
@@ -2120,14 +2395,15 @@ final class ExpressionFlowResolver {
                 context.symbols.beginScope();
                 try {
                     for (final var binding : pattern.bindings().values()) {
-                        context.symbols.declareSymbol(SYNTHETIC_VAR, binding.name(),
-                                binding.type(), BindingMutability.IMMUTABLE);
+                        context.symbols.declareSymbol(
+                                SYNTHETIC_VAR, binding.name(), binding.type(), BindingMutability.IMMUTABLE);
                         context.symbols.define(binding.name());
                     }
                     if (arm.suppressedBinding() != null) {
-                        final var suppressedType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
-                        context.symbols.declareSymbol(SYNTHETIC_VAR, arm.suppressedBinding(),
-                                suppressedType, BindingMutability.IMMUTABLE);
+                        final var suppressedType =
+                                TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
+                        context.symbols.declareSymbol(
+                                SYNTHETIC_VAR, arm.suppressedBinding(), suppressedType, BindingMutability.IMMUTABLE);
                         context.symbols.define(arm.suppressedBinding());
                     }
                     if (arm.guard() != null) {
@@ -2139,24 +2415,24 @@ final class ExpressionFlowResolver {
                     if (arm.resumeBinding() != null && arm.resumeTokenType() != null) {
                         final var uses = context.referenceUses(arm.resumeBinding());
                         final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                                where,
                                 "Resuming handler cases are only supported in inline 'handle' expressions."));
                     }
                     if (!(armType instanceof NeverDescriptor)) {
-                        resultType = resultType == null ? armType
-                                : ensureExact(context, arm.keyword(), resultType, armType);
+                        resultType =
+                                resultType == null ? armType : ensureExact(context, arm.keyword(), resultType, armType);
                     }
                 } finally {
                     context.symbols.endScope();
                 }
             }
             if (resultType == null) resultType = TypeDescriptor.ofNever();
-            final var dispatch = (Expr.HandlerDispatch)
-                    ((Stmt.Return) handler.implementation.body.getFirst()).value();
+            final var dispatch = (Expr.HandlerDispatch) ((Stmt.Return) handler.implementation.body.getFirst()).value();
             dispatch.setType(resultType);
-            final var shape = TypeDescriptor.handlerOf(resultType, List.copyOf(fullyHandledEffects),
-                    List.copyOf(context.frame.raisedEffects));
+            final var shape = TypeDescriptor.handlerOf(
+                    resultType, List.copyOf(fullyHandledEffects), List.copyOf(context.frame.raisedEffects));
             handler.setType(shape);
             return shape;
         } finally {
@@ -2165,8 +2441,7 @@ final class ExpressionFlowResolver {
         }
     }
 
-    private static TypeDescriptor resolveModelLiteral(final ResolutionContext context,
-                                                      final Expr.ModelLiteral model) {
+    private static TypeDescriptor resolveModelLiteral(final ResolutionContext context, final Expr.ModelLiteral model) {
         if (model.generatedClassName() == null) synthesizeModel(context, model);
         if (!model.declarationResolved()) {
             DeclarationResolver.resolveClass(context, model.declaration());
@@ -2179,15 +2454,15 @@ final class ExpressionFlowResolver {
 
     private static void synthesizeModel(final ResolutionContext context, final Expr.ModelLiteral model) {
         final var contract = model.contract;
-        contract.resolveName(TypeResolver.resolveTypeName(
-                context, contract.name().lexeme(), contract.name()));
+        contract.resolveName(
+                TypeResolver.resolveTypeName(context, contract.name().lexeme(), contract.name()));
         for (final var argument : contract.typeArguments()) {
             TypeResolver.resolveTypeNames(context, argument, model.keyword);
         }
         final var contractName = contract.name().lexeme();
         final var targetType = modelTargetType(context, model, contractName);
-        final var fieldType = TypeDescriptor.genericOf(
-                TypeDescriptor.ofName("zeron.lang.AnyField"), List.of(targetType));
+        final var fieldType =
+                TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.lang.AnyField"), List.of(targetType));
 
         final var fieldStatements = new ArrayList<Stmt>();
         final var fieldValues = new ArrayList<Expr>();
@@ -2195,83 +2470,113 @@ final class ExpressionFlowResolver {
         final var resolvedMappings = new ArrayList<Expr.ModelLiteral.ResolvedMapping>();
         var index = 0;
         for (final var mapping : model.mappings) {
-            final var bindingName = new Token(TokenType.IDENTIFIER, "field" + index++, null,
+            final var bindingName = new Token(
+                    TokenType.IDENTIFIER,
+                    "field" + index++,
+                    null,
                     mapping.property().span());
-            final var reference = new Expr.PropertyReference(mapping.property(), targetType,
-                    mapping.property());
+            final var reference = new Expr.PropertyReference(mapping.property(), targetType, mapping.property());
             PropertyReferenceResolver.resolve(context, reference, null);
             if (!mapped.add(reference.identity())) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT, mapping.property(),
-                        "Property '" + mapping.property().lexeme()
-                                + "' is mapped twice in this model."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
+                        mapping.property(),
+                        "Property '" + mapping.property().lexeme() + "' is mapped twice in this model."));
             }
-            resolvedMappings.add(new Expr.ModelLiteral.ResolvedMapping(reference.identity(),
-                    String.valueOf(mapping.externalName().literal()), mapping.annotations()));
-            final var identity = new Expr.PropertyIdReference(reference.declaringTypeName(),
-                    mapping.property(), new ReferenceDescriptor(
-                            TypeDescriptor.ofName("zeron.lang.PropertyId")));
-            final var externalName = new Expr.Literal(mapping.externalName().literal(),
-                    TypeDescriptor.ofString());
-            final Expr owner = new Expr.Property(new Expr.Property(
-                    new Expr.Variable(new Token(TokenType.IDENTIFIER, "zeron", null,
-                            mapping.property().span()), TypeDescriptor.ofInfer()),
-                    new Token(TokenType.IDENTIFIER, "lang", null, mapping.property().span()),
-                    TypeDescriptor.ofInfer()),
-                    new Token(TokenType.IDENTIFIER, "AnyField", null, mapping.property().span()),
+            resolvedMappings.add(new Expr.ModelLiteral.ResolvedMapping(
+                    reference.identity(), String.valueOf(mapping.externalName().literal()), mapping.annotations()));
+            final var identity = new Expr.PropertyIdReference(
+                    reference.declaringTypeName(),
+                    mapping.property(),
+                    new ReferenceDescriptor(TypeDescriptor.ofName("zeron.lang.PropertyId")));
+            final var externalName = new Expr.Literal(mapping.externalName().literal(), TypeDescriptor.ofString());
+            final Expr owner = new Expr.Property(
+                    new Expr.Property(
+                            new Expr.Variable(
+                                    new Token(
+                                            TokenType.IDENTIFIER,
+                                            "zeron",
+                                            null,
+                                            mapping.property().span()),
+                                    TypeDescriptor.ofInfer()),
+                            new Token(
+                                    TokenType.IDENTIFIER,
+                                    "lang",
+                                    null,
+                                    mapping.property().span()),
+                            TypeDescriptor.ofInfer()),
+                    new Token(
+                            TokenType.IDENTIFIER,
+                            "AnyField",
+                            null,
+                            mapping.property().span()),
                     TypeDescriptor.ofInfer());
-            final var call = new Expr.MemberCall(owner,
-                    new Token(TokenType.IDENTIFIER, "new", null, mapping.property().span()),
-                    mapping.property(), List.of(externalName, identity), List.of(),
-                    TypeDescriptor.ofInfer(), false);
+            final var call = new Expr.MemberCall(
+                    owner,
+                    new Token(
+                            TokenType.IDENTIFIER,
+                            "new",
+                            null,
+                            mapping.property().span()),
+                    mapping.property(),
+                    List.of(externalName, identity),
+                    List.of(),
+                    TypeDescriptor.ofInfer(),
+                    false);
             call.setExplicitOwnerTypeArguments(List.of(targetType));
-            fieldStatements.add(new Stmt.Var(bindingName, fieldType, call,
-                    BindingMutability.IMMUTABLE));
+            fieldStatements.add(new Stmt.Var(bindingName, fieldType, call, BindingMutability.IMMUTABLE));
             fieldValues.add(new Expr.Variable(bindingName, TypeDescriptor.ofInfer()));
         }
         model.setTargetType(targetType);
         model.setResolvedMappings(resolvedMappings);
-        fieldStatements.add(new Stmt.Return(
-                new Expr.ArrayLiteral(fieldValues, TypeDescriptor.ofInfer()), model.keyword));
+        fieldStatements.add(
+                new Stmt.Return(new Expr.ArrayLiteral(fieldValues, TypeDescriptor.ofInfer()), model.keyword));
         final var fieldsProperty = new Stmt.Property(
                 new Token(TokenType.IDENTIFIER, "fields", null, model.keyword.span()),
-                TypeDescriptor.arrayOf(fieldType), null, true, false,
-                List.copyOf(fieldStatements), null, null, false);
+                TypeDescriptor.arrayOf(fieldType),
+                null,
+                true,
+                false,
+                List.copyOf(fieldStatements),
+                null,
+                null,
+                false);
 
         final var properties = new ArrayList<Stmt.Property>();
         final var storedStateOrder = new ArrayList<Token>();
         final var assigned = new LinkedHashSet<String>();
         final var receiverType = contract.typeArguments().isEmpty()
                 ? TypeDescriptor.ofName(contractName)
-                : TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName),
-                        contract.typeArguments());
+                : TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName), contract.typeArguments());
         for (final var assignment : model.assignments) {
             if (!assigned.add(assignment.property().lexeme())) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT, assignment.property(),
-                        "Property '" + assignment.property().lexeme()
-                                + "' is assigned twice in this model."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.DUPLICATE_DECLARATION_COMPONENT,
+                        assignment.property(),
+                        "Property '" + assignment.property().lexeme() + "' is assigned twice in this model."));
             }
-            final var property = MemberInteropResolver.findProperty(context, contractName,
-                    assignment.property());
+            final var property = MemberInteropResolver.findProperty(context, contractName, assignment.property());
             if (property == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_MEMBER_ACCESS,
-                        assignment.property(), "The contract '" + contractName
-                                + "' has no property '" + assignment.property().lexeme() + "'."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_MEMBER_ACCESS,
+                        assignment.property(),
+                        "The contract '" + contractName + "' has no property '"
+                                + assignment.property().lexeme() + "'."));
                 continue;
             }
             if (!(assignment.value() instanceof Expr.Literal)
                     && !(assignment.value() instanceof Expr.PropertyReference)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_INITIALIZER,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_INITIALIZER,
                         assignment.property(),
                         "A model property assignment must be a constant: a literal or a property reference."));
             }
-            final var expected = MemberInteropResolver.resolvedPropertyType(context, contractName,
-                    property, receiverType);
+            final var expected =
+                    MemberInteropResolver.resolvedPropertyType(context, contractName, property, receiverType);
             final var valueType = resolve(context, assignment.value());
             ensureAssignable(context, expected, valueType, assignment.property());
-            properties.add(new Stmt.Property(assignment.property(), expected, null, true, false,
-                    null, null, null, true));
+            properties.add(
+                    new Stmt.Property(assignment.property(), expected, null, true, false, null, null, null, true));
             storedStateOrder.add(assignment.property());
         }
         requireModelAssignments(context, model, assigned);
@@ -2282,8 +2587,7 @@ final class ExpressionFlowResolver {
         final var simpleName = model.name.lexeme();
         final var namespaceName = context.currentNamespaceName;
         final var modelName = context.packageName.isEmpty()
-                ? namespaceName == null || namespaceName.isEmpty()
-                        ? simpleName : namespaceName + "." + simpleName
+                ? namespaceName == null || namespaceName.isEmpty() ? simpleName : namespaceName + "." + simpleName
                 : namespaceName == null || namespaceName.isEmpty()
                         ? context.packageName + "." + simpleName
                         : NamespaceMembers.qualifiedName(context.packageName, namespaceName, simpleName);
@@ -2291,8 +2595,13 @@ final class ExpressionFlowResolver {
         // take that name: a member call on the value would otherwise resolve as a static call.
         final var generatedName = modelName + "$model";
         final var className = new Token(TokenType.IDENTIFIER, generatedName, null, model.name.span());
-        final var declaration = new Stmt.ClassDecl(className, List.of(), List.of(contract),
-                List.of(), List.copyOf(properties), new Stmt.Constructor(
+        final var declaration = new Stmt.ClassDecl(
+                className,
+                List.of(),
+                List.of(contract),
+                List.of(),
+                List.copyOf(properties),
+                new Stmt.Constructor(
                         // The singleton is constructed by the compiled top-level value initializer in
                         // another class, so the constructor must not be private. The class name is
                         // unlexable and its index export hides the constructor, so this is not a
@@ -2301,7 +2610,12 @@ final class ExpressionFlowResolver {
                 // The implementation class is public in bytecode: a consumer in another package
                 // calls its getter and inherited contract methods. Its name is unlexable in source
                 // (`$`), so exporting it does not make the model name a type.
-                List.of(), List.of(), List.of(), true, false, List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                true,
+                false,
+                List.of(),
                 List.copyOf(storedStateOrder));
         model.setGeneratedClassName(generatedName);
         model.setDeclaration(declaration);
@@ -2312,42 +2626,42 @@ final class ExpressionFlowResolver {
         context.sourcePathsByToken.put(className, context.currentSourcePath);
     }
 
-    private static TypeDescriptor modelTargetType(final ResolutionContext context,
-                                                  final Expr.ModelLiteral model,
-                                                  final String contractName) {
+    private static TypeDescriptor modelTargetType(
+            final ResolutionContext context, final Expr.ModelLiteral model, final String contractName) {
         for (final var applied : ContractComposition.closure(context, model.contract)) {
             if (!applied.declaration().name().lexeme().equals("zeron.lang.Model")) continue;
             final var arguments = applied.use().typeArguments();
             if (!arguments.isEmpty()) return arguments.getFirst();
         }
-        Zeron.resolutionError(new ResolutionError(
-                DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, model.name,
-                "The contract '" + contractName
-                        + "' must require zeron.lang.Model<T> for a model."));
+        context.diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                model.name,
+                "The contract '" + contractName + "' must require zeron.lang.Model<T> for a model."));
         return TypeDescriptor.ofInfer();
     }
 
-    private static void requireModelAssignments(final ResolutionContext context,
-                                                final Expr.ModelLiteral model,
-                                                final Set<String> assigned) {
+    private static void requireModelAssignments(
+            final ResolutionContext context, final Expr.ModelLiteral model, final Set<String> assigned) {
         for (final var applied : ContractComposition.closure(context, model.contract)) {
             if (applied.declaration().name().lexeme().equals("zeron.lang.Model")) continue;
             for (final var property : applied.declaration().properties()) {
                 if (assigned.contains(property.name().lexeme())) continue;
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, model.name,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                        model.name,
                         "The model must assign the contract property '"
                                 + property.name().lexeme() + "'."));
             }
         }
     }
 
-    private static TypeDescriptor resolveHandlerApplication(final ResolutionContext context,
-                                                            final Expr.Handle handle) {
+    private static TypeDescriptor resolveHandlerApplication(final ResolutionContext context, final Expr.Handle handle) {
         final var handlerType = resolve(context, handle.handler);
         if (!(handlerType instanceof FunctionDescriptor function) || !function.isHandler()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
-                    handle.keyword, "The value after 'with' must have a handler type."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                    handle.keyword,
+                    "The value after 'with' must have a handler type."));
             return TypeDescriptor.ofInfer();
         }
         final var enclosingEffects = RaisedEffectFlow.beginHandledExpression(context);
@@ -2355,8 +2669,8 @@ final class ExpressionFlowResolver {
         try {
             protectedType = resolve(context, handle.expression);
         } finally {
-            RaisedEffectFlow.endHandledExpression(context, enclosingEffects,
-                    Set.copyOf(function.handledEffects()), handle.keyword);
+            RaisedEffectFlow.endHandledExpression(
+                    context, enclosingEffects, Set.copyOf(function.handledEffects()), handle.keyword);
         }
         final TypeDescriptor resultType;
         if (protectedType instanceof NeverDescriptor) {
@@ -2368,8 +2682,9 @@ final class ExpressionFlowResolver {
                     && !(protectedType instanceof InferDescriptor)
                     && !context.typeCompatibility.canAssign(handlerResult, protectedType)
                     && !context.typeCompatibility.canAssign(protectedType, handlerResult)) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE, handle.keyword,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.TYPE_MISMATCH_OR_FAILED_INFERENCE,
+                        handle.keyword,
                         "The handler result type " + TypeFormatter.format(handlerResult)
                                 + " is not compatible with the protected result type "
                                 + TypeFormatter.format(protectedType) + "."));
@@ -2399,8 +2714,7 @@ final class ExpressionFlowResolver {
         return type;
     }
 
-    private static TypeDescriptor resolveDo(final ResolutionContext context,
-                                            final Expr.Do doExpression) {
+    private static TypeDescriptor resolveDo(final ResolutionContext context, final Expr.Do doExpression) {
         final var type = resolve(context, doExpression.lowered());
         doExpression.setType(type);
 
@@ -2415,14 +2729,17 @@ final class ExpressionFlowResolver {
             default -> null;
         };
         if (declaredName == null || !declaredName.equals(actualName)) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE, doExpression.keyword,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                    doExpression.keyword,
                     "The declared 'do' constructor " + TypeFormatter.format(declared)
                             + " does not match the inferred result type "
                             + TypeFormatter.format(type) + "."));
         }
         if (doExpression.comprehensionShape() && isConcreteStream(doExpression, type)) {
-            Zeron.lint(doExpression.keyword, DiagnosticCatalog.DO_OVER_STREAM,
+            Zeron.lint(
+                    doExpression.keyword,
+                    DiagnosticCatalog.DO_OVER_STREAM,
                     "A 'do' block over 'Stream' is a collection comprehension; use a "
                             + "for-expression with 'yield'. Use 'do' when sequencing an 'Option', "
                             + "a 'Result', or a type parameter bounded by 'Monad'.");
@@ -2435,8 +2752,8 @@ final class ExpressionFlowResolver {
         if (declared != null) return simpleTypeName(declared.name()).equals("Stream");
         final var uncovered = type instanceof NullableDescriptor nullable ? nullable.baseType() : type;
         return switch (uncovered) {
-            case GenericDescriptor generic -> generic.baseType().qualifiedName().simpleName()
-                    .equals("Stream");
+            case GenericDescriptor generic ->
+                generic.baseType().qualifiedName().simpleName().equals("Stream");
             case NominalDescriptor nominal -> nominal.name().equals("Stream");
             default -> false;
         };
@@ -2447,19 +2764,19 @@ final class ExpressionFlowResolver {
         return separator < 0 ? name : name.substring(separator + 1);
     }
 
-    static TypeDescriptor resolveEmptyArrayLiteral(final ResolutionContext context,
-                                                    final Expr.ArrayLiteral literal,
-                                                    TypeDescriptor expectedType) {
+    static TypeDescriptor resolveEmptyArrayLiteral(
+            final ResolutionContext context, final Expr.ArrayLiteral literal, TypeDescriptor expectedType) {
         if (expectedType instanceof NullableDescriptor nullable) expectedType = nullable.baseType();
         if (expectedType instanceof ReferenceDescriptor reference) expectedType = reference.baseType();
         if (!(expectedType instanceof ArrayDescriptor arrayType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TYPE_INFERENCE_FAILURE,
                     SYNTHETIC_IDENTIFIER,
                     "An empty array literal requires an expected Array<T> type."));
             throw new IllegalStateException("unreachable");
         }
-        final var operation = IntrinsicResolver.resolveIntrinsic(context, IntrinsicId.ARRAY_LITERAL,
-                List.of(arrayType.elementType()), List.of(), SYNTHETIC_IDENTIFIER);
+        final var operation = IntrinsicResolver.resolveIntrinsic(
+                context, IntrinsicId.ARRAY_LITERAL, List.of(arrayType.elementType()), List.of(), SYNTHETIC_IDENTIFIER);
         literal.setIntrinsicOperation(operation);
         literal.setType(operation.resultType());
         return operation.resultType();
@@ -2470,7 +2787,8 @@ final class ExpressionFlowResolver {
             if (pipeline.result() instanceof Expr.PipelineResult.Collect collect) {
                 final var sinkType = resolve(context, collect.sink());
                 if (!(sinkType instanceof ReferenceDescriptor)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_COLLECTOR,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_COLLECTOR,
                             collect.keyword(),
                             "The collect result requires a mutable reference to a type conforming to Sink<T>."));
                 }
@@ -2487,16 +2805,19 @@ final class ExpressionFlowResolver {
             sourceType = ref.baseType();
         }
         if (sourceType instanceof NullableDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                     pipeline.keyword,
                     "For-expressions cannot take nullable values as a source; prove the value non-null first."));
         }
         if (sourceType.isNullableTypeParameter()) {
             requireNullCheckForTypeParameter(context, pipeline.source, sourceType, pipeline.keyword);
         }
-        var elementType = Resolver.ensureIterable(context, sourceType, pipeline.keyword,
-                context.scopedFlow.originOf(pipeline.source) != null
-                        || ContainerQualifiers.isScoped(sourceType));
+        var elementType = Resolver.ensureIterable(
+                context,
+                sourceType,
+                pipeline.keyword,
+                context.scopedFlow.originOf(pipeline.source) != null || ContainerQualifiers.isScoped(sourceType));
         pipeline.setSourceElementType(elementType);
         if (!(sourceType instanceof ArrayDescriptor)) {
             pipeline.setIterationProtocol(context.iterationProtocols.get(pipeline.keyword));
@@ -2506,17 +2827,24 @@ final class ExpressionFlowResolver {
         for (int stageIndex = 0; stageIndex < pipeline.stages.size(); stageIndex++) {
             final var stage = pipeline.stages.get(stageIndex);
             if (stage instanceof Expr.PipelineStage.Collect && stageIndex != pipeline.stages.size() - 1) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PIPELINE_OPERATION,
-                        stage.keyword(), "The collect stage must be the final for-expression stage."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PIPELINE_OPERATION,
+                        stage.keyword(),
+                        "The collect stage must be the final for-expression stage."));
             }
             elementType = switch (stage) {
                 case Expr.PipelineStage.Map m -> {
                     final var parameter = m.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : m.binding();
-                    final var lambda = new Expr.Lambda(m.keyword(), List.of(parameter),
+                    final var lambda = new Expr.Lambda(
+                            m.keyword(),
+                            List.of(parameter),
                             List.of(new Stmt.Return(m.expression(), m.keyword())),
                             TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType));
-                    final var mappedType = Resolver.resolveLambda(context, lambda,
-                            TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType)).returnType();
+                    final var mappedType = Resolver.resolveLambda(
+                                    context,
+                                    lambda,
+                                    TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType))
+                            .returnType();
                     m.setLambda(lambda);
                     m.setType(mappedType);
                     yield mappedType;
@@ -2524,18 +2852,25 @@ final class ExpressionFlowResolver {
                 case Expr.PipelineStage.FlatMap f -> {
                     final var parameter = f.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : f.binding();
                     final var lambda = f.lambda() == null
-                            ? new Expr.Lambda(f.keyword(), List.of(parameter),
+                            ? new Expr.Lambda(
+                                    f.keyword(),
+                                    List.of(parameter),
                                     List.of(new Stmt.Return(f.expression(), f.keyword())),
                                     TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType))
                             : f.lambda();
-                    final var resultType = Resolver.resolveLambda(context, lambda,
-                            TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType)).returnType();
+                    final var resultType = Resolver.resolveLambda(
+                                    context,
+                                    lambda,
+                                    TypeDescriptor.functionOf("", TypeDescriptor.ofInfer(), elementType))
+                            .returnType();
                     final var flattenedType = Resolver.ensureIterable(context, resultType, f.keyword());
                     if (resultType instanceof ArrayDescriptor
                             || resultType instanceof ReferenceDescriptor reference
-                            && reference.baseType() instanceof ArrayDescriptor) {
-                        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PIPELINE_OPERATION,
-                                f.keyword(), "A flatMap stage must return an Iterable<T> value."));
+                                    && reference.baseType() instanceof ArrayDescriptor) {
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_PIPELINE_OPERATION,
+                                f.keyword(),
+                                "A flatMap stage must return an Iterable<T> value."));
                     }
                     f.setLambda(lambda);
                     f.setType(flattenedType);
@@ -2543,11 +2878,13 @@ final class ExpressionFlowResolver {
                 }
                 case Expr.PipelineStage.Filter f -> {
                     final var parameter = f.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : f.binding();
-                    final var lambda = new Expr.Lambda(f.keyword(), List.of(parameter),
+                    final var lambda = new Expr.Lambda(
+                            f.keyword(),
+                            List.of(parameter),
                             List.of(new Stmt.Return(f.expression(), f.keyword())),
                             TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
-                    Resolver.resolveLambda(context, lambda,
-                            TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
+                    Resolver.resolveLambda(
+                            context, lambda, TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
                     f.setLambda(lambda);
                     yield elementType;
                 }
@@ -2565,21 +2902,25 @@ final class ExpressionFlowResolver {
                 }
                 case Expr.PipelineStage.DropWhile d -> {
                     final var parameter = d.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : d.binding();
-                    final var lambda = new Expr.Lambda(d.keyword(), List.of(parameter),
+                    final var lambda = new Expr.Lambda(
+                            d.keyword(),
+                            List.of(parameter),
                             List.of(new Stmt.Return(d.expression(), d.keyword())),
                             TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
-                    Resolver.resolveLambda(context, lambda,
-                            TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
+                    Resolver.resolveLambda(
+                            context, lambda, TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
                     d.setLambda(lambda);
                     yield elementType;
                 }
                 case Expr.PipelineStage.TakeWhile t -> {
                     final var parameter = t.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : t.binding();
-                    final var lambda = new Expr.Lambda(t.keyword(), List.of(parameter),
+                    final var lambda = new Expr.Lambda(
+                            t.keyword(),
+                            List.of(parameter),
                             List.of(new Stmt.Return(t.expression(), t.keyword())),
                             TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
-                    Resolver.resolveLambda(context, lambda,
-                            TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
+                    Resolver.resolveLambda(
+                            context, lambda, TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(), elementType));
                     t.setLambda(lambda);
                     yield elementType;
                 }
@@ -2587,8 +2928,9 @@ final class ExpressionFlowResolver {
                     sinkType = resolveExpression(context, stage.expression());
                     c.setType(sinkType);
                     if (!(sinkType instanceof ReferenceDescriptor)) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_COLLECTOR, c.keyword(),
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_COLLECTOR,
+                                c.keyword(),
                                 "The collect stage requires a mutable reference to a type conforming to Sink<T>."));
                     }
                     sinkElementType = Resolver.ensureSink(context, sinkType, c.keyword());
@@ -2597,7 +2939,7 @@ final class ExpressionFlowResolver {
                 }
             };
         }
-        pipeline.setSinkProtocol(new Resolver.SinkProtocol("zeron.collections.Sink", "add"));
+        pipeline.setSinkProtocol(new SinkProtocol("zeron.collections.Sink", "add"));
         final var resultType = sinkType == null
                 ? TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.collections.Stream"), elementType)
                 : sinkType;
@@ -2608,8 +2950,10 @@ final class ExpressionFlowResolver {
     private static TypeDescriptor resolveMatch(final ResolutionContext context, final Expr.Match match) {
         if (match.arms.isEmpty()) {
             if (!match.effectArms.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MATCH_REQUIRES_VALUE_CASE,
-                        match.keyword, "A match expression must contain at least one value case; "
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.MATCH_REQUIRES_VALUE_CASE,
+                        match.keyword,
+                        "A match expression must contain at least one value case; "
                                 + "use 'handle' for effect-only handling."));
             }
             match.setType(TypeDescriptor.ofNever());
@@ -2627,48 +2971,52 @@ final class ExpressionFlowResolver {
                 scrutineeType = resolveMatchScrutineeType(context, match);
                 for (final var arm : match.effectArms) {
                     if (arm.effectType() instanceof TypeParameterDescriptor) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, arm.keyword(),
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                                arm.keyword(),
                                 "A handler case must name a concrete effect type."));
                     }
                     final var effect = TypeResolver.requireEffectType(context, arm.effectType(), arm.keyword());
                     arm.setResolvedEffectType(effect);
-                    final var pattern = resolveMatchPattern(context, arm.pattern(), effect, false,
-                            Set.of(), List.of(), MatchRootKind.SEALED);
+                    final var pattern = resolveMatchPattern(
+                            context, arm.pattern(), effect, false, Set.of(), List.of(), MatchRootKind.SEALED);
                     effectArmPatterns.add(pattern);
                     if (armCoversDomain(arm.guard() != null, pattern)) {
                         fullyHandledEffects.add(effect);
                     }
                 }
-                scrutineeEffects = context.frame.raisedEffects == null
-                        ? null : new LinkedHashSet<>(context.frame.raisedEffects);
+                scrutineeEffects =
+                        context.frame.raisedEffects == null ? null : new LinkedHashSet<>(context.frame.raisedEffects);
             } finally {
-                RaisedEffectFlow.endHandledExpression(
-                        context, enclosingEffects, fullyHandledEffects, match.keyword);
+                RaisedEffectFlow.endHandledExpression(context, enclosingEffects, fullyHandledEffects, match.keyword);
             }
         }
         reportShadowedEffectCases(context, match, effectArmPatterns);
         warnDeadEffectCases(context, match, scrutineeEffects);
         final var sealedBound = scrutineeType instanceof TypeParameterDescriptor parameter
                 ? parameter.bounds().stream()
-                .filter(bound -> {
-                    final var contract = context.contracts.get(bound.name());
-                    return contract != null && contract.isSealed();
-                }).findFirst().orElse(null)
+                        .filter(bound -> {
+                            final var contract = context.contracts.get(bound.name());
+                            return contract != null && contract.isSealed();
+                        })
+                        .findFirst()
+                        .orElse(null)
                 : null;
         final var matchDomainType = sealedBound == null ? scrutineeType : sealedBound;
         final var sealedContract = context.contracts.get(matchDomainType.name());
         final boolean sealedRoot = sealedContract != null && sealedContract.isSealed();
         final boolean arrayRoot = scrutineeType instanceof ArrayDescriptor;
-        final boolean appliedRoot = !sealedRoot
-                && match.arms.stream().anyMatch(arm -> hasAppliedPattern(arm.pattern()));
+        final boolean appliedRoot =
+                !sealedRoot && match.arms.stream().anyMatch(arm -> hasAppliedPattern(arm.pattern()));
         final var scrutineeClass = context.classes.get(scrutineeType.name());
-        final boolean dataClassRoot = !sealedRoot && scrutineeClass != null
-                && scrutineeClass.dataClass() && !scrutineeClass.isEffect();
+        final boolean dataClassRoot =
+                !sealedRoot && scrutineeClass != null && scrutineeClass.dataClass() && !scrutineeClass.isEffect();
         final boolean productRoot = context.products.containsKey(scrutineeType.name());
         // A concrete class opts into direct-root matching by exposing at least one public pattern.
         // The root denotes that exact class; it does not create a closed family of subclasses.
-        final boolean directClassRoot = !sealedRoot && !dataClassRoot && scrutineeClass != null
+        final boolean directClassRoot = !sealedRoot
+                && !dataClassRoot
+                && scrutineeClass != null
                 && !scrutineeClass.isEffect()
                 && scrutineeClass.patterns().stream().anyMatch(Stmt.Pattern::isPublic);
         final boolean literalRoot = isLiteralPatternType(scrutineeType);
@@ -2694,35 +3042,41 @@ final class ExpressionFlowResolver {
         } else if (concreteLiteralRoot) {
             rootKind = MatchRootKind.CONCRETE_LITERAL;
         } else if (match.arms.stream().anyMatch(arm -> containsAggregatePattern(arm.pattern()))) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN,
                     match.keyword,
-                    "A bracket pattern requires a product or data-class type or Array<T>; found "
-                            + scrutineeType + "."));
+                    "A bracket pattern requires a product or data-class type or Array<T>; found " + scrutineeType
+                            + "."));
             throw new IllegalStateException("Resolution errors must abort match resolution.");
         } else {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    match.keyword,
-                    "Match expressions require a sealed contract, product type, data class, Array<T>, or literal match on a concrete non-open type."));
+            context.diagnostics.abort(
+                    new ResolutionError(
+                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                            match.keyword,
+                            "Match expressions require a sealed contract, product type, data class, Array<T>, or literal match on a concrete non-open type."));
             throw new IllegalStateException("Resolution errors must abort match resolution.");
         }
         final var contractArguments = matchDomainType instanceof GenericDescriptor generic
                 ? generic.typeParameters()
                 : List.<TypeDescriptor>of();
-        if (sealedRoot && contractArguments.size() != sealedContract.typeParameters().size()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+        if (sealedRoot
+                && contractArguments.size() != sealedContract.typeParameters().size()) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
                     match.keyword,
                     "The sealed contract type arguments could not be resolved."));
         }
 
         final var permittedNames = sealedRoot
                 ? sealedContract.permittedClasses().stream()
-                .map(permitted -> permitted.name().lexeme())
-                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
-                : rootKind == MatchRootKind.PRODUCT || rootKind == MatchRootKind.DATA_CLASS
-                || rootKind == MatchRootKind.CONCRETE_LITERAL
-                || rootKind == MatchRootKind.CONCRETE_CLASS
-                ? new LinkedHashSet<>(Set.of(scrutineeType.name()))
-                : new LinkedHashSet<String>();
+                        .map(permitted -> permitted.name().lexeme())
+                        .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
+                : rootKind == MatchRootKind.PRODUCT
+                                || rootKind == MatchRootKind.DATA_CLASS
+                                || rootKind == MatchRootKind.CONCRETE_LITERAL
+                                || rootKind == MatchRootKind.CONCRETE_CLASS
+                        ? new LinkedHashSet<>(Set.of(scrutineeType.name()))
+                        : new LinkedHashSet<String>();
         // Arms of a match over a concrete sum may name that sum's cases without qualification,
         // for both patterns and constructed values. The permission does not outlive the match.
         final var scrutineeSum = context.sums.get(matchDomainType.name());
@@ -2744,40 +3098,52 @@ final class ExpressionFlowResolver {
 
         for (final var arm : match.arms) {
             if (rootCovered) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(), rootKind == MatchRootKind.ARRAY
-                        ? "A match case follows a total array pattern and is unreachable."
-                        : "A match case follows an irrefutable case and is unreachable."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                        arm.keyword(),
+                        rootKind == MatchRootKind.ARRAY
+                                ? "A match case follows a total array pattern and is unreachable."
+                                : "A match case follows an irrefutable case and is unreachable."));
             }
             if (wildcardSeen) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(), rootKind == MatchRootKind.ARRAY
-                        ? "A match case follows a total array pattern and is unreachable."
-                        : "A match case after '_' is unreachable."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                        arm.keyword(),
+                        rootKind == MatchRootKind.ARRAY
+                                ? "A match case follows a total array pattern and is unreachable."
+                                : "A match case after '_' is unreachable."));
             }
-            final var pattern = resolveMatchPattern(context, arm.pattern(), scrutineeType, true,
-                    permittedNames, contractArguments, rootKind);
+            final var pattern = resolveMatchPattern(
+                    context, arm.pattern(), scrutineeType, true, permittedNames, contractArguments, rootKind);
             if (!arm.pattern().wildcard() && !pattern.coveredIdentities().isEmpty()) {
                 if (pattern.coveredIdentities().stream().anyMatch(coveredIdentities::contains)) {
-                    Zeron.resolutionError(new ResolutionError(
+                    context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                            arm.keyword(), "An applied match case with the same exact identity "
+                            arm.keyword(),
+                            "An applied match case with the same exact identity "
                                     + "follows an unguarded case and is unreachable."));
                 }
-            } else if (!arm.pattern().wildcard() && pattern.matchedType() != null
+            } else if (!arm.pattern().wildcard()
+                    && pattern.matchedType() != null
                     && coveredNames.contains(pattern.matchedType().name())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(), "A match case for '" + pattern.matchedType().name()
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                        arm.keyword(),
+                        "A match case for '" + pattern.matchedType().name()
                                 + "' follows an unguarded case and is unreachable."));
             }
             if (!java.util.Collections.disjoint(matchedLiterals, pattern.coveredLiterals())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                        arm.keyword(), "A literal match case is duplicated and unreachable."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                        arm.keyword(),
+                        "A literal match case is duplicated and unreachable."));
             }
             if (arm.pattern().wildcard()) {
                 if (arm.guard() != null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                            arm.keyword(), "A wildcard match case cannot have a guard."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                            arm.keyword(),
+                            "A wildcard match case cannot have a guard."));
                 }
                 wildcardSeen = true;
                 rootCovered = true;
@@ -2790,9 +3156,12 @@ final class ExpressionFlowResolver {
             beginScope(context);
             try {
                 for (final var binding : pattern.bindings().values()) {
-                    declare(context, new Stmt.Var(binding.name(), binding.type(), null,
-                                    BindingMutability.IMMUTABLE, false),
-                            binding.name(), binding.type(), BindingMutability.IMMUTABLE);
+                    declare(
+                            context,
+                            new Stmt.Var(binding.name(), binding.type(), null, BindingMutability.IMMUTABLE, false),
+                            binding.name(),
+                            binding.type(),
+                            BindingMutability.IMMUTABLE);
                     define(context, binding.name());
                     if (scrutineeOrigin != null) {
                         context.frame.flowState.putScopedOrigin(binding.name(), scrutineeOrigin);
@@ -2817,7 +3186,8 @@ final class ExpressionFlowResolver {
             }
             // A guarded arm does not cover the case for later arms.
             if (arm.guard() == null && (pattern.irrefutable() || pattern.identityTotal())) {
-                if (pattern.matchedType() != null) coveredNames.add(pattern.matchedType().name());
+                if (pattern.matchedType() != null)
+                    coveredNames.add(pattern.matchedType().name());
             }
             if (arm.guard() == null) {
                 matchedNames.addAll(pattern.coveredClasses());
@@ -2826,15 +3196,16 @@ final class ExpressionFlowResolver {
                 if (rootKind == MatchRootKind.APPLIED || rootKind == MatchRootKind.ARRAY) {
                     rootCovered = pattern.irrefutable();
                 } else if (rootKind == MatchRootKind.SEALED && matchedNames.containsAll(permittedNames)
-                        || (rootKind == MatchRootKind.PRODUCT || rootKind == MatchRootKind.DATA_CLASS
-                        || rootKind == MatchRootKind.CONCRETE_LITERAL
-                        || rootKind == MatchRootKind.CONCRETE_CLASS)
-                        && matchedNames.contains(scrutineeType.name())
+                        || (rootKind == MatchRootKind.PRODUCT
+                                        || rootKind == MatchRootKind.DATA_CLASS
+                                        || rootKind == MatchRootKind.CONCRETE_LITERAL
+                                        || rootKind == MatchRootKind.CONCRETE_CLASS)
+                                && matchedNames.contains(scrutineeType.name())
                         || rootKind == MatchRootKind.LITERAL
-                        && TypeDescriptor.ofBoolean().equals(scrutineeType)
-                        && matchedLiterals.containsAll(Set.of(
-                        new LiteralPatternKey(TypeDescriptor.ofBoolean(), true),
-                        new LiteralPatternKey(TypeDescriptor.ofBoolean(), false)))) {
+                                && TypeDescriptor.ofBoolean().equals(scrutineeType)
+                                && matchedLiterals.containsAll(Set.of(
+                                        new LiteralPatternKey(TypeDescriptor.ofBoolean(), true),
+                                        new LiteralPatternKey(TypeDescriptor.ofBoolean(), false)))) {
                     rootCovered = true;
                 }
             }
@@ -2844,20 +3215,24 @@ final class ExpressionFlowResolver {
 
         if (!rootCovered) {
             final var missing = rootKind == MatchRootKind.SEALED
-                    ? permittedNames.stream().filter(name -> !matchedNames.contains(name))
-                    .map(Resolver::simpleName).collect(java.util.stream.Collectors.joining(", "))
-                    : rootKind == MatchRootKind.LITERAL && TypeDescriptor.ofBoolean().equals(scrutineeType)
-                    ? "true, false"
-                    : rootKind == MatchRootKind.APPLIED
-                    ? "a wildcard or a statically total application"
-                    : rootKind == MatchRootKind.ARRAY
-                    ? "a wildcard, a binding, or `[...rest]` for `Array<T>`"
-                    : rootKind == MatchRootKind.DATA_CLASS
-                    ? "a wildcard or a total data-class pattern"
-                    : rootKind == MatchRootKind.CONCRETE_CLASS
-                    ? "a wildcard or a total class pattern"
-                    : "a wildcard or total pattern";
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    ? permittedNames.stream()
+                            .filter(name -> !matchedNames.contains(name))
+                            .map(Resolver::simpleName)
+                            .collect(java.util.stream.Collectors.joining(", "))
+                    : rootKind == MatchRootKind.LITERAL
+                                    && TypeDescriptor.ofBoolean().equals(scrutineeType)
+                            ? "true, false"
+                            : rootKind == MatchRootKind.APPLIED
+                                    ? "a wildcard or a statically total application"
+                                    : rootKind == MatchRootKind.ARRAY
+                                            ? "a wildcard, a binding, or `[...rest]` for `Array<T>`"
+                                            : rootKind == MatchRootKind.DATA_CLASS
+                                                    ? "a wildcard or a total data-class pattern"
+                                                    : rootKind == MatchRootKind.CONCRETE_CLASS
+                                                            ? "a wildcard or a total class pattern"
+                                                            : "a wildcard or total pattern";
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
                     match.keyword,
                     "Non-exhaustive match; missing cases: " + missing + "."));
         }
@@ -2872,14 +3247,15 @@ final class ExpressionFlowResolver {
                 context.symbols.beginScope();
                 try {
                     for (final var binding : pattern.bindings().values()) {
-                        context.symbols.declareSymbol(SYNTHETIC_VAR, binding.name(),
-                                binding.type(), BindingMutability.IMMUTABLE);
+                        context.symbols.declareSymbol(
+                                SYNTHETIC_VAR, binding.name(), binding.type(), BindingMutability.IMMUTABLE);
                         context.symbols.define(binding.name());
                     }
                     if (arm.suppressedBinding() != null) {
-                        final var suppressedType = TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
-                        context.symbols.declareSymbol(SYNTHETIC_VAR, arm.suppressedBinding(),
-                                suppressedType, BindingMutability.IMMUTABLE);
+                        final var suppressedType =
+                                TypeDescriptor.arrayOf(TypeDescriptor.ofAny().toNullable());
+                        context.symbols.declareSymbol(
+                                SYNTHETIC_VAR, arm.suppressedBinding(), suppressedType, BindingMutability.IMMUTABLE);
                         context.symbols.define(arm.suppressedBinding());
                     }
                     if (arm.guard() != null) {
@@ -2891,7 +3267,8 @@ final class ExpressionFlowResolver {
                     if (isPolicyArm) {
                         policyFlows.add(context.frame.flowState.copy());
                     } else {
-                        resultType = resultType == null ? armResultType
+                        resultType = resultType == null
+                                ? armResultType
                                 : ensureCommonParent(context, arm.keyword(), resultType, armResultType);
                         armOrigins.add(context.scopedFlow.originOf(arm.expression()));
                         armExpressions.add(arm.expression());
@@ -2908,8 +3285,9 @@ final class ExpressionFlowResolver {
                 if (!isExactLevel2Resume(context, arm, arm.resumeBinding())) {
                     final var uses = context.referenceUses(arm.resumeBinding());
                     final var where = uses.isEmpty() ? arm.resumeBinding() : uses.getFirst();
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_EFFECT_HANDLER_FORM,
+                            where,
                             "A match effect case accepts only a single tail '"
                                     + arm.resumeBinding().lexeme()
                                     + ".resume(value)' policy arm; general continuation capture "
@@ -2935,21 +3313,20 @@ final class ExpressionFlowResolver {
         for (final var armFlow : armFlows) joinedFlow = FlowState.join(joinedFlow, armFlow);
         for (final var policyFlow : policyFlows) joinedFlow = FlowState.join(joinedFlow, policyFlow);
         context.frame.flowState = joinedFlow;
-        context.scopedFlow.joinBranchOrigins(match, match.keyword,
-                armOrigins.toArray(ScopedFlow.Origin[]::new));
+        context.scopedFlow.joinBranchOrigins(match, match.keyword, armOrigins.toArray(ScopedFlow.Origin[]::new));
         context.affinityFlow.joinBranchResults(match, armExpressions.toArray(Expr[]::new));
         match.setType(resultType);
         return resultType;
     }
 
-    private static TypeDescriptor resolveMatchScrutineeType(final ResolutionContext context,
-                                                             final Expr.Match match) {
+    private static TypeDescriptor resolveMatchScrutineeType(final ResolutionContext context, final Expr.Match match) {
         var scrutineeType = resolve(context, match.scrutinee);
         if (scrutineeType instanceof ReferenceDescriptor reference) {
             scrutineeType = reference.baseType();
         }
         if (scrutineeType instanceof NullableDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                     match.keyword,
                     "Matching nullable values is not supported; prove the value non-null first."));
         }
@@ -2959,9 +3336,8 @@ final class ExpressionFlowResolver {
         return scrutineeType;
     }
 
-    private static void reportShadowedEffectCases(final ResolutionContext context,
-                                                  final Expr.Match match,
-                                                  final List<MatchPatternResolution> patterns) {
+    private static void reportShadowedEffectCases(
+            final ResolutionContext context, final Expr.Match match, final List<MatchPatternResolution> patterns) {
         for (int index = 0; index < match.effectArms.size(); index++) {
             final var arm = match.effectArms.get(index);
             final var label = arm.resolvedEffectType();
@@ -2971,8 +3347,9 @@ final class ExpressionFlowResolver {
                 if (earlier.resolvedEffectType() == null
                         || !earlier.resolvedEffectType().equals(label)) continue;
                 if (!armCoversDomain(earlier.guard() != null, patterns.get(prior))) continue;
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.SHADOWED_EFFECT_CASE, arm.keyword(),
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.SHADOWED_EFFECT_CASE,
+                        arm.keyword(),
                         "An effect case for '" + TypeFormatter.format(label)
                                 + "' is shadowed by an earlier unguarded irrefutable case for the "
                                 + "same effect and is unreachable."));
@@ -2981,9 +3358,8 @@ final class ExpressionFlowResolver {
         }
     }
 
-    private static void warnDeadEffectCases(final ResolutionContext context,
-                                            final Expr.Match match,
-                                            final Set<TypeDescriptor> scrutineeEffects) {
+    private static void warnDeadEffectCases(
+            final ResolutionContext context, final Expr.Match match, final Set<TypeDescriptor> scrutineeEffects) {
         if (scrutineeEffects == null) return;
         final var normalized = EffectRows.normalize(List.copyOf(scrutineeEffects));
         if (EffectRows.containsRowVariable(normalized)
@@ -2995,24 +3371,24 @@ final class ExpressionFlowResolver {
             final var label = arm.resolvedEffectType();
             if (label == null || EffectSubtyping.TOP_EFFECT.equals(label.name())) continue;
             if (fixed.contains(label)) continue;
-            Zeron.lint(arm.keyword(), DiagnosticCatalog.DEAD_EFFECT_CASE,
-                    "Dead effect case: the scrutinee's closed effect row cannot perform '"
-                            + TypeFormatter.format(label) + "'.");
+            Zeron.lint(
+                    arm.keyword(),
+                    DiagnosticCatalog.DEAD_EFFECT_CASE,
+                    "Dead effect case: the scrutinee's closed effect row cannot perform '" + TypeFormatter.format(label)
+                            + "'.");
         }
     }
 
-    private static Expr synthesizeMatchFrameHandler(final Token keyword,
-                                                    final List<Expr.HandleArm> resumingArms) {
-        final var carrier = new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER,
-                "$zeron$frame$carrier", null, keyword.span());
+    private static Expr synthesizeMatchFrameHandler(final Token keyword, final List<Expr.HandleArm> resumingArms) {
+        final var carrier =
+                new Token(com.maruseron.zeron.scan.TokenType.IDENTIFIER, "$zeron$frame$carrier", null, keyword.span());
         final var dispatch = new Expr.HandlerDispatch(keyword, carrier, List.copyOf(resumingArms));
         dispatch.setType(TypeDescriptor.ofAny());
-        final var implementation = new Expr.Lambda(keyword, List.of(carrier),
-                List.of(new Stmt.Return(dispatch, keyword)), TypeDescriptor.ofInfer());
-        final var frame = new Expr.HandlerLiteral(keyword, List.copyOf(resumingArms),
-                implementation);
-        final var effects = resumingArms.stream()
-                .map(Expr.HandleArm::resolvedEffectType).toList();
+        final var implementation = new Expr.Lambda(
+                keyword, List.of(carrier), List.of(new Stmt.Return(dispatch, keyword)), TypeDescriptor.ofInfer());
+        final var frame = new Expr.HandlerLiteral(keyword, List.copyOf(resumingArms), implementation);
+        final var effects =
+                resumingArms.stream().map(Expr.HandleArm::resolvedEffectType).toList();
         frame.setType(TypeDescriptor.handlerOf(TypeDescriptor.ofAny(), effects, List.of()));
         return frame;
     }
@@ -3034,18 +3410,20 @@ final class ExpressionFlowResolver {
     /// erased class. Nested patterns remain static; only the top-level pattern is considered.
     private static boolean hasAppliedPattern(final Expr.MatchPattern pattern) {
         if (!pattern.alternatives().isEmpty()) {
-            return pattern.alternatives().stream()
-                    .anyMatch(ExpressionFlowResolver::hasAppliedPattern);
+            return pattern.alternatives().stream().anyMatch(ExpressionFlowResolver::hasAppliedPattern);
         }
         return pattern.type() instanceof GenericDescriptor;
     }
 
     private static boolean containsErasedAppliedTarget(final TypeDescriptor type) {
         return switch (type) {
-            case TypeProjectionDescriptor _, CapturedTypeDescriptor _, FunctionDescriptor _,
-                 AnyDescriptor _, InferDescriptor _ -> true;
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .anyMatch(ExpressionFlowResolver::containsErasedAppliedTarget);
+            case TypeProjectionDescriptor _,
+                    CapturedTypeDescriptor _,
+                    FunctionDescriptor _,
+                    AnyDescriptor _,
+                    InferDescriptor _ -> true;
+            case GenericDescriptor generic ->
+                generic.typeParameters().stream().anyMatch(ExpressionFlowResolver::containsErasedAppliedTarget);
             case NullableDescriptor nullable -> containsErasedAppliedTarget(nullable.baseType());
             case ReferenceDescriptor reference -> containsErasedAppliedTarget(reference.baseType());
             case ArrayDescriptor array -> containsErasedAppliedTarget(array.elementType());
@@ -3053,37 +3431,47 @@ final class ExpressionFlowResolver {
         };
     }
 
-    private static void validateAppliedMatchTarget(final TypeDescriptor inputType,
-                                                   final GenericDescriptor target,
-                                                   final Token keyword) {
+    private static void validateAppliedMatchTarget(
+            final ResolutionContext context,
+            final TypeDescriptor inputType,
+            final GenericDescriptor target,
+            final Token keyword) {
         if (containsErasedAppliedTarget(target)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    keyword, "An applied match target cannot contain a wildcard, projection, "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    keyword,
+                    "An applied match target cannot contain a wildcard, projection, "
                             + "function type, or erased component."));
         }
         final boolean staticallyIdentical = target.equals(inputType);
         if (!staticallyIdentical && !TypeDescriptor.hasRuntimeDescriptorSource(inputType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    keyword, "An applied match pattern requires a descriptor-backed scrutinee: "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    keyword,
+                    "An applied match pattern requires a descriptor-backed scrutinee: "
                             + "a closed application, a `reified` type parameter, or a reified "
                             + "anonymous existential."));
         }
         if (!staticallyIdentical && !TypeDescriptor.isClosedDescriptorType(target)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    keyword, "An applied match target must be closed or statically identical "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    keyword,
+                    "An applied match target must be closed or statically identical "
                             + "to the scrutinee application."));
         }
-        if (inputType instanceof GenericDescriptor source
-                && !source.name().equals(target.name())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    keyword, "Applied match case '" + target.name()
-                            + "' can never match a '" + source.name() + "' scrutinee."));
+        if (inputType instanceof GenericDescriptor source && !source.name().equals(target.name())) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    keyword,
+                    "Applied match case '" + target.name() + "' can never match a '" + source.name() + "' scrutinee."));
         }
         if (!staticallyIdentical
                 && TypeDescriptor.isClosedDescriptorType(inputType)
                 && TypeDescriptor.isClosedDescriptorType(target)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    keyword, "Applied match case '" + target.name()
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    keyword,
+                    "Applied match case '" + target.name()
                             + "' is statically impossible for a '" + inputType.name()
                             + "' scrutinee."));
         }
@@ -3097,8 +3485,7 @@ final class ExpressionFlowResolver {
                 || type instanceof StringDescriptor;
     }
 
-    private static boolean isConcretePatternType(final ResolutionContext context,
-                                                 final TypeDescriptor type) {
+    private static boolean isConcretePatternType(final ResolutionContext context, final TypeDescriptor type) {
         if (!(type instanceof NominalDescriptor || type instanceof GenericDescriptor)) return false;
         final var declaration = context.classes.get(type.name());
         return declaration != null && !declaration.isEffect();
@@ -3130,51 +3517,59 @@ final class ExpressionFlowResolver {
     /// `identityTotal` is a per-alternative bit meaning "this alternative's applied-identity test
     /// always succeeds". `coveredIdentities` is the set of exact applications the alternative
     /// covers, which a single bit and a single `matchedType` cannot express across OR-alternatives.
-    private record MatchPatternResolution(Map<String, MatchBinding> bindings,
-                                          Set<String> coveredClasses,
-                                          Set<LiteralPatternKey> coveredLiterals,
-                                          boolean irrefutable,
-                                          boolean identityTotal,
-                                          Set<TypeDescriptor> coveredIdentities,
-                                          TypeDescriptor matchedType,
-                                          List<TypeParameterDescriptor> openingBinders) {
-        MatchPatternResolution(final Map<String, MatchBinding> bindings,
-                               final Set<String> coveredClasses,
-                               final Set<LiteralPatternKey> coveredLiterals,
-                               final boolean irrefutable,
-                               final TypeDescriptor matchedType) {
-            this(bindings, coveredClasses, coveredLiterals, irrefutable, irrefutable, matchedType,
-                    List.of());
+    private record MatchPatternResolution(
+            Map<String, MatchBinding> bindings,
+            Set<String> coveredClasses,
+            Set<LiteralPatternKey> coveredLiterals,
+            boolean irrefutable,
+            boolean identityTotal,
+            Set<TypeDescriptor> coveredIdentities,
+            TypeDescriptor matchedType,
+            List<TypeParameterDescriptor> openingBinders) {
+        MatchPatternResolution(
+                final Map<String, MatchBinding> bindings,
+                final Set<String> coveredClasses,
+                final Set<LiteralPatternKey> coveredLiterals,
+                final boolean irrefutable,
+                final TypeDescriptor matchedType) {
+            this(bindings, coveredClasses, coveredLiterals, irrefutable, irrefutable, matchedType, List.of());
         }
 
-        MatchPatternResolution(final Map<String, MatchBinding> bindings,
-                               final Set<String> coveredClasses,
-                               final Set<LiteralPatternKey> coveredLiterals,
-                               final boolean irrefutable,
-                               final boolean identityTotal,
-                               final TypeDescriptor matchedType) {
-            this(bindings, coveredClasses, coveredLiterals, irrefutable, identityTotal, matchedType,
-                    List.of());
+        MatchPatternResolution(
+                final Map<String, MatchBinding> bindings,
+                final Set<String> coveredClasses,
+                final Set<LiteralPatternKey> coveredLiterals,
+                final boolean irrefutable,
+                final boolean identityTotal,
+                final TypeDescriptor matchedType) {
+            this(bindings, coveredClasses, coveredLiterals, irrefutable, identityTotal, matchedType, List.of());
         }
 
-        MatchPatternResolution(final Map<String, MatchBinding> bindings,
-                               final Set<String> coveredClasses,
-                               final Set<LiteralPatternKey> coveredLiterals,
-                               final boolean irrefutable,
-                               final boolean identityTotal,
-                               final TypeDescriptor matchedType,
-                               final List<TypeParameterDescriptor> openingBinders) {
-            this(bindings, coveredClasses, coveredLiterals, irrefutable, identityTotal,
-                    identityCoverage(identityTotal, matchedType), matchedType, openingBinders);
+        MatchPatternResolution(
+                final Map<String, MatchBinding> bindings,
+                final Set<String> coveredClasses,
+                final Set<LiteralPatternKey> coveredLiterals,
+                final boolean irrefutable,
+                final boolean identityTotal,
+                final TypeDescriptor matchedType,
+                final List<TypeParameterDescriptor> openingBinders) {
+            this(
+                    bindings,
+                    coveredClasses,
+                    coveredLiterals,
+                    irrefutable,
+                    identityTotal,
+                    identityCoverage(identityTotal, matchedType),
+                    matchedType,
+                    openingBinders);
         }
 
         /// The exact identity a total applied test covers. An unapplied generic target that adopts
         /// the scrutinee's application carries that application as its matched type, so it is
         /// covered here as well.
-        private static Set<TypeDescriptor> identityCoverage(final boolean identityTotal,
-                                                            final TypeDescriptor matchedType) {
-            return identityTotal && matchedType instanceof GenericDescriptor
-                    ? Set.of(matchedType) : Set.of();
+        private static Set<TypeDescriptor> identityCoverage(
+                final boolean identityTotal, final TypeDescriptor matchedType) {
+            return identityTotal && matchedType instanceof GenericDescriptor ? Set.of(matchedType) : Set.of();
         }
     }
 
@@ -3186,16 +3581,15 @@ final class ExpressionFlowResolver {
             final Set<String> permittedNames,
             final List<TypeDescriptor> contractArguments,
             final MatchRootKind rootKind) {
-        final var valueType = inputType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : inputType;
+        final var valueType = inputType instanceof ReferenceDescriptor reference ? reference.baseType() : inputType;
         if (valueType instanceof NullableDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN,
                     pattern.keyword(),
                     "A bracket pattern requires a non-null product, data-class, or Array<T> value."));
         }
         if (valueType instanceof ArrayDescriptor arrayType) {
-            return resolveArrayPattern(context, pattern, arrayType, root, permittedNames,
-                    contractArguments, rootKind);
+            return resolveArrayPattern(context, pattern, arrayType, root, permittedNames, contractArguments, rootKind);
         }
         if (valueType instanceof NominalDescriptor || valueType instanceof GenericDescriptor) {
             final var className = valueType.name();
@@ -3203,24 +3597,35 @@ final class ExpressionFlowResolver {
             final boolean productShape = context.products.containsKey(className)
                     || declaration != null && declaration.dataClass() && !declaration.isEffect();
             if (productShape) {
-                final var typeToken = new Token(TokenType.IDENTIFIER, valueType.name(), null,
+                final var typeToken = new Token(
+                        TokenType.IDENTIFIER,
+                        valueType.name(),
+                        null,
                         pattern.keyword().span());
-                final var synthetic = new Expr.MatchPattern(typeToken, valueType, null,
-                        pattern.arguments(), null, pattern.alias(), false, List.of(), null, true, List.of());
-                final var resolution = resolveMatchPattern(context, synthetic, inputType, root,
-                        permittedNames, contractArguments, rootKind);
-                pattern.resolve(synthetic.declaration(), synthetic.resolvedType(),
-                        synthetic.legacyProperty());
-                pattern.setResolvedPatternTypes(synthetic.declaredPatternType(),
-                        synthetic.resolvedPatternType());
+                final var synthetic = new Expr.MatchPattern(
+                        typeToken,
+                        valueType,
+                        null,
+                        pattern.arguments(),
+                        null,
+                        pattern.alias(),
+                        false,
+                        List.of(),
+                        null,
+                        true,
+                        List.of());
+                final var resolution = resolveMatchPattern(
+                        context, synthetic, inputType, root, permittedNames, contractArguments, rootKind);
+                pattern.resolve(synthetic.declaration(), synthetic.resolvedType(), synthetic.legacyProperty());
+                pattern.setResolvedPatternTypes(synthetic.declaredPatternType(), synthetic.resolvedPatternType());
                 pattern.markProductPattern();
                 return resolution;
             }
         }
-        Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
+        context.diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.INVALID_PATTERN,
                 pattern.keyword(),
-                "A bracket pattern requires a product or data-class type or Array<T>; found "
-                        + inputType + "."));
+                "A bracket pattern requires a product or data-class type or Array<T>; found " + inputType + "."));
         throw new IllegalStateException("Resolution errors must abort aggregate pattern resolution.");
     }
 
@@ -3237,8 +3642,8 @@ final class ExpressionFlowResolver {
         if (pattern.alias() != null) addPatternBinding(context, bindings, pattern.alias(), arrayType);
         boolean refutable = false;
         for (final var argument : pattern.arguments()) {
-            final var nested = resolveMatchPattern(context, argument, arrayType.elementType(), false,
-                    permittedNames, contractArguments, rootKind);
+            final var nested = resolveMatchPattern(
+                    context, argument, arrayType.elementType(), false, permittedNames, contractArguments, rootKind);
             mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
             refutable |= !nested.irrefutable();
         }
@@ -3262,8 +3667,8 @@ final class ExpressionFlowResolver {
         if (!pattern.alternatives().isEmpty()) {
             pattern.resolve(null, inputType, false);
             final var alternatives = pattern.alternatives().stream()
-                    .map(alternative -> resolveMatchPattern(context, alternative, inputType, root,
-                            permittedNames, contractArguments, rootKind))
+                    .map(alternative -> resolveMatchPattern(
+                            context, alternative, inputType, root, permittedNames, contractArguments, rootKind))
                     .toList();
             final var first = alternatives.getFirst();
             final var names = first.bindings().keySet();
@@ -3274,16 +3679,19 @@ final class ExpressionFlowResolver {
             for (int i = 0; i < alternatives.size(); i++) {
                 final var alternative = alternatives.get(i);
                 if (!alternative.bindings().keySet().equals(names)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                            pattern.keyword(), "Every OR-pattern alternative must bind the same names."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.keyword(),
+                            "Every OR-pattern alternative must bind the same names."));
                 }
                 for (final var name : names) {
                     final var firstBinding = first.bindings().get(name);
                     final var otherBinding = alternative.bindings().get(name);
                     if (!context.typeCompatibility.canAssign(firstBinding.type(), otherBinding.type())
                             || !context.typeCompatibility.canAssign(otherBinding.type(), firstBinding.type())) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_PATTERN, otherBinding.name(),
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_PATTERN,
+                                otherBinding.name(),
                                 "OR-pattern bindings must have compatible types."));
                     }
                 }
@@ -3292,42 +3700,51 @@ final class ExpressionFlowResolver {
                 coveredIdentities.addAll(alternative.coveredIdentities());
                 irrefutable |= alternative.irrefutable();
             }
-            return new MatchPatternResolution(first.bindings(), covered, coveredLiterals, irrefutable,
-                    irrefutable, coveredIdentities, inputType, List.of());
+            return new MatchPatternResolution(
+                    first.bindings(),
+                    covered,
+                    coveredLiterals,
+                    irrefutable,
+                    irrefutable,
+                    coveredIdentities,
+                    inputType,
+                    List.of());
         }
 
         if (pattern.aggregatePattern()) {
-            return resolveAggregatePattern(context, pattern, inputType, root, permittedNames,
-                    contractArguments, rootKind);
+            return resolveAggregatePattern(
+                    context, pattern, inputType, root, permittedNames, contractArguments, rootKind);
         }
 
         if (pattern.literal() != null) {
             final var literalType = pattern.literal().getType();
             if (!isLiteralPatternType(literalType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), literalType instanceof FloatDescriptor
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        literalType instanceof FloatDescriptor
                                 ? "Floating-point literal patterns are not supported."
                                 : "Literal patterns currently support only Int, Long, Char, Boolean, "
                                         + "and String."));
             }
-            final var valueType = inputType instanceof ReferenceDescriptor reference
-                    ? reference.baseType() : inputType;
+            final var valueType = inputType instanceof ReferenceDescriptor reference ? reference.baseType() : inputType;
             if (valueType instanceof NullableDescriptor || !literalType.equals(valueType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "A literal pattern must have the same non-null type as the matched value."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "A literal pattern must have the same non-null type as the matched value."));
             }
             pattern.resolve(null, valueType, false);
             final var bindings = new LinkedHashMap<String, MatchBinding>();
             if (pattern.alias() != null) addPatternBinding(context, bindings, pattern.alias(), valueType);
             final var literal = pattern.literal();
-            return new MatchPatternResolution(bindings, Set.of(),
-                    Set.of(new LiteralPatternKey(literalType, literal.value)), false, valueType);
+            return new MatchPatternResolution(
+                    bindings, Set.of(), Set.of(new LiteralPatternKey(literalType, literal.value)), false, valueType);
         }
 
         if (pattern.wildcard()) {
             pattern.resolve(null, inputType, false);
-            return new MatchPatternResolution(Map.of(), root ? permittedNames : Set.of(),
-                    Set.of(), true, inputType);
+            return new MatchPatternResolution(Map.of(), root ? permittedNames : Set.of(), Set.of(), true, inputType);
         }
         if (pattern.binding() != null) {
             pattern.resolve(null, inputType, false);
@@ -3337,29 +3754,33 @@ final class ExpressionFlowResolver {
         }
         final TypeDescriptor patternType;
         if (pattern.type() == null && pattern.extractor() != null) {
-            final var sumType = findUnqualifiedPatternSum(context, inputType, root,
-                    permittedNames, pattern.extractor());
+            final var sumType =
+                    findUnqualifiedPatternSum(context, inputType, root, permittedNames, pattern.extractor());
             if (sumType != null) {
                 patternType = sumType;
             } else {
                 final var resolvedName = MemberInteropResolver.resolveClassName(
                         context, pattern.extractor().lexeme(), pattern.extractor());
                 if (resolvedName == null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND,
-                            pattern.extractor(), "Unknown product type '" + pattern.extractor().lexeme() + "'."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.NAME_NOT_FOUND,
+                            pattern.extractor(),
+                            "Unknown product type '" + pattern.extractor().lexeme() + "'."));
                 }
                 patternType = TypeDescriptor.ofName(resolvedName);
             }
         } else if (pattern.type() == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                    pattern.keyword(), "Expected a type, binding, or wildcard pattern."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN,
+                    pattern.keyword(),
+                    "Expected a type, binding, or wildcard pattern."));
             throw new IllegalStateException("Unreachable after reporting an invalid match pattern.");
         } else {
             patternType = resolveStarImportedPatternType(context, pattern);
         }
 
-        final var effectiveInputType = inputType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : inputType;
+        final var effectiveInputType =
+                inputType instanceof ReferenceDescriptor reference ? reference.baseType() : inputType;
         final var resolvedPatternType = patternType;
         final var positionalDataClass = pattern.productPattern()
                 && resolvedPatternType instanceof NominalDescriptor
@@ -3367,69 +3788,89 @@ final class ExpressionFlowResolver {
                 && context.classes.get(resolvedPatternType.name()) != null
                 && context.classes.get(resolvedPatternType.name()).dataClass();
         final var productPatternType = pattern.productPattern()
-                && (context.products.containsKey(resolvedPatternType.name()) || positionalDataClass)
-                && resolvedPatternType instanceof NominalDescriptor
-                && effectiveInputType instanceof GenericDescriptor applied
-                && applied.name().equals(resolvedPatternType.name())
+                        && (context.products.containsKey(resolvedPatternType.name()) || positionalDataClass)
+                        && resolvedPatternType instanceof NominalDescriptor
+                        && effectiveInputType instanceof GenericDescriptor applied
+                        && applied.name().equals(resolvedPatternType.name())
                 ? effectiveInputType
                 : resolvedPatternType;
         final var patternTypeForResolution = productPatternType;
-        if (root && rootKind == MatchRootKind.APPLIED
+        if (root
+                && rootKind == MatchRootKind.APPLIED
                 && pattern.type() != null
                 && !(patternTypeForResolution instanceof GenericDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    pattern.keyword(), "An applied match case must write a closed application; "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    pattern.keyword(),
+                    "An applied match case must write a closed application; "
                             + "an unapplied generic class is not an exact target."));
         }
-        if (root && rootKind == MatchRootKind.APPLIED
+        if (root
+                && rootKind == MatchRootKind.APPLIED
                 && patternTypeForResolution instanceof GenericDescriptor appliedTarget) {
-            validateAppliedMatchTarget(effectiveInputType, appliedTarget, pattern.keyword());
+            validateAppliedMatchTarget(context, effectiveInputType, appliedTarget, pattern.keyword());
         }
         final var sum = pattern.extractor() == null ? null : context.sums.get(patternTypeForResolution.name());
         if (sum == null) TypeResolver.validateType(context, patternTypeForResolution, pattern.keyword());
         if (patternTypeForResolution instanceof NullableDescriptor
                 || patternTypeForResolution instanceof ReferenceDescriptor) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
-                    pattern.keyword(), "Match case types must be non-null class types."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_SEALED_CONTRACT_OR_MATCH,
+                    pattern.keyword(),
+                    "Match case types must be non-null class types."));
         }
         if (sum != null && pattern.extractor() != null) {
             if (!root && !patternTypeForResolution.name().equals(inputType.name())
                     || patternTypeForResolution instanceof GenericDescriptor applied
-                    && inputType instanceof GenericDescriptor input
-                    && !applied.typeParameters().equals(input.typeParameters())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Nested sum patterns must match the extracted sum type."));
+                            && inputType instanceof GenericDescriptor input
+                            && !applied.typeParameters().equals(input.typeParameters())) {
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Nested sum patterns must match the extracted sum type."));
             }
             final var sumCase = sum.cases().stream()
-                    .filter(candidate -> candidate.name().lexeme().equals(pattern.extractor().lexeme()))
-                    .findFirst().orElse(null);
+                    .filter(candidate ->
+                            candidate.name().lexeme().equals(pattern.extractor().lexeme()))
+                    .findFirst()
+                    .orElse(null);
             if (sumCase == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.extractor(), "Unknown case '" + pattern.extractor().lexeme()
-                                + "' for sum '" + sum.name().lexeme() + "'."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.extractor(),
+                        "Unknown case '" + pattern.extractor().lexeme() + "' for sum '"
+                                + sum.name().lexeme() + "'."));
             }
             final var caseName = sum.generatedCaseName(sumCase);
             if (root && !permittedNames.contains(caseName)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Sum case '" + pattern.extractor().lexeme()
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Sum case '" + pattern.extractor().lexeme()
                                 + "' is not permitted by the matched sealed contract."));
             }
             final var patternArguments = patternTypeForResolution instanceof GenericDescriptor generic
-                    ? generic.typeParameters() : List.<TypeDescriptor>of();
-            final var inputArguments = inputType instanceof GenericDescriptor generic
-                    && inputType.name().equals(sum.name().lexeme())
                     ? generic.typeParameters()
                     : List.<TypeDescriptor>of();
-            final var expectedSumArguments = !inputArguments.isEmpty() ? inputArguments
-                    : root && !contractArguments.isEmpty() ? contractArguments
-                    : patternArguments;
+            final var inputArguments = inputType instanceof GenericDescriptor generic
+                            && inputType.name().equals(sum.name().lexeme())
+                    ? generic.typeParameters()
+                    : List.<TypeDescriptor>of();
+            final var expectedSumArguments = !inputArguments.isEmpty()
+                    ? inputArguments
+                    : root && !contractArguments.isEmpty() ? contractArguments : patternArguments;
             if (!patternArguments.isEmpty() && !patternArguments.equals(expectedSumArguments)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Case type arguments must match the scrutinee sum arguments."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Case type arguments must match the scrutinee sum arguments."));
             }
-            if (pattern.alias() != null || pattern.arguments().size() != sumCase.payloads().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        pattern.extractor(), "Sum case expects " + sumCase.payloads().size()
+            if (pattern.alias() != null
+                    || pattern.arguments().size() != sumCase.payloads().size()) {
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.extractor(),
+                        "Sum case expects " + sumCase.payloads().size()
                                 + " payload patterns and does not support an alias."));
             }
             final TypeDescriptor appliedSumType = expectedSumArguments.isEmpty()
@@ -3437,14 +3878,17 @@ final class ExpressionFlowResolver {
                     : TypeDescriptor.genericOf(TypeDescriptor.ofName(sum.name().lexeme()), expectedSumArguments);
             final var declaredCaseParameters = sumCase.typeParameters();
             if (!pattern.caseParameters().isEmpty() && declaredCaseParameters.isEmpty()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
-                        pattern.extractor(), "Sum case '" + sumCase.name().lexeme()
-                                + "' does not declare case-local type parameters."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_GENERIC_USE_OR_INFERENCE,
+                        pattern.extractor(),
+                        "Sum case '" + sumCase.name().lexeme() + "' does not declare case-local type parameters."));
             }
             if (!pattern.caseParameters().isEmpty()
                     && pattern.caseParameters().size() != declaredCaseParameters.size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        pattern.extractor(), "Sum case '" + sumCase.name().lexeme() + "' expects "
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.extractor(),
+                        "Sum case '" + sumCase.name().lexeme() + "' expects "
                                 + declaredCaseParameters.size() + " case-local binders, found "
                                 + pattern.caseParameters().size() + "."));
             }
@@ -3453,13 +3897,18 @@ final class ExpressionFlowResolver {
                 final var declared = declaredCaseParameters.get(index);
                 final var binder = index < pattern.caseParameters().size()
                         ? pattern.caseParameters().get(index)
-                        : new TypeParameterDescriptor(TypeParameterDescriptor.nextScopeId(),
-                                declared.name(), List.of(), false,
+                        : new TypeParameterDescriptor(
+                                TypeParameterDescriptor.nextScopeId(),
+                                declared.name(),
+                                List.of(),
+                                false,
                                 TypeParameterDescriptor.Variance.INVARIANT,
-                                declared.admitsNullableArguments(), false, false,
+                                declared.admitsNullableArguments(),
+                                false,
+                                false,
                                 declared.admitsMutableArguments());
-                binder.initializeOpening(null, List.of(), declared.admitsNullableArguments(),
-                        declared.admitsMutableArguments());
+                binder.initializeOpening(
+                        null, List.of(), declared.admitsNullableArguments(), declared.admitsMutableArguments());
                 caseBinders.add(binder);
             }
             final var substitutions = new LinkedHashMap<TypeParameterDescriptor, TypeDescriptor>(
@@ -3474,8 +3923,8 @@ final class ExpressionFlowResolver {
                 final var argument = pattern.arguments().get(index);
                 final var payloadType = TypeSubstitution.substitute(
                         sumCase.payloads().get(index).type(), substitutions);
-                final var nested = resolveMatchPattern(context, argument, payloadType, false,
-                        permittedNames, contractArguments, rootKind);
+                final var nested = resolveMatchPattern(
+                        context, argument, payloadType, false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
                 openingBinders.addAll(nested.openingBinders());
                 refutable |= !nested.irrefutable();
@@ -3489,106 +3938,129 @@ final class ExpressionFlowResolver {
             pattern.resolve(null, caseType, false);
             pattern.markSumCase();
             context.recordReference(pattern.extractor(), sumCase.name(), caseType);
-            return new MatchPatternResolution(bindings, root && !refutable ? Set.of(caseName) : Set.of(),
-                    Set.of(), !refutable, !refutable, caseType, List.copyOf(openingBinders));
+            return new MatchPatternResolution(
+                    bindings,
+                    root && !refutable ? Set.of(caseName) : Set.of(),
+                    Set.of(),
+                    !refutable,
+                    !refutable,
+                    caseType,
+                    List.copyOf(openingBinders));
         }
-        final var effectProduct = pattern.productPattern()
-                ? context.classes.get(patternTypeForResolution.name()) : null;
+        final var effectProduct =
+                pattern.productPattern() ? context.classes.get(patternTypeForResolution.name()) : null;
         if (pattern.productPattern() && effectProduct != null && effectProduct.isEffect()) {
             final var properties = effectProduct.properties();
             if (pattern.type() != null && pattern.extractor() != null
                     || pattern.arguments().size() != properties.size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        pattern.keyword(), "Effect payload pattern expects "
-                                + properties.size() + " component patterns."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.keyword(),
+                        "Effect payload pattern expects " + properties.size() + " component patterns."));
             }
             if (properties.stream().anyMatch(property -> !property.isPublic())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
-                        pattern.keyword(), "Effect payload patterns require public properties."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INACCESSIBLE_DECLARATION,
+                        pattern.keyword(),
+                        "Effect payload patterns require public properties."));
             }
             TypeResolver.validateType(context, patternTypeForResolution, pattern.keyword());
             if (root && rootKind != MatchRootKind.APPLIED) {
                 final var classArguments = patternTypeForResolution instanceof GenericDescriptor generic
-                        ? generic.typeParameters() : List.<TypeDescriptor>of();
+                        ? generic.typeParameters()
+                        : List.<TypeDescriptor>of();
                 if (!permittedNames.contains(patternTypeForResolution.name())
                         || !classArguments.equals(contractArguments)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                            pattern.keyword(), "Effect payload pattern type must match the handled effect."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.keyword(),
+                            "Effect payload pattern type must match the handled effect."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternTypeForResolution)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Nested effect payload pattern is incompatible with its extracted value."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Nested effect payload pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, patternTypeForResolution, false);
             final var bindings = new LinkedHashMap<String, MatchBinding>();
             if (pattern.alias() != null) {
-                final var aliasType = effectProduct.isEffect()
-                        && context.effectHierarchy.hasState(patternTypeForResolution.name())
-                        ? new ReferenceDescriptor(patternTypeForResolution)
-                        : patternTypeForResolution;
+                final var aliasType =
+                        effectProduct.isEffect() && context.effectHierarchy.hasState(patternTypeForResolution.name())
+                                ? new ReferenceDescriptor(patternTypeForResolution)
+                                : patternTypeForResolution;
                 addPatternBinding(context, bindings, pattern.alias(), aliasType);
             }
-            final var substitutions = TypeResolver.substitutionsFor(
-                    context, effectProduct.typeParameters(), patternTypeForResolution);
+            final var substitutions =
+                    TypeResolver.substitutionsFor(context, effectProduct.typeParameters(), patternTypeForResolution);
             boolean refutable = root && rootKind == MatchRootKind.APPLIED
                     ? !patternTypeForResolution.equals(inputType)
                     : !root && !patternTypeForResolution.equals(inputType);
-            for (int index = 0; index < Math.min(properties.size(), pattern.arguments().size()); index++) {
+            for (int index = 0;
+                    index < Math.min(properties.size(), pattern.arguments().size());
+                    index++) {
                 final var argument = pattern.arguments().get(index);
-                final var componentType = TypeSubstitution.substitute(
-                        properties.get(index).type(), substitutions);
-                final var nested = resolveMatchPattern(context, argument, componentType, false,
-                        permittedNames, contractArguments, rootKind);
+                final var componentType =
+                        TypeSubstitution.substitute(properties.get(index).type(), substitutions);
+                final var nested = resolveMatchPattern(
+                        context, argument, componentType, false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
                 refutable |= !nested.irrefutable();
             }
-            return new MatchPatternResolution(bindings, Set.of(), Set.of(), !refutable,
-                    patternTypeForResolution);
+            return new MatchPatternResolution(bindings, Set.of(), Set.of(), !refutable, patternTypeForResolution);
         }
         final var product = context.products.get(patternTypeForResolution.name());
         if (pattern.productPattern() && product != null) {
             if (pattern.type() != null && pattern.extractor() != null
                     || pattern.arguments().size() != product.components().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        pattern.keyword(), "Product pattern expects " + product.components().size()
-                                + " component patterns."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.keyword(),
+                        "Product pattern expects " + product.components().size() + " component patterns."));
             }
             TypeResolver.validateType(context, patternTypeForResolution, pattern.keyword());
             final var classArguments = patternTypeForResolution instanceof GenericDescriptor generic
-                    ? generic.typeParameters() : List.<TypeDescriptor>of();
+                    ? generic.typeParameters()
+                    : List.<TypeDescriptor>of();
             if (root && rootKind != MatchRootKind.APPLIED) {
                 if (!permittedNames.contains(patternTypeForResolution.name())
                         || !classArguments.equals(contractArguments)) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                            pattern.keyword(), "Product pattern type must match the product scrutinee."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.keyword(),
+                            "Product pattern type must match the product scrutinee."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, patternTypeForResolution)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Nested product pattern is incompatible with its extracted value."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Nested product pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, patternTypeForResolution, false);
             final var bindings = new LinkedHashMap<String, MatchBinding>();
             if (pattern.alias() != null) addPatternBinding(context, bindings, pattern.alias(), patternType);
-            final var substitutions = TypeResolver.substitutionsFor(
-                    context, product.typeParameters(), patternTypeForResolution);
-            boolean refutable = root && rootKind == MatchRootKind.APPLIED
-                    && !patternTypeForResolution.equals(inputType);
+            final var substitutions =
+                    TypeResolver.substitutionsFor(context, product.typeParameters(), patternTypeForResolution);
+            boolean refutable =
+                    root && rootKind == MatchRootKind.APPLIED && !patternTypeForResolution.equals(inputType);
             for (int index = 0; index < product.components().size(); index++) {
                 final var argument = pattern.arguments().get(index);
                 final var componentType = TypeSubstitution.substitute(
                         product.components().get(index).type(), substitutions);
-                final var nested = resolveMatchPattern(context, argument, componentType, false,
-                        permittedNames, contractArguments, rootKind);
+                final var nested = resolveMatchPattern(
+                        context, argument, componentType, false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
                 refutable |= !nested.irrefutable();
             }
-            return new MatchPatternResolution(bindings,
+            return new MatchPatternResolution(
+                    bindings,
                     root && !refutable ? Set.of(patternType.name()) : Set.of(),
-                    Set.of(), !refutable, patternType);
+                    Set.of(),
+                    !refutable,
+                    patternType);
         }
         final var dataClass = context.classes.get(patternTypeForResolution.name());
-        if (pattern.productPattern() && dataClass != null && dataClass.dataClass()
-                && !dataClass.isEffect()) {
+        if (pattern.productPattern() && dataClass != null && dataClass.dataClass() && !dataClass.isEffect()) {
             var appliedDataClassType = patternTypeForResolution;
             if (!(appliedDataClassType instanceof GenericDescriptor)
                     && !dataClass.typeParameters().isEmpty()) {
@@ -3596,39 +4068,46 @@ final class ExpressionFlowResolver {
                         && input.name().equals(dataClass.name().lexeme())) {
                     appliedDataClassType = input;
                 } else {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.keyword(),
                             "A generic data-class pattern must supply type arguments or match a "
                                     + "scrutinee with a known application."));
                 }
             }
             if (appliedDataClassType instanceof GenericDescriptor generic
-                    && generic.typeParameters().size() != dataClass.typeParameters().size()) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
+                    && generic.typeParameters().size()
+                            != dataClass.typeParameters().size()) {
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
                         "Data class '" + simpleName(dataClass.name().lexeme()) + "' expects "
                                 + dataClass.typeParameters().size() + " type arguments."));
             }
             final var components = dataClass.dataComponents();
             if (pattern.type() != null && pattern.extractor() != null
                     || pattern.arguments().size() != components.size()) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH, pattern.keyword(),
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.keyword(),
                         "Data-class pattern expects " + components.size() + " component patterns."));
             }
             TypeResolver.validateType(context, appliedDataClassType, pattern.keyword());
             if (root && rootKind != MatchRootKind.APPLIED) {
                 final var classArguments = appliedDataClassType instanceof GenericDescriptor generic
-                        ? generic.typeParameters() : List.<TypeDescriptor>of();
+                        ? generic.typeParameters()
+                        : List.<TypeDescriptor>of();
                 if (!permittedNames.contains(appliedDataClassType.name())
                         || !classArguments.equals(contractArguments)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.keyword(),
                             "Data-class pattern type must match the scrutinee."));
                 }
             } else if (!root && !context.typeCompatibility.canTypeTest(inputType, appliedDataClassType)) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(),
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
                         "Nested data-class pattern is incompatible with its extracted value."));
             }
             pattern.resolve(null, appliedDataClassType, false);
@@ -3636,36 +4115,44 @@ final class ExpressionFlowResolver {
             if (pattern.alias() != null) {
                 addPatternBinding(context, bindings, pattern.alias(), appliedDataClassType);
             }
-            final var substitutions = TypeResolver.substitutionsFor(
-                    context, dataClass.typeParameters(), appliedDataClassType);
+            final var substitutions =
+                    TypeResolver.substitutionsFor(context, dataClass.typeParameters(), appliedDataClassType);
             boolean componentRefutable = false;
             for (int index = 0; index < components.size(); index++) {
                 final var argument = pattern.arguments().get(index);
-                final var componentType = TypeSubstitution.substitute(
-                        components.get(index).type(), substitutions);
-                final var nested = resolveMatchPattern(context, argument, componentType, false,
-                        permittedNames, contractArguments, rootKind);
+                final var componentType =
+                        TypeSubstitution.substitute(components.get(index).type(), substitutions);
+                final var nested = resolveMatchPattern(
+                        context, argument, componentType, false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
                 componentRefutable |= !nested.irrefutable();
             }
             final boolean refutable = !appliedDataClassType.equals(inputType) || componentRefutable;
-            return new MatchPatternResolution(bindings,
+            return new MatchPatternResolution(
+                    bindings,
                     root && !refutable ? Set.of(appliedDataClassType.name()) : Set.of(),
-                    Set.of(), !refutable, !componentRefutable, appliedDataClassType);
+                    Set.of(),
+                    !refutable,
+                    !componentRefutable,
+                    appliedDataClassType);
         }
-        final var positionalClass = pattern.productPattern() && product == null
-                && rootKind == MatchRootKind.APPLIED
-                ? context.classes.get(patternTypeForResolution.name()) : null;
+        final var positionalClass = pattern.productPattern() && product == null && rootKind == MatchRootKind.APPLIED
+                ? context.classes.get(patternTypeForResolution.name())
+                : null;
         if (positionalClass != null && !positionalClass.isEffect()) {
             if (pattern.type() != null && pattern.extractor() != null
-                    || pattern.arguments().size() != positionalClass.properties().size()) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                        pattern.keyword(), "Class pattern expects "
-                                + positionalClass.properties().size() + " component patterns."));
+                    || pattern.arguments().size()
+                            != positionalClass.properties().size()) {
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                        pattern.keyword(),
+                        "Class pattern expects " + positionalClass.properties().size() + " component patterns."));
             }
             if (positionalClass.properties().stream().anyMatch(property -> !property.isPublic())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
-                        pattern.keyword(), "Positional class patterns require public properties."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INACCESSIBLE_DECLARATION,
+                        pattern.keyword(),
+                        "Positional class patterns require public properties."));
             }
             TypeResolver.validateType(context, patternTypeForResolution, pattern.keyword());
             pattern.resolve(null, patternTypeForResolution, false);
@@ -3673,56 +4160,67 @@ final class ExpressionFlowResolver {
             if (pattern.alias() != null) {
                 addPatternBinding(context, bindings, pattern.alias(), patternTypeForResolution);
             }
-            final var substitutions = TypeResolver.substitutionsFor(
-                    context, positionalClass.typeParameters(), patternTypeForResolution);
+            final var substitutions =
+                    TypeResolver.substitutionsFor(context, positionalClass.typeParameters(), patternTypeForResolution);
             boolean componentRefutable = false;
             for (int index = 0; index < positionalClass.properties().size(); index++) {
                 final var argument = pattern.arguments().get(index);
                 final var componentType = TypeSubstitution.substitute(
                         positionalClass.properties().get(index).type(), substitutions);
-                final var nested = resolveMatchPattern(context, argument, componentType, false,
-                        permittedNames, contractArguments, rootKind);
+                final var nested = resolveMatchPattern(
+                        context, argument, componentType, false, permittedNames, contractArguments, rootKind);
                 mergePatternBindings(context, bindings, nested.bindings(), argument.keyword());
                 componentRefutable |= !nested.irrefutable();
             }
             final boolean refutable = !patternTypeForResolution.equals(inputType) || componentRefutable;
-            return new MatchPatternResolution(bindings,
+            return new MatchPatternResolution(
+                    bindings,
                     root && !refutable ? Set.of(patternTypeForResolution.name()) : Set.of(),
-                    Set.of(), !refutable, !componentRefutable, patternTypeForResolution);
+                    Set.of(),
+                    !refutable,
+                    !componentRefutable,
+                    patternTypeForResolution);
         }
         if (pattern.productPattern()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                    pattern.keyword(), "Positional destructuring patterns require a product type."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN,
+                    pattern.keyword(),
+                    "Positional destructuring patterns require a product type."));
         }
         final var classDeclaration = context.classes.get(patternType.name());
         if (classDeclaration == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                    pattern.keyword(), "Match cases must name classes."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN, pattern.keyword(), "Match cases must name classes."));
         }
         // An unapplied target on a generic class inherits the scrutinee's application for both
         // substitution and coverage instead of introducing a separate refutable identity.
         final var effectiveClassType = !(patternType instanceof GenericDescriptor)
-                && !classDeclaration.typeParameters().isEmpty()
-                && effectiveInputType instanceof GenericDescriptor input
-                && input.name().equals(patternType.name())
-                ? (TypeDescriptor) input : patternType;
+                        && !classDeclaration.typeParameters().isEmpty()
+                        && effectiveInputType instanceof GenericDescriptor input
+                        && input.name().equals(patternType.name())
+                ? (TypeDescriptor) input
+                : patternType;
         if (root && rootKind != MatchRootKind.APPLIED) {
             if (!permittedNames.contains(effectiveClassType.name())) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                        pattern.keyword(), "Class '" + effectiveClassType.name()
-                                + "' is not permitted by the sealed contract."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        pattern.keyword(),
+                        "Class '" + effectiveClassType.name() + "' is not permitted by the sealed contract."));
             }
             final var classArguments = effectiveClassType instanceof GenericDescriptor generic
                     ? generic.typeParameters()
                     : List.<TypeDescriptor>of();
             if (!classArguments.equals(contractArguments)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         pattern.keyword(),
                         "Match case type arguments must match the sealed contract's type arguments."));
             }
         } else if (!root && !context.typeCompatibility.canTypeTest(inputType, effectiveClassType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                    pattern.keyword(), "Nested pattern type is incompatible with its extracted value."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_PATTERN,
+                    pattern.keyword(),
+                    "Nested pattern type is incompatible with its extracted value."));
         }
 
         pattern.resolve(null, effectiveClassType, false);
@@ -3730,10 +4228,10 @@ final class ExpressionFlowResolver {
         if (pattern.alias() != null) {
             // A payload-bearing effect is handled as a mutable object: its `mut` members must stay
             // reachable through the alias, without upgrading a read-only value elsewhere.
-            final var aliasType = classDeclaration.isEffect()
-                    && context.effectHierarchy.hasState(effectiveClassType.name())
-                    ? new ReferenceDescriptor(effectiveClassType)
-                    : effectiveClassType;
+            final var aliasType =
+                    classDeclaration.isEffect() && context.effectHierarchy.hasState(effectiveClassType.name())
+                            ? new ReferenceDescriptor(effectiveClassType)
+                            : effectiveClassType;
             addPatternBinding(context, bindings, pattern.alias(), aliasType);
         }
         // Totality accumulates: the root or applied-identity test seen above, the named
@@ -3743,67 +4241,101 @@ final class ExpressionFlowResolver {
                 : !root && !effectiveClassType.equals(inputType);
         if (pattern.extractor() != null) {
             final var declaration = classDeclaration.patterns().stream()
-                    .filter(candidate -> candidate.name().lexeme().equals(pattern.extractor().lexeme()))
-                    .findFirst().orElse(null);
+                    .filter(candidate ->
+                            candidate.name().lexeme().equals(pattern.extractor().lexeme()))
+                    .findFirst()
+                    .orElse(null);
             if (declaration != null) {
-                if (!declaration.isPublic()
-                        && !Objects.equals(context.frame.currentClassName, patternType.name())) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
-                            pattern.extractor(), "Pattern is private."));
+                if (!declaration.isPublic() && !Objects.equals(context.frame.currentClassName, patternType.name())) {
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INACCESSIBLE_DECLARATION, pattern.extractor(), "Pattern is private."));
                 }
                 if (declaration.outputs().size() != pattern.arguments().size()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                            pattern.extractor(), "Pattern expects " + declaration.outputs().size()
-                                    + " outputs, found " + pattern.arguments().size() + "."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                            pattern.extractor(),
+                            "Pattern expects " + declaration.outputs().size() + " outputs, found "
+                                    + pattern.arguments().size() + "."));
                 }
                 pattern.resolve(declaration, effectiveClassType, false);
                 refutable |= declaration.refutable();
-                final var substitutions = TypeResolver.substitutionsFor(
-                        context, classDeclaration.typeParameters(), effectiveClassType);
+                final var substitutions =
+                        TypeResolver.substitutionsFor(context, classDeclaration.typeParameters(), effectiveClassType);
                 for (int i = 0; i < declaration.outputs().size(); i++) {
                     final var outputType = TypeSubstitution.substitute(
                             declaration.outputs().get(i).type(), substitutions);
-                    final var nested = resolveMatchPattern(context, pattern.arguments().get(i), outputType,
-                            false, permittedNames, contractArguments, rootKind);
-                    mergePatternBindings(context, bindings, nested.bindings(), pattern.arguments().get(i).keyword());
+                    final var nested = resolveMatchPattern(
+                            context,
+                            pattern.arguments().get(i),
+                            outputType,
+                            false,
+                            permittedNames,
+                            contractArguments,
+                            rootKind);
+                    mergePatternBindings(
+                            context,
+                            bindings,
+                            nested.bindings(),
+                            pattern.arguments().get(i).keyword());
                     refutable |= !nested.irrefutable();
                 }
             } else {
-                final var property = MemberInteropResolver.findProperty(
-                        context, patternType.name(), pattern.extractor());
+                final var property =
+                        MemberInteropResolver.findProperty(context, patternType.name(), pattern.extractor());
                 if (property == null) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_PATTERN,
-                            pattern.extractor(), "Class '" + simpleName(patternType.name())
-                                    + "' has no public pattern named '" + pattern.extractor().lexeme() + "'."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            pattern.extractor(),
+                            "Class '" + simpleName(patternType.name()) + "' has no public pattern named '"
+                                    + pattern.extractor().lexeme() + "'."));
                 }
                 if (!property.isPublic()) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INACCESSIBLE_DECLARATION,
-                            pattern.extractor(), "Named patterns can only read public properties."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INACCESSIBLE_DECLARATION,
+                            pattern.extractor(),
+                            "Named patterns can only read public properties."));
                 }
                 if (pattern.arguments().size() != 1) {
-                    Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                            pattern.extractor(), "Legacy property patterns require exactly one argument."));
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                            pattern.extractor(),
+                            "Legacy property patterns require exactly one argument."));
                 }
-                final var resolvedOutput = MemberInteropResolver.resolvedPropertyType(
-                        context, patternType.name(), property, patternType);
+                final var resolvedOutput =
+                        MemberInteropResolver.resolvedPropertyType(context, patternType.name(), property, patternType);
                 pattern.resolve(null, effectiveClassType, true);
                 pattern.setResolvedPatternTypes(property.type(), resolvedOutput);
-                final var nested = resolveMatchPattern(context, pattern.arguments().getFirst(), resolvedOutput,
-                        false, permittedNames, contractArguments, rootKind);
-                mergePatternBindings(context, bindings, nested.bindings(), pattern.arguments().getFirst().keyword());
+                final var nested = resolveMatchPattern(
+                        context,
+                        pattern.arguments().getFirst(),
+                        resolvedOutput,
+                        false,
+                        permittedNames,
+                        contractArguments,
+                        rootKind);
+                mergePatternBindings(
+                        context,
+                        bindings,
+                        nested.bindings(),
+                        pattern.arguments().getFirst().keyword());
                 refutable |= !nested.irrefutable();
             }
         }
-        return new MatchPatternResolution(bindings,
+        return new MatchPatternResolution(
+                bindings,
                 root && !refutable ? Set.of(effectiveClassType.name()) : Set.of(),
-                Set.of(), !refutable, pattern.extractor() == null || !refutable, effectiveClassType);
+                Set.of(),
+                !refutable,
+                pattern.extractor() == null || !refutable,
+                effectiveClassType);
     }
 
-    private static TypeDescriptor findUnqualifiedPatternSum(final ResolutionContext context,
-                                                            final TypeDescriptor inputType,
-                                                            final boolean root,
-                                                            final Set<String> permittedNames,
-                                                            final Token caseName) {
+    private static TypeDescriptor findUnqualifiedPatternSum(
+            final ResolutionContext context,
+            final TypeDescriptor inputType,
+            final boolean root,
+            final Set<String> permittedNames,
+            final Token caseName) {
         final var inputSum = context.sums.get(inputType.name());
         if (inputSum != null) return inputType;
         if (!root) return null;
@@ -3817,15 +4349,14 @@ final class ExpressionFlowResolver {
         return null;
     }
 
-    private static TypeDescriptor resolveStarImportedPatternType(final ResolutionContext context,
-                                                                 final Expr.MatchPattern pattern) {
+    private static TypeDescriptor resolveStarImportedPatternType(
+            final ResolutionContext context, final Expr.MatchPattern pattern) {
         final var patternType = pattern.type();
         final var sourceTypeName = pattern.keyword().lexeme();
-        final var resolvedName = MemberInteropResolver.resolveClassName(
-                context, sourceTypeName, pattern.keyword());
+        final var resolvedName = MemberInteropResolver.resolveClassName(context, sourceTypeName, pattern.keyword());
         if (resolvedName == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, pattern.keyword(),
-                    "Unknown type '" + sourceTypeName + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, pattern.keyword(), "Unknown type '" + sourceTypeName + "'."));
         }
         if (resolvedName.equals(patternType.name())) return patternType;
 
@@ -3835,19 +4366,21 @@ final class ExpressionFlowResolver {
                 : resolvedBase;
     }
 
-    private static void addPatternBinding(final ResolutionContext context,
-                                          final Map<String, MatchBinding> bindings,
-                                          final Token name,
-                                          final TypeDescriptor type) {
+    private static void addPatternBinding(
+            final ResolutionContext context,
+            final Map<String, MatchBinding> bindings,
+            final Token name,
+            final TypeDescriptor type) {
         if (bindings.putIfAbsent(name.lexeme(), new MatchBinding(name, type)) != null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
-                    name, "A pattern cannot bind the same name more than once."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                    name,
+                    "A pattern cannot bind the same name more than once."));
         }
     }
 
-    static List<Token> beginSuccessfulSumCaseTestScope(final ResolutionContext context,
-                                                       final Expr condition,
-                                                       final boolean conditionIsTrue) {
+    static List<Token> beginSuccessfulSumCaseTestScope(
+            final ResolutionContext context, final Expr condition, final boolean conditionIsTrue) {
         final var successfulBindings = successfulSumCaseBindings(context, condition, conditionIsTrue);
         if (successfulBindings.isEmpty()) return List.of();
         context.symbols.beginScope();
@@ -3855,9 +4388,12 @@ final class ExpressionFlowResolver {
         for (final var binding : successfulBindings) {
             final var name = binding.name();
             final var type = binding.type();
-            Resolver.declare(context, new Stmt.Var(name, type, null,
-                            BindingMutability.IMMUTABLE, false),
-                    name, type, BindingMutability.IMMUTABLE);
+            Resolver.declare(
+                    context,
+                    new Stmt.Var(name, type, null, BindingMutability.IMMUTABLE, false),
+                    name,
+                    type,
+                    BindingMutability.IMMUTABLE);
             Resolver.define(context, name);
             bindings.add(name);
         }
@@ -3867,20 +4403,19 @@ final class ExpressionFlowResolver {
     /// Payload bindings introduced by the `matches` tests that must have succeeded on the given
     /// outcome path. Conjunctions collect both operands; disjunctions merge alternatives and
     /// require the alternatives to agree on the bound types.
-    private static List<MatchBinding> successfulSumCaseBindings(final ResolutionContext context,
-                                                                final Expr expression,
-                                                                final boolean conditionIsTrue) {
+    private static List<MatchBinding> successfulSumCaseBindings(
+            final ResolutionContext context, final Expr expression, final boolean conditionIsTrue) {
         return switch (expression) {
-            case Expr.Grouping grouping ->
-                    successfulSumCaseBindings(context, grouping.expression, conditionIsTrue);
-            case Expr.Unary unary when unary.operator.type() == TokenType.NOT ->
-                    successfulSumCaseBindings(context, unary.right, !conditionIsTrue);
+            case Expr.Grouping grouping -> successfulSumCaseBindings(context, grouping.expression, conditionIsTrue);
+            case Expr.Unary unary
+            when unary.operator.type() == TokenType.NOT ->
+                successfulSumCaseBindings(context, unary.right, !conditionIsTrue);
             case Expr.SumCaseTest test -> conditionIsTrue ? payloadBindings(test) : List.of();
             case Expr.Logical logical -> {
                 final var left = successfulSumCaseBindings(context, logical.left, conditionIsTrue);
                 final var right = successfulSumCaseBindings(context, logical.right, conditionIsTrue);
-                final var conjunctionSucceeds = logical.operator.type() == TokenType.AND
-                        ? conditionIsTrue : !conditionIsTrue;
+                final var conjunctionSucceeds =
+                        logical.operator.type() == TokenType.AND ? conditionIsTrue : !conditionIsTrue;
                 if (conjunctionSucceeds) {
                     final var sequential = new ArrayList<MatchBinding>(left);
                     sequential.addAll(right);
@@ -3902,9 +4437,8 @@ final class ExpressionFlowResolver {
         return bindings;
     }
 
-    private static List<MatchBinding> mergeAlternativeBindings(final ResolutionContext context,
-                                                               final List<List<MatchBinding>> alternatives,
-                                                               final Token where) {
+    private static List<MatchBinding> mergeAlternativeBindings(
+            final ResolutionContext context, final List<List<MatchBinding>> alternatives, final Token where) {
         final var merged = new LinkedHashMap<String, MatchBinding>();
         Set<String> expectedNames = null;
         for (final var alternative : alternatives) {
@@ -3913,8 +4447,9 @@ final class ExpressionFlowResolver {
             if (expectedNames == null) {
                 expectedNames = names;
             } else if (!expectedNames.equals(names)) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_PATTERN, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_PATTERN,
+                        where,
                         "Every OR-pattern alternative must bind the same names."));
             }
             for (final var binding : alternative) {
@@ -3925,8 +4460,9 @@ final class ExpressionFlowResolver {
                 }
                 if (!context.typeCompatibility.canAssign(existing.type(), binding.type())
                         || !context.typeCompatibility.canAssign(binding.type(), existing.type())) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_PATTERN, where,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_PATTERN,
+                            where,
                             "OR-pattern bindings must have compatible types."));
                 }
             }
@@ -3934,21 +4470,23 @@ final class ExpressionFlowResolver {
         return List.copyOf(merged.values());
     }
 
-    static void endSuccessfulSumCaseTestScope(final ResolutionContext context,
-                                               final List<Token> bindings) {
+    static void endSuccessfulSumCaseTestScope(final ResolutionContext context, final List<Token> bindings) {
         if (bindings.isEmpty()) return;
         bindings.forEach(context.frame.flowState::remove);
         context.symbols.endScope();
     }
 
-    private static void mergePatternBindings(final ResolutionContext context,
-                                             final Map<String, MatchBinding> destination,
-                                             final Map<String, MatchBinding> source,
-                                             final Token location) {
+    private static void mergePatternBindings(
+            final ResolutionContext context,
+            final Map<String, MatchBinding> destination,
+            final Map<String, MatchBinding> source,
+            final Token location) {
         for (final var entry : source.entrySet()) {
             if (destination.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
-                        location, "A pattern cannot bind the same name more than once."));
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
+                        location,
+                        "A pattern cannot bind the same name more than once."));
             }
         }
     }
@@ -3963,7 +4501,8 @@ final class ExpressionFlowResolver {
         final var targetType = resolveSumCaseTestType(context, test.targetType, sourceType, test.operator);
         if (containsWitnessIndexedApplication(targetType)) {
             TypeResolver.validateType(context, targetType, test.operator);
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                     test.operator,
                     "A runtime type test cannot distinguish witness indexes; test the erased nominal type instead."));
         }
@@ -3980,7 +4519,8 @@ final class ExpressionFlowResolver {
         } else {
             validateRuntimeTestTarget(context, targetType, sourceType, test.operator, true);
             if (!context.typeCompatibility.canTypeTest(sourceType, targetType)) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
                         test.operator,
                         "Type test is impossible between " + sourceType + " and " + targetType + "."));
             }
@@ -3990,53 +4530,62 @@ final class ExpressionFlowResolver {
         return TypeDescriptor.ofBoolean();
     }
 
-    private static void resolveOpeningPatternTarget(final ResolutionContext context,
-                                                    final Expr.TypeTest test,
-                                                    final TypeDescriptor sourceType,
-                                                    final TypeDescriptor targetType) {
+    private static void resolveOpeningPatternTarget(
+            final ResolutionContext context,
+            final Expr.TypeTest test,
+            final TypeDescriptor sourceType,
+            final TypeDescriptor targetType) {
         if (!context.resolvingOpeningCondition) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "An opening pattern must be a direct condition of an if, an else-if, or a value-producing if."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "An opening pattern must be a direct condition of an if, an else-if, or a value-producing if."));
         }
         if (!(targetType instanceof GenericDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "An opening pattern requires an applied generic class or contract type."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "An opening pattern requires an applied generic class or contract type."));
         }
         final var generic = (GenericDescriptor) targetType;
         if (generic.typeParameters().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "An opening pattern requires an applied generic class or contract type."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "An opening pattern requires an applied generic class or contract type."));
         }
         final var targetName = resolveOpeningTargetName(context, generic, test.operator);
         final var declaredParameters = openingDeclaredParameters(context, targetName, generic, test.operator);
         final var initialized = new LinkedHashSet<TypeParameterDescriptor>();
         final var source = unwrapOpeningSource(sourceType);
         if (source instanceof GenericDescriptor) {
-            resolveOpeningGenericArguments(context, test, generic, targetName, declaredParameters,
-                    sourceType, true, initialized);
+            resolveOpeningGenericArguments(
+                    context, test, generic, targetName, declaredParameters, sourceType, true, initialized);
             test.setOpeningPatternTotal(true);
         } else if (source instanceof AnyDescriptor) {
-            resolveOpeningGenericArguments(context, test, generic, targetName, declaredParameters,
-                    sourceType, true, initialized);
+            resolveOpeningGenericArguments(
+                    context, test, generic, targetName, declaredParameters, sourceType, true, initialized);
             test.setOpeningPatternTotal(false);
         } else {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "Opening pattern is impossible between " + sourceType + " and "
-                            + targetType + "."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "Opening pattern is impossible between " + sourceType + " and " + targetType + "."));
         }
         for (final var binder : test.openingBinders()) {
             if (!initialized.contains(binder)) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        test.operator,
                         "Opening binder '" + binder.name() + "' is not reachable from the pattern."));
             }
         }
     }
 
-    private static String resolveOpeningTargetName(final ResolutionContext context,
-                                                   final GenericDescriptor generic,
-                                                   final Token where) {
-        final var targetName = TypeResolver.resolveTypeName(context, generic.baseType().name(), where);
+    private static String resolveOpeningTargetName(
+            final ResolutionContext context, final GenericDescriptor generic, final Token where) {
+        final var targetName =
+                TypeResolver.resolveTypeName(context, generic.baseType().name(), where);
         generic.baseType().resolveName(targetName);
         return targetName;
     }
@@ -4049,15 +4598,16 @@ final class ExpressionFlowResolver {
         final var classDeclaration = context.classes.get(targetName);
         final var contractDeclaration = context.contracts.get(targetName);
         if (classDeclaration == null && contractDeclaration == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NAME_NOT_FOUND, where,
-                    "Unknown opening-pattern type '" + targetName + "'."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NAME_NOT_FOUND, where, "Unknown opening-pattern type '" + targetName + "'."));
         }
-        final var declaredParameters = classDeclaration != null
-                ? classDeclaration.typeParameters()
-                : contractDeclaration.typeParameters();
+        final var declaredParameters =
+                classDeclaration != null ? classDeclaration.typeParameters() : contractDeclaration.typeParameters();
         if (declaredParameters.size() != generic.typeParameters().size()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
-                    where, "Opening pattern '" + targetName + "' expects "
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.ARGUMENT_OR_PARAMETER_COUNT_MISMATCH,
+                    where,
+                    "Opening pattern '" + targetName + "' expects "
                             + declaredParameters.size() + " type arguments, found "
                             + generic.typeParameters().size() + "."));
         }
@@ -4077,8 +4627,7 @@ final class ExpressionFlowResolver {
             final boolean invariantPath,
             final Set<TypeParameterDescriptor> initialized) {
         final var source = unwrapOpeningSource(sourceType);
-        final var sourceNullable = sourceType instanceof NullableDescriptor
-                || sourceType instanceof NullDescriptor;
+        final var sourceNullable = sourceType instanceof NullableDescriptor || sourceType instanceof NullDescriptor;
         final var targetArguments = targetGeneric.typeParameters();
         final var declaredCount = Math.min(declaredParameters.size(), targetArguments.size());
 
@@ -4088,8 +4637,9 @@ final class ExpressionFlowResolver {
                 final var declared = index < declaredCount ? declaredParameters.get(index) : null;
                 if (targetArgument instanceof TypeParameterDescriptor binder && binder.isOpeningBinder()) {
                     if (declared != null && !declared.bounds().isEmpty()) {
-                        Zeron.resolutionError(new ResolutionError(
-                                DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+                        context.diagnostics.abort(new ResolutionError(
+                                DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                                test.operator,
                                 "Opening from a raw 'Any' test cannot provide evidence for binder '"
                                         + binder.name() + "' with bound '"
                                         + TypeFormatter.format(declared.bound()) + "'."));
@@ -4097,12 +4647,14 @@ final class ExpressionFlowResolver {
                     binder.initializeOpening(null, List.of(), sourceNullable, false);
                     initialized.add(binder);
                 } else if (containsOpeningBinder(targetArgument)) {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                            test.operator,
                             "Nested opening requires a statically known source application."));
                 } else {
-                    Zeron.resolutionError(new ResolutionError(
-                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, test.operator,
+                    context.diagnostics.abort(new ResolutionError(
+                            DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                            test.operator,
                             "The exact type argument '" + targetArgument
                                     + "' cannot be justified by a raw 'Any' test."));
                 }
@@ -4112,11 +4664,12 @@ final class ExpressionFlowResolver {
 
         if (!(source instanceof GenericDescriptor sourceGeneric)
                 || sourceGeneric.typeParameters().size() != targetArguments.size()
-                || !resolveOpeningTargetName(context, sourceGeneric, test.operator).equals(targetName)) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, test.operator,
-                    "Opening pattern is impossible between " + sourceType + " and "
-                            + targetGeneric + "."));
+                || !resolveOpeningTargetName(context, sourceGeneric, test.operator)
+                        .equals(targetName)) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "Opening pattern is impossible between " + sourceType + " and " + targetGeneric + "."));
             return;
         }
 
@@ -4124,8 +4677,15 @@ final class ExpressionFlowResolver {
             final var targetArgument = targetArguments.get(index);
             final var sourceArgument = sourceGeneric.typeParameters().get(index);
             final var declared = index < declaredCount ? declaredParameters.get(index) : null;
-            resolveOpeningArgument(context, test, targetArgument, sourceArgument, declared,
-                    sourceNullable, invariantPath, initialized);
+            resolveOpeningArgument(
+                    context,
+                    test,
+                    targetArgument,
+                    sourceArgument,
+                    declared,
+                    sourceNullable,
+                    invariantPath,
+                    initialized);
         }
     }
 
@@ -4140,40 +4700,54 @@ final class ExpressionFlowResolver {
             final Set<TypeParameterDescriptor> initialized) {
         if (targetArgument instanceof TypeParameterDescriptor binder && binder.isOpeningBinder()) {
             if (declared == null) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        test.operator,
                         "Opening binder '" + binder.name() + "' has no declared type parameter."));
                 return;
             }
             if (!invariantPath || declared.variance() != TypeParameterDescriptor.Variance.INVARIANT) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        test.operator,
                         "Opening binder '" + binder.name()
                                 + "' is only allowed in an invariant type-argument position."));
             }
-            initializeOpeningBinder(context, binder, sourceArgument,
-                    sourceNullable || sourceArgument.isNullable(), declared, test.operator);
+            initializeOpeningBinder(
+                    context,
+                    binder,
+                    sourceArgument,
+                    sourceNullable || sourceArgument.isNullable(),
+                    declared,
+                    test.operator);
             initialized.add(binder);
             return;
         }
         if (targetArgument instanceof TypeProjectionDescriptor) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_OPENING_PATTERN, test.operator,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                    test.operator,
                     "An opening pattern type argument must be an exact type or a direct 'let' binder."));
             return;
         }
-        if (targetArgument instanceof GenericDescriptor targetGeneric
-                && containsOpeningBinder(targetArgument)) {
+        if (targetArgument instanceof GenericDescriptor targetGeneric && containsOpeningBinder(targetArgument)) {
             final var targetName = resolveOpeningTargetName(context, targetGeneric, test.operator);
-            final var declaredParameters = openingDeclaredParameters(
-                    context, targetName, targetGeneric, test.operator);
-            resolveOpeningGenericArguments(context, test, targetGeneric, targetName, declaredParameters,
-                    sourceArgument, invariantPath, initialized);
+            final var declaredParameters = openingDeclaredParameters(context, targetName, targetGeneric, test.operator);
+            resolveOpeningGenericArguments(
+                    context,
+                    test,
+                    targetGeneric,
+                    targetName,
+                    declaredParameters,
+                    sourceArgument,
+                    invariantPath,
+                    initialized);
             return;
         }
         if (!openingExactArgumentMatches(context, sourceArgument, targetArgument, test.operator)) {
-            Zeron.resolutionError(new ResolutionError(
-                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, test.operator,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
                     "The exact type argument '" + targetArgument
                             + "' is not statically justified by the source type."));
         }
@@ -4182,8 +4756,8 @@ final class ExpressionFlowResolver {
     private static boolean containsOpeningBinder(final TypeDescriptor type) {
         return switch (type) {
             case TypeParameterDescriptor parameter -> parameter.isOpeningBinder();
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .anyMatch(ExpressionFlowResolver::containsOpeningBinder);
+            case GenericDescriptor generic ->
+                generic.typeParameters().stream().anyMatch(ExpressionFlowResolver::containsOpeningBinder);
             case NullableDescriptor nullable -> containsOpeningBinder(nullable.baseType());
             case ReferenceDescriptor reference -> containsOpeningBinder(reference.baseType());
             case TypeProjectionDescriptor projection -> containsOpeningBinder(projection.bound());
@@ -4191,38 +4765,41 @@ final class ExpressionFlowResolver {
         };
     }
 
-    private static boolean openingExactArgumentMatches(final ResolutionContext context,
-                                                       final TypeDescriptor source,
-                                                       final TypeDescriptor target,
-                                                       final Token where) {
-        if (source instanceof TypeParameterDescriptor parameter
-                && parameter.openedActualType() != null) {
+    private static boolean openingExactArgumentMatches(
+            final ResolutionContext context,
+            final TypeDescriptor source,
+            final TypeDescriptor target,
+            final Token where) {
+        if (source instanceof TypeParameterDescriptor parameter && parameter.openedActualType() != null) {
             return openingExactArgumentMatches(context, parameter.openedActualType(), target, where);
         }
         if (target instanceof NullableDescriptor targetNullable) {
             return source instanceof NullableDescriptor sourceNullable
-                    && openingExactArgumentMatches(context, sourceNullable.baseType(),
-                            targetNullable.baseType(), where);
+                    && openingExactArgumentMatches(
+                            context, sourceNullable.baseType(), targetNullable.baseType(), where);
         }
         if (source instanceof NullableDescriptor) return false;
         if (target instanceof ReferenceDescriptor targetReference) {
             return source instanceof ReferenceDescriptor sourceReference
-                    && openingExactArgumentMatches(context, sourceReference.baseType(),
-                            targetReference.baseType(), where);
+                    && openingExactArgumentMatches(
+                            context, sourceReference.baseType(), targetReference.baseType(), where);
         }
         if (source instanceof ReferenceDescriptor) return false;
         if (target instanceof GenericDescriptor targetGeneric) {
             if (!(source instanceof GenericDescriptor sourceGeneric)
-                    || sourceGeneric.typeParameters().size() != targetGeneric.typeParameters().size()) {
+                    || sourceGeneric.typeParameters().size()
+                            != targetGeneric.typeParameters().size()) {
                 return false;
             }
             final var targetName = resolveOpeningTargetName(context, targetGeneric, where);
             final var sourceName = resolveOpeningTargetName(context, sourceGeneric, where);
             if (!sourceName.equals(targetName)) return false;
             for (int index = 0; index < targetGeneric.typeParameters().size(); index++) {
-                if (!openingExactArgumentMatches(context,
+                if (!openingExactArgumentMatches(
+                        context,
                         sourceGeneric.typeParameters().get(index),
-                        targetGeneric.typeParameters().get(index), where)) return false;
+                        targetGeneric.typeParameters().get(index),
+                        where)) return false;
             }
             return true;
         }
@@ -4237,20 +4814,24 @@ final class ExpressionFlowResolver {
         return source;
     }
 
-    private static void initializeOpeningBinder(final ResolutionContext context,
-                                                final TypeParameterDescriptor binder,
-                                                final TypeDescriptor sourceArgument,
-                                                final boolean sourceNullable,
-                                                final TypeParameterDescriptor declared,
-                                                final Token where) {
+    private static void initializeOpeningBinder(
+            final ResolutionContext context,
+            final TypeParameterDescriptor binder,
+            final TypeDescriptor sourceArgument,
+            final boolean sourceNullable,
+            final TypeParameterDescriptor declared,
+            final Token where) {
         if (sourceArgument instanceof TypeProjectionDescriptor projection) {
             if (projection.kind() == TypeProjectionDescriptor.Kind.IN) {
-                Zeron.resolutionError(new ResolutionError(
-                        DiagnosticCatalog.INVALID_OPENING_PATTERN, where,
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPENING_PATTERN,
+                        where,
                         "An 'in' projection cannot be opened in this version."));
             }
             final var bound = projection.bound();
-            binder.initializeOpening(null, contractBounds(context, bound),
+            binder.initializeOpening(
+                    null,
+                    contractBounds(context, bound),
                     sourceNullable || bound.isNullable() && declared.admitsNullableArguments(),
                     false);
             return;
@@ -4261,22 +4842,20 @@ final class ExpressionFlowResolver {
                 binder.initializeOpening(actual, List.of(), actual.isNullable(), false);
                 return;
             }
-            binder.initializeOpening(null, parameter.bounds(),
-                    parameter.admitsNullableArguments(), parameter.admitsMutableArguments());
+            binder.initializeOpening(
+                    null, parameter.bounds(), parameter.admitsNullableArguments(), parameter.admitsMutableArguments());
             if (!parameter.bounds().isEmpty()) binder.inheritOpeningEvidence(parameter);
             binder.inheritOpeningReified(parameter);
             return;
         }
-        binder.initializeOpening(sourceArgument, List.of(),
-                sourceNullable || sourceArgument.isNullable(), false);
+        binder.initializeOpening(sourceArgument, List.of(), sourceNullable || sourceArgument.isNullable(), false);
     }
 
-    private static List<TypeDescriptor> contractBounds(final ResolutionContext context,
-                                                       final TypeDescriptor bound) {
+    private static List<TypeDescriptor> contractBounds(final ResolutionContext context, final TypeDescriptor bound) {
         var base = bound;
         while (base instanceof NullableDescriptor nullable) base = nullable.baseType();
-        final var name = base instanceof GenericDescriptor generic
-                ? generic.baseType().name() : base.name();
+        final var name =
+                base instanceof GenericDescriptor generic ? generic.baseType().name() : base.name();
         final var resolved = TypeResolver.resolveTypeName(context, name, null);
         return context.contracts.containsKey(resolved) ? List.of(bound) : List.of();
     }
@@ -4291,30 +4870,27 @@ final class ExpressionFlowResolver {
         return switch (expression) {
             case Expr.TypeTest test -> test.isOpeningPattern();
             case Expr.Grouping grouping -> containsOpeningTypeTest(grouping.expression);
-            case Expr.Logical logical -> containsOpeningTypeTest(logical.left)
-                    || containsOpeningTypeTest(logical.right);
+            case Expr.Logical logical ->
+                containsOpeningTypeTest(logical.left) || containsOpeningTypeTest(logical.right);
             case Expr.Unary unary -> containsOpeningTypeTest(unary.right);
             default -> false;
         };
     }
 
-    static void beginOpeningPatternScope(final ResolutionContext context,
-                                         final Expr condition,
-                                         final boolean trueBranch) {
+    static void beginOpeningPatternScope(
+            final ResolutionContext context, final Expr condition, final boolean trueBranch) {
         if (!trueBranch) return;
         final var test = directOpeningTypeTest(condition);
         if (test != null) context.pushOpeningScope(test.openingBinders());
     }
 
-    static void endOpeningPatternScope(final ResolutionContext context,
-                                       final Expr condition,
-                                       final boolean trueBranch) {
+    static void endOpeningPatternScope(
+            final ResolutionContext context, final Expr condition, final boolean trueBranch) {
         if (trueBranch && directOpeningTypeTest(condition) != null) context.popOpeningScope();
     }
 
-    static void discardOpeningPatternRefinement(final ResolutionContext context,
-                                                final Expr condition,
-                                                final FlowState state) {
+    static void discardOpeningPatternRefinement(
+            final ResolutionContext context, final Expr condition, final FlowState state) {
         final var test = directOpeningTypeTest(condition);
         if (test == null) return;
         final var variable = directVariable(context, test.value);
@@ -4323,10 +4899,11 @@ final class ExpressionFlowResolver {
         }
     }
 
-    private static TypeDescriptor resolveSumCaseTestType(final ResolutionContext context,
-                                                          final TypeDescriptor targetType,
-                                                          final TypeDescriptor sourceType,
-                                                          final Token where) {
+    private static TypeDescriptor resolveSumCaseTestType(
+            final ResolutionContext context,
+            final TypeDescriptor targetType,
+            final TypeDescriptor sourceType,
+            final Token where) {
         final var separator = targetType.name().lastIndexOf('.');
         if (separator < 0) return targetType;
         final var writtenSumName = targetType.name().substring(0, separator);
@@ -4336,49 +4913,59 @@ final class ExpressionFlowResolver {
         if (sum == null) return targetType;
         final var sumCase = sum.cases().stream()
                 .filter(candidate -> candidate.name().lexeme().equals(caseName))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (sumCase == null) return targetType;
-        final var source = sourceType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : sourceType;
+        final var source = sourceType instanceof ReferenceDescriptor reference ? reference.baseType() : sourceType;
         final var sumType = source instanceof NullableDescriptor nullable ? nullable.baseType() : source;
         if (!sumType.name().equals(sum.name().lexeme())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    where, "Sum case '" + targetType.name() + "' is not a case of " + sourceType + "."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    where,
+                    "Sum case '" + targetType.name() + "' is not a case of " + sourceType + "."));
         }
-        final var sumArguments = sumType instanceof GenericDescriptor generic
-                ? generic.typeParameters() : List.<TypeDescriptor>of();
+        final var sumArguments =
+                sumType instanceof GenericDescriptor generic ? generic.typeParameters() : List.<TypeDescriptor>of();
         final var generatedName = sum.generatedCaseName(sumCase);
-        return sumArguments.isEmpty() ? TypeDescriptor.ofName(generatedName)
+        return sumArguments.isEmpty()
+                ? TypeDescriptor.ofName(generatedName)
                 : TypeDescriptor.genericOf(TypeDescriptor.ofName(generatedName), sumArguments);
     }
 
-    private static TypeDescriptor resolveSumCaseTest(final ResolutionContext context,
-                                                       final Expr.SumCaseTest test) {
+    private static TypeDescriptor resolveSumCaseTest(final ResolutionContext context, final Expr.SumCaseTest test) {
         if (!context.frame.resolvingSumCaseCondition) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "'matches' is currently supported only in a condition."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "'matches' is currently supported only in a condition."));
         }
         final var sourceType = resolve(context, test.value);
         final var sumType = sumTypeForCaseTest(context, test.value, sourceType);
         final var sumDeclaration = context.sums.get(sumType.name());
         if (sumDeclaration == null) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "'matches' requires a nominal sum value."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "'matches' requires a nominal sum value."));
         }
         final var pattern = test.pattern;
-        if (pattern.extractor() == null || pattern.binding() != null || pattern.wildcard()
+        if (pattern.extractor() == null
+                || pattern.binding() != null
+                || pattern.wildcard()
                 || !pattern.alternatives().isEmpty()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "'matches' requires one sum case pattern."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "'matches' requires one sum case pattern."));
         }
         final var permittedCases = new LinkedHashSet<String>();
         for (final var sumCase : sumDeclaration.cases()) {
             permittedCases.add(sumDeclaration.generatedCaseName(sumCase));
         }
-        final var caseArguments = sumType instanceof GenericDescriptor generic
-                ? generic.typeParameters() : List.<TypeDescriptor>of();
-        final var resolvedPattern = resolveMatchPattern(context, pattern, sumType, true,
-                permittedCases, caseArguments, MatchRootKind.SEALED);
+        final var caseArguments =
+                sumType instanceof GenericDescriptor generic ? generic.typeParameters() : List.<TypeDescriptor>of();
+        final var resolvedPattern = resolveMatchPattern(
+                context, pattern, sumType, true, permittedCases, caseArguments, MatchRootKind.SEALED);
         final var matchedType = resolvedPattern.matchedType();
         final var resolvedCaseType = matchedType == null || caseArguments.isEmpty()
                 ? matchedType
@@ -4388,24 +4975,24 @@ final class ExpressionFlowResolver {
             pattern.markSumCase();
         }
         if (resolvedCaseType == null || !context.typeCompatibility.canTypeTest(sourceType, resolvedCaseType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                    test.operator, "Sum case test is impossible between " + sourceType + " and "
-                            + resolvedCaseType + "."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    test.operator,
+                    "Sum case test is impossible between " + sourceType + " and " + resolvedCaseType + "."));
         }
-        final var payloadTypes = pattern.arguments().stream().map(Expr.MatchPattern::resolvedType).toList();
+        final var payloadTypes = pattern.arguments().stream()
+                .map(Expr.MatchPattern::resolvedType)
+                .toList();
         test.setResolvedCaseType(resolvedCaseType);
         test.setPayloadTypes(payloadTypes);
         test.setType(TypeDescriptor.ofBoolean());
         return TypeDescriptor.ofBoolean();
     }
 
-    private static TypeDescriptor sumTypeForCaseTest(final ResolutionContext context,
-                                                      final Expr value,
-                                                      final TypeDescriptor sourceType) {
-        final var source = sourceType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : sourceType;
-        final var normalizedSource = source instanceof NullableDescriptor nullable
-                ? nullable.baseType() : source;
+    private static TypeDescriptor sumTypeForCaseTest(
+            final ResolutionContext context, final Expr value, final TypeDescriptor sourceType) {
+        final var source = sourceType instanceof ReferenceDescriptor reference ? reference.baseType() : sourceType;
+        final var normalizedSource = source instanceof NullableDescriptor nullable ? nullable.baseType() : source;
         if (context.sums.containsKey(normalizedSource.name())) return normalizedSource;
 
         for (final var sum : context.sums.values()) {
@@ -4421,29 +5008,34 @@ final class ExpressionFlowResolver {
         final var variable = directVariable(context, value);
         if (variable == null || !context.symbols.containsSymbol(variable.name)) return normalizedSource;
         final var declaredType = context.symbols.getSymbol(variable.name).type();
-        final var declaredBase = declaredType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : declaredType;
-        final var normalizedDeclared = declaredBase instanceof NullableDescriptor nullable
-                ? nullable.baseType() : declaredBase;
-        return context.sums.containsKey(normalizedDeclared.name())
-                ? normalizedDeclared : normalizedSource;
+        final var declaredBase =
+                declaredType instanceof ReferenceDescriptor reference ? reference.baseType() : declaredType;
+        final var normalizedDeclared =
+                declaredBase instanceof NullableDescriptor nullable ? nullable.baseType() : declaredBase;
+        return context.sums.containsKey(normalizedDeclared.name()) ? normalizedDeclared : normalizedSource;
     }
 
-    private static TypeDescriptor resolveCoalesceAssignment(final ResolutionContext context, final Expr.CoalesceAssignment assignment) {
+    private static TypeDescriptor resolveCoalesceAssignment(
+            final ResolutionContext context, final Expr.CoalesceAssignment assignment) {
         final var binding = context.symbols.getSymbol(assignment.name);
         if (!binding.mutability().isReassignable()) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED, assignment.name,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    assignment.name,
                     "Cannot reassign immutable binding '" + assignment.name.lexeme() + "'."));
         }
         context.reassignedBindings.add(binding.name());
         context.reassignedBindingNames.add(binding.name().lexeme());
         context.recordReference(assignment.name, binding.name(), binding.type());
         if (binding.lvt() == SymbolTable.GLOBAL) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.MUTATION_NOT_PERMITTED, assignment.name,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.MUTATION_NOT_PERMITTED,
+                    assignment.name,
                     "'??=' is currently supported only for mutable local bindings."));
         }
         if (!(binding.type() instanceof NullableDescriptor)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.NULLABLE_VALUE_REQUIRES_HANDLING,
                     assignment.name,
                     "The target of '??=' must have a nullable declared type."));
         }
@@ -4451,15 +5043,16 @@ final class ExpressionFlowResolver {
         final var incoming = context.frame.flowState.copy();
         final var currentType = effectiveType(context, binding);
         final var canBeNonNull = !(currentType instanceof NullDescriptor);
-        final var canBeNull = currentType instanceof NullableDescriptor
-                || currentType instanceof NullDescriptor;
+        final var canBeNull = currentType instanceof NullableDescriptor || currentType instanceof NullDescriptor;
         final var nonNullFlow = canBeNonNull ? incoming.copy() : FlowState.unreachable();
         final var nullFlow = canBeNull ? incoming.copy() : FlowState.unreachable();
         if (canBeNonNull && canBeNull) {
             final var existingFact = incoming.get(binding.name());
-            nonNullFlow.put(binding.name(), existingFact == null
-                    ? nonNullFact(context, binding.type())
-                    : new FlowFact(false, existingFact.nonNullAlternatives()));
+            nonNullFlow.put(
+                    binding.name(),
+                    existingFact == null
+                            ? nonNullFact(context, binding.type())
+                            : new FlowFact(false, existingFact.nonNullAlternatives()));
         }
         if (canBeNull) {
             nullFlow.put(binding.name(), new FlowFact(true, Set.of()));
@@ -4498,11 +5091,10 @@ final class ExpressionFlowResolver {
             return null;
         }
         final var receiver = new Expr.Variable(
-                new Token(TokenType.THIS, "this", null, assignment.name.span()),
-                TypeDescriptor.ofInfer());
+                new Token(TokenType.THIS, "this", null, assignment.name.span()), TypeDescriptor.ofInfer());
         final var property = new Expr.Property(receiver, assignment.name, TypeDescriptor.ofInfer());
-        final var propertyAssignment = new Expr.PropertyAssignment(property, assignment.value,
-                TypeDescriptor.ofInfer());
+        final var propertyAssignment =
+                new Expr.PropertyAssignment(property, assignment.value, TypeDescriptor.ofInfer());
         final var type = resolve(context, propertyAssignment);
         assignment.setImplicitPropertyAssignment(propertyAssignment);
         return type;
@@ -4510,9 +5102,10 @@ final class ExpressionFlowResolver {
 
     private static boolean containsWitnessIndexedApplication(final TypeDescriptor type) {
         return switch (type) {
-            case GenericDescriptor generic -> generic.hasWitnesses()
-                    || generic.typeParameters().stream()
-                            .anyMatch(ExpressionFlowResolver::containsWitnessIndexedApplication);
+            case GenericDescriptor generic ->
+                generic.hasWitnesses()
+                        || generic.typeParameters().stream()
+                                .anyMatch(ExpressionFlowResolver::containsWitnessIndexedApplication);
             case NullableDescriptor nullable -> containsWitnessIndexedApplication(nullable.baseType());
             case ReferenceDescriptor reference -> containsWitnessIndexedApplication(reference.baseType());
             case ArrayDescriptor array -> containsWitnessIndexedApplication(array.elementType());
@@ -4521,8 +5114,8 @@ final class ExpressionFlowResolver {
         };
     }
 
-    private static boolean isExactDescriptorTestTarget(final TypeDescriptor sourceType,
-                                                       final TypeDescriptor targetType) {
+    private static boolean isExactDescriptorTestTarget(
+            final TypeDescriptor sourceType, final TypeDescriptor targetType) {
         if (!(targetType instanceof GenericDescriptor || targetType instanceof ArrayDescriptor)) {
             return false;
         }
@@ -4541,11 +5134,18 @@ final class ExpressionFlowResolver {
             case TypeParameterDescriptor parameter -> parameter.isReified();
             case ReferenceDescriptor reference -> isDescribableSourceShape(reference.baseType());
             case ArrayDescriptor array -> ReifiedTypeArguments.canDescribe(array.elementType());
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .allMatch(ReifiedTypeArguments::canDescribe);
-            case UnitDescriptor _, IntDescriptor _, CharDescriptor _, LongDescriptor _,
-                 ByteDescriptor _, FloatDescriptor _, BooleanDescriptor _, StringDescriptor _,
-                 ByteArrayDescriptor _, NominalDescriptor _ -> true;
+            case GenericDescriptor generic ->
+                generic.typeParameters().stream().allMatch(ReifiedTypeArguments::canDescribe);
+            case UnitDescriptor _,
+                    IntDescriptor _,
+                    CharDescriptor _,
+                    LongDescriptor _,
+                    ByteDescriptor _,
+                    FloatDescriptor _,
+                    BooleanDescriptor _,
+                    StringDescriptor _,
+                    ByteArrayDescriptor _,
+                    NominalDescriptor _ -> true;
             default -> false;
         };
     }
@@ -4556,38 +5156,49 @@ final class ExpressionFlowResolver {
             case NullableDescriptor nullable -> containsReifiedTypeParameter(nullable.baseType());
             case ReferenceDescriptor reference -> containsReifiedTypeParameter(reference.baseType());
             case ArrayDescriptor array -> containsReifiedTypeParameter(array.elementType());
-            case GenericDescriptor generic -> generic.typeParameters().stream()
-                    .anyMatch(ExpressionFlowResolver::containsReifiedTypeParameter);
-            case TypeProjectionDescriptor projection ->
-                    containsReifiedTypeParameter(projection.bound());
+            case GenericDescriptor generic ->
+                generic.typeParameters().stream().anyMatch(ExpressionFlowResolver::containsReifiedTypeParameter);
+            case TypeProjectionDescriptor projection -> containsReifiedTypeParameter(projection.bound());
             default -> false;
         };
     }
 
     private static TypeDescriptor safeCastTestTarget(final Expr.Cast cast) {
         return cast.safe && cast.targetType instanceof NullableDescriptor nullable
-                ? nullable.baseType() : cast.targetType;
+                ? nullable.baseType()
+                : cast.targetType;
     }
 
-    private static void validateRuntimeTestTarget(final ResolutionContext context, final TypeDescriptor targetType,
-                                                  final TypeDescriptor sourceType, final Token where,
-                                                  final boolean allowGenericTarget) {
+    private static void validateRuntimeTestTarget(
+            final ResolutionContext context,
+            final TypeDescriptor targetType,
+            final TypeDescriptor sourceType,
+            final Token where,
+            final boolean allowGenericTarget) {
         TypeResolver.validateType(context, targetType, where);
         if (mentionsNewtype(context, targetType) || mentionsNewtype(context, sourceType)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    where,
                     "Runtime type tests and casts cannot target a newtype."));
             return;
         }
-        if (targetType instanceof NullableDescriptor || targetType instanceof ReferenceDescriptor
-                || targetType instanceof ArrayDescriptor || targetType instanceof GenericDescriptor
-                || targetType instanceof FunctionDescriptor || targetType instanceof TypeParameterDescriptor
-                || targetType instanceof NullDescriptor || targetType instanceof NeverDescriptor
+        if (targetType instanceof NullableDescriptor
+                || targetType instanceof ReferenceDescriptor
+                || targetType instanceof ArrayDescriptor
+                || targetType instanceof GenericDescriptor
+                || targetType instanceof FunctionDescriptor
+                || targetType instanceof TypeParameterDescriptor
+                || targetType instanceof NullDescriptor
+                || targetType instanceof NeverDescriptor
                 || targetType instanceof InferDescriptor) {
             if (targetType instanceof GenericDescriptor generic
                     && context.classes.containsKey(generic.name())
                     && isGeneratedSumCase(context, generic.name())) return;
             if (allowGenericTarget && context.typeCompatibility.canTestGenericTarget(sourceType, targetType)) return;
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST, where,
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                    where,
                     targetType instanceof GenericDescriptor
                             ? "The generic arguments of this runtime type-test target are not statically determined."
                             : "This type cannot be used as a runtime type-test target."));
@@ -4600,34 +5211,37 @@ final class ExpressionFlowResolver {
         while (current instanceof ReferenceDescriptor reference) current = reference.baseType();
         return switch (current) {
             case NominalDescriptor nominal -> context.newtypes.containsKey(nominal.name());
-            case GenericDescriptor generic -> context.newtypes.containsKey(generic.baseType().name());
+            case GenericDescriptor generic ->
+                context.newtypes.containsKey(generic.baseType().name());
             default -> false;
         };
     }
 
     private static boolean isGeneratedSumCase(final ResolutionContext context, final String className) {
-        return context.sums.values().stream().anyMatch(sum ->
-                sum.cases().stream().anyMatch(sumCase -> sum.generatedCaseName(sumCase).equals(className)));
+        return context.sums.values().stream()
+                .anyMatch(sum -> sum.cases().stream()
+                        .anyMatch(sumCase -> sum.generatedCaseName(sumCase).equals(className)));
     }
 
-    static StatementResolver.ConditionFlows resolveCondition(final ResolutionContext context, final Expr expression,
-                                                              final FlowState incoming,
-                                                              final Token where) {
+    static StatementResolver.ConditionFlows resolveCondition(
+            final ResolutionContext context, final Expr expression, final FlowState incoming, final Token where) {
         return resolveCondition(context, expression, incoming, where, true);
     }
 
-    private static StatementResolver.ConditionFlows resolveCondition(final ResolutionContext context,
-                                                                     final Expr expression,
-                                                                     final FlowState incoming,
-                                                                     final Token where,
-                                                                     final boolean openingAllowed) {
+    private static StatementResolver.ConditionFlows resolveCondition(
+            final ResolutionContext context,
+            final Expr expression,
+            final FlowState incoming,
+            final Token where,
+            final boolean openingAllowed) {
         final var enclosingFlow = context.frame.flowState;
         try {
             final var condition = ungroupCondition(expression);
-            if (openingAllowed && containsOpeningTypeTest(expression)
-                    && directOpeningTypeTest(expression) == null) {
-                Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
-                        where, "An opening pattern must be the direct condition of an if or while."));
+            if (openingAllowed && containsOpeningTypeTest(expression) && directOpeningTypeTest(expression) == null) {
+                context.diagnostics.abort(new ResolutionError(
+                        DiagnosticCatalog.INVALID_OPERATOR_CAST_OR_TYPE_TEST,
+                        where,
+                        "An opening pattern must be the direct condition of an if or while."));
             }
             if (expression instanceof Expr.Literal literal && literal.value instanceof Boolean value) {
                 final var whenTrue = incoming.copy();
@@ -4641,8 +5255,7 @@ final class ExpressionFlowResolver {
                 grouping.setType(TypeDescriptor.ofBoolean());
                 return result;
             }
-            if (expression instanceof Expr.Unary unary
-                    && unary.operator.type() == TokenType.NOT) {
+            if (expression instanceof Expr.Unary unary && unary.operator.type() == TokenType.NOT) {
                 final var result = resolveCondition(context, unary.right, incoming, unary.operator, false);
                 unary.setType(TypeDescriptor.ofBoolean());
                 return new StatementResolver.ConditionFlows(result.whenFalse(), result.whenTrue());
@@ -4651,21 +5264,20 @@ final class ExpressionFlowResolver {
                 final var left = resolveCondition(context, logical.left, incoming, logical.operator, false);
                 final StatementResolver.ConditionFlows result;
                 if (logical.operator.type() == TokenType.AND) {
-                    final var operandBindings = beginSuccessfulSumCaseTestScope(
-                            context, logical.left, true);
+                    final var operandBindings = beginSuccessfulSumCaseTestScope(context, logical.left, true);
                     final StatementResolver.ConditionFlows right;
                     try {
-                        right = resolveCondition(context, logical.right, left.whenTrue(),
-                                logical.operator, false);
+                        right = resolveCondition(context, logical.right, left.whenTrue(), logical.operator, false);
                     } finally {
                         endSuccessfulSumCaseTestScope(context, operandBindings);
                     }
-                    result = new StatementResolver.ConditionFlows(right.whenTrue(),
-                            FlowState.join(left.whenFalse(), right.whenFalse()));
+                    result = new StatementResolver.ConditionFlows(
+                            right.whenTrue(), FlowState.join(left.whenFalse(), right.whenFalse()));
                 } else {
-                    final var right = resolveCondition(context, logical.right, left.whenFalse(), logical.operator, false);
-                    result = new StatementResolver.ConditionFlows(FlowState.join(left.whenTrue(), right.whenTrue()),
-                            right.whenFalse());
+                    final var right =
+                            resolveCondition(context, logical.right, left.whenFalse(), logical.operator, false);
+                    result = new StatementResolver.ConditionFlows(
+                            FlowState.join(left.whenTrue(), right.whenTrue()), right.whenFalse());
                 }
                 logical.setType(TypeDescriptor.ofBoolean());
                 return result;
@@ -4711,23 +5323,23 @@ final class ExpressionFlowResolver {
                             if (test.openingPatternTotal()) whenFalse.markUnreachable();
                         }
                     } else {
-                        whenTrue.put(path, refineTypeFact(context, testedType,
-                                evaluated.get(path), test.resolvedTargetType()));
+                        whenTrue.put(
+                                path,
+                                refineTypeFact(context, testedType, evaluated.get(path), test.resolvedTargetType()));
                     }
                 }
             } else if (expression instanceof Expr.SumCaseTest test) {
                 final var path = stablePath(context, test.value);
                 if (path != null) {
                     final var testedType = test.value.getType();
-                    final var partition = partitionSumCaseFact(context, testedType,
-                            evaluated.get(path), test.resolvedCaseType());
+                    final var partition =
+                            partitionSumCaseFact(context, testedType, evaluated.get(path), test.resolvedCaseType());
                     whenTrue.put(path, partition.matching());
                     whenFalse.put(path, partition.nonMatching());
                     if (!partition.canMatch()) whenTrue.markUnreachable();
                     if (!partition.canNotMatch()) whenFalse.markUnreachable();
                 }
-            } else if (expression instanceof Expr.Binary binary
-                    && isNullComparison(context, binary)) {
+            } else if (expression instanceof Expr.Binary binary && isNullComparison(context, binary)) {
                 final var checked = isNullLiteral(context, binary.left) ? binary.right : binary.left;
                 final var path = stablePath(context, checked);
                 if (path != null) {
@@ -4759,15 +5371,13 @@ final class ExpressionFlowResolver {
     }
 
     private static Expr ungroupCondition(final Expr expression) {
-        return expression instanceof Expr.Grouping grouping
-                ? ungroupCondition(grouping.expression) : expression;
+        return expression instanceof Expr.Grouping grouping ? ungroupCondition(grouping.expression) : expression;
     }
 
     private static Expr.SumCaseTest directSumCaseTest(final Expr expression) {
         return switch (expression) {
             case Expr.Grouping grouping -> directSumCaseTest(grouping.expression);
-            case Expr.Unary unary when unary.operator.type() == TokenType.NOT ->
-                    directSumCaseTest(unary.right);
+            case Expr.Unary unary when unary.operator.type() == TokenType.NOT -> directSumCaseTest(unary.right);
             case Expr.SumCaseTest test -> test;
             default -> null;
         };
@@ -4777,16 +5387,17 @@ final class ExpressionFlowResolver {
         return switch (expression) {
             case Expr.SumCaseTest _ -> true;
             case Expr.Grouping grouping -> containsSumCaseTest(grouping.expression);
-            case Expr.Logical logical -> containsSumCaseTest(logical.left)
-                    || containsSumCaseTest(logical.right);
+            case Expr.Logical logical -> containsSumCaseTest(logical.left) || containsSumCaseTest(logical.right);
             case Expr.Unary unary -> containsSumCaseTest(unary.right);
             default -> false;
         };
     }
 
-    private static FlowFact refineTypeFact(final ResolutionContext context, final TypeDescriptor declaredType,
-                                   final FlowFact existing,
-                                   final TypeDescriptor targetType) {
+    private static FlowFact refineTypeFact(
+            final ResolutionContext context,
+            final TypeDescriptor declaredType,
+            final FlowFact existing,
+            final TypeDescriptor targetType) {
         final Set<TypeDescriptor> currentAlternatives;
         if (existing != null) {
             currentAlternatives = existing.nonNullAlternatives();
@@ -4807,44 +5418,44 @@ final class ExpressionFlowResolver {
         return new FlowFact(false, narrowed);
     }
 
-    private record SumCasePartition(FlowFact matching, FlowFact nonMatching,
-                                    boolean canMatch, boolean canNotMatch) {}
+    private record SumCasePartition(FlowFact matching, FlowFact nonMatching, boolean canMatch, boolean canNotMatch) {}
 
-    private static SumCasePartition partitionSumCaseFact(final ResolutionContext context,
-                                                          final TypeDescriptor declaredType,
-                                                          final FlowFact existing,
-                                                          final TypeDescriptor caseType) {
-        final var currentAlternatives = existing == null
-                ? initialNonNullAlternatives(context, declaredType)
-                : existing.nonNullAlternatives();
+    private static SumCasePartition partitionSumCaseFact(
+            final ResolutionContext context,
+            final TypeDescriptor declaredType,
+            final FlowFact existing,
+            final TypeDescriptor caseType) {
+        final var currentAlternatives =
+                existing == null ? initialNonNullAlternatives(context, declaredType) : existing.nonNullAlternatives();
         final var mayBeNull = existing == null
                 ? declaredType instanceof NullableDescriptor || declaredType instanceof NullDescriptor
                 : existing.mayBeNull();
         if (currentAlternatives == null) {
-            return new SumCasePartition(new FlowFact(false, Set.of(caseType)),
-                    new FlowFact(mayBeNull, null), true, true);
+            return new SumCasePartition(
+                    new FlowFact(false, Set.of(caseType)), new FlowFact(mayBeNull, null), true, true);
         }
 
         final var expandedAlternatives = new LinkedHashSet<TypeDescriptor>();
         for (final var alternative : currentAlternatives) {
-            TypeDescriptor baseType = alternative instanceof ReferenceDescriptor reference
-                    ? reference.baseType() : alternative;
+            TypeDescriptor baseType =
+                    alternative instanceof ReferenceDescriptor reference ? reference.baseType() : alternative;
             if (baseType instanceof NullableDescriptor nullable) baseType = nullable.baseType();
             final var sum = context.sums.get(baseType.name());
             if (sum == null) {
                 if (!isGeneratedSumCase(context, baseType.name())) {
-                    return new SumCasePartition(new FlowFact(false, Set.of(caseType)),
-                            new FlowFact(mayBeNull, null), true, true);
+                    return new SumCasePartition(
+                            new FlowFact(false, Set.of(caseType)), new FlowFact(mayBeNull, null), true, true);
                 }
                 expandedAlternatives.add(alternative);
                 continue;
             }
             final var arguments = baseType instanceof GenericDescriptor generic
-                    ? generic.typeParameters() : List.<TypeDescriptor>of();
+                    ? generic.typeParameters()
+                    : List.<TypeDescriptor>of();
             for (final var sumCase : sum.cases()) {
                 final var generatedName = TypeDescriptor.ofName(sum.generatedCaseName(sumCase));
-                expandedAlternatives.add(arguments.isEmpty()
-                        ? generatedName : TypeDescriptor.genericOf(generatedName, arguments));
+                expandedAlternatives.add(
+                        arguments.isEmpty() ? generatedName : TypeDescriptor.genericOf(generatedName, arguments));
             }
         }
 
@@ -4857,9 +5468,11 @@ final class ExpressionFlowResolver {
                 nonMatchingAlternatives.add(alternative);
             }
         }
-        return new SumCasePartition(new FlowFact(false, matchingAlternatives),
+        return new SumCasePartition(
+                new FlowFact(false, matchingAlternatives),
                 new FlowFact(mayBeNull, nonMatchingAlternatives),
-                !matchingAlternatives.isEmpty(), mayBeNull || !nonMatchingAlternatives.isEmpty());
+                !matchingAlternatives.isEmpty(),
+                mayBeNull || !nonMatchingAlternatives.isEmpty());
     }
 
     static FlowFact nonNullFact(final ResolutionContext context, final TypeDescriptor declaredType) {
@@ -4867,10 +5480,9 @@ final class ExpressionFlowResolver {
         return new FlowFact(false, alternatives);
     }
 
-    private static Set<TypeDescriptor> initialNonNullAlternatives(final ResolutionContext context, final TypeDescriptor declaredType) {
-        var baseType = declaredType instanceof NullableDescriptor nullable
-                ? nullable.baseType()
-                : declaredType;
+    private static Set<TypeDescriptor> initialNonNullAlternatives(
+            final ResolutionContext context, final TypeDescriptor declaredType) {
+        var baseType = declaredType instanceof NullableDescriptor nullable ? nullable.baseType() : declaredType;
         if (baseType instanceof ReferenceDescriptor reference) baseType = reference.baseType();
         if (baseType instanceof AnyDescriptor) return null;
         return Set.of(baseType);
@@ -4880,11 +5492,12 @@ final class ExpressionFlowResolver {
         return effectiveType(context, binding.type(), context.frame.flowState.get(binding.name()));
     }
 
-    static TypeDescriptor effectiveType(final ResolutionContext context, final TypeDescriptor declaredType,
-                                        final FlowFact fact) {
+    static TypeDescriptor effectiveType(
+            final ResolutionContext context, final TypeDescriptor declaredType, final FlowFact fact) {
         if (fact == null) return declaredType;
-        if (fact.nonNullAlternatives() != null && fact.mayBeNull()
-            && fact.nonNullAlternatives().isEmpty()) return TypeDescriptor.ofNull();
+        if (fact.nonNullAlternatives() != null
+                && fact.mayBeNull()
+                && fact.nonNullAlternatives().isEmpty()) return TypeDescriptor.ofNull();
         if (fact.nonNullAlternatives() == null) {
             if (!fact.mayBeNull() && declaredType instanceof NullableDescriptor nullable) {
                 return nullable.baseType();
@@ -4897,15 +5510,12 @@ final class ExpressionFlowResolver {
         if (fact.nonNullAlternatives().isEmpty()) return TypeDescriptor.ofNever();
 
         final var commonType = context.typeCompatibility.commonTypeForAlternatives(fact.nonNullAlternatives());
-        final var declaredBase = declaredType instanceof NullableDescriptor nullable
-            ? nullable.baseType()
-            : declaredType;
-        final var effectiveBase = declaredBase instanceof ReferenceDescriptor
-            ? new ReferenceDescriptor(commonType)
-            : commonType;
+        final var declaredBase =
+                declaredType instanceof NullableDescriptor nullable ? nullable.baseType() : declaredType;
+        final var effectiveBase =
+                declaredBase instanceof ReferenceDescriptor ? new ReferenceDescriptor(commonType) : commonType;
         if (effectiveBase instanceof TypeParameterDescriptor parameter) {
-            return parameter.admitsNullableArguments() && !fact.mayBeNull()
-                    ? parameter.asNonNull() : parameter;
+            return parameter.admitsNullableArguments() && !fact.mayBeNull() ? parameter.asNonNull() : parameter;
         }
         return fact.mayBeNull() ? effectiveBase.toNullable() : effectiveBase;
     }
@@ -4924,13 +5534,13 @@ final class ExpressionFlowResolver {
             case Expr.Variable variable -> {
                 if (variable.implicitFieldReceiver() != null) {
                     final var base = stablePath(context, variable.implicitFieldReceiver());
-                    yield base != null && variable.implicitFieldReadOnly()
-                            ? base.member(variable.name.lexeme()) : null;
+                    yield base != null && variable.implicitFieldReadOnly() ? base.member(variable.name.lexeme()) : null;
                 }
                 if (variable.implicitPropertyReceiver() != null) {
                     final var base = stablePath(context, variable.implicitPropertyReceiver());
                     yield base != null && variable.implicitPropertyReadOnly()
-                            ? base.member(variable.name.lexeme()) : null;
+                            ? base.member(variable.name.lexeme())
+                            : null;
                 }
                 yield rootPath(context, variable.name);
             }
@@ -4992,29 +5602,32 @@ final class ExpressionFlowResolver {
         if (literal.numericConversionCall() == null
                 && literal.exactInteger() != null
                 && literal.getType() instanceof IntDescriptor
-                && (literal.foldedSignedInteger()
-                        .compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
-                || literal.foldedSignedInteger()
-                        .compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                    where, "Numeric literal is outside the default Int range."));
+                && (literal.foldedSignedInteger().compareTo(java.math.BigInteger.valueOf(Integer.MIN_VALUE)) < 0
+                        || literal.foldedSignedInteger().compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE))
+                                > 0)) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where,
+                    "Numeric literal is outside the default Int range."));
         }
         if (literal.numericConversionCall() == null
                 && literal.exactInteger() != null
                 && literal.getType() instanceof LongDescriptor
-                && (literal.foldedSignedInteger()
-                        .compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
-                || literal.foldedSignedInteger()
-                        .compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                    where, "Numeric literal is outside the default Long range."));
+                && (literal.foldedSignedInteger().compareTo(java.math.BigInteger.valueOf(Long.MIN_VALUE)) < 0
+                        || literal.foldedSignedInteger().compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0)) {
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where,
+                    "Numeric literal is outside the default Long range."));
         }
         if (literal.numericConversionCall() == null
                 && literal.exactDecimal() != null
                 && literal.getType() instanceof FloatDescriptor
                 && !Double.isFinite(literal.exactDecimal().doubleValue())) {
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                    where, "Decimal literal is outside the finite Float range."));
+            context.diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
+                    where,
+                    "Decimal literal is outside the finite Float range."));
         }
         return literal.getType();
     }
@@ -5029,15 +5642,15 @@ final class ExpressionFlowResolver {
 
     private static boolean isNullComparison(final ResolutionContext context, final Expr.Binary binary) {
         return (binary.operator.type() == TokenType.EQUAL_EQUAL
-                || binary.operator.type() == TokenType.BANG_EQUAL
-                || binary.operator.type() == TokenType.EQUAL_EQUAL_EQUAL)
+                        || binary.operator.type() == TokenType.BANG_EQUAL
+                        || binary.operator.type() == TokenType.EQUAL_EQUAL_EQUAL)
                 && (isNullLiteral(context, binary.left) || isNullLiteral(context, binary.right));
     }
 
     private static boolean isIdentityComparable(final ResolutionContext context, final TypeDescriptor type) {
         final var identityType = identityViewType(context, type);
-        if (identityType instanceof NominalDescriptor nominal
-                && context.newtypes.containsKey(nominal.name())) return false;
+        if (identityType instanceof NominalDescriptor nominal && context.newtypes.containsKey(nominal.name()))
+            return false;
         return identityType instanceof AnyDescriptor
                 || identityType instanceof NominalDescriptor
                 || identityType instanceof GenericDescriptor
@@ -5054,16 +5667,13 @@ final class ExpressionFlowResolver {
 
     /// Reports the type-checking diagnostic when `type` is a `T admits nullable` type parameter that flow
     /// analysis has not proved non-null. The diagnostic points at the use, not at the declaration.
-    static void requireNullCheckForTypeParameter(final ResolutionContext context,
-                                                 final Expr expression,
-                                                 final TypeDescriptor type,
-                                                 final Token where) {
-        final var baseType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType() : type;
-        if (!(baseType instanceof TypeParameterDescriptor parameter)
-                || !parameter.admitsNullableArguments()) return;
-        Zeron.resolutionError(new ResolutionError(
-                DiagnosticCatalog.NULLABLE_TYPE_PARAMETER_REQUIRES_NULL_CHECK, where,
+    static void requireNullCheckForTypeParameter(
+            final ResolutionContext context, final Expr expression, final TypeDescriptor type, final Token where) {
+        final var baseType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
+        if (!(baseType instanceof TypeParameterDescriptor parameter) || !parameter.admitsNullableArguments()) return;
+        context.diagnostics.abort(new ResolutionError(
+                DiagnosticCatalog.NULLABLE_TYPE_PARAMETER_REQUIRES_NULL_CHECK,
+                where,
                 "`" + expressionName(expression) + "` has type `" + parameter.name()
                         + "`, which may be null. Check it against `null` before using it."));
     }
@@ -5093,25 +5703,24 @@ final class ExpressionFlowResolver {
         if (!(task.typeParameters().get(1) instanceof EffectRowDescriptor row) || !row.isEmpty()) {
             return;
         }
-        Zeron.lint(call.name, DiagnosticCatalog.DIRECT_TASK_VALUE,
+        Zeron.lint(
+                call.name,
+                DiagnosticCatalog.DIRECT_TASK_VALUE,
                 "Task.value() blocks without performing Await; use await(task) so an enclosing "
                         + "Await handler controls the waiting policy.");
     }
 
     private static boolean isNullableOperandType(final TypeDescriptor type) {
-        final var baseType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType() : type;
+        final var baseType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
         return baseType.isNullableTypeParameter();
     }
 
     private static boolean isPrimitive(final ResolutionContext context, final TypeDescriptor type) {
-        final var baseType = type instanceof NullableDescriptor nullable
-                ? nullable.baseType()
-                : type;
-        return baseType instanceof IntDescriptor || baseType instanceof CharDescriptor
+        final var baseType = type instanceof NullableDescriptor nullable ? nullable.baseType() : type;
+        return baseType instanceof IntDescriptor
+                || baseType instanceof CharDescriptor
                 || baseType instanceof LongDescriptor
                 || baseType instanceof FloatDescriptor
                 || baseType instanceof BooleanDescriptor;
     }
-
 }

@@ -8,6 +8,7 @@ import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.junit.Test;
 
 import java.util.List;
@@ -20,7 +21,7 @@ import static org.junit.Assert.assertThrows;
 public final class ResolverInferenceTest {
     @Test
     public void infersPrimitiveAndUnitBindingsFromSample() {
-    final var statements = parse("""
+        final var statements = parse("""
         let s = "hello " + "world";
         let i = 5 + 1;
         let f = 5.3;
@@ -29,22 +30,22 @@ public final class ResolverInferenceTest {
         let theUnit = ();
         let unit = 42;
         """);
-    final var resolver = new ResolutionService();
+        final var resolver = new ResolutionService();
 
-    final var result = resolver.resolve(statements);
+        final var result = resolver.resolve(statements);
 
-    assertEquals(TypeDescriptor.ofString(), bindingType(result, statements, "s"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "i"));
-    assertEquals(TypeDescriptor.ofFloat(), bindingType(result, statements, "f"));
-    assertEquals(TypeDescriptor.ofBoolean(), bindingType(result, statements, "bool"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "globalCount"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "unit"));
-    assertEquals(TypeDescriptor.ofUnit(), bindingType(result, statements, "theUnit"));
+        assertEquals(TypeDescriptor.ofString(), bindingType(result, statements, "s"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "i"));
+        assertEquals(TypeDescriptor.ofFloat(), bindingType(result, statements, "f"));
+        assertEquals(TypeDescriptor.ofBoolean(), bindingType(result, statements, "bool"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "globalCount"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "unit"));
+        assertEquals(TypeDescriptor.ofUnit(), bindingType(result, statements, "theUnit"));
     }
 
     @Test
     public void resolvesNullableBindingsInitializedWithValuesAndNull() {
-    final var statements = parse("""
+        final var statements = parse("""
         let maybeInt: Int? = 7;
         let emptyInt: Int? = null;
         let maybeFloat: Float? = 2.5;
@@ -53,37 +54,37 @@ public final class ResolverInferenceTest {
         let emptyText: String? = null;
                 let localDefault: Int? = null;
         """);
-    final var resolver = new ResolutionService();
+        final var resolver = new ResolutionService();
 
-    final var result = resolver.resolve(statements);
+        final var result = resolver.resolve(statements);
 
-    assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "maybeInt"));
-    assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "emptyInt"));
-    assertEquals(TypeDescriptor.ofFloat().toNullable(), bindingType(result, statements, "maybeFloat"));
-    assertEquals(TypeDescriptor.ofBoolean().toNullable(), bindingType(result, statements, "maybeBool"));
-    assertEquals(TypeDescriptor.ofString().toNullable(), bindingType(result, statements, "maybeText"));
-    assertEquals(TypeDescriptor.ofString().toNullable(), bindingType(result, statements, "emptyText"));
-    assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "localDefault"));
+        assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "maybeInt"));
+        assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "emptyInt"));
+        assertEquals(TypeDescriptor.ofFloat().toNullable(), bindingType(result, statements, "maybeFloat"));
+        assertEquals(TypeDescriptor.ofBoolean().toNullable(), bindingType(result, statements, "maybeBool"));
+        assertEquals(TypeDescriptor.ofString().toNullable(), bindingType(result, statements, "maybeText"));
+        assertEquals(TypeDescriptor.ofString().toNullable(), bindingType(result, statements, "emptyText"));
+        assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "localDefault"));
     }
 
     @Test
     public void resolvesNullableCallArgumentsAndResults() {
-    final var statements = parse("""
+        final var statements = parse("""
         fn passNullableInt(value: Int?): Int? {
             return value;
         }
         let passed = passNullableInt(null);
         """);
-    final var resolver = new ResolutionService();
+        final var resolver = new ResolutionService();
 
-    final var result = resolver.resolve(statements);
+        final var result = resolver.resolve(statements);
 
-    assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "passed"));
+        assertEquals(TypeDescriptor.ofInt().toNullable(), bindingType(result, statements, "passed"));
     }
 
     @Test
     public void infersLambdaBindingsFromSampleCalls() {
-    final var statements = parse("""
+        final var statements = parse("""
         let addOne = x -> x + 1;
         let combine = (left, right) -> left + right;
         let noParam = () -> 99;
@@ -91,20 +92,20 @@ public final class ResolverInferenceTest {
         let incremented = addOne(10);
         let constant = noParam();
         """);
-    final var resolver = new ResolutionService();
+        final var resolver = new ResolutionService();
 
-    final var result = resolver.resolve(statements);
+        final var result = resolver.resolve(statements);
 
-    assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
-        bindingType(result, statements, "addOne"));
-    assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(),
-            TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
-        bindingType(result, statements, "combine"));
-    assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofInt()),
-        bindingType(result, statements, "noParam"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "combined"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "incremented"));
-    assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "constant"));
+        assertEquals(
+                TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
+                bindingType(result, statements, "addOne"));
+        assertEquals(
+                TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
+                bindingType(result, statements, "combine"));
+        assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofInt()), bindingType(result, statements, "noParam"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "combined"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "incremented"));
+        assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "constant"));
     }
 
     @Test
@@ -146,9 +147,11 @@ public final class ResolverInferenceTest {
 
         final var result = resolver.resolve(statements);
 
-        assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
+        assertEquals(
+                TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
                 bindingType(result, statements, "addBase"));
-        assertEquals(TypeDescriptor.functionOf("", TypeDescriptor.ofString(), TypeDescriptor.ofString()),
+        assertEquals(
+                TypeDescriptor.functionOf("", TypeDescriptor.ofString(), TypeDescriptor.ofString()),
                 bindingType(result, statements, "decorate"));
         assertEquals(TypeDescriptor.ofInt(), bindingType(result, statements, "added"));
         assertEquals(TypeDescriptor.ofString(), bindingType(result, statements, "decorated"));
@@ -156,9 +159,7 @@ public final class ResolverInferenceTest {
 
     @Test
     public void rejectsBindingsInferredFromNull() {
-        for (final var source : List.of(
-                "let value = null;",
-                "let value = if (true) then null else null;")) {
+        for (final var source : List.of("let value = null;", "let value = if (true) then null else null;")) {
             final var resolver = new ResolutionService();
             final var statements = Parser.of(Scanner.from(source).scanTokens()).parse();
 
@@ -173,9 +174,10 @@ public final class ResolverInferenceTest {
         final var typeParameter = new TypeParameterDescriptor(1, "T");
         final var where = new Token(TokenType.IDENTIFIER, "value", null, 1);
 
-        final var error = assertThrows(ResolutionError.class,
-                () -> compatibility.ensureAssignable(typeParameter,
-                        TypeDescriptor.ofUnit(), where));
+        final var error = assertThrows(
+                ResolutionError.class,
+                () -> compatibility.ensureAssignable(
+                        new ResolutionDiagnostics(), typeParameter, TypeDescriptor.ofUnit(), where));
 
         assertEquals("Expected T, found Unit.", error.getMessage());
     }
@@ -183,12 +185,16 @@ public final class ResolverInferenceTest {
     @Test
     public void allowsNullInitializerWithNullableType() {
         final var resolver = new ResolutionService();
-        final var statements = Parser.of(Scanner.from("let value: Int? = null;").scanTokens()).parse();
+        final var statements =
+                Parser.of(Scanner.from("let value: Int? = null;").scanTokens()).parse();
 
         final var result = resolver.resolve(statements);
 
-        assertEquals(TypeDescriptor.ofInt().toNullable(),
-                result.globalSymbolTable().getSymbol(((Stmt.Var) statements.getFirst()).name()).type());
+        assertEquals(
+                TypeDescriptor.ofInt().toNullable(),
+                result.globalSymbolTable()
+                        .getSymbol(((Stmt.Var) statements.getFirst()).name())
+                        .type());
     }
 
     @Test
@@ -211,8 +217,12 @@ public final class ResolverInferenceTest {
         final var firstName = ((Stmt.Var) firstStatements.getFirst()).name();
         final var secondName = ((Stmt.Var) secondStatements.getFirst()).name();
 
-        assertEquals(TypeDescriptor.ofInt(), firstResult.globalSymbolTable().getSymbol(firstName).type());
-        assertEquals(TypeDescriptor.ofInt(), secondResult.globalSymbolTable().getSymbol(secondName).type());
+        assertEquals(
+                TypeDescriptor.ofInt(),
+                firstResult.globalSymbolTable().getSymbol(firstName).type());
+        assertEquals(
+                TypeDescriptor.ofInt(),
+                secondResult.globalSymbolTable().getSymbol(secondName).type());
         assertFalse(firstResult.globalSymbolTable().containsSymbol(secondName));
         assertFalse(secondResult.globalSymbolTable().containsSymbol(firstName));
     }
@@ -232,8 +242,12 @@ public final class ResolverInferenceTest {
 
         final var result = resolver.resolve(statements);
 
-        assertEquals(TypeDescriptor.ofInt(),
-            ((FunctionDescriptor) result.globalSymbolTable().getFunction(function.name()).type()).returnType());
+        assertEquals(
+                TypeDescriptor.ofInt(),
+                ((FunctionDescriptor) result.globalSymbolTable()
+                                .getFunction(function.name())
+                                .type())
+                        .returnType());
     }
 
     @Test
@@ -258,9 +272,8 @@ public final class ResolverInferenceTest {
         return Parser.of(Scanner.from(source).scanTokens()).parse();
     }
 
-    private static TypeDescriptor bindingType(final ResolutionResult result,
-                                              final List<Stmt> statements,
-                                              final String name) {
+    private static TypeDescriptor bindingType(
+            final ResolutionResult result, final List<Stmt> statements, final String name) {
         final var declaration = statements.stream()
                 .filter(Stmt.Var.class::isInstance)
                 .map(Stmt.Var.class::cast)

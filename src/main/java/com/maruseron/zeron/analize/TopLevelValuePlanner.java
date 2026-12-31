@@ -1,6 +1,5 @@
 package com.maruseron.zeron.analize;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.ImportDeclaration;
@@ -9,17 +8,30 @@ import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.InferDescriptor;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 final class TopLevelValuePlanner {
     record SourceValue(CompilationUnit unit, Stmt.Var declaration, String namespaceName) {}
 
     private final Map<String, Stmt.Var> topLevelValues;
     private final Set<String> namespaces;
+    private final ResolutionDiagnostics diagnostics;
 
-    TopLevelValuePlanner(final Map<String, Stmt.Var> topLevelValues, final Set<String> namespaces) {
+    TopLevelValuePlanner(
+            final Map<String, Stmt.Var> topLevelValues,
+            final Set<String> namespaces,
+            final ResolutionDiagnostics diagnostics) {
         this.topLevelValues = topLevelValues;
         this.namespaces = namespaces;
+        this.diagnostics = diagnostics;
     }
 
     List<SourceValue> resolutionOrder(final List<CompilationUnit> units) {
@@ -58,22 +70,21 @@ final class TopLevelValuePlanner {
         return List.copyOf(result);
     }
 
-    private String importedValueName(final CompilationUnit unit, final String namespaceName,
-                                     final String simpleName) {
+    private String importedValueName(final CompilationUnit unit, final String namespaceName, final String simpleName) {
         if (topLevelValues.containsKey(simpleName)) return simpleName;
         if (namespaceName != null) {
-            final var currentNamespaceName = NamespaceMembers.qualifiedName(
-                    unit.packageName(), namespaceName, simpleName);
+            final var currentNamespaceName =
+                    NamespaceMembers.qualifiedName(unit.packageName(), namespaceName, simpleName);
             if (topLevelValues.containsKey(currentNamespaceName)) return currentNamespaceName;
         }
-        final var localNamespacePath = unit.packageName().isEmpty()
-                ? simpleName
-                : unit.packageName() + "." + simpleName;
+        final var localNamespacePath =
+                unit.packageName().isEmpty() ? simpleName : unit.packageName() + "." + simpleName;
         if (topLevelValues.containsKey(localNamespacePath)) return localNamespacePath;
         final var localQualifiedName = qualify(unit.packageName(), simpleName);
         if (topLevelValues.containsKey(localQualifiedName)) return localQualifiedName;
         for (final var imported : unit.imports()) {
-            if (!imported.onDemand() && imported.localName().equals(simpleName)
+            if (!imported.onDemand()
+                    && imported.localName().equals(simpleName)
                     && topLevelValues.containsKey(imported.qualifiedName())) {
                 return imported.qualifiedName();
             }
@@ -95,12 +106,13 @@ final class TopLevelValuePlanner {
         return namespaces.contains(localNamespace) ? localNamespace : target;
     }
 
-    private void visit(final Stmt.Var declaration,
-                       final Map<Stmt.Var, SourceValue> valueByDeclaration,
-                       final Map<Stmt.Var, Set<Stmt.Var>> dependencies,
-                       final IdentityHashMap<Stmt.Var, Integer> states,
-                       final Deque<Stmt.Var> stack,
-                       final List<SourceValue> result) {
+    private void visit(
+            final Stmt.Var declaration,
+            final Map<Stmt.Var, SourceValue> valueByDeclaration,
+            final Map<Stmt.Var, Set<Stmt.Var>> dependencies,
+            final IdentityHashMap<Stmt.Var, Integer> states,
+            final Deque<Stmt.Var> stack,
+            final List<SourceValue> result) {
         final var state = states.getOrDefault(declaration, 0);
         if (state == 2) return;
         if (state == 1) {
@@ -111,14 +123,16 @@ final class TopLevelValuePlanner {
             }
             Collections.reverse(cycle);
             cycle.add(declaration.name().lexeme());
-            Zeron.resolutionError(new ResolutionError(DiagnosticCatalog.TOP_LEVEL_INITIALIZATION_CYCLE,
+            diagnostics.abort(new ResolutionError(
+                    DiagnosticCatalog.TOP_LEVEL_INITIALIZATION_CYCLE,
                     declaration.name(),
                     "Top-level value initialization cycle: " + String.join(" -> ", cycle) + "."));
         }
         states.put(declaration, 1);
         stack.push(declaration);
-        dependencies.getOrDefault(declaration, Set.of()).forEach(dependency ->
-                visit(dependency, valueByDeclaration, dependencies, states, stack, result));
+        dependencies
+                .getOrDefault(declaration, Set.of())
+                .forEach(dependency -> visit(dependency, valueByDeclaration, dependencies, states, stack, result));
         stack.pop();
         states.put(declaration, 2);
         result.add(valueByDeclaration.get(declaration));

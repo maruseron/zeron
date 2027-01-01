@@ -1,8 +1,10 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.compile.CompilationOptions;
+import com.maruseron.zeron.project.ProjectManifest;
+import com.maruseron.zeron.project.StandardLibraryMode;
+
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.net.URLClassLoader;
@@ -14,7 +16,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import org.junit.BeforeClass;
 
 public final class ProjectManifestTest {
 
@@ -22,10 +23,12 @@ public final class ProjectManifestTest {
     public static void useCompiledStandardLibraryHome() {
         CompiledStandardLibraryFixture.homeDirectory();
     }
+
     @Test
     public void buildCommandCompilesUsingManifestRelativePaths() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-manifest-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var sourceRoot = projectRoot.resolve("src");
         final var entry = sourceRoot.resolve("app").resolve("Main.zn");
         final var output = projectRoot.resolve("build-output");
@@ -53,8 +56,9 @@ public final class ProjectManifestTest {
             assertFalse(Files.exists(output.resolve("app").resolve("Stale.class")));
             assertFalse(Files.exists(output.resolve("obsolete.txt")));
             try (final var loader = new URLClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(42, loader.loadClass("app.Main").getMethod("answer").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        42, loader.loadClass("app.Main").getMethod("answer").invoke(null));
             }
             assertFalse(Files.exists(projectRoot.resolve("dist")));
         } finally {
@@ -65,7 +69,8 @@ public final class ProjectManifestTest {
     @Test
     public void refusesToCleanAProjectDirectoryAsAnOutputDirectory() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-output-guard-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.writeString(manifest, """
@@ -74,8 +79,8 @@ public final class ProjectManifestTest {
                     source-roots = ["src"]
                     output = "."
                     """);
-            final var error = assertThrows(IllegalArgumentException.class,
-                    () -> Zeron.cleanOutputDirectory(projectRoot, List.of()));
+            final var error = assertThrows(
+                    IllegalArgumentException.class, () -> Zeron.cleanOutputDirectory(projectRoot, List.of()));
             assertTrue(error.getMessage().contains("project or repository"));
             assertTrue(Files.exists(manifest));
         } finally {
@@ -86,7 +91,8 @@ public final class ProjectManifestTest {
     @Test
     public void manifestResolvesDependencyPathsRelativeToItsDirectory() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-manifest-paths-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.writeString(manifest, """
@@ -104,7 +110,9 @@ public final class ProjectManifestTest {
             assertEquals(projectRoot.resolve("src/Main.zn"), configuration.entry());
             assertEquals(projectRoot.resolve("dist"), configuration.outputDirectory());
             assertEquals(List.of(projectRoot.resolve("lib/shared.jar")), configuration.libraryRoots());
-            assertEquals(List.of(projectRoot.resolve("host/classes"),
+            assertEquals(
+                    List.of(
+                            projectRoot.resolve("host/classes"),
                             projectRoot.resolve("../external/host.jar").normalize()),
                     configuration.javaClassPathRoots());
             assertEquals(StandardLibraryMode.DEFAULT, configuration.standardLibraryMode());
@@ -116,7 +124,8 @@ public final class ProjectManifestTest {
     @Test
     public void parsesExplicitStandardLibraryModes() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-manifest-modes-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         final var header = """
                 [project]
@@ -128,12 +137,12 @@ public final class ProjectManifestTest {
                 """;
         try {
             Files.writeString(manifest, header.formatted("source"));
-            assertEquals(StandardLibraryMode.SOURCE,
-                    ProjectManifest.load(manifest).standardLibraryMode());
+            assertEquals(
+                    StandardLibraryMode.SOURCE, ProjectManifest.load(manifest).standardLibraryMode());
 
             Files.writeString(manifest, header.formatted("compiled"));
-            assertEquals(StandardLibraryMode.COMPILED,
-                    ProjectManifest.load(manifest).standardLibraryMode());
+            assertEquals(
+                    StandardLibraryMode.COMPILED, ProjectManifest.load(manifest).standardLibraryMode());
         } finally {
             deleteTree(projectRoot);
         }
@@ -142,7 +151,8 @@ public final class ProjectManifestTest {
     @Test
     public void manifestRejectsUnknownKeysAndInvalidStandardLibraryMode() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-manifest-invalid-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.writeString(manifest, """
@@ -151,8 +161,7 @@ public final class ProjectManifestTest {
                     source-roots = ["src"]
                     typo = true
                     """);
-            final var unknownKey = assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest));
+            final var unknownKey = assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest));
             assertTrue(unknownKey.getMessage().contains("Unknown key"));
 
             Files.writeString(manifest, """
@@ -163,8 +172,7 @@ public final class ProjectManifestTest {
                     [platform]
                     stdlib = "automatic"
                     """);
-            final var invalidMode = assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest));
+            final var invalidMode = assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest));
             assertTrue(invalidMode.getMessage().contains("stdlib"));
 
             Files.writeString(manifest, """
@@ -172,8 +180,7 @@ public final class ProjectManifestTest {
                     entry = "src/Main.zn"
                     source-roots = ["src", 1]
                     """);
-            final var invalidArray = assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest));
+            final var invalidArray = assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest));
             assertTrue(invalidArray.getMessage().contains("source-roots"));
         } finally {
             deleteTree(projectRoot);
@@ -183,7 +190,8 @@ public final class ProjectManifestTest {
     @Test
     public void parsesAndRejectsMatchDispatchBuildPolicy() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-match-option-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -195,7 +203,8 @@ public final class ProjectManifestTest {
                     [build]
                     match-dispatch = "type-switch"
                     """);
-            assertEquals(CompilationOptions.MatchDispatchMode.TYPE_SWITCH,
+            assertEquals(
+                    CompilationOptions.MatchDispatchMode.TYPE_SWITCH,
                     ProjectManifest.load(manifest).compilationOptions().matchDispatchMode());
 
             Files.writeString(manifest, """
@@ -206,7 +215,8 @@ public final class ProjectManifestTest {
                     [build]
                     match-dispatch = "chain"
                     """);
-            assertEquals(CompilationOptions.MatchDispatchMode.CHAIN,
+            assertEquals(
+                    CompilationOptions.MatchDispatchMode.CHAIN,
                     ProjectManifest.load(manifest).compilationOptions().matchDispatchMode());
 
             Files.writeString(manifest, """
@@ -217,8 +227,9 @@ public final class ProjectManifestTest {
                     [build]
                     match-dispatch = "invalid"
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage().contains("match-dispatch"));
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
+                    .contains("match-dispatch"));
         } finally {
             deleteTree(projectRoot);
         }
@@ -227,7 +238,8 @@ public final class ProjectManifestTest {
     @Test
     public void resolvesNamedTargetsThroughBuildPolicyAndDefaults() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-targets-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -253,12 +265,17 @@ public final class ProjectManifestTest {
             final var project = ProjectManifest.load(manifest);
             assertEquals(java.util.Optional.of("app"), project.defaultTargetName());
             assertTrue(project.denyWarnings());
-            assertEquals(CompilationOptions.MatchDispatchMode.AUTO,
+            assertEquals(
+                    CompilationOptions.MatchDispatchMode.AUTO,
                     project.compilationOptions().matchDispatchMode());
             assertEquals(projectRoot.resolve("src/App.zn"), project.entry());
-            assertEquals(projectRoot.resolve("dist/app"), project.selectTarget(java.util.Optional.empty()).outputDirectory());
+            assertEquals(
+                    projectRoot.resolve("dist/app"),
+                    project.selectTarget(java.util.Optional.empty()).outputDirectory());
             assertTrue(project.selectTarget(java.util.Optional.empty()).denyWarnings());
-            assertEquals(projectRoot.resolve("out/bench"), project.selectTarget(java.util.Optional.of("bench")).outputDirectory());
+            assertEquals(
+                    projectRoot.resolve("out/bench"),
+                    project.selectTarget(java.util.Optional.of("bench")).outputDirectory());
             assertFalse(project.selectTarget(java.util.Optional.of("bench")).denyWarnings());
             assertEquals(3, project.effectiveTargets().size());
         } finally {
@@ -269,7 +286,8 @@ public final class ProjectManifestTest {
     @Test
     public void allowsOmittedProjectEntryWhenTheDefaultTargetSuppliesOne() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-target-entry-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -284,7 +302,9 @@ public final class ProjectManifestTest {
             final var project = ProjectManifest.load(manifest);
             assertEquals(projectRoot.resolve("src/App.zn"), project.entry());
             assertEquals(1, project.effectiveTargets().size());
-            assertEquals(projectRoot.resolve("dist/app"), project.targets().get("app").outputDirectory());
+            assertEquals(
+                    projectRoot.resolve("dist/app"),
+                    project.targets().get("app").outputDirectory());
         } finally {
             deleteTree(projectRoot);
         }
@@ -293,7 +313,8 @@ public final class ProjectManifestTest {
     @Test
     public void rejectsInvalidDefaultTargetsNamesAndSharedOutputs() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-target-invalid-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -303,8 +324,9 @@ public final class ProjectManifestTest {
                     source-roots = ["src"]
                     default-target = "missing"
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage().contains("default-target"));
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
+                    .contains("default-target"));
 
             Files.writeString(manifest, """
                     [project]
@@ -314,8 +336,9 @@ public final class ProjectManifestTest {
                     [targets."1bad"]
                     entry = "src/Main.zn"
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage().contains("Invalid target name"));
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
+                    .contains("Invalid target name"));
 
             Files.writeString(manifest, """
                     [project]
@@ -326,8 +349,9 @@ public final class ProjectManifestTest {
                     entry = "src/Main.zn"
                     output = "dist"
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage().contains("share output directory"));
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
+                    .contains("share output directory"));
         } finally {
             deleteTree(projectRoot);
         }
@@ -336,7 +360,8 @@ public final class ProjectManifestTest {
     @Test
     public void validatesCompileFailureRoots() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-compile-failure-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -365,8 +390,8 @@ public final class ProjectManifestTest {
                     [targets.app]
                     compile-failure-roots = ["tests/fixtures"]
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage()
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
                     .contains("only valid on a test target"));
 
             Files.writeString(manifest, """
@@ -379,8 +404,8 @@ public final class ProjectManifestTest {
                     kind = "test"
                     compile-failure-roots = ["src/fixtures"]
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage()
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
                     .contains("must not overlap a project source root"));
         } finally {
             deleteTree(projectRoot);
@@ -390,7 +415,8 @@ public final class ProjectManifestTest {
     @Test
     public void buildsEachSelectedTargetIntoItsOwnOutput() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-target-build-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             final var source = projectRoot.resolve("src");
@@ -426,7 +452,8 @@ public final class ProjectManifestTest {
     @Test
     public void commandLineWarningPolicyOverridesManifestAndTargetSettings() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-target-warnings-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             final var source = projectRoot.resolve("src");
@@ -451,7 +478,8 @@ public final class ProjectManifestTest {
     @Test
     public void rejectsAnUnknownPositionalTargetWithAvailableNames() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-target-unknown-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var manifest = projectRoot.resolve("zeron.toml");
         try {
             Files.createDirectories(projectRoot.resolve("src"));
@@ -476,7 +504,8 @@ public final class ProjectManifestTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

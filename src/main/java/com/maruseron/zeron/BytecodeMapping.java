@@ -90,7 +90,7 @@ final class BytecodeMapping {
         final var manifest = findManifest(target);
         if (manifest.isPresent()) {
             try {
-                final var workspace = ProjectAnalysisWorkspace.open(manifest.get());
+                final var workspace = ProjectAnalysisWorkspace.open(manifest.get(), Zeron::debug);
                 final var snapshot = workspace.analyze(Map.of());
                 snapshot.resolution().ifPresent(mapper::addResolution);
             } catch (final Exception ignored) {

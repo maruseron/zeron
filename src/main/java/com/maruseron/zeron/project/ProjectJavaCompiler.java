@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.project;
 
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.TreeSet;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
@@ -30,6 +31,15 @@ public final class ProjectJavaCompiler {
 
     private ProjectJavaCompiler() {}
 
+    /// Run-specific callbacks for compiler diagnostics and source-line registration.
+    public interface Host {
+        /// Reports a Java compilation diagnostic to the current compilation run.
+        void reportCompilationDiagnostic(Diagnostic diagnostic);
+
+        /// Registers source text so the run's renderer can show the diagnostic context.
+        void rememberSource(String sourcePath, String source);
+    }
+
     public static Path generatedClassDirectory(final Path targetOutputDirectory) {
         return targetOutputDirectory
                 .resolve(GENERATED_DIRECTORY)
@@ -37,7 +47,8 @@ public final class ProjectJavaCompiler {
                 .normalize();
     }
 
-    static List<Path> effectiveJavaClassPath(final Path targetOutputDirectory, final List<Path> configuredRoots) {
+    public static List<Path> effectiveJavaClassPath(
+            final Path targetOutputDirectory, final List<Path> configuredRoots) {
         final var entries = new ArrayList<Path>();
         final var generated = generatedClassDirectory(targetOutputDirectory);
         if (Files.isDirectory(generated)) entries.add(generated);
@@ -50,9 +61,13 @@ public final class ProjectJavaCompiler {
     /// Compiles every `.java` file under the configured roots into the target's generated Java
     /// directory. Returns true for an empty configuration or a no-op root, and false after
     /// reporting Java compiler errors.
-    static boolean compile(
-            final List<Path> sourceRoots, final List<Path> configuredClassPathRoots, final Path targetOutputDirectory)
+    public static boolean compile(
+            final List<Path> sourceRoots,
+            final List<Path> configuredClassPathRoots,
+            final Path targetOutputDirectory,
+            final Host host)
             throws IOException {
+        Objects.requireNonNull(host, "host");
         if (sourceRoots.isEmpty()) return true;
         final var sources = discoverSources(sourceRoots);
         if (sources.isEmpty()) return true;
@@ -60,7 +75,7 @@ public final class ProjectJavaCompiler {
         Files.createDirectories(generatedDirectory);
         final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
-            Zeron.reportCompilationDiagnostic(new Diagnostic(
+            host.reportCompilationDiagnostic(new Diagnostic(
                     DiagnosticCatalog.JAVA_COMPILATION_ERROR.code(),
                     Severity.ERROR,
                     "Java source compilation failed: the running JDK does not provide a Java compiler.",
@@ -93,7 +108,7 @@ public final class ProjectJavaCompiler {
                 final var task = compiler.getTask(null, fileManager, diagnostics, options, null, units);
                 succeeded = Boolean.TRUE.equals(task.call());
             } catch (final RuntimeException exception) {
-                Zeron.reportCompilationDiagnostic(new Diagnostic(
+                host.reportCompilationDiagnostic(new Diagnostic(
                         DiagnosticCatalog.JAVA_COMPILATION_ERROR.code(),
                         Severity.ERROR,
                         "Java source compilation failed: " + messageOf(exception),
@@ -109,10 +124,10 @@ public final class ProjectJavaCompiler {
         for (final var diagnostic : diagnostics.getDiagnostics()) {
             if (diagnostic.getKind() != javax.tools.Diagnostic.Kind.ERROR) continue;
             reportedError = true;
-            reportJavaError(diagnostic);
+            reportJavaError(diagnostic, host);
         }
         if (!succeeded && !reportedError) {
-            Zeron.reportCompilationDiagnostic(new Diagnostic(
+            host.reportCompilationDiagnostic(new Diagnostic(
                     DiagnosticCatalog.JAVA_COMPILATION_ERROR.code(),
                     Severity.ERROR,
                     "Java source compilation failed.",
@@ -140,7 +155,8 @@ public final class ProjectJavaCompiler {
         return List.copyOf(sources);
     }
 
-    private static void reportJavaError(final javax.tools.Diagnostic<? extends JavaFileObject> diagnostic) {
+    private static void reportJavaError(
+            final javax.tools.Diagnostic<? extends JavaFileObject> diagnostic, final Host host) {
         final var sourcePath = sourcePath(diagnostic.getSource());
         final var source = sourcePath == null ? null : readSource(sourcePath);
         final var pathText = sourcePath == null ? null : sourcePath.toString();
@@ -156,10 +172,10 @@ public final class ProjectJavaCompiler {
         final var start = new SourcePosition(line, column, startOffset);
         final var end =
                 source == null ? new SourcePosition(line, column, endOffset) : positionAtOffset(source, endOffset);
-        if (pathText != null && source != null) Zeron.rememberSource(pathText, source);
+        if (pathText != null && source != null) host.rememberSource(pathText, source);
         var message = diagnostic.getMessage(Locale.ROOT);
         if (message == null || message.isBlank()) message = "Java source compilation error.";
-        Zeron.reportCompilationDiagnostic(new Diagnostic(
+        host.reportCompilationDiagnostic(new Diagnostic(
                 DiagnosticCatalog.JAVA_COMPILATION_ERROR.code(),
                 Severity.ERROR,
                 message,

@@ -37,17 +37,17 @@ Source Java files in the formatting scope: **551** across `src/main/java`, `src/
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **31** | `legacy-baseline.txt` |
+| Architecture/state baseline entries | **26** | `legacy-baseline.txt` |
 | Forbidden import entries | 0 | `legacy-baseline.txt` (`import\|...`) |
 | Mutable static state entries in phase packages | 0 | `legacy-baseline.txt` (`static-state\|...`) |
-| Root-package file entries | 31 | `legacy-baseline.txt` (`root-file\|...`) |
+| Root-package file entries | 26 | `legacy-baseline.txt` (`root-file\|...`) |
 | Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 203 / 551 | `java-formatting-checklist.txt` |
+| Files on the formatting checklist | 241 / 551 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 348 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 310 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -116,16 +116,21 @@ exceptions.
 
 ### T4. Root package thinning
 
-- **Status:** In progress; baseline at 31 root classes.
+- **Status:** In progress; baseline at 26 root classes.
 - **Rule:** Keep `com.maruseron.zeron` for composition and launcher wiring; put feature code in
   focused subpackages (`cli`, `repl`, `format`, `project`, `tooling`).
-- **Baseline:** 31 `root-file` entries in `legacy-baseline.txt`.
+- **Baseline:** 26 `root-file` entries in `legacy-baseline.txt`.
 - **Done:** Moved `StandardLibrary` out of the root package to `ast` and split its catalog metadata
   into `domain.StandardLibraryInfo`, removing the root-file entry and 3 root import entries
   (baseline 66 -> 62 entries).
-- **Next work:** Split CLI parsing/execution, REPL, formatter, project workspace, and remaining
-  standard-library CLI mode helpers into focused packages, removing each baseline entry as its class
-  moves. Do not add new root classes without review.
+- **Done:** Moved `CanonicalStyle` and `SourceFormatter` into `format`, removing their two root-file
+  entries (baseline 31 -> 29).
+- **Done:** Moved `ProjectManifest`, `ProjectJavaCompiler`, and `StandardLibraryMode` into `project`;
+  extracted standard-library resolution and setup there, and injected the Java compiler's
+  diagnostic/source-registration host. Removed 3 root-file entries (baseline 29 -> 26).
+- **Next work:** Split CLI parsing/execution, REPL, and remaining command runners into focused
+  packages, removing each baseline entry as its class moves. Do not add new root classes without
+  review.
 
 ### T5. Exceptions, output, and diagnostics
 

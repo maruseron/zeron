@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.ProjectStandardLibraryResolver;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.junit.Test;
@@ -37,7 +38,10 @@ public final class StandardLibraryTest {
         return CompiledStandardLibraryFixture.urlClassLoader(
                 new URL[] {
                     Path.of("dist").toUri().toURL(),
-                    Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()
+                    ProjectStandardLibraryResolver.bundledStandardLibraryJar()
+                            .orElseThrow()
+                            .toUri()
+                            .toURL()
                 },
                 getClass().getClassLoader());
     }
@@ -1131,7 +1135,10 @@ public final class StandardLibraryTest {
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[] {
                         Path.of("dist").toUri().toURL(),
-                        Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL()
+                        ProjectStandardLibraryResolver.bundledStandardLibraryJar()
+                                .orElseThrow()
+                                .toUri()
+                                .toURL()
                     },
                     getClass().getClassLoader())) {
                 assertEquals(
@@ -1670,7 +1677,10 @@ public final class StandardLibraryTest {
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
                     new java.net.URL[] {
                         Path.of("dist").toUri().toURL(),
-                        Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL(),
+                        ProjectStandardLibraryResolver.bundledStandardLibraryJar()
+                                .orElseThrow()
+                                .toUri()
+                                .toURL(),
                         libraryRoot.toUri().toURL()
                     },
                     getClass().getClassLoader())) {

@@ -1,22 +1,22 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.CompiledStandardLibraryFixture;
+import com.maruseron.zeron.project.ProjectManifest;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
-import javax.tools.ToolProvider;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import javax.tools.ToolProvider;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import org.junit.BeforeClass;
 
 public final class ProjectJavaBuildTest {
 
@@ -24,6 +24,7 @@ public final class ProjectJavaBuildTest {
     public static void useCompiledStandardLibraryHome() {
         CompiledStandardLibraryFixture.homeDirectory();
     }
+
     private record CliResult(int status, String output, String error) {
         String combined() {
             return output + error;
@@ -44,14 +45,14 @@ public final class ProjectJavaBuildTest {
             System.setOut(originalOut);
             System.setErr(originalErr);
         }
-        return new CliResult(status, output.toString(StandardCharsets.UTF_8),
-                errors.toString(StandardCharsets.UTF_8));
+        return new CliResult(status, output.toString(StandardCharsets.UTF_8), errors.toString(StandardCharsets.UTF_8));
     }
 
     @Test
     public void manifestResolvesAndValidatesJavaBuildSources() throws Exception {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-java-build-manifest-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         try {
             final var manifest = root.resolve("zeron.toml");
             Files.createDirectories(root.resolve("src"));
@@ -75,8 +76,8 @@ public final class ProjectJavaBuildTest {
                     [dependencies]
                     java-build-sources = ["missing"]
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage()
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
                     .contains("java-build-sources"));
 
             Files.writeString(root.resolve("java-file"), "not a directory");
@@ -88,8 +89,8 @@ public final class ProjectJavaBuildTest {
                     [dependencies]
                     java-build-sources = ["java-file"]
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage()
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
                     .contains("not a directory"));
 
             Files.createDirectories(root.resolve("dist/java-src"));
@@ -102,8 +103,8 @@ public final class ProjectJavaBuildTest {
                     [dependencies]
                     java-build-sources = ["dist/java-src"]
                     """);
-            assertTrue(assertThrows(IllegalArgumentException.class,
-                    () -> ProjectManifest.load(manifest)).getMessage()
+            assertTrue(assertThrows(IllegalArgumentException.class, () -> ProjectManifest.load(manifest))
+                    .getMessage()
                     .contains("overlap"));
         } finally {
             deleteTree(root);
@@ -113,7 +114,8 @@ public final class ProjectJavaBuildTest {
     @Test
     public void buildRunAndTestUseCompiledLocalJavaSources() throws Exception {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-java-build-project-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         try {
             final var manifest = root.resolve("zeron.toml");
             Files.createDirectories(root.resolve("src/app"));
@@ -208,14 +210,13 @@ public final class ProjectJavaBuildTest {
             assertEquals(run.combined(), 0, run.status());
 
             final var report = root.resolve("reports/test.json");
-            final var test = run("test", "unit", "--manifest", manifest.toString(),
-                    "--report", report.toString());
+            final var test = run("test", "unit", "--manifest", manifest.toString(), "--report", report.toString());
             assertEquals(test.combined(), 0, test.status());
             final var reportText = Files.readString(report, StandardCharsets.UTF_8);
             assertTrue(reportText, reportText.contains("\"name\":\"app.usesLocalJava\""));
             assertTrue(reportText, reportText.contains("\"status\":\"passed\""));
-            assertTrue(test.combined(),
-                    test.combined().contains("compile-failure test app.fixtureUsesLocalJava ... ok"));
+            assertTrue(
+                    test.combined(), test.combined().contains("compile-failure test app.fixtureUsesLocalJava ... ok"));
             assertTrue(Files.isRegularFile(root.resolve("dist/unit/java/local/Adapter.class")));
         } finally {
             deleteTree(root);
@@ -225,7 +226,8 @@ public final class ProjectJavaBuildTest {
     @Test
     public void compilesLocalJavaSourcesIntoEachTargetOutput() throws Exception {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-java-target-outputs-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         try {
             final var manifest = root.resolve("zeron.toml");
             Files.createDirectories(root.resolve("src/app"));
@@ -255,8 +257,10 @@ public final class ProjectJavaBuildTest {
                     [targets.bench]
                     entry = "src/bench/Bench.zn"
                     """);
-            assertEquals(0, run("build", "app", "--manifest", manifest.toString()).status());
-            assertEquals(0, run("build", "bench", "--manifest", manifest.toString()).status());
+            assertEquals(
+                    0, run("build", "app", "--manifest", manifest.toString()).status());
+            assertEquals(
+                    0, run("build", "bench", "--manifest", manifest.toString()).status());
             assertTrue(Files.isRegularFile(root.resolve("dist/app/java/local/TargetInfo.class")));
             assertTrue(Files.isRegularFile(root.resolve("dist/bench/java/local/TargetInfo.class")));
             assertTrue(Files.isRegularFile(root.resolve("dist/app/app/App.class")));
@@ -269,7 +273,8 @@ public final class ProjectJavaBuildTest {
     @Test
     public void javaCompilationErrorsReportSourceLocationsAndJson() throws Exception {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-java-compile-error-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         try {
             final var manifest = root.resolve("zeron.toml");
             Files.createDirectories(root.resolve("src/app"));
@@ -318,7 +323,8 @@ public final class ProjectJavaBuildTest {
     @Test
     public void generatedLocalClassesTakePrecedenceOverConfiguredClasspath() throws Exception {
         final var root = Files.createTempDirectory(Path.of("target"), "zeron-java-precedence-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         try {
             final var manifest = root.resolve("zeron.toml");
             Files.createDirectories(root.resolve("src/app"));
@@ -368,19 +374,20 @@ public final class ProjectJavaBuildTest {
         final var compiler = ToolProvider.getSystemJavaCompiler();
         assertTrue("JDK compiler is required for this test.", compiler != null);
         Files.createDirectories(outputDirectory);
-        final var fileManager = compiler.getStandardFileManager(null, java.util.Locale.ROOT,
-                StandardCharsets.UTF_8);
+        final var fileManager = compiler.getStandardFileManager(null, java.util.Locale.ROOT, StandardCharsets.UTF_8);
         try (fileManager) {
             final var units = fileManager.getJavaFileObjectsFromPaths(List.of(source));
             final var options = List.of("-d", outputDirectory.toString(), "-proc:none");
-            assertTrue(compiler.getTask(null, fileManager, null, options, null, units).call());
+            assertTrue(compiler.getTask(null, fileManager, null, options, null, units)
+                    .call());
         }
     }
 
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

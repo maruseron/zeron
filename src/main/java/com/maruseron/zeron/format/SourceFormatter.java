@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.format;
 
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.diagnostic.Diagnostic;
@@ -17,9 +17,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-final class SourceFormatter {
-    record Result(Optional<String> formattedSource, List<Diagnostic> diagnostics) {
-        Result {
+public final class SourceFormatter {
+    public record Result(Optional<String> formattedSource, List<Diagnostic> diagnostics) {
+        public Result {
             Objects.requireNonNull(formattedSource);
             diagnostics = List.copyOf(diagnostics);
         }
@@ -27,7 +27,7 @@ final class SourceFormatter {
 
     private SourceFormatter() {}
 
-    static Result format(final String source, final String sourcePath, final CanonicalStyle style) {
+    public static Result format(final String source, final String sourcePath, final CanonicalStyle style) {
         final ScanResult scan = Scanner.from(source, sourcePath).scanWithDiagnostics();
         final var parse = Parser.of(scan).parseCompilationUnitWithDiagnostics(sourcePath);
         if (parse.diagnostics().stream().anyMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
@@ -59,7 +59,8 @@ final class SourceFormatter {
     }
 
     private static List<Token> sortImports(final List<Token> input) {
-        final var tokens = input.stream().filter(token -> token.type() != TokenType.EOF).toList();
+        final var tokens =
+                input.stream().filter(token -> token.type() != TokenType.EOF).toList();
         var firstImport = -1;
         for (var index = 0; index < tokens.size(); index++) {
             final var token = tokens.get(index);
@@ -67,8 +68,10 @@ final class SourceFormatter {
                 firstImport = index;
                 break;
             }
-            if (!token.type().isComment() && token.type() != TokenType.PACKAGE
-                    && token.type() != TokenType.IDENTIFIER && token.type() != TokenType.DOT
+            if (!token.type().isComment()
+                    && token.type() != TokenType.PACKAGE
+                    && token.type() != TokenType.IDENTIFIER
+                    && token.type() != TokenType.DOT
                     && token.type() != TokenType.SEMICOLON) {
                 break;
             }
@@ -79,8 +82,8 @@ final class SourceFormatter {
         var importIndex = firstImport;
         while (importIndex < tokens.size() && tokens.get(importIndex).type() == TokenType.IMPORT) {
             var semicolonIndex = importIndex + 1;
-            while (semicolonIndex < tokens.size()
-                    && tokens.get(semicolonIndex).type() != TokenType.SEMICOLON) semicolonIndex++;
+            while (semicolonIndex < tokens.size() && tokens.get(semicolonIndex).type() != TokenType.SEMICOLON)
+                semicolonIndex++;
             if (semicolonIndex >= tokens.size()) return input;
             if (tokens.subList(importIndex, semicolonIndex + 1).stream()
                     .anyMatch(token -> token.type().isComment())) return input;
@@ -97,7 +100,8 @@ final class SourceFormatter {
                     .takeWhile(token -> token.type() != TokenType.AS)
                     .map(Token::lexeme)
                     .reduce("", String::concat);
-            final var localName = importBody.get(aliasIndex >= 0 ? aliasIndex + 1 : importBody.size() - 1)
+            final var localName = importBody
+                    .get(aliasIndex >= 0 ? aliasIndex + 1 : importBody.size() - 1)
                     .lexeme();
             imports.add(new ImportSegment(importIndex, semicolonIndex, name, localName));
             var next = semicolonIndex + 1;
@@ -110,7 +114,8 @@ final class SourceFormatter {
         if (imports.stream().map(ImportSegment::localName).distinct().count() != imports.size()) return input;
 
         final var importTokens = new ArrayList<Token>();
-        imports.stream().sorted(java.util.Comparator.comparing(ImportSegment::qualifiedName))
+        imports.stream()
+                .sorted(java.util.Comparator.comparing(ImportSegment::qualifiedName))
                 .forEach(segment -> importTokens.addAll(tokens.subList(segment.start(), segment.end() + 1)));
 
         final var output = new ArrayList<Token>();
@@ -143,7 +148,8 @@ final class SourceFormatter {
             }
             if (braceDepth == 0 && type == TokenType.CLASS && isOnceClassHeader(input, index)) {
                 var cursor = index + 1;
-                while (cursor < input.size() && input.get(cursor).type() != TokenType.LEFT_BRACE
+                while (cursor < input.size()
+                        && input.get(cursor).type() != TokenType.LEFT_BRACE
                         && input.get(cursor).type() != TokenType.SEMICOLON
                         && input.get(cursor).type() != TokenType.EOF) {
                     cursor++;
@@ -157,7 +163,8 @@ final class SourceFormatter {
             }
             if (braceDepth == onceClassBodyDepth && (type == TokenType.PUBLIC || type == TokenType.PRIVATE)) {
                 final var onceIndex = TokenFormatter.nextNonCommentIndex(input, index + 1);
-                if (onceIndex < input.size() && input.get(onceIndex).type() == TokenType.IDENTIFIER
+                if (onceIndex < input.size()
+                        && input.get(onceIndex).type() == TokenType.IDENTIFIER
                         && input.get(onceIndex).lexeme().equals("once")) {
                     final var constructorIndex = TokenFormatter.nextNonCommentIndex(input, onceIndex + 1);
                     if (constructorIndex < input.size()
@@ -247,7 +254,8 @@ final class SourceFormatter {
                 formatToken(index, token);
             }
             if (lineLength > 0) newline();
-            while (output.length() > 1 && output.charAt(output.length() - 1) == '\n'
+            while (output.length() > 1
+                    && output.charAt(output.length() - 1) == '\n'
                     && output.charAt(output.length() - 2) == '\n') {
                 output.setLength(output.length() - 1);
             }
@@ -291,8 +299,10 @@ final class SourceFormatter {
                 previousIndex = index;
                 return;
             }
-            if (lineLength == 0 && type != TokenType.RIGHT_BRACE
-                    && type != TokenType.RIGHT_PAREN && type != TokenType.RIGHT_BRACKET
+            if (lineLength == 0
+                    && type != TokenType.RIGHT_BRACE
+                    && type != TokenType.RIGHT_PAREN
+                    && type != TokenType.RIGHT_BRACKET
                     && type != TokenType.SEMICOLON) {
                 indent();
             }
@@ -306,8 +316,8 @@ final class SourceFormatter {
                     append(token.lexeme());
                     declarationClauseActive = true;
                     declarationClauseKeyword = token.lexeme();
-                    declarationClauseAlignIndent = blockIndent + style.indentWidth()
-                            + token.lexeme().length() + 1;
+                    declarationClauseAlignIndent =
+                            blockIndent + style.indentWidth() + token.lexeme().length() + 1;
                     previous = type;
                     previousIndex = index;
                     return;
@@ -315,8 +325,10 @@ final class SourceFormatter {
                 declarationClauseActive = true;
                 declarationClauseKeyword = token.lexeme();
             }
-            if (declarationHeaderDepth == braceDepth && !declarationNameSeen
-                    && type == TokenType.IDENTIFIER && !isInsideGenericArguments(index)) {
+            if (declarationHeaderDepth == braceDepth
+                    && !declarationNameSeen
+                    && type == TokenType.IDENTIFIER
+                    && !isInsideGenericArguments(index)) {
                 declarationNameSeen = true;
             }
             if (type == TokenType.RIGHT_BRACE) {
@@ -339,9 +351,7 @@ final class SourceFormatter {
                 var blankAfter = false;
                 if (braceDepth == 0) {
                     if (currentImport) {
-                        blankAfter = hasNextImport(index)
-                                ? !sameImportRoot(index)
-                                : next != TokenType.EOF;
+                        blankAfter = hasNextImport(index) ? !sameImportRoot(index) : next != TokenType.EOF;
                     } else if (currentPackage) {
                         blankAfter = true;
                     } else {
@@ -350,7 +360,8 @@ final class SourceFormatter {
                 } else if (isDeclarationMemberLevel()) {
                     blankAfter = !isExternalDeclarationMember()
                             && !isBetweenFieldDeclarations(index)
-                            && next != TokenType.RIGHT_BRACE && next != TokenType.EOF;
+                            && next != TokenType.RIGHT_BRACE
+                            && next != TokenType.EOF;
                 }
                 if (isTrailingLineComment(index)) blankLineAfterTrailingComment = blankAfter;
                 else if (blankAfter) blankLine();
@@ -415,21 +426,24 @@ final class SourceFormatter {
             if (type == TokenType.COMMA) {
                 trimSpace();
                 append(token.lexeme());
-                if (declarationHeaderWrapped && declarationHeaderDepth == braceDepth
-                        && parentheses.isEmpty() && bracketDepth == 0
+                if (declarationHeaderWrapped
+                        && declarationHeaderDepth == braceDepth
+                        && parentheses.isEmpty()
+                        && bracketDepth == 0
                         && isInsideGenericArguments(index)
-                        && lineLength + declarationHeaderRemainderLength(index, false)
-                                > style.maximumLineLength()) {
+                        && lineLength + declarationHeaderRemainderLength(index, false) > style.maximumLineLength()) {
                     newline();
                     indentBy(blockIndent + style.indentWidth());
-                } else if (declarationClauseActive && declarationHeaderWrapped
+                } else if (declarationClauseActive
+                        && declarationHeaderWrapped
                         && declarationHeaderDepth == braceDepth
-                        && parentheses.isEmpty() && bracketDepth == 0
+                        && parentheses.isEmpty()
+                        && bracketDepth == 0
                         && !isInsideGenericArguments(index)) {
                     newline();
                     indentBy(declarationClauseAlignIndent);
-                } else if (!parentheses.isEmpty() && parentheses.peek().wrapped()
-                        && !isInsideGenericArguments(index)) newline();
+                } else if (!parentheses.isEmpty() && parentheses.peek().wrapped() && !isInsideGenericArguments(index))
+                    newline();
                 else space();
                 previous = type;
                 previousIndex = index;
@@ -458,7 +472,8 @@ final class SourceFormatter {
                 previousIndex = index;
                 return;
             }
-            if (type == TokenType.EQUAL && functionDeclaration
+            if (type == TokenType.EQUAL
+                    && functionDeclaration
                     && flatStatementLength(index + 1) + lineLength + 1 > style.maximumLineLength()) {
                 if (needsSpace(previous, type, index)) space();
                 append(token.lexeme());
@@ -501,10 +516,13 @@ final class SourceFormatter {
                 previousIndex = index;
                 return;
             }
-            if (type == TokenType.PLUS && declarationClauseActive && declarationHeaderWrapped
+            if (type == TokenType.PLUS
+                    && declarationClauseActive
+                    && declarationHeaderWrapped
                     && "requires".equals(declarationClauseKeyword)
                     && declarationHeaderDepth == braceDepth
-                    && parentheses.isEmpty() && bracketDepth == 0
+                    && parentheses.isEmpty()
+                    && bracketDepth == 0
                     && !isInsideGenericArguments(index)) {
                 if (needsSpace(previous, type, index)) space();
                 append(token.lexeme());
@@ -514,7 +532,8 @@ final class SourceFormatter {
                 previousIndex = index;
                 return;
             }
-            if (isExpressionBreakOperator(type) && !genericAngles.contains(index)
+            if (isExpressionBreakOperator(type)
+                    && !genericAngles.contains(index)
                     && !isInsideGenericArguments(index)
                     && !isHandlerArrowGreater(index)
                     && !(type == TokenType.IS && isDeclarationConformanceClause(index))
@@ -540,8 +559,8 @@ final class SourceFormatter {
         }
 
         private void closeBrace(final int index, final TokenType next) {
-            final var dataClassInitializerEnd = !dataClassInitializerBodyDepths.isEmpty()
-                    && dataClassInitializerBodyDepths.peek() == braceDepth;
+            final var dataClassInitializerEnd =
+                    !dataClassInitializerBodyDepths.isEmpty() && dataClassInitializerBodyDepths.peek() == braceDepth;
             if (dataClassInitializerEnd) dataClassInitializerBodyDepths.pop();
             if (lineLength > 0) newline();
             blockIndent = Math.max(0, blockIndent - style.indentWidth());
@@ -552,8 +571,7 @@ final class SourceFormatter {
             if (!declarationBodyDepths.isEmpty() && declarationBodyDepths.peek() > braceDepth) {
                 declarationBodyDepths.pop();
             }
-            if (!externalDeclarationBodyDepths.isEmpty()
-                    && externalDeclarationBodyDepths.peek() > braceDepth) {
+            if (!externalDeclarationBodyDepths.isEmpty() && externalDeclarationBodyDepths.peek() > braceDepth) {
                 externalDeclarationBodyDepths.pop();
             }
             indent();
@@ -564,13 +582,18 @@ final class SourceFormatter {
                 functionParameterOpenIndex = -1;
             }
             final var memberEnd = (isDeclarationMemberLevel() || dataClassInitializerEnd)
-                    && next != TokenType.RIGHT_BRACE && next != TokenType.SEMICOLON && next != TokenType.EOF;
+                    && next != TokenType.RIGHT_BRACE
+                    && next != TokenType.SEMICOLON
+                    && next != TokenType.EOF;
             if (isTrailingLineComment(index)) {
                 blankLineAfterTrailingComment = braceDepth == 0 || memberEnd;
             } else if (next == TokenType.ELSE) space();
-            else if (next == TokenType.SEMICOLON || next == TokenType.RIGHT_PAREN
-                    || next == TokenType.RIGHT_BRACKET || next == TokenType.DOT
-                    || next == TokenType.HUH_DOT || next == TokenType.COLON_COLON
+            else if (next == TokenType.SEMICOLON
+                    || next == TokenType.RIGHT_PAREN
+                    || next == TokenType.RIGHT_BRACKET
+                    || next == TokenType.DOT
+                    || next == TokenType.HUH_DOT
+                    || next == TokenType.COLON_COLON
                     || next == TokenType.COMMA) {
                 if (next == TokenType.COMMA) space();
             } else if (braceDepth == 0 || memberEnd) blankLine();
@@ -596,8 +619,8 @@ final class SourceFormatter {
             if (openIndex == functionParameterOpenIndex) {
                 return functionHeaderLength(openIndex) > style.maximumLineLength();
             }
-            return delimitedLength(openIndex, TokenType.LEFT_PAREN, TokenType.RIGHT_PAREN)
-                    + lineLength > style.maximumLineLength();
+            return delimitedLength(openIndex, TokenType.LEFT_PAREN, TokenType.RIGHT_PAREN) + lineLength
+                    > style.maximumLineLength();
         }
 
         private int functionHeaderLength(final int openIndex) {
@@ -613,11 +636,14 @@ final class SourceFormatter {
                     final var token = tokens.get(index);
                     final var type = token.type();
                     if (type.isComment()) continue;
-                    if (parametersClosed && (type == TokenType.PERFORMS || type == TokenType.THROWS
-                            || type == TokenType.EQUAL || type == TokenType.LEFT_BRACE
-                            || type == TokenType.SEMICOLON || type == TokenType.RIGHT_BRACE)) {
-                        if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE
-                                || type == TokenType.SEMICOLON) {
+                    if (parametersClosed
+                            && (type == TokenType.PERFORMS
+                                    || type == TokenType.THROWS
+                                    || type == TokenType.EQUAL
+                                    || type == TokenType.LEFT_BRACE
+                                    || type == TokenType.SEMICOLON
+                                    || type == TokenType.RIGHT_BRACE)) {
+                        if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE || type == TokenType.SEMICOLON) {
                             previous = previousType;
                             previousIndex = previousTokenIndex;
                             if (needsSpace(previousType, type, index)) length++;
@@ -646,8 +672,8 @@ final class SourceFormatter {
         private int functionStart(final int openIndex) {
             for (var index = openIndex - 1; index >= 0; index--) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE
-                        || type == TokenType.RIGHT_BRACE) return index + 1;
+                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE)
+                    return index + 1;
             }
             return 0;
         }
@@ -663,8 +689,10 @@ final class SourceFormatter {
                         continue;
                     }
                 }
-                if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE
-                        || type == TokenType.SEMICOLON || type == TokenType.EOF) break;
+                if (type == TokenType.EQUAL
+                        || type == TokenType.LEFT_BRACE
+                        || type == TokenType.SEMICOLON
+                        || type == TokenType.EOF) break;
             }
             return -1;
         }
@@ -676,9 +704,12 @@ final class SourceFormatter {
             final var start = functionStart(openIndex);
             for (var index = start; index < openIndex; index++) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.EQUAL || type == TokenType.ARROW
-                        || type == TokenType.RETURN || type == TokenType.IF
-                        || type == TokenType.WHILE || type == TokenType.FOR) return false;
+                if (type == TokenType.EQUAL
+                        || type == TokenType.ARROW
+                        || type == TokenType.RETURN
+                        || type == TokenType.IF
+                        || type == TokenType.WHILE
+                        || type == TokenType.FOR) return false;
             }
             return true;
         }
@@ -696,8 +727,7 @@ final class SourceFormatter {
             var startIndex = endIndex - 1;
             while (startIndex >= 0) {
                 final var type = tokens.get(startIndex).type();
-                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE
-                        || type == TokenType.RIGHT_BRACE) break;
+                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE) break;
                 startIndex--;
             }
             return isFieldDeclarationStartingAt(startIndex + 1);
@@ -707,8 +737,10 @@ final class SourceFormatter {
             var nameIndex = nextNonCommentIndex(tokens, startIndex);
             while (nameIndex < tokens.size()) {
                 final var type = tokens.get(nameIndex).type();
-                if (type != TokenType.PUBLIC && type != TokenType.PRIVATE
-                        && type != TokenType.MUT && type != TokenType.STATIC) break;
+                if (type != TokenType.PUBLIC
+                        && type != TokenType.PRIVATE
+                        && type != TokenType.MUT
+                        && type != TokenType.STATIC) break;
                 nameIndex = nextNonCommentIndex(tokens, nameIndex + 1);
             }
             if (nameIndex >= tokens.size() || tokens.get(nameIndex).type() != TokenType.IDENTIFIER) return false;
@@ -717,8 +749,7 @@ final class SourceFormatter {
         }
 
         private boolean isExternalDeclarationMember() {
-            return !externalDeclarationBodyDepths.isEmpty()
-                    && externalDeclarationBodyDepths.peek() == braceDepth;
+            return !externalDeclarationBodyDepths.isEmpty() && externalDeclarationBodyDepths.peek() == braceDepth;
         }
 
         private boolean isExternalDeclarationBodyOpen(final int braceIndex) {
@@ -726,8 +757,7 @@ final class SourceFormatter {
             var foundExternal = false;
             for (var index = braceIndex - 1; index >= 0; index--) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON) break;
+                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE || type == TokenType.SEMICOLON) break;
                 if (type == TokenType.CLASS) foundClass = true;
                 else if (type == TokenType.EXTERNAL) foundExternal = true;
             }
@@ -744,8 +774,7 @@ final class SourceFormatter {
             var foundExternal = false;
             for (var index = endIndex - 1; index >= 0; index--) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON) break;
+                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE || type == TokenType.SEMICOLON) break;
                 if (type == TokenType.FN) foundFunction = true;
                 else if (type == TokenType.EXTERNAL) foundExternal = true;
             }
@@ -757,8 +786,10 @@ final class SourceFormatter {
             var foundExternal = false;
             for (var index = startIndex; index < tokens.size(); index++) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON || type == TokenType.EOF) break;
+                if (type == TokenType.LEFT_BRACE
+                        || type == TokenType.RIGHT_BRACE
+                        || type == TokenType.SEMICOLON
+                        || type == TokenType.EOF) break;
                 if (type == TokenType.FN) foundFunction = true;
                 else if (type == TokenType.EXTERNAL) foundExternal = true;
             }
@@ -768,11 +799,15 @@ final class SourceFormatter {
         private boolean isDeclarationBodyOpen(final int braceIndex) {
             for (var index = braceIndex - 1; index >= 0; index--) {
                 final var token = tokens.get(index);
-                if (token.type() == TokenType.LEFT_BRACE || token.type() == TokenType.RIGHT_BRACE
+                if (token.type() == TokenType.LEFT_BRACE
+                        || token.type() == TokenType.RIGHT_BRACE
                         || token.type() == TokenType.SEMICOLON) return false;
-                if (token.type() == TokenType.CLASS || token.type() == TokenType.CONTRACT
-                        || token.type() == TokenType.EFFECT || token.type() == TokenType.EXTENSION
-                        || token.type() == TokenType.WITNESS || token.type() == TokenType.OBJECT) return true;
+                if (token.type() == TokenType.CLASS
+                        || token.type() == TokenType.CONTRACT
+                        || token.type() == TokenType.EFFECT
+                        || token.type() == TokenType.EXTENSION
+                        || token.type() == TokenType.WITNESS
+                        || token.type() == TokenType.OBJECT) return true;
                 if (token.type() == TokenType.IDENTIFIER && token.lexeme().equals("implementation")) return true;
             }
             return false;
@@ -781,35 +816,40 @@ final class SourceFormatter {
         private String dataClassNameForBodyOpen(final int braceIndex) {
             for (var index = braceIndex - 1; index >= 0; index--) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON) return null;
+                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE || type == TokenType.SEMICOLON)
+                    return null;
                 if (type != TokenType.CLASS) continue;
                 final var dataIndex = previousNonCommentIndex(tokens, index);
-                if (dataIndex < 0 || tokens.get(dataIndex).type() != TokenType.IDENTIFIER
+                if (dataIndex < 0
+                        || tokens.get(dataIndex).type() != TokenType.IDENTIFIER
                         || !tokens.get(dataIndex).lexeme().equals("data")) return null;
                 final var nameIndex = nextNonCommentIndex(tokens, index + 1);
                 return nameIndex < tokens.size() && tokens.get(nameIndex).type() == TokenType.IDENTIFIER
-                        ? tokens.get(nameIndex).lexeme() : null;
+                        ? tokens.get(nameIndex).lexeme()
+                        : null;
             }
             return null;
         }
 
         private boolean isDataClassInitializerBodyOpen(final int braceIndex) {
-            if (dataClassBodies.isEmpty() || dataClassBodies.peek().depth() != braceDepth
+            if (dataClassBodies.isEmpty()
+                    || dataClassBodies.peek().depth() != braceDepth
                     || !isDeclarationMemberLevel()) return false;
             var start = braceIndex - 1;
             while (start >= 0) {
                 final var type = tokens.get(start).type();
-                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE
-                        || type == TokenType.RIGHT_BRACE) break;
+                if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE) break;
                 start--;
             }
             final var nameIndex = nextNonCommentIndex(tokens, start + 1);
-            if (nameIndex >= braceIndex || tokens.get(nameIndex).type() != TokenType.IDENTIFIER
-                    || !tokens.get(nameIndex).lexeme().equals(dataClassBodies.peek().name())) return false;
+            if (nameIndex >= braceIndex
+                    || tokens.get(nameIndex).type() != TokenType.IDENTIFIER
+                    || !tokens.get(nameIndex)
+                            .lexeme()
+                            .equals(dataClassBodies.peek().name())) return false;
             final var afterName = nextNonCommentIndex(tokens, nameIndex + 1);
-            return afterName == braceIndex || afterName < braceIndex
-                    && tokens.get(afterName).type() == TokenType.PERFORMS;
+            return afterName == braceIndex
+                    || afterName < braceIndex && tokens.get(afterName).type() == TokenType.PERFORMS;
         }
 
         private boolean isFunctionHeaderToken(final int index) {
@@ -818,8 +858,8 @@ final class SourceFormatter {
             }
             for (var cursor = functionParameterOpenIndex + 1; cursor < index; cursor++) {
                 final var type = tokens.get(cursor).type();
-                if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE
-                        || type == TokenType.SEMICOLON) return false;
+                if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE || type == TokenType.SEMICOLON)
+                    return false;
             }
             return true;
         }
@@ -828,22 +868,26 @@ final class SourceFormatter {
             var length = 0;
             for (var index = start; index < tokens.size(); index++) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.EQUAL || type == TokenType.LEFT_BRACE
-                        || type == TokenType.SEMICOLON || type == TokenType.EOF) break;
+                if (type == TokenType.EQUAL
+                        || type == TokenType.LEFT_BRACE
+                        || type == TokenType.SEMICOLON
+                        || type == TokenType.EOF) break;
                 if (!type.isComment()) length += tokens.get(index).lexeme().length() + 1;
             }
             return length;
         }
 
         private static boolean isDeclarationStart(final TokenType type) {
-            return type == TokenType.CLASS || type == TokenType.CONTRACT || type == TokenType.TYPE
+            return type == TokenType.CLASS
+                    || type == TokenType.CONTRACT
+                    || type == TokenType.TYPE
                     || type == TokenType.WITNESS;
         }
 
         private void beginDeclarationHeader(final int index, final boolean stopAtEquals) {
             declarationHeaderDepth = braceDepth;
-            declarationHeaderWrapped = lineLength + declarationHeaderRemainderLength(index, stopAtEquals)
-                    > style.maximumLineLength();
+            declarationHeaderWrapped =
+                    lineLength + declarationHeaderRemainderLength(index, stopAtEquals) > style.maximumLineLength();
             declarationNameSeen = false;
             declarationClauseActive = false;
             declarationClauseKeyword = "";
@@ -886,7 +930,8 @@ final class SourceFormatter {
                     previous = previousType;
                     previousIndex = previousTokenIndex;
                     if (first) {
-                        if (lineLength > 0 && needsSpace(previousType, type, index)
+                        if (lineLength > 0
+                                && needsSpace(previousType, type, index)
                                 && output.charAt(output.length() - 1) != ' '
                                 && output.charAt(output.length() - 1) != '\n'
                                 && output.charAt(output.length() - 1) != '\r') {
@@ -900,7 +945,8 @@ final class SourceFormatter {
                     first = false;
                     previousType = type;
                     previousTokenIndex = index;
-                    if (type == TokenType.LEFT_BRACE || type == TokenType.SEMICOLON
+                    if (type == TokenType.LEFT_BRACE
+                            || type == TokenType.SEMICOLON
                             || type == TokenType.EOF
                             || stopAtEquals && type == TokenType.EQUAL) {
                         break;
@@ -916,8 +962,8 @@ final class SourceFormatter {
         private boolean isDeclarationConformanceClause(final int index) {
             for (var cursor = index - 1; cursor >= 0; cursor--) {
                 final var type = tokens.get(cursor).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON) return false;
+                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE || type == TokenType.SEMICOLON)
+                    return false;
                 if (type == TokenType.CLASS || type == TokenType.CONTRACT || type == TokenType.EFFECT) return true;
             }
             return false;
@@ -927,15 +973,12 @@ final class SourceFormatter {
             var depth = 0;
             for (var cursor = 0; cursor < index; cursor++) {
                 if (tokens.get(cursor).type() == TokenType.LESS && genericAngles.contains(cursor)) depth++;
-                else if (tokens.get(cursor).type() == TokenType.GREATER
-                        && genericAngles.contains(cursor)) depth--;
+                else if (tokens.get(cursor).type() == TokenType.GREATER && genericAngles.contains(cursor)) depth--;
             }
             return depth > 0;
         }
 
-        private int delimitedLength(final int openIndex,
-                                    final TokenType opening,
-                                    final TokenType closing) {
+        private int delimitedLength(final int openIndex, final TokenType opening, final TokenType closing) {
             final var savedPrevious = previous;
             final var savedPreviousIndex = previousIndex;
             var depth = 0;
@@ -975,12 +1018,15 @@ final class SourceFormatter {
             for (var index = start; index < tokens.size(); index++) {
                 final var token = tokens.get(index);
                 if (token.type() == TokenType.EOF) break;
-                if (token.type() == TokenType.SEMICOLON && braces == braceDepth
-                        && parentheses == this.parentheses.size() && brackets == bracketDepth) break;
-                if ((token.type() == TokenType.RIGHT_PAREN && parentheses == this.parentheses.size()
-                        && this.parentheses.size() > 0)
-                        || (token.type() == TokenType.RIGHT_BRACKET && brackets == bracketDepth
-                        && bracketDepth > 0)) break;
+                if (token.type() == TokenType.SEMICOLON
+                        && braces == braceDepth
+                        && parentheses == this.parentheses.size()
+                        && brackets == bracketDepth) break;
+                if ((token.type() == TokenType.RIGHT_PAREN
+                                && parentheses == this.parentheses.size()
+                                && this.parentheses.size() > 0)
+                        || (token.type() == TokenType.RIGHT_BRACKET && brackets == bracketDepth && bracketDepth > 0))
+                    break;
                 if (token.type().isComment()) continue;
                 if (token.type() == TokenType.LEFT_BRACE) braces++;
                 if (token.type() == TokenType.RIGHT_BRACE) braces--;
@@ -995,7 +1041,8 @@ final class SourceFormatter {
 
         private TokenType nextSignificantType(final int start) {
             for (var index = start; index < tokens.size(); index++) {
-                if (!tokens.get(index).type().isComment()) return tokens.get(index).type();
+                if (!tokens.get(index).type().isComment())
+                    return tokens.get(index).type();
             }
             return TokenType.EOF;
         }
@@ -1016,14 +1063,14 @@ final class SourceFormatter {
             final var next = index + 1;
             return next < tokens.size()
                     && tokens.get(next).type() == TokenType.LINE_COMMENT
-                    && tokens.get(next).span().start().line() == tokens.get(index).span().end().line();
+                    && tokens.get(next).span().start().line()
+                            == tokens.get(index).span().end().line();
         }
 
         private boolean sameImportRoot(final int index) {
             for (var next = index + 1; next < tokens.size(); next++) {
                 if (tokens.get(next).type().isComment()) continue;
-                if (tokens.get(next).type() == TokenType.IMPORT)
-                    return currentImportRoot.equals(importRoot(next));
+                if (tokens.get(next).type() == TokenType.IMPORT) return currentImportRoot.equals(importRoot(next));
                 return true;
             }
             return true;
@@ -1033,9 +1080,7 @@ final class SourceFormatter {
             for (var index = importIndex + 1; index < tokens.size(); index++) {
                 final var token = tokens.get(index);
                 if (token.type().isComment()) continue;
-                return token.type() == TokenType.IDENTIFIER
-                        ? token.lexeme()
-                        : "";
+                return token.type() == TokenType.IDENTIFIER ? token.lexeme() : "";
             }
             return "";
         }
@@ -1045,20 +1090,37 @@ final class SourceFormatter {
             if (before == TokenType.LEFT_BRACE && handlerEffectSetBraces.contains(previousIndex)) return false;
             if (after == TokenType.TILDE && isHandlerArrowTilde(currentIndex)) return true;
             if (before == TokenType.AT) return false;
-            if (before == null || before == TokenType.LEFT_PAREN || before == TokenType.LEFT_BRACKET
-                    || before == TokenType.DOT || before == TokenType.HUH_DOT
-                    || before == TokenType.COLON_COLON || before == TokenType.BANG
-                    || before == TokenType.TILDE || before == TokenType.DOT_DOT
-                    || before == TokenType.DOT_DOT_LT || before == TokenType.ELLIPSIS) return false;
-            if (after == TokenType.RIGHT_PAREN || after == TokenType.RIGHT_BRACKET
-                    || after == TokenType.COMMA || after == TokenType.SEMICOLON
-                    || after == TokenType.DOT || after == TokenType.HUH_DOT
-                    || after == TokenType.COLON_COLON || after == TokenType.DOT_DOT
-                    || after == TokenType.DOT_DOT_LT || after == TokenType.ELLIPSIS) return false;
+            if (before == null
+                    || before == TokenType.LEFT_PAREN
+                    || before == TokenType.LEFT_BRACKET
+                    || before == TokenType.DOT
+                    || before == TokenType.HUH_DOT
+                    || before == TokenType.COLON_COLON
+                    || before == TokenType.BANG
+                    || before == TokenType.TILDE
+                    || before == TokenType.DOT_DOT
+                    || before == TokenType.DOT_DOT_LT
+                    || before == TokenType.ELLIPSIS) return false;
+            if (after == TokenType.RIGHT_PAREN
+                    || after == TokenType.RIGHT_BRACKET
+                    || after == TokenType.COMMA
+                    || after == TokenType.SEMICOLON
+                    || after == TokenType.DOT
+                    || after == TokenType.HUH_DOT
+                    || after == TokenType.COLON_COLON
+                    || after == TokenType.DOT_DOT
+                    || after == TokenType.DOT_DOT_LT
+                    || after == TokenType.ELLIPSIS) return false;
             if (after == TokenType.LEFT_PAREN) {
-                return before == TokenType.IF || before == TokenType.FOR || before == TokenType.WHILE
-                        || before == TokenType.UNTIL || before == TokenType.MATCH || before == TokenType.USING
-                        || before == TokenType.HANDLE || before == TokenType.NOT || before == TokenType.IN
+                return before == TokenType.IF
+                        || before == TokenType.FOR
+                        || before == TokenType.WHILE
+                        || before == TokenType.UNTIL
+                        || before == TokenType.MATCH
+                        || before == TokenType.USING
+                        || before == TokenType.HANDLE
+                        || before == TokenType.NOT
+                        || before == TokenType.IN
                         || before == TokenType.UNSAFE;
             }
             if (after == TokenType.LEFT_BRACE) return true;
@@ -1073,8 +1135,8 @@ final class SourceFormatter {
             if (after == TokenType.LEFT_BRACKET) return !endsIndexableValue(before);
             if (before == TokenType.EQUAL || after == TokenType.EQUAL) return true;
             if (before == TokenType.AMPERSAND && isReferencePrefix(previousIndex)) return false;
-            if ((after == TokenType.LESS || after == TokenType.GREATER)
-                    && genericAngles.contains(currentIndex)) return false;
+            if ((after == TokenType.LESS || after == TokenType.GREATER) && genericAngles.contains(currentIndex))
+                return false;
             if (before == TokenType.LESS && genericAngles.contains(previousIndex)) return false;
             if (isBinaryOperator(before) || isBinaryOperator(after)) {
                 return true;
@@ -1087,28 +1149,42 @@ final class SourceFormatter {
         /// keeps the normal space.
         private static boolean endsIndexableValue(final TokenType type) {
             return switch (type) {
-                case IDENTIFIER, STRING, CHAR, INT, LONG, DOUBLE, SUFFIXABLE_NUMBER,
-                        RIGHT_PAREN, RIGHT_BRACKET, TRUE, FALSE, NULL, THIS -> true;
+                case IDENTIFIER,
+                        STRING,
+                        CHAR,
+                        INT,
+                        LONG,
+                        DOUBLE,
+                        SUFFIXABLE_NUMBER,
+                        RIGHT_PAREN,
+                        RIGHT_BRACKET,
+                        TRUE,
+                        FALSE,
+                        NULL,
+                        THIS -> true;
                 default -> false;
             };
         }
 
         private boolean isHandlerArrowTilde(final int index) {
             final var next = nextNonCommentIndex(tokens, index + 1);
-            return next < tokens.size() && tokens.get(index).type() == TokenType.TILDE
+            return next < tokens.size()
+                    && tokens.get(index).type() == TokenType.TILDE
                     && tokens.get(next).type() == TokenType.GREATER;
         }
 
         private boolean isHandlerArrowGreater(final int index) {
             var previous = index - 1;
             while (previous >= 0 && tokens.get(previous).type().isComment()) previous--;
-            return previous >= 0 && tokens.get(index).type() == TokenType.GREATER
+            return previous >= 0
+                    && tokens.get(index).type() == TokenType.GREATER
                     && tokens.get(previous).type() == TokenType.TILDE;
         }
 
         private boolean isReferencePrefix(final int tokenIndex) {
             var previousTokenIndex = tokenIndex - 1;
-            while (previousTokenIndex >= 0 && tokens.get(previousTokenIndex).type().isComment()) {
+            while (previousTokenIndex >= 0
+                    && tokens.get(previousTokenIndex).type().isComment()) {
                 previousTokenIndex--;
             }
             if (previousTokenIndex < 0) return true;
@@ -1120,20 +1196,72 @@ final class SourceFormatter {
 
         private boolean isBinaryOperator(final TokenType type) {
             return switch (type) {
-                case EQUAL, EQUAL_EQUAL, EQUAL_EQUAL_EQUAL, BANG_EQUAL, LESS, LESS_EQUAL, GREATER, GREATER_EQUAL,
-                        PLUS, PLUS_EQUAL, MINUS_EQUAL, STAR, STAR_EQUAL, SLASH, SLASH_EQUAL, PERCENT, PERCENT_EQUAL,
-                        AMPERSAND, AMPERSAND_EQUAL, PIPE, PIPE_EQUAL, CARET, CARET_EQUAL, SHIFT_LEFT,
-                        SHIFT_LEFT_EQUAL, SHIFT_RIGHT, SHIFT_RIGHT_EQUAL, UNSIGNED_SHIFT_RIGHT,
-                        UNSIGNED_SHIFT_RIGHT_EQUAL, ARROW, HUH_HUH, HUH_HUH_EQUAL, AND, OR, IN, IS, AS,
-                        PERFORMS, THROWS, PIPE_APPLY, PIPE_MAP, PIPE_FILTER, PIPE_BIND -> true;
+                case EQUAL,
+                        EQUAL_EQUAL,
+                        EQUAL_EQUAL_EQUAL,
+                        BANG_EQUAL,
+                        LESS,
+                        LESS_EQUAL,
+                        GREATER,
+                        GREATER_EQUAL,
+                        PLUS,
+                        PLUS_EQUAL,
+                        MINUS_EQUAL,
+                        STAR,
+                        STAR_EQUAL,
+                        SLASH,
+                        SLASH_EQUAL,
+                        PERCENT,
+                        PERCENT_EQUAL,
+                        AMPERSAND,
+                        AMPERSAND_EQUAL,
+                        PIPE,
+                        PIPE_EQUAL,
+                        CARET,
+                        CARET_EQUAL,
+                        SHIFT_LEFT,
+                        SHIFT_LEFT_EQUAL,
+                        SHIFT_RIGHT,
+                        SHIFT_RIGHT_EQUAL,
+                        UNSIGNED_SHIFT_RIGHT,
+                        UNSIGNED_SHIFT_RIGHT_EQUAL,
+                        ARROW,
+                        HUH_HUH,
+                        HUH_HUH_EQUAL,
+                        AND,
+                        OR,
+                        IN,
+                        IS,
+                        AS,
+                        PERFORMS,
+                        THROWS,
+                        PIPE_APPLY,
+                        PIPE_MAP,
+                        PIPE_FILTER,
+                        PIPE_BIND -> true;
                 default -> false;
             };
         }
 
         private boolean isExpressionBreakOperator(final TokenType type) {
             return switch (type) {
-                case EQUAL_EQUAL, EQUAL_EQUAL_EQUAL, BANG_EQUAL, LESS, LESS_EQUAL, GREATER, GREATER_EQUAL,
-                        PLUS, MINUS, STAR, SLASH, PERCENT, HUH_HUH, AND, OR, IN, IS -> true;
+                case EQUAL_EQUAL,
+                        EQUAL_EQUAL_EQUAL,
+                        BANG_EQUAL,
+                        LESS,
+                        LESS_EQUAL,
+                        GREATER,
+                        GREATER_EQUAL,
+                        PLUS,
+                        MINUS,
+                        STAR,
+                        SLASH,
+                        PERCENT,
+                        HUH_HUH,
+                        AND,
+                        OR,
+                        IN,
+                        IS -> true;
                 default -> false;
             };
         }
@@ -1143,17 +1271,24 @@ final class SourceFormatter {
         }
 
         private boolean isUnaryMinus(final int tokenIndex) {
-            return tokenIndex >= 0 && tokens.get(tokenIndex).type() == TokenType.MINUS
+            return tokenIndex >= 0
+                    && tokens.get(tokenIndex).type() == TokenType.MINUS
                     && isUnaryPosition(previousNonComment(tokens, tokenIndex - 1));
         }
 
         private boolean isUnaryPosition(final TokenType previousType) {
-            return previousType == TokenType.EOF || previousType == TokenType.LEFT_PAREN
-                    || previousType == TokenType.LEFT_BRACKET || previousType == TokenType.COMMA
-                    || previousType == TokenType.COLON || previousType == TokenType.EQUAL
-                    || previousType == TokenType.RETURN || previousType == TokenType.PERFORM
-                    || previousType == TokenType.THEN || previousType == TokenType.ELSE
-                    || previousType == TokenType.NOT || previousType == TokenType.TYPEOF
+            return previousType == TokenType.EOF
+                    || previousType == TokenType.LEFT_PAREN
+                    || previousType == TokenType.LEFT_BRACKET
+                    || previousType == TokenType.COMMA
+                    || previousType == TokenType.COLON
+                    || previousType == TokenType.EQUAL
+                    || previousType == TokenType.RETURN
+                    || previousType == TokenType.PERFORM
+                    || previousType == TokenType.THEN
+                    || previousType == TokenType.ELSE
+                    || previousType == TokenType.NOT
+                    || previousType == TokenType.TYPEOF
                     || isBinaryOperator(previousType);
         }
 
@@ -1174,7 +1309,8 @@ final class SourceFormatter {
 
         private void space() {
             if (lineLength == 0) indent();
-            if (lineLength > 0 && output.charAt(output.length() - 1) != ' '
+            if (lineLength > 0
+                    && output.charAt(output.length() - 1) != ' '
                     && output.charAt(output.length() - 1) != '\n') append(" ");
         }
 
@@ -1205,7 +1341,8 @@ final class SourceFormatter {
         private static Set<Integer> findGenericAngles(final List<Token> tokens) {
             final var result = new HashSet<Integer>();
             for (var open = 0; open < tokens.size(); open++) {
-                if (tokens.get(open).type() != TokenType.LESS || open == 0
+                if (tokens.get(open).type() != TokenType.LESS
+                        || open == 0
                         || !canStartGenericArguments(tokens.get(open - 1).type())) continue;
                 final var close = matchingGenericClose(tokens, open);
                 if (close < 0 || !canFollowGenericArguments(tokens, open, close)) continue;
@@ -1227,7 +1364,7 @@ final class SourceFormatter {
                 final var previousType = tokens.get(previous).type();
                 final var isHandlerSet = previousType == TokenType.PERFORMS
                         || previousType == TokenType.GREATER
-                        && previousNonCommentType(tokens, previous) == TokenType.TILDE;
+                                && previousNonCommentType(tokens, previous) == TokenType.TILDE;
                 if (!isHandlerSet) continue;
                 var depth = 0;
                 for (var close = open; close < tokens.size(); close++) {
@@ -1245,7 +1382,8 @@ final class SourceFormatter {
 
         private static TokenType previousNonCommentType(final List<Token> tokens, final int index) {
             for (var previous = index - 1; previous >= 0; previous--) {
-                if (!tokens.get(previous).type().isComment()) return tokens.get(previous).type();
+                if (!tokens.get(previous).type().isComment())
+                    return tokens.get(previous).type();
             }
             return null;
         }
@@ -1258,44 +1396,58 @@ final class SourceFormatter {
                 else if (type == TokenType.GREATER) {
                     depth--;
                     if (depth == 0) return index;
-                } else if (type == TokenType.SEMICOLON || type == TokenType.EOF
-                        || type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE) {
+                } else if (type == TokenType.SEMICOLON
+                        || type == TokenType.EOF
+                        || type == TokenType.LEFT_BRACE
+                        || type == TokenType.RIGHT_BRACE) {
                     return -1;
                 }
             }
             return -1;
         }
 
-        private static boolean canFollowGenericArguments(final List<Token> tokens,
-                                                         final int open,
-                                                         final int close) {
+        private static boolean canFollowGenericArguments(final List<Token> tokens, final int open, final int close) {
             final var next = nextNonComment(tokens, close + 1);
             if (canFollowGenericArguments(next)) return true;
             if (next == TokenType.IDENTIFIER) {
                 final var nextIndex = nextNonCommentIndex(tokens, close + 1);
                 final var lexeme = tokens.get(nextIndex).lexeme();
-                if (lexeme.equals("deriving") || lexeme.equals("requires")
-                        || lexeme.equals("permits")) return true;
+                if (lexeme.equals("deriving") || lexeme.equals("requires") || lexeme.equals("permits")) return true;
             }
             final var previous = previousNonComment(tokens, open - 1);
-            return next == TokenType.IDENTIFIER
-                    && (previous == TokenType.EXTENSION || previous == TokenType.WITNESS);
+            return next == TokenType.IDENTIFIER && (previous == TokenType.EXTENSION || previous == TokenType.WITNESS);
         }
 
         private static boolean canStartGenericArguments(final TokenType type) {
-            return type == TokenType.IDENTIFIER || type == TokenType.GREATER
-                    || type == TokenType.RIGHT_BRACKET || type == TokenType.EXTENSION
-                    || type == TokenType.WITNESS || type == TokenType.COLON_COLON;
+            return type == TokenType.IDENTIFIER
+                    || type == TokenType.GREATER
+                    || type == TokenType.RIGHT_BRACKET
+                    || type == TokenType.EXTENSION
+                    || type == TokenType.WITNESS
+                    || type == TokenType.COLON_COLON;
         }
 
         private static boolean canFollowGenericArguments(final TokenType type) {
-            return type == TokenType.LEFT_PAREN || type == TokenType.LEFT_BRACE || type == TokenType.DOT
-                    || type == TokenType.COLON_COLON || type == TokenType.COMMA || type == TokenType.RIGHT_PAREN
-                    || type == TokenType.RIGHT_BRACKET || type == TokenType.SEMICOLON || type == TokenType.COLON
-                    || type == TokenType.EQUAL || type == TokenType.ARROW || type == TokenType.HUH
-                    || type == TokenType.IS || type == TokenType.FOR || type == TokenType.GREATER
-                    || type == TokenType.PERFORMS || type == TokenType.THROWS || type == TokenType.ELLIPSIS
-                    || type == TokenType.PLUS || type == TokenType.EOF;
+            return type == TokenType.LEFT_PAREN
+                    || type == TokenType.LEFT_BRACE
+                    || type == TokenType.DOT
+                    || type == TokenType.COLON_COLON
+                    || type == TokenType.COMMA
+                    || type == TokenType.RIGHT_PAREN
+                    || type == TokenType.RIGHT_BRACKET
+                    || type == TokenType.SEMICOLON
+                    || type == TokenType.COLON
+                    || type == TokenType.EQUAL
+                    || type == TokenType.ARROW
+                    || type == TokenType.HUH
+                    || type == TokenType.IS
+                    || type == TokenType.FOR
+                    || type == TokenType.GREATER
+                    || type == TokenType.PERFORMS
+                    || type == TokenType.THROWS
+                    || type == TokenType.ELLIPSIS
+                    || type == TokenType.PLUS
+                    || type == TokenType.EOF;
         }
 
         private static int nextNonCommentIndex(final List<Token> tokens, final int start) {
@@ -1314,14 +1466,16 @@ final class SourceFormatter {
 
         private static TokenType nextNonComment(final List<Token> tokens, final int start) {
             for (var index = start; index < tokens.size(); index++) {
-                if (!tokens.get(index).type().isComment()) return tokens.get(index).type();
+                if (!tokens.get(index).type().isComment())
+                    return tokens.get(index).type();
             }
             return TokenType.EOF;
         }
 
         private static TokenType previousNonComment(final List<Token> tokens, final int start) {
             for (var index = start; index >= 0; index--) {
-                if (!tokens.get(index).type().isComment()) return tokens.get(index).type();
+                if (!tokens.get(index).type().isComment())
+                    return tokens.get(index).type();
             }
             return TokenType.EOF;
         }

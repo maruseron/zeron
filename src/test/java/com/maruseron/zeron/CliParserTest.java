@@ -4,6 +4,7 @@ import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.StandardLibraryMode;
 
 import org.junit.Rule;
 import org.junit.Test;

@@ -8,16 +8,21 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 public final class LspServer {
     private LspServer() {}
 
     public static int run(final Optional<Path> manifest) {
+        return run(manifest, ignored -> {});
+    }
+
+    public static int run(final Optional<Path> manifest, final Consumer<String> debugSink) {
         final ProjectAnalysisWorkspace workspace;
         try {
             workspace = manifest.isPresent()
-                    ? ProjectAnalysisWorkspace.open(manifest.orElseThrow())
-                    : ProjectAnalysisWorkspace.openSourceWorkspace(Path.of("."));
+                    ? ProjectAnalysisWorkspace.open(manifest.orElseThrow(), debugSink)
+                    : ProjectAnalysisWorkspace.openSourceWorkspace(Path.of("."), debugSink);
         } catch (final IOException | IllegalArgumentException exception) {
             System.err.println("Unable to start Zeron language server: " + exception.getMessage());
             return 1;

@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.project;
 
 /**
  * How a compilation obtains the standard library.

@@ -11,6 +11,7 @@ import com.maruseron.zeron.diagnostic.LintPolicy;
 import com.maruseron.zeron.diagnostic.LintRegistry;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
+import com.maruseron.zeron.project.ProjectManifest;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.junit.After;

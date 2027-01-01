@@ -8,6 +8,8 @@ import com.maruseron.zeron.diagnostic.LintLevel;
 import com.maruseron.zeron.diagnostic.LintPolicy;
 import com.maruseron.zeron.diagnostic.LintRegistry;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.ProjectManifest;
+import com.maruseron.zeron.project.StandardLibraryMode;
 
 import java.io.IOException;
 import java.nio.file.Files;

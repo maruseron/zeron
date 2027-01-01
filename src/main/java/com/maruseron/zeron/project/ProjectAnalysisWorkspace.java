@@ -1,9 +1,5 @@
 package com.maruseron.zeron.project;
 
-import com.maruseron.zeron.ProjectJavaCompiler;
-import com.maruseron.zeron.ProjectManifest;
-import com.maruseron.zeron.StandardLibraryMode;
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -37,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 public final class ProjectAnalysisWorkspace {
     public record Overlay(int version, String text) {
@@ -249,6 +246,11 @@ public final class ProjectAnalysisWorkspace {
     }
 
     public static ProjectAnalysisWorkspace open(final Path manifest) throws IOException {
+        return open(manifest, ignored -> {});
+    }
+
+    public static ProjectAnalysisWorkspace open(final Path manifest, final Consumer<String> debugSink)
+            throws IOException {
         final var project = ProjectManifest.load(manifest);
         for (final var root : project.sourceRoots()) {
             if (!Files.isDirectory(root)) {
@@ -259,8 +261,9 @@ public final class ProjectAnalysisWorkspace {
         for (final var root : project.testRoots()) {
             if (Files.isDirectory(root)) analysisRoots.add(root);
         }
-        final var standardLibrary = Zeron.resolveStandardLibrary(project.standardLibraryMode(), project.libraryRoots());
-        Zeron.validateJavaClassPathRoots(project.javaClassPathRoots());
+        final var standardLibrary = ProjectStandardLibraryResolver.resolve(
+                project.standardLibraryMode(), project.libraryRoots(), debugSink);
+        ProjectStandardLibraryResolver.validateJavaClassPathRoots(project.javaClassPathRoots());
         for (final var root : project.javaSourceRoots()) {
             if (!Files.isDirectory(root)) {
                 throw new IllegalArgumentException("Java source attachment is not a directory: " + root);
@@ -280,6 +283,11 @@ public final class ProjectAnalysisWorkspace {
     }
 
     public static ProjectAnalysisWorkspace openSourceWorkspace(final Path workspaceRoot) throws IOException {
+        return openSourceWorkspace(workspaceRoot, ignored -> {});
+    }
+
+    public static ProjectAnalysisWorkspace openSourceWorkspace(
+            final Path workspaceRoot, final Consumer<String> debugSink) throws IOException {
         final var root = workspaceRoot.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("Language-server workspace is not a directory: " + root);
@@ -296,7 +304,8 @@ public final class ProjectAnalysisWorkspace {
                     List.of(),
                     LintPolicy.DEFAULT);
         }
-        final var standardLibrary = Zeron.resolveStandardLibrary(StandardLibraryMode.SOURCE, List.of());
+        final var standardLibrary =
+                ProjectStandardLibraryResolver.resolve(StandardLibraryMode.SOURCE, List.of(), debugSink);
         return new ProjectAnalysisWorkspace(
                 List.of(root),
                 Optional.empty(),

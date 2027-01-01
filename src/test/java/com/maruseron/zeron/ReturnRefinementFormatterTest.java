@@ -1,5 +1,8 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.format.CanonicalStyle;
+import com.maruseron.zeron.format.SourceFormatter;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertTrue;

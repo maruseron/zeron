@@ -1,6 +1,11 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.format.CanonicalStyle;
+import com.maruseron.zeron.format.SourceFormatter;
+import com.maruseron.zeron.project.ProjectManifest;
+
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -8,7 +13,6 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -72,8 +76,7 @@ final class FormatCommandRunner {
     private static void discoverProjectFiles(final Set<Path> files, final List<String> errors) {
         final var manifestPath = Path.of("zeron.toml").toAbsolutePath().normalize();
         if (!Files.isRegularFile(manifestPath)) {
-            errors.add("No project manifest found at " + manifestPath
-                    + "; pass one or more .zn files or directories.");
+            errors.add("No project manifest found at " + manifestPath + "; pass one or more .zn files or directories.");
             return;
         }
         final ProjectManifest project;
@@ -93,8 +96,8 @@ final class FormatCommandRunner {
             try {
                 Files.walkFileTree(normalizedRoot, new SimpleFileVisitor<>() {
                     @Override
-                    public FileVisitResult preVisitDirectory(final Path directory,
-                                                              final BasicFileAttributes attributes) {
+                    public FileVisitResult preVisitDirectory(
+                            final Path directory, final BasicFileAttributes attributes) {
                         final var normalized = directory.toAbsolutePath().normalize();
                         if (!directory.equals(normalizedRoot)
                                 && (isExcluded(normalized, excluded) || isGeneratedDirectory(directory))) {
@@ -105,7 +108,8 @@ final class FormatCommandRunner {
 
                     @Override
                     public FileVisitResult visitFile(final Path file, final BasicFileAttributes attributes) {
-                        if (attributes.isRegularFile() && isZeronSource(file)
+                        if (attributes.isRegularFile()
+                                && isZeronSource(file)
                                 && !isExcluded(file.toAbsolutePath().normalize(), excluded)) {
                             addRealPath(files, file, errors);
                         }
@@ -143,16 +147,14 @@ final class FormatCommandRunner {
         return Set.of("target", "dist", "build", ".git").contains(name.toString());
     }
 
-    private static void discoverExplicitPath(final Path path,
-                                             final Set<Path> files,
-                                             final List<String> errors) {
+    private static void discoverExplicitPath(final Path path, final Set<Path> files, final List<String> errors) {
         final var absolute = path.toAbsolutePath().normalize();
         if (Files.isDirectory(absolute)) {
             try {
                 Files.walkFileTree(absolute, new SimpleFileVisitor<>() {
                     @Override
-                    public FileVisitResult preVisitDirectory(final Path directory,
-                                                              final BasicFileAttributes attributes) {
+                    public FileVisitResult preVisitDirectory(
+                            final Path directory, final BasicFileAttributes attributes) {
                         return FileVisitResult.CONTINUE;
                     }
 

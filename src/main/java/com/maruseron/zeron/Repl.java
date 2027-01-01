@@ -12,6 +12,9 @@ import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.project.ProjectStandardLibraryResolver;
+import com.maruseron.zeron.project.StandardLibraryMode;
+import com.maruseron.zeron.project.StandardLibrarySetup;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.TokenType;
 
@@ -64,7 +67,8 @@ final class Repl {
         warningsMode = ReplDiagnostics.Mode.USER;
         final var outputDirectory = Paths.get("dist");
         Files.createDirectories(outputDirectory);
-        final var standardLibrary = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of());
+        final var standardLibrary =
+                ProjectStandardLibraryResolver.resolve(StandardLibraryMode.DEFAULT, List.of(), Zeron::debug);
         final var session = new ReplSession();
         final var agents = new AtomicReference<ReplAgentClient>();
         var failed = false;
@@ -189,7 +193,7 @@ final class Repl {
             final ReplSession session,
             final AtomicReference<ReplAgentClient> agents,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         var succeeded = true;
@@ -207,7 +211,7 @@ final class Repl {
             final ReplSession session,
             final AtomicReference<ReplAgentClient> agents,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         Zeron.beginReplSubmission();
@@ -421,7 +425,7 @@ final class Repl {
             final ReplSession session,
             final String className,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         final var parsed = SubmissionParse.parse(input, "<repl>");
@@ -483,7 +487,7 @@ final class Repl {
             final String declarations,
             final String className,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary)
+            final StandardLibrarySetup standardLibrary)
             throws IOException {
         final var sourcePath = className + ".zn";
         final var source = imports + declarations + "\nfn zeronReplDeclCheck(): Unit {\n}\n";
@@ -546,11 +550,11 @@ final class Repl {
     }
 
     static List<String> completions(final String line, final ReplSession session) {
-        return completions(line, session, new Zeron.StandardLibrarySetup(true, List.of(), List.of()));
+        return completions(line, session, new StandardLibrarySetup(true, List.of(), List.of()));
     }
 
     private static List<String> completions(
-            final String line, final ReplSession session, final Zeron.StandardLibrarySetup standardLibrary) {
+            final String line, final ReplSession session, final StandardLibrarySetup standardLibrary) {
         final var trimmed = line.stripLeading();
         if (trimmed.startsWith(":")) {
             if (trimmed.startsWith(":drop ")) {
@@ -643,7 +647,7 @@ final class Repl {
             final String receiver,
             final String prefix,
             final ReplSession session,
-            final Zeron.StandardLibrarySetup standardLibrary) {
+            final StandardLibrarySetup standardLibrary) {
         TypeDescriptor type = null;
         if (receiver.startsWith("$")) {
             try {
@@ -714,7 +718,7 @@ final class Repl {
     }
 
     private static TypeDescriptor expressionType(
-            final String expression, final ReplSession session, final Zeron.StandardLibrarySetup standardLibrary) {
+            final String expression, final ReplSession session, final StandardLibrarySetup standardLibrary) {
         Zeron.beginReplSubmission();
         Zeron.setSuppressStageWarnings(true);
         final var submissionId = SUBMISSION_ID.incrementAndGet();
@@ -825,7 +829,7 @@ final class Repl {
             final String argument,
             final ReplSession session,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         if (argument.isEmpty()) {
@@ -1034,7 +1038,7 @@ final class Repl {
             final String sourcePath,
             final ReplSession session,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         Zeron.rememberSource(sourcePath, input);
@@ -1082,7 +1086,7 @@ final class Repl {
             final ReplSession session,
             final String className,
             final Path outputDirectory,
-            final Zeron.StandardLibrarySetup standardLibrary,
+            final StandardLibrarySetup standardLibrary,
             final ReplTerminal terminal)
             throws IOException {
         if (!session.hasPendingDeclarations()) return;

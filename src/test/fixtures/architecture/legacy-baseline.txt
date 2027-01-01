@@ -3,7 +3,6 @@
 root-file|com/maruseron/zeron/AgentCapabilities.java
 root-file|com/maruseron/zeron/BytecodeInspector.java
 root-file|com/maruseron/zeron/BytecodeMapping.java
-root-file|com/maruseron/zeron/CanonicalStyle.java
 root-file|com/maruseron/zeron/CheckCommand.java
 root-file|com/maruseron/zeron/CliHelp.java
 root-file|com/maruseron/zeron/CliMetadata.java
@@ -12,8 +11,6 @@ root-file|com/maruseron/zeron/DiagnosticsJson.java
 root-file|com/maruseron/zeron/DocumentationGenerator.java
 root-file|com/maruseron/zeron/ExplainJson.java
 root-file|com/maruseron/zeron/FormatCommandRunner.java
-root-file|com/maruseron/zeron/ProjectJavaCompiler.java
-root-file|com/maruseron/zeron/ProjectManifest.java
 root-file|com/maruseron/zeron/Repl.java
 root-file|com/maruseron/zeron/ReplAgent.java
 root-file|com/maruseron/zeron/ReplAgentClient.java
@@ -24,8 +21,6 @@ root-file|com/maruseron/zeron/ReplSubmission.java
 root-file|com/maruseron/zeron/ReplTerminal.java
 root-file|com/maruseron/zeron/ReplValueRenderer.java
 root-file|com/maruseron/zeron/ReplValueTree.java
-root-file|com/maruseron/zeron/SourceFormatter.java
-root-file|com/maruseron/zeron/StandardLibraryMode.java
 root-file|com/maruseron/zeron/TestReport.java
 root-file|com/maruseron/zeron/TestRunner.java
 root-file|com/maruseron/zeron/Zeron.java

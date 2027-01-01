@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.project;
 
 import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.diagnostic.DiagnosticCode;
@@ -51,14 +51,14 @@ public record ProjectManifest(
     private static final Set<String> TARGET_KEYS =
             Set.of("entry", "output", "deny-warnings", "kind", "compile-failure-roots", "lints");
 
-    enum TargetKind {
+    public enum TargetKind {
         APPLICATION,
         TEST
     }
 
     private static final Pattern TARGET_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
 
-    record ProjectTarget(
+    public record ProjectTarget(
             String name,
             Path entry,
             Path outputDirectory,
@@ -67,7 +67,7 @@ public record ProjectManifest(
             TargetKind kind,
             List<Path> compileFailureRoots,
             LintConfiguration lints) {
-        ProjectTarget {
+        public ProjectTarget {
             if (name == null) name = "";
             compileFailureRoots = List.copyOf(compileFailureRoots);
             if (lints == null) lints = LintConfiguration.EMPTY;
@@ -349,7 +349,7 @@ public record ProjectManifest(
                 implicitTarget);
     }
 
-    ProjectTarget selectTarget(final Optional<String> requestedName) {
+    public ProjectTarget selectTarget(final Optional<String> requestedName) {
         if (requestedName.isPresent()) {
             final var requested = requestedName.get();
             final var target = targets.get(requested);
@@ -364,7 +364,7 @@ public record ProjectManifest(
                 new IllegalArgumentException("No implicit project target is configured and no default target is set."));
     }
 
-    ProjectTarget selectTestTarget(final Optional<String> requestedName) {
+    public ProjectTarget selectTestTarget(final Optional<String> requestedName) {
         if (requestedName.isPresent()) {
             final var requested = requestedName.get();
             final var target = targets.get(requested);
@@ -395,7 +395,7 @@ public record ProjectManifest(
                 "", null, outputDirectory.resolve("test"), denyWarnings, false, TargetKind.TEST, List.of(), lints);
     }
 
-    List<ProjectTarget> effectiveTargets() {
+    public List<ProjectTarget> effectiveTargets() {
         final var effective = new ArrayList<ProjectTarget>();
         implicitTarget.ifPresent(effective::add);
         targets.values().stream()

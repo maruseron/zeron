@@ -3,6 +3,8 @@ package com.maruseron.zeron;
 import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.ProjectStandardLibraryResolver;
+import com.maruseron.zeron.project.StandardLibraryMode;
 
 import org.junit.Test;
 
@@ -32,12 +34,13 @@ public final class StandardLibraryModeTest {
             Files.createFile(executable);
             Files.createFile(library);
 
-            final var commandHome = Zeron.getCommandHome(bin.toString(), "zeron");
+            final var commandHome = ProjectStandardLibraryResolver.getCommandHome(bin.toString(), "zeron");
 
             assertEquals(home, commandHome.orElseThrow());
             assertEquals(
                     library,
-                    Zeron.bundledStandardLibraryJar(commandHome.orElseThrow()).orElseThrow());
+                    ProjectStandardLibraryResolver.bundledStandardLibraryJar(commandHome.orElseThrow())
+                            .orElseThrow());
         } finally {
             deleteTree(home);
         }
@@ -53,7 +56,9 @@ public final class StandardLibraryModeTest {
             Files.createFile(libraryDirectory.resolve("zeron-stdlib-index-v1-api-v1.jar"));
             Files.createFile(libraryDirectory.resolve("zeron-stdlib-index-v2-api-v2.jar"));
 
-            final var error = assertThrows(IllegalArgumentException.class, () -> Zeron.bundledStandardLibraryJar(home));
+            final var error = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> ProjectStandardLibraryResolver.bundledStandardLibraryJar(home));
 
             assertTrue(error.getMessage().contains("Multiple compiled standard libraries"));
         } finally {
@@ -70,7 +75,7 @@ public final class StandardLibraryModeTest {
             Files.createDirectories(home.resolve("lib"));
             Files.createFile(home.resolve("lib/zeron-stdlib-index-v1-api-v1.jar"));
 
-            final var setup = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of(), home);
+            final var setup = ProjectStandardLibraryResolver.resolve(StandardLibraryMode.DEFAULT, List.of(), home);
 
             assertTrue(setup.bundleStandardLibrarySources());
             assertTrue(setup.libraryRoots().isEmpty());
@@ -91,7 +96,7 @@ public final class StandardLibraryModeTest {
                     + StandardLibrary.API_VERSION + ".jar");
             writeEmptyLibraryJar(library);
 
-            final var setup = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of(), home);
+            final var setup = ProjectStandardLibraryResolver.resolve(StandardLibraryMode.DEFAULT, List.of(), home);
 
             assertFalse(setup.bundleStandardLibrarySources());
             assertEquals(1, setup.libraryRoots().size());
@@ -112,7 +117,7 @@ public final class StandardLibraryModeTest {
 
             final var error = assertThrows(
                     IllegalArgumentException.class,
-                    () -> Zeron.resolveStandardLibrary(StandardLibraryMode.COMPILED, List.of(), home));
+                    () -> ProjectStandardLibraryResolver.resolve(StandardLibraryMode.COMPILED, List.of(), home));
 
             assertTrue(error.getMessage().contains("Compiled standard-library mode"));
         } finally {
@@ -122,7 +127,7 @@ public final class StandardLibraryModeTest {
 
     @Test
     public void explicitSourceModeDoesNotRequireAnArtifact() throws Exception {
-        final var setup = Zeron.resolveStandardLibrary(StandardLibraryMode.SOURCE, List.of());
+        final var setup = ProjectStandardLibraryResolver.resolve(StandardLibraryMode.SOURCE, List.of());
         assertTrue(setup.bundleStandardLibrarySources());
         assertTrue(setup.libraries().isEmpty());
     }

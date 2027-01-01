@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.project.ProjectStandardLibraryResolver;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.junit.Test;
@@ -31,7 +32,10 @@ public final class ArrayIterableConformanceTest {
             throws Exception {
         final var urls = new ArrayList<URL>();
         urls.add(outputDirectory.toUri().toURL());
-        urls.add(Zeron.bundledStandardLibraryJar().orElseThrow().toUri().toURL());
+        urls.add(ProjectStandardLibraryResolver.bundledStandardLibraryJar()
+                .orElseThrow()
+                .toUri()
+                .toURL());
 
         for (final var library : additionalLibraries) {
             urls.add(library.toUri().toURL());

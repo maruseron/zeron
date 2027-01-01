@@ -13,6 +13,10 @@ import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
+import com.maruseron.zeron.project.ProjectManifest;
+import com.maruseron.zeron.project.ProjectStandardLibraryResolver;
+import com.maruseron.zeron.project.StandardLibraryMode;
+import com.maruseron.zeron.project.StandardLibrarySetup;
 import com.maruseron.zeron.scan.Scanner;
 
 import java.io.IOException;
@@ -71,7 +75,7 @@ final class CheckCommand {
         final ProjectContext project;
         final ProjectManifest manifest;
         final List<SourceFile> sources;
-        final Zeron.StandardLibrarySetup setup;
+        final StandardLibrarySetup setup;
         final List<Path> javaClassPathRoots;
         final CompilationOptions options;
         final boolean denyWarnings;
@@ -88,8 +92,9 @@ final class CheckCommand {
                     ? invocation.denyWarningsOverride()
                     : matchedTarget != null ? matchedTarget.denyWarnings() : manifest.denyWarnings();
             Zeron.setDenyWarnings(denyWarnings);
-            setup = Zeron.resolveStandardLibrary(manifest.standardLibraryMode(), manifest.libraryRoots());
-            Zeron.validateJavaClassPathRoots(manifest.javaClassPathRoots());
+            setup = ProjectStandardLibraryResolver.resolve(
+                    manifest.standardLibraryMode(), manifest.libraryRoots(), Zeron::debug);
+            ProjectStandardLibraryResolver.validateJavaClassPathRoots(manifest.javaClassPathRoots());
             javaClassPathRoots = manifest.javaClassPathRoots();
             options = manifest.compilationOptions().withLintPolicy(lintPolicy);
             sources = collectProjectSources(project, namedFile, stdin);
@@ -102,7 +107,7 @@ final class CheckCommand {
             runDiagnostics = new RunDiagnostics(LintPolicy.DEFAULT, Zeron::reportRunWarning);
             denyWarnings = Boolean.TRUE.equals(invocation.denyWarningsOverride());
             Zeron.setDenyWarnings(denyWarnings);
-            setup = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of());
+            setup = ProjectStandardLibraryResolver.resolve(StandardLibraryMode.DEFAULT, List.of(), Zeron::debug);
             javaClassPathRoots = List.of();
             options = CompilationOptions.DEFAULT;
             sources = collectStandaloneSources(namedFile, inputArgument);
@@ -307,7 +312,7 @@ final class CheckCommand {
 
     private static int analyzeSources(
             final List<SourceFile> sources,
-            final Zeron.StandardLibrarySetup setup,
+            final StandardLibrarySetup setup,
             final List<Path> javaClassPathRoots,
             final CompilationOptions options,
             final boolean denyWarnings,

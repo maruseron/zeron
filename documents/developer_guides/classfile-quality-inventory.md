@@ -121,7 +121,7 @@ linker. That default is now implemented:
 
 - An omitted `[platform].stdlib` selects `StandardLibraryMode.DEFAULT`, which prefers the compiled
   standard library and falls back to bundled sources when no artifact is available.
-- `Zeron.resolveStandardLibrary` auto-discovers `${zeron.home}/lib/zeron-stdlib-*.jar`. It rejects
+- `ProjectStandardLibraryResolver` auto-discovers `${zeron.home}/lib/zeron-stdlib-*.jar`. It rejects
   multiple matching JARs, and explicit `stdlib = "compiled"` reports a clear error when no artifact
   is installed.
 - A library explicitly listed in `zeron-libraries` that exports the standard-library types takes

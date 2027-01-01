@@ -1,5 +1,8 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.project.ProjectManifest;
+import com.maruseron.zeron.project.StandardLibraryMode;
+
 import org.junit.Test;
 
 import java.nio.file.Files;
@@ -14,9 +17,11 @@ public final class ProjectInitTest {
     @Test
     public void createsBuildableProjectManifestAndEntry() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-init-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var distribution = Files.createTempDirectory(Path.of("target"), "zeron-init-home-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var previousHome = System.getProperty("zeron.home");
 
         try {
@@ -51,9 +56,11 @@ public final class ProjectInitTest {
     @Test
     public void initSelectsCompiledModeWhenTheDistributionBundlesIt() throws Exception {
         final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-init-compiled-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var distribution = Files.createTempDirectory(Path.of("target"), "zeron-init-home-")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var libraryDirectory = distribution.resolve("lib");
         Files.createDirectories(libraryDirectory);
         Files.createFile(libraryDirectory.resolve("zeron-stdlib-index-v1-api-v1.jar"));
@@ -75,14 +82,14 @@ public final class ProjectInitTest {
     public void doesNotOverwriteEitherExistingProjectFile() throws Exception {
         for (final var existingPath : java.util.List.of("zeron.toml", "src/main.zn")) {
             final var projectRoot = Files.createTempDirectory(Path.of("target"), "zeron-init-existing-")
-                    .toAbsolutePath().normalize();
+                    .toAbsolutePath()
+                    .normalize();
             try {
                 final var existingFile = projectRoot.resolve(existingPath);
                 Files.createDirectories(existingFile.getParent());
                 Files.writeString(existingFile, "keep");
 
-                assertThrows(IllegalArgumentException.class,
-                        () -> Zeron.initializeProject(projectRoot));
+                assertThrows(IllegalArgumentException.class, () -> Zeron.initializeProject(projectRoot));
                 assertEquals("keep", Files.readString(existingFile));
                 if (existingPath.equals("zeron.toml")) {
                     assertFalse(Files.exists(projectRoot.resolve("src/main.zn")));
@@ -97,7 +104,8 @@ public final class ProjectInitTest {
 
     private static void deleteTree(final Path path) throws Exception {
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

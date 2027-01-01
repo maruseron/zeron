@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.format;
 
 import org.tomlj.Toml;
 import org.tomlj.TomlParseResult;
@@ -7,11 +7,11 @@ import org.tomlj.TomlTable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-record CanonicalStyle(int indentWidth, int maximumLineLength, boolean insertFinalNewline) {
+public record CanonicalStyle(int indentWidth, int maximumLineLength, boolean insertFinalNewline) {
     private static final String RESOURCE = "/style.toml";
     private static final String VERSION = "1.0";
 
-    static CanonicalStyle load() throws IOException {
+    public static CanonicalStyle load() throws IOException {
         final String source;
         try (final var input = CanonicalStyle.class.getResourceAsStream(RESOURCE)) {
             if (input == null) throw new IOException("Bundled canonical style is missing: " + RESOURCE);
@@ -20,7 +20,9 @@ record CanonicalStyle(int indentWidth, int maximumLineLength, boolean insertFina
         final TomlParseResult document = Toml.parse(source);
         if (document.hasErrors()) {
             throw new IOException("Invalid bundled canonical style:\n"
-                    + String.join("\n", document.errors().stream().map(Object::toString).toList()));
+                    + String.join(
+                            "\n",
+                            document.errors().stream().map(Object::toString).toList()));
         }
         final var meta = requiredTable(document, "meta");
         final var version = meta.getString("version");

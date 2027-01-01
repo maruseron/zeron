@@ -38,7 +38,10 @@ and machine reanalysis, generalizing the repair-suggestion model into determinis
 migrations. It does not change shipped behavior on its own; each migration still needs its own
 proposal and measurement. It coordinates with part 2 for diagnostic representation and with the
 toolchain and distribution workstream if a CLI fix entry point is proposed. The part is a
-candidate in the active release plan.
+candidate in the active release plan. Its first intended concrete pilot is an anonymous-witness
+correction under a future revision of
+[ZEP-0114](../../zeps/ZEP-0114.md); that pilot is currently low priority and needs its own
+proposal. The model remains design-only until then.
 
 ## Out of scope
 

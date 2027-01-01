@@ -1,4 +1,5 @@
 # Functional abstractions
+<- [Previous: Structured concurrency](43-structured-concurrency.md) | [Guide index](README.md) | [Next: File system and text I/O](27-file-system-and-text-io.md) ->
 
 [Functional programming essentials](36-functional-programming-essentials.md) showed how to build
 programs from functions and immutable data. This chapter goes one level up. It looks at how
@@ -245,3 +246,5 @@ side channel.
    structure is empty.
 6. Take a program of your own that prints and calculates in the same function, and split it into a
    functional core and an imperative shell.
+
+<- [Previous: Structured concurrency](43-structured-concurrency.md) | [Guide index](README.md) | [Next: File system and text I/O](27-file-system-and-text-io.md) ->

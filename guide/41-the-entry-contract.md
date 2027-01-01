@@ -1,4 +1,5 @@
 # Main
+<- [Previous: Project manifest reference](40-manifest-reference.md) | [Guide index](README.md) | [Next: Testing with zeron.test](42-testing.md) ->
 
 As you may have seen repeatedly throughout this guide, a Zeron program's entry point is a
 `Unit`-returning function called `main`. As you _will_ see up next, the `main` function is actually
@@ -72,3 +73,5 @@ fn main(): Unit performs IoFailure {
 
 Use `handle` when the failure needs a local fallback. `Main<A>` describes how an entry _value_ is
 interpreted; it does not make the functions that produce that value effect-free.
+
+<- [Previous: Project manifest reference](40-manifest-reference.md) | [Guide index](README.md) | [Next: Testing with zeron.test](42-testing.md) ->

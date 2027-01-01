@@ -1,4 +1,5 @@
 # Install Zeron and create a project
+<- Start | [Guide index](README.md) | [Next: Your first program](02-your-first-program.md) ->
 
 This guide assumes JDK 25 or later is installed on your machine. Check that Java is available:
 
@@ -93,3 +94,5 @@ Both commands load `zeron.toml` from the current directory by default. Select an
 
 In the next subject, we will add a useful code to your main function and make the program do something
 visible.
+
+<- Start | [Guide index](README.md) | [Next: Your first program](02-your-first-program.md) ->

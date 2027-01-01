@@ -1,4 +1,5 @@
 # Strings and arrays
+<- [Previous: Functions](06-functions.md) | [Guide index](README.md) | [Next: References and mutation](08-references-and-mutation.md) ->
 
 ## Text with `String`
 
@@ -180,3 +181,5 @@ needs array indexing continues to use a concrete array type.
 The bundled collections provide the capability themselves: `ArrayList<T>` and the map classes take
 `[]` reads and `[]=` writes. See
 [Collections and iteration](./15-collections-and-iteration.md#indexed-access).
+
+<- [Previous: Functions](06-functions.md) | [Guide index](README.md) | [Next: References and mutation](08-references-and-mutation.md) ->

@@ -1,4 +1,5 @@
 # Functional programming essentials
+<- [Previous: Option and Result](19-option-and-result.md) | [Guide index](README.md) | [Next: Generic bounds and witnesses](20-generic-bounds-and-witnesses.md) ->
 
 Many programs are easier to understand when they are built from small functions that take values
 and return values, and from data that does not change underneath them. This style is called
@@ -336,3 +337,5 @@ Writing `factorial` with an accumulator parameter does not change that. Keep the
 6. Write `parseAge` so it returns `Result<Int, String>`, rejecting negative numbers, and chain it
    with `half` using `andThen`.
 7. Write `depth(tree: Tree): Int` that returns the number of levels in a tree.
+
+<- [Previous: Option and Result](19-option-and-result.md) | [Guide index](README.md) | [Next: Generic bounds and witnesses](20-generic-bounds-and-witnesses.md) ->

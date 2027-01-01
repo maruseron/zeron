@@ -1,4 +1,5 @@
 # Java interoperability
+<- [Previous: Text processing](45-text-processing.md) | [Guide index](README.md) | [Next: Libraries and separate compilation](24-libraries-and-separate-compilation.md) ->
 
 Zeron can resolve a deliberately small Java API surface from explicit class-directory/JAR roots and
 from public classes in JDK packages exported to the generated unnamed module. In a manifest project,
@@ -194,3 +195,5 @@ binary name and reads only the matching file, so no packages are scanned.
 
 The exact supported signatures and limitations are tracked in
 [design document 11](../documents/design_documents/design-document-11_compilation-libraries-and-host-integration.md).
+
+<- [Previous: Text processing](45-text-processing.md) | [Guide index](README.md) | [Next: Libraries and separate compilation](24-libraries-and-separate-compilation.md) ->

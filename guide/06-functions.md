@@ -1,4 +1,5 @@
 # Functions
+<- [Previous: Expressions and control flow](05-expressions-and-control-flow.md) | [Guide index](README.md) | [Next: Arrays and strings](07-arrays-and-strings.md) ->
 
 A function is a named piece of a program that does one job. Give it a name, describe any
 information it needs, and then call it whenever you need that job done. For example, this
@@ -347,3 +348,5 @@ This chapter uses top-level functions. A function can also be declared as part o
 works with an instance; those are called methods and are covered in
 [classes and constructors](09-classes-and-constructors.md). Functions can later be passed as
 values too; see [lambdas and function values](14-lambdas-and-function-values.md).
+
+<- [Previous: Expressions and control flow](05-expressions-and-control-flow.md) | [Guide index](README.md) | [Next: Arrays and strings](07-arrays-and-strings.md) ->

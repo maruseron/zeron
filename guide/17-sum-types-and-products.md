@@ -1,4 +1,5 @@
 # Products, data classes, and sum types
+<- [Previous: Generators and the iteration protocol](46-generators-and-iteration.md) | [Guide index](README.md) | [Next: Pattern matching](18-pattern-matching.md) ->
 
 Many values are made by combining simpler pieces of data. An **algebraic data type** (ADT) gives
 those combinations a name and describes which values belong to that type. Zeron's `type` keyword
@@ -321,3 +322,5 @@ In short, products group components that belong together, sums represent one of 
 alternatives, and newtypes distinguish a value by what it means. These forms and their current
 limitations are described further in
 [design document 14](../documents/design_documents/design-document-14_sum-product-types-and-newtypes.md).
+
+<- [Previous: Generators and the iteration protocol](46-generators-and-iteration.md) | [Guide index](README.md) | [Next: Pattern matching](18-pattern-matching.md) ->

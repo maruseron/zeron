@@ -1,4 +1,5 @@
 # Classes and constructors
+<- [Previous: References and mutation](08-references-and-mutation.md) | [Guide index](README.md) | [Next: Contracts and conformance](10-contracts-and-conformance.md) ->
 
 A class describes a kind of object. It says what information each object remembers and what
 operations can be performed on it. For example, a program that works with counters can make a
@@ -412,3 +413,5 @@ operations. Classes do not inherit from other classes; they can instead conform 
 introduced in [contracts and conformance](10-contracts-and-conformance.md). For classes whose
 canonical components define structural equality, see
 [products, data classes, and sum types](17-sum-types-and-products.md).
+
+<- [Previous: References and mutation](08-references-and-mutation.md) | [Guide index](README.md) | [Next: Contracts and conformance](10-contracts-and-conformance.md) ->

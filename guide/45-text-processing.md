@@ -1,4 +1,5 @@
 # Text processing
+<- [Previous: Binary data](44-binary-data.md) | [Guide index](README.md) | [Next: Java interoperability](23-java-interoperability.md) ->
 
 Most Zeron programs touch text beyond displaying a value: they split input into fields, match a
 pattern, build a message from a template, or read a configuration file. The `String` operations in
@@ -173,3 +174,5 @@ the content is text; they are covered in
 - [File system and text I/O](27-file-system-and-text-io.md)
 - [Option and Result](19-option-and-result.md)
 - [Pattern matching](18-pattern-matching.md)
+
+<- [Previous: Binary data](44-binary-data.md) | [Guide index](README.md) | [Next: Java interoperability](23-java-interoperability.md) ->

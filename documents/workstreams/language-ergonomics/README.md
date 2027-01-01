@@ -38,8 +38,9 @@ are `Rejected`. Parts 7 and 8 were accepted on 2026-12-12 and add aggregate lite
 the matching aggregate pattern dual; part 8 depends on part 7 so the two spellings stay aligned.
 Part 7 shipped in `0.12.0`; its implementation landed on 2026-12-21. Part 8's implementation and
 focused tests landed on 2026-12-21, and the part shipped in `0.12.0` as well. Parts 9–12 were
-attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review; none is selected or
-nominated in the active release plan. Part 12 depends on part 10 for the namespace container.
+attached on 2026-12-22 as `Draft` proposals after a tracker-attachment review. Parts 10 and 12 are
+nominated as candidates in the active release plan; parts 9 and 11 remain unscheduled and
+un-nominated. Part 12 depends on part 10 for the namespace container.
 
 Additional small proposals can join this workstream when they share the same test: the change is
 independently shippable, has a concrete ergonomics benefit, and does not introduce a new language

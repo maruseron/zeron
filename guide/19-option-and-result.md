@@ -1,4 +1,5 @@
 # Option and Result
+<- [Previous: Pattern matching](18-pattern-matching.md) | [Guide index](README.md) | [Next: Functional Programming essentials in Zeron](36-functional-programming-essentials.md) ->
 
 Some functions cannot produce a useful value for every input. A search might not find what it is
 looking for, or a calculation might fail for certain values. The function still needs to tell its
@@ -196,3 +197,5 @@ or require the function to declare that the effect may escape.
 Raised effects and `Result` are separate choices: Zeron does not automatically convert one into
 the other. Learn how to declare, propagate, and handle raised effects in
 [chapter 22](22-raised-effects.md).
+
+<- [Previous: Pattern matching](18-pattern-matching.md) | [Guide index](README.md) | [Next: Functional Programming essentials in Zeron](36-functional-programming-essentials.md) ->

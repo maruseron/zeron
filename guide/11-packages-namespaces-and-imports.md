@@ -1,4 +1,5 @@
 # Packages, namespaces, and imports
+<- [Previous: Contracts and conformance](10-contracts-and-conformance.md) | [Guide index](README.md) | [Next: Extensions](12-extensions.md) ->
 
 As a program grows, its declarations need a clear home. Packages group related source files and
 give their declarations longer, distinct names. Imports provide convenient shorter names in files
@@ -159,3 +160,5 @@ available from compiled-library API indexes; metadata on private declarations is
 Project source roots and dependencies are configured in the manifest; see
 [configuration and releases](25-configuration-releases-and-roadmap.md). For extension imports,
 which make receiver-style operations available, see [extensions](12-extensions.md).
+
+<- [Previous: Contracts and conformance](10-contracts-and-conformance.md) | [Guide index](README.md) | [Next: Extensions](12-extensions.md) ->

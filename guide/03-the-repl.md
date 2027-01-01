@@ -1,4 +1,5 @@
 # The REPL
+<- [Previous: Bytecode inspector](48-bytecode-inspector.md) | [Guide index](README.md) | [Next: Why unit?](35-why-unit.md) ->
 
 Run `zeron` with no arguments, or `zeron repl`, to start the interactive prompt. Enter an expression
 to compile and evaluate it:
@@ -129,3 +130,5 @@ Use the REPL for short experiments: check a type, try a library operation, or ev
 expression before placing it in a project. Declarations and values live only for the current REPL
 session; put reusable program behavior in source files when you want it to be built and shipped
 with the project.
+
+<- [Previous: Bytecode inspector](48-bytecode-inspector.md) | [Guide index](README.md) | [Next: Why unit?](35-why-unit.md) ->

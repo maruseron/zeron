@@ -1,4 +1,5 @@
 # Higher-kinded abstractions
+<- [Previous: Generic bounds and witnesses](20-generic-bounds-and-witnesses.md) | [Guide index](README.md) | [Next: Equality and ordering](21-equality-and-ordering.md) ->
 
 Generic functions can abstract over values such as `T`, but sometimes an operation should work over
 different type constructors: for example, mapping a transformation over both `List<T>` and
@@ -62,7 +63,7 @@ declare a separate block for the prerequisite; do not repeat inherited operation
 block. In the standard library, `Stream` therefore has separate affine `Functor` and `Filterable`
 implementations, while `Option` and `Result` provide the ordinary `Applicative`, `Monad`, and
 `Functor` chain. `Stream` does not yet implement `Applicative` or `Monad` because `pure` is
-receiverless; [ZEP-0267](../zeps/ZEP-0267.md) tracks result-context variants for receiverless
+receiverless; [ZEP-0267](../documents/zeps/ZEP-0267.md) tracks result-context variants for receiverless
 constructor operations. A child block that declares `map` is rejected because `Functor` owns `map`.
 
 The target method does not need to repeat the contract signature exactly. Its parameters may accept
@@ -120,3 +121,5 @@ contracts cannot declare requirements on each other.
 For the underlying evidence and separate-compilation model, see
 [Higher-Kinded Abstractions and Declarative Contracts](../documents/zeps/ZEP-0019.md) and
 [Removing Contract Constructor Requirements](../documents/zeps/ZEP-0059.md).
+
+<- [Previous: Generic bounds and witnesses](20-generic-bounds-and-witnesses.md) | [Guide index](README.md) | [Next: Equality and ordering](21-equality-and-ordering.md) ->

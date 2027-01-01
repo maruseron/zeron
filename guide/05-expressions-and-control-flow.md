@@ -1,4 +1,5 @@
 # Expressions and control flow
+<- [Previous: Values, types, and variables](04-values-types-and-variables.md) | [Guide index](README.md) | [Next: Functions](06-functions.md) ->
 
 In the [last chapter](04-values-types-and-variables.md), you saw that `1 + 2` is `3`. Duh, right?
 Hold on - I'm getting somewhere. That bit of code is an expression: something that Zeron can turn
@@ -368,3 +369,5 @@ another. What if you could give a piece of logic a name, and use it as many time
 That’s what _functions_ are for, and they’re the subject of the [next chapter](06-functions.md).
 You’ll also meet another control flow statement there: `return`, which exits a function and hands
 a result back to whoever called it.
+
+<- [Previous: Values, types, and variables](04-values-types-and-variables.md) | [Guide index](README.md) | [Next: Functions](06-functions.md) ->

@@ -174,6 +174,7 @@ public final class ProjectAnalysisWorkspace {
     private final List<Path> javaSourceRoots;
     private final List<Path> javaSourceArchives;
     private final LintPolicy lintPolicy;
+    private final Consumer<String> debugSink;
 
     private ProjectAnalysisWorkspace(
             final List<Path> sourceRoots,
@@ -183,7 +184,8 @@ public final class ProjectAnalysisWorkspace {
             final List<Path> javaClassPathRoots,
             final List<Path> javaGeneratedOutputDirectories,
             final List<Path> javaSourceRoots,
-            final LintPolicy lintPolicy) {
+            final LintPolicy lintPolicy,
+            final Consumer<String> debugSink) {
         roots = sourceRoots.stream()
                 .map(path -> path.toAbsolutePath().normalize())
                 .toList();
@@ -204,6 +206,7 @@ public final class ProjectAnalysisWorkspace {
                 .toList();
         this.javaSourceArchives = discoverJavaSourceArchives(this.javaClassPathRoots);
         this.lintPolicy = lintPolicy == null ? LintPolicy.DEFAULT : lintPolicy;
+        this.debugSink = Objects.requireNonNull(debugSink, "debugSink");
     }
 
     private List<Path> effectiveJavaClassPathRoots() {
@@ -251,6 +254,7 @@ public final class ProjectAnalysisWorkspace {
 
     public static ProjectAnalysisWorkspace open(final Path manifest, final Consumer<String> debugSink)
             throws IOException {
+        Objects.requireNonNull(debugSink, "debugSink");
         final var project = ProjectManifest.load(manifest);
         for (final var root : project.sourceRoots()) {
             if (!Files.isDirectory(root)) {
@@ -279,7 +283,8 @@ public final class ProjectAnalysisWorkspace {
                 project.javaClassPathRoots(),
                 project.targetOutputDirectories(),
                 javaNavigationRoots,
-                new LintPolicy(List.of(project.lints())));
+                new LintPolicy(List.of(project.lints())),
+                debugSink);
     }
 
     public static ProjectAnalysisWorkspace openSourceWorkspace(final Path workspaceRoot) throws IOException {
@@ -288,6 +293,7 @@ public final class ProjectAnalysisWorkspace {
 
     public static ProjectAnalysisWorkspace openSourceWorkspace(
             final Path workspaceRoot, final Consumer<String> debugSink) throws IOException {
+        Objects.requireNonNull(debugSink, "debugSink");
         final var root = workspaceRoot.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("Language-server workspace is not a directory: " + root);
@@ -302,7 +308,8 @@ public final class ProjectAnalysisWorkspace {
                     List.of(),
                     List.of(),
                     List.of(),
-                    LintPolicy.DEFAULT);
+                    LintPolicy.DEFAULT,
+                    debugSink);
         }
         final var standardLibrary =
                 ProjectStandardLibraryResolver.resolve(StandardLibraryMode.SOURCE, List.of(), debugSink);
@@ -314,7 +321,8 @@ public final class ProjectAnalysisWorkspace {
                 List.of(),
                 List.of(),
                 List.of(),
-                LintPolicy.DEFAULT);
+                LintPolicy.DEFAULT,
+                debugSink);
     }
 
     public List<Path> sourceRoots() {
@@ -339,7 +347,7 @@ public final class ProjectAnalysisWorkspace {
 
     public Snapshot analyze(final Map<Path, Overlay> overlays) throws IOException {
         Objects.requireNonNull(overlays);
-        final var runDiagnostics = new RunDiagnostics(lintPolicy);
+        final var runDiagnostics = new RunDiagnostics(lintPolicy, null, debugSink);
         checkCancellation();
         final var normalizedOverlays = new HashMap<Path, Overlay>();
         final var previewOverlays = new HashMap<Path, Overlay>();

@@ -23,10 +23,10 @@ Work top to bottom. Earlier items usually expose the later ones.
       correct precedence and with a catalog-backed diagnostic for invalid forms.
 - [ ] **Resolver** — the focused resolver for the construct; report semantics here, not in codegen.
 - [ ] **Compiler** — the narrowest emitter; preserve evaluation order and control flow.
-- [ ] **Formatter** — [`SourceFormatter.java`](../../src/main/java/com/maruseron/zeron/SourceFormatter.java)
-      and, if layout rules change, [`CanonicalStyle.java`](../../src/main/java/com/maruseron/zeron/CanonicalStyle.java)
+- [ ] **Formatter** — [`SourceFormatter.java`](../../src/main/java/com/maruseron/zeron/format/SourceFormatter.java)
+      and, if layout rules change, [`CanonicalStyle.java`](../../src/main/java/com/maruseron/zeron/format/CanonicalStyle.java)
       plus [`style.toml`](../../src/main/resources/style.toml).
-- [ ] **ANSI highlighter** — [`AnsiSyntaxHighlighter.java`](../../src/main/java/com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java).
+- [ ] **ANSI highlighter** — [`AnsiSyntaxHighlighter.java`](../../src/main/java/com/maruseron/zeron/tooling/AnsiSyntaxHighlighter.java).
 - [ ] **LSP keyword completion** — the `KEYWORDS` list in
       [`LspFeatures.java`](../../src/main/java/com/maruseron/zeron/lsp/LspFeatures.java).
 - [ ] **TextMate grammar** — [`zeron.tmLanguage.json`](../../editors/vscode/syntaxes/zeron.tmLanguage.json),
@@ -53,7 +53,7 @@ Work top to bottom. Earlier items usually expose the later ones.
 | Semantics | `analize/` focused resolver | Always |
 | Emission | `compile/` narrowest emitter | Always |
 | Formatting | `SourceFormatter.java`, `CanonicalStyle.java`, `style.toml` | Always |
-| Terminal highlighting | `diagnostic/AnsiSyntaxHighlighter.java` | New token or keyword |
+| Terminal highlighting | `tooling/AnsiSyntaxHighlighter.java` | New token or keyword |
 | LSP completion | `lsp/LspFeatures.java` | New keyword |
 | TextMate | `editors/vscode/syntaxes/zeron.tmLanguage.json` | New token or contextual use |
 | Editor behavior | `editors/vscode/language-configuration.json` | Comments, brackets |

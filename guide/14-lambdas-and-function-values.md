@@ -1,4 +1,5 @@
 # Lambdas and function values
+<- [Previous: Generics](13-generics.md) | [Guide index](README.md) | [Next: Collections and iteration](15-collections-and-iteration.md) ->
 
 Sometimes a function needs to do its main job while letting the caller choose one small part of
 the work. For example, a program may need to apply different calculations to a number. Writing a
@@ -569,3 +570,5 @@ consumed, write the result as `once` too:
 ```zeron
 fn forward(value: once File): once File = value;
 ```
+
+<- [Previous: Generics](13-generics.md) | [Guide index](README.md) | [Next: Collections and iteration](15-collections-and-iteration.md) ->

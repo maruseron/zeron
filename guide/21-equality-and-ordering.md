@@ -1,4 +1,5 @@
 # Equality and ordering
+<- [Previous: Higher-kinded abstractions](30-higher-kinded-abstractions.md) | [Guide index](README.md) | [Next: Operator overloading](31-operator-overloading.md) ->
 
 Most Zeron types cannot use comparison operators automatically. A class does not become
 comparable just because it has fields, and the compiler does not guess how two values should be
@@ -101,3 +102,5 @@ Equality and ordering use evidence selected according to the same scope and ambi
 other witnesses. The
 [equality and hashing design](../documents/design_documents/design-document-17_structural-equality-and-hashing.md)
 describes the current evidence rules, supported types, and limitations.
+
+<- [Previous: Higher-kinded abstractions](30-higher-kinded-abstractions.md) | [Guide index](README.md) | [Next: Operator overloading](31-operator-overloading.md) ->

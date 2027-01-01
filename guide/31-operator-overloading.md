@@ -1,4 +1,5 @@
 # Operator overloading
+<- [Previous: Equality and ordering](21-equality-and-ordering.md) | [Guide index](README.md) | [Next: Custom numeric literal suffixes](32-custom-numeric-literal-suffixes.md) ->
 
 Each operator is gated by a single-purpose capability contract, so a type participates in exactly the
 operators it supports. A similarly named method alone does not enable an operator.
@@ -50,3 +51,5 @@ capabilities and their failure behavior, see
 [ZEP-0036](../documents/zeps/ZEP-0036.md) describes the original algebraic-operator design; its
 operator mapping was superseded by [ZEP-0071](../documents/zeps/ZEP-0071.md) and then by
 [ZEP-0219](../documents/zeps/ZEP-0219.md).
+
+<- [Previous: Equality and ordering](21-equality-and-ordering.md) | [Guide index](README.md) | [Next: Custom numeric literal suffixes](32-custom-numeric-literal-suffixes.md) ->

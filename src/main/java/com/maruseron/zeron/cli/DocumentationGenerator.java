@@ -31,6 +31,7 @@ public final class DocumentationGenerator {
         builder.append("""
 
                 # Command reference
+                <- [Previous: Configuration, releases, and the roadmap](25-configuration-releases-and-roadmap.md) | [Guide index](README.md) | [Next: Project manifest reference](40-manifest-reference.md) ->
 
                 This chapter is the complete command and option reference for the `zeron` launcher.
                 The command line is parsed by `CliParser`, help is rendered by `CliHelp`, and this page is
@@ -100,7 +101,10 @@ public final class DocumentationGenerator {
                 selected `[targets.<name>]` entry, then explicit command-line options. An unknown target is
                 an invalid invocation and reports the available target names.
                 """);
-        return builder.toString();
+        return appendFooterNavigation(
+                builder,
+                "<- [Previous: Configuration, releases, and the roadmap](25-configuration-releases-and-roadmap.md) | "
+                        + "[Guide index](README.md) | [Next: Project manifest reference](40-manifest-reference.md) ->");
     }
 
     static String renderManifestReference() {
@@ -108,6 +112,7 @@ public final class DocumentationGenerator {
         builder.append("""
 
                 # Project manifest reference
+                <- [Previous: Command reference](39-command-reference.md) | [Guide index](README.md) | [Next: The entry contract](41-the-entry-contract.md) ->
 
                 `zeron.toml` is a declarative description of compilation inputs and project targets. It is
                 TOML, and every path inside it resolves relative to the manifest file unless the path is
@@ -186,6 +191,13 @@ public final class DocumentationGenerator {
                 diagnostic without throwing, so later lints and errors still run, and the invocation fails
                 with status 71.
                 """);
-        return builder.toString();
+        return appendFooterNavigation(
+                builder,
+                "<- [Previous: Command reference](39-command-reference.md) | [Guide index](README.md) | "
+                        + "[Next: The entry contract](41-the-entry-contract.md) ->");
+    }
+
+    private static String appendFooterNavigation(final StringBuilder builder, final String navigation) {
+        return builder.append('\n').append(navigation).append('\n').toString();
     }
 }

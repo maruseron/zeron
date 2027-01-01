@@ -53,7 +53,7 @@ These are the pairs that most often leave a change half-done:
 
 - **Syntax and formatter.** A new construct that the formatter cannot print will corrupt source on
   `zeron fmt`. Formatting is part of the language contract.
-- **Syntax and highlighter.** [`AnsiSyntaxHighlighter.java`](../../src/main/java/com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java)
+- **Syntax and highlighter.** [`AnsiSyntaxHighlighter.java`](../../src/main/java/com/maruseron/zeron/tooling/AnsiSyntaxHighlighter.java)
   and the TextMate grammar are separate implementations. Both need the new token.
 - **Resolution and library index.** If a public declaration gains a property or type argument,
   check index writing, reading, validation, and round-trip tests together.

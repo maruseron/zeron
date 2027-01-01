@@ -1,4 +1,5 @@
 # Generators and the iteration protocol
+<- [Previous: For-expressions](16-for-expressions.md) | [Guide index](README.md) | [Next: Products, data classes, and sum types](17-sum-types-and-products.md) ->
 
 [Collections and iteration](15-collections-and-iteration.md) introduced Zeron's iteration protocol:
 an `Iterable<T>` makes an `Iterator<T>`, and `next()` returns a `Step<T>` that is either
@@ -173,3 +174,5 @@ value.
 - [For-expressions](16-for-expressions.md)
 - [Raised effects](22-raised-effects.md)
 - [Resource management](26-resource-management.md)
+
+<- [Previous: For-expressions](16-for-expressions.md) | [Guide index](README.md) | [Next: Products, data classes, and sum types](17-sum-types-and-products.md) ->

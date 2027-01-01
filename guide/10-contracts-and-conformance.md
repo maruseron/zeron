@@ -1,4 +1,5 @@
 # Contracts and conformance
+<- [Previous: Classes and constructors](09-classes-and-constructors.md) | [Guide index](README.md) | [Next: Packages, namespaces, and imports](11-packages-namespaces-and-imports.md) ->
 
 Imagine a program that can work with many kinds of shapes. Each shape stores different
 information: a rectangle has a width and height, while a circle has a radius. But the program
@@ -197,6 +198,8 @@ contract variants. For the ordinary and scoped collection variants, see
 
 `Stream` adopts the affine variants of `Functor` and `Filterable` and is a `once class`. It does
 not currently implement `Applicative` or `Monad`, because `Applicative.pure` is receiverless and
-cannot select a variant from receiver context. [ZEP-0267](../zeps/ZEP-0267.md) tracks result-context
+cannot select a variant from receiver context. [ZEP-0267](../documents/zeps/ZEP-0267.md) tracks result-context
 variants for receiverless operations; until then, use the stream-specific `flatMap` extension
 instead of generic `Monad` code.
+
+<- [Previous: Classes and constructors](09-classes-and-constructors.md) | [Guide index](README.md) | [Next: Packages, namespaces, and imports](11-packages-namespaces-and-imports.md) ->

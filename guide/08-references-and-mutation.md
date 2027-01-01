@@ -1,4 +1,5 @@
 # References and mutation
+<- [Previous: Arrays and strings](07-arrays-and-strings.md) | [Guide index](README.md) | [Next: Classes and constructors](09-classes-and-constructors.md) ->
 
 An array is an object that can be referred to by a name. Assigning that reference to another
 name does not make a second array; both names can refer to the same one. This is called sharing
@@ -184,3 +185,5 @@ but not stored, returned, raised, or passed to an ordinary or `once` parameter. 
 propagates when another lambda captures that closure. Parameter modes compare invariantly, except
 that `(borrow T) -> U` is usable where `(T) -> U` is expected; the reverse is rejected. Contracts
 and overrides must declare the same mode as the requirement.
+
+<- [Previous: Arrays and strings](07-arrays-and-strings.md) | [Guide index](README.md) | [Next: Classes and constructors](09-classes-and-constructors.md) ->

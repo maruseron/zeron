@@ -12,7 +12,7 @@ invariants.
 | Code type | [`DiagnosticCode.java`](../../src/main/java/com/maruseron/zeron/diagnostic/DiagnosticCode.java) | Enforces the `ZR0000` form |
 | Explanations | [`src/main/resources/errorcode/`](../../src/main/resources/errorcode/) | One Markdown file per code |
 | User index | [`errorcode/errors.md`](../../src/main/resources/errorcode/errors.md) | Message list grouped by phase |
-| Rendering | [`DiagnosticFormatter.java`](../../src/main/java/com/maruseron/zeron/diagnostic/DiagnosticFormatter.java), [`ExplanationFormatter.java`](../../src/main/java/com/maruseron/zeron/diagnostic/ExplanationFormatter.java) | Terminal output and `zeron explain` |
+| Rendering | [`DiagnosticFormatter.java`](../../src/main/java/com/maruseron/zeron/tooling/DiagnosticFormatter.java), [`ExplanationFormatter.java`](../../src/main/java/com/maruseron/zeron/tooling/ExplanationFormatter.java) | Terminal output and `zeron explain` |
 
 The language server publishes the same diagnostics, preserving error and warning severity.
 `--deny-warnings` turns reported warnings into a failed invocation. `--no-warnings` hides warning

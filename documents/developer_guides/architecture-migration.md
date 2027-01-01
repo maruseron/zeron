@@ -86,9 +86,10 @@ newtypes. `diagnostic/DiagnosticExplanations.CACHE` remains a reviewed pure, imm
 thread-safe cache that is never cleared for correctness. `ArchitectureBoundariesTest` encodes these
 exceptions.
 
-- **Remaining session policy is tracked separately:** CLI flags, source-line cache, emitted
-  diagnostics, and REPL warning mode are now invocation/session-owned. Remaining LSP session
-  policies are documented in `state-and-diagnostics.md`.
+- **Session ownership:** CLI flags, source-line cache, emitted diagnostics, and REPL warning mode are
+  invocation/session-owned. LSP policy review found no global session-policy debt: project lint
+  policy is immutable workspace configuration, and editor state belongs to the language-server
+  instance. Dynamic client configuration remains unsupported and is a separate feature.
 - **Error policy rework (hybrid):** Keep one failure policy point instead of `throw` at every
   site. Done: cheap aborts (`ResolutionError` skips stack capture), non-throwing probes
   (`JavaSamResolver.probe`, the `TypeUnifier.tryUnify` and `tryUnifyForInference` applicability
@@ -110,9 +111,8 @@ exceptions.
 - **Done:** Kept the profiled `NewtypeRepresentations` lookup as a reviewed exception rather than
   threading it through the broad analysis and emission call surface; removed its state baseline
   entry (baseline 32 -> 31 entries; mutable static state 1 -> 0).
-- **Next work:** Continue the remaining T3 diagnostics-flow and LSP-session state work; CLI and
-  REPL state are now invocation/session-owned. No unreviewed phase mutable static-state baseline
-  entries remain.
+- **Next work:** Continue the remaining T3 diagnostics-flow work. CLI, REPL, and LSP policy ownership
+  have been reviewed; no unreviewed phase mutable static-state baseline entries remain.
 
 ### T4. Root package thinning
 

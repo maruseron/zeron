@@ -1,4 +1,5 @@
 # Resource management
+<- [Previous: Raised effects](22-raised-effects.md) | [Guide index](README.md) | [Next: Structured concurrency](43-structured-concurrency.md) ->
 
 Use a lexical `using` scope for a resource that must be disposed when control leaves a block. A
 resource implements `zeron.resource.Disposable`; the bundled contract declares a mutating
@@ -188,3 +189,5 @@ outside it:
   proposed separately.
 - **A `use` expression.** `using` remains the shipped statement form; there is no implicit close or
   expression-valued replacement committed for 1.x.
+
+<- [Previous: Raised effects](22-raised-effects.md) | [Guide index](README.md) | [Next: Structured concurrency](43-structured-concurrency.md) ->

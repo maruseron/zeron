@@ -1,4 +1,5 @@
 # Contract derivation
+<- [Previous: Why unit?](35-why-unit.md) | [Guide index](README.md) | End ->
 
 Some Zeron behavior is generated from a type's declaration rather than written by hand. This is
 called **derivation**. It comes in two forms:
@@ -231,3 +232,5 @@ For more on the underlying contracts, see [Equality and ordering](./21-equality-
 [Products, data classes, and sum types](./17-sum-types-and-products.md). The design record is in
 [structural equality and hashing](../documents/design_documents/design-document-17_structural-equality-and-hashing.md)
 and [ZEP-0008](../documents/zeps/ZEP-0008.md).
+
+<- [Previous: Why unit?](35-why-unit.md) | [Guide index](README.md) | End ->

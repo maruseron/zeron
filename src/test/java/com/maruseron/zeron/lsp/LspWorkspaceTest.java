@@ -67,6 +67,17 @@ public class LspWorkspaceTest {
     }
 
     @Test
+    public void analysisUsesTheWorkspaceDebugSink() throws Exception {
+        final var project = project("fn helper(): Int = 1;\nfn main(): Int = helper();\n");
+        final var traces = new java.util.ArrayList<String>();
+        final var workspace = ProjectAnalysisWorkspace.open(project.manifest(), traces::add);
+
+        workspace.analyze(Map.of());
+
+        assertTrue(traces.stream().anyMatch(trace -> trace.contains("resolving call")));
+    }
+
+    @Test
     public void includesDeclarationDocumentationInHover() throws Exception {
         final var source = """
                 /// Adds two values using the documented API.

@@ -478,11 +478,18 @@ final class CliParser {
         projectArguments.add("build");
         var stdioSpecified = false;
         var manifestSpecified = false;
+        var debugSpecified = false;
+        var debug = false;
         for (var index = 1; index < args.length; index++) {
             if (args[index].equals("--stdio")) {
                 if (stdioSpecified) return invalid("The lsp --stdio option may only be specified once.");
                 stdioSpecified = true;
             } else {
+                if (args[index].equals("--debug") || args[index].equals("-d")) {
+                    if (debugSpecified) return invalid("The lsp --debug option may only be specified once.");
+                    debugSpecified = true;
+                    debug = true;
+                }
                 if (args[index].equals("--manifest")) manifestSpecified = true;
                 projectArguments.add(args[index]);
             }
@@ -493,7 +500,7 @@ final class CliParser {
                     return invalid("Unknown build option: " + args[index]);
                 }
             }
-            return parsed(new LspCommand(Optional.empty()));
+            return parsed(new LspCommand(Optional.empty(), debug));
         }
         final var projectArgs = projectArguments.toArray(String[]::new);
         final var result = parseProjectCommand(projectArgs);
@@ -506,7 +513,7 @@ final class CliParser {
         if (project.jsonDiagnostics()) {
             return invalid("lsp does not accept --diagnostics.");
         }
-        return parsed(new LspCommand(Optional.of(project.manifest())));
+        return parsed(new LspCommand(Optional.of(project.manifest()), debug));
     }
 
     private static Optional<String> projectPathError(final ProjectManifest project) {
@@ -965,12 +972,7 @@ final class CliParser {
         }
     }
 
-    record LspCommand(Optional<Path> manifest) implements Invocation {
-        @Override
-        public boolean debug() {
-            return false;
-        }
-    }
+    record LspCommand(Optional<Path> manifest, boolean debug) implements Invocation {}
 
     record Check(
             Optional<String> input,

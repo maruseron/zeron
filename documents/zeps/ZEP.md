@@ -200,7 +200,7 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0175](./ZEP-0175.md) | Structured Test Reports and JSON Diagnostics | Implemented | Shipped | 0.10.0 |
 | [ZEP-0176](./ZEP-0176.md) | Workstream-Based Planning and Release Tracking | Accepted | Not applicable | — |
 | [ZEP-0177](./ZEP-0177.md) | Canonical Effect Payloads with Derived Behavior | Draft | Unscheduled | — |
-| [ZEP-0178](./ZEP-0178.md) | Generic Effect Propagation through Reified Effect Variables | Draft | Unscheduled | — |
+| [ZEP-0178](./ZEP-0178.md) | Generic Effect Propagation and Omitted Applied-Argument Inference | Draft | Unscheduled | - |
 | [ZEP-0179](./ZEP-0179.md) | Release Plans and Candidate Tracking | Accepted | Not applicable | — |
 | [ZEP-0180](./ZEP-0180.md) | Witness-Interface Evidence Passing | Draft | Unscheduled | — |
 | [ZEP-0181](./ZEP-0181.md) | Bootstrapped Constants and Shared Bytecode Runtime | Draft | Unscheduled | — |
@@ -279,13 +279,13 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0254](./ZEP-0254.md) | Deferred Local Initialization and Definite Assignment | Draft | Unscheduled | - |
 | [ZEP-0255](./ZEP-0255.md) | Universal Provider-Qualified Invocation and Receiver-Call Equivalence | Draft | Unscheduled | - |
 | [ZEP-0256](./ZEP-0256.md) | Return Type Refinement and Postconditions | Implemented | Shipped | 0.13.0 |
-| [ZEP-0257](./ZEP-0257.md) | Lexical-First Language Evolution Policy | Draft | Unscheduled | - |
+| [ZEP-0257](./ZEP-0257.md) | Lexical-First Language Evolution Policy | Accepted | Not applicable | - |
 | [ZEP-0258](./ZEP-0258.md) | Scope Degradation and Machine Reanalysis Migrations | Draft | Unscheduled | - |
 | [ZEP-0259](./ZEP-0259.md) | Class-Level Constructor Result Guarantees | Implemented | Shipped | 0.13.0 |
 | [ZEP-0260](./ZEP-0260.md) | Checked Immutable Class Declarations | Implemented | Shipped | 0.13.0 |
 | [ZEP-0261](./ZEP-0261.md) | Typed Resume-Token Case Arguments | Implemented | Shipped | 0.13.0 |
 | [ZEP-0262](./ZEP-0262.md) | Shared Runtime Panic Channel | Draft | Unscheduled | - |
-| [ZEP-0263](./ZEP-0263.md) | Generic Effect Handler Declarations and Handler Factories | Draft | Unscheduled | - |
+| [ZEP-0263](./ZEP-0263.md) | Generic Effect Handler Declarations and Handler Factories | Accepted | Unscheduled | - |
 | [ZEP-0264](./ZEP-0264.md) | Effects as Active Failure and Passive Result Reification | Draft | Unscheduled | - |
 | [ZEP-0265](./ZEP-0265.md) | Standard Library Failure-Form Migration | Draft | Unscheduled | - |
 | [ZEP-0266](./ZEP-0266.md) | Hard Removal of Monadic Pipe Operators | Draft | Unscheduled | - |

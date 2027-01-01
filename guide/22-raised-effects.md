@@ -1,4 +1,5 @@
 # Raised effects
+<- [Previous: Model declarations](34-model-declarations.md) | [Guide index](README.md) | [Next: Resource management](26-resource-management.md) ->
 
 Some operations cannot finish their usual job. A function that loads a user may discover that the
 user does not exist; a command may be rejected because the caller lacks permission. The function
@@ -470,3 +471,5 @@ effects before returning.
 
 For declaration, checking, and runtime details, see the
 [typed raised effects design document](../documents/design_documents/design-document-13_typed-raised-effects.md).
+
+<- [Previous: Model declarations](34-model-declarations.md) | [Guide index](README.md) | [Next: Resource management](26-resource-management.md) ->

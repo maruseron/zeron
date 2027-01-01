@@ -1,4 +1,5 @@
 # Binary data
+<- [Previous: Subprocesses and process environment](47-subprocesses.md) | [Guide index](README.md) | [Next: Text processing](45-text-processing.md) ->
 
 Some data is not text: a file format header, a network frame, a hash, an image chunk, or a portable
 encoding of a value. The `zeron.buffer` package provides the pieces for working with it:
@@ -193,3 +194,5 @@ encoding for you when the content is text.
 - [Arrays and strings](07-arrays-and-strings.md)
 - [File system and text I/O](27-file-system-and-text-io.md)
 - [Option and Result](19-option-and-result.md)
+
+<- [Previous: Subprocesses and process environment](47-subprocesses.md) | [Guide index](README.md) | [Next: Text processing](45-text-processing.md) ->

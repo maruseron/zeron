@@ -1,4 +1,5 @@
 # Collections and iteration
+<- [Previous: Lambdas and function values](14-lambdas-and-function-values.md) | [Guide index](README.md) | [Next: For-expressions](16-for-expressions.md) ->
 
 Arrays are useful when a program needs to keep several values of the same type. You can visit
 each item in an array with a `for` loop:
@@ -428,7 +429,7 @@ or `fold()`. Every terminal operation closes the cursor on every exit path. `map
 (returning a `once Stream`), `flatMapIterable`, `take`, `drop`, `takeWhile`, `dropWhile`, `sortedBy`,
 and the terminal operations are extensions. `Stream` does not yet implement `Applicative` or
 `Monad`; generic `Applicative`/`Monad` code cannot construct an affine `Stream` because `pure` is
-receiverless. [ZEP-0267](../zeps/ZEP-0267.md) records affine `Applicative` and receiverless
+receiverless. [ZEP-0267](../documents/zeps/ZEP-0267.md) records affine `Applicative` and receiverless
 constructor variants for that gap.
 
 Stream operators consume their stream binding: a second terminal operation, a second pipeline, a
@@ -694,3 +695,5 @@ Both are designed to be used with iteration, but they do not have the same purpo
 storage, while a stream describes a way to produce values. The next chapter introduces
 [for-expressions](16-for-expressions.md), which combine iteration with transformations and
 collection.
+
+<- [Previous: Lambdas and function values](14-lambdas-and-function-values.md) | [Guide index](README.md) | [Next: For-expressions](16-for-expressions.md) ->

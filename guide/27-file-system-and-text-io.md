@@ -1,4 +1,5 @@
 # File system and text I/O
+<- [Previous: Advanced functional abstractions](37-functional-abstractions.md) | [Guide index](README.md) | [Next: Subprocesses and process environment](47-subprocesses.md) ->
 
 The standard library provides `zeron.fs.Path` for path values and `zeron.io.text` for synchronous
 whole-file text operations. A path is a lexical location; creating a `Path` does not check whether
@@ -283,3 +284,5 @@ returns the host wall clock, `WallClock.fixed(timestamp)` always returns the sup
 and `Timestamp.now()` samples the host wall clock at millisecond precision. Use `Clock` and
 `Instant` for elapsed time and `WallClock` and `Timestamp` for absolute times such as file
 metadata; there is no implicit conversion between the two.
+
+<- [Previous: Advanced functional abstractions](37-functional-abstractions.md) | [Guide index](README.md) | [Next: Subprocesses and process environment](47-subprocesses.md) ->

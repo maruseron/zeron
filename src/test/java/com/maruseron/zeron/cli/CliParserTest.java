@@ -132,10 +132,13 @@ public final class CliParserTest {
     @Test
     public void parsesLspStdioTransportOption() throws Exception {
         final var manifest = createProjectManifest("lsp-project.toml", "lsp-src");
-        final var command = (CliParser.LspCommand) parse("lsp", "--stdio", "--manifest", manifest.toString());
+        final var command =
+                (CliParser.LspCommand) parse("lsp", "--stdio", "--debug", "--manifest", manifest.toString());
 
         assertEquals(Optional.of(manifest), command.manifest());
+        assertTrue(command.debug());
         assertTrue(invalid("lsp", "--stdio", "--stdio").message().contains("only be specified once"));
+        assertTrue(invalid("lsp", "--debug", "-d").message().contains("only be specified once"));
         assertTrue(invalid("lsp", "--unknown").message().contains("Unknown build option"));
     }
 
@@ -143,9 +146,10 @@ public final class CliParserTest {
     public void parsesManifestlessLspCommandWhenNoDefaultManifestExists() {
         assertFalse(Files.exists(TestPaths.projectFile("zeron.toml")));
 
-        final var command = (CliParser.LspCommand) parse("lsp", "--stdio");
+        final var command = (CliParser.LspCommand) parse("lsp", "--stdio", "--debug");
         assertEquals(Optional.empty(), command.manifest());
-        assertEquals(Optional.empty(), command.manifest());
+        assertTrue(command.debug());
+        assertFalse(((CliParser.LspCommand) parse("lsp", "--stdio")).debug());
         assertTrue(invalid("lsp", "--manifest").message().contains("requires a TOML file"));
     }
 

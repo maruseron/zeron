@@ -1,4 +1,5 @@
 # Bytecode inspector
+<- [Previous: Formatting and diagnostics](29-formatting-and-diagnostics.md) | [Guide index](README.md) | [Next: The REPL](03-the-repl.md) ->
 
 `zeron dump bytecode` shows compiled classes as structured data, with Zeron classifications and
 source mapping where metadata exists. It reads class files structurally with the JDK class-file
@@ -109,3 +110,5 @@ and mapping.
 The text view is deterministic and concise. It omits verbose per-instruction details that are
 available in JSON, while still showing class structure, classifications, mapping, fields, methods,
 debug metadata, and bytecode instructions.
+
+<- [Previous: Formatting and diagnostics](29-formatting-and-diagnostics.md) | [Guide index](README.md) | [Next: The REPL](03-the-repl.md) ->

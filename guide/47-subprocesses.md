@@ -1,4 +1,5 @@
 # Subprocesses and process environment
+<- [Previous: File system and text I/O](27-file-system-and-text-io.md) | [Guide index](README.md) | [Next: Binary data](44-binary-data.md) ->
 
 `zeron.process` runs child processes without a shell and inspects the current process without
 allowing process-global environment or working-directory mutation. The program and arguments are
@@ -105,3 +106,5 @@ fn runStreamed(): Unit performs ProcessFailure, IoFailure, DisposeFailure {
 cause. Missing programs, permission failures, and invalid working directories fail at spawn time
 with `ProcessFailure`. The standard library does not provide shell parsing, detached processes,
 pseudo-terminals, job control, or process-wide working-directory and environment mutation.
+
+<- [Previous: File system and text I/O](27-file-system-and-text-io.md) | [Guide index](README.md) | [Next: Binary data](44-binary-data.md) ->

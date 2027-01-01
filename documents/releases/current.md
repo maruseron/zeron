@@ -6,18 +6,18 @@
 | Target version | 0.14.0 |
 | Release date | — |
 | Release lead | Marcelo Rodríguez |
-| Last reviewed | 2026-12-29 |
+| Last reviewed | 2027-01-01 |
 | Theme | Failure forms, closed hierarchies, value semantics, and runtime follow-through |
 
 ## Candidates
 
-No candidate is `Ready` yet; all fifteen have `Candidate` dispositions and none is selected.
+No candidate is `Ready` yet; all seventeen have `Candidate` dispositions and none is selected.
 Model metadata, numeric-surface, exploratory concerns, and scoped-resources part 16 remain
 deferred.
 
 | Workstream | Part | ZEP | Disposition | Depends on | Next gate | Owner |
 | ---------- | ---- | --- | ----------- | ---------- | --------- | ----- |
-| [Failure forms and generic handlers](../workstreams/failure-forms/README.md) | 1 | [ZEP-0263](../zeps/ZEP-0263.md) | Candidate | — | Accept the design; settle the dependency split with ZEP-0178 and ZEP-0099; implement generic handler declarations, factories, exact-identity row dispatch, and compiled-library metadata; declare `Ready`. | — |
+| [Failure forms and generic handlers](../workstreams/failure-forms/README.md) | 1 | [ZEP-0263](../zeps/ZEP-0263.md) | Candidate | - | Design accepted; implement generic handler declarations, factories, reified exact-identity selectors and row dispatch, directional row inference, and compiled-library metadata; declare `Ready`. | - |
 | [Failure forms and generic handlers](../workstreams/failure-forms/README.md) | 2 | [ZEP-0264](../zeps/ZEP-0264.md) | Candidate | Part 1 (ZEP-0263) | Accept the design, including generalized `A ~> B {H}` handler types and deep `Cont<R, B>` continuation typing; implement the failure-form policy, reifying handlers, preferred `toResult` handler, and fallback viability gate; declare `Ready`. | — |
 | [Failure forms and generic handlers](../workstreams/failure-forms/README.md) | 3 | [ZEP-0265](../zeps/ZEP-0265.md) | Candidate | Part 2 (ZEP-0264) | Accept the design; migrate the standard-library failure-form inventory to effectful cores and retained passive `Result` boundaries; declare `Ready`. | — |
 | [Failure forms and generic handlers](../workstreams/failure-forms/README.md) | 4 | [ZEP-0266](../zeps/ZEP-0266.md) | Candidate | Part 3 (ZEP-0265) | Accept the design; remove `./>`, `.?>` and `.>>` while retaining `.>` and `do` notation; update grammar, tooling, and guides; declare `Ready`. | — |
@@ -29,9 +29,11 @@ deferred.
 | [Value semantics and representation](../workstreams/value-semantics/README.md) | 1 | [ZEP-0270](../zeps/ZEP-0270.md) | Candidate | — | Accept the design; implement identity-free value semantics, value-kind metadata, and identity-erasure rules on JDK 25; declare `Ready`. | — |
 | [Value semantics and representation](../workstreams/value-semantics/README.md) | 2 | [ZEP-0271](../zeps/ZEP-0271.md) | Candidate | Part 1 (ZEP-0270) | Accept the design; implement contextual `value class` declarations, derivation, sealed-hierarchy support, and API-index metadata; declare `Ready`. | — |
 | [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 4 | [ZEP-0099](../zeps/ZEP-0099.md) | Candidate | — | Accept the design; implement row-polymorphic derived witnesses, inclusion matching, and compiled-library export; declare `Ready`. | — |
-| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 6 | [ZEP-0178](../zeps/ZEP-0178.md) | Candidate | — | Accept the design; implement exact effect-variable handler cases and unique protected-application inference; declare `Ready`. | — |
+| [Effect type safety and aliases](../workstreams/effect-type-simplification/README.md) | 6 | [ZEP-0178](../zeps/ZEP-0178.md) | Candidate | - | Accept the design; implement unique protected-application inference and generic propagation (handler-parameter case selection is owned by ZEP-0263); declare `Ready`. | - |
 | [Bytecode quality and optimization](../workstreams/bytecode-quality/README.md) | 11 | [ZEP-0203](../zeps/ZEP-0203.md) | Candidate | Part 1 (shipped); coordinates with part 10 | Accept the design; implement canonical component witness selection, the shared component evidence plan, and fallback metadata; declare `Ready`. | — |
-| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 3 | [ZEP-0258](../zeps/ZEP-0258.md) | Candidate | Part 2 (shipped) | Accept the design; implement migration diagnostic classes, scope degradation, and machine-reanalysis contracts; declare `Ready`. | — |
+| [Diagnostic usability](../workstreams/diagnostic-usability/README.md) | 3 | [ZEP-0258](../zeps/ZEP-0258.md) | Candidate | Part 2 (shipped) | Accept the design; adopt the migration model and land its first concrete pilot (an anonymous-witness correction under a future ZEP-0114 revision, currently low priority); declare `Ready`. | — |
+| [Language ergonomics](../workstreams/language-ergonomics/README.md) | 10 | [ZEP-0145](../zeps/ZEP-0145.md) | Candidate | — | Accept the design; settle the open questions (annotation keys, qualified property getters, in-namespace blocks, `mut` alternative); implement unified namespace and extension members, block sugar, qualified calls, and tooling; declare `Ready`. | — |
+| [Language ergonomics](../workstreams/language-ergonomics/README.md) | 12 | [ZEP-0255](../zeps/ZEP-0255.md) | Candidate | Part 10 (ZEP-0145) for the extension portion; contract/HKT core independent | Accept the design; settle the core-versus-extension split, pipe-stage interaction, and open questions; implement provider-qualified invocation for contracts, HKT operations, and extensions; declare `Ready`. | — |
 
 ## Selected scope
 
@@ -40,11 +42,12 @@ freeze.
 
 ## Dependencies and risks
 
-- No candidate is `Ready` today; this plan is `Planning` and records nominations only. All fifteen
+- No candidate is `Ready` today; this plan is `Planning` and records nominations only. All seventeen
   candidates are `Draft` workstream parts.
 - The failure-form arc is ordered: ZEP-0264 depends on ZEP-0263, ZEP-0265 on ZEP-0264, and
-  ZEP-0266 on ZEP-0265. ZEP-0263 must settle its dependency split with ZEP-0178 and ZEP-0099 before
-  it can reach `Ready`.
+  ZEP-0266 on ZEP-0265. ZEP-0263 owns single-effect and row-parameter handler-case selection; it
+  neither depends on ZEP-0178 (which retains omitted applied-argument inference and propagation) nor
+  on ZEP-0099.
 - ZEP-0262 is independent of the failure-form arc. It unifies the runtime carrier for
   Zeron-originated panics without changing effect rows, `Result`, host pass-through, or cleanup
   semantics.
@@ -54,7 +57,14 @@ freeze.
   coverage model. ZEP-0270 supplies identity-free value semantics for those hierarchies; ZEP-0271
   depends on it.
 - ZEP-0203 depends on shipped ZEP-0095 and coordinates with ZEP-0200. ZEP-0258 defines migration
-  diagnostic contracts only; each concrete migration still needs its own proposal.
+  diagnostic contracts only; each concrete migration still needs its own proposal. Its first
+  intended pilot is an anonymous-witness correction under a future revision of ZEP-0114, which is
+  low priority; the model remains design-only until that migration is proposed.
+- ZEP-0255 depends on ZEP-0145 for extension members and qualified extension calls. Its contract,
+  HKT, nominal-reference, alias, and precedence core is independent of ZEP-0145 and should be split
+  or deferred rather than held back if ZEP-0145 slips. ZEP-0255 must reconcile with shipped
+  ZEP-0186 pipe stages and ZEP-0100 callable references, and coordinates with ZEP-0267 and ZEP-0273
+  on contract operation identity.
 
 ## Release engineering
 
@@ -94,8 +104,7 @@ freeze.
   drafts ([ZEP-0096](../zeps/ZEP-0096.md), [ZEP-0180](../zeps/ZEP-0180.md),
   [ZEP-0181](../zeps/ZEP-0181.md), [ZEP-0182](../zeps/ZEP-0182.md),
   [ZEP-0187](../zeps/ZEP-0187.md), [ZEP-0200](../zeps/ZEP-0200.md)), and the remaining
-  language-ergonomics drafts ([ZEP-0089](../zeps/ZEP-0089.md), [ZEP-0145](../zeps/ZEP-0145.md),
-  [ZEP-0239](../zeps/ZEP-0239.md), [ZEP-0255](../zeps/ZEP-0255.md)).
+  language-ergonomics drafts ([ZEP-0089](../zeps/ZEP-0089.md), [ZEP-0239](../zeps/ZEP-0239.md)).
 
 ## Publishing checklist
 

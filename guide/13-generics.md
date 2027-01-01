@@ -1,4 +1,5 @@
 # Generics
+<- [Previous: Extensions](12-extensions.md) | [Guide index](README.md) | [Next: Lambdas and function values](14-lambdas-and-function-values.md) ->
 
 Suppose you want a function that returns the first item in an array. You could write one version
 for integers and another for strings:
@@ -452,3 +453,5 @@ type parameter, as described above.
 Type parameter names are ordinary names chosen by the programmer. `T` is common when a
 declaration has one simple type parameter; when there are several, names such as `E` for an
 element type and `C` for a collection can make their different roles easier to follow.
+
+<- [Previous: Extensions](12-extensions.md) | [Guide index](README.md) | [Next: Lambdas and function values](14-lambdas-and-function-values.md) ->

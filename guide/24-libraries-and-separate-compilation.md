@@ -1,4 +1,5 @@
 # Libraries and separate compilation
+<- [Previous: Java interoperability](23-java-interoperability.md) | [Guide index](README.md) | [Next: Configuration, releases, and the roadmap](25-configuration-releases-and-roadmap.md) ->
 
 Zeron libraries have both compile-time metadata and runtime classes. The compiler emits a
 versioned API index alongside generated classes; a consumer reads that index to resolve exported
@@ -63,3 +64,5 @@ Dependency fetching, lockfiles, incremental compilation, and configurable packag
 provided by the current project model; dependencies are local paths. See
 [design document 11](../documents/design_documents/design-document-11_compilation-libraries-and-host-integration.md)
 for the manifest and library compatibility details.
+
+<- [Previous: Java interoperability](23-java-interoperability.md) | [Guide index](README.md) | [Next: Configuration, releases, and the roadmap](25-configuration-releases-and-roadmap.md) ->

@@ -1,4 +1,5 @@
 # Custom numeric literal suffixes
+<- [Previous: Operator overloading](31-operator-overloading.md) | [Guide index](README.md) | [Next: Numeric hierarchy and exact literals](33-numeric-hierarchy-and-exact-literals.md) ->
 
 Libraries can define suffixes that construct typed values directly from numeric literals. A suffix
 is statically resolved from an explicit import; it is not a macro or a global compiler registry.
@@ -40,3 +41,5 @@ of the literal text passed to the factory.
 Suffix declarations and their factory metadata are exported through compiled Zeron libraries.
 See [Custom Numeric Literal Suffixes](../documents/zeps/ZEP-0043.md) for import, range-checking,
 and library-compatibility rules.
+
+<- [Previous: Operator overloading](31-operator-overloading.md) | [Guide index](README.md) | [Next: Numeric hierarchy and exact literals](33-numeric-hierarchy-and-exact-literals.md) ->

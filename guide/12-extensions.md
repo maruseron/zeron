@@ -1,4 +1,5 @@
 # Extension methods
+<- [Previous: Packages, namespaces, and imports](11-packages-namespaces-and-imports.md) | [Guide index](README.md) | [Next: Generics](13-generics.md) ->
 
 Sometimes an operation takes a value as its first input. For example, one function might greet a
 name and another might add an exclamation mark:
@@ -129,3 +130,5 @@ for the scoped value rules.
 An extension is a good fit for an operation that naturally reads as something done to a value.
 When an operation needs to be available through a contract for every conforming class, declare it
 as a contract method instead; see [contracts and conformance](10-contracts-and-conformance.md).
+
+<- [Previous: Packages, namespaces, and imports](11-packages-namespaces-and-imports.md) | [Guide index](README.md) | [Next: Generics](13-generics.md) ->

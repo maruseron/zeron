@@ -1,4 +1,5 @@
 # Model declarations
+<- [Previous: Numeric hierarchy and exact literals](33-numeric-hierarchy-and-exact-literals.md) | [Guide index](README.md) | [Next: Raised effects](22-raised-effects.md) ->
 
 A `model` describes how a nominal type maps to an external representation: a database table, the
 keys of a document, or any other format a library defines. The mapping lives beside the type
@@ -98,3 +99,5 @@ existing value through the model. `Field.writer` is `Option.Some` for such a pro
 ## Current limits
 
 - Annotations on clauses are not accepted, and a compiler-checked `total` modifier does not exist.
+
+<- [Previous: Numeric hierarchy and exact literals](33-numeric-hierarchy-and-exact-literals.md) | [Guide index](README.md) | [Next: Raised effects](22-raised-effects.md) ->

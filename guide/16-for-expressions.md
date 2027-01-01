@@ -1,4 +1,5 @@
 # For-expressions
+<- [Previous: Collections and iteration](15-collections-and-iteration.md) | [Guide index](README.md) | [Next: Generators and the iteration protocol](46-generators-and-iteration.md) ->
 
 A for-expression visits values from one or more sources and produces a result. Its clauses are
 written in evaluation order: `for` introduces a generator, `let` names an intermediate value, and
@@ -123,3 +124,5 @@ whose constructor is a type parameter is never warned, even when it is later ins
 `Stream`. A final monadic expression instead of `yield` also has no direct for-expression
 equivalent and is not warned. See [Option and Result](19-option-and-result.md) and
 [functional abstractions](37-functional-abstractions.md) for the sequencing side.
+
+<- [Previous: Collections and iteration](15-collections-and-iteration.md) | [Guide index](README.md) | [Next: Generators and the iteration protocol](46-generators-and-iteration.md) ->

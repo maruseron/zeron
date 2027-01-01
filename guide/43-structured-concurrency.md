@@ -1,4 +1,5 @@
 # Structured concurrency
+<- [Previous: Resource management](26-resource-management.md) | [Guide index](README.md) | [Next: Advanced functional abstractions](37-functional-abstractions.md) ->
 
 Zeron runs concurrent work on virtual threads. Blocking a virtual thread is cheap, so a task body
 looks like ordinary blocking code: no `async`, no `await`, and no wrapper on every function that
@@ -201,3 +202,5 @@ not escalated at close.
   carriers, and scope-local context is not part of this API.
 - `scope.join()` waits for all started tasks. If one task blocks forever, the scope blocks too
   unless a deadline or an explicit cancellation interrupts it.
+
+<- [Previous: Resource management](26-resource-management.md) | [Guide index](README.md) | [Next: Advanced functional abstractions](37-functional-abstractions.md) ->

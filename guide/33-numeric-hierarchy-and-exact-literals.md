@@ -1,4 +1,5 @@
 # Numeric hierarchy and exact literals
+<- [Previous: Custom numeric literal suffixes](32-custom-numeric-literal-suffixes.md) | [Guide index](README.md) | [Next: Model declarations](34-model-declarations.md) ->
 
 Zeron's arithmetic operators use numeric evidence rather than general algebraic identities. The
 standard library defines four contracts in `zeron.numeric`:
@@ -78,3 +79,5 @@ from `Rational` to `Float` rounds to the nearest binary64 value, ties to even.
 
 The expected type must provide the relevant numeric evidence. Zeron does not silently widen
 operands or guess a conversion for a type that does not conform to the required contract.
+
+<- [Previous: Custom numeric literal suffixes](32-custom-numeric-literal-suffixes.md) | [Guide index](README.md) | [Next: Model declarations](34-model-declarations.md) ->

@@ -146,7 +146,7 @@ final class CliMetadata {
                     "With no paths, discovers .zn files under the source roots in ./zeron.toml."),
             new Command(
                     "lsp",
-                    "zeron lsp [--manifest <file>] [--stdio]",
+                    "zeron lsp [--manifest <file>] [--stdio] [--debug]",
                     "Start the language server over stdio.",
                     List.of("--manifest", "--stdio", "--debug"),
                     "Does not take a target; analysis and formatting use the project-wide source set."),

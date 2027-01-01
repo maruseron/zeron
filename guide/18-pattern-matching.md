@@ -1,4 +1,5 @@
 # Pattern matching
+<- [Previous: Products, data classes, and sum types](17-sum-types-and-products.md) | [Guide index](README.md) | [Next: Option and Result](19-option-and-result.md) ->
 
 Programs often need to make a decision based on what kind of value they have. Zeron provides
 type-test operators for simple checks, and `match` expressions for describing several possible
@@ -437,3 +438,5 @@ Use `is` for a single type check, `matches` for a simple sum-case test with payl
 `while` condition, and `match` when several alternatives need clear, ordered handling. See the
 [pattern-matching design document](../documents/design_documents/design-document-16_patterns-and-pattern-matching.md)
 for the current rules and limitations.
+
+<- [Previous: Products, data classes, and sum types](17-sum-types-and-products.md) | [Guide index](README.md) | [Next: Option and Result](19-option-and-result.md) ->

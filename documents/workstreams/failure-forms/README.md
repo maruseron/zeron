@@ -23,7 +23,7 @@ distinct from effects, `Result`, and host failures.
 
 | Part | ZEP | Scope | Depends on | Status | Shipped |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [ZEP-0263](../../zeps/ZEP-0263.md) | Generic reusable effect handler declarations and handler factories over type, effect, and row parameters, with exact-identity row dispatch and compatible compiled-library metadata | — | Draft | — |
+| 1 | [ZEP-0263](../../zeps/ZEP-0263.md) | Generic reusable effect handler declarations and handler factories over type, effect, and row parameters, with reified exact-identity selectors, row dispatch, directional row inference, and compatible compiled-library metadata | — | Accepted | — |
 | 2 | [ZEP-0264](../../zeps/ZEP-0264.md) | Failure-form policy: effects as active failure, `Result` as passive storage, reifying handler declarations, general `A ~> B {H}` handler types and deep `Cont<R, B>` continuation typing, preferred declared `toResult` handler, and fallback viability gate | 1 | Draft | — |
 | 3 | [ZEP-0265](../../zeps/ZEP-0265.md) | Standard-library failure-form migration: effectful cores for active failures, retained passive `Result` surfaces for data/callback/boundary uses, derived wrappers via reification | 2 | Draft | — |
 | 4 | [ZEP-0266](../../zeps/ZEP-0266.md) | Hard removal of `./>`, `.?>` and `.>>`, retaining `.>` and its stage forms, `do` notation, and monadic witnesses | 3 | Draft | — |

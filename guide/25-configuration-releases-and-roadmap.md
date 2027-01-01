@@ -1,4 +1,5 @@
 # Configuration, releases, and the roadmap
+<- [Previous: Libraries and separate compilation](24-libraries-and-separate-compilation.md) | [Guide index](README.md) | [Next: Command reference](39-command-reference.md) ->
 
 ## Project manifest
 
@@ -168,3 +169,5 @@ for the process. In particular, see
 [the compilation and host integration design](../documents/design_documents/design-document-11_compilation-libraries-and-host-integration.md)
 for build/platform constraints and the [Zeron overview](../documents/design_documents/design-document-00.md) for
 the current feature summary.
+
+<- [Previous: Libraries and separate compilation](24-libraries-and-separate-compilation.md) | [Guide index](README.md) | [Next: Command reference](39-command-reference.md) ->

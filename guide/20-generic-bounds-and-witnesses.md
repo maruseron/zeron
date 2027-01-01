@@ -1,4 +1,5 @@
 # Generic bounds and witnesses
+<- [Previous: Functional Programming essentials in Zeron](36-functional-programming-essentials.md) | [Guide index](README.md) | [Next: Higher-kinded abstractions](30-higher-kinded-abstractions.md) ->
 
 A generic type parameter lets a function accept many types, but inside the function a type like
 `T` may not be specific enough. The function can pass a `T` around, but it cannot assume that every
@@ -465,3 +466,5 @@ The current implementation has several boundaries:
 
 For the full rules and implementation details, see the
 [type-class witnesses and generic bounds design document](../documents/design_documents/design-document-15_type-class-witnesses-and-generic-bounds.md).
+
+<- [Previous: Functional Programming essentials in Zeron](36-functional-programming-essentials.md) | [Guide index](README.md) | [Next: Higher-kinded abstractions](30-higher-kinded-abstractions.md) ->

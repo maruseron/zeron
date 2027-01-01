@@ -1,4 +1,5 @@
 # Testing with `zeron.test`
+<- [Previous: The entry contract](41-the-entry-contract.md) | [Guide index](README.md) | [Next: VS Code and the language server](28-vscode-and-language-server.md) ->
 
 Zeron tests are ordinary top-level functions marked with `@Test`. The standard library provides the
 annotations, the `TestFailure` effect, and assertion helpers. A project declares a test target, and
@@ -275,3 +276,5 @@ The standard library’s own runtime tests use this facility: the compiler repos
 `stdlib-tests/`, a project whose test target runs against `stdlib = "source"`. The coverage map,
 including the assertions that deliberately remain Java tests, is in
 [`documents/developer_guides/stdlib-suite-parity.md`](../documents/developer_guides/stdlib-suite-parity.md).
+
+<- [Previous: The entry contract](41-the-entry-contract.md) | [Guide index](README.md) | [Next: VS Code and the language server](28-vscode-and-language-server.md) ->

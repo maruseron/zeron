@@ -1,8 +1,10 @@
 # VS Code and the language server
+<- [Previous: Testing with zeron.test](42-testing.md) | [Guide index](README.md) | [Next: Formatting and diagnostics](29-formatting-and-diagnostics.md) ->
 
 The Zeron VS Code extension combines TextMate syntax highlighting with compiler-backed language
 features. The language server provides diagnostics, completion, hover information, signature help,
-definition navigation, and quick fixes for missing contract and witness method implementations. Definitions in bundled
+definition navigation, and quick fixes for missing contract and witness members and unqualified sum
+cases. Definitions in bundled
 standard-library sources open in read-only virtual documents; project source files remain editable.
 
 ## Requirements
@@ -129,3 +131,5 @@ described in [Formatting and diagnostics](29-formatting-and-diagnostics.md).
 
 For extension-specific details, see the
 [VS Code extension README](../editors/vscode/README.md).
+
+<- [Previous: Testing with zeron.test](42-testing.md) | [Guide index](README.md) | [Next: Formatting and diagnostics](29-formatting-and-diagnostics.md) ->

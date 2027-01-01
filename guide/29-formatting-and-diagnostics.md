@@ -1,4 +1,5 @@
 # Formatting and diagnostics
+<- [Previous: VS Code and the language server](28-vscode-and-language-server.md) | [Guide index](README.md) | [Next: Bytecode inspector](48-bytecode-inspector.md) ->
 
 Zeron includes a canonical source formatter and diagnostic explanations in its CLI. Run these
 commands from a terminal in your project directory.
@@ -219,3 +220,5 @@ zeron version
 
 The `zeron --version` alias prints the same concise version string. Maven and packaged builds embed
 the project version; raw classes without embedded version metadata report `zeron development`.
+
+<- [Previous: VS Code and the language server](28-vscode-and-language-server.md) | [Guide index](README.md) | [Next: Bytecode inspector](48-bytecode-inspector.md) ->

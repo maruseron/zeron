@@ -21,7 +21,7 @@ identity.
 | 3 | [ZEP-0201](../../zeps/ZEP-0201.md) | Explore general transparent type aliases, separate from row aliases and nominal newtypes | Part 2 (design relationship only) | Deferred | — |
 | 4 | [ZEP-0099](../../zeps/ZEP-0099.md) | Row-polymorphic derived witnesses and inclusion matching: derived witnesses declare an effect-row parameter, and evidence selection matches rows by inclusion over exact effect identities, including constructor lower bounds and compiled-library export | — | Draft | — |
 | 5 | [ZEP-0177](../../zeps/ZEP-0177.md) | Canonical effect payloads with derived behavior: replace the ordinary-class member model for effect payloads with an ordered immutable component list and derived behavior that adds no storage or writable state | — | Draft | — |
-| 6 | [ZEP-0178](../../zeps/ZEP-0178.md) | Generic effect propagation through reified effect variables: exact effect-variable handler cases, omitted applied-argument inference from a unique protected application, and coverage under exact effect identity | — | Draft | — |
+| 6 | [ZEP-0178](../../zeps/ZEP-0178.md) | Generic effect propagation and omitted applied-argument inference from a unique protected application, with coverage under exact effect identity; handler-parameter case selection is owned by [ZEP-0263](../../zeps/ZEP-0263.md) | — | Draft | — |
 
 ## Sequencing
 
@@ -38,7 +38,9 @@ Parts 4–6 were attached on 2026-12-22 as `Draft` proposals after a tracker-att
 4 and 6 are candidates in the active release plan, and part 5 is not nominated. Part 4's row inclusion is set inclusion over
 exact effect identities and does not revive user-declared effect subtyping. Part 6 was revised on
 2026-12-22 to remove its applied-ancestry dependency and stands independently under exact effect
-identity. Part 5 coordinates with effect-handler semantics from the effect-control workstream.
+identity; on 2027-01-01 its reified effect-variable handler cases moved to
+[ZEP-0263](../../zeps/ZEP-0263.md), leaving omitted applied-argument inference and generic
+propagation. Part 5 coordinates with effect-handler semantics from the effect-control workstream.
 
 ## Out of scope
 

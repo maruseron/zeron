@@ -137,7 +137,6 @@ public final class ZeronLibraryIndexDump {
                             + formatTypeParameters(function.signature().typeParameters())
                             + formatParameters(function.signature(), function.variadic()) + ": "
                             + formatType(function.signature().returnType()));
-                    // System.out.println("  Namespace: " + namespaceLabel(function.namespaceName()));
                     if (!compact) System.out.println("  JVM owner: " + function.jvmOwner());
                     printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                     printVariadic(function.variadic());
@@ -157,7 +156,6 @@ public final class ZeronLibraryIndexDump {
                 }
                 case ZeronLibraryIndex.ValueExport value -> {
                     System.out.println("value " + value.qualifiedName() + ": " + formatType(value.type()));
-                    // System.out.println("  Namespace: " + namespaceLabel(value.namespaceName()));
                     if (!compact) {
                         System.out.println("  JVM owner: " + value.jvmOwner());
                         System.out.println("  Initialization owner: " + value.initializationOwner());
@@ -483,8 +481,6 @@ public final class ZeronLibraryIndexDump {
                                 + formatTypeParameters(function.signature().typeParameters())
                                 + formatParameters(function.signature(), function.variadic()) + ": "
                                 + formatType(function.signature().returnType()));
-                        // System.out.println("  Namespace: " + namespaceLabel(function.namespaceName()));
-                        // System.out.println("  JVM owner: " + function.jvmOwner());
                         printMinimumArity(function.signature(), function.minimumArity(), function.variadic());
                         printVariadic(function.variadic());
                         printReturnRefinement(function.returnEncoding());
@@ -498,8 +494,6 @@ public final class ZeronLibraryIndexDump {
                                 + formatTypeParameters(signature.typeParameters())
                                 + formatParameters(parameters, extension.variadic()) + ": "
                                 + formatType(signature.returnType()));
-                        // System.out.println("    Receiver: " + formatType(extension.receiverType()));
-                        // System.out.println("    JVM owner: " + extension.jvmOwner());
                         printMinimumArity(parameters.size(), extension.minimumArity(), extension.variadic());
                         printVariadic(extension.variadic());
                         printDocumentation(documentation, printedDocumentation, extension.qualifiedName(), "  ");

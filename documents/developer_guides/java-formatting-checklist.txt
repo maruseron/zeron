@@ -74,6 +74,7 @@ src/main/java/com/maruseron/zeron/compile/CompilationMetadata.java
 src/main/java/com/maruseron/zeron/compile/CompilationService.java
 src/main/java/com/maruseron/zeron/compile/Compiler.java
 src/main/java/com/maruseron/zeron/compile/ConstantFolder.java
+src/main/java/com/maruseron/zeron/compile/DeclarationEmitter.java
 src/main/java/com/maruseron/zeron/compile/ExpressionFlowEmitter.java
 src/main/java/com/maruseron/zeron/compile/InitializationPlanner.java
 src/main/java/com/maruseron/zeron/compile/LambdaCompilationPlan.java

@@ -137,7 +137,7 @@ exceptions.
 
 ### T5. Exceptions, output, and diagnostics
 
-- **Status:** In progress; no `bare-throw` or `output` baseline entries remain.
+- **Status:** Complete; no `bare-throw` or `output` baseline entries remain.
 - **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md) and
   [`java-style.md`](./java-style.md).
 - **Bare invariant throws:** none remain. `AnnotationResolver`, `BytecodeEmitter`, and
@@ -145,8 +145,16 @@ exceptions.
 - **Output:** `lsp/LspServer.java` passes `System.out` to the language-server launcher as the
   JSON-RPC protocol transport. `ArchitectureBoundariesTest` allows this single reviewed exception;
   all other phase code stays free of output and exits.
-- **Next work:** Delete commented-out debug calls and thread remaining debug calls through options
-  or a sink. Keep new printing out of LSP stdout and phase packages.
+- **Done:** Removed obsolete commented-out dump-output snippets. Active parser and emitter debug
+  traces already use per-run `RunDiagnostics`; no additional debug-sink threading was needed.
+- **Done:** Removed obsolete commented instrumentation from `compile/DeclarationEmitter`, replaced
+  wildcard imports with explicit imports, and simplified the unnamed record pattern so the file can
+  be formatted and included in the formatting checklist.
+- **Done:** Reviewed LSP policy ownership. The workspace holds immutable project lint policy;
+  diagnostics state and editor-session state are per analysis run or language-server instance.
+  Dynamic client configuration is not implemented and is a separate feature, not migration debt.
+  Preserve CLI/REPL presentation at their boundaries, keep phase packages free of output and exits,
+  and reserve LSP stdout for JSON-RPC.
 
 ## Update procedure
 

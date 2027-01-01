@@ -109,9 +109,15 @@ relevant part when touching the code.
 
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
-| LSP global policies | Language-server wiring still owns editor-session policies | Keep state scoped to the LSP session |
-| Commented-out debug calls and debug calls in hot phases | `DeclarationEmitter`, CLI library-index dump, parser/resolver/emitter debug calls | Delete commented-out code; thread debug through options/sink |
 | Static diagnostic explanation cache | `diagnostic/DiagnosticExplanations.CACHE` | Reviewed exception: pure, immutable-keyed, thread-safe memoization cache that is never cleared for correctness; encoded in `ArchitectureBoundariesTest` |
+
+LSP policy ownership is not migration debt: project lint policy is immutable workspace
+configuration, while diagnostics and editor-session state are scoped to analysis runs and the
+language-server instance. Client-driven dynamic configuration is not currently supported; treat it
+as a separate feature if needed.
+
+Active parser and emitter debug traces use the per-run `RunDiagnostics` debug sink. Keep future
+debug output on that path. Obsolete commented-out dump-output snippets have been removed.
 
 `ArchitectureBoundariesTest` records existing mutable static state in
 `src/test/fixtures/architecture/legacy-baseline.txt` and fails on new entries; remove baseline entries

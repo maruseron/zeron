@@ -1,6 +1,5 @@
 # Legacy architecture violations; not precedent.
 # Keep sorted. Remove entries as violations are fixed; do not add without review.
-import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.ZeronVersions
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Bind
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.ContractComposition
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Resolver
@@ -30,7 +29,6 @@ import|com/maruseron/zeron/domain/NumericSuffixProvider.java|com.maruseron.zeron
 import|com/maruseron/zeron/domain/SymbolTable.java|com.maruseron.zeron.analize.Bind
 import|com/maruseron/zeron/domain/SymbolTable.java|com.maruseron.zeron.ast.Stmt
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.StandardLibrary
-import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.ZeronVersions
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.analize.ContractComposition
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.ast.CompilationUnit
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.ast.Expr
@@ -79,7 +77,6 @@ root-file|com/maruseron/zeron/TestRunner.java
 root-file|com/maruseron/zeron/Zeron.java
 root-file|com/maruseron/zeron/ZeronLibraryIndexDump.java
 root-file|com/maruseron/zeron/ZeronVersion.java
-root-file|com/maruseron/zeron/ZeronVersions.java
 static-state|com/maruseron/zeron/analize/LambdaConstraintCollector.java|SCOPES
 static-state|com/maruseron/zeron/analize/Resolver.java|LAMBDA_TYPE_SCOPES
 static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_CACHE

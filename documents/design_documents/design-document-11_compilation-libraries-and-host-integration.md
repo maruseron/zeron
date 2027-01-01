@@ -28,7 +28,7 @@ a source package a JVM module.
   and the canonical source tree mirrors package names.
 - The compiler writes `META-INF/zeron/api-v<schema-version>.bin`. The index carries both the API
   index schema version and the required standard-library API version; their canonical definitions
-  are in [ZeronVersions](../../src/main/java/com/maruseron/zeron/ZeronVersions.java).
+  are in [ZeronVersions](../../src/main/java/com/maruseron/zeron/domain/ZeronVersions.java).
 - Zeron libraries can be built into a class directory and consumed in compiled mode. Library loading
   validates the API-index schema and standard-library API versions and creates metadata-only
   declarations; consumer compilation does not re-emit library classes. Zeron library JARs are also

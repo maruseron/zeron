@@ -1,6 +1,5 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ContractComposition;
 import com.maruseron.zeron.analize.Resolver;
@@ -46,6 +45,7 @@ import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.domain.UnitDescriptor;
 import com.maruseron.zeron.domain.UnitLiteral;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 import zeron.runtime.SuspensionGuard;

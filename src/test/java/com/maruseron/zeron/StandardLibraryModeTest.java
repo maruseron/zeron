@@ -1,8 +1,9 @@
 package com.maruseron.zeron;
 
-import org.junit.Test;
-
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
+
+import org.junit.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,7 +34,9 @@ public final class StandardLibraryModeTest {
             final var commandHome = Zeron.getCommandHome(bin.toString(), "zeron");
 
             assertEquals(home, commandHome.orElseThrow());
-            assertEquals(library, Zeron.bundledStandardLibraryJar(commandHome.orElseThrow()).orElseThrow());
+            assertEquals(
+                    library,
+                    Zeron.bundledStandardLibraryJar(commandHome.orElseThrow()).orElseThrow());
         } finally {
             deleteTree(home);
         }
@@ -49,9 +52,7 @@ public final class StandardLibraryModeTest {
             Files.createFile(libraryDirectory.resolve("zeron-stdlib-index-v1-api-v1.jar"));
             Files.createFile(libraryDirectory.resolve("zeron-stdlib-index-v2-api-v2.jar"));
 
-            final var error = assertThrows(
-                    IllegalArgumentException.class,
-                    () -> Zeron.bundledStandardLibraryJar(home));
+            final var error = assertThrows(IllegalArgumentException.class, () -> Zeron.bundledStandardLibraryJar(home));
 
             assertTrue(error.getMessage().contains("Multiple compiled standard libraries"));
         } finally {
@@ -85,8 +86,8 @@ public final class StandardLibraryModeTest {
         try {
             Files.createDirectories(home.resolve("bin"));
             Files.createDirectories(home.resolve("lib"));
-            final var library = home.resolve("lib/zeron-stdlib-index-v" + StandardLibrary.API_VERSION
-                    + "-api-v" + StandardLibrary.API_VERSION + ".jar");
+            final var library = home.resolve("lib/zeron-stdlib-index-v" + StandardLibrary.API_VERSION + "-api-v"
+                    + StandardLibrary.API_VERSION + ".jar");
             writeEmptyLibraryJar(library);
 
             final var setup = Zeron.resolveStandardLibrary(StandardLibraryMode.DEFAULT, List.of(), home);
@@ -108,11 +109,9 @@ public final class StandardLibraryModeTest {
             Files.createDirectories(home.resolve("bin"));
             Files.createDirectories(home.resolve("lib"));
 
-            final var error = assertThrows(IllegalArgumentException.class,
-                    () -> Zeron.resolveStandardLibrary(
-                            StandardLibraryMode.COMPILED,
-                            List.of(),
-                            home));
+            final var error = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> Zeron.resolveStandardLibrary(StandardLibraryMode.COMPILED, List.of(), home));
 
             assertTrue(error.getMessage().contains("Compiled standard-library mode"));
         } finally {
@@ -149,7 +148,8 @@ public final class StandardLibraryModeTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var file : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var file :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(file);
             }
         }

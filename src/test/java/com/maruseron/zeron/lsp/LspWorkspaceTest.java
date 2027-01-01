@@ -5,19 +5,19 @@ import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.Zeron;
-import com.maruseron.zeron.ZeronVersions;
-import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
-import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
+import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.eclipse.lsp4j.CodeActionContext;
 import org.eclipse.lsp4j.CodeActionParams;
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.DefinitionParams;
 import org.eclipse.lsp4j.HoverParams;
 import org.eclipse.lsp4j.Location;
-import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SignatureHelpParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -35,7 +35,12 @@ import java.util.concurrent.CancellationException;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 public class LspWorkspaceTest {
@@ -44,6 +49,7 @@ public class LspWorkspaceTest {
     public static void useCompiledStandardLibraryHome() {
         CompiledStandardLibraryFixture.homeDirectory();
     }
+
     @Rule
     public final TemporaryFolder temporaryFolder = new TemporaryFolder();
 
@@ -70,10 +76,13 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var position = DocumentCoordinates.positionAt(source,
-                source.indexOf("public fn documented") + "public fn ".length());
-        final var hover = LspFeatures.hover(snapshot, project.entry(),
-                new HoverParams(new TextDocumentIdentifier(project.entry().toUri().toString()), position));
+        final var position =
+                DocumentCoordinates.positionAt(source, source.indexOf("public fn documented") + "public fn ".length());
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()), position));
 
         assertNotNull(hover);
         final var contents = hover.getContents().getRight().getValue();
@@ -104,18 +113,16 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var methodHover = hoverAt(snapshot, project.entry(), source,
-                "scoped mut fn dispose", "scoped mut fn ".length());
-        assertTrue("Unexpected method hover: " + methodHover,
-                methodHover.contains("scoped fn dispose()"));
+        final var methodHover =
+                hoverAt(snapshot, project.entry(), source, "scoped mut fn dispose", "scoped mut fn ".length());
+        assertTrue("Unexpected method hover: " + methodHover, methodHover.contains("scoped fn dispose()"));
 
         final var receiverHover = hoverAt(snapshot, project.entry(), source, "this.close()", 1);
-        assertTrue("Unexpected receiver hover: " + receiverHover,
-                receiverHover.contains("value this: scoped &Handle"));
+        assertTrue("Unexpected receiver hover: " + receiverHover, receiverHover.contains("value this: scoped &Handle"));
 
-        final var parameterHover = hoverAt(snapshot, project.entry(), source,
-                "body: (scoped &Handle)", 1);
-        assertTrue("Unexpected parameter hover: " + parameterHover,
+        final var parameterHover = hoverAt(snapshot, project.entry(), source, "body: (scoped &Handle)", 1);
+        assertTrue(
+                "Unexpected parameter hover: " + parameterHover,
                 parameterHover.contains("(scoped &Handle).() -> Unit"));
     }
 
@@ -139,8 +146,7 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var hover = hoverAt(snapshot, project.entry(), source,
-                "public fn tagOf", "public fn ".length());
+        final var hover = hoverAt(snapshot, project.entry(), source, "public fn tagOf", "public fn ".length());
 
         assertTrue("Unexpected hover: " + hover, hover.contains("canonical Tag<T>"));
     }
@@ -158,7 +164,8 @@ public class LspWorkspaceTest {
         assertTrue("Expected the hover grammar fence: " + hover, hover.startsWith("```zeron-hover\n"));
         final var fenceEnd = hover.indexOf("\n```", "```zeron-hover".length());
         assertTrue("Missing closing hover fence: " + hover, fenceEnd >= 0);
-        assertFalse("Evidence leaked into the signature fence: " + hover,
+        assertFalse(
+                "Evidence leaked into the signature fence: " + hover,
                 hover.substring(0, fenceEnd).contains("**Evidence:**"));
         final var evidenceStart = hover.indexOf("**Evidence:**");
         final var detailsStart = hover.indexOf("<details>");
@@ -166,15 +173,15 @@ public class LspWorkspaceTest {
         assertTrue("Standard contracts should collapse: " + hover, detailsStart > evidenceStart);
         final var visibleEvidence = hover.substring(evidenceStart, detailsStart);
         final var collapsedEvidence = hover.substring(detailsStart);
-        assertTrue("Evidence should use a hover fence: " + hover,
-                visibleEvidence.contains("```zeron-hover\n"));
+        assertTrue("Evidence should use a hover fence: " + hover, visibleEvidence.contains("```zeron-hover\n"));
         assertTrue("Unexpected hover: " + hover, visibleEvidence.contains("Integral<Int>"));
         assertFalse("Standard contract stayed visible: " + hover, visibleEvidence.contains("Eq<Int>"));
         assertFalse("Standard contract stayed visible: " + hover, visibleEvidence.contains("Display"));
         assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Eq<Int>"));
         assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Hashable<Int>"));
         assertTrue("Unexpected hover: " + hover, collapsedEvidence.contains("Display"));
-        assertTrue("Missing collapsed count: " + hover,
+        assertTrue(
+                "Missing collapsed count: " + hover,
                 collapsedEvidence.matches("(?s)<details>\\n<summary>\\+\\d+ more</summary>.*"));
     }
 
@@ -233,25 +240,22 @@ public class LspWorkspaceTest {
                 """;
         final var project = project("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var declarationHover = hoverAt(snapshot, project.entry(), source,
-                "model UserWire", "model ".length());
-        final var referenceHover = hoverAt(snapshot, project.entry(), source,
-                "consume(UserWire)", "consume(".length());
+        final var declarationHover = hoverAt(snapshot, project.entry(), source, "model UserWire", "model ".length());
+        final var referenceHover = hoverAt(snapshot, project.entry(), source, "consume(UserWire)", "consume(".length());
 
-        assertTrue("Unexpected declaration hover: " + declarationHover
-                        + " diagnostics=" + snapshot.diagnostics(),
+        assertTrue(
+                "Unexpected declaration hover: " + declarationHover + " diagnostics=" + snapshot.diagnostics(),
                 declarationHover.contains("model UserWire: SqlModel<User>"));
-        assertTrue("Missing contract assignment: " + declarationHover,
-                declarationHover.contains("tableName = \"users\""));
-        assertTrue("Missing mapped properties: " + declarationHover,
-                declarationHover.contains("name -> \"user_name\"")
-                        && declarationHover.contains("age -> \"user_age\""));
-        assertFalse("Synthetic model type leaked: " + declarationHover,
-                declarationHover.contains("$model"));
-        assertTrue("Unexpected reference hover: " + referenceHover,
+        assertTrue(
+                "Missing contract assignment: " + declarationHover, declarationHover.contains("tableName = \"users\""));
+        assertTrue(
+                "Missing mapped properties: " + declarationHover,
+                declarationHover.contains("name -> \"user_name\"") && declarationHover.contains("age -> \"user_age\""));
+        assertFalse("Synthetic model type leaked: " + declarationHover, declarationHover.contains("$model"));
+        assertTrue(
+                "Unexpected reference hover: " + referenceHover,
                 referenceHover.contains("model UserWire: SqlModel<User>"));
-        assertFalse("Synthetic model type leaked: " + referenceHover,
-                referenceHover.contains("$model"));
+        assertFalse("Synthetic model type leaked: " + referenceHover, referenceHover.contains("$model"));
     }
 
     @Test
@@ -267,10 +271,9 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "longSignature");
 
-        assertTrue("Unexpected signature hover: " + hover,
-                hover.contains("fn longSignature(\n    first: Option<Int>,"));
-        assertFalse("Qualified names remained in signature: " + hover,
-                hover.contains("zeron.lang.Option"));
+        assertTrue(
+                "Unexpected signature hover: " + hover, hover.contains("fn longSignature(\n    first: Option<Int>,"));
+        assertFalse("Qualified names remained in signature: " + hover, hover.contains("zeron.lang.Option"));
     }
 
     @Test
@@ -281,10 +284,9 @@ public class LspWorkspaceTest {
         final var source = Files.readString(entry);
         final var hover = hoverAt(snapshot, entry, source, "let obj", "let ".length());
 
-        assertTrue("Unexpected sample hover: " + hover,
-                hover.contains("value obj: Result<&JsonValue, JsonError>"));
-        assertFalse("Qualified names remained: " + hover,
-                hover.contains("com.maruseron") || hover.contains("zeron.lang"));
+        assertTrue("Unexpected sample hover: " + hover, hover.contains("value obj: Result<&JsonValue, JsonError>"));
+        assertFalse(
+                "Qualified names remained: " + hover, hover.contains("com.maruseron") || hover.contains("zeron.lang"));
     }
 
     @Test
@@ -300,10 +302,8 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "obj:");
 
-        assertTrue("Unexpected type hover: " + hover,
-                hover.contains("value obj: (\n    Option<Int>,"));
-        assertFalse("Qualified names remained in a type: " + hover,
-                hover.contains("zeron.lang."));
+        assertTrue("Unexpected type hover: " + hover, hover.contains("value obj: (\n    Option<Int>,"));
+        assertFalse("Qualified names remained in a type: " + hover, hover.contains("zeron.lang."));
     }
 
     @Test
@@ -317,15 +317,14 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "model");
 
-        assertTrue("Unexpected Json.model hover: " + hover,
+        assertTrue(
+                "Unexpected Json.model hover: " + hover,
                 hover.contains("fn model<T admits nullable + mutable>(\n    model: Model<T>,"));
-        assertTrue("Missing owner parameter: " + hover,
-                hover.contains("owner: T,"));
-        assertTrue("Missing block parameter: " + hover,
-                hover.contains("block: &JsonModelObjectBuilder<T>.() -> Unit"));
-        assertTrue("Missing return type: " + hover,
-                hover.contains(") -> Result<&JsonValue, JsonError>"));
-        assertFalse("Qualified names remained: " + hover,
+        assertTrue("Missing owner parameter: " + hover, hover.contains("owner: T,"));
+        assertTrue("Missing block parameter: " + hover, hover.contains("block: &JsonModelObjectBuilder<T>.() -> Unit"));
+        assertTrue("Missing return type: " + hover, hover.contains(") -> Result<&JsonValue, JsonError>"));
+        assertFalse(
+                "Qualified names remained: " + hover,
                 hover.contains("zeron.lang.Model") || hover.contains("com.maruseron"));
     }
 
@@ -378,8 +377,7 @@ public class LspWorkspaceTest {
         final var hover = hoverAt(snapshot, contractPath, contractSource, "compareTo(other:");
 
         assertNoErrors(snapshot);
-        assertTrue("Unexpected hover: " + hover,
-                hover.contains("fn compareTo(other: T) -> String"));
+        assertTrue("Unexpected hover: " + hover, hover.contains("fn compareTo(other: T) -> String"));
         assertTrue(hover, hover.contains("Evaluates the current instance against `other`"));
         assertFalse(hover, hover.contains("extension on zeron.numeric.Integer via"));
     }
@@ -397,46 +395,57 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var expressionHover = hoverAt(snapshot, project.entry(), source, ")(22");
-        assertTrue("Unexpected expression hover: " + expressionHover,
+        assertTrue(
+                "Unexpected expression hover: " + expressionHover,
                 expressionHover.contains("function value Int -> Int"));
 
-        final var directSignature = signatureHelpAt(snapshot, project.entry(), source,
-                "makeAdder(20", "makeAdder(".length() + 2);
+        final var directSignature =
+                signatureHelpAt(snapshot, project.entry(), source, "makeAdder(20", "makeAdder(".length() + 2);
         assertNotNull(directSignature);
-        assertEquals("fn makeAdder(Int) -> Int -> Int",
+        assertEquals(
+                "fn makeAdder(Int) -> Int -> Int",
                 directSignature.getSignatures().getFirst().getLabel());
 
-        final var expressionSignature = signatureHelpAt(snapshot, project.entry(), source,
-                "(22)", 2);
+        final var expressionSignature = signatureHelpAt(snapshot, project.entry(), source, "(22)", 2);
         assertNotNull(expressionSignature);
-        assertEquals("function value Int -> Int",
+        assertEquals(
+                "function value Int -> Int",
                 expressionSignature.getSignatures().getFirst().getLabel());
-        assertEquals("Int", expressionSignature.getSignatures().getFirst()
-                .getParameters().getFirst().getLabel().getLeft());
+        assertEquals(
+                "Int",
+                expressionSignature
+                        .getSignatures()
+                        .getFirst()
+                        .getParameters()
+                        .getFirst()
+                        .getLabel()
+                        .getLeft());
         assertEquals(Integer.valueOf(0), expressionSignature.getActiveParameter());
 
-        final var safeSignature = signatureHelpAt(snapshot, project.entry(), source,
-                "?.(2)", 4);
+        final var safeSignature = signatureHelpAt(snapshot, project.entry(), source, "?.(2)", 4);
         assertNotNull(safeSignature);
-        assertEquals("function value Int -> Int",
+        assertEquals(
+                "function value Int -> Int",
                 safeSignature.getSignatures().getFirst().getLabel());
         assertEquals(Integer.valueOf(0), safeSignature.getActiveParameter());
     }
 
     @Test
     public void compiledLibraryHoverUsesDeclarationParameterNames() throws Exception {
-        final var packageName = "hoverparams" + java.util.UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "hoverparams" + java.util.UUID.randomUUID().toString().replace("-", "");
         final var project = project("""
                 import %s.jsonModel;
                 fn main(): String = jsonModel("name", 1, "block");
                 """.formatted(packageName));
         final var libraryRoot = Files.createDirectories(project.root().resolve("lib"));
-        final var libraryUnit = Parser.of(Scanner.from("""
+        final var libraryUnit =
+                Parser.of(Scanner.from("""
                 package %s;
                 public fn jsonModel<T admits nullable + mutable>(model: String, owner: T, block: String): String = model;
                 """.formatted(packageName)).scanTokens()).parseCompilationUnit("Library.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
-                packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(libraryUnit), packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
         compiler.resolve();
         compiler.compile();
         Files.writeString(project.manifest(), Files.readString(project.manifest()) + """
@@ -448,21 +457,28 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var source = Files.readString(project.entry());
         final var importHover = hoverAt(snapshot, project.entry(), source, "jsonModel");
-        final var callHover = hoverAt(snapshot, project.entry(), source, "jsonModel",
+        final var callHover = hoverAt(
+                snapshot,
+                project.entry(),
+                source,
+                "jsonModel",
                 source.lastIndexOf("jsonModel") - source.indexOf("jsonModel"));
 
-        assertTrue("Unexpected import hover: " + importHover,
+        assertTrue(
+                "Unexpected import hover: " + importHover,
                 importHover.contains("fn jsonModel<T admits nullable + mutable>("
                         + "model: String, owner: T, block: String) -> String"));
-        assertTrue("Unexpected call hover: " + callHover, callHover.contains(
-                "fn jsonModel(model: String, owner: Int, block: String) -> String"));
+        assertTrue(
+                "Unexpected call hover: " + callHover,
+                callHover.contains("fn jsonModel(model: String, owner: Int, block: String) -> String"));
         assertFalse(importHover, importHover.contains("arg0"));
         assertFalse(callHover, callHover.contains("arg0"));
     }
 
     @Test
     public void compiledLibraryNamespaceMembersAndExtensionsSupportHover() throws Exception {
-        final var packageName = "nsmembers" + java.util.UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "nsmembers" + java.util.UUID.randomUUID().toString().replace("-", "");
         final var project = project("""
                 import %s.Box;
                 import %s.Box.*;
@@ -473,7 +489,8 @@ public class LspWorkspaceTest {
                 }
                 """.formatted(packageName, packageName));
         final var libraryRoot = Files.createDirectories(project.root().resolve("lib"));
-        final var libraryUnit = Parser.of(Scanner.from("""
+        final var libraryUnit =
+                Parser.of(Scanner.from("""
                 package %s;
                 public class Box {
                     public constructor new;
@@ -486,8 +503,8 @@ public class LspWorkspaceTest {
                     public fn measure(): Int = 2;
                 }
                 """.formatted(packageName)).scanTokens()).parseCompilationUnit("Library.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
-                packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(libraryUnit), packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
         compiler.resolve();
         compiler.compile();
         Files.writeString(project.manifest(), Files.readString(project.manifest()) + """
@@ -498,35 +515,38 @@ public class LspWorkspaceTest {
 
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var source = Files.readString(project.entry());
-        final var answerHover = hoverAt(snapshot, project.entry(), source, "Box.answer",
-                "Box.".length());
-        final var makeHover = hoverAt(snapshot, project.entry(), source, "Box.make",
-                "Box.".length());
+        final var answerHover = hoverAt(snapshot, project.entry(), source, "Box.answer", "Box.".length());
+        final var makeHover = hoverAt(snapshot, project.entry(), source, "Box.make", "Box.".length());
         final var measureHover = hoverAt(snapshot, project.entry(), source, "measure");
 
-        assertTrue("hover=" + answerHover + " diagnostics=" + snapshot.diagnostics(),
+        assertTrue(
+                "hover=" + answerHover + " diagnostics=" + snapshot.diagnostics(),
                 answerHover.contains("value answer: Int"));
-        assertTrue("hover=" + makeHover + " diagnostics=" + snapshot.diagnostics(),
+        assertTrue(
+                "hover=" + makeHover + " diagnostics=" + snapshot.diagnostics(),
                 makeHover.contains("fn make() -> Int"));
-        assertTrue("hover=" + measureHover + " diagnostics=" + snapshot.diagnostics(),
+        assertTrue(
+                "hover=" + measureHover + " diagnostics=" + snapshot.diagnostics(),
                 measureHover.contains("extension on Box"));
     }
 
     @Test
     public void includesCompiledLibraryDocumentationInHover() throws Exception {
-        final var packageName = "hoverdocs" + java.util.UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "hoverdocs" + java.util.UUID.randomUUID().toString().replace("-", "");
         final var project = project("""
                 import %s.documented;
                 fn main(): Int = documented();
                 """.formatted(packageName));
         final var libraryRoot = Files.createDirectories(project.root().resolve("lib"));
-        final var libraryUnit = Parser.of(Scanner.from("""
+        final var libraryUnit =
+                Parser.of(Scanner.from("""
                 package %s;
                 /// Documentation loaded from the compiled library.
                 public fn documented(): Int = 42;
                 """.formatted(packageName)).scanTokens()).parseCompilationUnit("Library.zn");
-        final var compiler = CompilationService.forCompilationUnits(List.of(libraryUnit),
-                packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
+        final var compiler = CompilationService.forCompilationUnits(
+                List.of(libraryUnit), packageName + ".Library", packageName, List.of(), true, List.of(), libraryRoot);
         compiler.resolve();
         compiler.compile();
         Files.writeString(project.manifest(), Files.readString(project.manifest()) + """
@@ -536,17 +556,25 @@ public class LspWorkspaceTest {
                 """);
 
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        assertTrue(snapshot.libraryDocumentation().toString(),
+        assertTrue(
+                snapshot.libraryDocumentation().toString(),
                 snapshot.libraryDocumentation().containsKey(packageName + ".documented"));
         final var source = Files.readString(project.entry());
-        final var hover = LspFeatures.hover(snapshot, project.entry(),
-                new HoverParams(new TextDocumentIdentifier(project.entry().toUri().toString()),
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
                         DocumentCoordinates.positionAt(source, source.lastIndexOf("documented"))));
 
-        assertNotNull("diagnostics=" + snapshot.diagnostics() + ", resolution="
-                + snapshot.resolution().map(result -> result.errors().toString()).orElse("none"), hover);
-        assertTrue(hover.getContents().getRight().getValue()
-                .contains("Documentation loaded from the compiled library."));
+        assertNotNull(
+                "diagnostics=" + snapshot.diagnostics() + ", resolution="
+                        + snapshot.resolution()
+                                .map(result -> result.errors().toString())
+                                .orElse("none"),
+                hover);
+        assertTrue(
+                hover.getContents().getRight().getValue().contains("Documentation loaded from the compiled library."));
     }
 
     /*
@@ -626,13 +654,12 @@ public class LspWorkspaceTest {
                 }
                 """;
 
-        final var snapshot = workspace.analyze(Map.of(project.entry(),
-                new ProjectAnalysisWorkspace.Overlay(3, overlay)));
+        final var snapshot =
+                workspace.analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(3, overlay)));
 
         assertEquals(overlay, snapshot.sourceText().get(project.entry()));
         assertTrue(snapshot.diagnostics().get(project.entry()).stream()
-                .anyMatch(diagnostic -> diagnostic.severity()
-                        == com.maruseron.zeron.diagnostic.Severity.ERROR));
+                .anyMatch(diagnostic -> diagnostic.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR));
         assertFalse(Files.exists(project.root().resolve("dist")));
         assertTrue(Files.readString(project.entry()).contains("answer: Int"));
     }
@@ -653,14 +680,17 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var workspace = ProjectAnalysisWorkspace.open(project.manifest());
-        final var initial = workspace.analyze(Map.of(
-                project.entry(), new ProjectAnalysisWorkspace.Overlay(1, source)));
+        final var initial = workspace.analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(1, source)));
         final var conformance = initial.diagnostics().get(project.entry()).stream()
                 .filter(diagnostic -> diagnostic.message().contains("Contract 'RequiredOperations'"))
-                .findFirst().orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
         final var diagnosticSpan = conformance.primarySpan();
         final var diagnostic = new org.eclipse.lsp4j.Diagnostic(
-                DocumentCoordinates.rangeAt(source, diagnosticSpan.start().offset(), diagnosticSpan.end().offset()),
+                DocumentCoordinates.rangeAt(
+                        source,
+                        diagnosticSpan.start().offset(),
+                        diagnosticSpan.end().offset()),
                 conformance.message());
         diagnostic.setCode(conformance.code().value());
 
@@ -680,18 +710,20 @@ public class LspWorkspaceTest {
             assertEquals("Add missing contract method stubs", action.getTitle());
             assertEquals(org.eclipse.lsp4j.CodeActionKind.QuickFix, action.getKind());
 
-            final var documentEdit = action.getEdit().getDocumentChanges().getFirst().getLeft();
+            final var documentEdit =
+                    action.getEdit().getDocumentChanges().getFirst().getLeft();
             assertEquals(Integer.valueOf(1), documentEdit.getTextDocument().getVersion());
             final var edit = documentEdit.getEdits().getFirst().getLeft();
-            final var start = DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
+            final var start =
+                    DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
             final var end = DocumentCoordinates.offsetAt(source, edit.getRange().getEnd());
             final var updated = source.substring(0, start) + edit.getNewText() + source.substring(end);
             assertTrue(updated, updated.contains("public first(): Unit"));
             assertTrue(updated, updated.contains("public second(value: Int): Unit"));
             assertTrue(updated, updated.contains("public inherited(): Unit"));
 
-            final var afterEdit = workspace.analyze(Map.of(
-                    project.entry(), new ProjectAnalysisWorkspace.Overlay(2, updated)));
+            final var afterEdit =
+                    workspace.analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(2, updated)));
             assertNoErrors(afterEdit);
         }
     }
@@ -712,14 +744,17 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var workspace = ProjectAnalysisWorkspace.open(project.manifest());
-        final var initial = workspace.analyze(Map.of(
-                project.entry(), new ProjectAnalysisWorkspace.Overlay(1, source)));
+        final var initial = workspace.analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(1, source)));
         final var missingMethod = initial.diagnostics().get(project.entry()).stream()
                 .filter(diagnostic -> diagnostic.message().contains("Missing witness implementation"))
-                .findFirst().orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
         final var diagnosticSpan = missingMethod.primarySpan();
         final var diagnostic = new org.eclipse.lsp4j.Diagnostic(
-                DocumentCoordinates.rangeAt(source, diagnosticSpan.start().offset(), diagnosticSpan.end().offset()),
+                DocumentCoordinates.rangeAt(
+                        source,
+                        diagnosticSpan.start().offset(),
+                        diagnosticSpan.end().offset()),
                 missingMethod.message());
         diagnostic.setCode(missingMethod.code().value());
 
@@ -736,16 +771,18 @@ public class LspWorkspaceTest {
             assertEquals(1, actions.size());
             final var action = actions.getFirst().getRight();
             assertEquals("Add missing witness method stubs", action.getTitle());
-            final var documentEdit = action.getEdit().getDocumentChanges().getFirst().getLeft();
+            final var documentEdit =
+                    action.getEdit().getDocumentChanges().getFirst().getLeft();
             final var edit = documentEdit.getEdits().getFirst().getLeft();
-            final var start = DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
+            final var start =
+                    DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
             final var end = DocumentCoordinates.offsetAt(source, edit.getRange().getEnd());
             final var updated = source.substring(0, start) + edit.getNewText() + source.substring(end);
             assertTrue(updated, updated.contains("fn accept(value: Int): Unit"));
             assertTrue(updated, updated.contains("static fn reset(value: Int): Unit"));
 
-            final var afterEdit = workspace.analyze(Map.of(
-                    project.entry(), new ProjectAnalysisWorkspace.Overlay(2, updated)));
+            final var afterEdit =
+                    workspace.analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(2, updated)));
             assertNoErrors(afterEdit);
         }
     }
@@ -760,8 +797,7 @@ public class LspWorkspaceTest {
                 fn answer(value: Option<Int>): Int = 42;
                 """;
 
-        final var snapshot = workspace.analyze(Map.of(source,
-                new ProjectAnalysisWorkspace.Overlay(1, text)));
+        final var snapshot = workspace.analyze(Map.of(source, new ProjectAnalysisWorkspace.Overlay(1, text)));
 
         assertEquals(1, snapshot.units().size());
         assertTrue(snapshot.resolution().isPresent());
@@ -789,14 +825,16 @@ public class LspWorkspaceTest {
     public void directlyOpenedFoldableContractDoesNotLintAbstractParameters() throws Exception {
         final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
         final var control = stdlib.resolve(Path.of("zeron", "control", "control.zn"))
-                .toAbsolutePath().normalize();
-        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+                .toAbsolutePath()
+                .normalize();
+        final var snapshot =
+                ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
 
-        assertFalse("Abstract parameter was reported unused: "
+        assertFalse(
+                "Abstract parameter was reported unused: "
                         + snapshot.diagnostics().getOrDefault(control, List.of()),
                 snapshot.diagnostics().getOrDefault(control, List.of()).stream()
-                        .anyMatch(diagnostic -> diagnostic.code().equals(
-                                        DiagnosticCatalog.UNUSED_PARAMETER.code())
+                        .anyMatch(diagnostic -> diagnostic.code().equals(DiagnosticCatalog.UNUSED_PARAMETER.code())
                                 && diagnostic.primarySpan().start().line() == 119
                                 && diagnostic.message().contains("'initial'")));
     }
@@ -831,17 +869,18 @@ public class LspWorkspaceTest {
         final var resultUseOffset = source.lastIndexOf("result");
         final var resultPosition = DocumentCoordinates.positionAt(source, resultUseOffset);
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(),
-                new HoverParams(document, resultPosition));
+        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document, resultPosition));
 
         assertNotNull(hover);
         assertTrue(hover.getContents().getRight().getValue().contains("Int"));
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
-                new DefinitionParams(document, resultPosition));
+        final var definition =
+                LspFeatures.definition(snapshot, project.entry(), new DefinitionParams(document, resultPosition));
 
         assertTrue(definition.isLeft());
         assertEquals(1, definition.getLeft().size());
-        assertEquals(project.entry().toUri().toString(), definition.getLeft().getFirst().getUri());
+        assertEquals(
+                project.entry().toUri().toString(),
+                definition.getLeft().getFirst().getUri());
         assertEquals(2, definition.getLeft().getFirst().getRange().getStart().getLine());
     }
 
@@ -854,20 +893,25 @@ public class LspWorkspaceTest {
         final var project = sourceLibraryProject(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var offset = source.indexOf("map(");
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
-                new DefinitionParams(new TextDocumentIdentifier(project.entry().toUri().toString()),
+        final var definition = LspFeatures.definition(
+                snapshot,
+                project.entry(),
+                new DefinitionParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
                         DocumentCoordinates.positionAt(source, offset)));
 
         assertTrue(definition.isLeft());
         assertEquals(1, definition.getLeft().size());
-        final var target = Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
+        final var target =
+                Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
         assertTrue(target.toString(), target.endsWith(Path.of("stdlib", "zeron", "lang", "option.zn")));
         final var targetSource = Files.readString(target);
         assertTrue(targetSource.contains("public type Option<out T admits nullable + mutable + scoped>"));
         final var mapDeclaration = targetSource.indexOf("public scoped fn map<B admits mutable>");
         assertTrue(mapDeclaration >= 0);
         final var expectedPosition = DocumentCoordinates.positionAt(targetSource, mapDeclaration);
-        assertEquals(expectedPosition.getLine(),
+        assertEquals(
+                expectedPosition.getLine(),
                 definition.getLeft().getFirst().getRange().getStart().getLine());
     }
 
@@ -881,12 +925,16 @@ public class LspWorkspaceTest {
         final var workspace = ProjectAnalysisWorkspace.open(project.manifest());
         final var snapshot = workspace.analyze(Map.of());
         final var typeOffset = source.indexOf("Option<Int>");
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
-                new DefinitionParams(new TextDocumentIdentifier(project.entry().toUri().toString()),
+        final var definition = LspFeatures.definition(
+                snapshot,
+                project.entry(),
+                new DefinitionParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
                         DocumentCoordinates.positionAt(source, typeOffset)));
         assertTrue(definition.isLeft());
         assertEquals(1, definition.getLeft().size());
-        final var target = Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
+        final var target =
+                Path.of(java.net.URI.create(definition.getLeft().getFirst().getUri()));
         final var targetSource = Files.readString(target);
 
         try (final var service = new ZeronTextDocumentService(workspace)) {
@@ -895,11 +943,12 @@ public class LspWorkspaceTest {
                     new org.eclipse.lsp4j.TextDocumentItem(uri, "zeron", 1, targetSource)));
 
             final var mapOffset = targetSource.indexOf("public scoped fn map") + "public scoped fn ".length();
-            final var hover = service.hover(new HoverParams(new TextDocumentIdentifier(uri),
-                            DocumentCoordinates.positionAt(targetSource, mapOffset)))
+            final var hover = service.hover(new HoverParams(
+                            new TextDocumentIdentifier(uri), DocumentCoordinates.positionAt(targetSource, mapOffset)))
                     .get(5, java.util.concurrent.TimeUnit.SECONDS);
             assertNotNull(hover);
-            assertTrue(hover.getContents().getRight().getValue(),
+            assertTrue(
+                    hover.getContents().getRight().getValue(),
                     hover.getContents().getRight().getValue().contains("fn map"));
 
             final var mapUseOffset = targetSource.indexOf("this.map(transform)") + "this.".length();
@@ -912,28 +961,27 @@ public class LspWorkspaceTest {
             assertEquals(uri, mapDefinition.getLeft().getFirst().getUri());
             assertEquals("map", textAtRange(mapDefinition.getLeft().getFirst(), targetSource));
 
-            final var callOffset = targetSource.indexOf("transform(value)")
-                    + "transform(".length();
+            final var callOffset = targetSource.indexOf("transform(value)") + "transform(".length();
             final var signature = service.signatureHelp(new org.eclipse.lsp4j.SignatureHelpParams(
-                            new TextDocumentIdentifier(uri),
-                            DocumentCoordinates.positionAt(targetSource, callOffset)))
+                            new TextDocumentIdentifier(uri), DocumentCoordinates.positionAt(targetSource, callOffset)))
                     .get(5, java.util.concurrent.TimeUnit.SECONDS);
             assertNotNull(signature);
-            assertTrue(signature.getSignatures().getFirst().getLabel(),
+            assertTrue(
+                    signature.getSignatures().getFirst().getLabel(),
                     signature.getSignatures().getFirst().getLabel().contains("->"));
 
-            final var importOffset = targetSource.indexOf("import zeron.control.Foldable;")
-                    + "import zeron.control.".length();
+            final var importOffset =
+                    targetSource.indexOf("import zeron.control.Foldable;") + "import zeron.control.".length();
             final var importDefinition = service.definition(new DefinitionParams(
                             new TextDocumentIdentifier(uri),
                             DocumentCoordinates.positionAt(targetSource, importOffset)))
                     .get(5, java.util.concurrent.TimeUnit.SECONDS);
             assertTrue(importDefinition.isLeft());
             assertEquals(1, importDefinition.getLeft().size());
-            final var foldable = Path.of(URI.create(importDefinition.getLeft().getFirst().getUri()));
+            final var foldable =
+                    Path.of(URI.create(importDefinition.getLeft().getFirst().getUri()));
             assertNotEquals(target, foldable);
-            assertEquals("Foldable", textAtRange(importDefinition.getLeft().getFirst(),
-                    Files.readString(foldable)));
+            assertEquals("Foldable", textAtRange(importDefinition.getLeft().getFirst(), Files.readString(foldable)));
         }
     }
 
@@ -965,8 +1013,7 @@ public class LspWorkspaceTest {
         final var index = Files.createTempFile(Path.of("target"), "compiled-preview-index-", ".bin");
         final var bundled = StandardLibrary.bundledSourceFile("/stdlib/zeron/resource/disposable.zn")
                 .orElseThrow();
-        final var installed = home.resolve(Path.of("share", "zeron", "stdlib", "zeron", "resource",
-                "disposable.zn"));
+        final var installed = home.resolve(Path.of("share", "zeron", "stdlib", "zeron", "resource", "disposable.zn"));
         final var previousHome = System.getProperty("zeron.home");
         try {
             new ZeronLibraryIndex(StandardLibrary.API_VERSION, List.of()).writeTo(index);
@@ -994,9 +1041,9 @@ public class LspWorkspaceTest {
                                 DocumentCoordinates.positionAt(installedSource, declarationOffset)))
                         .get(5, java.util.concurrent.TimeUnit.SECONDS);
                 assertNotNull(previewHover);
-                assertTrue(previewHover.getContents().getRight().getValue(),
-                        previewHover.getContents().getRight().getValue()
-                                .contains("effect DisposeFailure"));
+                assertTrue(
+                        previewHover.getContents().getRight().getValue(),
+                        previewHover.getContents().getRight().getValue().contains("effect DisposeFailure"));
             }
         } finally {
             if (previousHome == null) System.clearProperty("zeron.home");
@@ -1034,8 +1081,10 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("callback:"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("callback:"))));
 
         assertNotNull(hover);
         assertTrue(hover.getContents().getRight().getValue().contains("Scope.() -> Int"));
@@ -1059,14 +1108,16 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        assertTrue(snapshot.diagnostics().toString(),
+        assertTrue(
+                snapshot.diagnostics().toString(),
                 snapshot.diagnostics().get(project.entry()).isEmpty());
         final var offset = source.indexOf("api.ap") + "api.ap".length();
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, offset));
+        final var completion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, offset));
         final var apply = completion.getItems().stream()
                 .filter(item -> item.getLabel().startsWith("apply("))
-                .findFirst().orElseThrow(() -> new AssertionError(completion.getItems().toString()));
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(completion.getItems().toString()));
 
         assertEquals("apply(policy: String ~> {Failure})", apply.getLabel());
     }
@@ -1084,10 +1135,14 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var listHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("list ="))));
-        final var parameterHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("(i)") + 1)));
+        final var listHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("list ="))));
+        final var parameterHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("(i)") + 1)));
 
         assertNotNull(listHover);
         assertTrue(listHover.getContents().getRight().getValue().contains("value list: Int"));
@@ -1104,8 +1159,10 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("List"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("List"))));
 
         assertNotNull(hover);
         assertTrue(hover.getContents().getRight().getValue().contains("type List<T>"));
@@ -1126,34 +1183,28 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var classParameterHover = hoverAt(snapshot, project.entry(), source,
-                "class Box<T", "class Box<".length());
-        final var extensionParameterHover = hoverAt(snapshot, project.entry(), source,
-                "extension<T", "extension<".length());
-        final var functionParameterHover = hoverAt(snapshot, project.entry(), source,
-                "fn keep<T", "fn keep<".length());
-        final var parameterUseHover = hoverAt(snapshot, project.entry(), source,
-                "value: T", "value: ".length());
-        final var markerParameterHover = hoverAt(snapshot, project.entry(), source,
-                "fn borrow<T", "fn borrow<".length());
+        final var classParameterHover =
+                hoverAt(snapshot, project.entry(), source, "class Box<T", "class Box<".length());
+        final var extensionParameterHover =
+                hoverAt(snapshot, project.entry(), source, "extension<T", "extension<".length());
+        final var functionParameterHover = hoverAt(snapshot, project.entry(), source, "fn keep<T", "fn keep<".length());
+        final var parameterUseHover = hoverAt(snapshot, project.entry(), source, "value: T", "value: ".length());
+        final var markerParameterHover =
+                hoverAt(snapshot, project.entry(), source, "fn borrow<T", "fn borrow<".length());
         final var valueHover = hoverAt(snapshot, project.entry(), source, "value: T");
         final var genericValueHover = hoverAt(snapshot, project.entry(), source, "box: Box");
 
-        assertTrue("class=" + classParameterHover + " diagnostics=" + snapshot.diagnostics(),
+        assertTrue(
+                "class=" + classParameterHover + " diagnostics=" + snapshot.diagnostics(),
                 classParameterHover.contains("type parameter T: Tagged<T>"));
-        assertTrue(extensionParameterHover,
-                extensionParameterHover.contains("type parameter T: Tagged<T>"));
-        assertTrue(functionParameterHover,
-                functionParameterHover.contains("type parameter T: Tagged<T>"));
-        assertTrue(markerParameterHover,
-                markerParameterHover.contains("type parameter T admits nullable + mutable"));
-        assertTrue(parameterUseHover,
-                parameterUseHover.contains("type parameter T: Tagged<T>"));
+        assertTrue(extensionParameterHover, extensionParameterHover.contains("type parameter T: Tagged<T>"));
+        assertTrue(functionParameterHover, functionParameterHover.contains("type parameter T: Tagged<T>"));
+        assertTrue(markerParameterHover, markerParameterHover.contains("type parameter T admits nullable + mutable"));
+        assertTrue(parameterUseHover, parameterUseHover.contains("type parameter T: Tagged<T>"));
         assertTrue(valueHover, valueHover.contains("value value: T"));
         assertTrue(valueHover, valueHover.contains("type parameter T: Tagged<T>"));
         assertTrue(genericValueHover, genericValueHover.contains("value box: Box<T>"));
-        assertTrue(genericValueHover,
-                genericValueHover.contains("type parameter T: Tagged<T>"));
+        assertTrue(genericValueHover, genericValueHover.contains("type parameter T: Tagged<T>"));
     }
 
     @Test
@@ -1253,9 +1304,11 @@ public class LspWorkspaceTest {
         assertTrue(appHover, appHover.contains("class Widget is Display"));
         assertTrue(appHover, appHover.contains("Eq<Widget>"));
         assertTrue(appHover, appHover.contains("Tag<Widget>"));
-        assertTrue("Project witness should stay visible: " + appHover,
+        assertTrue(
+                "Project witness should stay visible: " + appHover,
                 appHover.indexOf("Tag<Widget>") < appHover.indexOf("<details>"));
-        assertTrue("Standard contract should collapse: " + appHover,
+        assertTrue(
+                "Standard contract should collapse: " + appHover,
                 appHover.indexOf("Eq<Widget>") > appHover.indexOf("<details>"));
         assertTrue(clientHover, clientHover.contains("Eq<Widget>"));
         assertFalse(clientHover, clientHover.contains("Tag<Widget>"));
@@ -1263,9 +1316,9 @@ public class LspWorkspaceTest {
 
     @Test
     public void definitionNavigatesFromImportedTypeReferencesToTheirDeclaration() throws Exception {
-        final var project = project("import model.Widget;\n"
-                + "fn echo(value: Widget): Widget = value;\n");
-        final var modelDirectory = Files.createDirectories(project.entry().getParent().resolve("model"));
+        final var project = project("import model.Widget;\n" + "fn echo(value: Widget): Widget = value;\n");
+        final var modelDirectory =
+                Files.createDirectories(project.entry().getParent().resolve("model"));
         final var model = modelDirectory.resolve("Widget.zn");
         Files.writeString(model, """
                 package model;
@@ -1273,20 +1326,29 @@ public class LspWorkspaceTest {
                 """);
         final var source = Files.readString(project.entry());
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        assertTrue(snapshot.sourceText().keySet().toString(),
+        assertTrue(
+                snapshot.sourceText().keySet().toString(),
                 snapshot.sourceText().containsKey(model.toAbsolutePath().normalize()));
-        assertTrue(snapshot.units().toString(),
+        assertTrue(
+                snapshot.units().toString(),
                 snapshot.units().stream().anyMatch(unit -> unit.packageName().equals("model")));
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
         final var typeUseOffset = source.indexOf("Widget):");
-        final var typeHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, typeUseOffset)));
+        final var typeHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, typeUseOffset)));
         assertNotNull(typeHover);
-        assertTrue(typeHover.getContents().getRight().getValue(),
+        assertTrue(
+                typeHover.getContents().getRight().getValue(),
                 typeHover.getContents().getRight().getValue().contains("class Widget"));
-        assertTrue(snapshot.filesByCompilerPath().toString(),
-                snapshot.filesByCompilerPath().containsValue(model.toAbsolutePath().normalize()));
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
+        assertTrue(
+                snapshot.filesByCompilerPath().toString(),
+                snapshot.filesByCompilerPath()
+                        .containsValue(model.toAbsolutePath().normalize()));
+        final var definition = LspFeatures.definition(
+                snapshot,
+                project.entry(),
                 new DefinitionParams(document, DocumentCoordinates.positionAt(source, typeUseOffset)));
 
         assertTrue(definition.isLeft());
@@ -1304,12 +1366,19 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Huge"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Huge"))));
 
         assertNotNull(hover);
-        final var line = hover.getContents().getRight().getValue().lines()
-                .filter(value -> value.startsWith("type Huge = ")).findFirst().orElseThrow();
+        final var line = hover.getContents()
+                .getRight()
+                .getValue()
+                .lines()
+                .filter(value -> value.startsWith("type Huge = "))
+                .findFirst()
+                .orElseThrow();
         assertEquals(180, line.length());
         assertTrue(line.endsWith("..."));
     }
@@ -1325,17 +1394,22 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
 
-        final var sumHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Outcome"))));
-        final var productHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Position"))));
+        final var sumHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Outcome"))));
+        final var productHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Position"))));
 
         assertNotNull(sumHover);
-        assertTrue(sumHover.getContents().getRight().getValue()
+        assertTrue(sumHover.getContents()
+                .getRight()
+                .getValue()
                 .contains("type Outcome<T> = Success(T) | Failure(String)"));
         assertNotNull(productHover);
-        assertTrue(productHover.getContents().getRight().getValue()
-                .contains("type Position = (x: Int, y: Int)"));
+        assertTrue(productHover.getContents().getRight().getValue().contains("type Position = (x: Int, y: Int)"));
     }
 
     @Test
@@ -1355,18 +1429,29 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
 
-        final var declarationHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("FileErrors"))));
-        final var useHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("FileErrors"))));
+        final var declarationHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("FileErrors"))));
+        final var useHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("FileErrors"))));
 
         assertNotNull(declarationHover);
-        assertTrue(declarationHover.getContents().getRight().getValue(),
-                declarationHover.getContents().getRight().getValue()
+        assertTrue(
+                declarationHover.getContents().getRight().getValue(),
+                declarationHover
+                        .getContents()
+                        .getRight()
+                        .getValue()
                         .contains("effect alias FileErrors = { FileNotFound, PermissionDenied }"));
         assertNotNull(useHover);
-        assertTrue(useHover.getContents().getRight().getValue(),
-                useHover.getContents().getRight().getValue()
+        assertTrue(
+                useHover.getContents().getRight().getValue(),
+                useHover.getContents()
+                        .getRight()
+                        .getValue()
                         .contains("effect alias FileErrors = { FileNotFound, PermissionDenied }"));
     }
 
@@ -1386,8 +1471,10 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("label"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("label"))));
 
         assertNotNull(hover);
         assertTrue(hover.getContents().getRight().getValue().contains("extension on Box"));
@@ -1413,8 +1500,10 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("toString"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("toString"))));
         final var content = hover == null ? "" : hover.getContents().getRight().getValue();
 
         assertNotNull(hover);
@@ -1433,11 +1522,14 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("identity"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("identity"))));
 
         assertNotNull(hover);
-        assertTrue("Unexpected identity hover: " + hover.getContents().getRight().getValue(),
+        assertTrue(
+                "Unexpected identity hover: " + hover.getContents().getRight().getValue(),
                 hover.getContents().getRight().getValue().contains("fn identity(value: Int) -> Int"));
     }
 
@@ -1459,13 +1551,18 @@ public class LspWorkspaceTest {
         final var resolution = snapshot.resolution().orElseThrow();
         final var callToken = snapshot.tokens().get(project.entry()).stream()
                 .filter(token -> token.span().start().offset() == source.lastIndexOf("readValue"))
-                .findFirst().orElseThrow();
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("readValue"))));
+                .findFirst()
+                .orElseThrow();
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("readValue"))));
 
-        assertNotNull("target=" + resolution.referenceTarget(callToken)
-                + ", type=" + resolution.referenceType(callToken)
-                + ", call signature=" + resolution.callSiteFunctionType(callToken), hover);
+        assertNotNull(
+                "target=" + resolution.referenceTarget(callToken)
+                        + ", type=" + resolution.referenceType(callToken)
+                        + ", call signature=" + resolution.callSiteFunctionType(callToken),
+                hover);
         assertTrue(hover.getContents().getRight().getValue().contains("fn readValue() -> Int"));
     }
 
@@ -1486,16 +1583,18 @@ public class LspWorkspaceTest {
         final var resolution = snapshot.resolution().orElseThrow();
         final var nextToken = snapshot.tokens().get(project.entry()).stream()
                 .filter(token -> token.span().start().offset() == source.indexOf("next(1)"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         final var nextCallType = resolution.callSiteFunctionType(nextToken);
 
         assertNotNull(resolution.referenceTarget(nextToken));
         assertNotNull(nextCallType);
         assertEquals("Box", com.maruseron.zeron.domain.TypeFormatter.format(nextCallType.returnType()));
 
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("read")));
-        assertTrue(completion.getItems().stream().anyMatch(item -> item.getLabel().startsWith("read(")));
+        final var completion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, source.lastIndexOf("read")));
+        assertTrue(
+                completion.getItems().stream().anyMatch(item -> item.getLabel().startsWith("read(")));
     }
 
     @Test
@@ -1515,10 +1614,11 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        assertTrue(snapshot.diagnostics().get(project.entry()).toString(),
+        assertTrue(
+                snapshot.diagnostics().get(project.entry()).toString(),
                 snapshot.diagnostics().get(project.entry()).stream()
-                .anyMatch(diagnostic -> diagnostic.code().value().equals("ZR2012")
-                        && diagnostic.message().contains("Mutating method requires a mutable reference.")));
+                        .anyMatch(diagnostic -> diagnostic.code().value().equals("ZR2012")
+                                && diagnostic.message().contains("Mutating method requires a mutable reference.")));
     }
 
     @Test
@@ -1537,14 +1637,25 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var thisHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("this"))));
-        final var valueHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("this.value") + "this.".length())));
-        final var implicitValueHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("= value;") + "= ".length())));
-        final var constructorHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("new"))));
+        final var thisHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("this"))));
+        final var valueHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        document,
+                        DocumentCoordinates.positionAt(source, source.indexOf("this.value") + "this.".length())));
+        final var implicitValueHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        document, DocumentCoordinates.positionAt(source, source.indexOf("= value;") + "= ".length())));
+        final var constructorHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("new"))));
 
         assertNotNull(thisHover);
         assertTrue(thisHover.getContents().getRight().getValue().contains("Box<T>"));
@@ -1553,14 +1664,17 @@ public class LspWorkspaceTest {
         assertNotNull(implicitValueHover);
         assertTrue(implicitValueHover.getContents().getRight().getValue().contains("T"));
         assertNotNull(constructorHover);
-        assertTrue(constructorHover.getContents().getRight().getValue(),
-                constructorHover.getContents().getRight().getValue()
-                        .contains("constructor new(Int) -> &Box<Int>"));
-        final var constructorCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source,
-                        source.lastIndexOf("Box<Int>.new") + "Box<Int>.ne".length()));
+        assertTrue(
+                constructorHover.getContents().getRight().getValue(),
+                constructorHover.getContents().getRight().getValue().contains("constructor new(Int) -> &Box<Int>"));
+        final var constructorCompletion = LspFeatures.completion(
+                snapshot,
+                project.entry(),
+                DocumentCoordinates.positionAt(source, source.lastIndexOf("Box<Int>.new") + "Box<Int>.ne".length()));
         final var constructorItem = constructorCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("new(value: T)")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("new(value: T)"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("&Box<T>", constructorItem.getDetail());
     }
 
@@ -1589,51 +1703,74 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
 
-        final var sumHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Outcome"))));
-        final var sumCaseHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Good("))));
-        final var constructorHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("start()"))));
-        final var methodHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("map<R>"))));
-        final var functionHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("native"))));
-        final var externalClassHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("JavaThing"))));
-        final var externalClassDefinition = LspFeatures.definition(snapshot, project.entry(),
-                new DefinitionParams(document, DocumentCoordinates.positionAt(source,
-                        source.indexOf("JavaThing):"))));
+        final var sumHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Outcome"))));
+        final var sumCaseHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Good("))));
+        final var constructorHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("start()"))));
+        final var methodHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("map<R>"))));
+        final var functionHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("native"))));
+        final var externalClassHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("JavaThing"))));
+        final var externalClassDefinition = LspFeatures.definition(
+                snapshot,
+                project.entry(),
+                new DefinitionParams(document, DocumentCoordinates.positionAt(source, source.indexOf("JavaThing):"))));
 
         assertNotNull(sumHover);
-        assertTrue(sumHover.getContents().getRight().getValue()
-                .contains("type Outcome<T, E> = Good(T) | Bad(E)"));
+        assertTrue(sumHover.getContents().getRight().getValue().contains("type Outcome<T, E> = Good(T) | Bad(E)"));
         assertNotNull(sumCaseHover);
-        assertTrue(sumCaseHover.getContents().getRight().getValue()
+        assertTrue(sumCaseHover
+                .getContents()
+                .getRight()
+                .getValue()
                 .contains("constructor Good<T, E>(T) -> Outcome<T, E>"));
         assertNotNull(constructorHover);
-        assertTrue(constructorHover.getContents().getRight().getValue(),
-                constructorHover.getContents().getRight().getValue()
+        assertTrue(
+                constructorHover.getContents().getRight().getValue(),
+                constructorHover
+                        .getContents()
+                        .getRight()
+                        .getValue()
                         .contains("constructor start() -> &Box<T> performs {Failure}"));
         assertNotNull(methodHover);
-        assertTrue(methodHover.getContents().getRight().getValue()
-                .contains("fn map<R>"));
-        assertTrue(methodHover.getContents().getRight().getValue()
-                .contains("performs {Failure}"));
+        assertTrue(methodHover.getContents().getRight().getValue().contains("fn map<R>"));
+        assertTrue(methodHover.getContents().getRight().getValue().contains("performs {Failure}"));
         assertNotNull(functionHover);
         assertTrue(functionHover.getContents().getRight().getValue().contains("external fn native"));
-        assertEquals(1L, linesContaining(functionHover.getContents().getRight().getValue(),
-                "external fn native"));
-        assertFalse(functionHover.getContents().getRight().getValue()
-                .contains("external static fn"));
+        assertEquals(1L, linesContaining(functionHover.getContents().getRight().getValue(), "external fn native"));
+        assertFalse(functionHover.getContents().getRight().getValue().contains("external static fn"));
         assertNotNull(externalClassHover);
-        assertTrue(externalClassHover.getContents().getRight().getValue()
-                .contains("external class JavaThing = String"));
+        assertTrue(
+                externalClassHover.getContents().getRight().getValue().contains("external class JavaThing = String"));
         assertTrue(externalClassDefinition.isLeft());
-        assertEquals(DocumentCoordinates.positionAt(source, source.lastIndexOf("JavaThing ="))
+        assertEquals(
+                DocumentCoordinates.positionAt(source, source.lastIndexOf("JavaThing ="))
                         .getLine(),
-                externalClassDefinition.getLeft().getFirst().getRange().getStart().getLine());
-    }    @Test
+                externalClassDefinition
+                        .getLeft()
+                        .getFirst()
+                        .getRange()
+                        .getStart()
+                        .getLine());
+    }
+
+    @Test
     public void hoverAvoidsRepeatingDeclaredTypes() throws Exception {
         final var source = """
                 class Holder {
@@ -1648,8 +1785,7 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var memberHover = hoverAt(snapshot, project.entry(), source, "amount + secret");
-        final var fieldHover = hoverAt(snapshot, project.entry(), source, "amount + secret",
-                "amount + ".length());
+        final var fieldHover = hoverAt(snapshot, project.entry(), source, "amount + secret", "amount + ".length());
         final var parameterHover = hoverAt(snapshot, project.entry(), source, "text: String");
 
         assertTrue(memberHover, memberHover.contains("property amount: Int"));
@@ -1695,8 +1831,7 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hashHover = hoverAt(snapshot, project.entry(), source, "key.hash", "key.".length());
-        final var foldableHover = hoverAt(snapshot, project.entry(), source,
-                "this.foldLeft", "this.".length());
+        final var foldableHover = hoverAt(snapshot, project.entry(), source, "this.foldLeft", "this.".length());
 
         assertTrue("Unexpected hash hover: " + hashHover, hashHover.contains("fn hash() -> Long"));
         assertTrue("Unexpected foldLeft hover: " + foldableHover, foldableHover.contains("fn foldLeft"));
@@ -1727,23 +1862,23 @@ public class LspWorkspaceTest {
         final var receiverHover = hoverAt(snapshot, project.entry(), source, "this: F<A>");
         final var initialHover = hoverAt(snapshot, project.entry(), source, "initial: B");
 
-        assertTrue("Unexpected receiver hover: " + receiverHover,
-                receiverHover.contains("value this: F<A>"));
-        assertFalse("Concrete implementation type leaked into receiver hover: " + receiverHover,
+        assertTrue("Unexpected receiver hover: " + receiverHover, receiverHover.contains("value this: F<A>"));
+        assertFalse(
+                "Concrete implementation type leaked into receiver hover: " + receiverHover,
                 receiverHover.contains("LinkedList<A>"));
-        assertTrue("Unexpected parameter hover: " + initialHover,
-                initialHover.contains("value initial: B"));
-        assertFalse("Abstract parameter was reported unused: " + snapshot.diagnostics(),
+        assertTrue("Unexpected parameter hover: " + initialHover, initialHover.contains("value initial: B"));
+        assertFalse(
+                "Abstract parameter was reported unused: " + snapshot.diagnostics(),
                 snapshot.diagnostics().getOrDefault(project.entry(), List.of()).stream()
-                        .anyMatch(diagnostic -> diagnostic.code().equals(
-                                        DiagnosticCatalog.UNUSED_PARAMETER.code())
+                        .anyMatch(diagnostic -> diagnostic.code().equals(DiagnosticCatalog.UNUSED_PARAMETER.code())
                                 && diagnostic.message().contains("'initial'")));
     }
 
     @Test
     public void witnessMethodHoverUsesSourceNamesInListMonadSample() throws Exception {
         final var manifest = TestPaths.projectFile("sample_programs", "list_monad", "zeron.toml")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
         final var path = manifest.getParent().resolve("src").resolve("main.zn");
         final var source = Files.readString(path);
         final var snapshot = ProjectAnalysisWorkspace.open(manifest).analyze(Map.of());
@@ -1764,17 +1899,22 @@ public class LspWorkspaceTest {
 
         assertTrue("Unexpected map hover: " + mapHover, mapHover.contains("extension on List"));
         assertFalse("Unexpected map hover: " + mapHover, mapHover.contains("$$sum$"));
-        assertTrue("Unexpected witness declarations: " + witnessDeclarationHovers,
+        assertTrue(
+                "Unexpected witness declarations: " + witnessDeclarationHovers,
                 witnessDeclarationHovers.stream().allMatch(hover -> hover.contains("fn ")));
-        assertFalse("Unexpected witness declarations: " + witnessDeclarationHovers,
+        assertFalse(
+                "Unexpected witness declarations: " + witnessDeclarationHovers,
                 witnessDeclarationHovers.stream()
                         .anyMatch(hover -> hover.contains("$$sum$") || hover.contains("$zeron$witness$")));
-        assertTrue("Missing witness call hovers: " + witnessCallHovers,
+        assertTrue(
+                "Missing witness call hovers: " + witnessCallHovers,
                 witnessCallHovers.stream().allMatch(hover -> !hover.isBlank()));
-        assertFalse("Unexpected witness calls: " + witnessCallHovers,
-                witnessCallHovers.stream().anyMatch(hover ->
-                        hover.contains("$$sum$") || hover.contains("$zeron$witness$")));
-        assertTrue("Expected a source-level map signature: " + witnessCallHovers.getFirst(),
+        assertFalse(
+                "Unexpected witness calls: " + witnessCallHovers,
+                witnessCallHovers.stream()
+                        .anyMatch(hover -> hover.contains("$$sum$") || hover.contains("$zeron$witness$")));
+        assertTrue(
+                "Expected a source-level map signature: " + witnessCallHovers.getFirst(),
                 witnessCallHovers.getFirst().contains("fn map<"));
     }
 
@@ -1791,7 +1931,8 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var hover = hoverAt(snapshot, project.entry(), source, "map");
 
-        assertTrue(hover,
+        assertTrue(
+                hover,
                 hover.contains("fn map<A, B>(\n    this: once Stream<A>,\n    transform: A -> B\n) -> Stream<B>"));
         assertFalse(hover, hover.contains("transform: (A) -> B"));
     }
@@ -1828,17 +1969,18 @@ public class LspWorkspaceTest {
         final var memberOffset = source.indexOf("this.read") + "this.".length();
         final var memberPosition = DocumentCoordinates.positionAt(source, memberOffset);
         final var completion = LspFeatures.completion(snapshot, project.entry(), memberPosition);
-        final var hover = LspFeatures.hover(snapshot, project.entry(),
-                new HoverParams(document, memberPosition));
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
-                new DefinitionParams(document, memberPosition));
+        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document, memberPosition));
+        final var definition =
+                LspFeatures.definition(snapshot, project.entry(), new DefinitionParams(document, memberPosition));
 
-        assertTrue(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("read()")));
+        assertTrue(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("read()")));
         assertNotNull(hover);
         assertTrue(hover.getContents().getRight().getValue().contains("fn read() -> Int"));
         assertTrue(definition.isLeft());
-        assertEquals(DocumentCoordinates.positionAt(source, source.indexOf("public read"))
+        assertEquals(
+                DocumentCoordinates.positionAt(source, source.indexOf("public read"))
                         .getLine(),
                 definition.getLeft().getFirst().getRange().getStart().getLine());
     }
@@ -1852,11 +1994,14 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
+        final var completion = LspFeatures.completion(
+                snapshot,
+                project.entry(),
                 DocumentCoordinates.positionAt(source, source.indexOf("Big):") + "Big".length()));
 
-        assertFalse(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("BigInteger")));
+        assertFalse(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("BigInteger")));
     }
 
     @Test
@@ -1864,19 +2009,22 @@ public class LspWorkspaceTest {
         final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
         final var path = stdlib.resolve(Path.of("zeron", "collections", "array_list.zn"));
         final var source = Files.readString(path);
-        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+        final var snapshot =
+                ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
         final var hover = hoverAt(snapshot, path, source, "fn reverse<A>", "fn ".length());
 
         assertTrue("Unexpected hover: " + hover, hover.contains("fn reverse"));
-        assertTrue("Unexpected hover: " + hover,
+        assertTrue(
+                "Unexpected hover: " + hover,
                 hover.contains("extension on ArrayList<_> via InPlaceReversible<ArrayList<_>>"));
 
         final var delegatingPath = stdlib.resolve(Path.of("zeron", "collections", "linked_list.zn"));
         final var delegatingSource = Files.readString(delegatingPath);
-        final var delegatingHover = hoverAt(snapshot, delegatingPath, delegatingSource,
-                "fn empty<A admits mutable>()", "fn ".length());
+        final var delegatingHover =
+                hoverAt(snapshot, delegatingPath, delegatingSource, "fn empty<A admits mutable>()", "fn ".length());
 
-        assertTrue("Unexpected delegating hover: " + delegatingHover,
+        assertTrue(
+                "Unexpected delegating hover: " + delegatingHover,
                 delegatingHover.contains("fn empty<A admits mutable>() -> &LinkedList<A>"));
     }
 
@@ -1900,9 +2048,13 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
         final var methodOffset = source.indexOf("fn map") + "fn ".length();
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, methodOffset)));
-        final var definition = LspFeatures.definition(snapshot, project.entry(),
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, methodOffset)));
+        final var definition = LspFeatures.definition(
+                snapshot,
+                project.entry(),
                 new DefinitionParams(document, DocumentCoordinates.positionAt(source, methodOffset)));
 
         assertNotNull(hover);
@@ -1911,7 +2063,8 @@ public class LspWorkspaceTest {
         assertTrue(content, content.contains("fn map"));
         assertTrue(definition.isLeft());
         assertEquals(1, definition.getLeft().size());
-        assertEquals(DocumentCoordinates.positionAt(source, methodOffset).getLine(),
+        assertEquals(
+                DocumentCoordinates.positionAt(source, methodOffset).getLine(),
                 definition.getLeft().getFirst().getRange().getStart().getLine());
     }
 
@@ -1947,8 +2100,10 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("row.render"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("row.render"))));
         final var content = hover == null ? "" : hover.getContents().getRight().getValue();
 
         assertNotNull(hover);
@@ -1972,11 +2127,14 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.lastIndexOf("echo"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.lastIndexOf("echo"))));
 
         assertNotNull(hover);
-        assertTrue("Unexpected echo hover: " + hover.getContents().getRight().getValue(),
+        assertTrue(
+                "Unexpected echo hover: " + hover.getContents().getRight().getValue(),
                 hover.getContents().getRight().getValue().contains("fn echo(value: Int) -> Int"));
     }
 
@@ -1989,18 +2147,23 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var document = new TextDocumentIdentifier(project.entry().toUri().toString());
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(document,
-                DocumentCoordinates.positionAt(source, source.indexOf("Translate") + 1)));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(document, DocumentCoordinates.positionAt(source, source.indexOf("Translate") + 1)));
 
         assertNotNull(String.valueOf(snapshot.diagnostics()), hover);
-        assertTrue("Unexpected effect hover: " + hover.getContents().getRight().getValue(),
+        assertTrue(
+                "Unexpected effect hover: " + hover.getContents().getRight().getValue(),
                 hover.getContents().getRight().getValue().contains("responds"));
 
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source,
-                        source.indexOf("fn main() {") + "fn main() {".length()));
-        assertTrue(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("responds")));
+        final var completion = LspFeatures.completion(
+                snapshot,
+                project.entry(),
+                DocumentCoordinates.positionAt(source, source.indexOf("fn main() {") + "fn main() {".length()));
+        assertTrue(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("responds")));
     }
 
     @Test
@@ -2028,48 +2191,56 @@ public class LspWorkspaceTest {
         final var addPosition = DocumentCoordinates.positionAt(source, source.indexOf("add(1)") + 2);
         final var addCompletion = LspFeatures.completion(snapshot, project.entry(), addPosition);
         final var addItem = addCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("add(value: Int)")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("add(value: Int)"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Int", addItem.getDetail());
         final var answerPosition = DocumentCoordinates.positionAt(source, source.indexOf("answer;") + 3);
         final var answerCompletion = LspFeatures.completion(snapshot, project.entry(), answerPosition);
         final var answerItem = answerCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("answer")).findFirst()
-                .orElseThrow(() -> new AssertionError(answerCompletion.getItems().toString()));
+                .filter(item -> item.getLabel().equals("answer"))
+                .findFirst()
+                .orElseThrow(
+                        () -> new AssertionError(answerCompletion.getItems().toString()));
         assertEquals("Int", answerItem.getDetail());
 
         final var boxReadOffset = source.indexOf("box.read()");
         final var lineStart = source.lastIndexOf('\n', boxReadOffset) + 1;
-        final var globalCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, lineStart + 4));
+        final var globalCompletion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, lineStart + 4));
         assertFalse(globalCompletion.getItems().stream()
                 .anyMatch(item -> item.getLabel().equals("read")));
         final var countOffset = source.indexOf("box.count") + "box.co".length();
-        final var countCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, countOffset));
+        final var countCompletion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, countOffset));
         final var countItem = countCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("count")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("count"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Int", countItem.getDetail());
 
         final var memberOffset = source.indexOf("box.read()") + "box.re".length();
         final var memberPosition = DocumentCoordinates.positionAt(source, memberOffset);
         final var memberCompletion = LspFeatures.completion(snapshot, project.entry(), memberPosition);
         final var readItem = memberCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("read()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("read()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Int", readItem.getDetail());
 
         final var chainedMemberOffset = source.lastIndexOf("Box.new().read") + "Box.new().re".length();
         final var chainedMemberPosition = DocumentCoordinates.positionAt(source, chainedMemberOffset);
-        final var chainedMemberCompletion = LspFeatures.completion(
-                snapshot, project.entry(), chainedMemberPosition);
+        final var chainedMemberCompletion = LspFeatures.completion(snapshot, project.entry(), chainedMemberPosition);
         assertTrue(chainedMemberCompletion.getItems().stream()
                 .anyMatch(item -> item.getLabel().equals("read()")));
 
         final var constructorOffset = source.lastIndexOf("Box.new().read") + "Box.ne".length();
         final var constructorPosition = DocumentCoordinates.positionAt(source, constructorOffset);
-        final var constructorCompletion = LspFeatures.completion(
-                snapshot, project.entry(), constructorPosition);
+        final var constructorCompletion = LspFeatures.completion(snapshot, project.entry(), constructorPosition);
         final var newItem = constructorCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("new()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("new()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("&Box", newItem.getDetail());
 
         final var thisOffset = source.indexOf("this.read") + "this.re".length();
@@ -2088,11 +2259,12 @@ public class LspWorkspaceTest {
                 """;
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, source.indexOf("uns") + 3));
+        final var completion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, source.indexOf("uns") + 3));
 
-        assertTrue(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("unsafe")));
+        assertTrue(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("unsafe")));
     }
 
     @Test
@@ -2114,38 +2286,47 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var offset = source.indexOf("List.Nil") + "List.".length();
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, offset));
+        final var completion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, offset));
 
         final var nilItem = completion.getItems().stream()
-                .filter(item -> item.getLabel().equals("Nil()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("Nil()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("&List<T>", nilItem.getDetail());
         final var consItem = completion.getItems().stream()
                 .filter(item -> item.getLabel().equals("Cons(head: T, tail: List<T>)"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertEquals("&List<T>", consItem.getDetail());
         final var fromItem = completion.getItems().stream()
-                .filter(item -> item.getLabel().equals("from(value: T)")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("from(value: T)"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("List<T>", fromItem.getDetail());
         assertFalse(completion.getItems().stream()
-                .anyMatch(item -> item.getDetail() != null
-                        && item.getDetail().contains("zeron.collections.ArrayList")));
+                .anyMatch(
+                        item -> item.getDetail() != null && item.getDetail().contains("zeron.collections.ArrayList")));
 
-        final var instanceOffset = source.indexOf("list.custom", source.indexOf("fn main"))
-                + "list.".length();
-        final var instanceCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, instanceOffset));
+        final var instanceOffset = source.indexOf("list.custom", source.indexOf("fn main")) + "list.".length();
+        final var instanceCompletion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, instanceOffset));
         final var customItem = instanceCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("custom()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("custom()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Int", customItem.getDetail());
         assertFalse(instanceCompletion.getItems().stream()
-                .anyMatch(item -> item.getDetail() != null
-                        && item.getDetail().contains("zeron.collections.ArrayList")));
+                .anyMatch(
+                        item -> item.getDetail() != null && item.getDetail().contains("zeron.collections.ArrayList")));
 
         final var consOffset = source.lastIndexOf("Cons");
-        final var consHover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(
-                new TextDocumentIdentifier(project.entry().toUri().toString()),
-                DocumentCoordinates.positionAt(source, consOffset + 1)));
+        final var consHover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
+                        DocumentCoordinates.positionAt(source, consOffset + 1)));
         assertNotNull(consHover);
         assertTrue(consHover.getContents().getRight().getValue().contains("&List<Int>"));
         assertFalse(consHover.getContents().getRight().getValue().contains("$$sum$"));
@@ -2183,20 +2364,15 @@ public class LspWorkspaceTest {
         final var source = Files.readString(project.entry());
 
         assertNoErrors(snapshot);
-        final var answerHover = hoverAt(snapshot, project.entry(), source, "Box.answer",
-                "Box.".length());
-        final var makeHover = hoverAt(snapshot, project.entry(), source, "Box.make",
-                "Box.".length());
+        final var answerHover = hoverAt(snapshot, project.entry(), source, "Box.answer", "Box.".length());
+        final var makeHover = hoverAt(snapshot, project.entry(), source, "Box.make", "Box.".length());
         final var measureHover = hoverAt(snapshot, project.entry(), source, "measure");
         assertTrue("Unexpected answer hover: " + answerHover, answerHover.contains("value answer: Int"));
         assertTrue("Unexpected make hover: " + makeHover, makeHover.contains("fn make() -> Int"));
-        assertTrue("Unexpected measure hover: " + measureHover,
-                measureHover.contains("extension on Box"));
+        assertTrue("Unexpected measure hover: " + measureHover, measureHover.contains("extension on Box"));
 
-        final var answerDefinition = definitionAt(snapshot, project.entry(), source,
-                "Box.answer", "Box.".length());
-        final var makeDefinition = definitionAt(snapshot, project.entry(), source,
-                "Box.make", "Box.".length());
+        final var answerDefinition = definitionAt(snapshot, project.entry(), source, "Box.answer", "Box.".length());
+        final var makeDefinition = definitionAt(snapshot, project.entry(), source, "Box.make", "Box.".length());
         final var measureDefinition = definitionAt(snapshot, project.entry(), source, "measure", 0);
         assertDefinition(library, answerDefinition, "answer");
         assertDefinition(library, makeDefinition, "make");
@@ -2204,8 +2380,7 @@ public class LspWorkspaceTest {
     }
 
     @Test
-    public void explicitlyImportedNamespaceMembersAndExtensionsSupportHoverAndDefinition()
-            throws Exception {
+    public void explicitlyImportedNamespaceMembersAndExtensionsSupportHoverAndDefinition() throws Exception {
         final var project = project("app/Main.zn", """
                 package app;
                 import lib.Box;
@@ -2238,19 +2413,15 @@ public class LspWorkspaceTest {
         final var source = Files.readString(project.entry());
 
         assertNoErrors(snapshot);
-        final var answerHover = hoverAt(snapshot, project.entry(), source,
-                "= answer", "= ".length());
+        final var answerHover = hoverAt(snapshot, project.entry(), source, "= answer", "= ".length());
         final var makeHover = hoverAt(snapshot, project.entry(), source, "= make", "= ".length());
         final var measureHover = hoverAt(snapshot, project.entry(), source, "measure");
         assertTrue("Unexpected answer hover: " + answerHover, answerHover.contains("value answer: Int"));
         assertTrue("Unexpected make hover: " + makeHover, makeHover.contains("fn make() -> Int"));
-        assertTrue("Unexpected measure hover: " + measureHover,
-                measureHover.contains("extension on Box"));
+        assertTrue("Unexpected measure hover: " + measureHover, measureHover.contains("extension on Box"));
 
-        final var answerDefinition = definitionAt(snapshot, project.entry(), source,
-                "= answer", "= ".length());
-        final var makeDefinition = definitionAt(snapshot, project.entry(), source,
-                "= make", "= ".length());
+        final var answerDefinition = definitionAt(snapshot, project.entry(), source, "= answer", "= ".length());
+        final var makeDefinition = definitionAt(snapshot, project.entry(), source, "= make", "= ".length());
         final var measureDefinition = definitionAt(snapshot, project.entry(), source, "measure", 0);
         assertDefinition(library, answerDefinition, "answer");
         assertDefinition(library, makeDefinition, "make");
@@ -2278,11 +2449,12 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var source = Files.readString(project.entry());
         final var offset = source.indexOf("list.") + "list.".length();
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, offset));
+        final var completion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, offset));
 
         final var fmap = completion.getItems().stream()
-                .filter(item -> item.getLabel().startsWith("fmap(")).findFirst()
+                .filter(item -> item.getLabel().startsWith("fmap("))
+                .findFirst()
                 .orElseThrow(() -> new AssertionError(completion.getItems().toString()));
         assertEquals("List<U>", fmap.getDetail());
     }
@@ -2303,16 +2475,16 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var source = Files.readString(project.entry());
         final var offset = source.indexOf("List.") + "List.".length();
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, offset));
+        final var completion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, offset));
 
         final var fmap = completion.getItems().stream()
                 .filter(item -> item.getLabel().equals("fmap(map: T -> U)"))
-                .findFirst().orElseThrow(() -> new AssertionError(completion.getItems()
-                        .toString()));
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(completion.getItems().toString()));
         assertEquals("List<U>", fmap.getDetail());
-        assertTrue(completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("append(second: List<T>)")));
+        assertTrue(
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("append(second: List<T>)")));
     }
 
     @Test
@@ -2341,25 +2513,31 @@ public class LspWorkspaceTest {
         final var source = Files.readString(project.entry());
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var receiverOffset = source.indexOf("box.imported") + "box.".length();
-        final var receiverCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, receiverOffset));
-        assertTrue("items=" + receiverCompletion.getItems()
-                        + ", imports=Box.*",
+        final var receiverCompletion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, receiverOffset));
+        assertTrue(
+                "items=" + receiverCompletion.getItems() + ", imports=Box.*",
                 receiverCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().startsWith("imported(")));
-        assertTrue(receiverCompletion.getItems().toString(), receiverCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("enabled")));
+                        .anyMatch(item -> item.getLabel().startsWith("imported(")));
+        assertTrue(
+                receiverCompletion.getItems().toString(),
+                receiverCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("enabled")));
 
         final var incompleteImport = source.replace("import Box.*;", "import Box.");
-        final var importSnapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of(
-                project.entry(), new ProjectAnalysisWorkspace.Overlay(1, incompleteImport)));
+        final var importSnapshot = ProjectAnalysisWorkspace.open(project.manifest())
+                .analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(1, incompleteImport)));
         final var importOffset = incompleteImport.indexOf("import Box.") + "import Box.".length();
-        final var importCompletion = LspFeatures.completion(importSnapshot, project.entry(),
-                DocumentCoordinates.positionAt(incompleteImport, importOffset));
-        assertTrue(importCompletion.getItems().toString(), importCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("*")));
-        assertTrue(importCompletion.getItems().toString(), importCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().startsWith("imported(")));
+        final var importCompletion = LspFeatures.completion(
+                importSnapshot, project.entry(), DocumentCoordinates.positionAt(incompleteImport, importOffset));
+        assertTrue(
+                importCompletion.getItems().toString(),
+                importCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("*")));
+        assertTrue(
+                importCompletion.getItems().toString(),
+                importCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().startsWith("imported(")));
     }
 
     /*
@@ -2398,12 +2576,17 @@ public class LspWorkspaceTest {
         final var docComment = source.indexOf("/// do") + "/// do".length();
         final var blockComment = source.indexOf("/* re") + "/* re".length();
 
-        assertTrue(LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, lineComment)).getItems().isEmpty());
-        assertTrue(LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, docComment)).getItems().isEmpty());
-        assertTrue(LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, blockComment)).getItems().isEmpty());
+        assertTrue(
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, lineComment))
+                        .getItems()
+                        .isEmpty());
+        assertTrue(LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, docComment))
+                .getItems()
+                .isEmpty());
+        assertTrue(
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, blockComment))
+                        .getItems()
+                        .isEmpty());
     }
 
     @Test
@@ -2417,13 +2600,15 @@ public class LspWorkspaceTest {
                 """;
         final var project = project("zeron/lang/profile.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, source.lastIndexOf('}')));
+        final var completion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(source, source.lastIndexOf('}')));
 
-        assertTrue(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("local()")));
-        assertFalse(completion.getItems().toString(), completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().startsWith("$zeron$")));
+        assertTrue(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().equals("local()")));
+        assertFalse(
+                completion.getItems().toString(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().startsWith("$zeron$")));
     }
 
     @Test
@@ -2444,45 +2629,48 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var memberHover = hoverAt(snapshot, project.entry(), source, "amount + secret");
-        final var fieldHover = hoverAt(snapshot, project.entry(), source, "amount + secret",
-                "amount + ".length());
+        final var fieldHover = hoverAt(snapshot, project.entry(), source, "amount + secret", "amount + ".length());
         final var operandHover = hoverAt(snapshot, project.entry(), source, "value > 0", 1);
-        final var branchHover = hoverAt(snapshot, project.entry(), source, "then value",
-                "then ".length() + 1);
+        final var branchHover = hoverAt(snapshot, project.entry(), source, "then value", "then ".length() + 1);
         assertTrue("hover=" + memberHover, memberHover.contains("property amount: Int"));
         assertTrue("hover=" + fieldHover, fieldHover.contains("field secret: Int"));
         assertTrue("hover=" + operandHover, operandHover.contains("value value: Int"));
         assertTrue("hover=" + branchHover, branchHover.contains("value value: Int"));
 
-        final var memberCompletion = completionAt(snapshot, project.entry(), source,
-                "amount + secret", "amo".length());
-        final var fieldCompletion = completionAt(snapshot, project.entry(), source,
-                "amount + secret", "amount + sec".length());
-        final var operandCompletion = completionAt(snapshot, project.entry(), source,
-                "value > 0", "val".length());
-        final var branchCompletion = completionAt(snapshot, project.entry(), source,
-                "then value", "then val".length());
-        assertTrue("completion=" + memberCompletion.getItems(), memberCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("amount")
-                        && item.getKind() == org.eclipse.lsp4j.CompletionItemKind.Property
-                        && "this.amount: Int".equals(item.getDetail())));
-        assertTrue("completion=" + fieldCompletion.getItems(), fieldCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("secret")
-                        && item.getKind() == org.eclipse.lsp4j.CompletionItemKind.Field));
-        assertTrue("completion=" + operandCompletion.getItems(), operandCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("value")
-                        && "Int".equals(item.getDetail())));
-        assertTrue("completion=" + branchCompletion.getItems(), branchCompletion.getItems().stream()
-                .anyMatch(item -> item.getLabel().equals("value")));
+        final var memberCompletion = completionAt(snapshot, project.entry(), source, "amount + secret", "amo".length());
+        final var fieldCompletion =
+                completionAt(snapshot, project.entry(), source, "amount + secret", "amount + sec".length());
+        final var operandCompletion = completionAt(snapshot, project.entry(), source, "value > 0", "val".length());
+        final var branchCompletion = completionAt(snapshot, project.entry(), source, "then value", "then val".length());
+        assertTrue(
+                "completion=" + memberCompletion.getItems(),
+                memberCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("amount")
+                                && item.getKind() == org.eclipse.lsp4j.CompletionItemKind.Property
+                                && "this.amount: Int".equals(item.getDetail())));
+        assertTrue(
+                "completion=" + fieldCompletion.getItems(),
+                fieldCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("secret")
+                                && item.getKind() == org.eclipse.lsp4j.CompletionItemKind.Field));
+        assertTrue(
+                "completion=" + operandCompletion.getItems(),
+                operandCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("value") && "Int".equals(item.getDetail())));
+        assertTrue(
+                "completion=" + branchCompletion.getItems(),
+                branchCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("value")));
 
-        final var incomplete = source.replace("and value > 0", "and val")
-                .replace("then value else 0", "then 0 else 0");
-        final var incompleteSnapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of(
-                project.entry(), new ProjectAnalysisWorkspace.Overlay(1, incomplete)));
-        final var incompleteCompletion = LspFeatures.completion(incompleteSnapshot, project.entry(),
-                DocumentCoordinates.positionAt(incomplete,
-                        incomplete.indexOf("and val") + "and val".length()));
-        assertTrue("completion=" + incompleteCompletion.getItems(),
+        final var incomplete = source.replace("and value > 0", "and val").replace("then value else 0", "then 0 else 0");
+        final var incompleteSnapshot = ProjectAnalysisWorkspace.open(project.manifest())
+                .analyze(Map.of(project.entry(), new ProjectAnalysisWorkspace.Overlay(1, incomplete)));
+        final var incompleteCompletion = LspFeatures.completion(
+                incompleteSnapshot,
+                project.entry(),
+                DocumentCoordinates.positionAt(incomplete, incomplete.indexOf("and val") + "and val".length()));
+        assertTrue(
+                "completion=" + incompleteCompletion.getItems(),
                 incompleteCompletion.getItems().stream()
                         .anyMatch(item -> item.getLabel().equals("value")));
     }
@@ -2501,21 +2689,27 @@ public class LspWorkspaceTest {
         final var project = project(source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         final var receiverOffset = source.indexOf("predicate.");
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
+        final var completion = LspFeatures.completion(
+                snapshot,
+                project.entry(),
                 DocumentCoordinates.positionAt(source, receiverOffset + "predicate.".length()));
         final var receiver = snapshot.tokens().get(project.entry()).stream()
                 .filter(token -> token.span().start().offset() == receiverOffset)
-                .findFirst().orElseThrow();
-        final var receiverType = snapshot.resolution().map(resolution ->
-                resolution.referenceType(receiver)).orElse(null);
+                .findFirst()
+                .orElseThrow();
+        final var receiverType = snapshot.resolution()
+                .map(resolution -> resolution.referenceType(receiver))
+                .orElse(null);
 
-        assertTrue(snapshot.diagnostics().toString(), snapshot.diagnostics().values().stream()
-                .flatMap(List::stream)
-                .anyMatch(diagnostic -> diagnostic.message().contains("Expect member name after '.'")));
-        assertTrue("completion=" + completion.getItems() + ", receiverType=" + receiverType
-                + ", diagnostics=" + snapshot.diagnostics(),
-                completion.getItems().stream()
-                .anyMatch(item -> item.getLabel().startsWith("test(")));
+        assertTrue(
+                snapshot.diagnostics().toString(),
+                snapshot.diagnostics().values().stream()
+                        .flatMap(List::stream)
+                        .anyMatch(diagnostic -> diagnostic.message().contains("Expect member name after '.'")));
+        assertTrue(
+                "completion=" + completion.getItems() + ", receiverType=" + receiverType + ", diagnostics="
+                        + snapshot.diagnostics(),
+                completion.getItems().stream().anyMatch(item -> item.getLabel().startsWith("test(")));
     }
 
     @Test
@@ -2535,32 +2729,30 @@ public class LspWorkspaceTest {
         final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var listHover = hoverAt(snapshot, project.entry(), source,
-                "java.util.List<String>", "java.util.".length());
-        assertTrue("Unexpected Java type hover: " + listHover,
-                listHover.contains("external interface java.util.List"));
-        final var memberHover = hoverAt(snapshot, project.entry(), source,
-                "file.getPath", "file.".length());
-        assertTrue("Missing facade binding in hover: " + memberHover,
+        final var listHover =
+                hoverAt(snapshot, project.entry(), source, "java.util.List<String>", "java.util.".length());
+        assertTrue("Unexpected Java type hover: " + listHover, listHover.contains("external interface java.util.List"));
+        final var memberHover = hoverAt(snapshot, project.entry(), source, "file.getPath", "file.".length());
+        assertTrue(
+                "Missing facade binding in hover: " + memberHover,
                 memberHover.contains("```zeron-hover\nexternal fn getPath() -> String?"));
-        assertFalse("The call-site shape repeated the facade: " + memberHover,
-                memberHover.contains("\nfn getPath("));
-        assertFalse("The Java binary signature repeated the facade: " + memberHover,
+        assertFalse("The call-site shape repeated the facade: " + memberHover, memberHover.contains("\nfn getPath("));
+        assertFalse(
+                "The Java binary signature repeated the facade: " + memberHover,
                 memberHover.contains("external fn java.io.File.getPath"));
-        final var fieldHover = hoverAt(snapshot, project.entry(), source,
-                "System.out", "System.".length());
-        assertTrue("Unexpected Java field hover: " + fieldHover,
-                fieldHover.contains("external static property out"));
-        assertFalse("The Java field signature repeated the facade: " + fieldHover,
+        final var fieldHover = hoverAt(snapshot, project.entry(), source, "System.out", "System.".length());
+        assertTrue("Unexpected Java field hover: " + fieldHover, fieldHover.contains("external static property out"));
+        assertFalse(
+                "The Java field signature repeated the facade: " + fieldHover,
                 fieldHover.contains("java static field java.lang.System.out"));
-        final var methodHover = hoverAt(snapshot, project.entry(), source,
-                "System.nanoTime", "System.".length());
-        assertTrue("Missing facade method in hover: " + methodHover,
+        final var methodHover = hoverAt(snapshot, project.entry(), source, "System.nanoTime", "System.".length());
+        assertTrue(
+                "Missing facade method in hover: " + methodHover,
                 methodHover.contains("```zeron-hover\nexternal fn nanoTime() -> Long"));
-        assertFalse("The Java binary signature repeated the facade: " + methodHover,
+        assertFalse(
+                "The Java binary signature repeated the facade: " + methodHover,
                 methodHover.contains("external static fn java.lang.System.nanoTime"));
-        assertTrue("Missing definition link in hover: " + memberHover,
-                memberHover.contains("[Go to definition]("));
+        assertTrue("Missing definition link in hover: " + memberHover, memberHover.contains("[Go to definition]("));
     }
 
     @Test
@@ -2573,11 +2765,11 @@ public class LspWorkspaceTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var referenceHover = hoverAt(snapshot, project.entry(), source, "add(1");
-        assertTrue(referenceHover, referenceHover.contains("[Go to definition]("
-                + project.entry().toUri() + "#L1)"));
+        assertTrue(
+                referenceHover,
+                referenceHover.contains("[Go to definition](" + project.entry().toUri() + "#L1)"));
 
-        final var declarationHover = hoverAt(snapshot, project.entry(), source,
-                "fn add", "fn ".length());
+        final var declarationHover = hoverAt(snapshot, project.entry(), source, "fn add", "fn ".length());
         assertFalse(declarationHover, declarationHover.contains("[Go to definition]("));
     }
 
@@ -2597,31 +2789,41 @@ public class LspWorkspaceTest {
         final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var constructorCompletion = completionAt(snapshot, project.entry(), source,
-                "File.new", "File.".length());
-        assertTrue("file=" + constructorCompletion.getItems(), constructorCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().equals("new(path: String)")));
-        assertFalse("file=" + constructorCompletion.getItems(), constructorCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().startsWith("exists(")));
+        final var constructorCompletion = completionAt(snapshot, project.entry(), source, "File.new", "File.".length());
+        assertTrue(
+                "file=" + constructorCompletion.getItems(),
+                constructorCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("new(path: String)")));
+        assertFalse(
+                "file=" + constructorCompletion.getItems(),
+                constructorCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().startsWith("exists(")));
 
-        final var instanceCompletion = completionAt(snapshot, project.entry(), source,
-                "file.getName", "file.".length());
-        assertTrue("file=" + instanceCompletion.getItems(), instanceCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().equals("getName()")));
-        assertTrue("file=" + instanceCompletion.getItems(), instanceCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().equals("exists()")));
+        final var instanceCompletion =
+                completionAt(snapshot, project.entry(), source, "file.getName", "file.".length());
+        assertTrue(
+                "file=" + instanceCompletion.getItems(),
+                instanceCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("getName()")));
+        assertTrue(
+                "file=" + instanceCompletion.getItems(),
+                instanceCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("exists()")));
 
-        final var staticCompletion = completionAt(snapshot, project.entry(), source,
-                "System.out", "System.".length());
-        assertTrue("system=" + staticCompletion.getItems(), staticCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().equals("out")));
-        assertTrue("system=" + staticCompletion.getItems(), staticCompletion.getItems()
-                .stream().anyMatch(item -> item.getLabel().equals("getenv(name: String?)")));
+        final var staticCompletion = completionAt(snapshot, project.entry(), source, "System.out", "System.".length());
+        assertTrue(
+                "system=" + staticCompletion.getItems(),
+                staticCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("out")));
+        assertTrue(
+                "system=" + staticCompletion.getItems(),
+                staticCompletion.getItems().stream()
+                        .anyMatch(item -> item.getLabel().equals("getenv(name: String?)")));
 
-        final var javaCompletion = completionAt(snapshot, project.entry(), source,
-                "values.size", "values.".length());
+        final var javaCompletion = completionAt(snapshot, project.entry(), source, "values.size", "values.".length());
         final var sizeItem = javaCompletion.getItems().stream()
-                .filter(item -> item.getLabel().equals("size()")).findFirst()
+                .filter(item -> item.getLabel().equals("size()"))
+                .findFirst()
                 .orElseThrow(() -> new AssertionError(javaCompletion.getItems().toString()));
         assertEquals("Int", sizeItem.getDetail());
     }
@@ -2639,17 +2841,20 @@ public class LspWorkspaceTest {
         final var project = sourceLibraryProject("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var facadeDefinition = definitionAt(snapshot, project.entry(), source,
-                "file.getPath", "file.".length());
+        final var facadeDefinition = definitionAt(snapshot, project.entry(), source, "file.getPath", "file.".length());
         assertEquals(1, facadeDefinition.size());
-        assertTrue(facadeDefinition.getFirst().getUri(),
+        assertTrue(
+                facadeDefinition.getFirst().getUri(),
                 facadeDefinition.getFirst().getUri().endsWith("File.zn"));
-        final var jdkSources = Files.isRegularFile(
-                Path.of(System.getProperty("java.home"), "lib", "src.zip"));
-        assertEquals(jdkSources ? 1 : 0, definitionAt(snapshot, project.entry(), source,
-                "java.util.List<String>", "java.util.".length()).size());
-        assertEquals(jdkSources ? 1 : 0, definitionAt(snapshot, project.entry(), source,
-                "values.size", "values.".length()).size());
+        final var jdkSources = Files.isRegularFile(Path.of(System.getProperty("java.home"), "lib", "src.zip"));
+        assertEquals(
+                jdkSources ? 1 : 0,
+                definitionAt(snapshot, project.entry(), source, "java.util.List<String>", "java.util.".length())
+                        .size());
+        assertEquals(
+                jdkSources ? 1 : 0,
+                definitionAt(snapshot, project.entry(), source, "values.size", "values.".length())
+                        .size());
     }
 
     @Test
@@ -2662,15 +2867,17 @@ public class LspWorkspaceTest {
                 fn pathOf(file: File): String? = file.getPath();
                 fn sizeOf(values: &java.util.List<String>): Int = values.size();
                 """;
-        final var project = projectWithJavaSources(source, Map.of(
-                "java/io/File.java", """
+        final var project = projectWithJavaSources(
+                source,
+                Map.of(
+                        "java/io/File.java", """
                         package java.io;
 
                         public class File {
                             public String getPath() { return null; }
                         }
                         """,
-                "java/util/List.java", """
+                        "java/util/List.java", """
                         package java.util;
 
                         public interface List<E> {
@@ -2679,24 +2886,25 @@ public class LspWorkspaceTest {
                         """));
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var typeDefinition = definitionAt(snapshot, project.entry(), source,
-                "java.util.List<String>", "java.util.".length());
+        final var typeDefinition =
+                definitionAt(snapshot, project.entry(), source, "java.util.List<String>", "java.util.".length());
         assertEquals(1, typeDefinition.size());
-        assertTrue(typeDefinition.getFirst().getUri(),
+        assertTrue(
+                typeDefinition.getFirst().getUri(),
                 typeDefinition.getFirst().getUri().endsWith("List.java"));
         assertEquals(2, typeDefinition.getFirst().getRange().getStart().getLine());
 
-        final var memberDefinition = definitionAt(snapshot, project.entry(), source,
-                "values.size", "values.".length());
+        final var memberDefinition = definitionAt(snapshot, project.entry(), source, "values.size", "values.".length());
         assertEquals(1, memberDefinition.size());
-        assertTrue(memberDefinition.getFirst().getUri(),
+        assertTrue(
+                memberDefinition.getFirst().getUri(),
                 memberDefinition.getFirst().getUri().endsWith("List.java"));
         assertEquals(3, memberDefinition.getFirst().getRange().getStart().getLine());
 
-        final var facadeDefinition = definitionAt(snapshot, project.entry(), source,
-                "file.getPath", "file.".length());
+        final var facadeDefinition = definitionAt(snapshot, project.entry(), source, "file.getPath", "file.".length());
         assertEquals(1, facadeDefinition.size());
-        assertTrue(facadeDefinition.getFirst().getUri(),
+        assertTrue(
+                facadeDefinition.getFirst().getUri(),
                 facadeDefinition.getFirst().getUri().endsWith("File.zn"));
     }
 
@@ -2712,18 +2920,23 @@ public class LspWorkspaceTest {
         final var project = project("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var typeDefinition = definitionAt(snapshot, project.entry(), source,
-                "java.util.List<String>", "java.util.".length());
+        final var typeDefinition =
+                definitionAt(snapshot, project.entry(), source, "java.util.List<String>", "java.util.".length());
         assertEquals(1, typeDefinition.size());
-        assertTrue(typeDefinition.getFirst().getUri(),
+        assertTrue(
+                typeDefinition.getFirst().getUri(),
                 typeDefinition.getFirst().getUri().endsWith("/List.java"));
-        assertEquals("List", textAtRange(typeDefinition.getFirst(),
-                Files.readString(Path.of(URI.create(typeDefinition.getFirst().getUri())))));
+        assertEquals(
+                "List",
+                textAtRange(
+                        typeDefinition.getFirst(),
+                        Files.readString(
+                                Path.of(URI.create(typeDefinition.getFirst().getUri())))));
 
-        final var memberDefinition = definitionAt(snapshot, project.entry(), source,
-                "values.size", "values.".length());
+        final var memberDefinition = definitionAt(snapshot, project.entry(), source, "values.size", "values.".length());
         assertEquals(1, memberDefinition.size());
-        assertTrue(memberDefinition.getFirst().getUri(),
+        assertTrue(
+                memberDefinition.getFirst().getUri(),
                 memberDefinition.getFirst().getUri().endsWith("/List.java"));
     }
 
@@ -2741,24 +2954,26 @@ public class LspWorkspaceTest {
         writeFixtureJar(library.resolve("fixture.jar"));
         final var sources = library.resolve("fixture-sources.jar");
         try (final var out = new JarOutputStream(Files.newOutputStream(sources))) {
-            out.putNextEntry(new JarEntry(
-                    "com/maruseron/zeron/fixtures/JavaInteropFixture.java"));
+            out.putNextEntry(new JarEntry("com/maruseron/zeron/fixtures/JavaInteropFixture.java"));
             out.write(Files.readAllBytes(TestPaths.projectFile(
-                    "src", "test", "java", "com", "maruseron", "zeron", "fixtures",
-                    "JavaInteropFixture.java")));
+                    "src", "test", "java", "com", "maruseron", "zeron", "fixtures", "JavaInteropFixture.java")));
             out.closeEntry();
         }
-        Files.writeString(project.manifest(), Files.readString(project.manifest())
-                + "\n[dependencies]\njava-classpath = [\"lib/fixture.jar\"]\n");
+        Files.writeString(
+                project.manifest(),
+                Files.readString(project.manifest()) + "\n[dependencies]\njava-classpath = [\"lib/fixture.jar\"]\n");
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var definition = definitionAt(snapshot, project.entry(), source,
-                "Fixture.add", "Fixture.".length());
+        final var definition = definitionAt(snapshot, project.entry(), source, "Fixture.add", "Fixture.".length());
         assertEquals(1, definition.size());
-        assertTrue(definition.getFirst().getUri(),
-                definition.getFirst().getUri().endsWith("/JavaInteropFixture.java"));
-        assertEquals("add", textAtRange(definition.getFirst(),
-                Files.readString(Path.of(URI.create(definition.getFirst().getUri())))));
+        assertTrue(
+                definition.getFirst().getUri(), definition.getFirst().getUri().endsWith("/JavaInteropFixture.java"));
+        assertEquals(
+                "add",
+                textAtRange(
+                        definition.getFirst(),
+                        Files.readString(
+                                Path.of(URI.create(definition.getFirst().getUri())))));
     }
 
     @Test
@@ -2773,12 +2988,13 @@ public class LspWorkspaceTest {
         final var project = project("app/Main.zn", source);
         final var library = Files.createDirectories(project.root().resolve("lib"));
         writeFixtureJar(library.resolve("fixture.jar"));
-        Files.writeString(project.manifest(), Files.readString(project.manifest())
-                + "\n[dependencies]\njava-classpath = [\"lib/fixture.jar\"]\n");
+        Files.writeString(
+                project.manifest(),
+                Files.readString(project.manifest()) + "\n[dependencies]\njava-classpath = [\"lib/fixture.jar\"]\n");
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        assertTrue(definitionAt(snapshot, project.entry(), source,
-                "Fixture.add", "Fixture.".length()).isEmpty());
+        assertTrue(definitionAt(snapshot, project.entry(), source, "Fixture.add", "Fixture.".length())
+                .isEmpty());
     }
 
     @Test
@@ -2798,20 +3014,20 @@ public class LspWorkspaceTest {
         final var project = project("app/Main.zn", source);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
-        final var bareHover = hoverAt(snapshot, project.entry(), source,
-                "case Encode", "case ".length());
+        final var bareHover = hoverAt(snapshot, project.entry(), source, "case Encode", "case ".length());
         assertTrue(bareHover, bareHover.contains("constructor Encode"));
-        assertFalse("hover=" + bareHover + " diagnostics=" + snapshot.diagnostics()
-                        + " resolution=" + snapshot.resolution()
-                        .map(result -> result.errors().toString()).orElse("none"),
+        assertFalse(
+                "hover=" + bareHover + " diagnostics=" + snapshot.diagnostics()
+                        + " resolution="
+                        + snapshot.resolution()
+                                .map(result -> result.errors().toString())
+                                .orElse("none"),
                 bareHover.contains("contract Encode"));
 
-        final var qualifiedHover = hoverAt(snapshot, project.entry(), source,
-                "JsonError.Parse", "JsonError.".length());
+        final var qualifiedHover = hoverAt(snapshot, project.entry(), source, "JsonError.Parse", "JsonError.".length());
         assertTrue(qualifiedHover, qualifiedHover.contains("constructor Parse"));
 
-        final var definition = definitionAt(snapshot, project.entry(), source,
-                "case Encode", "case ".length());
+        final var definition = definitionAt(snapshot, project.entry(), source, "case Encode", "case ".length());
         assertEquals(1, definition.size());
         assertEquals(project.entry().toUri().toString(), definition.getFirst().getUri());
         assertEquals("Encode", textAtRange(definition.getFirst(), source));
@@ -2822,25 +3038,31 @@ public class LspWorkspaceTest {
         final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
         final var path = stdlib.resolve(Path.of("zeron", "serialization", "json", "typed.zn"));
         final var source = Files.readString(path);
-        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+        final var snapshot =
+                ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
         final var offset = source.indexOf("case Encode(message)") + "case ".length();
 
-        final var hover = LspFeatures.hover(snapshot, path, new HoverParams(
-                new TextDocumentIdentifier(path.toUri().toString()),
-                DocumentCoordinates.positionAt(source, offset)));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                path,
+                new HoverParams(
+                        new TextDocumentIdentifier(path.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, offset)));
         assertNotNull(hover);
         final var contents = hover.getContents().getRight().getValue();
         assertTrue(contents, contents.contains("constructor Encode"));
         assertFalse(contents, contents.contains("contract Encode"));
 
-        final var definition = LspFeatures.definition(snapshot, path, new DefinitionParams(
-                new TextDocumentIdentifier(path.toUri().toString()),
-                DocumentCoordinates.positionAt(source, offset)));
+        final var definition = LspFeatures.definition(
+                snapshot,
+                path,
+                new DefinitionParams(
+                        new TextDocumentIdentifier(path.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, offset)));
         assertEquals(1, definition.getLeft().size());
         final var location = definition.getLeft().getFirst();
         assertTrue(location.getUri(), location.getUri().endsWith("/json.zn"));
-        assertEquals("Encode", textAtRange(location,
-                Files.readString(Path.of(URI.create(location.getUri())))));
+        assertEquals("Encode", textAtRange(location, Files.readString(Path.of(URI.create(location.getUri())))));
     }
 
     @Test
@@ -2848,13 +3070,12 @@ public class LspWorkspaceTest {
         final var stdlib = TestPaths.projectFile("src", "main", "resources", "stdlib");
         final var path = stdlib.resolve(Path.of("zeron", "collections", "stream.zn"));
         final var source = Files.readString(path);
-        final var snapshot = ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
+        final var snapshot =
+                ProjectAnalysisWorkspace.openSourceWorkspace(stdlib).analyze(Map.of());
         final var hover = hoverAt(snapshot, path, source, "this.current");
 
-        assertTrue("Unexpected hover: " + hover,
-                hover.contains("value this: &anonymous Iterator<T>"));
-        assertFalse("Generated anonymous class name leaked into hover: " + hover,
-                hover.contains("$zeron$anonymous$"));
+        assertTrue("Unexpected hover: " + hover, hover.contains("value this: &anonymous Iterator<T>"));
+        assertFalse("Generated anonymous class name leaked into hover: " + hover, hover.contains("$zeron$anonymous$"));
     }
 
     private static String textAtRange(final Location location, final String text) {
@@ -2863,9 +3084,8 @@ public class LspWorkspaceTest {
         return line.substring(range.getStart().getCharacter(), range.getEnd().getCharacter());
     }
 
-    private static void assertDefinition(final Path expectedFile,
-                                         final List<?> locations,
-                                         final String expectedText) throws Exception {
+    private static void assertDefinition(final Path expectedFile, final List<?> locations, final String expectedText)
+            throws Exception {
         assertEquals(locations.toString(), 1, locations.size());
         final var location = (Location) locations.getFirst();
         assertEquals(expectedFile.toUri().toString(), location.getUri());
@@ -2875,17 +3095,15 @@ public class LspWorkspaceTest {
     private static void assertNoErrors(final ProjectAnalysisWorkspace.Snapshot snapshot) {
         final var errors = snapshot.diagnostics().values().stream()
                 .flatMap(List::stream)
-                .filter(diagnostic -> diagnostic.severity()
-                        == com.maruseron.zeron.diagnostic.Severity.ERROR)
+                .filter(diagnostic -> diagnostic.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR)
                 .toList();
-        assertTrue("Unexpected errors: " + errors + " diagnostics=" + snapshot.diagnostics(),
-                errors.isEmpty());
+        assertTrue("Unexpected errors: " + errors + " diagnostics=" + snapshot.diagnostics(), errors.isEmpty());
     }
 
     private static void writeFixtureJar(final Path jar) throws Exception {
         final var resource = "/com/maruseron/zeron/fixtures/JavaInteropFixture.class";
         try (final var input = LspWorkspaceTest.class.getResourceAsStream(resource);
-             final var out = new JarOutputStream(Files.newOutputStream(jar))) {
+                final var out = new JarOutputStream(Files.newOutputStream(jar))) {
             if (input == null) {
                 throw new IllegalStateException("Java interop fixture class is missing.");
             }
@@ -2917,8 +3135,9 @@ public class LspWorkspaceTest {
                     }
                 }
                 """);
-        Files.writeString(project.manifest(), Files.readString(project.manifest())
-                + "\n[dependencies]\njava-build-sources = [\"java-src\"]\n");
+        Files.writeString(
+                project.manifest(),
+                Files.readString(project.manifest()) + "\n[dependencies]\njava-build-sources = [\"java-src\"]\n");
 
         final var before = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         assertTrue(before.javaSourceRoots().contains(javaRoot.toAbsolutePath().normalize()));
@@ -2928,16 +3147,15 @@ public class LspWorkspaceTest {
         assertTrue(Files.isRegularFile(project.root().resolve("dist/java/local/Adapter.class")));
         final var after = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
         assertNoErrors(after);
-        final var definition = definitionAt(after, project.entry(), source, "Adapter.value",
-                "Adapter.".length());
+        final var definition = definitionAt(after, project.entry(), source, "Adapter.value", "Adapter.".length());
         assertEquals(1, definition.size());
-        assertTrue(definition.getFirst().getUri(),
-                definition.getFirst().getUri().endsWith("/Adapter.java"));
+        assertTrue(
+                definition.getFirst().getUri(), definition.getFirst().getUri().endsWith("/Adapter.java"));
         assertEquals("value", textAtRange(definition.getFirst(), Files.readString(javaFile)));
     }
 
-    private ProjectFiles projectWithJavaSources(final String source,
-                                                final Map<String, String> javaSources) throws Exception {
+    private ProjectFiles projectWithJavaSources(final String source, final Map<String, String> javaSources)
+            throws Exception {
         final var project = sourceLibraryProject("app/Main.zn", source);
         final var sourceRoot = Files.createDirectories(project.root().resolve("java-src"));
         for (final var entry : javaSources.entrySet()) {
@@ -2945,26 +3163,35 @@ public class LspWorkspaceTest {
             Files.createDirectories(file.getParent());
             Files.writeString(file, entry.getValue());
         }
-        Files.writeString(project.manifest(), Files.readString(project.manifest())
-                + "\n[dependencies]\njava-sources = [\"java-src\"]\n");
+        Files.writeString(
+                project.manifest(),
+                Files.readString(project.manifest()) + "\n[dependencies]\njava-sources = [\"java-src\"]\n");
         return project;
     }
 
-    private static CompletionList completionAt(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                               final Path path, final String source,
-                                               final String searchedText, final int relativeOffset) {
+    private static CompletionList completionAt(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        return LspFeatures.completion(snapshot, path,
-                DocumentCoordinates.positionAt(source, offset + relativeOffset));
+        return LspFeatures.completion(snapshot, path, DocumentCoordinates.positionAt(source, offset + relativeOffset));
     }
 
     private static List<? extends Location> definitionAt(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final String source, final String searchedText, final int relativeOffset) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        final var definition = LspFeatures.definition(snapshot, path, new DefinitionParams(
-                new TextDocumentIdentifier(path.toUri().toString()),
-                DocumentCoordinates.positionAt(source, offset + relativeOffset)));
+        final var definition = LspFeatures.definition(
+                snapshot,
+                path,
+                new DefinitionParams(
+                        new TextDocumentIdentifier(path.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, offset + relativeOffset)));
         return definition.isLeft() ? definition.getLeft() : List.of();
     }
 
@@ -2972,8 +3199,7 @@ public class LspWorkspaceTest {
         return sourceLibraryProject("main.zn", source);
     }
 
-    private ProjectFiles sourceLibraryProject(final String relativePath, final String source)
-            throws Exception {
+    private ProjectFiles sourceLibraryProject(final String relativePath, final String source) throws Exception {
         final var project = project(relativePath, source);
         Files.writeString(project.manifest(), Files.readString(project.manifest()) + """
                 [platform]
@@ -3017,26 +3243,41 @@ public class LspWorkspaceTest {
     }
 
     private static org.eclipse.lsp4j.SignatureHelp signatureHelpAt(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final String source, final String searchedText, final int relativeOffset) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        return LspFeatures.signatureHelp(snapshot, path, new SignatureHelpParams(
-                new TextDocumentIdentifier(path.toUri().toString()),
-                DocumentCoordinates.positionAt(source, offset + relativeOffset)));
+        return LspFeatures.signatureHelp(
+                snapshot,
+                path,
+                new SignatureHelpParams(
+                        new TextDocumentIdentifier(path.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, offset + relativeOffset)));
     }
 
-    private static String hoverAt(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                  final Path path, final String source, final String searchedText) {
+    private static String hoverAt(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText) {
         return hoverAt(snapshot, path, source, searchedText, 0);
     }
 
-    private static String hoverAt(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                  final Path path, final String source,
-                                  final String searchedText, final int relativeOffset) {
+    private static String hoverAt(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        final var hover = LspFeatures.hover(snapshot, path, new HoverParams(
-                new TextDocumentIdentifier(path.toUri().toString()),
-                DocumentCoordinates.positionAt(source, offset + relativeOffset)));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                path,
+                new HoverParams(
+                        new TextDocumentIdentifier(path.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, offset + relativeOffset)));
         return hover == null ? "" : hover.getContents().getRight().getValue();
     }
 

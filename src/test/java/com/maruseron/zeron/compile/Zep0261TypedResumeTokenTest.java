@@ -1,8 +1,6 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
@@ -11,9 +9,11 @@ import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
-import org.junit.Test;
 import zeron.runtime.ContinuationProviderLoader;
+
+import org.junit.Test;
 
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
@@ -92,8 +92,9 @@ public final class Zep0261TypedResumeTokenTest {
                 """;
         final var shadowErrors = resolveErrors(shadowSource);
         assertFalse(shadowErrors.toString(), shadowErrors.isEmpty());
-        assertTrue(shadowErrors.toString(), shadowErrors.stream()
-                .anyMatch(error -> error.message().contains("resume")));
+        assertTrue(
+                shadowErrors.toString(),
+                shadowErrors.stream().anyMatch(error -> error.message().contains("resume")));
     }
 
     @Test
@@ -106,9 +107,11 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var errors = resolveErrors(source);
-        assertTrue(errors.toString(), errors.stream().anyMatch(error ->
-                error.message().contains("does not declare a response type")
-                        && onLine(error, source, "case Silent, k")));
+        assertTrue(
+                errors.toString(),
+                errors.stream()
+                        .anyMatch(error -> error.message().contains("does not declare a response type")
+                                && onLine(error, source, "case Silent, k")));
     }
 
     @Test
@@ -122,8 +125,11 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var argErrors = resolveErrors(wrongArgument);
-        assertTrue(argErrors.toString(), argErrors.stream().anyMatch(error ->
-                error.message().contains("Int") && error.message().contains("String")));
+        assertTrue(
+                argErrors.toString(),
+                argErrors.stream()
+                        .anyMatch(error -> error.message().contains("Int")
+                                && error.message().contains("String")));
 
         final var wrongResult = """
                 package zep0261result;
@@ -137,8 +143,11 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var resultErrors = resolveErrors(wrongResult);
-        assertTrue(resultErrors.toString(), resultErrors.stream().anyMatch(error ->
-                error.message().contains("String") && error.message().contains("Int")));
+        assertTrue(
+                resultErrors.toString(),
+                resultErrors.stream()
+                        .anyMatch(error -> error.message().contains("String")
+                                && error.message().contains("Int")));
 
         final var invariance = """
                 package zep0261invariance;
@@ -147,10 +156,9 @@ public final class Zep0261TypedResumeTokenTest {
                 """;
         final var invarianceErrors = resolveErrors(invariance);
         assertTrue(invarianceErrors.toString(), invarianceErrors.size() >= 2);
-        assertTrue(invarianceErrors.toString(), invarianceErrors.stream().allMatch(error ->
-                error.message().contains("zeron.runtime.Cont"))
-
-        );
+        assertTrue(
+                invarianceErrors.toString(),
+                invarianceErrors.stream().allMatch(error -> error.message().contains("zeron.runtime.Cont")));
 
         final var cancelRow = """
                 package zep0261cancelrow;
@@ -164,8 +172,9 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var cancelErrors = resolveErrors(cancelRow);
-        assertTrue(cancelErrors.toString(), cancelErrors.stream().anyMatch(error ->
-                error.message().contains("DisposeFailure")));
+        assertTrue(
+                cancelErrors.toString(),
+                cancelErrors.stream().anyMatch(error -> error.message().contains("DisposeFailure")));
 
         final var nameable = """
                 package zep0261nameable;
@@ -179,8 +188,7 @@ public final class Zep0261TypedResumeTokenTest {
                 public fn acceptsMutable(k: Cont<Int, &Box>): Boolean = k.isDone();
                 """;
         final var nameableUnit = parse("Nameable.zn", nameable);
-        final var resolution = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(
-                List.of(nameableUnit));
+        final var resolution = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(nameableUnit));
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
     }
 
@@ -257,8 +265,9 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var secondResume = resolveErrors(secondResumeSource);
-        assertTrue(secondResume.toString(), secondResume.stream().anyMatch(error ->
-                error.message().contains("already")));
+        assertTrue(
+                secondResume.toString(),
+                secondResume.stream().anyMatch(error -> error.message().contains("already")));
 
         final var disposeSource = """
                 package zep0261dispose;
@@ -277,9 +286,12 @@ public final class Zep0261TypedResumeTokenTest {
                 }
                 """;
         final var disposeErrors = resolveErrors(disposeSource);
-        assertTrue(disposeErrors.toString(), disposeErrors.stream().anyMatch(error ->
-                error.message().contains("cannot install a handler that captures a continuation")
-                        && onLine(error, disposeSource, "k.resume(1)")));
+        assertTrue(
+                disposeErrors.toString(),
+                disposeErrors.stream()
+                        .anyMatch(error ->
+                                error.message().contains("cannot install a handler that captures a continuation")
+                                        && onLine(error, disposeSource, "k.resume(1)")));
 
         final var handlerLiteralSource = """
                 package zep0261handlerliteral;
@@ -292,9 +304,11 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """;
         final var handlerLiteralErrors = resolveErrors(handlerLiteralSource);
-        assertTrue(handlerLiteralErrors.toString(), handlerLiteralErrors.stream().anyMatch(error ->
-                error.message().contains("Resuming handler cases are only supported")
-                        && onLine(error, handlerLiteralSource, "k.resume(1)")));
+        assertTrue(
+                handlerLiteralErrors.toString(),
+                handlerLiteralErrors.stream()
+                        .anyMatch(error -> error.message().contains("Resuming handler cases are only supported")
+                                && onLine(error, handlerLiteralSource, "k.resume(1)")));
     }
 
     @Test
@@ -324,7 +338,8 @@ public final class Zep0261TypedResumeTokenTest {
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var handle = handleOf(unit, "neverCase");
             assertNotNull(handle.level3Body());
-            assertEquals(cont(TypeDescriptor.ofInt(), TypeDescriptor.ofNever()),
+            assertEquals(
+                    cont(TypeDescriptor.ofInt(), TypeDescriptor.ofNever()),
                     handle.arms.getFirst().resumeTokenType());
 
             final var compilation = compiler.compileWithDiagnostics();
@@ -430,9 +445,19 @@ public final class Zep0261TypedResumeTokenTest {
                 };
                 """.formatted(packageName);
         final var unit = parse("Main.zn", source);
-        final var methods = List.of("level2Direct", "expectedArgumentFlow", "responseConverted",
-                "guardOuter", "shadowLocal", "transformed", "passedHelper", "storedAlias",
-                "lambdaCapture", "nestedShadow", "cancelled", "aliasTwice");
+        final var methods = List.of(
+                "level2Direct",
+                "expectedArgumentFlow",
+                "responseConverted",
+                "guardOuter",
+                "shadowLocal",
+                "transformed",
+                "passedHelper",
+                "storedAlias",
+                "lambdaCapture",
+                "nestedShadow",
+                "cancelled",
+                "aliasTwice");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
@@ -475,28 +500,38 @@ public final class Zep0261TypedResumeTokenTest {
                 """.formatted(libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(libraryUnit), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(libraryUnit),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             final var libraryResolution = libraryCompiler.resolveWithDiagnostics();
-            assertTrue(libraryResolution.errors().toString(), libraryResolution.errors().isEmpty());
+            assertTrue(
+                    libraryResolution.errors().toString(),
+                    libraryResolution.errors().isEmpty());
             final var libraryCompilation = libraryCompiler.compileWithDiagnostics();
             assertTrue(libraryCompilation.diagnostics().toString(), libraryCompilation.successful());
 
-            final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var accept = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".accept"))
-                    .findFirst().orElseThrow();
-            assertEquals(cont(TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    cont(TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
                     accept.signature().parameters().getFirst());
             final var observe = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".observe"))
-                    .findFirst().orElseThrow();
-            assertEquals(cont(TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    cont(TypeDescriptor.ofInt(), TypeDescriptor.ofInt()),
                     observe.signature().parameters().getFirst());
             assertTrue(index.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
@@ -513,15 +548,22 @@ public final class Zep0261TypedResumeTokenTest {
                     };
                     """.formatted(clientPackage, libraryPackage));
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(clientUnit), clientPackage + ".Main", clientPackage,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(clientUnit),
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             final var clientResolution = clientCompiler.resolveWithDiagnostics();
-            assertTrue(clientResolution.errors().toString(), clientResolution.errors().isEmpty());
+            assertTrue(
+                    clientResolution.errors().toString(),
+                    clientResolution.errors().isEmpty());
             final var clientCompilation = clientCompiler.compileWithDiagnostics();
             assertTrue(clientCompilation.diagnostics().toString(), clientCompilation.successful());
 
-            final var result = runProgram(List.of(clientOutput, libraryOutput),
-                    clientPackage + ".Main", List.of("viaLibrary"));
+            final var result =
+                    runProgram(List.of(clientOutput, libraryOutput), clientPackage + ".Main", List.of("viaLibrary"));
             assertEquals(result.output, 0, result.exitCode);
             assertTrue(result.output, result.output.contains("viaLibrary=5"));
         } finally {
@@ -533,13 +575,12 @@ public final class Zep0261TypedResumeTokenTest {
     private static List<Diagnostic> resolveErrors(final String source) {
         final var unit = parse("Invalid.zn", source);
         final var resolution = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(unit));
-        assertFalse("Expected resolution errors for: " + source, resolution.errors().isEmpty());
+        assertFalse(
+                "Expected resolution errors for: " + source, resolution.errors().isEmpty());
         return resolution.errors();
     }
 
-    private static boolean onLine(final Diagnostic diagnostic,
-                                  final String source,
-                                  final String text) {
+    private static boolean onLine(final Diagnostic diagnostic, final String source, final String text) {
         return diagnostic.primarySpan().start().line() == lineOf(source, text);
     }
 
@@ -552,8 +593,7 @@ public final class Zep0261TypedResumeTokenTest {
             if (!(statement instanceof Stmt.Function function)
                     || !function.name().lexeme().equals(functionName)) continue;
             for (final var bodyStatement : function.body()) {
-                if (bodyStatement instanceof Stmt.Return returned
-                        && returned.value() instanceof Expr.Handle handle) {
+                if (bodyStatement instanceof Stmt.Return returned && returned.value() instanceof Expr.Handle handle) {
                     return handle;
                 }
             }
@@ -564,17 +604,22 @@ public final class Zep0261TypedResumeTokenTest {
     private static int lineOf(final String source, final String text) {
         final var index = source.indexOf(text);
         assertTrue(text, index >= 0);
-        return (int) source.substring(0, index).chars().filter(character -> character == '\n').count() + 1;
+        return (int) source.substring(0, index)
+                        .chars()
+                        .filter(character -> character == '\n')
+                        .count()
+                + 1;
     }
 
     private record ProgramResult(int exitCode, String output) {}
 
-    private static ProgramResult runProgram(final List<Path> outputs,
-                                            final String mainClass,
-                                            final List<String> methods) throws Exception {
-        assertTrue("level-3 requires the continuation provider export",
-                ContinuationProviderLoader.loomPackagePresent());
-        final var java = Path.of(System.getProperty("java.home"), "bin",
+    private static ProgramResult runProgram(
+            final List<Path> outputs, final String mainClass, final List<String> methods) throws Exception {
+        assertTrue(
+                "level-3 requires the continuation provider export", ContinuationProviderLoader.loomPackagePresent());
+        final var java = Path.of(
+                System.getProperty("java.home"),
+                "bin",
                 System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
         final var command = new ArrayList<String>();
         command.add(java.toString());
@@ -591,7 +636,8 @@ public final class Zep0261TypedResumeTokenTest {
         command.add(mainClass);
         command.addAll(methods);
 
-        final var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        final var process =
+                new ProcessBuilder(command).redirectErrorStream(true).start();
         final var completed = process.waitFor(60, TimeUnit.SECONDS);
         if (!completed) {
             process.destroyForcibly();
@@ -611,8 +657,7 @@ public final class Zep0261TypedResumeTokenTest {
                     System.out.println(name + "=" + main.getMethod(name).invoke(null));
                 } catch (final InvocationTargetException failure) {
                     final var cause = failure.getCause();
-                    System.out.println(name + "=threw:" + cause.getClass().getSimpleName()
-                            + ":" + cause.getMessage());
+                    System.out.println(name + "=threw:" + cause.getClass().getSimpleName() + ":" + cause.getMessage());
                 }
             }
         }

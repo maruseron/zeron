@@ -1,4 +1,4 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.domain;
 
 import java.nio.file.Path;
 
@@ -48,8 +48,7 @@ public final class ZeronVersions {
     public static final int IMMUTABILITY_FACT_VERSION = 1;
     public static final String API_INDEX_FILE_NAME = "api-v" + API_INDEX_SCHEMA_VERSION + ".bin";
     public static final String API_INDEX_JAR_ENTRY = "META-INF/zeron/" + API_INDEX_FILE_NAME;
-    public static final Path API_INDEX_RELATIVE_PATH =
-            Path.of("META-INF", "zeron", API_INDEX_FILE_NAME);
+    public static final Path API_INDEX_RELATIVE_PATH = Path.of("META-INF", "zeron", API_INDEX_FILE_NAME);
 
     private ZeronVersions() {}
 }

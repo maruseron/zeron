@@ -9,16 +9,14 @@ import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Token;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,11 +24,24 @@ import java.util.Set;
 /// Read-only source mapping for `zeron dump bytecode`. Mapping comes only from existing
 /// class-file debug attributes and from a discoverable project manifest or Zeron API index.
 final class BytecodeMapping {
-    record SourceSpan(String sourceUri, int startLine, int startColumn, int startOffset,
-                      int endLine, int endColumn, int endOffset) {}
+    record SourceSpan(
+            String sourceUri,
+            int startLine,
+            int startColumn,
+            int startOffset,
+            int endLine,
+            int endColumn,
+            int endOffset) {}
 
-    record Mapping(String status, String detail, String declaration, String sourceUri,
-                   SourceSpan range, Integer line, String origin, String sourceType) {
+    record Mapping(
+            String status,
+            String detail,
+            String declaration,
+            String sourceUri,
+            SourceSpan range,
+            Integer line,
+            String origin,
+            String sourceType) {
         static final String DECLARATION = "declaration";
         static final String LINE = "line";
         static final String CATALOG = "catalog";
@@ -47,11 +58,16 @@ final class BytecodeMapping {
 
     private record Resolved(Span span, String declaration, String sourceType) {}
 
-    private record Span(String sourceUri, int startLine, int startColumn, int startOffset,
-                        int endLine, int endColumn, int endOffset) {
+    private record Span(
+            String sourceUri,
+            int startLine,
+            int startColumn,
+            int startOffset,
+            int endLine,
+            int endColumn,
+            int endOffset) {
         SourceSpan toPublic() {
-            return new SourceSpan(sourceUri, startLine, startColumn, startOffset,
-                    endLine, endColumn, endOffset);
+            return new SourceSpan(sourceUri, startLine, startColumn, startOffset, endLine, endColumn, endOffset);
         }
     }
 
@@ -105,8 +121,13 @@ final class BytecodeMapping {
         return Mapping.unavailable();
     }
 
-    Mapping mapMethod(final String internalName, final String methodName, final String descriptor,
-                      final String sourceFile, final Integer debugLine, final String sourceType) {
+    Mapping mapMethod(
+            final String internalName,
+            final String methodName,
+            final String descriptor,
+            final String sourceFile,
+            final Integer debugLine,
+            final String sourceType) {
         final var owner = normalize(internalName);
         final var direct = methodMappings.get(methodKey(owner, methodName));
         final var global = globalMethod(methodName);
@@ -115,8 +136,7 @@ final class BytecodeMapping {
         if (direct != null) return fromResolved(direct, sourceType);
         if (global != null) return fromResolved(global, sourceType);
         if (debugLine != null) {
-            return new Mapping(Mapping.LINE, "line_only", null, sourceFile, null,
-                    debugLine, "classfile_debug", null);
+            return new Mapping(Mapping.LINE, "line_only", null, sourceFile, null, debugLine, "classfile_debug", null);
         }
         return Mapping.unavailable();
     }
@@ -135,12 +155,25 @@ final class BytecodeMapping {
 
     private static Mapping fromResolved(final Resolved resolved, final String sourceType) {
         if (resolved.span() != null) {
-            return new Mapping(Mapping.DECLARATION, "declaration_span", resolved.declaration(),
-                    resolved.span().sourceUri(), resolved.span().toPublic(), null,
-                    "project_catalog", sourceType != null ? sourceType : resolved.sourceType());
+            return new Mapping(
+                    Mapping.DECLARATION,
+                    "declaration_span",
+                    resolved.declaration(),
+                    resolved.span().sourceUri(),
+                    resolved.span().toPublic(),
+                    null,
+                    "project_catalog",
+                    sourceType != null ? sourceType : resolved.sourceType());
         }
-        return new Mapping(Mapping.CATALOG, "catalog_metadata", resolved.declaration(),
-                null, null, null, "catalog", sourceType != null ? sourceType : resolved.sourceType());
+        return new Mapping(
+                Mapping.CATALOG,
+                "catalog_metadata",
+                resolved.declaration(),
+                null,
+                null,
+                null,
+                "catalog",
+                sourceType != null ? sourceType : resolved.sourceType());
     }
 
     private static Mapping fromResolved(final Resolved resolved) {
@@ -156,28 +189,34 @@ final class BytecodeMapping {
             addClass(owner, tokenSpan(declaration.name()), qname, null);
             for (final var field : declaration.fields()) {
                 addField(owner, field.name().lexeme(), tokenSpan(field.name()), qname, field.type());
-                addGlobalField(field.name().lexeme(), tokenSpan(field.name()), qname,
-                        TypeFormatter.format(field.type()));
+                addGlobalField(
+                        field.name().lexeme(), tokenSpan(field.name()), qname, TypeFormatter.format(field.type()));
             }
             for (final var property : declaration.properties()) {
-                addProperty(owner, property.name().lexeme(), tokenSpan(property.name()), qname,
-                        property.type());
+                addProperty(owner, property.name().lexeme(), tokenSpan(property.name()), qname, property.type());
             }
             final var constructorName = declaration.constructor().name();
             if (constructorName != null) {
                 addMethod(owner, "<init>", tokenSpan(constructorName), qname, null);
             }
             for (final var constructor : declaration.namedConstructors()) {
-                addMethod(owner, constructor.name().lexeme(), tokenSpan(constructor.name()), qname,
+                addMethod(
+                        owner,
+                        constructor.name().lexeme(),
+                        tokenSpan(constructor.name()),
+                        qname,
                         TypeFormatter.format(constructor.typeDescriptor()));
             }
             for (final var method : declaration.methods()) {
-                final var jvmName = safeJvmName(resolution, qname, method.name().lexeme(),
-                        method.typeDescriptor());
-                addMethod(owner, jvmName, tokenSpan(method.name()), qname,
-                        TypeFormatter.format(method.typeDescriptor()));
+                final var jvmName = safeJvmName(resolution, qname, method.name().lexeme(), method.typeDescriptor());
+                addMethod(
+                        owner, jvmName, tokenSpan(method.name()), qname, TypeFormatter.format(method.typeDescriptor()));
                 if (!jvmName.equals(method.name().lexeme())) {
-                    addMethod(owner, method.name().lexeme(), tokenSpan(method.name()), qname,
+                    addMethod(
+                            owner,
+                            method.name().lexeme(),
+                            tokenSpan(method.name()),
+                            qname,
                             TypeFormatter.format(method.typeDescriptor()));
                 }
             }
@@ -187,12 +226,21 @@ final class BytecodeMapping {
                 final var span = tokenSpan(pattern.name());
                 addMethod(owner, helper, span, qname + "." + pattern.name().lexeme(), null);
                 addMethod(owner, typed, span, qname + "." + pattern.name().lexeme(), null);
-                final var resultClass = Stmt.Pattern.resultClassName(qname, pattern.name().lexeme());
-                addClass(internal(resultClass), span, qname + "." + pattern.name().lexeme(), null);
+                final var resultClass =
+                        Stmt.Pattern.resultClassName(qname, pattern.name().lexeme());
+                addClass(
+                        internal(resultClass),
+                        span,
+                        qname + "." + pattern.name().lexeme(),
+                        null);
                 for (var index = 0; index < pattern.outputs().size(); index++) {
                     final var output = pattern.outputs().get(index);
-                    addField(internal(resultClass), Stmt.Pattern.resultFieldName(index),
-                            tokenSpan(output.name()), qname + "." + pattern.name().lexeme(), null);
+                    addField(
+                            internal(resultClass),
+                            Stmt.Pattern.resultFieldName(index),
+                            tokenSpan(output.name()),
+                            qname + "." + pattern.name().lexeme(),
+                            null);
                 }
             }
         }
@@ -202,18 +250,20 @@ final class BytecodeMapping {
             final var owner = internal(qname);
             addClass(owner, tokenSpan(declaration.name()), qname, null);
             for (final var method : declaration.methods()) {
-                final var jvmName = safeJvmName(resolution, qname, method.name().lexeme(),
-                        method.typeDescriptor());
-                addMethod(owner, jvmName, tokenSpan(method.name()), qname,
-                        TypeFormatter.format(method.typeDescriptor()));
+                final var jvmName = safeJvmName(resolution, qname, method.name().lexeme(), method.typeDescriptor());
+                addMethod(
+                        owner, jvmName, tokenSpan(method.name()), qname, TypeFormatter.format(method.typeDescriptor()));
                 if (!jvmName.equals(method.name().lexeme())) {
-                    addMethod(owner, method.name().lexeme(), tokenSpan(method.name()), qname,
+                    addMethod(
+                            owner,
+                            method.name().lexeme(),
+                            tokenSpan(method.name()),
+                            qname,
                             TypeFormatter.format(method.typeDescriptor()));
                 }
             }
             for (final var property : declaration.properties()) {
-                addProperty(owner, property.name().lexeme(), tokenSpan(property.name()), qname,
-                        property.type());
+                addProperty(owner, property.name().lexeme(), tokenSpan(property.name()), qname, property.type());
             }
         }
 
@@ -223,16 +273,32 @@ final class BytecodeMapping {
             for (final var sumCase : declaration.cases()) {
                 final var caseClass = qname + "$$sum$" + sumCase.name().lexeme();
                 final var caseSpan = tokenSpan(sumCase.name());
-                addClass(internal(caseClass), caseSpan, qname + "." + sumCase.name().lexeme(), null);
+                addClass(
+                        internal(caseClass),
+                        caseSpan,
+                        qname + "." + sumCase.name().lexeme(),
+                        null);
                 for (var index = 0; index < sumCase.payloads().size(); index++) {
                     final var payload = sumCase.payloads().get(index);
                     final var name = "$zeron$payload$" + index;
-                    addField(internal(caseClass), name, tokenSpan(payload.name()),
-                            qname + "." + sumCase.name().lexeme(), payload.type());
-                    addMethod(internal(caseClass), name, tokenSpan(payload.name()),
-                            qname + "." + sumCase.name().lexeme(), payload.type().name());
-                    addField(internal(caseClass), payload.name().lexeme(), tokenSpan(payload.name()),
-                            qname + "." + sumCase.name().lexeme(), payload.type());
+                    addField(
+                            internal(caseClass),
+                            name,
+                            tokenSpan(payload.name()),
+                            qname + "." + sumCase.name().lexeme(),
+                            payload.type());
+                    addMethod(
+                            internal(caseClass),
+                            name,
+                            tokenSpan(payload.name()),
+                            qname + "." + sumCase.name().lexeme(),
+                            payload.type().name());
+                    addField(
+                            internal(caseClass),
+                            payload.name().lexeme(),
+                            tokenSpan(payload.name()),
+                            qname + "." + sumCase.name().lexeme(),
+                            payload.type());
                 }
             }
         }
@@ -243,8 +309,7 @@ final class BytecodeMapping {
             addClass(owner, tokenSpan(declaration.name()), qname, null);
             addMethod(owner, "<init>", tokenSpan(declaration.name()), qname, null);
             for (final var component : declaration.components()) {
-                addProperty(owner, component.name().lexeme(), tokenSpan(component.name()), qname,
-                        component.type());
+                addProperty(owner, component.name().lexeme(), tokenSpan(component.name()), qname, component.type());
             }
         }
 
@@ -276,12 +341,14 @@ final class BytecodeMapping {
             final var qname = resolution.functionNamesByDeclaration().get(extension.name());
             final var span = tokenSpan(extension.name());
             final var type = TypeFormatter.format(extension.typeDescriptor());
-            addGlobalMethod(extension.name().lexeme(), span,
-                    qname == null ? extension.name().lexeme() : qname, type);
+            addGlobalMethod(
+                    extension.name().lexeme(),
+                    span,
+                    qname == null ? extension.name().lexeme() : qname,
+                    type);
             if (extension.property()) {
                 final var propertyName = extension.name().lexeme();
-                addGlobalMethod("$zeron$get$" + propertyName, span,
-                        qname == null ? propertyName : qname, type);
+                addGlobalMethod("$zeron$get$" + propertyName, span, qname == null ? propertyName : qname, type);
             }
         }
 
@@ -298,13 +365,15 @@ final class BytecodeMapping {
                 if (name.endsWith(".jar")) {
                     indexes.add(ZeronLibraryIndex.readFromJar(target));
                 } else {
-                    final var ancestor = indexAncestor(target.toAbsolutePath().normalize().getParent());
+                    final var ancestor =
+                            indexAncestor(target.toAbsolutePath().normalize().getParent());
                     if (ancestor != null) indexes.add(ancestor);
                 }
             } else if (Files.isDirectory(target)) {
                 final var direct = tryReadDirectory(target);
                 if (direct != null) indexes.add(direct);
-                final var ancestor = indexAncestor(target.toAbsolutePath().normalize().getParent());
+                final var ancestor =
+                        indexAncestor(target.toAbsolutePath().normalize().getParent());
                 if (ancestor != null) indexes.add(ancestor);
             }
         } catch (final Exception ignored) {
@@ -342,46 +411,55 @@ final class BytecodeMapping {
                     addCatalogClass(owner + "$$effect", declaration.qualifiedName());
                     addMethod(owner, "<init>", null, declaration.qualifiedName(), null);
                     for (final var method : declaration.methods()) {
-                        addMethod(owner, method.name(), null,
+                        addMethod(
+                                owner,
+                                method.name(),
+                                null,
                                 declaration.qualifiedName() + "." + method.name(),
                                 TypeFormatter.format(method.signature()));
                     }
                     for (final var constructor : declaration.namedConstructors()) {
-                        addMethod(owner, constructor.name(), null,
+                        addMethod(
+                                owner,
+                                constructor.name(),
+                                null,
                                 declaration.qualifiedName() + "." + constructor.name(),
                                 TypeFormatter.format(constructor.signature()));
                     }
                     for (final var property : declaration.properties()) {
-                        addCatalogProperty(owner, property.name(), declaration.qualifiedName(),
-                                property.type());
+                        addCatalogProperty(owner, property.name(), declaration.qualifiedName(), property.type());
                     }
                     for (final var field : declaration.fields()) {
-                        addCatalogField(owner, field.name(), declaration.qualifiedName(),
-                                TypeFormatter.format(field.type()));
+                        addCatalogField(
+                                owner, field.name(), declaration.qualifiedName(), TypeFormatter.format(field.type()));
                     }
                     for (final var pattern : declaration.patterns()) {
                         final var helper = Stmt.Pattern.helperName(pattern.name());
-                        addMethod(owner, helper, null,
-                                declaration.qualifiedName() + "." + pattern.name(), null);
-                        addMethod(owner, Stmt.Pattern.typedHelperName(pattern.name()), null,
-                                declaration.qualifiedName() + "." + pattern.name(), null);
-                        final var resultClass = Stmt.Pattern.resultClassName(
-                                declaration.qualifiedName(), pattern.name());
-                        addCatalogClass(internal(resultClass),
-                                declaration.qualifiedName() + "." + pattern.name());
+                        addMethod(owner, helper, null, declaration.qualifiedName() + "." + pattern.name(), null);
+                        addMethod(
+                                owner,
+                                Stmt.Pattern.typedHelperName(pattern.name()),
+                                null,
+                                declaration.qualifiedName() + "." + pattern.name(),
+                                null);
+                        final var resultClass =
+                                Stmt.Pattern.resultClassName(declaration.qualifiedName(), pattern.name());
+                        addCatalogClass(internal(resultClass), declaration.qualifiedName() + "." + pattern.name());
                     }
                 }
                 case ZeronLibraryIndex.ContractExport declaration -> {
                     final var owner = internal(declaration.qualifiedName());
                     addCatalogClass(owner, declaration.qualifiedName());
                     for (final var method : declaration.methods()) {
-                        addMethod(owner, method.name(), null,
+                        addMethod(
+                                owner,
+                                method.name(),
+                                null,
                                 declaration.qualifiedName() + "." + method.name(),
                                 TypeFormatter.format(method.signature()));
                     }
                     for (final var property : declaration.properties()) {
-                        addCatalogProperty(owner, property.name(), declaration.qualifiedName(),
-                                property.type());
+                        addCatalogProperty(owner, property.name(), declaration.qualifiedName(), property.type());
                     }
                 }
                 case ZeronLibraryIndex.SumExport declaration -> {
@@ -391,13 +469,22 @@ final class BytecodeMapping {
                     for (final var sumCase : declaration.cases()) {
                         final var caseOwner = owner + "$$sum$" + sumCase.name();
                         addCatalogClass(caseOwner, qname + "." + sumCase.name());
-                        for (var payloadIndex = 0; payloadIndex < sumCase.payloads().size(); payloadIndex++) {
+                        for (var payloadIndex = 0;
+                                payloadIndex < sumCase.payloads().size();
+                                payloadIndex++) {
                             final var payload = sumCase.payloads().get(payloadIndex);
                             final var name = "$zeron$payload$" + payloadIndex;
-                            addCatalogField(caseOwner, name, qname + "." + sumCase.name()
-                                    + "." + payload.name(), TypeFormatter.format(payload.type()));
-                            addMethod(caseOwner, name, null, qname + "." + sumCase.name()
-                                    + "." + payload.name(), TypeFormatter.format(payload.type()));
+                            addCatalogField(
+                                    caseOwner,
+                                    name,
+                                    qname + "." + sumCase.name() + "." + payload.name(),
+                                    TypeFormatter.format(payload.type()));
+                            addMethod(
+                                    caseOwner,
+                                    name,
+                                    null,
+                                    qname + "." + sumCase.name() + "." + payload.name(),
+                                    TypeFormatter.format(payload.type()));
                         }
                     }
                 }
@@ -406,8 +493,7 @@ final class BytecodeMapping {
                     addCatalogClass(owner, declaration.qualifiedName());
                     addMethod(owner, "<init>", null, declaration.qualifiedName(), null);
                     for (final var component : declaration.components()) {
-                        addCatalogProperty(owner, component.name(), declaration.qualifiedName(),
-                                component.type());
+                        addCatalogProperty(owner, component.name(), declaration.qualifiedName(), component.type());
                     }
                 }
                 case ZeronLibraryIndex.NewtypeExport declaration -> {
@@ -417,45 +503,70 @@ final class BytecodeMapping {
                 }
                 case ZeronLibraryIndex.FunctionExport function -> {
                     final var simple = simpleName(function.qualifiedName());
-                    addMethod(internal(function.jvmOwner()), simple, null,
-                            function.qualifiedName(), TypeFormatter.format(function.signature()));
-                    addMethod(internal(function.jvmOwner()), function.qualifiedName(), null,
-                            function.qualifiedName(), TypeFormatter.format(function.signature()));
+                    addMethod(
+                            internal(function.jvmOwner()),
+                            simple,
+                            null,
+                            function.qualifiedName(),
+                            TypeFormatter.format(function.signature()));
+                    addMethod(
+                            internal(function.jvmOwner()),
+                            function.qualifiedName(),
+                            null,
+                            function.qualifiedName(),
+                            TypeFormatter.format(function.signature()));
                 }
                 case ZeronLibraryIndex.ExtensionExport extension -> {
                     final var simple = simpleName(extension.qualifiedName());
                     final var owner = internal(extension.jvmOwner());
-                    addMethod(owner, simple, null, extension.qualifiedName(),
+                    addMethod(
+                            owner,
+                            simple,
+                            null,
+                            extension.qualifiedName(),
                             TypeFormatter.format(extension.signature()));
                     if (extension.property()) {
-                        addMethod(owner, "$zeron$get$" + simple, null,
-                                extension.qualifiedName(), null);
+                        addMethod(owner, "$zeron$get$" + simple, null, extension.qualifiedName(), null);
                     }
                 }
                 case ZeronLibraryIndex.ValueExport value -> {
                     final var simple = simpleName(value.qualifiedName());
                     final var owner = internal(value.jvmOwner());
-                    addCatalogField(owner, simple, value.qualifiedName(),
-                            TypeFormatter.format(value.type()));
-                    addMethod(owner, "$zeron$get$" + simple, null, value.qualifiedName(),
+                    addCatalogField(owner, simple, value.qualifiedName(), TypeFormatter.format(value.type()));
+                    addMethod(
+                            owner,
+                            "$zeron$get$" + simple,
+                            null,
+                            value.qualifiedName(),
                             TypeFormatter.format(value.type()));
                 }
                 case ZeronLibraryIndex.WitnessExport witness -> {
                     for (final var method : witness.methods()) {
-                        addMethod(internal(method.helperJvmOwner()), method.helperName(), null,
-                                witness.qualifiedName(), TypeFormatter.format(method.helperType()));
-                        addMethod(internal(method.helperJvmOwner()),
-                                simpleName(method.helperQualifiedName()), null,
-                                witness.qualifiedName(), TypeFormatter.format(method.helperType()));
+                        addMethod(
+                                internal(method.helperJvmOwner()),
+                                method.helperName(),
+                                null,
+                                witness.qualifiedName(),
+                                TypeFormatter.format(method.helperType()));
+                        addMethod(
+                                internal(method.helperJvmOwner()),
+                                simpleName(method.helperQualifiedName()),
+                                null,
+                                witness.qualifiedName(),
+                                TypeFormatter.format(method.helperType()));
                     }
                 }
-                default -> { }
+                default -> {}
             }
         }
     }
 
-    private void addProperty(final String owner, final String name, final Span span,
-                             final String declaration, final TypeDescriptor type) {
+    private void addProperty(
+            final String owner,
+            final String name,
+            final Span span,
+            final String declaration,
+            final TypeDescriptor type) {
         final var sourceType = type == null ? null : TypeFormatter.format(type);
         addField(owner, "$zeron$property$" + name, span, declaration + "." + name, type);
         addMethod(owner, "$zeron$get$" + name, span, declaration + "." + name, sourceType);
@@ -465,8 +576,8 @@ final class BytecodeMapping {
         addGlobalField("$zeron$property$" + name, span, declaration + "." + name, sourceType);
     }
 
-    private void addCatalogProperty(final String owner, final String name,
-                                    final String declaration, final TypeDescriptor type) {
+    private void addCatalogProperty(
+            final String owner, final String name, final String declaration, final TypeDescriptor type) {
         final var sourceType = TypeFormatter.format(type);
         addCatalogField(owner, "$zeron$property$" + name, declaration + "." + name, sourceType);
         addMethod(owner, "$zeron$get$" + name, null, declaration + "." + name, sourceType);
@@ -474,32 +585,31 @@ final class BytecodeMapping {
         addCatalogField(owner, name, declaration + "." + name, sourceType);
     }
 
-    private void addClass(final String owner, final Span span, final String declaration,
-                          final String sourceType) {
+    private void addClass(final String owner, final Span span, final String declaration, final String sourceType) {
         classMappings.putIfAbsent(normalize(owner), new Resolved(span, declaration, sourceType));
     }
 
     private void addCatalogClass(final String owner, final String declaration) {
-        classMappings.putIfAbsent(normalize(owner),
-                new Resolved(null, declaration, null));
+        classMappings.putIfAbsent(normalize(owner), new Resolved(null, declaration, null));
         hasCatalog = true;
     }
 
-    private void addField(final String owner, final String name, final Span span,
-                          final String declaration, final TypeDescriptor type) {
+    private void addField(
+            final String owner,
+            final String name,
+            final Span span,
+            final String declaration,
+            final TypeDescriptor type) {
         final var sourceType = type == null ? null : TypeFormatter.format(type);
-        putField(fieldKey(normalize(owner), name),
-                new Resolved(span, declaration + "." + name, sourceType));
+        putField(fieldKey(normalize(owner), name), new Resolved(span, declaration + "." + name, sourceType));
     }
 
-    private void addCatalogField(final String owner, final String name, final String declaration,
-                                 final String sourceType) {
-        putField(fieldKey(normalize(owner), name),
-                new Resolved(null, declaration, sourceType));
+    private void addCatalogField(
+            final String owner, final String name, final String declaration, final String sourceType) {
+        putField(fieldKey(normalize(owner), name), new Resolved(null, declaration, sourceType));
     }
 
-    private void addGlobalField(final String name, final Span span, final String declaration,
-                                final String sourceType) {
+    private void addGlobalField(final String name, final Span span, final String declaration, final String sourceType) {
         final var key = normalize(name);
         final var existing = globalFields.get(key);
         final var candidate = new Resolved(span, declaration, sourceType);
@@ -510,14 +620,13 @@ final class BytecodeMapping {
         }
     }
 
-    private void addMethod(final String owner, final String name, final Span span,
-                           final String declaration, final String sourceType) {
-        putMethod(methodKey(normalize(owner), name),
-                new Resolved(span, declaration, sourceType));
+    private void addMethod(
+            final String owner, final String name, final Span span, final String declaration, final String sourceType) {
+        putMethod(methodKey(normalize(owner), name), new Resolved(span, declaration, sourceType));
     }
 
-    private void addGlobalMethod(final String name, final Span span, final String declaration,
-                                 final String sourceType) {
+    private void addGlobalMethod(
+            final String name, final Span span, final String declaration, final String sourceType) {
         final var key = normalize(name);
         final var existing = globalMethods.get(key);
         final var candidate = new Resolved(span, declaration, sourceType);
@@ -554,21 +663,23 @@ final class BytecodeMapping {
     private String qualify(final ResolutionResult resolution, final Token name) {
         final var simple = name.lexeme();
         if (simple.contains(".")) return simple;
-        final var ownerPackage = resolution.typePackages().getOrDefault(simple,
-                resolution.packageName());
+        final var ownerPackage = resolution.typePackages().getOrDefault(simple, resolution.packageName());
         return qualify(ownerPackage, simple);
     }
 
     private static String qualify(final String packageName, final String simple) {
         return packageName == null || packageName.isEmpty() || simple.contains(".")
-                ? simple : packageName + "." + simple;
+                ? simple
+                : packageName + "." + simple;
     }
 
-    private static String safeJvmName(final ResolutionResult resolution, final String owner,
-                                      final String sourceName, final FunctionDescriptor descriptor) {
+    private static String safeJvmName(
+            final ResolutionResult resolution,
+            final String owner,
+            final String sourceName,
+            final FunctionDescriptor descriptor) {
         try {
-            return ReceiverVariants.jvmName(resolution, owner, sourceName,
-                    descriptor.receiverContext());
+            return ReceiverVariants.jvmName(resolution, owner, sourceName, descriptor.receiverContext());
         } catch (final RuntimeException ignored) {
             return sourceName;
         }
@@ -582,10 +693,13 @@ final class BytecodeMapping {
         final var path = span.sourcePath();
         if (path == null) return null;
         final var sourceUri = path.replace('\\', '/');
-        return new Span(sourceUri,
-                start.line(), start.column() == null ? 0 : start.column(),
+        return new Span(
+                sourceUri,
+                start.line(),
+                start.column() == null ? 0 : start.column(),
                 start.offset() == null ? 0 : start.offset(),
-                end.line(), end.column() == null ? 0 : end.column(),
+                end.line(),
+                end.column() == null ? 0 : end.column(),
                 end.offset() == null ? 0 : end.offset());
     }
 

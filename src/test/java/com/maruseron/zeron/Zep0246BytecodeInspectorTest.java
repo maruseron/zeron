@@ -2,7 +2,9 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -25,8 +27,15 @@ public final class Zep0246BytecodeInspectorTest {
     public void parsesBytecodeOptionsAndPreservesExistingDumpBehavior() throws Exception {
         final var target = Files.createTempFile("zep0246-target-", ".class");
         try {
-            final var parsed = CliParser.parse("dump", "bytecode", target.toString(),
-                    "--class=fixture.Sample", "--method", "add", "--json", "--show-hidden");
+            final var parsed = CliParser.parse(
+                    "dump",
+                    "bytecode",
+                    target.toString(),
+                    "--class=fixture.Sample",
+                    "--method",
+                    "add",
+                    "--json",
+                    "--show-hidden");
             assertTrue(parsed.toString(), parsed instanceof CliParser.Parsed);
             final var invocation = (CliParser.DumpBytecode) ((CliParser.Parsed) parsed).invocation();
             assertEquals(target, invocation.target());
@@ -35,36 +44,49 @@ public final class Zep0246BytecodeInspectorTest {
             assertTrue(invocation.json());
             assertTrue(invocation.showHidden());
 
-            final var optionsBeforeTarget = CliParser.parse("dump", "bytecode", "--show-hidden",
-                    "--method=add", "--class", "fixture.Sample", target.toString());
+            final var optionsBeforeTarget = CliParser.parse(
+                    "dump",
+                    "bytecode",
+                    "--show-hidden",
+                    "--method=add",
+                    "--class",
+                    "fixture.Sample",
+                    target.toString());
             assertTrue(optionsBeforeTarget instanceof CliParser.Parsed);
 
             assertTrue(CliParser.parse("dump", "bytecode") instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--class")
-                    instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--method")
-                    instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--class", "a",
-                    "--class", "b") instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--show-hidden",
-                    "--show-hidden") instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--json=true")
-                    instanceof CliParser.InvalidArguments);
-            assertTrue(CliParser.parse("dump", "bytecode", target.toString(), "--typo")
-                    instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--class")
+                            instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--method")
+                            instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--class", "a", "--class", "b")
+                            instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--show-hidden", "--show-hidden")
+                            instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--json=true")
+                            instanceof CliParser.InvalidArguments);
+            assertTrue(
+                    CliParser.parse("dump", "bytecode", target.toString(), "--typo")
+                            instanceof CliParser.InvalidArguments);
 
             // A path spelled as a literal absolute path remains an ordinary dump target even when
             // its final component is named bytecode.
             final var literal = target.resolveSibling("bytecode");
             Files.createDirectories(literal.resolve("META-INF/zeron"));
-            Files.writeString(literal.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH), "index",
-                    StandardCharsets.UTF_8);
+            Files.writeString(literal.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH), "index", StandardCharsets.UTF_8);
             try {
                 final var literalResult = CliParser.parse("dump", literal.toString());
-                assertTrue(literalResult.toString(), literalResult instanceof CliParser.Parsed
-                        && ((CliParser.Parsed) literalResult).invocation() instanceof CliParser.Dump);
-                assertTrue(CliParser.parse("dump", "bytecode", literal.toString(), "--json")
-                        instanceof CliParser.Parsed);
+                assertTrue(
+                        literalResult.toString(),
+                        literalResult instanceof CliParser.Parsed
+                                && ((CliParser.Parsed) literalResult).invocation() instanceof CliParser.Dump);
+                assertTrue(
+                        CliParser.parse("dump", "bytecode", literal.toString(), "--json") instanceof CliParser.Parsed);
             } finally {
                 deleteTree(literal);
             }
@@ -112,21 +134,42 @@ public final class Zep0246BytecodeInspectorTest {
             assertTrue(text, text.contains("Hidden categories:"));
             assertTrue(text, text.contains("class fixture.Sample"));
             assertTrue(text, text.contains("fixture.Sample"));
-            final var targetLine = text.lines().filter(line -> line.startsWith("Target: "))
-                    .findFirst().orElseThrow();
-            assertEquals("Target: directory " + classes.toAbsolutePath().normalize()
-                    .toString().replace('\\', '/'), targetLine);
+            final var targetLine = text.lines()
+                    .filter(line -> line.startsWith("Target: "))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    "Target: directory "
+                            + classes.toAbsolutePath().normalize().toString().replace('\\', '/'),
+                    targetLine);
             assertFalse(text, text.contains("owner="));
-            assertEquals("Repeated text output must be byte-identical.", text,
+            assertEquals(
+                    "Repeated text output must be byte-identical.",
+                    text,
                     runCli("dump", "bytecode", classes.toString()));
 
-            final var hidden = runCli("dump", "bytecode", classes.toString(),
-                    "--class", "fixture.Sample", "--method", "compareTo", "--json");
+            final var hidden = runCli(
+                    "dump",
+                    "bytecode",
+                    classes.toString(),
+                    "--class",
+                    "fixture.Sample",
+                    "--method",
+                    "compareTo",
+                    "--json");
             assertEquals(1, occurrences(hidden, "\"name\": \"compareTo\""));
             assertFalse(hidden, hidden.contains("\"descriptor\": \"(Ljava/lang/Object;)I\""));
 
-            final var expanded = runCli("dump", "bytecode", classes.toString(),
-                    "--class", "fixture.Sample", "--method", "compareTo", "--show-hidden", "--json");
+            final var expanded = runCli(
+                    "dump",
+                    "bytecode",
+                    classes.toString(),
+                    "--class",
+                    "fixture.Sample",
+                    "--method",
+                    "compareTo",
+                    "--show-hidden",
+                    "--json");
             assertEquals(2, occurrences(expanded, "\"name\": \"compareTo\""));
             assertTrue(expanded, expanded.contains("\"descriptor\": \"(Ljava/lang/Object;)I\""));
             assertTrue(expanded, expanded.contains("\"classification\": \"bridge_method\""));
@@ -175,8 +218,7 @@ public final class Zep0246BytecodeInspectorTest {
             final var classes = Files.createDirectories(root.resolve("classes"));
             final var unit = parse("Main.zn", source);
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), "zep0246demo.Main", "zep0246demo", List.of(),
-                    false, List.of(), classes);
+                    List.of(unit), "zep0246demo.Main", "zep0246demo", List.of(), false, List.of(), classes);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -204,8 +246,15 @@ public final class Zep0246BytecodeInspectorTest {
             assertTrue(expanded, expanded.contains("zeron.runtime.Lambda$V3$"));
             assertTrue(expanded, expanded.contains("\"classification\": \"function_shape_interface\""));
 
-            final var filtered = runCli("dump", "bytecode", classes.toString(),
-                    "--class", "zep0246demo.Main", "--method", "addOne", "--json");
+            final var filtered = runCli(
+                    "dump",
+                    "bytecode",
+                    classes.toString(),
+                    "--class",
+                    "zep0246demo.Main",
+                    "--method",
+                    "addOne",
+                    "--json");
             assertTrue(filtered, filtered.contains("\"binaryName\": \"zep0246demo.Main\""));
             assertFalse(filtered, filtered.contains("\"binaryName\": \"zep0246demo.Box\""));
             assertEquals(1, occurrences(filtered, "\"name\": \"addOne\""));
@@ -236,11 +285,10 @@ public final class Zep0246BytecodeInspectorTest {
             final var property = System.getProperty("zep0246.marker");
             try {
                 System.setProperty("zep0246.marker", marker.toString());
-                final var sideEffect = runCli("dump", "bytecode", jar.toString(),
-                        "--class", "fixture.SideEffect", "--json");
+                final var sideEffect =
+                        runCli("dump", "bytecode", jar.toString(), "--class", "fixture.SideEffect", "--json");
                 assertTrue(sideEffect, sideEffect.contains("\"binaryName\": \"fixture.SideEffect\""));
-                assertFalse("Inspection must not initialize inspected classes.",
-                        Files.exists(marker));
+                assertFalse("Inspection must not initialize inspected classes.", Files.exists(marker));
             } finally {
                 if (property == null) System.clearProperty("zep0246.marker");
                 else System.setProperty("zep0246.marker", property);
@@ -254,12 +302,10 @@ public final class Zep0246BytecodeInspectorTest {
             assertTrue(result.error(), result.error().contains("Malformed class file"));
             assertTrue(result.error(), result.error().contains("Broken.class"));
 
-            final var missing = runCliResult("dump", "bytecode", classes.toString(),
-                    "--class", "missing.Class");
+            final var missing = runCliResult("dump", "bytecode", classes.toString(), "--class", "missing.Class");
             assertEquals(1, missing.exitCode());
             assertTrue(missing.error(), missing.error().contains("Class not found"));
-            final var missingMethod = runCliResult("dump", "bytecode", classes.toString(),
-                    "--method", "doesNotExist");
+            final var missingMethod = runCliResult("dump", "bytecode", classes.toString(), "--method", "doesNotExist");
             assertEquals(1, missingMethod.exitCode());
             assertTrue(missingMethod.error(), missingMethod.error().contains("Method not found"));
         } finally {
@@ -333,8 +379,8 @@ public final class Zep0246BytecodeInspectorTest {
                 """, StandardCharsets.UTF_8);
         final var classes = Files.createDirectories(root.resolve("classes"));
         final var compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
-        final var status = compiler.run(null, null, null, "-g", "-parameters", "-d",
-                classes.toString(), source.toString());
+        final var status =
+                compiler.run(null, null, null, "-g", "-parameters", "-d", classes.toString(), source.toString());
         assertEquals("Java fixture compilation failed.", 0, status);
         return classes;
     }
@@ -355,8 +401,7 @@ public final class Zep0246BytecodeInspectorTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static String runCli(final String... args) throws Exception {
@@ -380,8 +425,7 @@ public final class Zep0246BytecodeInspectorTest {
             System.setOut(originalOut);
             System.setErr(originalErr);
         }
-        return new CliResult(exitCode, output.toString(StandardCharsets.UTF_8),
-                error.toString(StandardCharsets.UTF_8));
+        return new CliResult(exitCode, output.toString(StandardCharsets.UTF_8), error.toString(StandardCharsets.UTF_8));
     }
 
     private static int occurrences(final String text, final String needle) {

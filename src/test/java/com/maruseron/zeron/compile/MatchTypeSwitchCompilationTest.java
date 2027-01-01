@@ -4,6 +4,7 @@ import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.classfile.Attributes;
@@ -91,8 +92,8 @@ public final class MatchTypeSwitchCompilationTest {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-match-switch-");
         try {
             compile(packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(5, main.getMethod("circlePositive").invoke(null));
                 assertEquals(0, main.getMethod("circleZero").invoke(null));
@@ -106,11 +107,12 @@ public final class MatchTypeSwitchCompilationTest {
 
                 final var measure = main.getMethod("measure", loader.loadClass(packageName + ".Shape"));
                 try {
-                    measure.invoke(null, new Object[]{null});
+                    measure.invoke(null, new Object[] {null});
                     fail("Expected a null match root to reach the no-match path.");
                 } catch (final java.lang.reflect.InvocationTargetException exception) {
                     assertTrue(exception.getCause() instanceof IllegalStateException);
-                    assertEquals("No match case accepted the runtime value.",
+                    assertEquals(
+                            "No match case accepted the runtime value.",
                             exception.getCause().getMessage());
                 }
             }
@@ -151,8 +153,8 @@ public final class MatchTypeSwitchCompilationTest {
             assertTrue(countTypeChecks(measure, Opcode.INSTANCEOF) >= 4);
 
             // A/B: the chain must produce exactly the results the bootstrapped path produces.
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(5, main.getMethod("circlePositive").invoke(null));
                 assertEquals(0, main.getMethod("circleZero").invoke(null));
@@ -193,8 +195,7 @@ public final class MatchTypeSwitchCompilationTest {
                 fn fallbackResult(): Int = classify<Boolean>(Box<Boolean>.new(true));
                 """.formatted(packageName));
         try {
-            final var compiler = compiler(unit, packageName, output,
-                    CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
+            final var compiler = compiler(unit, packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -202,8 +203,8 @@ public final class MatchTypeSwitchCompilationTest {
             final var classify = codeOf(output, packageName, "classify");
             assertEquals(1, count(classify, InvokeDynamicInstruction.class, "typeSwitch"));
             assertEquals(1, count(classify, TableSwitchInstruction.class, null));
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(42, main.getMethod("intResult").invoke(null));
                 assertEquals(4, main.getMethod("stringResult").invoke(null));
@@ -239,8 +240,7 @@ public final class MatchTypeSwitchCompilationTest {
             assertEquals(1, count(pick, InvokeDynamicInstruction.class, "typeSwitch"));
             assertEquals(1, count(pick, TableSwitchInstruction.class, null));
             assertEquals(0, countTypeChecks(pick, Opcode.INSTANCEOF));
-            assertEquals("The default must take the direct form, not the restart form.",
-                    0, backwardBranches(pick));
+            assertEquals("The default must take the direct form, not the restart form.", 0, backwardBranches(pick));
         } finally {
             deleteTree(output);
         }
@@ -277,8 +277,7 @@ public final class MatchTypeSwitchCompilationTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = compiler(unit, packageName, output,
-                    CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
+            final var compiler = compiler(unit, packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -301,16 +300,14 @@ public final class MatchTypeSwitchCompilationTest {
             assertEquals(1, count(direct, InvokeDynamicInstruction.class, "typeSwitch"));
             assertEquals(1, count(direct, TableSwitchInstruction.class, null));
             assertEquals(0, countTypeChecks(direct, Opcode.INSTANCEOF));
-            assertEquals("The direct form must not keep a restart loop.",
-                    0, backwardBranches(direct));
+            assertEquals("The direct form must not keep a restart loop.", 0, backwardBranches(direct));
 
             final var restart = codeOf(output, packageName, "measure");
             assertEquals(1, count(restart, InvokeDynamicInstruction.class, "typeSwitch"));
-            assertTrue("The restart form must keep its loop back to the call site.",
-                    backwardBranches(restart) > 0);
+            assertTrue("The restart form must keep its loop back to the call site.", backwardBranches(restart) > 0);
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(1, main.getMethod("directCircle").invoke(null));
                 assertEquals(2, main.getMethod("directSquare").invoke(null));
@@ -329,30 +326,38 @@ public final class MatchTypeSwitchCompilationTest {
         try {
             compile(packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
             final var typeSwitch = typeSwitchCall(output, packageName, "measure");
-            assertEquals("The match must link its own typeSwitch call site.", "typeSwitch",
+            assertEquals(
+                    "The match must link its own typeSwitch call site.",
+                    "typeSwitch",
                     typeSwitch.invokedynamic().name().stringValue());
             final var entry = typeSwitch.invokedynamic().bootstrap();
             final var handle = entry.bootstrapMethod().reference();
             assertEquals("java/lang/runtime/SwitchBootstraps", handle.owner().asInternalName());
             assertEquals("typeSwitch", handle.name().stringValue());
-            assertEquals("(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;"
-                    + "Ljava/lang/invoke/MethodType;[Ljava/lang/Object;)"
-                    + "Ljava/lang/invoke/CallSite;", handle.type().stringValue());
+            assertEquals(
+                    "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;"
+                            + "Ljava/lang/invoke/MethodType;[Ljava/lang/Object;)"
+                            + "Ljava/lang/invoke/CallSite;",
+                    handle.type().stringValue());
 
             final var labels = new ArrayList<String>();
             for (final var argument : entry.arguments()) {
                 labels.add(((ClassEntry) argument).asInternalName());
             }
-            assertEquals("Label order is source order and duplicate labels stay distinct.",
-                    List.of(packageName + "/Circle", packageName + "/Circle",
+            assertEquals(
+                    "Label order is source order and duplicate labels stay distinct.",
+                    List.of(
+                            packageName + "/Circle", packageName + "/Circle",
                             packageName + "/Square", packageName + "/Dot"),
                     labels);
 
             assertEquals("(L" + packageName + "/Shape;I)I", typeSwitch.type().stringValue());
             final var tableSwitch = tableSwitch(codeOf(output, packageName, "measure"));
-            assertEquals(List.of(0, 1, 2, 3),
+            assertEquals(
+                    List.of(0, 1, 2, 3),
                     tableSwitch.cases().stream()
-                            .map(java.lang.classfile.instruction.SwitchCase::caseValue).toList());
+                            .map(java.lang.classfile.instruction.SwitchCase::caseValue)
+                            .toList());
         } finally {
             deleteTree(output);
         }
@@ -391,21 +396,21 @@ public final class MatchTypeSwitchCompilationTest {
                 fn square(value: Int): Shape = Square.new(value);
                 """.formatted(packageName));
         try {
-            final var compiler = compiler(unit, packageName, output,
-                    CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
+            final var compiler = compiler(unit, packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var evaluate = java.util.Arrays.stream(main.getDeclaredMethods())
                         .filter(candidate -> candidate.getName().equals("evaluate"))
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("evaluate not found: "
                                 + java.util.Arrays.stream(main.getDeclaredMethods())
-                                .map(java.lang.reflect.Method::getName).toList()));
+                                        .map(java.lang.reflect.Method::getName)
+                                        .toList()));
                 evaluate.setAccessible(true);
 
                 final var accepted = probe(main, evaluate, 5);
@@ -414,8 +419,7 @@ public final class MatchTypeSwitchCompilationTest {
 
                 final var refuted = probe(main, evaluate, 0);
                 assertEquals(-1, refuted.result());
-                assertEquals("The refuted guard falls through without a second scrutinee read.",
-                        2, refuted.counter());
+                assertEquals("The refuted guard falls through without a second scrutinee read.", 2, refuted.counter());
 
                 final var other = probe(main, evaluate, -1);
                 assertEquals(7, other.result());
@@ -447,10 +451,8 @@ public final class MatchTypeSwitchCompilationTest {
     public void separatelyCompiledConsumerBuildsTheSameLabelPlan() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "matchSeparate" + suffix;
-        final var providerOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-match-provider-");
-        final var consumerOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-match-consumer-");
+        final var providerOutput = Files.createTempDirectory(Path.of("target"), "zeron-match-provider-");
+        final var consumerOutput = Files.createTempDirectory(Path.of("target"), "zeron-match-consumer-");
         try {
             final var provider = parse("library/Shapes.zn", """
                     package %s;
@@ -467,17 +469,24 @@ public final class MatchTypeSwitchCompilationTest {
                         public constructor new;
                     }
                     """.formatted(packageName));
-            final var providerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(provider),
-                    packageName + ".Shapes", packageName, List.of(), false, List.of(),
-                    com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), providerOutput,
+            final var providerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(provider),
+                    packageName + ".Shapes",
+                    packageName,
+                    List.of(),
+                    false,
+                    List.of(),
+                    com.maruseron.zeron.domain.FunctionBindingRegistry.standard(),
+                    providerOutput,
                     new CompilationOptions(CompilationOptions.MatchDispatchMode.TYPE_SWITCH));
             final var providerResolution = providerCompiler.resolveWithDiagnostics();
-            assertTrue(providerResolution.errors().toString(),
+            assertTrue(
+                    providerResolution.errors().toString(),
                     providerResolution.errors().isEmpty());
             assertTrue(providerCompiler.compileWithDiagnostics().successful());
 
             final var index = com.maruseron.zeron.domain.ZeronLibraryIndex.readFrom(
-                    providerOutput.resolve(com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
+                    providerOutput.resolve(com.maruseron.zeron.domain.ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var consumer = parse("app/Main.zn", """
                     package %s;
                     fn measure(shape: Shape): Int = match (shape) {
@@ -487,26 +496,39 @@ public final class MatchTypeSwitchCompilationTest {
                         case Dot -> -1;
                     };
                     """.formatted(packageName));
-            final var consumerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(consumer),
-                    packageName + ".Main", packageName, List.of(index), false, List.of(),
-                    com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), consumerOutput,
+            final var consumerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(consumer),
+                    packageName + ".Main",
+                    packageName,
+                    List.of(index),
+                    false,
+                    List.of(),
+                    com.maruseron.zeron.domain.FunctionBindingRegistry.standard(),
+                    consumerOutput,
                     new CompilationOptions(CompilationOptions.MatchDispatchMode.TYPE_SWITCH));
             final var consumerResolution = consumerCompiler.resolveWithDiagnostics();
-            assertTrue(consumerResolution.errors().toString(),
+            assertTrue(
+                    consumerResolution.errors().toString(),
                     consumerResolution.errors().isEmpty());
             final var consumerCompilation = consumerCompiler.compileWithDiagnostics();
-            assertTrue(consumerCompilation.diagnostics().toString(),
-                    consumerCompilation.successful());
+            assertTrue(consumerCompilation.diagnostics().toString(), consumerCompilation.successful());
 
-            final var model = ClassFile.of().parse(
-                    Files.readAllBytes(consumerOutput.resolve(packageName).resolve("Main.class")));
-            final var bootstraps = model.findAttribute(Attributes.bootstrapMethods()).orElseThrow();
+            final var model = ClassFile.of()
+                    .parse(Files.readAllBytes(
+                            consumerOutput.resolve(packageName).resolve("Main.class")));
+            final var bootstraps =
+                    model.findAttribute(Attributes.bootstrapMethods()).orElseThrow();
             final var labels = new ArrayList<String>();
             for (final var argument : bootstraps.bootstrapMethods().getFirst().arguments()) {
                 labels.add(((ClassEntry) argument).asInternalName());
             }
-            assertEquals(List.of(packageName + "/Circle", packageName + "/Circle",
-                    packageName + "/Square", packageName + "/Dot"), labels);
+            assertEquals(
+                    List.of(
+                            packageName + "/Circle",
+                            packageName + "/Circle",
+                            packageName + "/Square",
+                            packageName + "/Dot"),
+                    labels);
         } finally {
             deleteTree(providerOutput);
             deleteTree(consumerOutput);
@@ -542,8 +564,7 @@ public final class MatchTypeSwitchCompilationTest {
                 fn dot(): Shape = Dot.new();
                 """.formatted(packageName));
         try {
-            final var compiler = compiler(unit, packageName, output,
-                    CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
+            final var compiler = compiler(unit, packageName, output, CompilationOptions.MatchDispatchMode.TYPE_SWITCH);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -551,26 +572,21 @@ public final class MatchTypeSwitchCompilationTest {
 
             final var total = codeOf(output, packageName, "total");
             assertEquals(1, count(total, InvokeDynamicInstruction.class, "typeSwitch"));
-            assertEquals("A total named pattern cannot refute after its label.",
-                    0, backwardBranches(total));
+            assertEquals("A total named pattern cannot refute after its label.", 0, backwardBranches(total));
             final var refutable = codeOf(output, packageName, "refutable");
             assertEquals(1, count(refutable, InvokeDynamicInstruction.class, "typeSwitch"));
-            assertTrue("A refutable named pattern keeps the restart form.",
-                    backwardBranches(refutable) > 0);
+            assertTrue("A refutable named pattern keeps the restart form.", backwardBranches(refutable) > 0);
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var circle = main.getMethod("circle", int.class);
                 final var dot = main.getMethod("dot");
                 final var matchRoot = loader.loadClass(packageName + ".Shape");
-                assertEquals(4, main.getMethod("total", matchRoot)
-                        .invoke(null, circle.invoke(null, 4)));
+                assertEquals(4, main.getMethod("total", matchRoot).invoke(null, circle.invoke(null, 4)));
                 assertEquals(-1, main.getMethod("total", matchRoot).invoke(null, dot.invoke(null)));
-                assertEquals(4, main.getMethod("refutable", matchRoot)
-                        .invoke(null, circle.invoke(null, 4)));
-                assertEquals(-1, main.getMethod("refutable", matchRoot)
-                        .invoke(null, circle.invoke(null, 0)));
+                assertEquals(4, main.getMethod("refutable", matchRoot).invoke(null, circle.invoke(null, 4)));
+                assertEquals(-1, main.getMethod("refutable", matchRoot).invoke(null, circle.invoke(null, 0)));
             }
         } finally {
             deleteTree(output);
@@ -587,16 +603,17 @@ public final class MatchTypeSwitchCompilationTest {
         assertTrue(ExpressionFlowEmitter.meetsMatchLabelThreshold(9, 4));
     }
 
-    private static void compile(final String packageName,
-                                final Path output,
-                                final CompilationOptions.MatchDispatchMode mode) throws Exception {
+    private static void compile(
+            final String packageName, final Path output, final CompilationOptions.MatchDispatchMode mode)
+            throws Exception {
         compileSource(packageName, output, SHAPE_SOURCE.formatted(packageName), mode);
     }
 
-    private static void compileSource(final String packageName,
-                                      final Path output,
-                                      final String source,
-                                      final CompilationOptions.MatchDispatchMode mode)
+    private static void compileSource(
+            final String packageName,
+            final Path output,
+            final String source,
+            final CompilationOptions.MatchDispatchMode mode)
             throws Exception {
         final var unit = parse("Main.zn", source);
         final var compiler = compiler(unit, packageName, output, mode);
@@ -606,19 +623,25 @@ public final class MatchTypeSwitchCompilationTest {
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
     }
 
-    private static CompilationService compiler(final CompilationUnit unit,
-                                               final String packageName,
-                                               final Path output,
-                                               final CompilationOptions.MatchDispatchMode mode) {
-        return CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(),
-                com.maruseron.zeron.domain.FunctionBindingRegistry.standard(), output,
+    private static CompilationService compiler(
+            final CompilationUnit unit,
+            final String packageName,
+            final Path output,
+            final CompilationOptions.MatchDispatchMode mode) {
+        return CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(unit),
+                packageName + ".Main",
+                packageName,
+                List.of(),
+                true,
+                List.of(),
+                com.maruseron.zeron.domain.FunctionBindingRegistry.standard(),
+                output,
                 new CompilationOptions(mode));
     }
 
-    private static CodeModel codeOf(final Path output,
-                                    final String packageName,
-                                    final String methodName) throws Exception {
+    private static CodeModel codeOf(final Path output, final String packageName, final String methodName)
+            throws Exception {
         final var classFile = output.resolve(packageName).resolve("Main.class");
         final var model = ClassFile.of().parse(Files.readAllBytes(classFile));
         for (final MethodModel method : model.methods()) {
@@ -629,15 +652,14 @@ public final class MatchTypeSwitchCompilationTest {
         throw new AssertionError("Method not found: " + methodName);
     }
 
-    private static int count(final CodeModel code,
-                             final Class<? extends CodeElement> type,
-                             final String invokedynamicName) {
+    private static int count(
+            final CodeModel code, final Class<? extends CodeElement> type, final String invokedynamicName) {
         var count = 0;
         for (final var element : code.elementStream().toList()) {
             if (!type.isInstance(element)) continue;
             if (invokedynamicName != null
                     && (!(element instanceof InvokeDynamicInstruction dynamic)
-                    || !dynamic.invokedynamic().name().stringValue().equals(invokedynamicName))) {
+                            || !dynamic.invokedynamic().name().stringValue().equals(invokedynamicName))) {
                 continue;
             }
             count++;
@@ -648,17 +670,15 @@ public final class MatchTypeSwitchCompilationTest {
     private record Probe(Object result, int counter) {}
 
     /// Invokes `evaluate` with a fresh side-effect counter. A negative `value` builds a `Square`.
-    private static Probe probe(final Class<?> main,
-                               final java.lang.reflect.Method evaluate,
-                               final int value) throws Exception {
+    private static Probe probe(final Class<?> main, final java.lang.reflect.Method evaluate, final int value)
+            throws Exception {
         final var square = value < 0;
         final var intCounter = evaluate.getParameterTypes()[0] == int[].class;
-        final var counter = intCounter ? (Object) new int[1] : (Object) new Object[]{0};
-        final var shape = main.getMethod(square ? "square" : "circle", int.class)
-                .invoke(null, square ? -value : value);
-        final var result = (Integer) evaluate.invoke(null, new Object[]{counter, shape});
-        return new Probe(result, intCounter
-                ? ((int[]) counter)[0] : (Integer) ((Object[]) counter)[0]);
+        final var counter = intCounter ? (Object) new int[1] : (Object) new Object[] {0};
+        final var shape =
+                main.getMethod(square ? "square" : "circle", int.class).invoke(null, square ? -value : value);
+        final var result = (Integer) evaluate.invoke(null, new Object[] {counter, shape});
+        return new Probe(result, intCounter ? ((int[]) counter)[0] : (Integer) ((Object[]) counter)[0]);
     }
 
     /// Counts branches whose target precedes them, which is the restart loop and nothing else in
@@ -688,10 +708,10 @@ public final class MatchTypeSwitchCompilationTest {
         throw new AssertionError("No tableswitch in the measured method.");
     }
 
-    private static InvokeDynamicInstruction typeSwitchCall(final Path output,
-                                                           final String packageName,
-                                                           final String methodName) throws Exception {
-        for (final var element : codeOf(output, packageName, methodName).elementStream().toList()) {
+    private static InvokeDynamicInstruction typeSwitchCall(
+            final Path output, final String packageName, final String methodName) throws Exception {
+        for (final var element :
+                codeOf(output, packageName, methodName).elementStream().toList()) {
             if (element instanceof InvokeDynamicInstruction dynamic
                     && dynamic.invokedynamic().name().stringValue().equals("typeSwitch")) {
                 return dynamic;
@@ -704,9 +724,11 @@ public final class MatchTypeSwitchCompilationTest {
         final var result = new ArrayList<String>();
         try (final var paths = Files.walk(root)) {
             for (final var path : paths.filter(item -> item.toString().endsWith(".class"))
-                    .sorted().toList()) {
-                result.add(root.relativize(path) + ":" + HexFormat.of().formatHex(
-                        MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path))));
+                    .sorted()
+                    .toList()) {
+                result.add(root.relativize(path) + ":"
+                        + HexFormat.of()
+                                .formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path))));
             }
         }
         return result;
@@ -717,15 +739,15 @@ public final class MatchTypeSwitchCompilationTest {
     private static void linkEveryClass(final Path output) throws Exception {
         final var names = new ArrayList<String>();
         try (final var paths = Files.walk(output)) {
-            for (final var path : paths.filter(item -> item.toString().endsWith(".class"))
-                    .toList()) {
+            for (final var path :
+                    paths.filter(item -> item.toString().endsWith(".class")).toList()) {
                 final var relative = output.relativize(path).toString().replace('\\', '/');
                 names.add(relative.substring(0, relative.length() - ".class".length())
                         .replace('/', '.'));
             }
         }
-        try (final var loader = new LinkingLoader(new URL[]{output.toUri().toURL()},
-                MatchTypeSwitchCompilationTest.class.getClassLoader())) {
+        try (final var loader = new LinkingLoader(
+                new URL[] {output.toUri().toURL()}, MatchTypeSwitchCompilationTest.class.getClassLoader())) {
             for (final var name : names) {
                 try {
                     loader.link(name);
@@ -757,8 +779,7 @@ public final class MatchTypeSwitchCompilationTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

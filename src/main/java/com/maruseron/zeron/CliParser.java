@@ -7,6 +7,7 @@ import com.maruseron.zeron.diagnostic.LintGroup;
 import com.maruseron.zeron.diagnostic.LintLevel;
 import com.maruseron.zeron.diagnostic.LintPolicy;
 import com.maruseron.zeron.diagnostic.LintRegistry;
+import com.maruseron.zeron.domain.ZeronVersions;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -104,8 +105,7 @@ final class CliParser {
                     if (sourceError.isPresent()) return invalid(sourceError.get());
                     return parsed(new Dump(source, compact));
                 }
-                default -> {
-                }
+                default -> {}
             }
         }
         return parseStandalone(args);
@@ -131,7 +131,8 @@ final class CliParser {
                 if (argument.startsWith("--class=")) {
                     className = argument.substring("--class=".length());
                 } else {
-                    if (++index >= args.length) return invalid("dump bytecode --class requires a JVM binary class name.");
+                    if (++index >= args.length)
+                        return invalid("dump bytecode --class requires a JVM binary class name.");
                     className = args[index];
                 }
                 if (className.isBlank() || className.startsWith("-")) {
@@ -176,8 +177,8 @@ final class CliParser {
         } else {
             return invalid("Bytecode target must be an existing class file, directory, or JAR: " + targetPath);
         }
-        return parsed(new DumpBytecode(targetPath, Optional.ofNullable(className),
-                Optional.ofNullable(methodName), json, showHidden));
+        return parsed(new DumpBytecode(
+                targetPath, Optional.ofNullable(className), Optional.ofNullable(methodName), json, showHidden));
     }
 
     private static ParseResult parseExplainCommand(final String[] args) {
@@ -267,20 +268,22 @@ final class CliParser {
         if (manifest.isPresent()) {
             final var manifestError = readableFileError(manifest.get(), "Project manifest");
             if (manifestError.isPresent()) return invalid(manifestError.get());
-            if (!manifest.get().getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".toml")) {
+            if (!manifest.get()
+                    .getFileName()
+                    .toString()
+                    .toLowerCase(Locale.ROOT)
+                    .endsWith(".toml")) {
                 return invalid("Project manifest must have a .toml extension: " + manifest.get());
             }
             try {
                 ProjectManifest.load(manifest.get());
             } catch (final IOException exception) {
-                return invalid("Unable to read project manifest " + manifest.get() + ": "
-                        + exception.getMessage());
+                return invalid("Unable to read project manifest " + manifest.get() + ": " + exception.getMessage());
             } catch (final IllegalArgumentException exception) {
                 return invalid(exception.getMessage());
             }
         }
-        return parsed(new Check(Optional.ofNullable(input), manifest, jsonDiagnostics,
-                denyWarnings, noWarnings));
+        return parsed(new Check(Optional.ofNullable(input), manifest, jsonDiagnostics, denyWarnings, noWarnings));
     }
 
     private static ParseResult parseReplCommand(final String[] args) {
@@ -446,15 +449,26 @@ final class CliParser {
             return invalid(exception.getMessage());
         }
         if (launch && target.kind() == ProjectManifest.TargetKind.TEST) {
-            return invalid("Target '" + target.displayName()
-                    + " is a test target; use 'zeron test' instead.");
+            return invalid("Target '" + target.displayName() + " is a test target; use 'zeron test' instead.");
         }
         final var projectPathError = projectPathError(project);
         if (projectPathError.isPresent()) return invalid(projectPathError.get());
-        return parsed(new ProjectCommand(launch, testCommand, manifest, debug,
-                Optional.ofNullable(targetName), project, target, denyWarnings, noWarnings,
-                Optional.ofNullable(testFilter), listTests, failFast, jsonDiagnostics,
-                Optional.ofNullable(reportPath), lintOverrides.build()));
+        return parsed(new ProjectCommand(
+                launch,
+                testCommand,
+                manifest,
+                debug,
+                Optional.ofNullable(targetName),
+                project,
+                target,
+                denyWarnings,
+                noWarnings,
+                Optional.ofNullable(testFilter),
+                listTests,
+                failFast,
+                jsonDiagnostics,
+                Optional.ofNullable(reportPath),
+                lintOverrides.build()));
     }
 
     private static ParseResult parseLspCommand(final String[] args) {
@@ -473,8 +487,7 @@ final class CliParser {
         }
         if (!manifestSpecified && !Files.exists(Path.of("zeron.toml"))) {
             for (var index = 1; index < args.length; index++) {
-                if (!args[index].equals("--stdio") && !args[index].equals("--debug")
-                        && !args[index].equals("-d")) {
+                if (!args[index].equals("--stdio") && !args[index].equals("--debug") && !args[index].equals("-d")) {
                     return invalid("Unknown build option: " + args[index]);
                 }
             }
@@ -485,7 +498,8 @@ final class CliParser {
         if (result instanceof InvalidArguments invalidArguments) return invalidArguments;
         final var project = (ProjectCommand) ((Parsed) result).invocation();
         if (project.targetName().isPresent()) {
-            return invalid("lsp does not accept a target name: " + project.targetName().get());
+            return invalid(
+                    "lsp does not accept a target name: " + project.targetName().get());
         }
         if (project.jsonDiagnostics()) {
             return invalid("lsp does not accept --diagnostics.");
@@ -511,9 +525,8 @@ final class CliParser {
                 final var entryError = readableFileError(target.entry(), entryDescription);
                 if (entryError.isPresent()) return entryError;
             }
-            final var outputDescription = target.implicit()
-                    ? "Project output"
-                    : "Project target '" + target.name() + "' output";
+            final var outputDescription =
+                    target.implicit() ? "Project output" : "Project target '" + target.name() + "' output";
             final var outputError = directoryOutputError(target.outputDirectory(), outputDescription);
             if (outputError.isPresent()) return outputError;
         }
@@ -599,8 +612,11 @@ final class CliParser {
         if (standardLibraryOutput != null) {
             if (noWarnings) return invalid("--no-warnings requires compilation input.");
             if (!lintKeys.isEmpty()) return invalid("--lint requires compilation input.");
-            if (entry != null || !sourceRoots.isEmpty() || !sourceFiles.isEmpty()
-                    || !libraryRoots.isEmpty() || !javaClassPathRoots.isEmpty()) {
+            if (entry != null
+                    || !sourceRoots.isEmpty()
+                    || !sourceFiles.isEmpty()
+                    || !libraryRoots.isEmpty()
+                    || !javaClassPathRoots.isEmpty()) {
                 return invalid("--build-stdlib cannot be combined with source or library inputs.");
             }
             final var outputError = directoryOutputError(standardLibraryOutput, "Standard-library output");
@@ -608,7 +624,9 @@ final class CliParser {
             if (jarOutput != null) {
                 final var jarError = fileOutputError(jarOutput, "JAR output");
                 if (jarError.isPresent()) return invalid(jarError.get());
-                if (jarOutput.toAbsolutePath().normalize()
+                if (jarOutput
+                        .toAbsolutePath()
+                        .normalize()
                         .startsWith(standardLibraryOutput.toAbsolutePath().normalize())) {
                     return invalid("JAR output must not be inside the standard-library output directory.");
                 }
@@ -621,7 +639,8 @@ final class CliParser {
             if (noWarnings) return invalid("--no-warnings requires compilation input.");
             if (!lintKeys.isEmpty()) return invalid("--lint requires compilation input.");
             if (jarOutput != null) return invalid("--jar-output requires compilation input.");
-            if (!libraryRoots.isEmpty() || !javaClassPathRoots.isEmpty()
+            if (!libraryRoots.isEmpty()
+                    || !javaClassPathRoots.isEmpty()
                     || standardLibraryMode == StandardLibraryMode.COMPILED) {
                 return invalid("Library options require source files or a project entry.");
             }
@@ -650,7 +669,8 @@ final class CliParser {
         }
         if (entry != null) {
             final var absoluteRoots = sourceRoots.stream()
-                    .map(path -> path.toAbsolutePath().normalize()).toList();
+                    .map(path -> path.toAbsolutePath().normalize())
+                    .toList();
             final var absoluteEntry = entry.isAbsolute()
                     ? entry.normalize()
                     : absoluteRoots.getFirst().resolve(entry).normalize();
@@ -674,18 +694,25 @@ final class CliParser {
         if (jarOutput != null) {
             final var outputError = fileOutputError(jarOutput, "JAR output");
             if (outputError.isPresent()) return invalid(outputError.get());
-            final var collision = jarOutputInputConflict(jarOutput, sourceFiles, sourceRoots,
-                    entry, libraryRoots);
+            final var collision = jarOutputInputConflict(jarOutput, sourceFiles, sourceRoots, entry, libraryRoots);
             if (collision.isPresent()) return invalid(collision.get());
         }
-        return parsed(new Compile(sourceFiles, sourceRoots, entry, libraryRoots, javaClassPathRoots,
-                standardLibraryMode, jarOutput, debug, denyWarnings, noWarnings,
+        return parsed(new Compile(
+                sourceFiles,
+                sourceRoots,
+                entry,
+                libraryRoots,
+                javaClassPathRoots,
+                standardLibraryMode,
+                jarOutput,
+                debug,
+                denyWarnings,
+                noWarnings,
                 lintOverrides.build()));
     }
 
-    private static Optional<String> addLintOverride(final LintConfiguration.Builder builder,
-                                                    final Set<String> keys,
-                                                    final String spec) {
+    private static Optional<String> addLintOverride(
+            final LintConfiguration.Builder builder, final Set<String> keys, final String spec) {
         final var equals = spec.indexOf('=');
         if (equals <= 0 || equals == spec.length() - 1) {
             return Optional.of("--lint requires <rule-or-group>=<level>.");
@@ -768,13 +795,13 @@ final class CliParser {
             return readableFileError(index, "API index in dump source");
         }
         if (!Files.isRegularFile(path)) {
-            return Optional.of("Dump source must be an existing API index file, class directory, or library JAR: "
-                    + path);
+            return Optional.of(
+                    "Dump source must be an existing API index file, class directory, or library JAR: " + path);
         }
         final var fileName = path.getFileName().toString().toLowerCase(Locale.ROOT);
         if (!fileName.endsWith(".bin") && !fileName.endsWith(".jar")) {
-            return Optional.of("Dump source must be an existing API index file, class directory, or library JAR: "
-                    + path);
+            return Optional.of(
+                    "Dump source must be an existing API index file, class directory, or library JAR: " + path);
         }
         return readableFileError(path, "Dump source");
     }
@@ -819,11 +846,12 @@ final class CliParser {
         return Optional.empty();
     }
 
-    private static Optional<String> jarOutputInputConflict(final Path jarOutput,
-                                                           final List<String> sourceFiles,
-                                                           final List<Path> sourceRoots,
-                                                           final Path entry,
-                                                           final List<Path> libraries) {
+    private static Optional<String> jarOutputInputConflict(
+            final Path jarOutput,
+            final List<String> sourceFiles,
+            final List<Path> sourceRoots,
+            final Path entry,
+            final List<Path> libraries) {
         final var output = jarOutput.toAbsolutePath().normalize();
         for (final var source : sourceFiles) {
             if (output.equals(Paths.get(source).toAbsolutePath().normalize())) {
@@ -833,7 +861,12 @@ final class CliParser {
         if (entry != null) {
             final var entryPath = entry.isAbsolute()
                     ? entry.normalize()
-                    : sourceRoots.getFirst().toAbsolutePath().normalize().resolve(entry).normalize();
+                    : sourceRoots
+                            .getFirst()
+                            .toAbsolutePath()
+                            .normalize()
+                            .resolve(entry)
+                            .normalize();
             if (output.equals(entryPath)) {
                 return Optional.of("JAR output must not replace the project entry.");
             }
@@ -865,28 +898,54 @@ final class CliParser {
 
     record InvalidArguments(String message) implements ParseResult {}
 
-    sealed interface Invocation permits Version, Initialize, ProjectCommand, LspCommand, Explain, Help, Dump,
-            DumpBytecode, DumpStandardLibrary, BuildStandardLibrary, Repl, Compile, Format, Check {
+    sealed interface Invocation
+            permits Version,
+                    Initialize,
+                    ProjectCommand,
+                    LspCommand,
+                    Explain,
+                    Help,
+                    Dump,
+                    DumpBytecode,
+                    DumpStandardLibrary,
+                    BuildStandardLibrary,
+                    Repl,
+                    Compile,
+                    Format,
+                    Check {
         boolean debug();
     }
 
     record Version() implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record Initialize() implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
-    record ProjectCommand(boolean launch, boolean testCommand, Path manifest, boolean debug,
-                          Optional<String> targetName,
-                          ProjectManifest project, ProjectManifest.ProjectTarget target,
-                          Boolean denyWarningsOverride, boolean noWarnings,
-                          Optional<String> testFilter, boolean listTests, boolean failFast,
-                          boolean jsonDiagnostics, Optional<String> reportPath,
-                          LintConfiguration lintOverrides)
+    record ProjectCommand(
+            boolean launch,
+            boolean testCommand,
+            Path manifest,
+            boolean debug,
+            Optional<String> targetName,
+            ProjectManifest project,
+            ProjectManifest.ProjectTarget target,
+            Boolean denyWarningsOverride,
+            boolean noWarnings,
+            Optional<String> testFilter,
+            boolean listTests,
+            boolean failFast,
+            boolean jsonDiagnostics,
+            Optional<String> reportPath,
+            LintConfiguration lintOverrides)
             implements Invocation {
         ProjectCommand {
             targetName = targetName == null ? Optional.empty() : targetName;
@@ -906,49 +965,69 @@ final class CliParser {
 
     record LspCommand(Optional<Path> manifest) implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
-    record Check(Optional<String> input, Optional<Path> manifest, boolean jsonDiagnostics,
-                 Boolean denyWarningsOverride, boolean noWarnings) implements Invocation {
+    record Check(
+            Optional<String> input,
+            Optional<Path> manifest,
+            boolean jsonDiagnostics,
+            Boolean denyWarningsOverride,
+            boolean noWarnings)
+            implements Invocation {
         Check {
             input = input == null ? Optional.empty() : input;
             manifest = manifest == null ? Optional.empty() : manifest;
         }
 
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record Explain(String code, boolean json) implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record Help(Optional<String> topic) implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record Dump(Path source, boolean compact) implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
-    record DumpBytecode(Path target, Optional<String> className, Optional<String> methodName,
-                        boolean json, boolean showHidden) implements Invocation {
+    record DumpBytecode(
+            Path target, Optional<String> className, Optional<String> methodName, boolean json, boolean showHidden)
+            implements Invocation {
         DumpBytecode {
             className = className == null ? Optional.empty() : className;
             methodName = methodName == null ? Optional.empty() : methodName;
         }
 
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record DumpStandardLibrary(Optional<String> packageName, boolean compact) implements Invocation {
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 
     record BuildStandardLibrary(Path outputDirectory, Path jarOutput, boolean debug) implements Invocation {}
@@ -959,10 +1038,18 @@ final class CliParser {
         }
     }
 
-    record Compile(List<String> sourceFiles, List<Path> sourceRoots, Path entry,
-                   List<Path> libraries, List<Path> javaClassPathRoots,
-                   StandardLibraryMode standardLibraryMode, Path jarOutput, boolean debug,
-                   boolean denyWarnings, boolean noWarnings, LintConfiguration lintOverrides)
+    record Compile(
+            List<String> sourceFiles,
+            List<Path> sourceRoots,
+            Path entry,
+            List<Path> libraries,
+            List<Path> javaClassPathRoots,
+            StandardLibraryMode standardLibraryMode,
+            Path jarOutput,
+            boolean debug,
+            boolean denyWarnings,
+            boolean noWarnings,
+            LintConfiguration lintOverrides)
             implements Invocation {
         Compile {
             sourceFiles = List.copyOf(sourceFiles);
@@ -983,6 +1070,8 @@ final class CliParser {
         }
 
         @Override
-        public boolean debug() { return false; }
+        public boolean debug() {
+            return false;
+        }
     }
 }

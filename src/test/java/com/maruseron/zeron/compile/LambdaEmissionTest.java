@@ -1,16 +1,16 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionShapeKey;
 import com.maruseron.zeron.domain.FunctionShapeNames;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.classfile.ClassFile;
@@ -18,7 +18,6 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
 import java.lang.reflect.AccessFlag;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -77,21 +76,24 @@ public final class LambdaEmissionTest {
 
             final var main = classModel(output, packageName + ".Main");
             final var holder = classModel(output, packageName + ".Holder");
-            assertEquals("The top-level lambda stays in the entry holder.",
-                    1, lambdaMethods(main));
-            assertEquals("The class lambda is emitted in its declaring class.",
-                    1, lambdaMethods(holder));
-            assertTrue("The class lambda is named per owner.",
-                    holder.methods().stream().anyMatch(method ->
-                            method.methodName().equalsString("$lambda$0")));
+            assertEquals("The top-level lambda stays in the entry holder.", 1, lambdaMethods(main));
+            assertEquals("The class lambda is emitted in its declaring class.", 1, lambdaMethods(holder));
+            assertTrue(
+                    "The class lambda is named per owner.",
+                    holder.methods().stream()
+                            .anyMatch(method -> method.methodName().equalsString("$lambda$0")));
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var mainClass = loader.loadClass(packageName + ".Main");
-                assertEquals("The captured property is readable through the lambda.",
-                        7, mainClass.getMethod("runHolder").invoke(null));
-                assertEquals("A top-level lambda still runs.",
-                        4, mainClass.getMethod("runTop").invoke(null));
+                assertEquals(
+                        "The captured property is readable through the lambda.",
+                        7,
+                        mainClass.getMethod("runHolder").invoke(null));
+                assertEquals(
+                        "A top-level lambda still runs.",
+                        4,
+                        mainClass.getMethod("runTop").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -124,16 +126,20 @@ public final class LambdaEmissionTest {
 
             final var main = classModel(output, packageName + ".Main");
             final var holder = classModel(output, packageName + ".Holder");
-            assertEquals("The method-reference helper is emitted in the declaring class.",
-                    1, functionReferenceMethods(holder));
-            assertEquals("The entry holder does not absorb the class helper.",
-                    0, functionReferenceMethods(main));
+            assertEquals(
+                    "The method-reference helper is emitted in the declaring class.",
+                    1,
+                    functionReferenceMethods(holder));
+            assertEquals("The entry holder does not absorb the class helper.", 0, functionReferenceMethods(main));
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals("The owner-local helper links and runs.",
-                        8, loader.loadClass(packageName + ".Main")
-                                .getMethod("runHolder").invoke(null));
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "The owner-local helper links and runs.",
+                        8,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("runHolder")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -145,8 +151,7 @@ public final class LambdaEmissionTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "lambdaAdapters" + suffix;
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-lambda-adapters-");
-        final var secondOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-adapters-repeat-");
+        final var secondOutput = Files.createTempDirectory(Path.of("target"), "zeron-lambda-adapters-repeat-");
         // `(T) -> Int` erases to the partially erased `(Object) -> Int`, which is not the canonical
         // `(Object) -> Object` shape. Stage 3 therefore still needs a real adapter here.
         final var first = """
@@ -182,29 +187,35 @@ public final class LambdaEmissionTest {
                 }
                 """.formatted(packageName);
         try {
-            compile(List.of(parse("First.zn", first), parse("Second.zn", second)),
-                    packageName + ".Main", packageName, output);
-            compile(List.of(parse("First.zn", first), parse("Second.zn", second)),
-                    packageName + ".Main", packageName, secondOutput);
+            compile(
+                    List.of(parse("First.zn", first), parse("Second.zn", second)),
+                    packageName + ".Main",
+                    packageName,
+                    output);
+            compile(
+                    List.of(parse("First.zn", first), parse("Second.zn", second)),
+                    packageName + ".Main",
+                    packageName,
+                    secondOutput);
 
             final var main = classModel(output, packageName + ".Main");
             final var fileHolder = emittedClasses(output).stream()
-                    .filter(emitted -> emitted.model().thisClass().asInternalName()
+                    .filter(emitted -> emitted.model()
+                            .thisClass()
+                            .asInternalName()
                             .startsWith(packageName.replace('.', '/') + "/$File$"))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("No per-unit holder was emitted."));
-            assertTrue("The entry holder emits the canonical adapter bodies.",
-                    adapterMethods(main) > 0);
-            assertEquals("A second holder does not repeat the adapter bodies.",
-                    0, adapterMethods(fileHolder.model()));
+            assertTrue("The entry holder emits the canonical adapter bodies.", adapterMethods(main) > 0);
+            assertEquals("A second holder does not repeat the adapter bodies.", 0, adapterMethods(fileHolder.model()));
             final var totalAdapters = emittedClasses(output).stream()
                     .mapToLong(emitted -> adapterMethods(emitted.model()))
                     .sum();
-            assertEquals("Every adapter body is emitted exactly once.",
-                    adapterMethods(main), totalAdapters);
+            assertEquals("Every adapter body is emitted exactly once.", adapterMethods(main), totalAdapters);
 
             final var relativeMain = packageName.replace('.', '/') + "/Main.class";
-            assertArrayEquals("Canonical adapter names and order are deterministic.",
+            assertArrayEquals(
+                    "Canonical adapter names and order are deterministic.",
                     Files.readAllBytes(output.resolve(relativeMain)),
                     Files.readAllBytes(secondOutput.resolve(relativeMain)));
         } finally {
@@ -227,24 +238,35 @@ public final class LambdaEmissionTest {
             compile(List.of(parse("Main.zn", source)), packageName + ".Main", packageName, output);
 
             final var shapes = emittedClasses(output).stream()
-                    .filter(emitted -> emitted.model().thisClass().asInternalName()
-                            .startsWith(CLASS_PREFIX.replace('.', '/')))
+                    .filter(emitted ->
+                            emitted.model().thisClass().asInternalName().startsWith(CLASS_PREFIX.replace('.', '/')))
                     .toList();
             assertFalse("At least one function shape is emitted.", shapes.isEmpty());
-            assertTrue("The rendered shape name ends in a 16-hex content prefix.",
-                    shapes.stream().allMatch(emitted -> emitted.model().thisClass()
-                            .asInternalName().matches(".*\\$[0-9a-f]{16}")));
-            assertTrue("The rendered shape name carries the V3 format version.",
-                    shapes.stream().allMatch(emitted -> emitted.model().thisClass()
-                            .asInternalName().startsWith(CLASS_PREFIX.replace('.', '/'))));
-            assertTrue("A typed shape declares its concrete invoke descriptor.",
+            assertTrue(
+                    "The rendered shape name ends in a 16-hex content prefix.",
+                    shapes.stream()
+                            .allMatch(emitted ->
+                                    emitted.model().thisClass().asInternalName().matches(".*\\$[0-9a-f]{16}")));
+            assertTrue(
+                    "The rendered shape name carries the V3 format version.",
+                    shapes.stream()
+                            .allMatch(emitted -> emitted.model()
+                                    .thisClass()
+                                    .asInternalName()
+                                    .startsWith(CLASS_PREFIX.replace('.', '/'))));
+            assertTrue(
+                    "A typed shape declares its concrete invoke descriptor.",
                     shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(), "(I)I")));
-            assertFalse("No Object-shaped interface is emitted for a shape with no erased use.",
-                    shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
-            assertFalse("The typed shape carries no boxing bridge when nothing is erased.",
-                    shapes.stream().anyMatch(emitted -> hasConcreteInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertFalse(
+                    "No Object-shaped interface is emitted for a shape with no erased use.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasAbstractInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertFalse(
+                    "The typed shape carries no boxing bridge when nothing is erased.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasConcreteInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
         } finally {
             deleteTree(output);
         }
@@ -275,21 +297,26 @@ public final class LambdaEmissionTest {
             compile(List.of(parse("Main.zn", source)), packageName + ".Main", packageName, output);
 
             final var shapes = emittedClasses(output).stream()
-                    .filter(emitted -> emitted.model().thisClass().asInternalName()
-                            .startsWith(CLASS_PREFIX.replace('.', '/')))
+                    .filter(emitted ->
+                            emitted.model().thisClass().asInternalName().startsWith(CLASS_PREFIX.replace('.', '/')))
                     .toList();
-            assertTrue("The erased callback boundary emits its Object-shaped interface.",
-                    shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
-            assertTrue("The typed source shape carries the Object boxing bridge.",
-                    shapes.stream().anyMatch(emitted -> hasConcreteInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertTrue(
+                    "The erased callback boundary emits its Object-shaped interface.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasAbstractInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertTrue(
+                    "The typed source shape carries the Object boxing bridge.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasConcreteInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals("The bridge crosses the erased boundary and runs.",
-                        2, loader.loadClass(packageName + ".Main")
-                                .getMethod("use").invoke(null));
+                    new URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "The bridge crosses the erased boundary and runs.",
+                        2,
+                        loader.loadClass(packageName + ".Main").getMethod("use").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -301,29 +328,27 @@ public final class LambdaEmissionTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var libraryPackage = "lambdaProvider" + suffix;
         final var clientPackage = "lambdaClient" + suffix;
-        final var libraryOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-provider-");
-        final var clientOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-client-");
+        final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-lambda-provider-");
+        final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-lambda-client-");
         try {
             final var library = """
                     package %s;
                     public fn make(): (Int) -> Int = (value) -> value + 1;
                     """.formatted(libraryPackage);
-            compile(List.of(parse("Library.zn", library)), libraryPackage + ".Library",
-                    libraryPackage, libraryOutput);
+            compile(List.of(parse("Library.zn", library)), libraryPackage + ".Library", libraryPackage, libraryOutput);
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
             final var shaped = index.shapes().stream()
-                    .filter(shape -> shape.canonicalEncoding().equals(
-                            FunctionShapeKey.of(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(),
-                                    TypeDescriptor.ofInt())).canonicalEncoding()))
+                    .filter(shape -> shape.canonicalEncoding()
+                            .equals(FunctionShapeKey.of(TypeDescriptor.functionOf(
+                                            "", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()))
+                                    .canonicalEncoding()))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("The provider index records the shape."));
-            assertFalse("A provider with no erased use records no Object bridge.",
-                    shaped.objectSuperinterface());
-            assertEquals("The provider index records the rendered shape name.",
-                    FunctionShapeNames.interfaceName(TypeDescriptor.functionOf("",
-                            TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
+            assertFalse("A provider with no erased use records no Object bridge.", shaped.objectSuperinterface());
+            assertEquals(
+                    "The provider index records the rendered shape name.",
+                    FunctionShapeNames.interfaceName(
+                            TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
                     shaped.name());
 
             final var client = """
@@ -342,26 +367,36 @@ public final class LambdaEmissionTest {
                         return box.apply(1);
                     }
                     """.formatted(clientPackage, libraryPackage);
-            compile(List.of(parse("Client.zn", client)), clientPackage + ".Client",
-                    clientPackage, List.of(index), clientOutput);
+            compile(
+                    List.of(parse("Client.zn", client)),
+                    clientPackage + ".Client",
+                    clientPackage,
+                    List.of(index),
+                    clientOutput);
 
             final var main = classModel(clientOutput, clientPackage + ".Client");
-            assertTrue("The consumer emits the adapter the provider cannot supply.",
-                    adapterMethods(main) > 0);
+            assertTrue("The consumer emits the adapter the provider cannot supply.", adapterMethods(main) > 0);
             final var shapes = emittedClasses(clientOutput).stream()
-                    .filter(emitted -> emitted.model().thisClass().asInternalName()
-                            .startsWith(CLASS_PREFIX.replace('.', '/')))
+                    .filter(emitted ->
+                            emitted.model().thisClass().asInternalName().startsWith(CLASS_PREFIX.replace('.', '/')))
                     .toList();
-            assertTrue("The consumer emits the deterministic local Object shape.",
-                    shapes.stream().anyMatch(emitted -> hasAbstractInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertTrue(
+                    "The consumer emits the deterministic local Object shape.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasAbstractInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals("The local adapter crosses into the provider shape.",
-                        2, loader.loadClass(clientPackage + ".Client")
-                                .getMethod("use").invoke(null));
+                assertEquals(
+                        "The local adapter crosses into the provider shape.",
+                        2,
+                        loader.loadClass(clientPackage + ".Client")
+                                .getMethod("use")
+                                .invoke(null));
             }
         } finally {
             deleteTree(libraryOutput);
@@ -374,10 +409,8 @@ public final class LambdaEmissionTest {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var libraryPackage = "lambdaBridgedProvider" + suffix;
         final var clientPackage = "lambdaBridgedClient" + suffix;
-        final var libraryOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-bridged-provider-");
-        final var clientOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-bridged-client-");
+        final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-lambda-bridged-provider-");
+        final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-lambda-bridged-client-");
         try {
             final var library = """
                     package %s;
@@ -395,20 +428,20 @@ public final class LambdaEmissionTest {
                         return box.apply(1);
                     }
                     """.formatted(libraryPackage);
-            compile(List.of(parse("Library.zn", library)), libraryPackage + ".Library",
-                    libraryPackage, libraryOutput);
+            compile(List.of(parse("Library.zn", library)), libraryPackage + ".Library", libraryPackage, libraryOutput);
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
             final var shaped = index.shapes().stream()
-                    .filter(shape -> shape.canonicalEncoding().equals(
-                            FunctionShapeKey.of(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(),
-                                    TypeDescriptor.ofInt())).canonicalEncoding()))
+                    .filter(shape -> shape.canonicalEncoding()
+                            .equals(FunctionShapeKey.of(TypeDescriptor.functionOf(
+                                            "", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()))
+                                    .canonicalEncoding()))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("The provider index records the shape."));
-            assertTrue("A provider with an erased use records the Object bridge.",
-                    shaped.objectSuperinterface());
-            assertEquals("The bridged provider records the same rendered shape name.",
-                    FunctionShapeNames.interfaceName(TypeDescriptor.functionOf("",
-                            TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
+            assertTrue("A provider with an erased use records the Object bridge.", shaped.objectSuperinterface());
+            assertEquals(
+                    "The bridged provider records the same rendered shape name.",
+                    FunctionShapeNames.interfaceName(
+                            TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt())),
                     shaped.name());
 
             final var client = """
@@ -427,26 +460,36 @@ public final class LambdaEmissionTest {
                         return box.apply(1);
                     }
                     """.formatted(clientPackage, libraryPackage);
-            compile(List.of(parse("Client.zn", client)), clientPackage + ".Client",
-                    clientPackage, List.of(index), clientOutput);
+            compile(
+                    List.of(parse("Client.zn", client)),
+                    clientPackage + ".Client",
+                    clientPackage,
+                    List.of(index),
+                    clientOutput);
 
             final var main = classModel(clientOutput, clientPackage + ".Client");
-            assertEquals("A bridged provider shape needs no local adapter.",
-                    0, adapterMethods(main));
+            assertEquals("A bridged provider shape needs no local adapter.", 0, adapterMethods(main));
             final var shapes = emittedClasses(clientOutput).stream()
-                    .filter(emitted -> emitted.model().thisClass().asInternalName()
-                            .startsWith(CLASS_PREFIX.replace('.', '/')))
+                    .filter(emitted ->
+                            emitted.model().thisClass().asInternalName().startsWith(CLASS_PREFIX.replace('.', '/')))
                     .toList();
-            assertTrue("The consumer's copy of the typed shape carries the bridge.",
-                    shapes.stream().anyMatch(emitted -> hasConcreteInvoke(emitted.model(),
-                            "(Ljava/lang/Object;)Ljava/lang/Object;")));
+            assertTrue(
+                    "The consumer's copy of the typed shape carries the bridge.",
+                    shapes.stream()
+                            .anyMatch(emitted ->
+                                    hasConcreteInvoke(emitted.model(), "(Ljava/lang/Object;)Ljava/lang/Object;")));
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
-                assertEquals("The upcast path crosses into the provider shape.",
-                        2, loader.loadClass(clientPackage + ".Client")
-                                .getMethod("use").invoke(null));
+                assertEquals(
+                        "The upcast path crosses into the provider shape.",
+                        2,
+                        loader.loadClass(clientPackage + ".Client")
+                                .getMethod("use")
+                                .invoke(null));
             }
         } finally {
             deleteTree(libraryOutput);
@@ -458,26 +501,30 @@ public final class LambdaEmissionTest {
     public void rejectsAShapeNameThatCollidesWithAProviderIndex() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "lambdaNameCollision" + suffix;
-        final var output = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-name-collision-");
-        final var key = FunctionShapeKey.of(TypeDescriptor.functionOf("",
-                TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-lambda-name-collision-");
+        final var key =
+                FunctionShapeKey.of(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
         // A provider that attaches this compilation's rendered name to another encoding.
-        final var conflicting = new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION,
-                List.of(), List.of(new ZeronLibraryIndex.FunctionShapeExport(
-                        key.canonicalEncoding() + "-other",
-                        FunctionShapeNames.interfaceName(key), false)));
+        final var conflicting = new ZeronLibraryIndex(
+                ZeronVersions.STANDARD_LIBRARY_API_VERSION,
+                List.of(),
+                List.of(new ZeronLibraryIndex.FunctionShapeExport(
+                        key.canonicalEncoding() + "-other", FunctionShapeNames.interfaceName(key), false)));
         final var source = """
                 package %s;
                 fn make(): (Int) -> Int = (value) -> value + 1;
                 fn use(): Int = make()(1);
                 """.formatted(packageName);
         try {
-            final var failure = assertThrows(IllegalStateException.class,
-                    () -> compile(List.of(parse("Main.zn", source)), packageName + ".Main",
-                            packageName, List.of(conflicting), output));
-            assertTrue(failure.getMessage(),
-                    failure.getMessage().contains("collision with a provider index"));
+            final var failure = assertThrows(
+                    IllegalStateException.class,
+                    () -> compile(
+                            List.of(parse("Main.zn", source)),
+                            packageName + ".Main",
+                            packageName,
+                            List.of(conflicting),
+                            output));
+            assertTrue(failure.getMessage(), failure.getMessage().contains("collision with a provider index"));
         } finally {
             deleteTree(output);
         }
@@ -487,55 +534,65 @@ public final class LambdaEmissionTest {
     public void rejectsAProviderNameThatDisagreesWithTheRenderedShapeName() throws Exception {
         final var suffix = UUID.randomUUID().toString().replace("-", "");
         final var packageName = "lambdaNameMismatch" + suffix;
-        final var output = Files.createTempDirectory(Path.of("target"),
-                "zeron-lambda-name-mismatch-");
-        final var key = FunctionShapeKey.of(TypeDescriptor.functionOf("",
-                TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
-        final var mismatched = new ZeronLibraryIndex(ZeronVersions.STANDARD_LIBRARY_API_VERSION,
-                List.of(), List.of(new ZeronLibraryIndex.FunctionShapeExport(
-                        key.canonicalEncoding(),
-                        "zeron.runtime.Lambda$V3$Stale$0000000000000000", false)));
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-lambda-name-mismatch-");
+        final var key =
+                FunctionShapeKey.of(TypeDescriptor.functionOf("", TypeDescriptor.ofInt(), TypeDescriptor.ofInt()));
+        final var mismatched = new ZeronLibraryIndex(
+                ZeronVersions.STANDARD_LIBRARY_API_VERSION,
+                List.of(),
+                List.of(new ZeronLibraryIndex.FunctionShapeExport(
+                        key.canonicalEncoding(), "zeron.runtime.Lambda$V3$Stale$0000000000000000", false)));
         final var source = """
                 package %s;
                 fn make(): (Int) -> Int = (value) -> value + 1;
                 fn use(): Int = make()(1);
                 """.formatted(packageName);
         try {
-            final var failure = assertThrows(IllegalStateException.class,
-                    () -> compile(List.of(parse("Main.zn", source)), packageName + ".Main",
-                            packageName, List.of(mismatched), output));
-            assertTrue(failure.getMessage(),
-                    failure.getMessage().contains("but this compiler renders"));
+            final var failure = assertThrows(
+                    IllegalStateException.class,
+                    () -> compile(
+                            List.of(parse("Main.zn", source)),
+                            packageName + ".Main",
+                            packageName,
+                            List.of(mismatched),
+                            output));
+            assertTrue(failure.getMessage(), failure.getMessage().contains("but this compiler renders"));
         } finally {
             deleteTree(output);
         }
     }
 
-    private static void compile(final List<CompilationUnit> units,
-                                final String mainClassName,
-                                final String packageName,
-                                final Path output) throws Exception {
+    private static void compile(
+            final List<CompilationUnit> units, final String mainClassName, final String packageName, final Path output)
+            throws Exception {
         compile(units, mainClassName, packageName, List.of(), output);
     }
 
-    private static void compile(final List<CompilationUnit> units,
-                                final String mainClassName,
-                                final String packageName,
-                                final List<ZeronLibraryIndex> libraries,
-                                final Path output) throws Exception {
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(units, mainClassName,
-                packageName, libraries, false, List.of(), FunctionBindingRegistry.standard(),
-                output, CompilationOptions.DEFAULT);
+    private static void compile(
+            final List<CompilationUnit> units,
+            final String mainClassName,
+            final String packageName,
+            final List<ZeronLibraryIndex> libraries,
+            final Path output)
+            throws Exception {
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                units,
+                mainClassName,
+                packageName,
+                libraries,
+                false,
+                List.of(),
+                FunctionBindingRegistry.standard(),
+                output,
+                CompilationOptions.DEFAULT);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
     }
 
-    private static ClassModel classModel(final Path output, final String binaryName)
-            throws Exception {
-        return ClassFile.of().parse(
-                Files.readAllBytes(output.resolve(binaryName.replace('.', '/') + ".class")));
+    private static ClassModel classModel(final Path output, final String binaryName) throws Exception {
+        return ClassFile.of().parse(Files.readAllBytes(output.resolve(binaryName.replace('.', '/') + ".class")));
     }
 
     private static List<EmittedClass> emittedClasses(final Path output) throws Exception {
@@ -543,8 +600,7 @@ public final class LambdaEmissionTest {
             return paths.filter(path -> path.toString().endsWith(".class"))
                     .map(path -> {
                         try {
-                            return new EmittedClass(path, ClassFile.of().parse(
-                                    Files.readAllBytes(path)));
+                            return new EmittedClass(path, ClassFile.of().parse(Files.readAllBytes(path)));
                         } catch (final Exception exception) {
                             throw new RuntimeException(exception);
                         }
@@ -594,8 +650,7 @@ public final class LambdaEmissionTest {
     private record EmittedClass(Path path, ClassModel model) {}
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

@@ -1,16 +1,15 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -53,7 +52,7 @@ public final class StringTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
                 assertEquals(4, program.getMethod("length").invoke(null));
                 assertTrue((Boolean) program.getMethod("empty").invoke(null));
@@ -76,7 +75,8 @@ public final class StringTest {
     @Test
     public void stringLiteralsDecodeEscapesBeforeTheyReachTheProgram() throws Exception {
         final var output = Files.createTempDirectory("zeron-string-escape-test");
-        final var programName = "StringEscapeProgram" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "StringEscapeProgram" + UUID.randomUUID().toString().replace("-", "");
         final var unit = parse("escapes.zn", """
                 fn escaped(): String = "line\\ncolumn\\ttab:\\tquote:\\"slash:\\\\scalar:\\u{1F600}";
                 fn escapedChar(): Boolean = '\\t'.toInt() == 9 and '\\"' == '"';
@@ -89,9 +89,10 @@ public final class StringTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass(programName);
-                assertEquals("line\ncolumn\ttab:\tquote:\"slash:\\scalar:😀",
+                assertEquals(
+                        "line\ncolumn\ttab:\tquote:\"slash:\\scalar:😀",
                         program.getMethod("escaped").invoke(null));
                 assertTrue((Boolean) program.getMethod("escapedChar").invoke(null));
                 assertEquals("firstsecond", program.getMethod("continued").invoke(null));
@@ -110,10 +111,8 @@ public final class StringTest {
             final var libraryCompiler = CompilationService.forStandardLibrary(libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
-            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(
-                    ZeronVersions.API_INDEX_RELATIVE_PATH));
-            assertTrue(Files.exists(libraryOutput.resolve(
-                    Path.of("zeron", "runtime", "StringUnicode.class"))));
+            final var index = ZeronLibraryIndex.readFrom(libraryOutput.resolve(ZeronVersions.API_INDEX_RELATIVE_PATH));
+            assertTrue(Files.exists(libraryOutput.resolve(Path.of("zeron", "runtime", "StringUnicode.class"))));
             final var client = parse("StringClient.zn", """
                     fn result(): Boolean =
                         "zeron".startsWith("ze")
@@ -125,10 +124,13 @@ public final class StringTest {
                     List.of(client), programName, "", List.of(index), false, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     ClassLoader.getPlatformClassLoader())) {
-                assertTrue((Boolean) loader.loadClass(programName).getMethod("result").invoke(null));
+                assertTrue((Boolean)
+                        loader.loadClass(programName).getMethod("result").invoke(null));
             }
         } finally {
             deleteTree(clientOutput);
@@ -197,50 +199,57 @@ public final class StringTest {
                 """);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                            List.of(unit), programName, "", List.of(), true, List.of(), output);
-                    compiler.resolve();
-                    compiler.compile();
-                    try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                            new java.net.URL[]{output.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
-                        final var program = loader.loadClass(programName);
-                        assertTrue((Boolean) program.getMethod("literalEscapes").invoke(null));
-                        assertTrue((Boolean) program.getMethod("checkedConversion").invoke(null));
-                        assertTrue((Boolean) program.getMethod("rejectsInvalidConversion").invoke(null));
-                        assertTrue((Boolean) program.getMethod("scalarTypeTest", Object.class)
-                                .invoke(null, 65));
-                        assertFalse((Boolean) program.getMethod("scalarTypeTest", Object.class)
-                                .invoke(null, 55296));
-                        assertEquals(Integer.valueOf(65), program.getMethod("safeScalarCast", Object.class)
-                                .invoke(null, 65));
-                        assertEquals(null, program.getMethod("safeScalarCast", Object.class)
-                                .invoke(null, 55296));
-                        assertEquals(0x1F600, program.getMethod("identity", int.class).invoke(null, 0x1F600));
-                        assertTrue((Boolean) program.getMethod("genericCharOperations").invoke(null));
-                        assertEquals(4, program.getMethod("scalarLength").invoke(null));
-                        assertEquals(0x1F600, program.getMethod("scalarAt").invoke(null));
-                        assertEquals(1, program.getMethod("scalarIndex").invoke(null));
-                        assertEquals("😀", program.getMethod("scalarSubstring").invoke(null));
-                        assertTrue((Boolean) program.getMethod("invalidScalarRange").invoke(null));
-                        assertEquals(4, program.getMethod("scalarIteration").invoke(null));
-                        assertEquals(0x41 + 0x1F600, program.getMethod("scalarSum").invoke(null));
-                        assertTrue((Boolean) program.getMethod("exactlyOneScalar").invoke(null));
+                    List.of(unit), programName, "", List.of(), true, List.of(), output);
+            compiler.resolve();
+            compiler.compile();
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+                final var program = loader.loadClass(programName);
+                assertTrue((Boolean) program.getMethod("literalEscapes").invoke(null));
+                assertTrue((Boolean) program.getMethod("checkedConversion").invoke(null));
+                assertTrue(
+                        (Boolean) program.getMethod("rejectsInvalidConversion").invoke(null));
+                assertTrue((Boolean)
+                        program.getMethod("scalarTypeTest", Object.class).invoke(null, 65));
+                assertFalse((Boolean)
+                        program.getMethod("scalarTypeTest", Object.class).invoke(null, 55296));
+                assertEquals(
+                        Integer.valueOf(65),
+                        program.getMethod("safeScalarCast", Object.class).invoke(null, 65));
+                assertEquals(
+                        null, program.getMethod("safeScalarCast", Object.class).invoke(null, 55296));
+                assertEquals(0x1F600, program.getMethod("identity", int.class).invoke(null, 0x1F600));
+                assertTrue((Boolean) program.getMethod("genericCharOperations").invoke(null));
+                assertEquals(4, program.getMethod("scalarLength").invoke(null));
+                assertEquals(0x1F600, program.getMethod("scalarAt").invoke(null));
+                assertEquals(1, program.getMethod("scalarIndex").invoke(null));
+                assertEquals("😀", program.getMethod("scalarSubstring").invoke(null));
+                assertTrue((Boolean) program.getMethod("invalidScalarRange").invoke(null));
+                assertEquals(4, program.getMethod("scalarIteration").invoke(null));
+                assertEquals(0x41 + 0x1F600, program.getMethod("scalarSum").invoke(null));
+                assertTrue((Boolean) program.getMethod("exactlyOneScalar").invoke(null));
 
-                        final var malformed = new String(new char[]{'\uD800', 'x'});
-                        assertEquals(0, program.getMethod("strictMalformedOffset", String.class)
-                                .invoke(null, malformed));
-                        assertEquals(0, program.getMethod("strictStreamOffset", String.class)
-                                .invoke(null, malformed));
-                        assertEquals(0xFFFD, program.getMethod("replacementScalar", String.class)
-                                .invoke(null, malformed));
-                        assertEquals("\uFFFDx", program.getMethod("sanitized", String.class)
-                                .invoke(null, malformed));
-                        assertEquals(-1, program.getMethod("strictMalformedOffset", String.class)
-                                .invoke(null, "A😀"));
-                        assertEquals(2, program.getMethod("strictStreamCount", String.class)
-                                .invoke(null, "A😀"));
-                        assertEquals(1, program.getMethod("strictMalformedOffset", String.class)
-                                .invoke(null, new String(new char[]{'a', '\uDC00'})));
-                    }
+                final var malformed = new String(new char[] {'\uD800', 'x'});
+                assertEquals(
+                        0,
+                        program.getMethod("strictMalformedOffset", String.class).invoke(null, malformed));
+                assertEquals(
+                        0, program.getMethod("strictStreamOffset", String.class).invoke(null, malformed));
+                assertEquals(
+                        0xFFFD,
+                        program.getMethod("replacementScalar", String.class).invoke(null, malformed));
+                assertEquals(
+                        "\uFFFDx", program.getMethod("sanitized", String.class).invoke(null, malformed));
+                assertEquals(
+                        -1,
+                        program.getMethod("strictMalformedOffset", String.class).invoke(null, "A😀"));
+                assertEquals(
+                        2, program.getMethod("strictStreamCount", String.class).invoke(null, "A😀"));
+                assertEquals(
+                        1,
+                        program.getMethod("strictMalformedOffset", String.class)
+                                .invoke(null, new String(new char[] {'a', '\uDC00'})));
+            }
         } finally {
             deleteTree(output);
         }
@@ -253,7 +262,8 @@ public final class StringTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

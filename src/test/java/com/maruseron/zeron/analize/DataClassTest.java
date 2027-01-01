@@ -273,7 +273,7 @@ public final class DataClassTest {
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
+                    libraryOutput.resolve(com.maruseron.zeron.domain.ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var sourceExport = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)

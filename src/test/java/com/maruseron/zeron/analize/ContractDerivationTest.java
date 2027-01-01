@@ -144,7 +144,7 @@ public final class ContractDerivationTest {
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
+                    libraryOutput.resolve(com.maruseron.zeron.domain.ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var derivedEq = index.declarations().stream()
                     .filter(ZeronLibraryIndex.WitnessExport.class::isInstance)
                     .map(ZeronLibraryIndex.WitnessExport.class::cast)
@@ -241,7 +241,7 @@ public final class ContractDerivationTest {
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFrom(
-                    libraryOutput.resolve(com.maruseron.zeron.ZeronVersions.API_INDEX_RELATIVE_PATH));
+                    libraryOutput.resolve(com.maruseron.zeron.domain.ZeronVersions.API_INDEX_RELATIVE_PATH));
             final var derivedHash = index.declarations().stream()
                     .filter(ZeronLibraryIndex.WitnessExport.class::isInstance)
                     .map(ZeronLibraryIndex.WitnessExport.class::cast)

@@ -1,13 +1,12 @@
 package com.maruseron.zeron.domain;
 
 import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.analize.ContractComposition;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
-import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.ast.ImportDeclaration;
 import com.maruseron.zeron.ast.NamespaceMembers;
+import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 import com.maruseron.zeron.verify.PredicateEncoding;
@@ -34,10 +33,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.jar.JarFile;
 
-public record ZeronLibraryIndex(int standardLibraryApiVersion,
-                                List<ExportedDeclaration> declarations,
-                                List<FunctionShapeExport> shapes,
-                                List<ReceiverVariantExport> receiverVariants) {
+public record ZeronLibraryIndex(
+        int standardLibraryApiVersion,
+        List<ExportedDeclaration> declarations,
+        List<FunctionShapeExport> shapes,
+        List<ReceiverVariantExport> receiverVariants) {
     private static final int MAGIC = 0x5A415049;
     public static final int VERSION = ZeronVersions.API_INDEX_SCHEMA_VERSION;
     /// ZEP-0199 stages 3-4 add the exported function-shape table (`FunctionShapeExport`). Indexes
@@ -74,14 +74,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     private static final int LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES = 9;
     private static final String LEGACY_API_INDEX_FILE_NAME =
             "api-v" + LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES + ".bin";
-    private static final String LEGACY_API_INDEX_JAR_ENTRY =
-            "META-INF/zeron/" + LEGACY_API_INDEX_FILE_NAME;
-    private static final Path LEGACY_API_INDEX_RELATIVE_PATH =
-            Path.of("META-INF", "zeron", LEGACY_API_INDEX_FILE_NAME);
+    private static final String LEGACY_API_INDEX_JAR_ENTRY = "META-INF/zeron/" + LEGACY_API_INDEX_FILE_NAME;
+    private static final Path LEGACY_API_INDEX_RELATIVE_PATH = Path.of("META-INF", "zeron", LEGACY_API_INDEX_FILE_NAME);
     private static final int MAX_ENTRIES = 1_000_000;
     private static final AtomicInteger READ_SCOPE_IDS = new AtomicInteger(-1);
-    private static final ThreadLocal<Integer> READ_VERSION =
-            ThreadLocal.withInitial(() -> VERSION);
+    private static final ThreadLocal<Integer> READ_VERSION = ThreadLocal.withInitial(() -> VERSION);
 
     public ZeronLibraryIndex {
         declarations = List.copyOf(declarations);
@@ -89,14 +86,14 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         receiverVariants = List.copyOf(receiverVariants);
     }
 
-    public ZeronLibraryIndex(final int standardLibraryApiVersion,
-                             final List<ExportedDeclaration> declarations) {
+    public ZeronLibraryIndex(final int standardLibraryApiVersion, final List<ExportedDeclaration> declarations) {
         this(standardLibraryApiVersion, declarations, List.of(), List.of());
     }
 
-    public ZeronLibraryIndex(final int standardLibraryApiVersion,
-                             final List<ExportedDeclaration> declarations,
-                             final List<FunctionShapeExport> shapes) {
+    public ZeronLibraryIndex(
+            final int standardLibraryApiVersion,
+            final List<ExportedDeclaration> declarations,
+            final List<FunctionShapeExport> shapes) {
         this(standardLibraryApiVersion, declarations, shapes, List.of());
     }
 
@@ -109,15 +106,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// One required receiver-context method slot used by a generic callable's body. The slot
     /// table stores this identity in the record's `ownerName` so schema 35's receiver-variant
     /// encoding can carry generic-callable required slots without changing the wire format.
-    public record RequiredCallableSlot(String qualifiedName, int parameterIndex,
-                                       int boundIndex, int slotIndex) {}
+    public record RequiredCallableSlot(String qualifiedName, int parameterIndex, int boundIndex, int slotIndex) {}
 
-    public static String requiredCallableOwnerName(final String qualifiedName,
-                                                   final int parameterIndex,
-                                                   final int boundIndex,
-                                                   final int slotIndex) {
-        return qualifiedName + REQUIRED_CALLABLE_MARKER + parameterIndex + ":" + boundIndex
-                + ":" + slotIndex;
+    public static String requiredCallableOwnerName(
+            final String qualifiedName, final int parameterIndex, final int boundIndex, final int slotIndex) {
+        return qualifiedName + REQUIRED_CALLABLE_MARKER + parameterIndex + ":" + boundIndex + ":" + slotIndex;
     }
 
     public static RequiredCallableSlot parseRequiredCallableOwner(final String ownerName) {
@@ -125,7 +118,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         final var marker = ownerName.lastIndexOf(REQUIRED_CALLABLE_MARKER);
         if (marker < 0) return null;
         final var qualifiedName = ownerName.substring(0, marker);
-        final var parts = ownerName.substring(marker + REQUIRED_CALLABLE_MARKER.length()).split(":");
+        final var parts =
+                ownerName.substring(marker + REQUIRED_CALLABLE_MARKER.length()).split(":");
         if (parts.length != 3) return null;
         try {
             final var parameterIndex = Integer.parseInt(parts[0]);
@@ -138,10 +132,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ReceiverVariantExport(String ownerName, String contractName, String operationName,
-                                        ReceiverContext receiverContext, String jvmName,
-                                        boolean defaultMethod, boolean required, boolean supported,
-                                        List<String> defaultDependencies) {
+    public record ReceiverVariantExport(
+            String ownerName,
+            String contractName,
+            String operationName,
+            ReceiverContext receiverContext,
+            String jvmName,
+            boolean defaultMethod,
+            boolean required,
+            boolean supported,
+            List<String> defaultDependencies) {
         public ReceiverVariantExport {
             Objects.requireNonNull(ownerName);
             Objects.requireNonNull(contractName);
@@ -151,13 +151,25 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             defaultDependencies = List.copyOf(defaultDependencies);
         }
 
-        public ReceiverVariantExport(final String ownerName, final String contractName,
-                                     final String operationName,
-                                     final ReceiverContext receiverContext, final String jvmName,
-                                     final boolean defaultMethod, final boolean required,
-                                     final boolean supported) {
-            this(ownerName, contractName, operationName, receiverContext, jvmName,
-                    defaultMethod, required, supported, List.of());
+        public ReceiverVariantExport(
+                final String ownerName,
+                final String contractName,
+                final String operationName,
+                final ReceiverContext receiverContext,
+                final String jvmName,
+                final boolean defaultMethod,
+                final boolean required,
+                final boolean supported) {
+            this(
+                    ownerName,
+                    contractName,
+                    operationName,
+                    receiverContext,
+                    jvmName,
+                    defaultMethod,
+                    required,
+                    supported,
+                    List.of());
         }
     }
 
@@ -165,8 +177,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// class name the provider emitted, and `objectSuperinterface` records whether the provider's
     /// typed shape already carries the `Object`-shaped super-interface and boxing bridge; a consumer
     /// that needs the erased form either upcasts or emits a local `Object` shape and adapter.
-    public record FunctionShapeExport(String canonicalEncoding, String name,
-                                      boolean objectSuperinterface) {
+    public record FunctionShapeExport(String canonicalEncoding, String name, boolean objectSuperinterface) {
         public FunctionShapeExport {
             Objects.requireNonNull(canonicalEncoding);
             Objects.requireNonNull(name);
@@ -175,13 +186,14 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
     public Map<String, String> documentationByQualifiedName() {
         final var documentation = new LinkedHashMap<String, String>();
-        declarations.stream().filter(DocumentationExport.class::isInstance)
+        declarations.stream()
+                .filter(DocumentationExport.class::isInstance)
                 .map(DocumentationExport.class::cast)
                 .forEach(entry -> documentation.put(entry.qualifiedName(), entry.markdown()));
         return Map.copyOf(documentation);
     }
 
-        public List<CompilationUnit> toCompilationUnits(final String sourceLabel) {
+    public List<CompilationUnit> toCompilationUnits(final String sourceLabel) {
         final var declarationsByPackage = new LinkedHashMap<String, List<Stmt>>();
         for (final var exported : declarations) {
             final var packageName = switch (exported) {
@@ -190,37 +202,46 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 case ValueExport value -> packageName(value.jvmOwner());
                 case WitnessExport witness -> packageName(witness.qualifiedName());
                 case DocumentationExport documentation ->
-                        documentationPackageName(documentation.qualifiedName(), declarations);
-                case AnnotationDeclarationExport annotation ->
-                        packageName(annotation.qualifiedName());
-                case AnnotationApplicationExport annotation ->
-                        annotation.packageName();
+                    documentationPackageName(documentation.qualifiedName(), declarations);
+                case AnnotationDeclarationExport annotation -> packageName(annotation.qualifiedName());
+                case AnnotationApplicationExport annotation -> annotation.packageName();
                 default -> packageName(exported.qualifiedName());
             };
             final var statements = declarationsByPackage.computeIfAbsent(packageName, _ -> new ArrayList<>());
             switch (exported) {
-                case DocumentationExport ignored -> { }
-                case ModelExport ignored -> { }
+                case DocumentationExport ignored -> {}
+                case ModelExport ignored -> {}
                 case AnnotationDeclarationExport annotation -> {
                     final var parameters = annotation.parameters().stream()
-                            .map(parameter -> new Stmt.AnnotationParameter(token(parameter.name()),
-                                    parameter.type(), parameter.defaultValue() == null ? null
+                            .map(parameter -> new Stmt.AnnotationParameter(
+                                    token(parameter.name()),
+                                    parameter.type(),
+                                    parameter.defaultValue() == null
+                                            ? null
                                             : annotationExpression(parameter.defaultValue(), parameter.type())))
                             .toList();
-                    statements.add(new Stmt.AnnotationDeclaration(token(simpleName(annotation.qualifiedName())),
-                            parameters, annotation.targets(), true));
+                    statements.add(new Stmt.AnnotationDeclaration(
+                            token(simpleName(annotation.qualifiedName())), parameters, annotation.targets(), true));
                 }
-                case AnnotationApplicationExport ignored -> { }
+                case AnnotationApplicationExport ignored -> {}
                 case FunctionExport function -> {
                     final var functionName = token(simpleName(function.qualifiedName()));
-                    final var declaration = new Stmt.Function(functionName,
-                        namedParameters(function.parameterNames(), function.signature().arity(),
-                                functionName.line()),
-                        function.signature(), List.of(), true, List.of(), function.minimumArity(),
-                        function.variadic(), function.predicateEncoding() != null,
-                        function.predicateEncoding(),
-                        reconstructedRefinements(function.parameterEncodings()),
-                        reconstructedReturnRefinement(function.returnEncoding()));
+                    final var declaration = new Stmt.Function(
+                            functionName,
+                            namedParameters(
+                                    function.parameterNames(),
+                                    function.signature().arity(),
+                                    functionName.line()),
+                            function.signature(),
+                            List.of(),
+                            true,
+                            List.of(),
+                            function.minimumArity(),
+                            function.variadic(),
+                            function.predicateEncoding() != null,
+                            function.predicateEncoding(),
+                            reconstructedRefinements(function.parameterEncodings()),
+                            reconstructedReturnRefinement(function.returnEncoding()));
                     if (function.namespaceName() == null) {
                         statements.add(declaration);
                     } else {
@@ -231,11 +252,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var name = token(simpleName(extension.qualifiedName()));
                     final var receiverParameterCount = extension.receiverTypeParameterCount();
                     final var typeParameters = extension.signature().typeParameters();
-                    final var declaration = new Stmt.ExtensionMethod(name,
-                            namedParameters(extension.parameterNames(), extension.signature().arity(), name.line()),
+                    final var declaration = new Stmt.ExtensionMethod(
+                            name,
+                            namedParameters(
+                                    extension.parameterNames(),
+                                    extension.signature().arity(),
+                                    name.line()),
                             extension.signature(),
-                            true, extension.mutating(), List.of(), List.of(),
-                            extension.minimumArity() + 1, extension.variadic(), extension.receiverType(),
+                            true,
+                            extension.mutating(),
+                            List.of(),
+                            List.of(),
+                            extension.minimumArity() + 1,
+                            extension.variadic(),
+                            extension.receiverType(),
                             typeParameters.subList(0, receiverParameterCount),
                             typeParameters.subList(receiverParameterCount, typeParameters.size()),
                             extension.property(),
@@ -244,17 +274,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 case ValueExport value -> {
                     final var valueName = token(simpleName(value.qualifiedName()));
-                    final var declaration = new Stmt.Var(valueName, value.type(), null,
-                            BindingMutability.IMMUTABLE, true);
+                    final var declaration =
+                            new Stmt.Var(valueName, value.type(), null, BindingMutability.IMMUTABLE, true);
                     if (value.namespaceName() == null) statements.add(declaration);
                     else addNamespaceMember(statements, value.namespaceName(), declaration);
                 }
                 case ExternalClassExport externalClass -> {
                     final var className = token(simpleName(externalClass.qualifiedName()));
                     final var constructors = externalClass.constructors().stream()
-                            .map(constructor -> new Stmt.ExternalConstructor(token("new"),
+                            .map(constructor -> new Stmt.ExternalConstructor(
+                                    token("new"),
                                     parameterNames(constructor.parameterTypes().size(), className.line()),
-                                    constructor.parameterTypes(), true,
+                                    constructor.parameterTypes(),
+                                    true,
                                     constructor.exceptionMappings().stream()
                                             .map(mapping -> new Stmt.ExternalExceptionMapping(
                                                     TypeDescriptor.ofName(mapping.exceptionType()),
@@ -263,9 +295,14 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                             .toList()))
                             .toList();
                     final var methods = externalClass.methods().stream()
-                            .map(method -> new Stmt.ExternalMethod(token(method.signature().name()),
+                            .map(method -> new Stmt.ExternalMethod(
+                                    token(method.signature().name()),
                                     parameterNames(method.signature().arity(), className.line()),
-                                    method.signature(), true, method.isStatic(), method.mutating(), List.of(),
+                                    method.signature(),
+                                    true,
+                                    method.isStatic(),
+                                    method.mutating(),
+                                    List.of(),
                                     method.exceptionMappings().stream()
                                             .map(mapping -> new Stmt.ExternalExceptionMapping(
                                                     TypeDescriptor.ofName(mapping.exceptionType()),
@@ -274,11 +311,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                             .toList()))
                             .toList();
                     final var properties = externalClass.staticProperties().stream()
-                            .map(property -> new Stmt.ExternalStaticProperty(
-                                    token(property.name()), property.type(), true))
+                            .map(property ->
+                                    new Stmt.ExternalStaticProperty(token(property.name()), property.type(), true))
                             .toList();
-                    statements.add(new Stmt.ExternalClass(className, externalClass.javaBinaryName(),
-                            true, constructors, methods, properties));
+                    statements.add(new Stmt.ExternalClass(
+                            className, externalClass.javaBinaryName(), true, constructors, methods, properties));
                 }
                 case ClassExport classExport -> {
                     final var className = token(classExport.qualifiedName());
@@ -286,110 +323,185 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var dataComponents = new ArrayList<Stmt.ProductComponent>();
                     if (!classExport.dataClass() && !classExport.fields().isEmpty()) {
                         for (final var field : classExport.fields()) {
-                            fields.add(new Stmt.Field(token(field.name()), field.type(), null,
-                                    field.readOnly()));
+                            fields.add(new Stmt.Field(token(field.name()), field.type(), null, field.readOnly()));
                         }
                     } else {
                         // Older indexes have no field list. Reconstruct what the canonical
                         // constructor exposes; initialized fields and non-public constructors are
                         // not recoverable, so those declarations must not be used to derive facts.
-                        for (int i = 0; i < classExport.canonicalConstructorParameters().size(); i++) {
-                            final var fieldName = classExport.canonicalConstructorParameterNames().isEmpty()
-                                    ? "field" + i : classExport.canonicalConstructorParameterNames().get(i);
+                        for (int i = 0;
+                                i < classExport.canonicalConstructorParameters().size();
+                                i++) {
+                            final var fieldName = classExport
+                                            .canonicalConstructorParameterNames()
+                                            .isEmpty()
+                                    ? "field" + i
+                                    : classExport
+                                            .canonicalConstructorParameterNames()
+                                            .get(i);
                             if (classExport.dataClass()) {
-                                dataComponents.add(new Stmt.ProductComponent(token(fieldName),
-                                        classExport.canonicalConstructorParameters().get(i)));
+                                dataComponents.add(new Stmt.ProductComponent(
+                                        token(fieldName),
+                                        classExport
+                                                .canonicalConstructorParameters()
+                                                .get(i)));
                             } else {
-                                fields.add(new Stmt.Field(token(fieldName),
-                                        classExport.canonicalConstructorParameters().get(i)));
+                                fields.add(new Stmt.Field(
+                                        token(fieldName),
+                                        classExport
+                                                .canonicalConstructorParameters()
+                                                .get(i)));
                             }
                         }
                     }
                     final var contractUses = classExport.contracts().stream()
-                        .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
-                        .toList();
-                    final var constructor = new Stmt.Constructor(token("new"),
-                        classExport.canonicalConstructorPublic(), classExport.canonicalConstructorOnce());
-                    final var namedConstructors = classExport.namedConstructors().stream()
-                        .map(named -> new Stmt.NamedConstructor(token(named.name()),
-                            namedParameters(named.parameterNames(), named.signature().arity(), className.line()),
-                            named.signature(), true,
-                            List.of(), named.variadic()))
-                        .toList();
-                    final var methods = classExport.methods().stream()
-                        .map(method -> new Stmt.Method(token(method.name()),
-                            namedParameters(method.parameterNames(), method.signature().arity(), className.line()),
-                            method.signature(), true,
-                            method.mutating(), List.of(), List.of(), method.minimumArity(), method.variadic(),
-                            reconstructedRefinements(method.parameterEncodings()),
-                            reconstructedReturnRefinement(method.returnEncoding())))
-                        .toList();
-                    final var properties = classExport.properties().stream()
-                        .map(property -> new Stmt.Property(token(property.name()), property.type(), null,
-                                true, property.mutating(), null, null, null,
-                                classExport.dataClass()
-                                        && classExport.canonicalConstructorParameterNames()
-                                        .contains(property.name()), property.borrow()))
-                        .toList();
-                    final var patterns = classExport.patterns().stream()
-                            .map(pattern -> new Stmt.Pattern(token(pattern.name()),
-                                    pattern.outputs().stream()
-                                            .map(output -> new Stmt.PatternOutput(
-                                                    token(output.name()), output.type()))
-                                            .toList(),
-                                    null, List.of(), true, pattern.refutable()))
+                            .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
                             .toList();
-                    statements.add(new Stmt.ClassDecl(className, classExport.typeParameters(), contractUses,
-                        fields, properties, constructor, namedConstructors, methods, List.of(), patterns,
-                        true, classExport.effect(),
-                        List.of(), List.of(), List.of(), List.of(),
-                        classExport.literalSuffixes().stream()
-                                .map(suffix -> new Stmt.LiteralSuffix(token(suffix.name()),
-                                        suffix.factories().stream()
-                                                .map(factory -> new Stmt.LiteralSuffixFactory(
-                                                        factory.category(), factory.input(),
-                                                        factory.signed(),
-                                                        token(factory.constructorName())))
-                                                .toList()))
-                                .toList(),
-                        classExport.dataClass(), dataComponents, List.of(),
-                        classExport.canonicalConstructorEffects(), null, classExport.responseType(),
-                        classExport.onceConstructors(), classExport.scopedConstructors(),
-                        classExport.immutable() ? token("immutable") : null));
+                    final var constructor = new Stmt.Constructor(
+                            token("new"),
+                            classExport.canonicalConstructorPublic(),
+                            classExport.canonicalConstructorOnce());
+                    final var namedConstructors = classExport.namedConstructors().stream()
+                            .map(named -> new Stmt.NamedConstructor(
+                                    token(named.name()),
+                                    namedParameters(
+                                            named.parameterNames(),
+                                            named.signature().arity(),
+                                            className.line()),
+                                    named.signature(),
+                                    true,
+                                    List.of(),
+                                    named.variadic()))
+                            .toList();
+                    final var methods = classExport.methods().stream()
+                            .map(method -> new Stmt.Method(
+                                    token(method.name()),
+                                    namedParameters(
+                                            method.parameterNames(),
+                                            method.signature().arity(),
+                                            className.line()),
+                                    method.signature(),
+                                    true,
+                                    method.mutating(),
+                                    List.of(),
+                                    List.of(),
+                                    method.minimumArity(),
+                                    method.variadic(),
+                                    reconstructedRefinements(method.parameterEncodings()),
+                                    reconstructedReturnRefinement(method.returnEncoding())))
+                            .toList();
+                    final var properties = classExport.properties().stream()
+                            .map(property -> new Stmt.Property(
+                                    token(property.name()),
+                                    property.type(),
+                                    null,
+                                    true,
+                                    property.mutating(),
+                                    null,
+                                    null,
+                                    null,
+                                    classExport.dataClass()
+                                            && classExport
+                                                    .canonicalConstructorParameterNames()
+                                                    .contains(property.name()),
+                                    property.borrow()))
+                            .toList();
+                    final var patterns = classExport.patterns().stream()
+                            .map(pattern -> new Stmt.Pattern(
+                                    token(pattern.name()),
+                                    pattern.outputs().stream()
+                                            .map(output -> new Stmt.PatternOutput(token(output.name()), output.type()))
+                                            .toList(),
+                                    null,
+                                    List.of(),
+                                    true,
+                                    pattern.refutable()))
+                            .toList();
+                    statements.add(new Stmt.ClassDecl(
+                            className,
+                            classExport.typeParameters(),
+                            contractUses,
+                            fields,
+                            properties,
+                            constructor,
+                            namedConstructors,
+                            methods,
+                            List.of(),
+                            patterns,
+                            true,
+                            classExport.effect(),
+                            List.of(),
+                            List.of(),
+                            List.of(),
+                            List.of(),
+                            classExport.literalSuffixes().stream()
+                                    .map(suffix -> new Stmt.LiteralSuffix(
+                                            token(suffix.name()),
+                                            suffix.factories().stream()
+                                                    .map(factory -> new Stmt.LiteralSuffixFactory(
+                                                            factory.category(),
+                                                            factory.input(),
+                                                            factory.signed(),
+                                                            token(factory.constructorName())))
+                                                    .toList()))
+                                    .toList(),
+                            classExport.dataClass(),
+                            dataComponents,
+                            List.of(),
+                            classExport.canonicalConstructorEffects(),
+                            null,
+                            classExport.responseType(),
+                            classExport.onceConstructors(),
+                            classExport.scopedConstructors(),
+                            classExport.immutable() ? token("immutable") : null));
                 }
                 case ContractExport contract -> {
                     final var contractName = token(contract.qualifiedName());
                     final var methods = contract.methods().stream()
-                        .map(method -> new Stmt.ContractMethod(
-                                token(method.name()),
-                                namedParameters(method.parameterNames(), method.signature().arity(),
-                                        contractName.line()), method.signature(),
-                                method.mutating(), method.defaultMethod(), List.of(), List.of(),
-                                method.minimumArity(), method.variadic(), method.isStatic()))
-                        .toList();
+                            .map(method -> new Stmt.ContractMethod(
+                                    token(method.name()),
+                                    namedParameters(
+                                            method.parameterNames(),
+                                            method.signature().arity(),
+                                            contractName.line()),
+                                    method.signature(),
+                                    method.mutating(),
+                                    method.defaultMethod(),
+                                    List.of(),
+                                    List.of(),
+                                    method.minimumArity(),
+                                    method.variadic(),
+                                    method.isStatic()))
+                            .toList();
                     final var properties = contract.properties().stream()
-                        .map(property -> new Stmt.ContractProperty(
-                                token(property.name()),
-                                property.type(), property.mutating(), property.borrow()))
-                        .toList();
+                            .map(property -> new Stmt.ContractProperty(
+                                    token(property.name()), property.type(), property.mutating(), property.borrow()))
+                            .toList();
                     final var permittedClasses = contract.permittedClasses().stream()
-                        .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
-                        .toList();
+                            .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
+                            .toList();
                     final var requiredContracts = contract.requiredContracts().stream()
-                        .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
-                        .toList();
-                    statements.add(new Stmt.ContractDecl(contractName, contract.typeParameters(),
-                            requiredContracts, methods, properties, true,
-                            contract.sealed(), contract.higherKinded(), permittedClasses));
+                            .map(use -> new Stmt.ContractUse(token(use.qualifiedName()), use.typeArguments()))
+                            .toList();
+                    statements.add(new Stmt.ContractDecl(
+                            contractName,
+                            contract.typeParameters(),
+                            requiredContracts,
+                            methods,
+                            properties,
+                            true,
+                            contract.sealed(),
+                            contract.higherKinded(),
+                            permittedClasses));
                 }
                 case SumExport sum -> {
                     final var sumName = token(sum.qualifiedName());
                     final var cases = sum.cases().stream()
-                            .map(sumCase -> new Stmt.SumCase(token(sumCase.name()),
+                            .map(sumCase -> new Stmt.SumCase(
+                                    token(sumCase.name()),
                                     sumCase.typeParameters(),
                                     sumCase.payloads().stream()
-                                            .map(payload -> new Stmt.SumPayload(
-                                                    token(payload.name()), payload.type()))
+                                            .map(payload -> new Stmt.SumPayload(token(payload.name()), payload.type()))
                                             .toList()))
                             .toList();
                     statements.add(new Stmt.SumDecl(sumName, sum.typeParameters(), cases, true));
@@ -402,88 +514,131 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     statements.add(new Stmt.ProductDecl(productName, product.typeParameters(), components, true));
                 }
                 case EffectAliasExport alias -> {
-                    final var declaration = new Stmt.EffectAliasDecl(
-                            token(alias.qualifiedName()), alias.expansion(), true);
+                    final var declaration =
+                            new Stmt.EffectAliasDecl(token(alias.qualifiedName()), alias.expansion(), true);
                     declaration.setExpansion(alias.expansion());
                     statements.add(declaration);
                 }
                 case NewtypeExport newtype -> {
                     final Expr validator = newtype.validated()
-                            ? new Expr.Literal(new ImportedPredicate(
-                                    newtype.predicateEncoding() == null
-                                            ? "" : newtype.predicateEncoding()),
+                            ? new Expr.Literal(
+                                    new ImportedPredicate(
+                                            newtype.predicateEncoding() == null ? "" : newtype.predicateEncoding()),
                                     TypeDescriptor.ofString())
                             : null;
-                    statements.add(new Stmt.NewtypeDecl(token(newtype.qualifiedName()),
-                            newtype.typeParameters(), newtype.underlyingType(), validator, true,
+                    statements.add(new Stmt.NewtypeDecl(
+                            token(newtype.qualifiedName()),
+                            newtype.typeParameters(),
+                            newtype.underlyingType(),
+                            validator,
+                            true,
                             List.of()));
-                    NewtypeRepresentations.register(newtype.qualifiedName(),
-                            newtype.typeParameters(), newtype.underlyingType());
+                    NewtypeRepresentations.register(
+                            newtype.qualifiedName(), newtype.typeParameters(), newtype.underlyingType());
                 }
                 case WitnessExport witness -> {
-                    final var methods = witness.methods().stream().map(method -> {
-                        final var source = new Stmt.Function(token(method.requirementName()),
-                                namedParameters(method.methodParameterNames(),
-                                        method.methodSignature().arity(), 0), method.methodSignature(),
-                                List.of(), false, List.of(), method.minimumArity(), method.variadic());
-                        final var helperName = token(method.helperName());
-                        final var helperParameters = new ArrayList<Token>();
-                        if (!witness.higherKinded() && !method.isStatic()) {
-                            helperParameters.add(new Token(TokenType.THIS, "this", null, -1));
-                            helperParameters.addAll(parameterNames(method.helperType().arity(), 0)
-                                    .stream().skip(1).toList());
-                        } else {
-                            helperParameters.addAll(namedParameters(method.methodParameterNames(),
-                                    method.helperType().arity(), 0));
-                        }
-                        final var helper = new Stmt.Function(helperName, helperParameters,
-                                method.helperType(), List.of(), false, List.of(),
-                                method.helperMinimumArity(), method.variadic());
-                        return new Stmt.WitnessMethod(token(method.requirementName()), source, helper,
-                                method.isStatic());
-                    }).toList();
+                    final var methods = witness.methods().stream()
+                            .map(method -> {
+                                final var source = new Stmt.Function(
+                                        token(method.requirementName()),
+                                        namedParameters(
+                                                method.methodParameterNames(),
+                                                method.methodSignature().arity(),
+                                                0),
+                                        method.methodSignature(),
+                                        List.of(),
+                                        false,
+                                        List.of(),
+                                        method.minimumArity(),
+                                        method.variadic());
+                                final var helperName = token(method.helperName());
+                                final var helperParameters = new ArrayList<Token>();
+                                if (!witness.higherKinded() && !method.isStatic()) {
+                                    helperParameters.add(new Token(TokenType.THIS, "this", null, -1));
+                                    helperParameters.addAll(
+                                            parameterNames(method.helperType().arity(), 0).stream()
+                                                    .skip(1)
+                                                    .toList());
+                                } else {
+                                    helperParameters.addAll(namedParameters(
+                                            method.methodParameterNames(),
+                                            method.helperType().arity(),
+                                            0));
+                                }
+                                final var helper = new Stmt.Function(
+                                        helperName,
+                                        helperParameters,
+                                        method.helperType(),
+                                        List.of(),
+                                        false,
+                                        List.of(),
+                                        method.helperMinimumArity(),
+                                        method.variadic());
+                                return new Stmt.WitnessMethod(
+                                        token(method.requirementName()), source, helper, method.isStatic());
+                            })
+                            .toList();
                     final var loadedName = simpleName(witness.qualifiedName());
-                    final var named = !loadedName.startsWith("$zeron$witness$")
-                            && !loadedName.startsWith("$zeron$default$");
-                    statements.add(new Stmt.Witness(token(loadedName),
-                            named ? token(loadedName) : null, named, witness.defaultWitness(),
-                            witness.typeParameters(), witness.contractType(), witness.targetType(),
-                            methods, witness.derived(), witness.requirements().stream()
+                    final var named =
+                            !loadedName.startsWith("$zeron$witness$") && !loadedName.startsWith("$zeron$default$");
+                    statements.add(new Stmt.Witness(
+                            token(loadedName),
+                            named ? token(loadedName) : null,
+                            named,
+                            witness.defaultWitness(),
+                            witness.typeParameters(),
+                            witness.contractType(),
+                            witness.targetType(),
+                            methods,
+                            witness.derived(),
+                            witness.requirements().stream()
                                     .map(requirement -> new Stmt.WitnessRequirement(
                                             requirement.contractType(), requirement.targetType()))
-                                    .toList(), witness.higherKinded(), null, false));
+                                    .toList(),
+                            witness.higherKinded(),
+                            null,
+                            false));
                 }
             }
         }
         final var documentation = documentationByQualifiedName();
         return declarationsByPackage.entrySet().stream()
-            .map(entry -> {
-                final var packageName = entry.getKey();
-                final var docs = new LinkedHashMap<Token, String>();
-                for (final var member : NamespaceMembers.flatten(entry.getValue())) {
-                    final var declaration = member.declaration();
-                    final var name = declarationToken(declaration);
-                    if (name == null) continue;
-                    final var qualifiedName = member.namespaceName() == null
-                            ? qualify(packageName, name.lexeme())
-                            : NamespaceMembers.qualifiedName(packageName, member.namespaceName(),
-                                    name.lexeme());
-                    final var markdown = documentation.get(qualifiedName);
-                    if (markdown != null) docs.put(name, markdown);
-                }
-                final var annotationSites = declarations.stream()
-                        .filter(AnnotationApplicationExport.class::isInstance)
-                        .map(AnnotationApplicationExport.class::cast)
-                        .filter(annotation -> annotation.packageName().equals(packageName))
-                        .map(annotation -> new Stmt.AnnotationSite(annotation.target(), annotation.targetName(),
-                                annotation.signature(), annotation.parameterIndex(), true,
-                                List.of(annotationApplication(annotation))))
-                        .toList();
-                return new CompilationUnit(sourceLabel + "#" + packageName, packageName,
-                        List.<ImportDeclaration>of(), entry.getValue(), true, docs, annotationSites);
-            })
-            .toList();
-        }
+                .map(entry -> {
+                    final var packageName = entry.getKey();
+                    final var docs = new LinkedHashMap<Token, String>();
+                    for (final var member : NamespaceMembers.flatten(entry.getValue())) {
+                        final var declaration = member.declaration();
+                        final var name = declarationToken(declaration);
+                        if (name == null) continue;
+                        final var qualifiedName = member.namespaceName() == null
+                                ? qualify(packageName, name.lexeme())
+                                : NamespaceMembers.qualifiedName(packageName, member.namespaceName(), name.lexeme());
+                        final var markdown = documentation.get(qualifiedName);
+                        if (markdown != null) docs.put(name, markdown);
+                    }
+                    final var annotationSites = declarations.stream()
+                            .filter(AnnotationApplicationExport.class::isInstance)
+                            .map(AnnotationApplicationExport.class::cast)
+                            .filter(annotation -> annotation.packageName().equals(packageName))
+                            .map(annotation -> new Stmt.AnnotationSite(
+                                    annotation.target(),
+                                    annotation.targetName(),
+                                    annotation.signature(),
+                                    annotation.parameterIndex(),
+                                    true,
+                                    List.of(annotationApplication(annotation))))
+                            .toList();
+                    return new CompilationUnit(
+                            sourceLabel + "#" + packageName,
+                            packageName,
+                            List.<ImportDeclaration>of(),
+                            entry.getValue(),
+                            true,
+                            docs,
+                            annotationSites);
+                })
+                .toList();
+    }
 
     private static Token declarationToken(final Stmt declaration) {
         return switch (declaration) {
@@ -501,9 +656,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         };
     }
 
-    public sealed interface ExportedDeclaration permits NamespacedDeclaration, ClassExport, ContractExport,
-            SumExport, ProductExport, NewtypeExport, WitnessExport, ExternalClassExport, DocumentationExport,
-            AnnotationDeclarationExport, AnnotationApplicationExport, ModelExport, EffectAliasExport {
+    public sealed interface ExportedDeclaration
+            permits NamespacedDeclaration,
+                    ClassExport,
+                    ContractExport,
+                    SumExport,
+                    ProductExport,
+                    NewtypeExport,
+                    WitnessExport,
+                    ExternalClassExport,
+                    DocumentationExport,
+                    AnnotationDeclarationExport,
+                    AnnotationApplicationExport,
+                    ModelExport,
+                    EffectAliasExport {
         String qualifiedName();
     }
 
@@ -517,8 +683,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record DocumentationExport(String qualifiedName, String markdown)
-            implements ExportedDeclaration {
+    public record DocumentationExport(String qualifiedName, String markdown) implements ExportedDeclaration {
         public DocumentationExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(markdown);
@@ -526,9 +691,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record AnnotationDeclarationExport(String qualifiedName, boolean isPublic,
-                                              List<Stmt.AnnotationTarget> targets,
-                                              List<AnnotationParameterExport> parameters)
+    public record AnnotationDeclarationExport(
+            String qualifiedName,
+            boolean isPublic,
+            List<Stmt.AnnotationTarget> targets,
+            List<AnnotationParameterExport> parameters)
             implements ExportedDeclaration {
         public AnnotationDeclarationExport {
             Objects.requireNonNull(qualifiedName);
@@ -537,19 +704,22 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record AnnotationParameterExport(String name, TypeDescriptor type,
-                                            AnnotationConstant defaultValue) {
+    public record AnnotationParameterExport(String name, TypeDescriptor type, AnnotationConstant defaultValue) {
         public AnnotationParameterExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(type);
         }
     }
 
-    public record AnnotationApplicationExport(String qualifiedName, String packageName,
-                                              Stmt.AnnotationTarget target,
-                                              String targetName, String signature, int parameterIndex,
-                                              String annotationQualifiedName,
-                                              List<AnnotationArgumentExport> arguments)
+    public record AnnotationApplicationExport(
+            String qualifiedName,
+            String packageName,
+            Stmt.AnnotationTarget target,
+            String targetName,
+            String signature,
+            int parameterIndex,
+            String annotationQualifiedName,
+            List<AnnotationArgumentExport> arguments)
             implements ExportedDeclaration {
         public AnnotationApplicationExport {
             Objects.requireNonNull(qualifiedName);
@@ -569,16 +739,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public sealed interface NamespacedDeclaration extends ExportedDeclaration permits FunctionExport, ExtensionExport, ValueExport {
+    public sealed interface NamespacedDeclaration extends ExportedDeclaration
+            permits FunctionExport, ExtensionExport, ValueExport {
         String namespaceName();
+
         String jvmOwner();
     }
 
-    public record ValueExport(String qualifiedName,
-                              String jvmOwner,
-                              String initializationOwner,
-                              String namespaceName,
-                              TypeDescriptor type) implements NamespacedDeclaration {
+    public record ValueExport(
+            String qualifiedName,
+            String jvmOwner,
+            String initializationOwner,
+            String namespaceName,
+            TypeDescriptor type)
+            implements NamespacedDeclaration {
         public ValueExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(jvmOwner);
@@ -593,12 +767,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// class, which is exported alongside it as a `ClassExport`. This record preserves the
     /// declaration, so tools can report the mapping and changes to external names stay visible to
     /// consumers across compilations.
-    public record ModelExport(String qualifiedName,
-                              String implementationClassName,
-                              TypeDescriptor targetType,
-                              ContractUseExport contract,
-                              List<ModelFieldExport> fields,
-                              List<ModelAssignmentExport> assignments)
+    public record ModelExport(
+            String qualifiedName,
+            String implementationClassName,
+            TypeDescriptor targetType,
+            ContractUseExport contract,
+            List<ModelFieldExport> fields,
+            List<ModelAssignmentExport> assignments)
             implements ExportedDeclaration {
         public ModelExport {
             Objects.requireNonNull(qualifiedName);
@@ -611,8 +786,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     /// One property mapping of a model, keyed by the property's stable identity text.
-    public record ModelFieldExport(String propertyId, String externalName,
-                                   List<ModelFieldAnnotationExport> annotations) {
+    public record ModelFieldExport(
+            String propertyId, String externalName, List<ModelFieldAnnotationExport> annotations) {
         public ModelFieldExport {
             Objects.requireNonNull(propertyId);
             Objects.requireNonNull(externalName);
@@ -625,8 +800,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     /// One annotation written on a model's field-mapping clause.
-    public record ModelFieldAnnotationExport(String annotationQualifiedName,
-                                             List<AnnotationArgumentExport> arguments) {
+    public record ModelFieldAnnotationExport(String annotationQualifiedName, List<AnnotationArgumentExport> arguments) {
         public ModelFieldAnnotationExport {
             Objects.requireNonNull(annotationQualifiedName);
             arguments = List.copyOf(arguments);
@@ -641,11 +815,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ExternalClassExport(String qualifiedName,
-                                      String javaBinaryName,
-                                      List<ExternalConstructorExport> constructors,
-                                      List<ExternalMethodExport> methods,
-                                      List<ExternalStaticPropertyExport> staticProperties)
+    public record ExternalClassExport(
+            String qualifiedName,
+            String javaBinaryName,
+            List<ExternalConstructorExport> constructors,
+            List<ExternalMethodExport> methods,
+            List<ExternalStaticPropertyExport> staticProperties)
             implements ExportedDeclaration {
         public ExternalClassExport {
             Objects.requireNonNull(qualifiedName);
@@ -660,8 +835,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ExternalConstructorExport(List<TypeDescriptor> parameterTypes,
-                                            List<ExternalExceptionMappingExport> exceptionMappings) {
+    public record ExternalConstructorExport(
+            List<TypeDescriptor> parameterTypes, List<ExternalExceptionMappingExport> exceptionMappings) {
         public ExternalConstructorExport {
             parameterTypes = List.copyOf(parameterTypes);
             exceptionMappings = List.copyOf(exceptionMappings);
@@ -672,16 +847,18 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ExternalMethodExport(FunctionDescriptor signature, boolean isStatic, boolean mutating,
-                                       List<ExternalExceptionMappingExport> exceptionMappings) {
+    public record ExternalMethodExport(
+            FunctionDescriptor signature,
+            boolean isStatic,
+            boolean mutating,
+            List<ExternalExceptionMappingExport> exceptionMappings) {
         public ExternalMethodExport {
             Objects.requireNonNull(signature);
             exceptionMappings = List.copyOf(exceptionMappings);
         }
     }
 
-    public record ExternalExceptionMappingExport(String exceptionType, String effectType,
-                                                 String constructorName) {}
+    public record ExternalExceptionMappingExport(String exceptionType, String effectType, String constructorName) {}
 
     public record ExternalStaticPropertyExport(String name, TypeDescriptor type) {
         public ExternalStaticPropertyExport {
@@ -690,12 +867,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ExtensionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                                 TypeDescriptor receiverType, int receiverTypeParameterCount,
-                                 FunctionDescriptor signature, boolean mutating, int minimumArity,
-                                 boolean variadic, boolean property,
-                                 List<String> parameterNames,
-                                 List<String> parameterEncodings) implements NamespacedDeclaration {
+    public record ExtensionExport(
+            String qualifiedName,
+            String jvmOwner,
+            String namespaceName,
+            TypeDescriptor receiverType,
+            int receiverTypeParameterCount,
+            FunctionDescriptor signature,
+            boolean mutating,
+            int minimumArity,
+            boolean variadic,
+            boolean property,
+            List<String> parameterNames,
+            List<String> parameterEncodings)
+            implements NamespacedDeclaration {
         public ExtensionExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(jvmOwner);
@@ -704,10 +889,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             Objects.requireNonNull(signature);
             parameterNames = List.copyOf(parameterNames);
             parameterEncodings = Stmt.alignedList(parameterEncodings);
-            if (parameterEncodings != null && !parameterEncodings.isEmpty()
+            if (parameterEncodings != null
+                    && !parameterEncodings.isEmpty()
                     && parameterEncodings.size() != signature.arity()) {
-                throw new IllegalArgumentException(
-                        "Extension parameter refinements must match its signature.");
+                throw new IllegalArgumentException("Extension parameter refinements must match its signature.");
             }
             if (!parameterNames.isEmpty() && parameterNames.size() != signature.arity()) {
                 throw new IllegalArgumentException("Extension parameter names must match its signature.");
@@ -715,62 +900,120 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             if (signature.parameters().isEmpty()
                     || receiverTypeParameterCount < 0
                     || receiverTypeParameterCount > signature.typeParameters().size()
-                    || property && (mutating || signature.parameters().size() != 1
-                            || minimumArity != 0 || variadic)) {
+                    || property && (mutating || signature.parameters().size() != 1 || minimumArity != 0 || variadic)) {
                 throw new IllegalArgumentException("Invalid extension export.");
             }
-            validateMinimumArity(TypeDescriptor.functionOf(signature.name(), signature.returnType(),
-                    signature.parameters().subList(1, signature.parameters().size())
-                            .toArray(TypeDescriptor[]::new)),
-                    minimumArity, variadic);
+            validateMinimumArity(
+                    TypeDescriptor.functionOf(
+                            signature.name(),
+                            signature.returnType(),
+                            signature
+                                    .parameters()
+                                    .subList(1, signature.parameters().size())
+                                    .toArray(TypeDescriptor[]::new)),
+                    minimumArity,
+                    variadic);
         }
 
-        public ExtensionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                               TypeDescriptor receiverType, int receiverTypeParameterCount,
-                               FunctionDescriptor signature, boolean mutating, int minimumArity,
-                               boolean variadic, boolean property,
-                               List<String> parameterNames) {
-            this(qualifiedName, jvmOwner, namespaceName, receiverType, receiverTypeParameterCount,
-                    signature, mutating, minimumArity, variadic, property, parameterNames, null);
+        public ExtensionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                TypeDescriptor receiverType,
+                int receiverTypeParameterCount,
+                FunctionDescriptor signature,
+                boolean mutating,
+                int minimumArity,
+                boolean variadic,
+                boolean property,
+                List<String> parameterNames) {
+            this(
+                    qualifiedName,
+                    jvmOwner,
+                    namespaceName,
+                    receiverType,
+                    receiverTypeParameterCount,
+                    signature,
+                    mutating,
+                    minimumArity,
+                    variadic,
+                    property,
+                    parameterNames,
+                    null);
         }
 
-        public ExtensionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                               TypeDescriptor receiverType, int receiverTypeParameterCount,
-                               FunctionDescriptor signature, boolean mutating, int minimumArity,
-                               boolean variadic) {
-            this(qualifiedName, jvmOwner, namespaceName, receiverType, receiverTypeParameterCount,
-                    signature, mutating, minimumArity, variadic, false, List.of());
+        public ExtensionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                TypeDescriptor receiverType,
+                int receiverTypeParameterCount,
+                FunctionDescriptor signature,
+                boolean mutating,
+                int minimumArity,
+                boolean variadic) {
+            this(
+                    qualifiedName,
+                    jvmOwner,
+                    namespaceName,
+                    receiverType,
+                    receiverTypeParameterCount,
+                    signature,
+                    mutating,
+                    minimumArity,
+                    variadic,
+                    false,
+                    List.of());
         }
 
-        public ExtensionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                               TypeDescriptor receiverType, int receiverTypeParameterCount,
-                               FunctionDescriptor signature, boolean mutating, int minimumArity,
-                               boolean variadic, boolean property) {
-            this(qualifiedName, jvmOwner, namespaceName, receiverType, receiverTypeParameterCount,
-                    signature, mutating, minimumArity, variadic, property, List.of());
+        public ExtensionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                TypeDescriptor receiverType,
+                int receiverTypeParameterCount,
+                FunctionDescriptor signature,
+                boolean mutating,
+                int minimumArity,
+                boolean variadic,
+                boolean property) {
+            this(
+                    qualifiedName,
+                    jvmOwner,
+                    namespaceName,
+                    receiverType,
+                    receiverTypeParameterCount,
+                    signature,
+                    mutating,
+                    minimumArity,
+                    variadic,
+                    property,
+                    List.of());
         }
     }
 
-    public record FunctionExport(String qualifiedName,
-                                 String jvmOwner,
-                                 String namespaceName,
-                                 FunctionDescriptor signature,
-                                 int minimumArity,
-                                 boolean variadic,
-                                 List<String> parameterNames,
-                                 String predicateEncoding,
-                                 List<String> parameterEncodings,
-                                 String returnEncoding) implements NamespacedDeclaration {
+    public record FunctionExport(
+            String qualifiedName,
+            String jvmOwner,
+            String namespaceName,
+            FunctionDescriptor signature,
+            int minimumArity,
+            boolean variadic,
+            List<String> parameterNames,
+            String predicateEncoding,
+            List<String> parameterEncodings,
+            String returnEncoding)
+            implements NamespacedDeclaration {
         public FunctionExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(jvmOwner);
             Objects.requireNonNull(signature);
             parameterNames = List.copyOf(parameterNames);
             parameterEncodings = Stmt.alignedList(parameterEncodings);
-            if (parameterEncodings != null && !parameterEncodings.isEmpty()
+            if (parameterEncodings != null
+                    && !parameterEncodings.isEmpty()
                     && parameterEncodings.size() != signature.arity()) {
-                throw new IllegalArgumentException(
-                        "Function parameter refinements must match its signature.");
+                throw new IllegalArgumentException("Function parameter refinements must match its signature.");
             }
             if (!parameterNames.isEmpty() && parameterNames.size() != signature.arity()) {
                 throw new IllegalArgumentException("Function parameter names must match its signature.");
@@ -780,46 +1023,84 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             validateMinimumArity(signature, minimumArity, variadic);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature, int minimumArity, boolean variadic,
-                              List<String> parameterNames, String predicateEncoding,
-                              List<String> parameterEncodings) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic,
-                    parameterNames, predicateEncoding, parameterEncodings, null);
+        public FunctionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                FunctionDescriptor signature,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames,
+                String predicateEncoding,
+                List<String> parameterEncodings) {
+            this(
+                    qualifiedName,
+                    jvmOwner,
+                    namespaceName,
+                    signature,
+                    minimumArity,
+                    variadic,
+                    parameterNames,
+                    predicateEncoding,
+                    parameterEncodings,
+                    null);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature, int minimumArity, boolean variadic,
-                              List<String> parameterNames, String predicateEncoding) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic,
-                    parameterNames, predicateEncoding, null);
+        public FunctionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                FunctionDescriptor signature,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames,
+                String predicateEncoding) {
+            this(
+                    qualifiedName,
+                    jvmOwner,
+                    namespaceName,
+                    signature,
+                    minimumArity,
+                    variadic,
+                    parameterNames,
+                    predicateEncoding,
+                    null);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature, int minimumArity, boolean variadic,
-                              List<String> parameterNames) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic,
-                    parameterNames, null);
+        public FunctionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                FunctionDescriptor signature,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames) {
+            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic, parameterNames, null);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature, int minimumArity, boolean variadic) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic,
-                    List.of(), null);
+        public FunctionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                FunctionDescriptor signature,
+                int minimumArity,
+                boolean variadic) {
+            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, variadic, List.of(), null);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, signature.arity(), false,
-                    List.of(), null);
+        public FunctionExport(
+                String qualifiedName, String jvmOwner, String namespaceName, FunctionDescriptor signature) {
+            this(qualifiedName, jvmOwner, namespaceName, signature, signature.arity(), false, List.of(), null);
         }
 
-        public FunctionExport(String qualifiedName, String jvmOwner, String namespaceName,
-                              FunctionDescriptor signature, int minimumArity) {
-            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, false,
-                    List.of(), null);
+        public FunctionExport(
+                String qualifiedName,
+                String jvmOwner,
+                String namespaceName,
+                FunctionDescriptor signature,
+                int minimumArity) {
+            this(qualifiedName, jvmOwner, namespaceName, signature, minimumArity, false, List.of(), null);
         }
-
     }
 
     /// A declared field, including fields with initializers. `canonicalConstructorParameters` is
@@ -832,7 +1113,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public enum ImmutabilityState { IMMUTABLE, NOT_IMMUTABLE, CONDITIONAL }
+    public enum ImmutabilityState {
+        IMMUTABLE,
+        NOT_IMMUTABLE,
+        CONDITIONAL
+    }
 
     public sealed interface ImmutabilityRequirementExport
             permits ParameterRequirementExport, ExternalRequirementExport {}
@@ -853,8 +1138,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ImmutabilityFactExport(ImmutabilityState state,
-                                         List<ImmutabilityRequirementExport> requirements) {
+    public record ImmutabilityFactExport(ImmutabilityState state, List<ImmutabilityRequirementExport> requirements) {
         public static final ImmutabilityFactExport IMMUTABLE =
                 new ImmutabilityFactExport(ImmutabilityState.IMMUTABLE, List.of());
         public static final ImmutabilityFactExport NOT_IMMUTABLE =
@@ -864,87 +1148,123 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             Objects.requireNonNull(state);
             requirements = List.copyOf(requirements);
             if ((state == ImmutabilityState.CONDITIONAL) != !requirements.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Only a conditional immutability fact carries requirements.");
+                throw new IllegalArgumentException("Only a conditional immutability fact carries requirements.");
             }
         }
 
-        public static ImmutabilityFactExport conditional(
-                final List<ImmutabilityRequirementExport> requirements) {
-            return requirements.isEmpty() ? IMMUTABLE
+        public static ImmutabilityFactExport conditional(final List<ImmutabilityRequirementExport> requirements) {
+            return requirements.isEmpty()
+                    ? IMMUTABLE
                     : new ImmutabilityFactExport(ImmutabilityState.CONDITIONAL, requirements);
         }
     }
 
-    public record ClassExport(String qualifiedName,
-                              List<TypeParameterDescriptor> typeParameters,
-                              List<ContractUseExport> contracts,
-                              List<TypeDescriptor> canonicalConstructorParameters,
-                              List<String> canonicalConstructorParameterNames,
-                              boolean canonicalConstructorPublic,
-                              boolean effect,
-                              List<NamedConstructorExport> namedConstructors,
-                              List<MethodExport> methods,
-                              List<PropertyExport> properties,
-                              List<PatternExport> patterns,
-                              List<LiteralSuffixExport> literalSuffixes,
-                              boolean dataClass,
-                              List<TypeDescriptor> canonicalConstructorEffects,
-                              TypeDescriptor responseType,
-                              List<FieldExport> fields,
-                              ImmutabilityFactExport immutability,
-                              boolean canonicalConstructorOnce,
-                              boolean onceConstructors,
-                              boolean scopedConstructors,
-                              boolean immutable)
+    public record ClassExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ContractUseExport> contracts,
+            List<TypeDescriptor> canonicalConstructorParameters,
+            List<String> canonicalConstructorParameterNames,
+            boolean canonicalConstructorPublic,
+            boolean effect,
+            List<NamedConstructorExport> namedConstructors,
+            List<MethodExport> methods,
+            List<PropertyExport> properties,
+            List<PatternExport> patterns,
+            List<LiteralSuffixExport> literalSuffixes,
+            boolean dataClass,
+            List<TypeDescriptor> canonicalConstructorEffects,
+            TypeDescriptor responseType,
+            List<FieldExport> fields,
+            ImmutabilityFactExport immutability,
+            boolean canonicalConstructorOnce,
+            boolean onceConstructors,
+            boolean scopedConstructors,
+            boolean immutable)
             implements ExportedDeclaration {
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns,
-                           List<LiteralSuffixExport> literalSuffixes,
-                           boolean dataClass,
-                           List<TypeDescriptor> canonicalConstructorEffects,
-                           TypeDescriptor responseType,
-                           List<FieldExport> fields,
-                           ImmutabilityFactExport immutability,
-                           boolean canonicalConstructorOnce) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, responseType, fields, immutability,
-                    canonicalConstructorOnce, false, false, false);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns,
+                List<LiteralSuffixExport> literalSuffixes,
+                boolean dataClass,
+                List<TypeDescriptor> canonicalConstructorEffects,
+                TypeDescriptor responseType,
+                List<FieldExport> fields,
+                ImmutabilityFactExport immutability,
+                boolean canonicalConstructorOnce) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    literalSuffixes,
+                    dataClass,
+                    canonicalConstructorEffects,
+                    responseType,
+                    fields,
+                    immutability,
+                    canonicalConstructorOnce,
+                    false,
+                    false,
+                    false);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns,
-                           List<LiteralSuffixExport> literalSuffixes,
-                           boolean dataClass,
-                           List<TypeDescriptor> canonicalConstructorEffects,
-                           TypeDescriptor responseType,
-                           List<FieldExport> fields,
-                           ImmutabilityFactExport immutability) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, responseType, fields, immutability,
-                    false, false, false, false);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns,
+                List<LiteralSuffixExport> literalSuffixes,
+                boolean dataClass,
+                List<TypeDescriptor> canonicalConstructorEffects,
+                TypeDescriptor responseType,
+                List<FieldExport> fields,
+                ImmutabilityFactExport immutability) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    literalSuffixes,
+                    dataClass,
+                    canonicalConstructorEffects,
+                    responseType,
+                    fields,
+                    immutability,
+                    false,
+                    false,
+                    false,
+                    false);
         }
 
         public ClassExport {
@@ -969,157 +1289,256 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             fields = List.copyOf(fields);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns,
-                           List<LiteralSuffixExport> literalSuffixes,
-                           boolean dataClass,
-                           List<TypeDescriptor> canonicalConstructorEffects) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, canonicalConstructorEffects, null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns,
+                List<LiteralSuffixExport> literalSuffixes,
+                boolean dataClass,
+                List<TypeDescriptor> canonicalConstructorEffects) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    literalSuffixes,
+                    dataClass,
+                    canonicalConstructorEffects,
+                    null,
+                    List.of(),
+                    null);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns,
-                           List<LiteralSuffixExport> literalSuffixes,
-                           boolean dataClass) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes,
-                    dataClass, List.of(), null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns,
+                List<LiteralSuffixExport> literalSuffixes,
+                boolean dataClass) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    literalSuffixes,
+                    dataClass,
+                    List.of(),
+                    null,
+                    List.of(),
+                    null);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, List.of(), false,
-                    List.of(), null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    List.of(),
+                    false,
+                    List.of(),
+                    null,
+                    List.of(),
+                    null);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           List<String> canonicalConstructorParameterNames,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns,
-                           List<LiteralSuffixExport> literalSuffixes) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    canonicalConstructorParameterNames, canonicalConstructorPublic, effect,
-                    namedConstructors, methods, properties, patterns, literalSuffixes, false,
-                    List.of(), null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                List<String> canonicalConstructorParameterNames,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns,
+                List<LiteralSuffixExport> literalSuffixes) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    canonicalConstructorParameterNames,
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    literalSuffixes,
+                    false,
+                    List.of(),
+                    null,
+                    List.of(),
+                    null);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters,
-                    List.of(), canonicalConstructorPublic, effect, namedConstructors, methods, properties,
-                    List.of(), List.of(), false, List.of(), null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    List.of(),
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    List.of(),
+                    List.of(),
+                    false,
+                    List.of(),
+                    null,
+                    List.of(),
+                    null);
         }
 
-        public ClassExport(String qualifiedName,
-                           List<TypeParameterDescriptor> typeParameters,
-                           List<ContractUseExport> contracts,
-                           List<TypeDescriptor> canonicalConstructorParameters,
-                           boolean canonicalConstructorPublic,
-                           boolean effect,
-                           List<NamedConstructorExport> namedConstructors,
-                           List<MethodExport> methods,
-                           List<PropertyExport> properties,
-                           List<PatternExport> patterns) {
-            this(qualifiedName, typeParameters, contracts, canonicalConstructorParameters, List.of(),
-                    canonicalConstructorPublic, effect, namedConstructors, methods, properties, patterns,
-                    List.of(), false, List.of(), null, List.of(), null);
+        public ClassExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> contracts,
+                List<TypeDescriptor> canonicalConstructorParameters,
+                boolean canonicalConstructorPublic,
+                boolean effect,
+                List<NamedConstructorExport> namedConstructors,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                List<PatternExport> patterns) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contracts,
+                    canonicalConstructorParameters,
+                    List.of(),
+                    canonicalConstructorPublic,
+                    effect,
+                    namedConstructors,
+                    methods,
+                    properties,
+                    patterns,
+                    List.of(),
+                    false,
+                    List.of(),
+                    null,
+                    List.of(),
+                    null);
         }
     }
 
     /// Where a suffix provider comes from. Built-in providers and library providers differ only in
     /// origin and visibility, not in resolution semantics.
-    public enum LiteralSuffixOrigin { INTRINSIC, CLASS, NEWTYPE }
+    public enum LiteralSuffixOrigin {
+        INTRINSIC,
+        CLASS,
+        NEWTYPE
+    }
 
-    public record LiteralSuffixExport(String name, LiteralSuffixOrigin origin,
-                                      List<LiteralSuffixFactoryExport> factories) {
+    public record LiteralSuffixExport(
+            String name, LiteralSuffixOrigin origin, List<LiteralSuffixFactoryExport> factories) {
         public LiteralSuffixExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(origin);
             factories = List.copyOf(factories);
         }
 
-        public LiteralSuffixExport(final String name,
-                                   final List<LiteralSuffixFactoryExport> factories) {
+        public LiteralSuffixExport(final String name, final List<LiteralSuffixFactoryExport> factories) {
             this(name, LiteralSuffixOrigin.CLASS, factories);
         }
     }
 
     /// One factory per literal category. `input` is null when the declaration omitted an explicit
     /// input form and the factory parameter type supplies the shipped scalar meaning.
-    public record LiteralSuffixFactoryExport(Stmt.LiteralSuffixCategory category,
-                                             Stmt.LiteralSuffixInput input,
-                                             boolean signed, String constructorName) {
+    public record LiteralSuffixFactoryExport(
+            Stmt.LiteralSuffixCategory category,
+            Stmt.LiteralSuffixInput input,
+            boolean signed,
+            String constructorName) {
         public LiteralSuffixFactoryExport {
             Objects.requireNonNull(category);
             Objects.requireNonNull(constructorName);
         }
 
-        public LiteralSuffixFactoryExport(final Stmt.LiteralSuffixCategory category,
-                                          final boolean stringInput,
-                                          final String constructorName) {
-            this(category, stringInput ? Stmt.LiteralSuffixInput.TEXT : null, false,
-                    constructorName);
+        public LiteralSuffixFactoryExport(
+                final Stmt.LiteralSuffixCategory category, final boolean stringInput, final String constructorName) {
+            this(category, stringInput ? Stmt.LiteralSuffixInput.TEXT : null, false, constructorName);
         }
 
-        public boolean stringInput() { return input == Stmt.LiteralSuffixInput.TEXT; }
+        public boolean stringInput() {
+            return input == Stmt.LiteralSuffixInput.TEXT;
+        }
     }
 
-    public record ContractExport(String qualifiedName,
-                                 List<TypeParameterDescriptor> typeParameters,
-                                 List<ContractUseExport> requiredContracts,
-                                 List<MethodExport> methods,
-                                 List<PropertyExport> properties,
-                                 boolean sealed,
-                                 boolean higherKinded,
-                                 List<ContractUseExport> permittedClasses,
-                                 ImmutabilityFactExport immutability) implements ExportedDeclaration {
+    public record ContractExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ContractUseExport> requiredContracts,
+            List<MethodExport> methods,
+            List<PropertyExport> properties,
+            boolean sealed,
+            boolean higherKinded,
+            List<ContractUseExport> permittedClasses,
+            ImmutabilityFactExport immutability)
+            implements ExportedDeclaration {
         public ContractExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -1129,39 +1548,51 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             permittedClasses = List.copyOf(permittedClasses);
         }
 
-        public ContractExport(String qualifiedName,
-                              List<TypeParameterDescriptor> typeParameters,
-                              List<MethodExport> methods,
-                              List<PropertyExport> properties) {
-            this(qualifiedName, typeParameters, List.of(), methods, properties,
-                    false, false, List.of(), null);
+        public ContractExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<MethodExport> methods,
+                List<PropertyExport> properties) {
+            this(qualifiedName, typeParameters, List.of(), methods, properties, false, false, List.of(), null);
         }
 
-        public ContractExport(String qualifiedName,
-                              List<TypeParameterDescriptor> typeParameters,
-                              List<MethodExport> methods,
-                              List<PropertyExport> properties,
-                              boolean sealed,
-                              List<ContractUseExport> permittedClasses) {
-            this(qualifiedName, typeParameters, List.of(), methods, properties,
-                    sealed, false, permittedClasses, null);
+        public ContractExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                boolean sealed,
+                List<ContractUseExport> permittedClasses) {
+            this(qualifiedName, typeParameters, List.of(), methods, properties, sealed, false, permittedClasses, null);
         }
 
-        public ContractExport(String qualifiedName,
-                              List<TypeParameterDescriptor> typeParameters,
-                              List<ContractUseExport> requiredContracts,
-                              List<MethodExport> methods,
-                              List<PropertyExport> properties,
-                              boolean sealed,
-                              List<ContractUseExport> permittedClasses) {
-            this(qualifiedName, typeParameters, requiredContracts, methods, properties,
-                    sealed, false, permittedClasses, null);
+        public ContractExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUseExport> requiredContracts,
+                List<MethodExport> methods,
+                List<PropertyExport> properties,
+                boolean sealed,
+                List<ContractUseExport> permittedClasses) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    requiredContracts,
+                    methods,
+                    properties,
+                    sealed,
+                    false,
+                    permittedClasses,
+                    null);
         }
     }
 
-    public record SumExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                            List<SumCaseExport> cases,
-                            ImmutabilityFactExport immutability) implements ExportedDeclaration {
+    public record SumExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            List<SumCaseExport> cases,
+            ImmutabilityFactExport immutability)
+            implements ExportedDeclaration {
         public SumExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -1169,8 +1600,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record SumCaseExport(String name, List<TypeParameterDescriptor> typeParameters,
-                                List<SumPayloadExport> payloads) {
+    public record SumCaseExport(
+            String name, List<TypeParameterDescriptor> typeParameters, List<SumPayloadExport> payloads) {
         public SumCaseExport {
             Objects.requireNonNull(name);
             typeParameters = List.copyOf(typeParameters);
@@ -1182,9 +1613,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record ProductExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                                List<ProductComponentExport> components,
-                                ImmutabilityFactExport immutability) implements ExportedDeclaration {
+    public record ProductExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ProductComponentExport> components,
+            ImmutabilityFactExport immutability)
+            implements ExportedDeclaration {
         public ProductExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -1199,10 +1633,14 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record NewtypeExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                                TypeDescriptor underlyingType, boolean validated,
-                                String predicateEncoding,
-                                ImmutabilityFactExport immutability) implements ExportedDeclaration {
+    public record NewtypeExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            TypeDescriptor underlyingType,
+            boolean validated,
+            String predicateEncoding,
+            ImmutabilityFactExport immutability)
+            implements ExportedDeclaration {
         public NewtypeExport {
             Objects.requireNonNull(qualifiedName);
             Objects.requireNonNull(underlyingType);
@@ -1210,13 +1648,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             if (predicateEncoding != null && predicateEncoding.isBlank()) predicateEncoding = null;
         }
 
-        public NewtypeExport(final String qualifiedName, final List<TypeParameterDescriptor> typeParameters,
-                             final TypeDescriptor underlyingType, final boolean validated) {
+        public NewtypeExport(
+                final String qualifiedName,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor underlyingType,
+                final boolean validated) {
             this(qualifiedName, typeParameters, underlyingType, validated, null, null);
         }
 
-        public NewtypeExport(final String qualifiedName, final TypeDescriptor underlyingType,
-                             final boolean validated) {
+        public NewtypeExport(final String qualifiedName, final TypeDescriptor underlyingType, final boolean validated) {
             this(qualifiedName, List.of(), underlyingType, validated, null, null);
         }
     }
@@ -1233,14 +1673,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             Objects.requireNonNull(qualifiedName);
             typeArguments = List.copyOf(typeArguments);
         }
-
     }
 
-    public record WitnessExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                                TypeDescriptor contractType, TypeDescriptor targetType,
-                                List<WitnessMethodExport> methods, boolean derived, boolean higherKinded,
-                                List<WitnessRequirementExport> requirements,
-                                boolean defaultWitness) implements ExportedDeclaration {
+    public record WitnessExport(
+            String qualifiedName,
+            List<TypeParameterDescriptor> typeParameters,
+            TypeDescriptor contractType,
+            TypeDescriptor targetType,
+            List<WitnessMethodExport> methods,
+            boolean derived,
+            boolean higherKinded,
+            List<WitnessRequirementExport> requirements,
+            boolean defaultWitness)
+            implements ExportedDeclaration {
         public WitnessExport {
             Objects.requireNonNull(qualifiedName);
             typeParameters = List.copyOf(typeParameters);
@@ -1250,27 +1695,45 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             requirements = List.copyOf(requirements);
         }
 
-        public WitnessExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                             TypeDescriptor contractType, TypeDescriptor targetType,
-                             List<WitnessMethodExport> methods, boolean derived,
-                             boolean higherKinded, List<WitnessRequirementExport> requirements) {
-            this(qualifiedName, typeParameters, contractType, targetType, methods, derived,
-                    higherKinded, requirements, false);
+        public WitnessExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                TypeDescriptor contractType,
+                TypeDescriptor targetType,
+                List<WitnessMethodExport> methods,
+                boolean derived,
+                boolean higherKinded,
+                List<WitnessRequirementExport> requirements) {
+            this(
+                    qualifiedName,
+                    typeParameters,
+                    contractType,
+                    targetType,
+                    methods,
+                    derived,
+                    higherKinded,
+                    requirements,
+                    false);
         }
 
-        public WitnessExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                             TypeDescriptor contractType, TypeDescriptor targetType,
-                             List<WitnessMethodExport> methods) {
-            this(qualifiedName, typeParameters, contractType, targetType,
-                    methods, false, false, List.of(), false);
+        public WitnessExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                TypeDescriptor contractType,
+                TypeDescriptor targetType,
+                List<WitnessMethodExport> methods) {
+            this(qualifiedName, typeParameters, contractType, targetType, methods, false, false, List.of(), false);
         }
 
-        public WitnessExport(String qualifiedName, List<TypeParameterDescriptor> typeParameters,
-                             TypeDescriptor contractType, TypeDescriptor targetType,
-                             List<WitnessMethodExport> methods, boolean derived,
-                             List<WitnessRequirementExport> requirements) {
-            this(qualifiedName, typeParameters, contractType, targetType,
-                    methods, derived, false, requirements, false);
+        public WitnessExport(
+                String qualifiedName,
+                List<TypeParameterDescriptor> typeParameters,
+                TypeDescriptor contractType,
+                TypeDescriptor targetType,
+                List<WitnessMethodExport> methods,
+                boolean derived,
+                List<WitnessRequirementExport> requirements) {
+            this(qualifiedName, typeParameters, contractType, targetType, methods, derived, false, requirements, false);
         }
     }
 
@@ -1281,11 +1744,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static String derivedContractName(final List<ImportDeclaration> imports,
-                                              final String written) {
+    private static String derivedContractName(final List<ImportDeclaration> imports, final String written) {
         if (written.contains(".")) return written;
         for (final var imported : imports) {
-            if (!imported.onDemand() && !imported.witness() && !imported.suffixImport()
+            if (!imported.onDemand()
+                    && !imported.witness()
+                    && !imported.suffixImport()
                     && written.equals(imported.localName())) {
                 return imported.qualifiedName();
             }
@@ -1304,27 +1768,34 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     }
 
     private static void addDerivedWitnessExports(
-            final List<ExportedDeclaration> exports, final String packageName,
+            final List<ExportedDeclaration> exports,
+            final String packageName,
             final List<ImportDeclaration> imports,
-            final Token typeName, final List<TypeParameterDescriptor> typeParameters,
-            final List<Token> derivedContracts, final List<TypeDescriptor> componentTypes) {
+            final Token typeName,
+            final List<TypeParameterDescriptor> typeParameters,
+            final List<Token> derivedContracts,
+            final List<TypeDescriptor> componentTypes) {
         final var target = typeParameters.isEmpty()
                 ? (TypeDescriptor) TypeDescriptor.ofName(typeName.lexeme())
-                : TypeDescriptor.genericOf(TypeDescriptor.ofName(typeName.lexeme()),
-                        typeParameters.stream().map(parameter -> (TypeDescriptor) parameter).toList());
+                : TypeDescriptor.genericOf(
+                        TypeDescriptor.ofName(typeName.lexeme()),
+                        typeParameters.stream()
+                                .map(parameter -> (TypeDescriptor) parameter)
+                                .toList());
         for (final var derived : derivedContracts) {
             final var contractName = derivedContractName(imports, derived.lexeme());
-            if (!contractName.equals("zeron.lang.Eq") && !contractName.equals("zeron.lang.Hashable")
+            if (!contractName.equals("zeron.lang.Eq")
+                    && !contractName.equals("zeron.lang.Hashable")
                     && !contractName.startsWith("zeron.serialization.")) continue;
             final var emptyRow = EffectRows.of(List.<TypeDescriptor>of());
             final var serialization = contractName.startsWith("zeron.serialization.");
             final var contractArguments = contractName.equals("zeron.serialization.Encode")
-                    || contractName.equals("zeron.serialization.Decode")
-                    || contractName.equals("zeron.serialization.Codec")
+                            || contractName.equals("zeron.serialization.Decode")
+                            || contractName.equals("zeron.serialization.Codec")
                     ? List.<TypeDescriptor>of(target, emptyRow)
                     : List.<TypeDescriptor>of(target);
-            final var requiredContract = TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName),
-                    contractArguments);
+            final var requiredContract =
+                    TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName), contractArguments);
             final var componentContractName = switch (contractName) {
                 case "zeron.lang.Eq" -> "zeron.lang.Eq";
                 case "zeron.lang.Hashable" -> "zeron.lang.Hashable";
@@ -1335,50 +1806,58 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             final var requirements = componentContractName == null
                     ? List.<WitnessRequirementExport>of()
                     : componentTypes.stream()
-                        .filter(componentType -> !isDirectlyRecursive(componentType, target))
-                        .map(componentType -> {
-                            final var valueType = componentType instanceof NullableDescriptor nullable
-                                    ? nullable.baseType() : componentType;
-                            final var requirementArguments = serialization
-                                    ? List.<TypeDescriptor>of(valueType, emptyRow)
-                                    : List.<TypeDescriptor>of(valueType);
-                            return new WitnessRequirementExport(
-                                    TypeDescriptor.genericOf(
-                                            TypeDescriptor.ofName(componentContractName),
-                                            requirementArguments), valueType);
-                        })
-                        .toList();
+                            .filter(componentType -> !isDirectlyRecursive(componentType, target))
+                            .map(componentType -> {
+                                final var valueType = componentType instanceof NullableDescriptor nullable
+                                        ? nullable.baseType()
+                                        : componentType;
+                                final var requirementArguments = serialization
+                                        ? List.<TypeDescriptor>of(valueType, emptyRow)
+                                        : List.<TypeDescriptor>of(valueType);
+                                return new WitnessRequirementExport(
+                                        TypeDescriptor.genericOf(
+                                                TypeDescriptor.ofName(componentContractName), requirementArguments),
+                                        valueType);
+                            })
+                            .toList();
             final var simpleName = typeName.lexeme().substring(typeName.lexeme().lastIndexOf('.') + 1);
-            final var qualifiedName = qualify(packageName,
-                    "$zeron$derived$" + simpleName + "$" + derived.lexeme());
-            exports.add(new WitnessExport(qualifiedName, typeParameters, requiredContract, target,
-                    List.of(), true, false, requirements));
+            final var qualifiedName = qualify(packageName, "$zeron$derived$" + simpleName + "$" + derived.lexeme());
+            exports.add(new WitnessExport(
+                    qualifiedName, typeParameters, requiredContract, target, List.of(), true, false, requirements));
         }
     }
 
     private static List<TypeDescriptor> derivedComponentTypes(final Stmt.ClassDecl declaration) {
         final var typesByName = new LinkedHashMap<String, TypeDescriptor>();
         declaration.fields().forEach(field -> typesByName.put(field.name().lexeme(), field.type()));
-        declaration.properties().stream().filter(property -> !property.isCustom())
+        declaration.properties().stream()
+                .filter(property -> !property.isCustom())
                 .forEach(property -> typesByName.put(property.name().lexeme(), property.type()));
         if (declaration.storedStateOrder().isEmpty()) return List.copyOf(typesByName.values());
-        return declaration.storedStateOrder().stream().map(Token::lexeme)
-                .filter(typesByName::containsKey).map(typesByName::get).toList();
+        return declaration.storedStateOrder().stream()
+                .map(Token::lexeme)
+                .filter(typesByName::containsKey)
+                .map(typesByName::get)
+                .toList();
     }
 
-    private static boolean isDirectlyRecursive(final TypeDescriptor component,
-                                               final TypeDescriptor target) {
+    private static boolean isDirectlyRecursive(final TypeDescriptor component, final TypeDescriptor target) {
         final var unwrapped = component instanceof NullableDescriptor nullable ? nullable.baseType() : component;
         return unwrapped.equals(target);
     }
 
-    public record WitnessMethodExport(String requirementName, String helperQualifiedName,
-                                      String helperJvmOwner, String helperName,
-                                      FunctionDescriptor methodSignature,
-                                      FunctionDescriptor helperType,
-                                      int minimumArity, int helperMinimumArity,
-                                      boolean variadic, List<String> methodParameterNames,
-                                      boolean isStatic) {
+    public record WitnessMethodExport(
+            String requirementName,
+            String helperQualifiedName,
+            String helperJvmOwner,
+            String helperName,
+            FunctionDescriptor methodSignature,
+            FunctionDescriptor helperType,
+            int minimumArity,
+            int helperMinimumArity,
+            boolean variadic,
+            List<String> methodParameterNames,
+            boolean isStatic) {
         public WitnessMethodExport {
             Objects.requireNonNull(requirementName);
             Objects.requireNonNull(helperQualifiedName);
@@ -1387,32 +1866,63 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             Objects.requireNonNull(methodSignature);
             Objects.requireNonNull(helperType);
             methodParameterNames = List.copyOf(methodParameterNames);
-            if (!methodParameterNames.isEmpty()
-                    && methodParameterNames.size() != methodSignature.arity()) {
+            if (!methodParameterNames.isEmpty() && methodParameterNames.size() != methodSignature.arity()) {
                 throw new IllegalArgumentException("Witness method parameter names must match its signature.");
             }
         }
 
-        public WitnessMethodExport(String requirementName, String helperQualifiedName,
-                                   String helperJvmOwner, String helperName,
-                                   FunctionDescriptor methodSignature, FunctionDescriptor helperType,
-                                   int minimumArity, int helperMinimumArity, boolean variadic) {
-            this(requirementName, helperQualifiedName, helperJvmOwner, helperName, methodSignature,
-                    helperType, minimumArity, helperMinimumArity, variadic, List.of(), false);
+        public WitnessMethodExport(
+                String requirementName,
+                String helperQualifiedName,
+                String helperJvmOwner,
+                String helperName,
+                FunctionDescriptor methodSignature,
+                FunctionDescriptor helperType,
+                int minimumArity,
+                int helperMinimumArity,
+                boolean variadic) {
+            this(
+                    requirementName,
+                    helperQualifiedName,
+                    helperJvmOwner,
+                    helperName,
+                    methodSignature,
+                    helperType,
+                    minimumArity,
+                    helperMinimumArity,
+                    variadic,
+                    List.of(),
+                    false);
         }
 
-        public WitnessMethodExport(String requirementName, String helperQualifiedName,
-                                   String helperJvmOwner, String helperName,
-                                   FunctionDescriptor methodSignature, FunctionDescriptor helperType,
-                                   int minimumArity, int helperMinimumArity, boolean variadic,
-                                   List<String> methodParameterNames) {
-            this(requirementName, helperQualifiedName, helperJvmOwner, helperName, methodSignature,
-                    helperType, minimumArity, helperMinimumArity, variadic, methodParameterNames, false);
+        public WitnessMethodExport(
+                String requirementName,
+                String helperQualifiedName,
+                String helperJvmOwner,
+                String helperName,
+                FunctionDescriptor methodSignature,
+                FunctionDescriptor helperType,
+                int minimumArity,
+                int helperMinimumArity,
+                boolean variadic,
+                List<String> methodParameterNames) {
+            this(
+                    requirementName,
+                    helperQualifiedName,
+                    helperJvmOwner,
+                    helperName,
+                    methodSignature,
+                    helperType,
+                    minimumArity,
+                    helperMinimumArity,
+                    variadic,
+                    methodParameterNames,
+                    false);
         }
     }
 
-    public record NamedConstructorExport(String name, FunctionDescriptor signature, boolean variadic,
-                                         List<String> parameterNames) {
+    public record NamedConstructorExport(
+            String name, FunctionDescriptor signature, boolean variadic, List<String> parameterNames) {
         public NamedConstructorExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(signature);
@@ -1432,19 +1942,26 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record MethodExport(String name, FunctionDescriptor signature,
-                               boolean mutating, boolean defaultMethod, int minimumArity,
-                               boolean variadic, List<String> parameterNames, boolean isStatic,
-                               List<String> parameterEncodings, String returnEncoding) {
+    public record MethodExport(
+            String name,
+            FunctionDescriptor signature,
+            boolean mutating,
+            boolean defaultMethod,
+            int minimumArity,
+            boolean variadic,
+            List<String> parameterNames,
+            boolean isStatic,
+            List<String> parameterEncodings,
+            String returnEncoding) {
         public MethodExport {
             Objects.requireNonNull(name);
             Objects.requireNonNull(signature);
             parameterNames = List.copyOf(parameterNames);
             parameterEncodings = Stmt.alignedList(parameterEncodings);
-            if (parameterEncodings != null && !parameterEncodings.isEmpty()
+            if (parameterEncodings != null
+                    && !parameterEncodings.isEmpty()
                     && parameterEncodings.size() != signature.arity()) {
-                throw new IllegalArgumentException(
-                        "Method parameter refinements must match its signature.");
+                throw new IllegalArgumentException("Method parameter refinements must match its signature.");
             }
             if (!parameterNames.isEmpty() && parameterNames.size() != signature.arity()) {
                 throw new IllegalArgumentException("Method parameter names must match its signature.");
@@ -1453,29 +1970,59 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             validateMinimumArity(signature, minimumArity, variadic);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod, int minimumArity,
-                            boolean variadic, List<String> parameterNames, boolean isStatic,
-                            List<String> parameterEncodings) {
-            this(name, signature, mutating, defaultMethod, minimumArity, variadic,
-                    parameterNames, isStatic, parameterEncodings, null);
+        public MethodExport(
+                String name,
+                FunctionDescriptor signature,
+                boolean mutating,
+                boolean defaultMethod,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames,
+                boolean isStatic,
+                List<String> parameterEncodings) {
+            this(
+                    name,
+                    signature,
+                    mutating,
+                    defaultMethod,
+                    minimumArity,
+                    variadic,
+                    parameterNames,
+                    isStatic,
+                    parameterEncodings,
+                    null);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod, int minimumArity,
-                            boolean variadic, List<String> parameterNames, boolean isStatic) {
-            this(name, signature, mutating, defaultMethod, minimumArity, variadic,
-                    parameterNames, isStatic, null);
+        public MethodExport(
+                String name,
+                FunctionDescriptor signature,
+                boolean mutating,
+                boolean defaultMethod,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames,
+                boolean isStatic) {
+            this(name, signature, mutating, defaultMethod, minimumArity, variadic, parameterNames, isStatic, null);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod, int minimumArity, boolean variadic) {
+        public MethodExport(
+                String name,
+                FunctionDescriptor signature,
+                boolean mutating,
+                boolean defaultMethod,
+                int minimumArity,
+                boolean variadic) {
             this(name, signature, mutating, defaultMethod, minimumArity, variadic, List.of(), false);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod, int minimumArity,
-                            boolean variadic, List<String> parameterNames) {
+        public MethodExport(
+                String name,
+                FunctionDescriptor signature,
+                boolean mutating,
+                boolean defaultMethod,
+                int minimumArity,
+                boolean variadic,
+                List<String> parameterNames) {
             this(name, signature, mutating, defaultMethod, minimumArity, variadic, parameterNames, false);
         }
 
@@ -1483,21 +2030,21 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             this(name, signature, mutating, false, signature.arity(), false, List.of(), false);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod) {
+        public MethodExport(String name, FunctionDescriptor signature, boolean mutating, boolean defaultMethod) {
             this(name, signature, mutating, defaultMethod, signature.arity(), false, List.of(), false);
         }
 
-        public MethodExport(String name, FunctionDescriptor signature,
-                            boolean mutating, boolean defaultMethod, int minimumArity) {
+        public MethodExport(
+                String name, FunctionDescriptor signature, boolean mutating, boolean defaultMethod, int minimumArity) {
             this(name, signature, mutating, defaultMethod, minimumArity, false, List.of(), false);
         }
     }
 
-    private static void validateMinimumArity(final FunctionDescriptor signature, final int minimumArity,
-                                             final boolean variadic) {
-        if (variadic && (signature.parameters().isEmpty()
-                || !(signature.parameters().getLast() instanceof ArrayDescriptor))) {
+    private static void validateMinimumArity(
+            final FunctionDescriptor signature, final int minimumArity, final boolean variadic) {
+        if (variadic
+                && (signature.parameters().isEmpty()
+                        || !(signature.parameters().getLast() instanceof ArrayDescriptor))) {
             throw new IllegalArgumentException("Variadic callable must end in an array parameter.");
         }
         final var fixedArity = signature.arity() - (variadic ? 1 : 0);
@@ -1506,8 +2053,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public record PropertyExport(String name, TypeDescriptor type, boolean mutating,
-                                 boolean borrow) {
+    public record PropertyExport(String name, TypeDescriptor type, boolean mutating, boolean borrow) {
         public PropertyExport(String name, TypeDescriptor type, boolean mutating) {
             this(name, type, mutating, false);
         }
@@ -1532,144 +2078,221 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, _ -> null);
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                _ -> null);
     }
 
     /// @param immutabilityFacts pinned deep-immutability facts by qualified name (ZEP-0196); a
     ///                          missing fact is exported as absent, which consumers treat as "not
     ///                          immutable"
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, immutabilityFacts, List.of(), _ -> null);
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                immutabilityFacts,
+                List.of(),
+                _ -> null);
     }
 
     /// @param shapes the exported function-shape table (ZEP-0199 stage 3); an empty table means a
     ///               consumer falls back to this compilation's own shape emission for every shape
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
-                                                    final List<FunctionShapeExport> shapes) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, immutabilityFacts, shapes, _ -> null,
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts,
+            final List<FunctionShapeExport> shapes) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                immutabilityFacts,
+                shapes,
+                _ -> null,
                 _ -> null);
     }
 
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
-                                                    final List<FunctionShapeExport> shapes,
-                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, immutabilityFacts, shapes, predicateEncodings,
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts,
+            final List<FunctionShapeExport> shapes,
+            final Function<Stmt.FunctionDeclaration, String> predicateEncodings) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                immutabilityFacts,
+                shapes,
+                predicateEncodings,
                 _ -> null);
     }
 
     /// @param predicateEncodings normalized predicate encodings for public predicate functions
     ///                           (ZEP-0141); absent or null degrades to an ordinary function
     /// @param parameterRefinementEncodings per-parameter closed refinement encodings (ZEP-0144)
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
-                                                    final List<FunctionShapeExport> shapes,
-                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
-                                                    final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, immutabilityFacts, shapes,
-                predicateEncodings, parameterRefinementEncodings, _ -> null);
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts,
+            final List<FunctionShapeExport> shapes,
+            final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
+            final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                immutabilityFacts,
+                shapes,
+                predicateEncodings,
+                parameterRefinementEncodings,
+                _ -> null);
     }
 
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
-                                                    final List<FunctionShapeExport> shapes,
-                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
-                                                    final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
-                                                    final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings) {
-        return fromCompilation(units, functionOwners, functionTypes, valueTypes, valueOwners,
-                initializationOwner, includeBundledSources, immutabilityFacts, shapes,
-                predicateEncodings, parameterRefinementEncodings, returnRefinementEncodings,
-                Map.of(), Map.of());
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts,
+            final List<FunctionShapeExport> shapes,
+            final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
+            final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
+            final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings) {
+        return fromCompilation(
+                units,
+                functionOwners,
+                functionTypes,
+                valueTypes,
+                valueOwners,
+                initializationOwner,
+                includeBundledSources,
+                immutabilityFacts,
+                shapes,
+                predicateEncodings,
+                parameterRefinementEncodings,
+                returnRefinementEncodings,
+                Map.of(),
+                Map.of());
     }
 
-    public static ZeronLibraryIndex fromCompilation(final List<CompilationUnit> units,
-                                                    final Function<Stmt.FunctionDeclaration, String> functionOwners,
-                                                    final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
-                                                    final Function<Stmt.Var, TypeDescriptor> valueTypes,
-                                                    final Function<Stmt.Var, String> valueOwners,
-                                                    final String initializationOwner,
-                                                    final boolean includeBundledSources,
-                                                    final Function<String, ImmutabilityFactExport> immutabilityFacts,
-                                                    final List<FunctionShapeExport> shapes,
-                                                    final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
-                                                    final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
-                                                    final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings,
-                                                    final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
-                                                    final Map<String, Stmt.ContractDecl> contracts) {
+    public static ZeronLibraryIndex fromCompilation(
+            final List<CompilationUnit> units,
+            final Function<Stmt.FunctionDeclaration, String> functionOwners,
+            final Function<Stmt.FunctionDeclaration, FunctionDescriptor> functionTypes,
+            final Function<Stmt.Var, TypeDescriptor> valueTypes,
+            final Function<Stmt.Var, String> valueOwners,
+            final String initializationOwner,
+            final boolean includeBundledSources,
+            final Function<String, ImmutabilityFactExport> immutabilityFacts,
+            final List<FunctionShapeExport> shapes,
+            final Function<Stmt.FunctionDeclaration, String> predicateEncodings,
+            final Function<Stmt.FunctionDeclaration, List<String>> parameterRefinementEncodings,
+            final Function<Stmt.FunctionDeclaration, String> returnRefinementEncodings,
+            final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
+            final Map<String, Stmt.ContractDecl> contracts) {
         final var exports = new ArrayList<ExportedDeclaration>();
         final var receiverVariants = new ArrayList<ReceiverVariantExport>();
         var witnessIndex = 0;
         for (final var unit : units) {
-            if (unit.metadataOnly()
-                    || !includeBundledSources && StandardLibrary.isBundledSourcePath(unit.sourcePath())) continue;
+            if (unit.metadataOnly() || !includeBundledSources && StandardLibrary.isBundledSourcePath(unit.sourcePath()))
+                continue;
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = member.declaration();
                 switch (declaration) {
-                    case Stmt.ExtensionMethod extension when extension.isPublic() -> {
-                        final var name = NamespaceMembers.qualifiedName(unit.packageName(),
-                                member.namespaceName(), extension.name().lexeme());
+                    case Stmt.ExtensionMethod extension
+                    when extension.isPublic() -> {
+                        final var name = NamespaceMembers.qualifiedName(
+                                unit.packageName(),
+                                member.namespaceName(),
+                                extension.name().lexeme());
                         final var owner = functionOwners.apply(extension);
                         if (owner == null) {
                             throw new IllegalStateException("Missing resolved owner for extension " + name);
                         }
                         final var signature = functionTypes.apply(extension);
-                        exports.add(new ExtensionExport(name, owner, member.namespaceName(),
-                                extension.receiverType(), extension.receiverTypeParameters().size(),
-                                signature, extension.isMutating(),
-                                extension.minimumCallArity(), extension.variadic(), extension.property(),
-                                extension.parameters().stream().map(Token::lexeme).toList(),
+                        exports.add(new ExtensionExport(
+                                name,
+                                owner,
+                                member.namespaceName(),
+                                extension.receiverType(),
+                                extension.receiverTypeParameters().size(),
+                                signature,
+                                extension.isMutating(),
+                                extension.minimumCallArity(),
+                                extension.variadic(),
+                                extension.property(),
+                                extension.parameters().stream()
+                                        .map(Token::lexeme)
+                                        .toList(),
                                 parameterRefinementEncodings.apply(extension)));
-                        appendRequiredCallableVariants(receiverVariants, name, signature,
-                                requiredContractMethodSlots, contracts);
+                        appendRequiredCallableVariants(
+                                receiverVariants, name, signature, requiredContractMethodSlots, contracts);
                     }
-                    case Stmt.FunctionDeclaration function when function.isPublic() -> {
+                    case Stmt.FunctionDeclaration function
+                    when function.isPublic() -> {
                         final var name = member.namespaceName() == null
                                 ? qualify(unit.packageName(), function.name().lexeme())
-                                : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                                : NamespaceMembers.qualifiedName(
+                                        unit.packageName(),
+                                        member.namespaceName(),
                                         function.name().lexeme());
                         final var signature = functionTypes.apply(function);
                         final var owner = functionOwners.apply(function);
@@ -1677,40 +2300,52 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                             throw new IllegalStateException("Missing resolved signature or owner for " + name);
                         }
                         final var predicateEncoding = predicateEncodings.apply(function);
-                        exports.add(new FunctionExport(name, owner, member.namespaceName(), signature,
-                                function.minimumArity(), function.variadic(),
-                                function.parameters().stream().map(Token::lexeme).toList(),
-                                predicateEncoding, parameterRefinementEncodings.apply(function),
+                        exports.add(new FunctionExport(
+                                name,
+                                owner,
+                                member.namespaceName(),
+                                signature,
+                                function.minimumArity(),
+                                function.variadic(),
+                                function.parameters().stream()
+                                        .map(Token::lexeme)
+                                        .toList(),
+                                predicateEncoding,
+                                parameterRefinementEncodings.apply(function),
                                 returnRefinementEncodings.apply(function)));
-                        appendRequiredCallableVariants(receiverVariants, name, signature,
-                                requiredContractMethodSlots, contracts);
+                        appendRequiredCallableVariants(
+                                receiverVariants, name, signature, requiredContractMethodSlots, contracts);
                     }
-                    case Stmt.Var variable when variable.isPublic() -> {
+                    case Stmt.Var variable
+                    when variable.isPublic() -> {
                         final var name = member.namespaceName() == null
                                 ? qualify(unit.packageName(), variable.name().lexeme())
                                 : NamespaceMembers.qualifiedName(
-                                        unit.packageName(), member.namespaceName(), variable.name().lexeme());
+                                        unit.packageName(),
+                                        member.namespaceName(),
+                                        variable.name().lexeme());
                         final var owner = valueOwners.apply(variable);
                         if (owner == null) {
                             throw new IllegalStateException("Missing resolved owner for value " + name);
                         }
-                        exports.add(new ValueExport(name, owner, initializationOwner,
-                                member.namespaceName(), valueTypes.apply(variable)));
-                        if (variable.initializer()
-                                instanceof com.maruseron.zeron.ast.Expr.ModelLiteral model
+                        exports.add(new ValueExport(
+                                name, owner, initializationOwner, member.namespaceName(), valueTypes.apply(variable)));
+                        if (variable.initializer() instanceof com.maruseron.zeron.ast.Expr.ModelLiteral model
                                 && model.declaration() != null) {
                             exports.add(modelExport(name, model));
-                            exports.add(modelClassExport(model.generatedClassName(),
-                                    model.declaration()));
+                            exports.add(modelClassExport(model.generatedClassName(), model.declaration()));
                         }
                     }
-                    case Stmt.ClassDecl classDeclaration when classDeclaration.isPublic() -> {
+                    case Stmt.ClassDecl classDeclaration
+                    when classDeclaration.isPublic() -> {
                         final var classQualifiedName = qualify(
                                 unit.packageName(), classDeclaration.name().lexeme());
-                        exports.add(new ClassExport(classQualifiedName,
+                        exports.add(new ClassExport(
+                                classQualifiedName,
                                 classDeclaration.typeParameters(),
                                 classDeclaration.contractUses().stream()
-                                        .map(use -> new ContractUseExport(use.name().lexeme(), use.typeArguments()))
+                                        .map(use ->
+                                                new ContractUseExport(use.name().lexeme(), use.typeArguments()))
                                         .toList(),
                                 classDeclaration.canonicalConstructorTypes(),
                                 canonicalConstructorParameterNames(classDeclaration),
@@ -1719,28 +2354,41 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                 classDeclaration.namedConstructors().stream()
                                         .filter(Stmt.NamedConstructor::isPublic)
                                         .map(constructor -> new NamedConstructorExport(
-                                                constructor.name().lexeme(), constructor.typeDescriptor(),
+                                                constructor.name().lexeme(),
+                                                constructor.typeDescriptor(),
                                                 constructor.variadic(),
-                                                constructor.parameters().stream().map(Token::lexeme).toList()))
+                                                constructor.parameters().stream()
+                                                        .map(Token::lexeme)
+                                                        .toList()))
                                         .toList(),
                                 classDeclaration.methods().stream()
                                         .filter(Stmt.Method::isPublic)
-                                        .map(method -> new MethodExport(method.name().lexeme(),
-                                                method.typeDescriptor(), method.isMutating(), false,
-                                                method.minimumArity(), method.variadic(),
-                                                method.parameters().stream().map(Token::lexeme).toList(),
-                                                false, parameterRefinementEncodings.apply(method),
+                                        .map(method -> new MethodExport(
+                                                method.name().lexeme(),
+                                                method.typeDescriptor(),
+                                                method.isMutating(),
+                                                false,
+                                                method.minimumArity(),
+                                                method.variadic(),
+                                                method.parameters().stream()
+                                                        .map(Token::lexeme)
+                                                        .toList(),
+                                                false,
+                                                parameterRefinementEncodings.apply(method),
                                                 returnRefinementEncodings.apply(method)))
                                         .toList(),
                                 classDeclaration.properties().stream()
                                         .filter(Stmt.Property::isPublic)
-                                        .map(property -> new PropertyExport(property.name().lexeme(),
-                                                property.type(), property.isMutating(),
+                                        .map(property -> new PropertyExport(
+                                                property.name().lexeme(),
+                                                property.type(),
+                                                property.isMutating(),
                                                 property.borrowReceiver()))
                                         .toList(),
                                 classDeclaration.patterns().stream()
                                         .filter(Stmt.Pattern::isPublic)
-                                        .map(pattern -> new PatternExport(pattern.name().lexeme(),
+                                        .map(pattern -> new PatternExport(
+                                                pattern.name().lexeme(),
                                                 pattern.outputs().stream()
                                                         .map(output -> new PatternOutputExport(
                                                                 output.name().lexeme(), output.type()))
@@ -1748,64 +2396,104 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                 pattern.refutable()))
                                         .toList(),
                                 classDeclaration.literalSuffixes().stream()
-                                        .map(suffix -> new LiteralSuffixExport(suffix.name().lexeme(),
+                                        .map(suffix -> new LiteralSuffixExport(
+                                                suffix.name().lexeme(),
                                                 LiteralSuffixOrigin.CLASS,
                                                 suffix.factories().stream()
                                                         .map(factory -> new LiteralSuffixFactoryExport(
-                                                                factory.category(), factory.input(),
+                                                                factory.category(),
+                                                                factory.input(),
                                                                 factory.signed(),
-                                                                factory.constructorName().lexeme()))
+                                                                factory.constructorName()
+                                                                        .lexeme()))
                                                         .toList()))
                                         .toList(),
-                                classDeclaration.dataClass(), classDeclaration.constructorEffects(),
+                                classDeclaration.dataClass(),
+                                classDeclaration.constructorEffects(),
                                 classDeclaration.responseType(),
                                 classDeclaration.fields().stream()
-                                        .map(field -> new FieldExport(field.name().lexeme(),
-                                                field.type(), field.readOnly()))
+                                        .map(field ->
+                                                new FieldExport(field.name().lexeme(), field.type(), field.readOnly()))
                                         .toList(),
                                 immutabilityFacts.apply(classQualifiedName),
                                 classDeclaration.canonicalConstructorOnceResult(),
                                 classDeclaration.onceConstructors(),
                                 classDeclaration.scopedConstructors(),
                                 classDeclaration.immutable()));
-                        classDeclaration.methods().stream().filter(Stmt.Method::isPublic)
-                                .forEach(method -> addDocumentationExport(exports, unit,
-                                        classQualifiedName + "." + method.name().lexeme(), method.name()));
+                        classDeclaration.methods().stream()
+                                .filter(Stmt.Method::isPublic)
+                                .forEach(method -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        classQualifiedName + "." + method.name().lexeme(),
+                                        method.name()));
                         if (classDeclaration.constructor().isPublic()) {
-                            addDocumentationExport(exports, unit,
-                                    classQualifiedName + ".new", classDeclaration.constructor().name());
+                            addDocumentationExport(
+                                    exports,
+                                    unit,
+                                    classQualifiedName + ".new",
+                                    classDeclaration.constructor().name());
                         }
-                        classDeclaration.properties().stream().filter(Stmt.Property::isPublic)
-                                .forEach(property -> addDocumentationExport(exports, unit,
-                                        classQualifiedName + "." + property.name().lexeme(), property.name()));
-                        classDeclaration.namedConstructors().stream().filter(Stmt.NamedConstructor::isPublic)
-                                .forEach(constructor -> addDocumentationExport(exports, unit,
-                                        classQualifiedName + "." + constructor.name().lexeme(), constructor.name()));
-                                                classDeclaration.patterns().stream().filter(Stmt.Pattern::isPublic)
-                                .forEach(pattern -> addDocumentationExport(exports, unit,
-                                        classQualifiedName + "." + pattern.name().lexeme(), pattern.name()));
+                        classDeclaration.properties().stream()
+                                .filter(Stmt.Property::isPublic)
+                                .forEach(property -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        classQualifiedName + "."
+                                                + property.name().lexeme(),
+                                        property.name()));
+                        classDeclaration.namedConstructors().stream()
+                                .filter(Stmt.NamedConstructor::isPublic)
+                                .forEach(constructor -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        classQualifiedName + "."
+                                                + constructor.name().lexeme(),
+                                        constructor.name()));
+                        classDeclaration.patterns().stream()
+                                .filter(Stmt.Pattern::isPublic)
+                                .forEach(pattern -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        classQualifiedName + "."
+                                                + pattern.name().lexeme(),
+                                        pattern.name()));
                         for (final var method : classDeclaration.methods()) {
                             if (!method.isPublic()) continue;
                             final var family = classDeclaration.methods().stream()
-                                    .filter(other -> other.name().lexeme()
-                                            .equals(method.name().lexeme())).count() > 1;
+                                            .filter(other -> other.name()
+                                                    .lexeme()
+                                                    .equals(method.name().lexeme()))
+                                            .count()
+                                    > 1;
                             final var receiverContext = method.typeDescriptor().receiverContext();
                             if (!family && receiverContext.ordinary()) continue;
                             final var jvmName = family && !receiverContext.ordinary()
                                     ? receiverContext.jvmName(method.name().lexeme())
                                     : method.name().lexeme();
                             receiverVariants.add(new ReceiverVariantExport(
-                                    classQualifiedName, "", method.name().lexeme(),
-                                    receiverContext, jvmName, false, false, true));
+                                    classQualifiedName,
+                                    "",
+                                    method.name().lexeme(),
+                                    receiverContext,
+                                    jvmName,
+                                    false,
+                                    false,
+                                    true));
                         }
-                        addDerivedWitnessExports(exports, unit.packageName(), unit.imports(),
+                        addDerivedWitnessExports(
+                                exports,
+                                unit.packageName(),
+                                unit.imports(),
                                 classDeclaration.name(),
                                 classDeclaration.typeParameters(),
-                                classDeclaration.derivedContracts(), derivedComponentTypes(classDeclaration));
+                                classDeclaration.derivedContracts(),
+                                derivedComponentTypes(classDeclaration));
                     }
-                    case Stmt.ExternalClass externalClass when externalClass.isPublic() -> {
-                        final var externalClassQualifiedName = qualify(
-                                unit.packageName(), externalClass.name().lexeme());
+                    case Stmt.ExternalClass externalClass
+                    when externalClass.isPublic() -> {
+                        final var externalClassQualifiedName =
+                                qualify(unit.packageName(), externalClass.name().lexeme());
                         exports.add(new ExternalClassExport(
                                 externalClassQualifiedName,
                                 externalClass.javaBinaryName(),
@@ -1815,20 +2503,28 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                                 constructor.parameterTypes(),
                                                 constructor.exceptionMappings().stream()
                                                         .map(mapping -> new ExternalExceptionMappingExport(
-                                                                mapping.javaExceptionType().name(),
-                                                                mapping.effectType().name(),
-                                                                mapping.constructorName().lexeme()))
+                                                                mapping.javaExceptionType()
+                                                                        .name(),
+                                                                mapping.effectType()
+                                                                        .name(),
+                                                                mapping.constructorName()
+                                                                        .lexeme()))
                                                         .toList()))
                                         .toList(),
                                 externalClass.methods().stream()
                                         .filter(Stmt.ExternalMethod::isPublic)
                                         .map(method -> new ExternalMethodExport(
-                                                method.typeDescriptor(), method.isStatic(), method.isMutating(),
+                                                method.typeDescriptor(),
+                                                method.isStatic(),
+                                                method.isMutating(),
                                                 method.exceptionMappings().stream()
                                                         .map(mapping -> new ExternalExceptionMappingExport(
-                                                                mapping.javaExceptionType().name(),
-                                                                mapping.effectType().name(),
-                                                                mapping.constructorName().lexeme()))
+                                                                mapping.javaExceptionType()
+                                                                        .name(),
+                                                                mapping.effectType()
+                                                                        .name(),
+                                                                mapping.constructorName()
+                                                                        .lexeme()))
                                                         .toList()))
                                         .toList(),
                                 externalClass.staticProperties().stream()
@@ -1836,119 +2532,199 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                                         .map(property -> new ExternalStaticPropertyExport(
                                                 property.name().lexeme(), property.type()))
                                         .toList()));
-                        externalClass.constructors().stream().filter(Stmt.ExternalConstructor::isPublic)
-                                .forEach(constructor -> addDocumentationExport(exports, unit,
-                                        externalClassQualifiedName + "." + constructor.name().lexeme(),
+                        externalClass.constructors().stream()
+                                .filter(Stmt.ExternalConstructor::isPublic)
+                                .forEach(constructor -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        externalClassQualifiedName + "."
+                                                + constructor.name().lexeme(),
                                         constructor.name()));
-                        externalClass.methods().stream().filter(Stmt.ExternalMethod::isPublic)
-                                .forEach(method -> addDocumentationExport(exports, unit,
-                                        externalClassQualifiedName + "." + method.name().lexeme(), method.name()));
-                        externalClass.staticProperties().stream().filter(Stmt.ExternalStaticProperty::isPublic)
-                                .forEach(property -> addDocumentationExport(exports, unit,
-                                        externalClassQualifiedName + "." + property.name().lexeme(),
+                        externalClass.methods().stream()
+                                .filter(Stmt.ExternalMethod::isPublic)
+                                .forEach(method -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        externalClassQualifiedName + "."
+                                                + method.name().lexeme(),
+                                        method.name()));
+                        externalClass.staticProperties().stream()
+                                .filter(Stmt.ExternalStaticProperty::isPublic)
+                                .forEach(property -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        externalClassQualifiedName + "."
+                                                + property.name().lexeme(),
                                         property.name()));
                     }
-                    case Stmt.SumDecl sum when sum.isPublic() -> {
-                        final var sumQualifiedName = qualify(unit.packageName(), sum.name().lexeme());
-                        exports.add(new SumExport(sumQualifiedName,
+                    case Stmt.SumDecl sum
+                    when sum.isPublic() -> {
+                        final var sumQualifiedName =
+                                qualify(unit.packageName(), sum.name().lexeme());
+                        exports.add(new SumExport(
+                                sumQualifiedName,
                                 sum.typeParameters(),
                                 sum.cases().stream()
-                                        .map(sumCase -> new SumCaseExport(sumCase.name().lexeme(),
+                                        .map(sumCase -> new SumCaseExport(
+                                                sumCase.name().lexeme(),
                                                 sumCase.typeParameters(),
                                                 sumCase.payloads().stream()
                                                         .map(payload -> new SumPayloadExport(
                                                                 payload.name().lexeme(), payload.type()))
                                                         .toList()))
-                                                                                    .toList(),
-                                        immutabilityFacts.apply(sumQualifiedName)));
-                        sum.cases().forEach(sumCase -> addDocumentationExport(exports, unit,
-                                sumQualifiedName + "." + sumCase.name().lexeme(), sumCase.name()));
-                            addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), sum.name(),
-                                    sum.typeParameters(), sum.derivedContracts(),
-                                    sum.cases().stream().flatMap(sumCase -> sumCase.payloads().stream())
-                                            .map(Stmt.SumPayload::type).toList());
+                                        .toList(),
+                                immutabilityFacts.apply(sumQualifiedName)));
+                        sum.cases()
+                                .forEach(sumCase -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        sumQualifiedName + "." + sumCase.name().lexeme(),
+                                        sumCase.name()));
+                        addDerivedWitnessExports(
+                                exports,
+                                unit.packageName(),
+                                unit.imports(),
+                                sum.name(),
+                                sum.typeParameters(),
+                                sum.derivedContracts(),
+                                sum.cases().stream()
+                                        .flatMap(sumCase -> sumCase.payloads().stream())
+                                        .map(Stmt.SumPayload::type)
+                                        .toList());
                     }
-                    case Stmt.ProductDecl product when product.isPublic() -> {
-                            final var productQualifiedName = qualify(unit.packageName(), product.name().lexeme());
-                            exports.add(new ProductExport(productQualifiedName,
-                                        product.typeParameters(),
-                                        product.components().stream()
-                                                .map(component -> new ProductComponentExport(
-                                                        component.name().lexeme(), component.type()))
-                                                .toList(),
-                                        immutabilityFacts.apply(productQualifiedName)));
-                            product.components().forEach(component -> addDocumentationExport(exports, unit,
-                                    productQualifiedName + "." + component.name().lexeme(), component.name()));
-                            addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), product.name(),
-                                    product.typeParameters(), product.derivedContracts(),
-                                    product.components().stream().map(Stmt.ProductComponent::type).toList());
+                    case Stmt.ProductDecl product
+                    when product.isPublic() -> {
+                        final var productQualifiedName =
+                                qualify(unit.packageName(), product.name().lexeme());
+                        exports.add(new ProductExport(
+                                productQualifiedName,
+                                product.typeParameters(),
+                                product.components().stream()
+                                        .map(component -> new ProductComponentExport(
+                                                component.name().lexeme(), component.type()))
+                                        .toList(),
+                                immutabilityFacts.apply(productQualifiedName)));
+                        product.components()
+                                .forEach(component -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        productQualifiedName + "."
+                                                + component.name().lexeme(),
+                                        component.name()));
+                        addDerivedWitnessExports(
+                                exports,
+                                unit.packageName(),
+                                unit.imports(),
+                                product.name(),
+                                product.typeParameters(),
+                                product.derivedContracts(),
+                                product.components().stream()
+                                        .map(Stmt.ProductComponent::type)
+                                        .toList());
                     }
-                    case Stmt.NewtypeDecl newtype when newtype.isPublic() -> {
-                            final var newtypeQualifiedName = qualify(unit.packageName(),
-                                    newtype.name().lexeme());
-                            exports.add(new NewtypeExport(newtypeQualifiedName,
-                                        newtype.typeParameters(), newtype.underlyingType(),
-                                        newtype.validator() != null,
-                                        encodePredicate(newtype),
-                                        immutabilityFacts.apply(newtypeQualifiedName)));
-                            addDerivedWitnessExports(exports, unit.packageName(), unit.imports(), newtype.name(),
-                                    newtype.typeParameters(), newtype.derivedContracts(),
-                                    List.of(newtype.underlyingType()));
+                    case Stmt.NewtypeDecl newtype
+                    when newtype.isPublic() -> {
+                        final var newtypeQualifiedName =
+                                qualify(unit.packageName(), newtype.name().lexeme());
+                        exports.add(new NewtypeExport(
+                                newtypeQualifiedName,
+                                newtype.typeParameters(),
+                                newtype.underlyingType(),
+                                newtype.validator() != null,
+                                encodePredicate(newtype),
+                                immutabilityFacts.apply(newtypeQualifiedName)));
+                        addDerivedWitnessExports(
+                                exports,
+                                unit.packageName(),
+                                unit.imports(),
+                                newtype.name(),
+                                newtype.typeParameters(),
+                                newtype.derivedContracts(),
+                                List.of(newtype.underlyingType()));
                     }
-                    case Stmt.EffectAliasDecl alias when alias.isPublic() -> {
-                        final var aliasQualifiedName = qualify(unit.packageName(), alias.name().lexeme());
-                        exports.add(new EffectAliasExport(aliasQualifiedName,
-                                alias.isResolved() ? alias.expansion() : alias.members()));
+                    case Stmt.EffectAliasDecl alias
+                    when alias.isPublic() -> {
+                        final var aliasQualifiedName =
+                                qualify(unit.packageName(), alias.name().lexeme());
+                        exports.add(new EffectAliasExport(
+                                aliasQualifiedName, alias.isResolved() ? alias.expansion() : alias.members()));
                         addDocumentationExport(exports, unit, aliasQualifiedName, alias.name());
                     }
-                    case Stmt.ContractDecl contract when contract.isPublic() -> {
-                            exports.add(new ContractExport(qualify(unit.packageName(), contract.name().lexeme()),
-                                    contract.typeParameters(),
-                                    contract.requiredContracts().stream()
-                                            .map(use -> new ContractUseExport(
-                                                    use.name().lexeme(), use.typeArguments()))
-                                            .toList(),
-                                    contract.methods().stream()
-                                            .map(method -> new MethodExport(method.name().lexeme(),
-                                                    method.typeDescriptor(), method.isMutating(),
-                                                    method.isDefault(), method.minimumArity(),
-                                                    method.variadic(),
-                                                    method.parameters().stream().map(Token::lexeme).toList(),
-                                                    method.isStatic()))
-                                            .toList(),
-                                    contract.properties().stream()
-                                            .map(property -> new PropertyExport(property.name().lexeme(),
-                                                    property.type(), property.isMutating(),
-                                                    property.borrowReceiver()))
-                                            .toList(),
-                                    contract.isSealed(),
-                                    contract.higherKinded(),
-                                    contract.permittedClasses().stream()
-                                            .map(use -> new ContractUseExport(
-                                                    use.name().lexeme(), use.typeArguments()))
-                                            .toList(),
-                                    immutabilityFacts.apply(qualify(
-                                            unit.packageName(), contract.name().lexeme()))));
-                            final var contractQualifiedName = qualify(
-                                    unit.packageName(), contract.name().lexeme());
-                            for (final var method : contract.methods()) {
-                                final var family = contract.methods().stream()
-                                        .filter(other -> other.name().lexeme()
-                                                .equals(method.name().lexeme())).count() > 1;
-                                final var receiverContext = method.typeDescriptor().receiverContext();
-                                if (!family && receiverContext.ordinary()) continue;
-                                final var jvmName = family && !receiverContext.ordinary()
-                                        ? receiverContext.jvmName(method.name().lexeme())
-                                        : method.name().lexeme();
-                                receiverVariants.add(new ReceiverVariantExport(
-                                        contractQualifiedName, contractQualifiedName,
-                                        method.name().lexeme(), receiverContext, jvmName,
-                                        method.isDefault(), true, false));
-                            }
-                            contract.methods().forEach(method -> addDocumentationExport(exports, unit,
-                                    contractQualifiedName + "." + method.name().lexeme(), method.name()));
-                            contract.properties().forEach(property -> addDocumentationExport(exports, unit,
-                                    contractQualifiedName + "." + property.name().lexeme(), property.name()));
+                    case Stmt.ContractDecl contract
+                    when contract.isPublic() -> {
+                        exports.add(new ContractExport(
+                                qualify(unit.packageName(), contract.name().lexeme()),
+                                contract.typeParameters(),
+                                contract.requiredContracts().stream()
+                                        .map(use ->
+                                                new ContractUseExport(use.name().lexeme(), use.typeArguments()))
+                                        .toList(),
+                                contract.methods().stream()
+                                        .map(method -> new MethodExport(
+                                                method.name().lexeme(),
+                                                method.typeDescriptor(),
+                                                method.isMutating(),
+                                                method.isDefault(),
+                                                method.minimumArity(),
+                                                method.variadic(),
+                                                method.parameters().stream()
+                                                        .map(Token::lexeme)
+                                                        .toList(),
+                                                method.isStatic()))
+                                        .toList(),
+                                contract.properties().stream()
+                                        .map(property -> new PropertyExport(
+                                                property.name().lexeme(),
+                                                property.type(),
+                                                property.isMutating(),
+                                                property.borrowReceiver()))
+                                        .toList(),
+                                contract.isSealed(),
+                                contract.higherKinded(),
+                                contract.permittedClasses().stream()
+                                        .map(use ->
+                                                new ContractUseExport(use.name().lexeme(), use.typeArguments()))
+                                        .toList(),
+                                immutabilityFacts.apply(qualify(
+                                        unit.packageName(), contract.name().lexeme()))));
+                        final var contractQualifiedName =
+                                qualify(unit.packageName(), contract.name().lexeme());
+                        for (final var method : contract.methods()) {
+                            final var family = contract.methods().stream()
+                                            .filter(other -> other.name()
+                                                    .lexeme()
+                                                    .equals(method.name().lexeme()))
+                                            .count()
+                                    > 1;
+                            final var receiverContext = method.typeDescriptor().receiverContext();
+                            if (!family && receiverContext.ordinary()) continue;
+                            final var jvmName = family && !receiverContext.ordinary()
+                                    ? receiverContext.jvmName(method.name().lexeme())
+                                    : method.name().lexeme();
+                            receiverVariants.add(new ReceiverVariantExport(
+                                    contractQualifiedName,
+                                    contractQualifiedName,
+                                    method.name().lexeme(),
+                                    receiverContext,
+                                    jvmName,
+                                    method.isDefault(),
+                                    true,
+                                    false));
+                        }
+                        contract.methods()
+                                .forEach(method -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        contractQualifiedName + "."
+                                                + method.name().lexeme(),
+                                        method.name()));
+                        contract.properties()
+                                .forEach(property -> addDocumentationExport(
+                                        exports,
+                                        unit,
+                                        contractQualifiedName + "."
+                                                + property.name().lexeme(),
+                                        property.name()));
                     }
                     case Stmt.Witness witness -> {
                         final var ownerAttached = isClassHktImplementation(unit, witness);
@@ -1956,41 +2732,60 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         final var exportedName = witness.sourceName() != null
                                 ? witness.sourceName().lexeme()
                                 : defaultWitness
-                                        ? "$zeron$default$" + simpleName(witness.contractType().name())
-                                                + "$" + simpleName(witness.targetType().name())
+                                        ? "$zeron$default$"
+                                                + simpleName(
+                                                        witness.contractType().name())
+                                                + "$"
+                                                + simpleName(
+                                                        witness.targetType().name())
                                                 + "$" + witnessIndex++
                                         : "$zeron$witness$" + witnessIndex++;
-                        final var qualifiedName = unit.packageName().isEmpty()
-                                ? exportedName : unit.packageName() + "." + exportedName;
+                        final var qualifiedName =
+                                unit.packageName().isEmpty() ? exportedName : unit.packageName() + "." + exportedName;
                         final var exported = defaultWitness
                                 ? targetTypeIsPublic(unit, witness.targetType())
                                 : witness.sourceName() == null || witness.isPublic();
                         if (exported) {
-                        exports.add(new WitnessExport(qualifiedName, witness.typeParameters(),
-                                witness.contractType(), witness.targetType(),
-                                witness.methods().stream().map(method -> {
-                                    final var helperName = method.implementation().name().lexeme();
-                                    final var helperQualifiedName = qualify(unit.packageName(), helperName);
-                                    final var helperOwner = functionOwners.apply(method.implementation());
-                                    if (helperOwner == null) {
-                                        throw new IllegalStateException(
-                                                "Missing resolved owner for witness method " + helperQualifiedName);
-                                    }
-                                    return new WitnessMethodExport(method.requirementName().lexeme(),
-                                            helperQualifiedName, helperOwner, helperName,
-                                            method.methodSignature().typeDescriptor(),
-                                            method.implementation().typeDescriptor(),
-                                            method.methodSignature().minimumArity(),
-                                            method.implementation().minimumArity(),
-                                            method.methodSignature().variadic(),
-                                            method.methodSignature().parameters().stream()
-                                                    .map(Token::lexeme).toList(),
-                                            method.isStatic());
-                                }).toList(), witness.derived(), witness.higherKinded(),
-                                witness.requirements().stream()
-                                        .map(requirement -> new WitnessRequirementExport(
-                                                requirement.contractType(), requirement.targetType()))
-                                        .toList(), defaultWitness));
+                            exports.add(new WitnessExport(
+                                    qualifiedName,
+                                    witness.typeParameters(),
+                                    witness.contractType(),
+                                    witness.targetType(),
+                                    witness.methods().stream()
+                                            .map(method -> {
+                                                final var helperName = method.implementation()
+                                                        .name()
+                                                        .lexeme();
+                                                final var helperQualifiedName = qualify(unit.packageName(), helperName);
+                                                final var helperOwner = functionOwners.apply(method.implementation());
+                                                if (helperOwner == null) {
+                                                    throw new IllegalStateException(
+                                                            "Missing resolved owner for witness method "
+                                                                    + helperQualifiedName);
+                                                }
+                                                return new WitnessMethodExport(
+                                                        method.requirementName().lexeme(),
+                                                        helperQualifiedName,
+                                                        helperOwner,
+                                                        helperName,
+                                                        method.methodSignature().typeDescriptor(),
+                                                        method.implementation().typeDescriptor(),
+                                                        method.methodSignature().minimumArity(),
+                                                        method.implementation().minimumArity(),
+                                                        method.methodSignature().variadic(),
+                                                        method.methodSignature().parameters().stream()
+                                                                .map(Token::lexeme)
+                                                                .toList(),
+                                                        method.isStatic());
+                                            })
+                                            .toList(),
+                                    witness.derived(),
+                                    witness.higherKinded(),
+                                    witness.requirements().stream()
+                                            .map(requirement -> new WitnessRequirementExport(
+                                                    requirement.contractType(), requirement.targetType()))
+                                            .toList(),
+                                    defaultWitness));
                         }
                     }
                     default -> {}
@@ -1998,36 +2793,41 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             }
             for (final var documented : unit.documentation().entrySet()) {
                 final var member = NamespaceMembers.flatten(unit.declarations()).stream()
-                        .filter(candidate -> declarationToken(candidate.declaration())
-                                == documented.getKey())
+                        .filter(candidate -> declarationToken(candidate.declaration()) == documented.getKey())
                         .filter(candidate -> isPublicDeclaration(candidate.declaration()))
-                        .findFirst().orElse(null);
+                        .findFirst()
+                        .orElse(null);
                 if (member == null) continue;
                 final var name = declarationToken(member.declaration());
                 final var qualifiedName = member.namespaceName() == null
                         ? qualify(unit.packageName(), name.lexeme())
-                        : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
-                                name.lexeme());
+                        : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(), name.lexeme());
                 exports.add(new DocumentationExport(qualifiedName, documented.getValue()));
             }
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                if (!(member.declaration() instanceof Stmt.AnnotationDeclaration annotation)
-                        || !annotation.isPublic()) continue;
+                if (!(member.declaration() instanceof Stmt.AnnotationDeclaration annotation) || !annotation.isPublic())
+                    continue;
                 final var qualifiedName = member.namespaceName() == null
                         ? qualify(unit.packageName(), annotation.name().lexeme())
-                        : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                        : NamespaceMembers.qualifiedName(
+                                unit.packageName(),
+                                member.namespaceName(),
                                 simpleName(annotation.name().lexeme()));
-                exports.add(new AnnotationDeclarationExport(qualifiedName, true,
-                        annotation.targets(), annotation.parameters().stream()
+                exports.add(new AnnotationDeclarationExport(
+                        qualifiedName,
+                        true,
+                        annotation.targets(),
+                        annotation.parameters().stream()
                                 .map(parameter -> {
-                                    if (parameter.defaultValue() != null
-                                            && parameter.resolvedDefault() == null) {
-                                        throw new IllegalStateException("Unresolved annotation default for "
-                                                + qualifiedName + "." + parameter.name().lexeme());
+                                    if (parameter.defaultValue() != null && parameter.resolvedDefault() == null) {
+                                        throw new IllegalStateException(
+                                                "Unresolved annotation default for " + qualifiedName + "."
+                                                        + parameter.name().lexeme());
                                     }
-                                    return new AnnotationParameterExport(parameter.name().lexeme(),
-                                            parameter.type(), parameter.resolvedDefault());
-                                }).toList()));
+                                    return new AnnotationParameterExport(
+                                            parameter.name().lexeme(), parameter.type(), parameter.resolvedDefault());
+                                })
+                                .toList()));
             }
             for (final var site : unit.annotationSites()) {
                 if (!site.isPublic()) continue;
@@ -2037,11 +2837,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         throw new IllegalStateException("Unresolved annotation application at "
                                 + application.location().span());
                     }
-                    exports.add(new AnnotationApplicationExport(targetName, unit.packageName(), site.target(),
-                            targetName, site.signature(), site.parameterIndex(), application.resolvedName(),
+                    exports.add(new AnnotationApplicationExport(
+                            targetName,
+                            unit.packageName(),
+                            site.target(),
+                            targetName,
+                            site.signature(),
+                            site.parameterIndex(),
+                            application.resolvedName(),
                             application.resolvedArguments().stream()
-                                    .map(argument -> new AnnotationArgumentExport(
-                                            argument.name(), argument.value()))
+                                    .map(argument -> new AnnotationArgumentExport(argument.name(), argument.value()))
                                     .toList()));
                 }
             }
@@ -2049,8 +2854,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 if (declaration instanceof Stmt.Namespace namespace
                         && NamespaceMembers.flatten(List.of(namespace)).stream()
                                 .anyMatch(member -> isPublicDeclaration(member.declaration()))) {
-                    addDocumentationExport(exports, unit,
-                            qualify(unit.packageName(), namespace.name().lexeme()), namespace.name());
+                    addDocumentationExport(
+                            exports,
+                            unit,
+                            qualify(unit.packageName(), namespace.name().lexeme()),
+                            namespace.name());
                 }
             }
         }
@@ -2060,8 +2868,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 .thenComparing(ReceiverVariantExport::operationName)
                 .thenComparing(variant -> variant.receiverContext().name())
                 .thenComparing(ReceiverVariantExport::jvmName));
-        return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes,
-                receiverVariants);
+        return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes, receiverVariants);
     }
 
     private static void appendRequiredCallableVariants(
@@ -2070,8 +2877,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             final FunctionDescriptor signature,
             final Map<TypeParameterDescriptor, Set<Integer>> requiredContractMethodSlots,
             final Map<String, Stmt.ContractDecl> contracts) {
-        if (requiredContractMethodSlots == null || requiredContractMethodSlots.isEmpty()
-                || signature == null || contracts == null) return;
+        if (requiredContractMethodSlots == null
+                || requiredContractMethodSlots.isEmpty()
+                || signature == null
+                || contracts == null) return;
         final var typeParameters = signature.typeParameters();
         for (var parameterIndex = 0; parameterIndex < typeParameters.size(); parameterIndex++) {
             final var parameter = typeParameters.get(parameterIndex);
@@ -2088,15 +2897,25 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 if (slotIndex < 0 || slotIndex >= methods.size()) continue;
                 final var method = methods.get(slotIndex).method();
                 final var receiverContext = method.typeDescriptor().receiverContext();
-                final var family = methods.stream().filter(other -> other.method().name().lexeme()
-                        .equals(method.name().lexeme())).count() > 1;
+                final var family = methods.stream()
+                                .filter(other -> other.method()
+                                        .name()
+                                        .lexeme()
+                                        .equals(method.name().lexeme()))
+                                .count()
+                        > 1;
                 final var jvmName = family && !receiverContext.ordinary()
                         ? receiverContext.jvmName(method.name().lexeme())
                         : method.name().lexeme();
                 receiverVariants.add(new ReceiverVariantExport(
                         requiredCallableOwnerName(qualifiedName, parameterIndex, boundIndex, slotIndex),
-                        contractUse.name().lexeme(), method.name().lexeme(), receiverContext,
-                        jvmName, method.isDefault(), true, false));
+                        contractUse.name().lexeme(),
+                        method.name().lexeme(),
+                        receiverContext,
+                        jvmName,
+                        method.isDefault(),
+                        true,
+                        false));
             }
         }
     }
@@ -2112,21 +2931,25 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return null;
     }
 
-    private static ModelExport modelExport(final String qualifiedName,
-                                           final com.maruseron.zeron.ast.Expr.ModelLiteral model) {
+    private static ModelExport modelExport(
+            final String qualifiedName, final com.maruseron.zeron.ast.Expr.ModelLiteral model) {
         final var assignmentTypes = model.declaration().canonicalConstructorTypes();
         final var assignments = new ArrayList<ModelAssignmentExport>();
         for (int index = 0; index < model.assignments.size(); index++) {
             assignments.add(new ModelAssignmentExport(
                     model.assignments.get(index).property().lexeme(),
-                    index < assignmentTypes.size()
-                            ? assignmentTypes.get(index) : TypeDescriptor.ofInfer()));
+                    index < assignmentTypes.size() ? assignmentTypes.get(index) : TypeDescriptor.ofInfer()));
         }
-        return new ModelExport(qualifiedName, model.generatedClassName(), model.targetType(),
+        return new ModelExport(
+                qualifiedName,
+                model.generatedClassName(),
+                model.targetType(),
                 new ContractUseExport(model.contract.name().lexeme(), model.contract.typeArguments()),
                 model.resolvedMappings().stream()
-                        .map(mapping -> new ModelFieldExport(mapping.propertyId(),
-                                mapping.externalName(), mapping.annotations().stream()
+                        .map(mapping -> new ModelFieldExport(
+                                mapping.propertyId(),
+                                mapping.externalName(),
+                                mapping.annotations().stream()
                                         .filter(application -> application.resolvedName() != null)
                                         .map(application -> new ModelFieldAnnotationExport(
                                                 application.resolvedName(),
@@ -2141,24 +2964,37 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
 
     /// Exports a model's implementation class. Consumers never construct it: the model's value
     /// comes from the library's accessor, so only its contracts and readable properties matter.
-    private static ClassExport modelClassExport(final String qualifiedName,
-                                                final Stmt.ClassDecl declaration) {
-        return new ClassExport(qualifiedName, declaration.typeParameters(),
+    private static ClassExport modelClassExport(final String qualifiedName, final Stmt.ClassDecl declaration) {
+        return new ClassExport(
+                qualifiedName,
+                declaration.typeParameters(),
                 declaration.contractUses().stream()
                         .map(use -> new ContractUseExport(use.name().lexeme(), use.typeArguments()))
                         .toList(),
-                List.of(), List.of(), false, false,
-                List.of(), List.of(),
+                List.of(),
+                List.of(),
+                false,
+                false,
+                List.of(),
+                List.of(),
                 declaration.properties().stream()
                         .filter(Stmt.Property::isPublic)
-                        .map(property -> new PropertyExport(property.name().lexeme(), property.type(),
-                                property.isMutating(), property.borrowReceiver()))
+                        .map(property -> new PropertyExport(
+                                property.name().lexeme(),
+                                property.type(),
+                                property.isMutating(),
+                                property.borrowReceiver()))
                         .toList(),
-                List.of(), List.of(), false, List.of(), null, List.of(), null);
+                List.of(),
+                List.of(),
+                false,
+                List.of(),
+                null,
+                List.of(),
+                null);
     }
 
-    private static boolean targetTypeIsPublic(final CompilationUnit unit,
-                                              final TypeDescriptor targetType) {
+    private static boolean targetTypeIsPublic(final CompilationUnit unit, final TypeDescriptor targetType) {
         if (BuiltinTypes.isIntrinsicTarget(targetType)) return true;
         final var name = targetType.name();
         if (name == null) return false;
@@ -2170,8 +3006,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 .anyMatch(ZeronLibraryIndex::isPublicDeclaration);
     }
 
-    private static boolean isClassHktImplementation(final CompilationUnit unit,
-                                                    final Stmt.Witness witness) {
+    private static boolean isClassHktImplementation(final CompilationUnit unit, final Stmt.Witness witness) {
         return NamespaceMembers.flatten(unit.declarations()).stream()
                 .map(NamespaceMembers.Member::declaration)
                 .filter(Stmt.ClassDecl.class::isInstance)
@@ -2195,10 +3030,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         };
     }
 
-    private static void addDocumentationExport(final List<ExportedDeclaration> exports,
-                                               final CompilationUnit unit,
-                                               final String qualifiedName,
-                                               final Token name) {
+    private static void addDocumentationExport(
+            final List<ExportedDeclaration> exports,
+            final CompilationUnit unit,
+            final String qualifiedName,
+            final Token name) {
         final var markdown = unit.documentation().get(name);
         if (markdown != null) exports.add(new DocumentationExport(qualifiedName, markdown));
     }
@@ -2307,8 +3143,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (version >= SCHEMA_WITH_FUNCTION_SHAPES) {
             final var shapeCount = readCount(input);
             for (int i = 0; i < shapeCount; i++) {
-                shapes.add(new FunctionShapeExport(input.readUTF(), input.readUTF(),
-                        input.readBoolean()));
+                shapes.add(new FunctionShapeExport(input.readUTF(), input.readUTF(), input.readBoolean()));
             }
         }
         final var receiverVariants = new ArrayList<ReceiverVariantExport>();
@@ -2326,17 +3161,23 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var required = input.readBoolean();
                 final var supported = input.readBoolean();
                 final var dependencies = readStrings(input);
-                receiverVariants.add(new ReceiverVariantExport(ownerName, contractName,
-                        operationName, contexts[contextOrdinal], jvmName, defaultMethod,
-                        required, supported, dependencies));
+                receiverVariants.add(new ReceiverVariantExport(
+                        ownerName,
+                        contractName,
+                        operationName,
+                        contexts[contextOrdinal],
+                        jvmName,
+                        defaultMethod,
+                        required,
+                        supported,
+                        dependencies));
             }
         }
         if (input.read() != -1) throw new IOException("Trailing data in Zeron library index.");
         if (version == LEGACY_VERSION_WITHOUT_FUNCTION_PARAMETER_NAMES) {
             rejectLegacyUnitExports(declarations);
         }
-        return new ZeronLibraryIndex(standardLibraryApiVersion, declarations, shapes,
-                receiverVariants);
+        return new ZeronLibraryIndex(standardLibraryApiVersion, declarations, shapes, receiverVariants);
     }
 
     public static ZeronLibraryIndex readFromDirectory(final Path root) throws IOException {
@@ -2358,8 +3199,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// A schema-9 index predates the canonical `void` `Unit` ABI. The loader cannot carry a
     /// per-artifact result form through import, so a declaration that exports a `Unit` result is
     /// rejected instead of emitting a descriptor that disagrees with its provider (ZEP-0198 §5).
-    static void rejectLegacyUnitExports(final List<ExportedDeclaration> declarations)
-            throws IOException {
+    static void rejectLegacyUnitExports(final List<ExportedDeclaration> declarations) throws IOException {
         for (final var declaration : declarations) {
             final var offender = legacyUnitExport(declaration);
             if (offender == null) continue;
@@ -2375,38 +3215,38 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
     /// declaration has no `Unit` result. A mutating property implies an exact-`Unit` setter.
     static String legacyUnitExport(final ExportedDeclaration declaration) {
         return switch (declaration) {
-            case FunctionExport function when isUnitResult(function.signature()) ->
-                    function.qualifiedName();
-            case ExtensionExport extension when isUnitResult(extension.signature()) ->
-                    extension.qualifiedName();
-            case ContractExport contract -> contract.methods().stream()
-                    .filter(method -> isUnitResult(method.signature()))
-                    .findFirst()
-                    .map(method -> contract.qualifiedName() + "." + method.name())
-                    .orElseGet(() -> propertyUnitExport(contract.qualifiedName(),
-                            contract.properties()));
-            case ClassExport type -> type.methods().stream()
-                    .filter(method -> isUnitResult(method.signature()))
-                    .findFirst()
-                    .map(method -> type.qualifiedName() + "." + method.name())
-                    .orElseGet(() -> propertyUnitExport(type.qualifiedName(), type.properties()));
-            case WitnessExport witness -> witness.methods().stream()
-                    .filter(method -> isUnitResult(method.methodSignature())
-                            || isUnitResult(method.helperType()))
-                    .findFirst()
-                    .map(method -> witness.qualifiedName() + "." + method.requirementName())
-                    .orElse(null);
-            case ExternalClassExport external -> external.methods().stream()
-                    .filter(method -> isUnitResult(method.signature()))
-                    .findFirst()
-                    .map(method -> external.qualifiedName() + "." + method.signature().name())
-                    .orElse(null);
+            case FunctionExport function when isUnitResult(function.signature()) -> function.qualifiedName();
+            case ExtensionExport extension when isUnitResult(extension.signature()) -> extension.qualifiedName();
+            case ContractExport contract ->
+                contract.methods().stream()
+                        .filter(method -> isUnitResult(method.signature()))
+                        .findFirst()
+                        .map(method -> contract.qualifiedName() + "." + method.name())
+                        .orElseGet(() -> propertyUnitExport(contract.qualifiedName(), contract.properties()));
+            case ClassExport type ->
+                type.methods().stream()
+                        .filter(method -> isUnitResult(method.signature()))
+                        .findFirst()
+                        .map(method -> type.qualifiedName() + "." + method.name())
+                        .orElseGet(() -> propertyUnitExport(type.qualifiedName(), type.properties()));
+            case WitnessExport witness ->
+                witness.methods().stream()
+                        .filter(method -> isUnitResult(method.methodSignature()) || isUnitResult(method.helperType()))
+                        .findFirst()
+                        .map(method -> witness.qualifiedName() + "." + method.requirementName())
+                        .orElse(null);
+            case ExternalClassExport external ->
+                external.methods().stream()
+                        .filter(method -> isUnitResult(method.signature()))
+                        .findFirst()
+                        .map(method -> external.qualifiedName() + "."
+                                + method.signature().name())
+                        .orElse(null);
             default -> null;
         };
     }
 
-    private static String propertyUnitExport(final String owner,
-                                             final List<PropertyExport> properties) {
+    private static String propertyUnitExport(final String owner, final List<PropertyExport> properties) {
         return properties.stream()
                 .filter(PropertyExport::mutating)
                 .findFirst()
@@ -2426,8 +3266,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static void writeDeclaration(final DataOutputStream output,
-                                         final ExportedDeclaration declaration) throws IOException {
+    private static void writeDeclaration(final DataOutputStream output, final ExportedDeclaration declaration)
+            throws IOException {
         switch (declaration) {
             case FunctionExport function -> {
                 output.writeByte(1);
@@ -2542,7 +3382,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     for (final var factory : suffix.factories()) {
                         output.writeByte(factory.category().ordinal());
                         output.writeBoolean(factory.input() != null);
-                        if (factory.input() != null) output.writeByte(factory.input().ordinal());
+                        if (factory.input() != null)
+                            output.writeByte(factory.input().ordinal());
                         output.writeBoolean(factory.signed());
                         output.writeUTF(factory.constructorName());
                     }
@@ -2620,8 +3461,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 writeTypeParameters(output, newtype.typeParameters(), context);
                 writeType(output, newtype.underlyingType(), context);
                 output.writeBoolean(newtype.validated());
-                output.writeUTF(newtype.predicateEncoding() == null
-                        ? "" : newtype.predicateEncoding());
+                output.writeUTF(newtype.predicateEncoding() == null ? "" : newtype.predicateEncoding());
                 writeImmutabilityFact(output, newtype.immutability(), context);
             }
             case ExternalClassExport externalClass -> {
@@ -2735,17 +3575,24 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var signature = readFunction(input, new ReadContext());
                 final var minimumArity = input.readInt();
                 final var variadic = input.readBoolean();
-                final var parameterNames = version >= SCHEMA_WITH_PREDICATE_ENCODING
-                        ? readStrings(input) : List.<String>of();
-                final var predicateEncoding = version >= SCHEMA_WITH_PREDICATE_ENCODING
-                        ? readOptionalString(input) : null;
-                final var parameterEncodings = version >= SCHEMA_WITH_PARAMETER_REFINEMENTS
-                        ? readParameterEncodings(input) : null;
-                final var returnEncoding = version >= SCHEMA_WITH_RETURN_REFINEMENTS
-                        ? readOptionalString(input) : null;
-                yield new FunctionExport(qualifiedName, jvmOwner, namespaceName, signature,
-                        minimumArity, variadic, parameterNames, predicateEncoding,
-                        parameterEncodings, returnEncoding);
+                final var parameterNames =
+                        version >= SCHEMA_WITH_PREDICATE_ENCODING ? readStrings(input) : List.<String>of();
+                final var predicateEncoding =
+                        version >= SCHEMA_WITH_PREDICATE_ENCODING ? readOptionalString(input) : null;
+                final var parameterEncodings =
+                        version >= SCHEMA_WITH_PARAMETER_REFINEMENTS ? readParameterEncodings(input) : null;
+                final var returnEncoding = version >= SCHEMA_WITH_RETURN_REFINEMENTS ? readOptionalString(input) : null;
+                yield new FunctionExport(
+                        qualifiedName,
+                        jvmOwner,
+                        namespaceName,
+                        signature,
+                        minimumArity,
+                        variadic,
+                        parameterNames,
+                        predicateEncoding,
+                        parameterEncodings,
+                        returnEncoding);
             }
             case 15 -> new DocumentationExport(input.readUTF(), input.readUTF());
             case 16 -> {
@@ -2763,8 +3610,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     final var parameterName = input.readUTF();
                     final var type = readType(input, context);
-                    parameters.add(new AnnotationParameterExport(parameterName, type,
-                            readOptionalAnnotationConstant(input)));
+                    parameters.add(
+                            new AnnotationParameterExport(parameterName, type, readOptionalAnnotationConstant(input)));
                 }
                 yield new AnnotationDeclarationExport(name, isPublic, targets, parameters);
             }
@@ -2780,11 +3627,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var annotationName = input.readUTF();
                 final var arguments = new ArrayList<AnnotationArgumentExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
-                    arguments.add(new AnnotationArgumentExport(input.readUTF(),
-                            readAnnotationConstant(input)));
+                    arguments.add(new AnnotationArgumentExport(input.readUTF(), readAnnotationConstant(input)));
                 }
-                yield new AnnotationApplicationExport(name, packageName, targets[targetOrdinal], targetName,
-                        signature, parameterIndex, annotationName, arguments);
+                yield new AnnotationApplicationExport(
+                        name,
+                        packageName,
+                        targets[targetOrdinal],
+                        targetName,
+                        signature,
+                        parameterIndex,
+                        annotationName,
+                        arguments);
             }
             case 5 -> {
                 final var name = input.readUTF();
@@ -2799,10 +3652,20 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var variadic = input.readBoolean();
                 final var property = input.readBoolean();
                 final var parameterNames = readStrings(input);
-                final var parameterEncodings = version >= SCHEMA_WITH_PARAMETER_REFINEMENTS
-                        ? readParameterEncodings(input) : null;
-                yield new ExtensionExport(name, owner, namespace, receiverType, receiverTypeParameterCount,
-                        signature, mutating, minimumArity, variadic, property, parameterNames,
+                final var parameterEncodings =
+                        version >= SCHEMA_WITH_PARAMETER_REFINEMENTS ? readParameterEncodings(input) : null;
+                yield new ExtensionExport(
+                        name,
+                        owner,
+                        namespace,
+                        receiverType,
+                        receiverTypeParameterCount,
+                        signature,
+                        mutating,
+                        minimumArity,
+                        variadic,
+                        property,
+                        parameterNames,
                         parameterEncodings);
             }
             case 18 -> {
@@ -2825,8 +3688,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                             final var annotationName = input.readUTF();
                             final var arguments = new ArrayList<AnnotationArgumentExport>();
                             for (int g = 0, argumentCount = readCount(input); g < argumentCount; g++) {
-                                arguments.add(new AnnotationArgumentExport(input.readUTF(),
-                                        readAnnotationConstant(input)));
+                                arguments.add(
+                                        new AnnotationArgumentExport(input.readUTF(), readAnnotationConstant(input)));
                             }
                             annotations.add(new ModelFieldAnnotationExport(annotationName, arguments));
                         }
@@ -2837,11 +3700,21 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     assignments.add(new ModelAssignmentExport(input.readUTF(), readType(input, context)));
                 }
-                yield new ModelExport(name, implementationClassName, targetType,
-                        new ContractUseExport(contractName, contractArguments), fields, assignments);
+                yield new ModelExport(
+                        name,
+                        implementationClassName,
+                        targetType,
+                        new ContractUseExport(contractName, contractArguments),
+                        fields,
+                        assignments);
             }
-            case 4 -> new ValueExport(input.readUTF(), input.readUTF(), input.readUTF(),
-                    readOptionalString(input), readType(input, new ReadContext()));
+            case 4 ->
+                new ValueExport(
+                        input.readUTF(),
+                        input.readUTF(),
+                        input.readUTF(),
+                        readOptionalString(input),
+                        readType(input, new ReadContext()));
             case 2 -> {
                 final var name = input.readUTF();
                 final var context = new ReadContext();
@@ -2856,14 +3729,10 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     contracts.add(new ContractUseExport(contractName, arguments));
                 }
                 final var canonicalPublic = input.readBoolean();
-                final var canonicalOnce = version >= SCHEMA_WITH_CONSTRUCTOR_ONCE
-                        && input.readBoolean();
-                final var onceConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
-                        && input.readBoolean();
-                final var scopedConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES
-                        && input.readBoolean();
-                final var immutable = version >= SCHEMA_WITH_CLASS_IMMUTABLE_COMMITMENT
-                        && input.readBoolean();
+                final var canonicalOnce = version >= SCHEMA_WITH_CONSTRUCTOR_ONCE && input.readBoolean();
+                final var onceConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES && input.readBoolean();
+                final var scopedConstructors = version >= SCHEMA_WITH_CLASS_CONSTRUCTOR_MODES && input.readBoolean();
+                final var immutable = version >= SCHEMA_WITH_CLASS_IMMUTABLE_COMMITMENT && input.readBoolean();
                 final var effect = input.readBoolean();
                 final var constructorParameters = new ArrayList<TypeDescriptor>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -2875,8 +3744,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var constructorName = input.readUTF();
                     final var signature = readFunction(input, context);
                     final var variadic = input.readBoolean();
-                    constructors.add(new NamedConstructorExport(constructorName, signature, variadic,
-                            readStrings(input)));
+                    constructors.add(
+                            new NamedConstructorExport(constructorName, signature, variadic, readStrings(input)));
                 }
                 final var methods = readMethods(input, context);
                 final var properties = readProperties(input, context);
@@ -2910,31 +3779,48 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                         final var hasInput = input.readBoolean();
                         final var inputs = Stmt.LiteralSuffixInput.values();
                         final var inputForm = hasInput ? inputs[input.readUnsignedByte()] : null;
-                        factories.add(new LiteralSuffixFactoryExport(categories[categoryOrdinal],
-                                inputForm, input.readBoolean(), input.readUTF()));
+                        factories.add(new LiteralSuffixFactoryExport(
+                                categories[categoryOrdinal], inputForm, input.readBoolean(), input.readUTF()));
                     }
-                    literalSuffixes.add(new LiteralSuffixExport(suffixName,
-                            origins[originOrdinal], factories));
+                    literalSuffixes.add(new LiteralSuffixExport(suffixName, origins[originOrdinal], factories));
                 }
                 final var dataClass = input.readBoolean();
                 final var constructorEffects = readTypes(input, context);
-                final var responseType = version >= 17 && input.readBoolean()
-                        ? readType(input, context) : null;
+                final var responseType = version >= 17 && input.readBoolean() ? readType(input, context) : null;
                 final var fields = version >= 22 ? readFields(input, context) : List.<FieldExport>of();
                 final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
                 if (onceConstructors && !canonicalOnce) {
                     throw new IOException("Inconsistent API index: 'once class' '" + name
                             + "' canonical constructor must be 'once'.");
                 }
-                if (onceConstructors && constructors.stream()
-                        .anyMatch(constructor -> !constructor.signature().onceResult())) {
-                    throw new IOException("Inconsistent API index: 'once class' '" + name
-                            + "' named constructor must be 'once'.");
+                if (onceConstructors
+                        && constructors.stream()
+                                .anyMatch(
+                                        constructor -> !constructor.signature().onceResult())) {
+                    throw new IOException(
+                            "Inconsistent API index: 'once class' '" + name + "' named constructor must be 'once'.");
                 }
-                yield new ClassExport(name, typeParameters, contracts, constructorParameters,
-                        constructorParameterNames, canonicalPublic, effect, constructors, methods, properties,
-                        patterns, literalSuffixes, dataClass, constructorEffects, responseType,
-                        fields, immutability, canonicalOnce, onceConstructors, scopedConstructors,
+                yield new ClassExport(
+                        name,
+                        typeParameters,
+                        contracts,
+                        constructorParameters,
+                        constructorParameterNames,
+                        canonicalPublic,
+                        effect,
+                        constructors,
+                        methods,
+                        properties,
+                        patterns,
+                        literalSuffixes,
+                        dataClass,
+                        constructorEffects,
+                        responseType,
+                        fields,
+                        immutability,
+                        canonicalOnce,
+                        onceConstructors,
+                        scopedConstructors,
                         immutable);
             }
             case 19 -> {
@@ -2968,8 +3854,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     permitted.add(new ContractUseExport(permittedName, arguments));
                 }
                 final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
-                yield new ContractExport(name, typeParameters, requiredContracts,
-                        methods, properties, sealed, higherKinded, permitted, immutability);
+                yield new ContractExport(
+                        name,
+                        typeParameters,
+                        requiredContracts,
+                        methods,
+                        properties,
+                        sealed,
+                        higherKinded,
+                        permitted,
+                        immutability);
             }
             case 7 -> {
                 final var name = input.readUTF();
@@ -3005,13 +3899,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var name = input.readUTF();
                 final var context = new ReadContext();
                 final var typeParameters = READ_VERSION.get() >= 15
-                        ? readTypeParameters(input, context) : List.<TypeParameterDescriptor>of();
+                        ? readTypeParameters(input, context)
+                        : List.<TypeParameterDescriptor>of();
                 final var underlying = readType(input, context);
                 final var validated = input.readBoolean();
                 final var predicate = READ_VERSION.get() >= 19 ? input.readUTF() : "";
                 final var immutability = version >= 22 ? readImmutabilityFact(input, context) : null;
-                yield new NewtypeExport(name, typeParameters, underlying, validated,
-                        predicate.isEmpty() ? null : predicate, immutability);
+                yield new NewtypeExport(
+                        name,
+                        typeParameters,
+                        underlying,
+                        validated,
+                        predicate.isEmpty() ? null : predicate,
+                        immutability);
             }
             case 10 -> {
                 final var name = input.readUTF();
@@ -3025,8 +3925,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     }
                     final var exceptionMappings = new ArrayList<ExternalExceptionMappingExport>();
                     for (int j = 0, mappingCount = readCount(input); j < mappingCount; j++) {
-                        exceptionMappings.add(new ExternalExceptionMappingExport(
-                                input.readUTF(), input.readUTF(), input.readUTF()));
+                        exceptionMappings.add(
+                                new ExternalExceptionMappingExport(input.readUTF(), input.readUTF(), input.readUTF()));
                     }
                     constructors.add(new ExternalConstructorExport(parameterTypes, exceptionMappings));
                 }
@@ -3037,8 +3937,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                     final var mutating = input.readBoolean();
                     final var exceptionMappings = new ArrayList<ExternalExceptionMappingExport>();
                     for (int j = 0, mappingCount = readCount(input); j < mappingCount; j++) {
-                        exceptionMappings.add(new ExternalExceptionMappingExport(
-                                input.readUTF(), input.readUTF(), input.readUTF()));
+                        exceptionMappings.add(
+                                new ExternalExceptionMappingExport(input.readUTF(), input.readUTF(), input.readUTF()));
                     }
                     methods.add(new ExternalMethodExport(signature, isStatic, mutating, exceptionMappings));
                 }
@@ -3056,29 +3956,44 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var targetType = readType(input, context);
                 final var methods = new ArrayList<WitnessMethodExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
-                    methods.add(new WitnessMethodExport(input.readUTF(), input.readUTF(), input.readUTF(),
-                            input.readUTF(), (FunctionDescriptor) readType(input, context),
-                            (FunctionDescriptor) readType(input, context), input.readInt(),
-                            input.readInt(), input.readBoolean(), readStrings(input), input.readBoolean()));
+                    methods.add(new WitnessMethodExport(
+                            input.readUTF(),
+                            input.readUTF(),
+                            input.readUTF(),
+                            input.readUTF(),
+                            (FunctionDescriptor) readType(input, context),
+                            (FunctionDescriptor) readType(input, context),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readBoolean(),
+                            readStrings(input),
+                            input.readBoolean()));
                 }
                 final var derived = input.readBoolean();
                 final var higherKinded = input.readBoolean();
                 final var defaultWitness = input.readBoolean();
                 final var requirements = new ArrayList<WitnessRequirementExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
-                    requirements.add(new WitnessRequirementExport(
-                            readType(input, context), readType(input, context)));
+                    requirements.add(new WitnessRequirementExport(readType(input, context), readType(input, context)));
                 }
-                yield new WitnessExport(name, typeParameters, contractType, targetType,
-                        methods, derived, higherKinded, requirements, defaultWitness);
+                yield new WitnessExport(
+                        name,
+                        typeParameters,
+                        contractType,
+                        targetType,
+                        methods,
+                        derived,
+                        higherKinded,
+                        requirements,
+                        defaultWitness);
             }
             default -> throw new IOException("Unknown declaration kind in Zeron library index.");
         };
     }
 
-    private static void writeFields(final DataOutputStream output,
-                                    final List<FieldExport> fields,
-                                    final WriteContext context) throws IOException {
+    private static void writeFields(
+            final DataOutputStream output, final List<FieldExport> fields, final WriteContext context)
+            throws IOException {
         output.writeInt(fields.size());
         for (final var field : fields) {
             output.writeUTF(field.name());
@@ -3087,8 +4002,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static List<FieldExport> readFields(final DataInputStream input,
-                                                final ReadContext context) throws IOException {
+    private static List<FieldExport> readFields(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var fields = new ArrayList<FieldExport>();
         for (int i = 0, count = readCount(input); i < count; i++) {
             fields.add(new FieldExport(input.readUTF(), readType(input, context), input.readBoolean()));
@@ -3096,9 +4011,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(fields);
     }
 
-    private static void writeImmutabilityFact(final DataOutputStream output,
-                                              final ImmutabilityFactExport fact,
-                                              final WriteContext context) throws IOException {
+    private static void writeImmutabilityFact(
+            final DataOutputStream output, final ImmutabilityFactExport fact, final WriteContext context)
+            throws IOException {
         if (fact == null) {
             output.writeBoolean(false);
             return;
@@ -3121,8 +4036,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static ImmutabilityFactExport readImmutabilityFact(final DataInputStream input,
-                                                               final ReadContext context) throws IOException {
+    private static ImmutabilityFactExport readImmutabilityFact(final DataInputStream input, final ReadContext context)
+            throws IOException {
         if (!input.readBoolean()) return null;
         final var factVersion = input.readInt();
         final var stateOrdinal = input.readUnsignedByte();
@@ -3150,14 +4065,13 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 case SumExport exported -> names.add(exported.qualifiedName());
                 case ProductExport exported -> names.add(exported.qualifiedName());
                 case NewtypeExport exported -> names.add(exported.qualifiedName());
-                default -> { }
+                default -> {}
             }
         }
         return java.util.Set.copyOf(names);
     }
 
-    public static java.util.Set<String> exportedNominalNamesOf(
-            final List<ZeronLibraryIndex> libraries) {
+    public static java.util.Set<String> exportedNominalNamesOf(final List<ZeronLibraryIndex> libraries) {
         final var names = new java.util.LinkedHashSet<String>();
         for (final var library : libraries) names.addAll(library.exportedNominalNames());
         return java.util.Set.copyOf(names);
@@ -3169,24 +4083,23 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         final var facts = new LinkedHashMap<String, ImmutabilityFactExport>();
         for (final var declaration : declarations) {
             switch (declaration) {
-                case ClassExport exported when exported.immutability() != null ->
-                        facts.put(exported.qualifiedName(), exported.immutability());
-                case ContractExport exported when exported.immutability() != null ->
-                        facts.put(exported.qualifiedName(), exported.immutability());
-                case SumExport exported when exported.immutability() != null ->
-                        facts.put(exported.qualifiedName(), exported.immutability());
-                case ProductExport exported when exported.immutability() != null ->
-                        facts.put(exported.qualifiedName(), exported.immutability());
-                case NewtypeExport exported when exported.immutability() != null ->
-                        facts.put(exported.qualifiedName(), exported.immutability());
-                default -> { }
+                case ClassExport exported
+                when exported.immutability() != null -> facts.put(exported.qualifiedName(), exported.immutability());
+                case ContractExport exported
+                when exported.immutability() != null -> facts.put(exported.qualifiedName(), exported.immutability());
+                case SumExport exported
+                when exported.immutability() != null -> facts.put(exported.qualifiedName(), exported.immutability());
+                case ProductExport exported
+                when exported.immutability() != null -> facts.put(exported.qualifiedName(), exported.immutability());
+                case NewtypeExport exported
+                when exported.immutability() != null -> facts.put(exported.qualifiedName(), exported.immutability());
+                default -> {}
             }
         }
         return Map.copyOf(facts);
     }
 
-    public static Map<String, ImmutabilityFactExport> immutabilityFactsOf(
-            final List<ZeronLibraryIndex> libraries) {
+    public static Map<String, ImmutabilityFactExport> immutabilityFactsOf(final List<ZeronLibraryIndex> libraries) {
         final var facts = new LinkedHashMap<String, ImmutabilityFactExport>();
         for (final var library : libraries) {
             facts.putAll(library.immutabilityFactsByQualifiedName());
@@ -3194,9 +4107,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return Map.copyOf(facts);
     }
 
-    private static void writeMethods(final DataOutputStream output,
-                                     final List<MethodExport> methods,
-                                     final WriteContext context) throws IOException {
+    private static void writeMethods(
+            final DataOutputStream output, final List<MethodExport> methods, final WriteContext context)
+            throws IOException {
         output.writeInt(methods.size());
         for (final var method : methods) {
             output.writeUTF(method.name());
@@ -3212,8 +4125,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static List<MethodExport> readMethods(final DataInputStream input,
-                                                   final ReadContext context) throws IOException {
+    private static List<MethodExport> readMethods(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var methods = new ArrayList<MethodExport>();
         for (int i = 0, count = readCount(input); i < count; i++) {
             final var name = input.readUTF();
@@ -3224,20 +4137,28 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             final var variadic = input.readBoolean();
             final var parameterNames = readStrings(input);
             final var signature = readFunction(input, context);
-            final var parameterEncodings = READ_VERSION.get() >= SCHEMA_WITH_PARAMETER_REFINEMENTS
-                    ? readParameterEncodings(input) : null;
-            final var returnEncoding = READ_VERSION.get() >= SCHEMA_WITH_RETURN_REFINEMENTS
-                    ? readOptionalString(input) : null;
-            methods.add(new MethodExport(name, signature,
-                    mutating, defaultMethod, minimumArity, variadic, parameterNames, isStatic,
-                    parameterEncodings, returnEncoding));
+            final var parameterEncodings =
+                    READ_VERSION.get() >= SCHEMA_WITH_PARAMETER_REFINEMENTS ? readParameterEncodings(input) : null;
+            final var returnEncoding =
+                    READ_VERSION.get() >= SCHEMA_WITH_RETURN_REFINEMENTS ? readOptionalString(input) : null;
+            methods.add(new MethodExport(
+                    name,
+                    signature,
+                    mutating,
+                    defaultMethod,
+                    minimumArity,
+                    variadic,
+                    parameterNames,
+                    isStatic,
+                    parameterEncodings,
+                    returnEncoding));
         }
         return methods;
     }
 
-    private static void writeProperties(final DataOutputStream output,
-                                        final List<PropertyExport> properties,
-                                        final WriteContext context) throws IOException {
+    private static void writeProperties(
+            final DataOutputStream output, final List<PropertyExport> properties, final WriteContext context)
+            throws IOException {
         output.writeInt(properties.size());
         for (final var property : properties) {
             output.writeUTF(property.name());
@@ -3247,8 +4168,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static List<PropertyExport> readProperties(final DataInputStream input,
-                                                       final ReadContext context) throws IOException {
+    private static List<PropertyExport> readProperties(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var properties = new ArrayList<PropertyExport>();
         for (int i = 0, count = readCount(input); i < count; i++) {
             final var name = input.readUTF();
@@ -3259,9 +4180,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(properties);
     }
 
-    private static void writeFunction(final DataOutputStream output,
-                                      final FunctionDescriptor function,
-                                      final WriteContext context) throws IOException {
+    private static void writeFunction(
+            final DataOutputStream output, final FunctionDescriptor function, final WriteContext context)
+            throws IOException {
         output.writeUTF(function.name());
         writeTypeParameters(output, function.typeParameters(), context);
         output.writeBoolean(function.receiverType() != null);
@@ -3277,8 +4198,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         // ZEP-0236: one byte per parameter encodes the mode in the low bits and the `borrow once`
         // element-view marker in bit 4. The scoped flags stay separate because scoping is orthogonal.
         for (int i = 0; i < function.parameters().size(); i++) {
-            final var encoded = function.parameterMode(i).ordinal()
-                    | (function.isBorrowOnceParameter(i) ? 0x10 : 0);
+            final var encoded = function.parameterMode(i).ordinal() | (function.isBorrowOnceParameter(i) ? 0x10 : 0);
             output.writeByte(encoded);
         }
         output.writeBoolean(function.onceReceiver());
@@ -3286,8 +4206,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         output.writeBoolean(function.borrowReceiver());
     }
 
-    private static FunctionDescriptor readFunction(final DataInputStream input,
-                                                   final ReadContext context) throws IOException {
+    private static FunctionDescriptor readFunction(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var name = input.readUTF();
         final var typeParameters = readTypeParameters(input, context);
         final var receiverType = input.readBoolean() ? readType(input, context) : null;
@@ -3300,47 +4220,58 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (int i = 0; i < parameters.size(); i++) scopedParameters.add(input.readBoolean());
         final var scopedReceiver = input.readBoolean();
         final var scopedResult = input.readBoolean();
-        return readFunctionTail(input, name, receiverType, returnType, parameters, typeParameters,
-                effects, scopedParameters, scopedReceiver, scopedResult);
+        return readFunctionTail(
+                input,
+                name,
+                receiverType,
+                returnType,
+                parameters,
+                typeParameters,
+                effects,
+                scopedParameters,
+                scopedReceiver,
+                scopedResult);
     }
 
     /// Reads the mode bytes and receiver flags with a per-parameter mode enumeration.
-    private static FunctionDescriptor readFunctionTail(final DataInputStream input,
-                                                       final String name,
-                                                       final TypeDescriptor receiverType,
-                                                       final TypeDescriptor returnType,
-                                                       final List<TypeDescriptor> parameters,
-                                                       final List<TypeParameterDescriptor> typeParameters,
-                                                       final List<TypeDescriptor> effects,
-                                                       final List<Boolean> scopedParameters,
-                                                       final boolean scopedReceiver,
-                                                       final boolean scopedResult) throws IOException {
+    private static FunctionDescriptor readFunctionTail(
+            final DataInputStream input,
+            final String name,
+            final TypeDescriptor receiverType,
+            final TypeDescriptor returnType,
+            final List<TypeDescriptor> parameters,
+            final List<TypeParameterDescriptor> typeParameters,
+            final List<TypeDescriptor> effects,
+            final List<Boolean> scopedParameters,
+            final boolean scopedReceiver,
+            final boolean scopedResult)
+            throws IOException {
         final var modes = new ArrayList<ParameterMode>();
         final var borrowOnce = new ArrayList<Boolean>();
         for (int i = 0; i < parameters.size(); i++) {
             final var encoded = input.readUnsignedByte();
             final var ordinal = encoded & 0x0F;
-            modes.add(ordinal < ParameterMode.values().length
-                    ? ParameterMode.values()[ordinal] : ParameterMode.ORDINARY);
+            modes.add(
+                    ordinal < ParameterMode.values().length ? ParameterMode.values()[ordinal] : ParameterMode.ORDINARY);
             borrowOnce.add((encoded & 0x10) != 0);
         }
-        final var onceParameters = modes.stream()
-                .map(mode -> mode == ParameterMode.ONCE).toList();
+        final var onceParameters =
+                modes.stream().map(mode -> mode == ParameterMode.ONCE).toList();
         final var onceReceiver = input.readBoolean();
         final var onceResult = input.readBoolean();
         final var borrowReceiver = input.readBoolean();
         final var function = receiverType == null
                 ? TypeDescriptor.functionWithEffectsOf(name, returnType, parameters, typeParameters, effects)
-                : TypeDescriptor.receiverFunctionOf(name, receiverType, returnType,
-                        parameters, typeParameters, effects);
+                : TypeDescriptor.receiverFunctionOf(
+                        name, receiverType, returnType, parameters, typeParameters, effects);
         return function.withScopedSignature(scopedParameters, scopedReceiver, scopedResult)
                 .withAffinitySignature(onceParameters, onceReceiver, onceResult, borrowReceiver)
                 .withParameterModes(modes, borrowOnce);
     }
 
-    private static void writeTypeParameters(final DataOutputStream output,
-                                            final List<TypeParameterDescriptor> parameters,
-                                            final WriteContext context) throws IOException {
+    private static void writeTypeParameters(
+            final DataOutputStream output, final List<TypeParameterDescriptor> parameters, final WriteContext context)
+            throws IOException {
         output.writeInt(parameters.size());
         for (final var parameter : parameters) {
             output.writeUTF(parameter.name());
@@ -3377,8 +4308,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         }
     }
 
-    private static List<TypeParameterDescriptor> readTypeParameters(final DataInputStream input,
-                                                                   final ReadContext context) throws IOException {
+    private static List<TypeParameterDescriptor> readTypeParameters(
+            final DataInputStream input, final ReadContext context) throws IOException {
         final var count = readCount(input);
         final var names = new ArrayList<String>(count);
         final var scopes = new ArrayList<Integer>(count);
@@ -3415,12 +4346,21 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             onceArguments.add(READ_VERSION.get() >= 25 && input.readBoolean());
         }
         for (int i = 0; i < count; i++) {
-            final var parameter = new TypeParameterDescriptor(context.runtimeScope(scopes.get(i)),
-                    names.get(i), List.of(), higherKinded.get(i), variances.get(i),
-                    nullableArguments.get(i), effectKinds.get(i), effectRowKinds.get(i),
-                    mutableArguments.get(i), reified.get(i));
-            if (immutableArguments.get(i) && !mutableArguments.get(i)
-                    && !effectKinds.get(i) && !effectRowKinds.get(i)) {
+            final var parameter = new TypeParameterDescriptor(
+                    context.runtimeScope(scopes.get(i)),
+                    names.get(i),
+                    List.of(),
+                    higherKinded.get(i),
+                    variances.get(i),
+                    nullableArguments.get(i),
+                    effectKinds.get(i),
+                    effectRowKinds.get(i),
+                    mutableArguments.get(i),
+                    reified.get(i));
+            if (immutableArguments.get(i)
+                    && !mutableArguments.get(i)
+                    && !effectKinds.get(i)
+                    && !effectRowKinds.get(i)) {
                 parameter.markImmutableArguments();
             }
             if (stored.get(i)) parameter.markStoredExistential();
@@ -3442,10 +4382,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             }
             if (!bounds.isEmpty()) {
                 final var old = parameters.get(i);
-                final var parameter = new TypeParameterDescriptor(old.scopeId(), old.name(), bounds,
-                        old.isHigherKinded(), old.variance(),
-                        old.admitsNullableArguments(), old.isEffectKind(),
-                        old.isEffectRowKind(), old.admitsMutableArguments(), old.isReified());
+                final var parameter = new TypeParameterDescriptor(
+                        old.scopeId(),
+                        old.name(),
+                        bounds,
+                        old.isHigherKinded(),
+                        old.variance(),
+                        old.admitsNullableArguments(),
+                        old.isEffectKind(),
+                        old.isEffectRowKind(),
+                        old.admitsMutableArguments(),
+                        old.isReified());
                 parameter.initializeCanonicalBounds(canonicalFlags);
                 if (old.admitsImmutableArguments()) parameter.markImmutableArguments();
                 if (old.isStoredExistential()) parameter.markStoredExistential();
@@ -3471,14 +4418,15 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(parameters);
     }
 
-    private static void writeTypes(final DataOutputStream output, final List<TypeDescriptor> types,
-                                   final WriteContext context) throws IOException {
+    private static void writeTypes(
+            final DataOutputStream output, final List<TypeDescriptor> types, final WriteContext context)
+            throws IOException {
         output.writeInt(types.size());
         for (final var type : types) writeType(output, type, context);
     }
 
-    private static List<TypeDescriptor> readTypes(final DataInputStream input,
-                                                  final ReadContext context) throws IOException {
+    private static List<TypeDescriptor> readTypes(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var types = new ArrayList<TypeDescriptor>();
         for (int i = 0, count = readCount(input); i < count; i++) {
             types.add(readType(input, context));
@@ -3486,9 +4434,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(types);
     }
 
-    private static void writeType(final DataOutputStream output,
-                                  final TypeDescriptor type,
-                                  final WriteContext context) throws IOException {
+    private static void writeType(final DataOutputStream output, final TypeDescriptor type, final WriteContext context)
+            throws IOException {
         switch (type) {
             case NeverDescriptor _ -> output.writeByte(1);
             case AnyDescriptor _ -> output.writeByte(2);
@@ -3524,10 +4471,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 // booleans above and writes zeros here, so old and new programs compare equal.
                 for (int i = 0; i < arguments.size(); i++) {
                     int qualifier = 0;
-                    if (i < generic.scopedPositions().size() && generic.scopedPositions().get(i)) {
+                    if (i < generic.scopedPositions().size()
+                            && generic.scopedPositions().get(i)) {
                         qualifier |= 1;
                     }
-                    if (i < generic.oncePositions().size() && generic.oncePositions().get(i)) {
+                    if (i < generic.oncePositions().size()
+                            && generic.oncePositions().get(i)) {
                         qualifier |= 2;
                     }
                     output.writeByte(qualifier);
@@ -3612,12 +4561,11 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 writeTypes(output, new ArrayList<TypeDescriptor>(row.variables()), context);
             }
             case InferDescriptor _, NullDescriptor _, CapturedTypeDescriptor _ ->
-                    throw new IOException("Internal types cannot be exported in a Zeron library index.");
+                throw new IOException("Internal types cannot be exported in a Zeron library index.");
         }
     }
 
-    private static TypeDescriptor readType(final DataInputStream input,
-                                           final ReadContext context) throws IOException {
+    private static TypeDescriptor readType(final DataInputStream input, final ReadContext context) throws IOException {
         return switch (input.readUnsignedByte()) {
             case 1 -> TypeDescriptor.ofNever();
             case 2 -> TypeDescriptor.ofAny();
@@ -3647,8 +4595,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 }
                 final var arguments = new ArrayList<TypeDescriptor>();
                 for (int i = 0; i < count; i++) arguments.add(readType(input, context));
-                final var resolved = TypeDescriptor.qualifiedGenericOf(base, arguments, scoped, once,
-                        scopedPositions, oncePositions);
+                final var resolved = TypeDescriptor.qualifiedGenericOf(
+                        base, arguments, scoped, once, scopedPositions, oncePositions);
                 if (READ_VERSION.get() >= SCHEMA_WITH_WITNESS_INDEXES) {
                     final var witnessLists = new ArrayList<List<WitnessReference>>();
                     for (int i = 0, positions = readCount(input); i < positions; i++) {
@@ -3688,9 +4636,17 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 // Stored binders are declaration-local and are not part of an enclosing
                 // type-parameter list. Derive a stable scope from the generated source name so
                 // repeated exports and separate reads of the same position compare equal.
-                final var parameter = new TypeParameterDescriptor(name.hashCode(),
-                        name, bounds, false, TypeParameterDescriptor.Variance.INVARIANT,
-                        nullable, false, false, mutable, reified);
+                final var parameter = new TypeParameterDescriptor(
+                        name.hashCode(),
+                        name,
+                        bounds,
+                        false,
+                        TypeParameterDescriptor.Variance.INVARIANT,
+                        nullable,
+                        false,
+                        false,
+                        mutable,
+                        reified);
                 parameter.initializeCanonicalBounds(canonicalFlags);
                 parameter.markStoredExistential();
                 yield parameter;
@@ -3700,8 +4656,9 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
             case 16 -> TypeDescriptor.ofByteArray();
             case 17 -> TypeDescriptor.ofLong();
             case 20 -> TypeDescriptor.ofChar();
-            case 22 -> TypeDescriptor.handlerOf(readType(input, context),
-                    readTypes(input, context), readTypes(input, context));
+            case 22 ->
+                TypeDescriptor.handlerOf(
+                        readType(input, context), readTypes(input, context), readTypes(input, context));
             case 18 -> {
                 final var scope = input.readInt();
                 final var name = input.readUTF();
@@ -3729,8 +4686,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 final var fixed = readTypes(input, context);
                 final var variables = new ArrayList<TypeParameterDescriptor>();
                 for (final var variable : readTypes(input, context)) {
-                    if (!(variable instanceof TypeParameterDescriptor parameter)
-                            || !parameter.isEffectRowKind()) {
+                    if (!(variable instanceof TypeParameterDescriptor parameter) || !parameter.isEffectRowKind()) {
                         throw new IOException("Invalid effect-row variable in library index.");
                     }
                     variables.add(parameter);
@@ -3741,13 +4697,12 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         };
     }
 
-    private static void writeWitnessReference(final DataOutputStream output,
-                                              final WitnessReference witness,
-                                              final WriteContext context) throws IOException {
+    private static void writeWitnessReference(
+            final DataOutputStream output, final WitnessReference witness, final WriteContext context)
+            throws IOException {
         output.writeByte(witness.kind().ordinal());
         writeOptionalString(output, witness.sourceName());
-        writeOptionalString(output, witness.kind() == WitnessReference.Kind.NAMED
-                ? witness.stableKey() : null);
+        writeOptionalString(output, witness.kind() == WitnessReference.Kind.NAMED ? witness.stableKey() : null);
         if (witness.kind() == WitnessReference.Kind.VARIABLE) {
             final var owner = witness.variableOwner();
             if (owner == null) throw new IOException("A witness variable requires an owning type parameter.");
@@ -3761,8 +4716,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (witness.target() != null) writeType(output, witness.target(), context);
     }
 
-    private static WitnessReference readWitnessReference(final DataInputStream input,
-                                                         final ReadContext context) throws IOException {
+    private static WitnessReference readWitnessReference(final DataInputStream input, final ReadContext context)
+            throws IOException {
         final var kinds = WitnessReference.Kind.values();
         final var kindOrdinal = input.readUnsignedByte();
         if (kindOrdinal >= kinds.length) throw new IOException("Invalid witness reference kind in library index.");
@@ -3810,19 +4765,18 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         for (final var value : values) output.writeUTF(value);
     }
 
-    private static void writeOptionalAnnotationConstant(final DataOutputStream output,
-                                                        final AnnotationConstant value) throws IOException {
+    private static void writeOptionalAnnotationConstant(final DataOutputStream output, final AnnotationConstant value)
+            throws IOException {
         output.writeBoolean(value != null);
         if (value != null) writeAnnotationConstant(output, value);
     }
 
-    private static AnnotationConstant readOptionalAnnotationConstant(final DataInputStream input)
-            throws IOException {
+    private static AnnotationConstant readOptionalAnnotationConstant(final DataInputStream input) throws IOException {
         return input.readBoolean() ? readAnnotationConstant(input) : null;
     }
 
-    private static void writeAnnotationConstant(final DataOutputStream output,
-                                                final AnnotationConstant value) throws IOException {
+    private static void writeAnnotationConstant(final DataOutputStream output, final AnnotationConstant value)
+            throws IOException {
         switch (value) {
             case AnnotationConstant.StringValue string -> {
                 output.writeByte(1);
@@ -3873,8 +4827,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(values);
     }
 
-    private static void writeParameterEncodings(final DataOutputStream output,
-                                                final List<String> values) throws IOException {
+    private static void writeParameterEncodings(final DataOutputStream output, final List<String> values)
+            throws IOException {
         output.writeBoolean(values != null);
         if (values == null) return;
         output.writeInt(values.size());
@@ -3895,21 +4849,19 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return new Stmt.ReturnRefinement(null, null, encoding);
     }
 
-    private static List<Stmt.ParameterRefinement> reconstructedRefinements(
-            final List<String> parameterEncodings) {
+    private static List<Stmt.ParameterRefinement> reconstructedRefinements(final List<String> parameterEncodings) {
         if (parameterEncodings == null) return null;
         if (parameterEncodings.isEmpty()) return List.of();
         final var refinements = new ArrayList<Stmt.ParameterRefinement>();
         for (final var encoding : parameterEncodings) {
-            refinements.add(encoding == null || encoding.isBlank() ? null
-                    : new Stmt.ParameterRefinement(null, null, encoding));
+            refinements.add(
+                    encoding == null || encoding.isBlank() ? null : new Stmt.ParameterRefinement(null, null, encoding));
         }
         return Stmt.alignedList(refinements);
     }
 
     private static String qualify(final String packageName, final String name) {
-        return packageName == null || packageName.isEmpty() || name.contains(".")
-                ? name : packageName + "." + name;
+        return packageName == null || packageName.isEmpty() || name.contains(".") ? name : packageName + "." + name;
     }
 
     private static List<Token> parameterNames(final int arity, final int line) {
@@ -3936,8 +4888,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         if (newtype.validator() == null) return null;
         final var carrier = scalarType(newtype.underlyingType());
         if (carrier == null) return null;
-        final var valueToken = new Token(TokenType.IDENTIFIER, "value", null,
-                newtype.name().span());
+        final var valueToken =
+                new Token(TokenType.IDENTIFIER, "value", null, newtype.name().span());
         final var value = new Term.Path(valueToken, List.of(), carrier);
         final var formula = Predicates.fromValidator(newtype.validator(), value, carrier);
         return formula == null ? null : PredicateEncoding.encode(formula, value);
@@ -3955,34 +4907,40 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return new Token(TokenType.IDENTIFIER, name, null, line);
     }
 
-    private static Expr annotationExpression(final AnnotationConstant constant,
-                                            final TypeDescriptor type) {
+    private static Expr annotationExpression(final AnnotationConstant constant, final TypeDescriptor type) {
         return switch (constant) {
             case AnnotationConstant.StringValue value -> new Expr.Literal(value.value(), type);
             case AnnotationConstant.BooleanValue value -> new Expr.Literal(value.value(), type);
             case AnnotationConstant.IntegerValue value ->
-                    new Expr.Literal(value.value(), type, value.value(), null, null);
+                new Expr.Literal(value.value(), type, value.value(), null, null);
             case AnnotationConstant.DecimalValue value ->
-                    new Expr.Literal(value.value(), type, null, value.value(), null);
+                new Expr.Literal(value.value(), type, null, value.value(), null);
             case AnnotationConstant.NullValue ignored -> new Expr.Literal(null, type);
-            case AnnotationConstant.ArrayValue value -> new Expr.ArrayLiteral(
-                    value.values().stream().map(element -> annotationExpression(element,
-                            type instanceof ArrayDescriptor array ? array.elementType()
-                                    : TypeDescriptor.ofInfer())).toList(), type);
+            case AnnotationConstant.ArrayValue value ->
+                new Expr.ArrayLiteral(
+                        value.values().stream()
+                                .map(element -> annotationExpression(
+                                        element,
+                                        type instanceof ArrayDescriptor array
+                                                ? array.elementType()
+                                                : TypeDescriptor.ofInfer()))
+                                .toList(),
+                        type);
         };
     }
 
-    private static Stmt.AnnotationApplication annotationApplication(
-            final AnnotationApplicationExport exported) {
+    private static Stmt.AnnotationApplication annotationApplication(final AnnotationApplicationExport exported) {
         final var arguments = exported.arguments().stream()
-                .map(argument -> new Stmt.AnnotationArgument(token(argument.name()),
-                        annotationExpression(argument.value(), TypeDescriptor.ofInfer())))
+                .map(argument -> new Stmt.AnnotationArgument(
+                        token(argument.name()), annotationExpression(argument.value(), TypeDescriptor.ofInfer())))
                 .toList();
         final var application = new Stmt.AnnotationApplication(
                 token(exported.annotationQualifiedName()), arguments, token(exported.targetName()));
-        application.resolve(exported.annotationQualifiedName(), exported.arguments().stream()
-                .map(argument -> new Stmt.ResolvedAnnotationArgument(argument.name(), argument.value()))
-                .toList());
+        application.resolve(
+                exported.annotationQualifiedName(),
+                exported.arguments().stream()
+                        .map(argument -> new Stmt.ResolvedAnnotationArgument(argument.name(), argument.value()))
+                        .toList());
         return application;
     }
 
@@ -3992,8 +4950,7 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return List.copyOf(result);
     }
 
-    private static void addNamespaceMember(final List<Stmt> statements, final String namespaceName,
-                                           final Stmt member) {
+    private static void addNamespaceMember(final List<Stmt> statements, final String namespaceName, final Stmt member) {
         final var namespace = statements.stream()
                 .filter(Stmt.Namespace.class::isInstance)
                 .map(Stmt.Namespace.class::cast)
@@ -4001,7 +4958,8 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
                 .findFirst();
         if (namespace.isPresent()) {
             final var previous = namespace.get();
-            statements.set(statements.indexOf(previous),
+            statements.set(
+                    statements.indexOf(previous),
                     new Stmt.Namespace(previous.name(), append(previous.members(), member)));
         } else {
             statements.add(new Stmt.Namespace(token(namespaceName), List.of(member)));
@@ -4013,15 +4971,16 @@ public record ZeronLibraryIndex(int standardLibraryApiVersion,
         return separator < 0 ? "" : qualifiedName.substring(0, separator);
     }
 
-    private static String documentationPackageName(final String qualifiedName,
-                                                   final List<ExportedDeclaration> declarations) {
+    private static String documentationPackageName(
+            final String qualifiedName, final List<ExportedDeclaration> declarations) {
         final var related = declarations.stream()
                 .filter(declaration -> !(declaration instanceof DocumentationExport))
                 .filter(declaration -> qualifiedName.equals(declaration.qualifiedName())
                         || qualifiedName.startsWith(declaration.qualifiedName() + ".")
                         || declaration instanceof NamespacedDeclaration
                                 && declaration.qualifiedName().startsWith(qualifiedName + "."))
-                .max(Comparator.comparingInt(declaration -> declaration.qualifiedName().length()))
+                .max(Comparator.comparingInt(
+                        declaration -> declaration.qualifiedName().length()))
                 .orElse(null);
         if (related == null) return packageName(qualifiedName);
         return switch (related) {

@@ -82,7 +82,7 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
 | `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind` | Move `Bind` to `domain` after dropping its AST field; split AST-facing index/symbol-table work out of pure domain metadata |
 | `compile → analize` internals | `NominalTypeEmitter` imports `DeclarationResolver`, `HktDefaultSupport`, and `ReceiverVariants`; several emitters import `ContractComposition`, `Bind`, and `Resolver` nested types | Move shared records to `domain` or expose the needed fact through `ResolutionResult` |
-| Shared types in root | `StandardLibrary` and `ZeronVersions` are imported by `domain`, `compile`, and `lsp` | Move each type to the lowest layer that owns it |
+| Shared types in root | `StandardLibrary` is imported by `domain`, `compile`, and `lsp` | Move the type to the lowest layer that owns it or split it |
 | Tooling types reachable from phases | `lsp` imports root `ProjectAnalysisWorkspace` | Acceptable while the root is a composition package; move workspace orchestration into a tooling subpackage if root is split |
 
 `ArchitectureBoundariesTest` parses `src/main/java` and enforces these rules: forbidden layer and

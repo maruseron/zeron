@@ -1,25 +1,21 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.NewtypeValidation;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
@@ -103,26 +99,33 @@ public final class RangeLoopFactsTest {
             assertEquals(NewtypeValidation.ELIDED, validation(unit, "descending"));
             assertEquals(NewtypeValidation.REQUIRED, validation(unit, "dynamicInclusive"));
             final var halfOpenLoop = loopBind(unit, "halfOpen");
-            assertTrue(resolution.loopRangeDetail(halfOpenLoop),
+            assertTrue(
+                    resolution.loopRangeDetail(halfOpenLoop),
                     resolution.loopRangeDetail(halfOpenLoop).contains("range: 0 <= i < values.length"));
             final var localLoop = loopBind(unit, "localReassigned");
-            assertTrue(resolution.loopRangeDetail(localLoop),
+            assertTrue(
+                    resolution.loopRangeDetail(localLoop),
                     resolution.loopRangeDetail(localLoop).contains("range.start <= i < range.end"));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{Path.of("dist").toUri().toURL()},
+                    new java.net.URL[] {Path.of("dist").toUri().toURL()},
                     getClass().getClassLoader())) {
                 final var generated = loader.loadClass(programName);
-                assertEquals(3, generated.getMethod("halfOpen", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2}));
-                assertEquals(7, generated.getMethod("localReassigned", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2}));
-                assertEquals(5, generated.getMethod("copied", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2}));
+                assertEquals(3, generated.getMethod("halfOpen", Object[].class).invoke(null, (Object)
+                        new Object[] {1, 2}));
+                assertEquals(
+                        7,
+                        generated.getMethod("localReassigned", Object[].class).invoke(null, (Object)
+                                new Object[] {1, 2}));
+                assertEquals(5, generated.getMethod("copied", Object[].class).invoke(null, (Object)
+                        new Object[] {1, 2}));
                 assertEquals(15, generated.getMethod("descending").invoke(null));
-                assertEquals(6, generated.getMethod("strictIndex", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2, 3}));
-                assertEquals(3, generated.getMethod("dynamicInclusive", Object[].class)
-                        .invoke(null, (Object) new Object[]{1, 2}));
+                assertEquals(
+                        6, generated.getMethod("strictIndex", Object[].class).invoke(null, (Object)
+                                new Object[] {1, 2, 3}));
+                assertEquals(
+                        3,
+                        generated.getMethod("dynamicInclusive", Object[].class).invoke(null, (Object)
+                                new Object[] {1, 2}));
             }
         } finally {
             deleteTree(Path.of("dist"));
@@ -134,7 +137,7 @@ public final class RangeLoopFactsTest {
     public void recognizesOnlyTheNominalIntRangeType() throws Exception {
         final var programName = "FakeRangeFacts" + UUID.randomUUID().toString().replace("-", "");
         try {
-        final var unit = parse("""
+            final var unit = parse("""
                 import zeron.collections.Iterable;
                 import zeron.collections.Iterator;
                 import zeron.ranges.IntRange;
@@ -154,22 +157,25 @@ public final class RangeLoopFactsTest {
                     return total;
                 }
                 """);
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit), programName, "", List.of(), true, List.of(), Path.of("dist"));
-        final var resolution = compiler.resolveWithDiagnostics();
-        assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
-        compiler.compile();
-        final var function = unit.declarations().stream()
-                .filter(Stmt.Function.class::isInstance).map(Stmt.Function.class::cast)
-                .filter(candidate -> candidate.name().lexeme().equals("fake")).findFirst()
-                .orElseThrow();
-        final var calls = new ArrayList<Expr.MemberCall>();
-        for (final var statement : function.body()) walk(statement, calls);
-        assertEquals(1, calls.size());
-        assertEquals(NewtypeValidation.REQUIRED, calls.getFirst().newtypeValidation());
-        final var bind = loopBind(unit, "fake");
-        assertTrue(resolution.loopRangeDetail(bind),
-                resolution.loopRangeDetail(bind).contains("does not resolve to zeron.ranges.IntRange"));
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), programName, "", List.of(), true, List.of(), Path.of("dist"));
+            final var resolution = compiler.resolveWithDiagnostics();
+            assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
+            compiler.compile();
+            final var function = unit.declarations().stream()
+                    .filter(Stmt.Function.class::isInstance)
+                    .map(Stmt.Function.class::cast)
+                    .filter(candidate -> candidate.name().lexeme().equals("fake"))
+                    .findFirst()
+                    .orElseThrow();
+            final var calls = new ArrayList<Expr.MemberCall>();
+            for (final var statement : function.body()) walk(statement, calls);
+            assertEquals(1, calls.size());
+            assertEquals(NewtypeValidation.REQUIRED, calls.getFirst().newtypeValidation());
+            final var bind = loopBind(unit, "fake");
+            assertTrue(
+                    resolution.loopRangeDetail(bind),
+                    resolution.loopRangeDetail(bind).contains("does not resolve to zeron.ranges.IntRange"));
         } finally {
             deleteTree(Path.of("dist"));
         }
@@ -177,8 +183,10 @@ public final class RangeLoopFactsTest {
 
     private static NewtypeValidation validation(final CompilationUnit unit, final String functionName) {
         final var function = unit.declarations().stream()
-                .filter(Stmt.Function.class::isInstance).map(Stmt.Function.class::cast)
-                .filter(candidate -> candidate.name().lexeme().equals(functionName)).findFirst()
+                .filter(Stmt.Function.class::isInstance)
+                .map(Stmt.Function.class::cast)
+                .filter(candidate -> candidate.name().lexeme().equals(functionName))
+                .findFirst()
                 .orElseThrow();
         final var calls = new ArrayList<Expr.MemberCall>();
         for (final var statement : function.body()) walk(statement, calls);
@@ -188,8 +196,10 @@ public final class RangeLoopFactsTest {
 
     private static Token loopBind(final CompilationUnit unit, final String functionName) {
         final var function = unit.declarations().stream()
-                .filter(Stmt.Function.class::isInstance).map(Stmt.Function.class::cast)
-                .filter(candidate -> candidate.name().lexeme().equals(functionName)).findFirst()
+                .filter(Stmt.Function.class::isInstance)
+                .map(Stmt.Function.class::cast)
+                .filter(candidate -> candidate.name().lexeme().equals(functionName))
+                .findFirst()
                 .orElseThrow();
         for (final var statement : function.body()) {
             final var found = findLoop(statement);
@@ -210,8 +220,7 @@ public final class RangeLoopFactsTest {
             case Stmt.For loop -> loop.iterationBind();
             case Stmt.If branching -> {
                 final var found = findLoop(branching.thenBranch());
-                yield found != null ? found : branching.elseBranch() == null
-                        ? null : findLoop(branching.elseBranch());
+                yield found != null ? found : branching.elseBranch() == null ? null : findLoop(branching.elseBranch());
             }
             default -> null;
         };
@@ -266,14 +275,14 @@ public final class RangeLoopFactsTest {
     }
 
     private static CompilationUnit parse(final String source) {
-        return Parser.of(Scanner.from(source, "range-facts.zn").scanTokens())
-                .parseCompilationUnit("range-facts.zn");
+        return Parser.of(Scanner.from(source, "range-facts.zn").scanTokens()).parseCompilationUnit("range-facts.zn");
     }
 
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

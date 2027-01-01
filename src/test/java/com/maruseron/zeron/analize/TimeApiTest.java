@@ -1,18 +1,16 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
-import com.maruseron.zeron.ZeronVersions;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -91,25 +89,32 @@ public final class TimeApiTest {
 
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), className, "timefixture",
-                    List.of(), true, List.of(), output);
+                    List.of(unit), className, "timefixture", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertFalse((Boolean) generated.getMethod("additionIsRepresentable").invoke(null));
+                assertFalse(
+                        (Boolean) generated.getMethod("additionIsRepresentable").invoke(null));
                 assertEquals(42L, generated.getMethod("safeAddition").invoke(null));
-                assertFalse((Boolean) generated.getMethod("subtractionIsRepresentable").invoke(null));
-                assertFalse((Boolean) generated.getMethod("negationIsRepresentable").invoke(null));
-                assertFalse((Boolean) generated.getMethod("multiplicationIsRepresentable").invoke(null));
-                assertFalse((Boolean) generated.getMethod("minimumTimesNegativeOneIsRepresentable")
+                assertFalse((Boolean)
+                        generated.getMethod("subtractionIsRepresentable").invoke(null));
+                assertFalse(
+                        (Boolean) generated.getMethod("negationIsRepresentable").invoke(null));
+                assertFalse((Boolean)
+                        generated.getMethod("multiplicationIsRepresentable").invoke(null));
+                assertFalse((Boolean) generated
+                        .getMethod("minimumTimesNegativeOneIsRepresentable")
                         .invoke(null));
-                assertFalse((Boolean) generated.getMethod("secondsAreRepresentable").invoke(null));
-                assertFalse((Boolean) generated.getMethod("negativeSecondsAreRepresentable").invoke(null));
+                assertFalse(
+                        (Boolean) generated.getMethod("secondsAreRepresentable").invoke(null));
+                assertFalse((Boolean)
+                        generated.getMethod("negativeSecondsAreRepresentable").invoke(null));
                 assertTrue((Boolean) generated.getMethod("secondsBoundary").invoke(null));
-                assertTrue((Boolean) generated.getMethod("negativeSecondsBoundary").invoke(null));
+                assertTrue(
+                        (Boolean) generated.getMethod("negativeSecondsBoundary").invoke(null));
                 assertTrue((Boolean) generated.getMethod("durationOrdering").invoke(null));
                 assertTrue((Boolean) generated.getMethod("durationEquality").invoke(null));
                 assertTrue((Boolean) generated.getMethod("durationHashIsStable").invoke(null));
@@ -245,17 +250,17 @@ public final class TimeApiTest {
 
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), className, "timefixture",
-                    List.of(), true, List.of(), output);
+                    List.of(unit), className, "timefixture", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
                 assertTrue((Boolean) generated.getMethod("epochFactories").invoke(null));
                 assertTrue((Boolean) generated.getMethod("nanosecondBoundaries").invoke(null));
-                assertTrue((Boolean) generated.getMethod("orderingEqualityAndHash").invoke(null));
+                assertTrue(
+                        (Boolean) generated.getMethod("orderingEqualityAndHash").invoke(null));
                 assertTrue((Boolean) generated.getMethod("checkedArithmetic").invoke(null));
                 assertTrue((Boolean) generated.getMethod("elapsedDifferences").invoke(null));
                 assertTrue((Boolean) generated.getMethod("canonicalDisplay").invoke(null));
@@ -271,7 +276,8 @@ public final class TimeApiTest {
         final var libraryOutput = Files.createTempDirectory(Path.of("target"), "zeron-time-stdlib-");
         final var clientOutput = Files.createTempDirectory(Path.of("target"), "zeron-time-client-");
         final var indexPath = Files.createTempFile(Path.of("target"), "zeron-time-index-", ".bin");
-        final var programName = "TimeLibraryClient" + UUID.randomUUID().toString().replace("-", "");
+        final var programName =
+                "TimeLibraryClient" + UUID.randomUUID().toString().replace("-", "");
         try {
             final var libraryCompiler = CompilationService.forStandardLibrary(libraryOutput);
             libraryCompiler.resolve();
@@ -282,39 +288,41 @@ public final class TimeApiTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(type -> type.qualifiedName().equals("zeron.time.Timestamp"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(2, timestamp.properties().size());
-            assertTrue(timestamp.properties().stream().anyMatch(property ->
-                    property.name().equals("epochSeconds")
+            assertTrue(timestamp.properties().stream()
+                    .anyMatch(property -> property.name().equals("epochSeconds")
                             && property.type().equals(TypeDescriptor.ofLong())
                             && !property.mutating()));
-            assertTrue(timestamp.properties().stream().anyMatch(property ->
-                    property.name().equals("nanoseconds")
+            assertTrue(timestamp.properties().stream()
+                    .anyMatch(property -> property.name().equals("nanoseconds")
                             && property.type().equals(TypeDescriptor.ofInt())
                             && !property.mutating()));
-            assertTrue(timestamp.methods().stream().anyMatch(method -> method.name().equals("plus")));
-            assertTrue(timestamp.methods().stream().anyMatch(method -> method.name().equals("minus")));
-            assertTrue(timestamp.methods().stream().anyMatch(method ->
-                    method.name().equals("elapsedSince")));
-            assertTrue(timestamp.namedConstructors().stream().anyMatch(constructor ->
-                    constructor.name().equals("fromEpochMilliseconds")));
-            assertTrue(timestamp.namedConstructors().stream().anyMatch(constructor ->
-                    constructor.name().equals("fromEpochSeconds")));
+            assertTrue(timestamp.methods().stream()
+                    .anyMatch(method -> method.name().equals("plus")));
+            assertTrue(timestamp.methods().stream()
+                    .anyMatch(method -> method.name().equals("minus")));
+            assertTrue(timestamp.methods().stream()
+                    .anyMatch(method -> method.name().equals("elapsedSince")));
+            assertTrue(timestamp.namedConstructors().stream()
+                    .anyMatch(constructor -> constructor.name().equals("fromEpochMilliseconds")));
+            assertTrue(timestamp.namedConstructors().stream()
+                    .anyMatch(constructor -> constructor.name().equals("fromEpochSeconds")));
             assertTrue(index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .anyMatch(function -> "Timestamp".equals(function.namespaceName())
-                            && function.signature().name()
-                                    .equals("fromEpochSecondsAndNanoseconds")));
+                            && function.signature().name().equals("fromEpochSecondsAndNanoseconds")));
             final var wallClock = index.declarations().stream()
                     .filter(ZeronLibraryIndex.ContractExport.class::isInstance)
                     .map(ZeronLibraryIndex.ContractExport.class::cast)
                     .filter(contract -> contract.qualifiedName().equals("zeron.time.WallClock"))
-                    .findFirst().orElseThrow();
-            assertTrue(wallClock.methods().stream().anyMatch(method ->
-                    method.name().equals("now")
-                            && method.signature().returnType()
-                                    .equals(TypeDescriptor.ofName("zeron.time.Timestamp"))));
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(wallClock.methods().stream()
+                    .anyMatch(method -> method.name().equals("now")
+                            && method.signature().returnType().equals(TypeDescriptor.ofName("zeron.time.Timestamp"))));
             index.writeTo(indexPath);
             final var roundTrip = ZeronLibraryIndex.readFrom(indexPath);
             assertEquals(index.standardLibraryApiVersion(), roundTrip.standardLibraryApiVersion());
@@ -340,15 +348,17 @@ public final class TimeApiTest {
                     }
                     """);
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), programName, "timeclient", List.of(roundTrip), false,
-                    List.of(), clientOutput);
+                    List.of(client), programName, "timeclient", List.of(roundTrip), false, List.of(), clientOutput);
             clientCompiler.resolve();
             clientCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        clientOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     ClassLoader.getPlatformClassLoader())) {
                 final var generated = loader.loadClass(programName);
-                assertEquals("1970-01-01T00:00:00.000000001Z",
+                assertEquals(
+                        "1970-01-01T00:00:00.000000001Z",
                         generated.getMethod("timestampText").invoke(null));
                 assertTrue((Boolean) generated.getMethod("fixedClockWorks").invoke(null));
                 assertEquals(1000000000L, generated.getMethod("elapsedNanos").invoke(null));
@@ -361,14 +371,14 @@ public final class TimeApiTest {
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

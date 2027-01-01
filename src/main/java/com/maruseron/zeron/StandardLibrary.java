@@ -1,9 +1,10 @@
 package com.maruseron.zeron;
 
-import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.ParseResult;
+import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.diagnostic.Diagnostic;
+import com.maruseron.zeron.domain.ZeronVersions;
 import com.maruseron.zeron.scan.ScanResult;
 import com.maruseron.zeron.scan.Scanner;
 
@@ -12,9 +13,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -79,20 +80,28 @@ public final class StandardLibrary {
         final var relativePath = Path.of(normalized.substring("/stdlib/".length()));
         final var installationHome = System.getProperty("zeron.home");
         if (installationHome != null && !installationHome.isBlank()) {
-            final var source = Path.of(installationHome).resolve("share")
-                    .resolve("zeron").resolve("stdlib").resolve(relativePath).toAbsolutePath().normalize();
+            final var source = Path.of(installationHome)
+                    .resolve("share")
+                    .resolve("zeron")
+                    .resolve("stdlib")
+                    .resolve(relativePath)
+                    .toAbsolutePath()
+                    .normalize();
             if (Files.isRegularFile(source)) return java.util.Optional.of(source);
         }
         final var resource = StandardLibrary.class.getResource(normalized);
         if (resource != null && resource.getProtocol().equals("file")) {
             try {
-                return java.util.Optional.of(Path.of(resource.toURI()).toAbsolutePath().normalize());
+                return java.util.Optional.of(
+                        Path.of(resource.toURI()).toAbsolutePath().normalize());
             } catch (final URISyntaxException exception) {
                 throw new IllegalStateException("Invalid standard-library source URL: " + resource, exception);
             }
         }
-        final var developmentSource = Path.of(System.getProperty("user.dir"),
-                "src", "main", "resources", "stdlib").resolve(relativePath).toAbsolutePath().normalize();
+        final var developmentSource = Path.of(System.getProperty("user.dir"), "src", "main", "resources", "stdlib")
+                .resolve(relativePath)
+                .toAbsolutePath()
+                .normalize();
         if (Files.isRegularFile(developmentSource)) return java.util.Optional.of(developmentSource);
         if (installationHome != null && !installationHome.isBlank()) {
             throw new IllegalStateException("Bundled standard-library source is missing from distribution and "
@@ -103,7 +112,9 @@ public final class StandardLibrary {
 
     private static boolean containsSource(final List<CompilationUnit> units, final String resourcePath) {
         final var normalizedResource = resourcePath.replace('\\', '/');
-        return units.stream().map(CompilationUnit::sourcePath).filter(java.util.Objects::nonNull)
+        return units.stream()
+                .map(CompilationUnit::sourcePath)
+                .filter(java.util.Objects::nonNull)
                 .map(path -> path.replace('\\', '/'))
                 .anyMatch(path -> path.endsWith(normalizedResource));
     }
@@ -136,17 +147,16 @@ public final class StandardLibrary {
 
     private static List<String> readSourceIndex() {
         try (final var stream = StandardLibrary.class.getResourceAsStream(SOURCE_INDEX)) {
-            if (stream == null) throw new IllegalStateException("Missing standard library source index "
-                    + SOURCE_INDEX);
+            if (stream == null)
+                throw new IllegalStateException("Missing standard library source index " + SOURCE_INDEX);
             try (final var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                 final var paths = reader.lines().filter(line -> !line.isBlank()).toList();
-                if (paths.isEmpty() || paths.stream().anyMatch(path ->
-                        !path.startsWith("/stdlib/") || !path.endsWith(".zn"))) {
+                if (paths.isEmpty()
+                        || paths.stream().anyMatch(path -> !path.startsWith("/stdlib/") || !path.endsWith(".zn"))) {
                     throw new IllegalStateException("Invalid standard library source index " + SOURCE_INDEX);
                 }
                 if (paths.stream().distinct().count() != paths.size()) {
-                    throw new IllegalStateException("Duplicate source path in standard library index "
-                            + SOURCE_INDEX);
+                    throw new IllegalStateException("Duplicate source path in standard library index " + SOURCE_INDEX);
                 }
                 return paths.stream().sorted().toList();
             }

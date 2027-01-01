@@ -3,7 +3,7 @@
 The binary API index is stored at `META-INF/zeron/api-v<API_INDEX_SCHEMA_VERSION>.bin`. Its schema
 version is independent of the compiler artifact version and of `STANDARD_LIBRARY_API_VERSION`; see
 [`ZEP-0012.md`](../zeps/ZEP-0012.md). Every change to the serialized format increments
-`API_INDEX_SCHEMA_VERSION` in [`ZeronVersions.java`](../../src/main/java/com/maruseron/zeron/ZeronVersions.java)
+`API_INDEX_SCHEMA_VERSION` in [`ZeronVersions.java`](../../src/main/java/com/maruseron/zeron/domain/ZeronVersions.java)
 and is recorded in [`CHANGELOG.md`](../../CHANGELOG.md).
 
 This page reconstructs the schema history from the repository's git history. The current series

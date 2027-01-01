@@ -61,7 +61,7 @@ zeron dump dist/META-INF/zeron/api-v33.bin
 
 The API index filename is versioned: `api-v<API_INDEX_SCHEMA_VERSION>.bin`, under
 `META-INF/zeron/`. Both the directory layout and the JAR entry are defined in
-[`ZeronVersions.java`](../../src/main/java/com/maruseron/zeron/ZeronVersions.java).
+[`ZeronVersions.java`](../../src/main/java/com/maruseron/zeron/domain/ZeronVersions.java).
 
 ## Version bumps
 

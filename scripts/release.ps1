@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $pom = [xml](Get-Content -LiteralPath (Join-Path $repositoryRoot "pom.xml") -Raw)
 $projectVersion = $pom.SelectSingleNode("/*[local-name()='project']/*[local-name()='version']").InnerText
-$versionsSource = Get-Content -LiteralPath (Join-Path $repositoryRoot "src\main\java\com\maruseron\zeron\ZeronVersions.java") -Raw
+$versionsSource = Get-Content -LiteralPath (Join-Path $repositoryRoot "src\main\java\com\maruseron\zeron\domain\ZeronVersions.java") -Raw
 $libraryIndexMatch = [regex]::Match(
     $versionsSource, '(?m)^\s*public\s+static\s+final\s+int\s+API_INDEX_SCHEMA_VERSION\s*=\s*(\d+)\s*;')
 if (-not $libraryIndexMatch.Success) {

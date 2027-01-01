@@ -28,7 +28,8 @@ Follow these rules:
   initialization. A static memoization cache is allowed only for a pure function of immutable
   keys, thread-safe, and never cleared for correctness; prefer a cache in the per-run context.
   Reviewed exceptions must be narrowly named in `ArchitectureBoundariesTest` and documented below.
-- **The CLI boundary owns presentation and policy.** `Zeron`, `Repl`, and LSP server wiring own
+- **The CLI boundary owns presentation and policy.** `cli.CliApplication`, the per-session `repl.Repl`,
+  and LSP server wiring own
   exit codes, output streams, colors, JSON versus human rendering, warning display policy,
   lint policy parsing, and debug switches. Pass the effective policy into compilation as an
   option; return the findings in the result. Do not read or mutate CLI globals from a phase.
@@ -108,9 +109,8 @@ relevant part when touching the code.
 
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
-| `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`. Phase warnings, lint, debug, and resolution aborts now use per-run handles | Move the remaining flags into the CLI invocation object |
-| Static REPL warning mode | `Repl.warningsMode` | Pass through REPL state or a per-session object |
-| Commented-out debug calls and debug calls in hot phases | `DeclarationEmitter`, `ZeronLibraryIndexDump`, parser/resolver/emitter debug calls | Delete commented-out code; thread debug through options/sink |
+| LSP global policies | Language-server wiring still owns editor-session policies | Keep state scoped to the LSP session |
+| Commented-out debug calls and debug calls in hot phases | `DeclarationEmitter`, CLI library-index dump, parser/resolver/emitter debug calls | Delete commented-out code; thread debug through options/sink |
 | Static diagnostic explanation cache | `diagnostic/DiagnosticExplanations.CACHE` | Reviewed exception: pure, immutable-keyed, thread-safe memoization cache that is never cleared for correctness; encoded in `ArchitectureBoundariesTest` |
 
 `ArchitectureBoundariesTest` records existing mutable static state in

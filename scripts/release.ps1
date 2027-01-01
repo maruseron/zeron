@@ -43,7 +43,7 @@ try {
 
     Write-Output "Regenerating the shared-metadata reference pages..."
     & java -cp (Join-Path $repositoryRoot "target\classes") `
-        com.maruseron.zeron.DocumentationGenerator (Join-Path $repositoryRoot "guide")
+        com.maruseron.zeron.cli.DocumentationGenerator (Join-Path $repositoryRoot "guide")
     if ($LASTEXITCODE -ne 0) { throw "Reference-page generation failed with exit code $LASTEXITCODE." }
     foreach ($referencePage in @("39-command-reference.md", "40-manifest-reference.md")) {
         $referencePagePath = Join-Path $repositoryRoot "guide\$referencePage"

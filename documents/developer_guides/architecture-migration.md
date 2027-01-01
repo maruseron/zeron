@@ -32,22 +32,22 @@ enforcement gates. Stage 5 requires stage 2b to be complete.
 
 ## Current snapshot
 
-Source Java files in the formatting scope: **551** across `src/main/java`, `src/test/java`,
+Source Java files in the formatting scope: **556** across `src/main/java`, `src/test/java`,
 `src/continuation/java`, and `evaluation/src/main/java`.
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **26** | `legacy-baseline.txt` |
+| Architecture/state baseline entries | **2** | `legacy-baseline.txt` |
 | Forbidden import entries | 0 | `legacy-baseline.txt` (`import\|...`) |
 | Mutable static state entries in phase packages | 0 | `legacy-baseline.txt` (`static-state\|...`) |
-| Root-package file entries | 26 | `legacy-baseline.txt` (`root-file\|...`) |
+| Root-package file entries | 2 | `legacy-baseline.txt` (`root-file\|...`; launcher and version metadata) |
 | Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 241 / 551 | `java-formatting-checklist.txt` |
+| Files on the formatting checklist | 272 / 556 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 310 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 284 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -55,7 +55,7 @@ formatted and added when it is changed.
 ### T1. Formatting and style
 
 - **Status:** In progress (lazy ratchet active).
-- **Baseline:** 348 Java files not yet on the formatting checklist; new Java files and touched files
+- **Baseline:** 284 Java files not yet on the formatting checklist; new Java files and touched files
   must use Palantir Java Format through Spotless.
 - **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
   are listed and formatted.
@@ -86,10 +86,9 @@ newtypes. `diagnostic/DiagnosticExplanations.CACHE` remains a reviewed pure, imm
 thread-safe cache that is never cleared for correctness. `ArchitectureBoundariesTest` encodes these
 exceptions.
 
-- **Root CLI state is tracked separately:** `Zeron` CLI flags, source-line cache, and emitted
-  diagnostic list remain, along with `Repl.warningsMode` and `Repl`/LSP global policies; they are
-  documented in `state-and-diagnostics.md`. Root is exempt from the phase static-field scan, so
-  removing these is tracked here as planned work even though it has no baseline lines.
+- **Remaining session policy is tracked separately:** CLI flags, source-line cache, emitted
+  diagnostics, and REPL warning mode are now invocation/session-owned. Remaining LSP session
+  policies are documented in `state-and-diagnostics.md`.
 - **Error policy rework (hybrid):** Keep one failure policy point instead of `throw` at every
   site. Done: cheap aborts (`ResolutionError` skips stack capture), non-throwing probes
   (`JavaSamResolver.probe`, the `TypeUnifier.tryUnify` and `tryUnifyForInference` applicability
@@ -111,15 +110,17 @@ exceptions.
 - **Done:** Kept the profiled `NewtypeRepresentations` lookup as a reviewed exception rather than
   threading it through the broad analysis and emission call surface; removed its state baseline
   entry (baseline 32 -> 31 entries; mutable static state 1 -> 0).
-- **Next work:** Continue the remaining T3 diagnostics-flow and root-state work; no unreviewed
-  phase mutable static-state baseline entries remain.
+- **Next work:** Continue the remaining T3 diagnostics-flow and LSP-session state work; CLI and
+  REPL state are now invocation/session-owned. No unreviewed phase mutable static-state baseline
+  entries remain.
 
 ### T4. Root package thinning
 
-- **Status:** In progress; baseline at 26 root classes.
+- **Status:** Complete; only the launcher facade and version metadata remain at root.
 - **Rule:** Keep `com.maruseron.zeron` for composition and launcher wiring; put feature code in
   focused subpackages (`cli`, `repl`, `format`, `project`, `tooling`).
-- **Baseline:** 26 `root-file` entries in `legacy-baseline.txt`.
+- **Baseline:** 2 intentional `root-file` entries in `legacy-baseline.txt`: `Zeron` and
+  `ZeronVersion`.
 - **Done:** Moved `StandardLibrary` out of the root package to `ast` and split its catalog metadata
   into `domain.StandardLibraryInfo`, removing the root-file entry and 3 root import entries
   (baseline 66 -> 62 entries).
@@ -128,9 +129,11 @@ exceptions.
 - **Done:** Moved `ProjectManifest`, `ProjectJavaCompiler`, and `StandardLibraryMode` into `project`;
   extracted standard-library resolution and setup there, and injected the Java compiler's
   diagnostic/source-registration host. Removed 3 root-file entries (baseline 29 -> 26).
-- **Next work:** Split CLI parsing/execution, REPL, and remaining command runners into focused
-  packages, removing each baseline entry as its class moves. Do not add new root classes without
-  review.
+- **Done:** Moved CLI parsing, command runners, metadata, reporting, and bytecode tools into `cli`;
+  moved the REPL and its agent/session support into `repl`. `CliApplication` now owns per-invocation
+  state and implements the project-compiler and REPL host seams; root `Zeron` is only a launcher
+  facade. Removed 24 root-file entries (baseline 26 -> 2). Keep only `Zeron` and `ZeronVersion` at
+  root; do not add new root classes without review.
 
 ### T5. Exceptions, output, and diagnostics
 

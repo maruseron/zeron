@@ -45,7 +45,10 @@ public final class CompiledStandardLibraryFixture {
     private record Fixture(Path classDirectory, Path homeDirectory, ZeronLibraryIndex index) {}
 
     private static synchronized Fixture fixture() {
-        if (fixture != null) return fixture;
+        if (fixture != null) {
+            System.setProperty("zeron.home", fixture.homeDirectory().toString());
+            return fixture;
+        }
         try {
             deleteTree(OUTPUT_DIRECTORY);
             final var compiler = CompilationService.forStandardLibrary(OUTPUT_DIRECTORY);

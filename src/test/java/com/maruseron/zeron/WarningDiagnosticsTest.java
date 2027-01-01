@@ -7,7 +7,6 @@ import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.scan.Scanner;
 
-import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
@@ -17,11 +16,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class WarningDiagnosticsTest {
-    @Before
-    public void resetWarnings() {
-        Zeron.beginReplSubmission();
-    }
-
     @Test
     public void reportsUnusedCodeUnreachableStatementsAndWhileTrue() {
         final var diagnostics = new RunDiagnostics();

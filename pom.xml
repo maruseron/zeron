@@ -189,6 +189,10 @@
                          the source tree (see TestPaths). -->
                     <forkCount>4</forkCount>
                     <reuseForks>true</reuseForks>
+                    <!-- Long-lived reuse forks otherwise inherit a default -Xmx of 25% of physical
+                         RAM each, and ParallelGC lets that heap fill with garbage before collecting.
+                         Cap each fork and use G1 so freed heap is returned between test classes. -->
+                    <argLine>-Xms128m -Xmx768m -XX:+UseG1GC</argLine>
                     <workingDirectory>${project.build.directory}/test-work-${surefire.forkNumber}</workingDirectory>
                     <systemPropertyVariables>
                         <zeron.test.project.root>${project.basedir}</zeron.test.project.root>

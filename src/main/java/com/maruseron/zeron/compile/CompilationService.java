@@ -285,7 +285,6 @@ public final class CompilationService {
     public void resolve() {
         final var result = resolveWithDiagnostics();
         if (!result.errors().isEmpty()) {
-            result.errors().forEach(com.maruseron.zeron.Zeron::reportResolutionDiagnostic);
             throw ResolutionError.fromDiagnostic(result.errors().getFirst());
         }
     }

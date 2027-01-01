@@ -296,6 +296,15 @@ by other proposals does not keep the original row `Accepted` after its release r
 | [ZEP-0271](./ZEP-0271.md) | Explicit `value class` Declarations | Draft | Unscheduled | - |
 | [ZEP-0272](./ZEP-0272.md) | JDK 28 Value-Class Backend Migration | Draft | Unscheduled | - |
 | [ZEP-0273](./ZEP-0273.md) | Shared Default Bodies for Contract Variants | Draft | Unscheduled | - |
+| [ZEP-0274](./ZEP-0274.md) | Unified Collection Accumulation and Builder Capabilities | Draft | Unscheduled | - |
+| [ZEP-0275](./ZEP-0275.md) | Collector-Based Transducers and Read-Only Folds | Draft | Unscheduled | - |
+| [ZEP-0276](./ZEP-0276.md) | Standard-Library Paradigm and Layering Policy | Draft | Unscheduled | - |
+| [ZEP-0277](./ZEP-0277.md) | Consolidate Collection Fold and Traversal Layering | Draft | Unscheduled | - |
+| [ZEP-0278](./ZEP-0278.md) | Function Package Purity Cleanup | Draft | Unscheduled | - |
+| [ZEP-0279](./ZEP-0279.md) | Value-Level Functional Codec Facade | Draft | Unscheduled | - |
+| [ZEP-0280](./ZEP-0280.md) | Stream Pipelines on the Transducer, Fold, and Collector Core | Draft | Unscheduled | - |
+| [ZEP-0281](./ZEP-0281.md) | Unify One-Shot Pull Cursor Lifecycles | Draft | Unscheduled | - |
+| [ZEP-0282](./ZEP-0282.md) | Drop Nullable Generic Admissibility from Option and Result | Draft | Unscheduled | - |
 
 ## Release history
 

@@ -29,6 +29,7 @@
 - [Threads, channels, and nodes: what may cross?](design-document-27_thread-safety-channels-and-distribution.md) (exploration)
 - [Inflection, lexical specialization, and grammaticalized evolution](design-document-28_inflection-lexical-specialization-and-language-evolution.md) (exploration)
 - [Panic semantics](design-document-29_panic-semantics.md)
+- [Standard-library paradigm and layering](design-document-31_standard-library-paradigm-and-layering.md)
 - [Resource management](#resource-management)
 
 ## Languages to review for alternatives (from should influence most to least)

@@ -45,7 +45,7 @@ final class ResolutionContext {
 
     final RunDiagnostics runDiagnostics;
     final ResolutionDiagnostics diagnostics;
-    final SymbolTable symbols;
+    final SymbolTable<Stmt> symbols;
     final Set<String> types = new HashSet<>();
     final Map<String, Stmt.ClassDecl> classes = new LinkedHashMap<>();
     final Map<String, Stmt.ExternalClass> externalClasses = new LinkedHashMap<>();
@@ -181,7 +181,7 @@ final class ResolutionContext {
             final RunDiagnostics runDiagnostics) {
         this.runDiagnostics = runDiagnostics == null ? new RunDiagnostics() : runDiagnostics;
         this.diagnostics = new ResolutionDiagnostics(this.runDiagnostics);
-        this.symbols = new SymbolTable(this.runDiagnostics, this.diagnostics::abort);
+        this.symbols = new SymbolTable<Stmt>(this.runDiagnostics, this.diagnostics::abort);
         this.packageName = packageName == null ? "" : packageName;
         this.libraryImmutabilityFacts = Map.copyOf(libraryImmutabilityFacts);
         this.libraryTypes = Set.copyOf(libraryTypes);

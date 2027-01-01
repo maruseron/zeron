@@ -1,7 +1,5 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.ast.Stmt;
-
 import java.util.Objects;
 
 /**
@@ -16,11 +14,19 @@ import java.util.Objects;
  * <p>{@code input} is null when a declaration omitted an explicit form; the factory parameter type
  * then supplies the shipped scalar meaning.</p>
  */
-public record NumericSuffixProvider(Origin origin, String ownerIdentity, String suffixName,
-                                    Stmt.LiteralSuffixCategory category,
-                                    Stmt.LiteralSuffixInput input, boolean signed,
-                                    String factoryName) {
-    public enum Origin { INTRINSIC, CLASS, NEWTYPE }
+public record NumericSuffixProvider(
+        Origin origin,
+        String ownerIdentity,
+        String suffixName,
+        LiteralSuffixCategory category,
+        LiteralSuffixInput input,
+        boolean signed,
+        String factoryName) {
+    public enum Origin {
+        INTRINSIC,
+        CLASS,
+        NEWTYPE
+    }
 
     /// Owner identity of compiler-known providers, which are not declared by a library type.
     public static final String INTRINSIC_OWNER = "zeron.lang";
@@ -34,15 +40,13 @@ public record NumericSuffixProvider(Origin origin, String ownerIdentity, String 
 
     /// The built-in `L` suffix: integer category, 64-bit value, unsigned, no declaration.
     public static NumericSuffixProvider intrinsicLong() {
-        return new NumericSuffixProvider(Origin.INTRINSIC, INTRINSIC_OWNER, "L",
-                Stmt.LiteralSuffixCategory.INTEGER, Stmt.LiteralSuffixInput.INT64, false, null);
-    }
-
-    /// Builds the provider for one category of a declared suffix owned by a nominal type.
-    public static NumericSuffixProvider of(final Origin origin, final String ownerIdentity,
-                                           final String suffixName,
-                                           final Stmt.LiteralSuffixFactory factory) {
-        return new NumericSuffixProvider(origin, ownerIdentity, suffixName, factory.category(),
-                factory.input(), factory.signed(), factory.constructorName().lexeme());
+        return new NumericSuffixProvider(
+                Origin.INTRINSIC,
+                INTRINSIC_OWNER,
+                "L",
+                LiteralSuffixCategory.INTEGER,
+                LiteralSuffixInput.INT64,
+                false,
+                null);
     }
 }

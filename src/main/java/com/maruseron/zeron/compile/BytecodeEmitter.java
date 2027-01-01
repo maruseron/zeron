@@ -139,7 +139,7 @@ final class BytecodeEmitter {
         RuntimeSupportEmitter.emitReferencedRuntimeSupport(context);
         final var immutabilityFacts =
                 com.maruseron.zeron.analize.ImmutabilityFacts.exporter(context.resolution, context.libraries);
-        final var libraryIndex = ZeronLibraryIndex.fromCompilation(
+        final var libraryIndex = ZeronLibraryIndexBuilder.fromCompilation(
                 context.compilationUnits,
                 context.metadata::functionOwner,
                 function -> function.typeDescriptor().returnType() instanceof InferDescriptor

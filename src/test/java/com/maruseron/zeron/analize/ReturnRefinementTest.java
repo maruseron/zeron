@@ -3,8 +3,10 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.nio.file.Files;
@@ -173,10 +175,18 @@ public final class ReturnRefinementTest {
                 """);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         final var unit = parsed.compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> "refinements", function -> function.typeDescriptor(),
-                value -> value.type(), _ -> "refinements", "refinements", true,
-                _ -> null, List.of(), _ -> null, _ -> List.of(),
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
+                List.of(unit),
+                _ -> "refinements",
+                function -> function.typeDescriptor(),
+                value -> value.type(),
+                _ -> "refinements",
+                "refinements",
+                true,
+                _ -> null,
+                List.of(),
+                _ -> null,
+                _ -> List.of(),
                 function -> "encoded:" + function.name().lexeme());
         final var path = Path.of("target", "return-refinement-index-" + UUID.randomUUID() + ".bin");
         try {
@@ -186,25 +196,32 @@ public final class ReturnRefinementTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().equals("refinements.nonNegative"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals("encoded:nonNegative", function.returnEncoding());
             final var classExport = loaded.declarations().stream()
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals("refinements.Box"))
-                    .findFirst().orElseThrow();
-            assertEquals("encoded:nonNegative",
-                    classExport.methods().stream().filter(method -> method.name().equals("nonNegative"))
-                            .findFirst().orElseThrow().returnEncoding());
-            final var reconstructed = loaded.toCompilationUnits("refinement-api").stream()
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    "encoded:nonNegative",
+                    classExport.methods().stream()
+                            .filter(method -> method.name().equals("nonNegative"))
+                            .findFirst()
+                            .orElseThrow()
+                            .returnEncoding());
+            final var reconstructed = ZeronLibraryIndexBuilder.toCompilationUnits(loaded, "refinement-api").stream()
                     .flatMap(metadata -> metadata.declarations().stream())
                     .filter(com.maruseron.zeron.ast.Stmt.FunctionDeclaration.class::isInstance)
                     .map(com.maruseron.zeron.ast.Stmt.FunctionDeclaration.class::cast)
                     .filter(declaration -> declaration.name().lexeme().endsWith("nonNegative"))
                     .toList();
-            assertTrue(reconstructed.stream().anyMatch(declaration ->
-                    declaration.returnRefinement() != null
-                            && "encoded:nonNegative".equals(declaration.returnRefinement().encoding())));
+            assertTrue(reconstructed.stream()
+                    .anyMatch(declaration -> declaration.returnRefinement() != null
+                            && "encoded:nonNegative"
+                                    .equals(declaration.returnRefinement().encoding())));
         } catch (final Exception failure) {
             throw new AssertionError(failure);
         } finally {
@@ -229,8 +246,13 @@ public final class ReturnRefinementTest {
                         if (value < 0) then 0 else value;
                     """.formatted(libraryPackage)).compilationUnit();
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -238,7 +260,8 @@ public final class ReturnRefinementTest {
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".nonNegative"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertNotNull(exported.returnEncoding());
             final var client = parse("""
                     package client%s;
@@ -249,8 +272,13 @@ public final class ReturnRefinementTest {
                     }
                     """.formatted(suffix, libraryPackage)).compilationUnit();
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), "client" + suffix + ".Main", "client" + suffix,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client),
+                    "client" + suffix + ".Main",
+                    "client" + suffix,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             final var resolution = clientCompiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             clientCompiler.compile();
@@ -264,19 +292,21 @@ public final class ReturnRefinementTest {
     private static void resolves(final String source) {
         final var parsed = parse(source);
         assertTrue(source + " -> " + parsed.diagnostics(), parsed.diagnostics().isEmpty());
-        final var result = new ResolutionService().resolveWithDiagnostics(
-                parsed.compilationUnit().declarations());
+        final var result = new ResolutionService()
+                .resolveWithDiagnostics(parsed.compilationUnit().declarations());
         assertTrue(source + " -> " + result.errors(), result.errors().isEmpty());
     }
 
     private static void assertCode(final String code, final String source) {
         final var parsed = parse(source);
-        final var result = new ResolutionService().resolveWithDiagnostics(
-                parsed.compilationUnit().declarations());
-        assertTrue(source + " -> " + parsed.diagnostics() + result.errors(),
-                parsed.diagnostics().stream().anyMatch(error -> error.code().toString().equals(code))
+        final var result = new ResolutionService()
+                .resolveWithDiagnostics(parsed.compilationUnit().declarations());
+        assertTrue(
+                source + " -> " + parsed.diagnostics() + result.errors(),
+                parsed.diagnostics().stream()
+                                .anyMatch(error -> error.code().toString().equals(code))
                         || result.errors().stream()
-                        .anyMatch(error -> error.code().toString().equals(code)));
+                                .anyMatch(error -> error.code().toString().equals(code)));
     }
 
     private static ParseResult parse(final String source) {

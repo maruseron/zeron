@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.AnnotationConstant;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.BooleanDescriptor;
 import com.maruseron.zeron.domain.ByteDescriptor;
@@ -103,7 +104,7 @@ final class AnnotationResolver {
             final ResolutionContext context,
             final CompilationUnit unit,
             final Map<String, Definition> definitions,
-            final Stmt.AnnotationTarget target,
+            final AnnotationTarget target,
             final boolean isPublic,
             final List<Stmt.AnnotationApplication> applications,
             final Set<Stmt.AnnotationApplication> visited) {
@@ -206,19 +207,17 @@ final class AnnotationResolver {
         return packageName == null || packageName.isEmpty() ? name : packageName + "." + name;
     }
 
-    private static Stmt.AnnotationTarget targetOf(final Stmt declaration) {
+    private static AnnotationTarget targetOf(final Stmt declaration) {
         return switch (declaration) {
-            case Stmt.ClassDecl ignored -> Stmt.AnnotationTarget.CLASS;
-            case Stmt.ExternalClass ignored -> Stmt.AnnotationTarget.CLASS;
-            case Stmt.ContractDecl ignored -> Stmt.AnnotationTarget.CONTRACT;
-            case Stmt.ProductDecl ignored -> Stmt.AnnotationTarget.PRODUCT;
-            case Stmt.SumDecl ignored -> Stmt.AnnotationTarget.SUM;
-            case Stmt.NewtypeDecl ignored -> Stmt.AnnotationTarget.NEWTYPE;
-            case Stmt.ExternalFunction ignored -> Stmt.AnnotationTarget.FUNCTION;
+            case Stmt.ClassDecl ignored -> AnnotationTarget.CLASS;
+            case Stmt.ExternalClass ignored -> AnnotationTarget.CLASS;
+            case Stmt.ContractDecl ignored -> AnnotationTarget.CONTRACT;
+            case Stmt.ProductDecl ignored -> AnnotationTarget.PRODUCT;
+            case Stmt.SumDecl ignored -> AnnotationTarget.SUM;
+            case Stmt.NewtypeDecl ignored -> AnnotationTarget.NEWTYPE;
+            case Stmt.ExternalFunction ignored -> AnnotationTarget.FUNCTION;
             case Stmt.FunctionDeclaration function ->
-                function instanceof Stmt.ExtensionMethod
-                        ? Stmt.AnnotationTarget.METHOD
-                        : Stmt.AnnotationTarget.FUNCTION;
+                function instanceof Stmt.ExtensionMethod ? AnnotationTarget.METHOD : AnnotationTarget.FUNCTION;
             default -> null;
         };
     }

@@ -1,15 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,8 +45,14 @@ public final class TypedRaisedEffectsTest {
                 """.formatted(libraryPackage));
 
         try {
-            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(libraryUnit),
-                    libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(libraryUnit),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
@@ -56,15 +61,18 @@ public final class TypedRaisedEffectsTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".Failure"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertTrue(failure.effect());
             final var failExport = index.declarations().stream()
                     .filter(ZeronLibraryIndex.FunctionExport.class::isInstance)
                     .map(ZeronLibraryIndex.FunctionExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(libraryPackage + ".fail"))
-                    .findFirst().orElseThrow();
-            assertEquals(List.of(com.maruseron.zeron.domain.TypeDescriptor.ofName(
-                    libraryPackage + ".Failure")), failExport.signature().raisedEffects());
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    List.of(com.maruseron.zeron.domain.TypeDescriptor.ofName(libraryPackage + ".Failure")),
+                    failExport.signature().raisedEffects());
 
             final var appUnit = parse("Main.zn", """
                     package %s;
@@ -115,31 +123,43 @@ public final class TypedRaisedEffectsTest {
                     fn javaException(): Int = handle (1 / 0) with {
                         case Failure -> 1;
                     };
-                    """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage,
-                    libraryPackage, libraryPackage));
-            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(appUnit),
-                    appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
+                    """.formatted(
+                    appPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(appUnit), appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    appOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        appOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(appPackage + ".Main");
                 assertEquals("library", main.getMethod("handled").invoke(null));
                 assertEquals("nestedpattern", main.getMethod("structured").invoke(null));
                 assertEquals("ab", main.getMethod("alternatives").invoke(null));
                 final var captured = main.getMethod("captured").invoke(null);
-                assertEquals("captured", captured.getClass().getInterfaces()[0]
-                        .getMethod("invoke").invoke(captured));
+                assertEquals(
+                        "captured",
+                        captured.getClass()
+                                .getInterfaces()[0]
+                                .getMethod("invoke")
+                                .invoke(captured));
                 try {
                     main.getMethod("guardedPropagation").invoke(null);
                     throw new AssertionError("A failed guarded pattern must propagate the effect.");
                 } catch (final InvocationTargetException exception) {
                     final var carrier = exception.getCause();
-                    assertEquals("zeron.runtime.RaisedEffect", carrier.getClass().getName());
-                    assertEquals(appPackage + ".StructuredFailure",
-                            carrier.getClass().getMethod("payload").invoke(carrier).getClass().getName());
+                    assertEquals(
+                            "zeron.runtime.RaisedEffect", carrier.getClass().getName());
+                    assertEquals(
+                            appPackage + ".StructuredFailure",
+                            carrier.getClass()
+                                    .getMethod("payload")
+                                    .invoke(carrier)
+                                    .getClass()
+                                    .getName());
                 }
                 try {
                     main.getMethod("javaException").invoke(null);
@@ -152,9 +172,15 @@ public final class TypedRaisedEffectsTest {
                     throw new AssertionError("Unmatched effects must be rethrown.");
                 } catch (final InvocationTargetException exception) {
                     final var carrier = exception.getCause();
-                    assertEquals("zeron.runtime.RaisedEffect", carrier.getClass().getName());
-                    assertEquals(libraryPackage + ".Startup",
-                            carrier.getClass().getMethod("payload").invoke(carrier).getClass().getName());
+                    assertEquals(
+                            "zeron.runtime.RaisedEffect", carrier.getClass().getName());
+                    assertEquals(
+                            libraryPackage + ".Startup",
+                            carrier.getClass()
+                                    .getMethod("payload")
+                                    .invoke(carrier)
+                                    .getClass()
+                                    .getName());
                 }
             }
 
@@ -163,8 +189,11 @@ public final class TypedRaisedEffectsTest {
                     import %s.fail;
                     fn missingDeclaration(): String = fail();
                     """.formatted(appPackage, libraryPackage));
-            final var failedResolution = new ResolutionService().resolveUnitsWithDiagnostics(
-                    List.of(unhandled, index.toCompilationUnits("library-index").getFirst()));
+            final var failedResolution = new ResolutionService()
+                    .resolveUnitsWithDiagnostics(List.of(
+                            unhandled,
+                            ZeronLibraryIndexBuilder.toCompilationUnits(index, "library-index")
+                                    .getFirst()));
             assertFalse(failedResolution.errors().isEmpty());
             assertTrue(failedResolution.errors().stream()
                     .anyMatch(error -> error.message().contains("Undeclared raised effects")));
@@ -176,7 +205,8 @@ public final class TypedRaisedEffectsTest {
 
     @Test
     public void respondingRaisesResumeThroughTailResumptiveHandlers() throws Exception {
-        final var packageName = "respondingEffects" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "respondingEffects" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-responding-effects-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -209,15 +239,15 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(30, main.getMethod("asked").invoke(null));
                 main.getMethod("yielded").invoke(null);
@@ -232,7 +262,8 @@ public final class TypedRaisedEffectsTest {
 
     @Test
     public void standardLibraryRespondingEffectsAreUsable() throws Exception {
-        final var packageName = "stdlibResponding" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "stdlibResponding" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-stdlib-responding-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -250,15 +281,19 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(7, loader.loadClass(packageName + ".Main").getMethod("asked").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        7,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("asked")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -277,8 +312,8 @@ public final class TypedRaisedEffectsTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Library", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Library", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
@@ -289,13 +324,14 @@ public final class TypedRaisedEffectsTest {
                     .toList();
             final var ask = classes.stream()
                     .filter(export -> export.qualifiedName().equals(packageName + ".Ask"))
-                    .findFirst().orElseThrow();
-            assertTrue(ask.responseType()
-                    instanceof com.maruseron.zeron.domain.TypeParameterDescriptor);
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(ask.responseType() instanceof com.maruseron.zeron.domain.TypeParameterDescriptor);
             assertEquals("T", ask.responseType().name());
             final var log = classes.stream()
                     .filter(export -> export.qualifiedName().equals(packageName + ".Log"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(com.maruseron.zeron.domain.TypeDescriptor.ofUnit(), log.responseType());
         } finally {
             deleteTree(output);
@@ -311,9 +347,12 @@ public final class TypedRaisedEffectsTest {
                     fn run(): Int performs Failure = perform Failure.new("extension");
                 }
                 """);
-        final var namespace = (com.maruseron.zeron.ast.Stmt.Namespace) unit.declarations().get(2);
-        final var extension = (com.maruseron.zeron.ast.Stmt.ExtensionMethod) namespace.members().getFirst();
-        assertEquals(List.of(com.maruseron.zeron.domain.TypeDescriptor.ofName("Failure")),
+        final var namespace =
+                (com.maruseron.zeron.ast.Stmt.Namespace) unit.declarations().get(2);
+        final var extension = (com.maruseron.zeron.ast.Stmt.ExtensionMethod)
+                namespace.members().getFirst();
+        assertEquals(
+                List.of(com.maruseron.zeron.domain.TypeDescriptor.ofName("Failure")),
                 extension.typeDescriptor().raisedEffects());
     }
 
@@ -367,21 +406,23 @@ public final class TypedRaisedEffectsTest {
                 fn main(): Unit performs Startup = perform Startup.new();
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 try {
                     loader.loadClass(packageName + ".Main").getMethod("main").invoke(null);
                     throw new AssertionError("The host boundary must not swallow an unhandled effect.");
                 } catch (final InvocationTargetException exception) {
                     final var carrier = exception.getCause();
-                    assertEquals("zeron.runtime.RaisedEffect", carrier.getClass().getName());
+                    assertEquals(
+                            "zeron.runtime.RaisedEffect", carrier.getClass().getName());
                     final var payload = carrier.getClass().getMethod("payload").invoke(carrier);
-                    assertEquals(packageName + ".Startup",
+                    assertEquals(
+                            packageName + ".Startup",
                             payload.getClass().getInterfaces()[0].getName());
                 }
             }
@@ -403,13 +444,13 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(7, main.getMethod("handled").invoke(null));
                 try {
@@ -428,8 +469,9 @@ public final class TypedRaisedEffectsTest {
                     case E -> 1;
                 };
                 """);
-        assertTrue(new ResolutionService().resolveUnitsWithDiagnostics(List.of(unresolvedCase)).errors().stream()
-                .anyMatch(error -> error.message().contains("concrete effect type")));
+        assertTrue(new ResolutionService()
+                .resolveUnitsWithDiagnostics(List.of(unresolvedCase)).errors().stream()
+                        .anyMatch(error -> error.message().contains("concrete effect type")));
     }
 
     @Test
@@ -447,14 +489,17 @@ public final class TypedRaisedEffectsTest {
                 """);
         final var resolution = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit));
         assertFalse(resolution.errors().toString(), resolution.errors().isEmpty());
-        assertTrue(resolution.errors().toString(), resolution.errors().stream()
-                .anyMatch(error -> error.message()
-                        .contains("Effect payload pattern expects 0 component patterns")));
+        assertTrue(
+                resolution.errors().toString(),
+                resolution.errors().stream()
+                        .anyMatch(error ->
+                                error.message().contains("Effect payload pattern expects 0 component patterns")));
     }
 
     @Test
     public void statelessEffectMethodsDispatchThroughTheirInterface() throws Exception {
-        final var packageName = "statelessDispatch" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "statelessDispatch" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-stateless-dispatch-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -466,17 +511,20 @@ public final class TypedRaisedEffectsTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
             assertTrue(compilation.diagnostics().toString(), compilation.successful());
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(7, loader.loadClass(packageName + ".Main")
-                        .getMethod("result").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        7,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -484,8 +532,7 @@ public final class TypedRaisedEffectsTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

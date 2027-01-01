@@ -1,12 +1,15 @@
 package com.maruseron.zeron.ast;
 
-import com.maruseron.zeron.domain.FunctionDescriptor;
-import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.AnnotationConstant;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.LiteralSuffixCategory;
+import com.maruseron.zeron.domain.LiteralSuffixInput;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
-import com.maruseron.zeron.domain.AnnotationConstant;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.ArrayList;
@@ -46,11 +49,6 @@ public sealed interface Stmt {
 
     sealed interface Decl {}
 
-    enum AnnotationTarget {
-        CLASS, CONTRACT, FUNCTION, METHOD, CONSTRUCTOR, FIELD, PROPERTY, DATA_COMPONENT, PARAMETER,
-        PRODUCT, PRODUCT_COMPONENT, SUM, SUM_CASE, NEWTYPE, MAPPING
-    }
-
     final class AnnotationParameter {
         private final Token name;
         private final TypeDescriptor type;
@@ -63,11 +61,25 @@ public sealed interface Stmt {
             this.defaultValue = defaultValue;
         }
 
-        public Token name() { return name; }
-        public TypeDescriptor type() { return type; }
-        public Expr defaultValue() { return defaultValue; }
-        public AnnotationConstant resolvedDefault() { return resolvedDefault; }
-        public void resolveDefault(final AnnotationConstant value) { resolvedDefault = value; }
+        public Token name() {
+            return name;
+        }
+
+        public TypeDescriptor type() {
+            return type;
+        }
+
+        public Expr defaultValue() {
+            return defaultValue;
+        }
+
+        public AnnotationConstant resolvedDefault() {
+            return resolvedDefault;
+        }
+
+        public void resolveDefault(final AnnotationConstant value) {
+            resolvedDefault = value;
+        }
     }
 
     record AnnotationArgument(Token name, Expr value) {}
@@ -79,18 +91,32 @@ public sealed interface Stmt {
         private String resolvedName;
         private List<ResolvedAnnotationArgument> resolvedArguments = List.of();
 
-        public AnnotationApplication(final Token name, final List<AnnotationArgument> arguments,
-                                     final Token location) {
+        public AnnotationApplication(final Token name, final List<AnnotationArgument> arguments, final Token location) {
             this.name = name;
             this.arguments = List.copyOf(arguments);
             this.location = location;
         }
 
-        public Token name() { return name; }
-        public List<AnnotationArgument> arguments() { return arguments; }
-        public Token location() { return location; }
-        public String resolvedName() { return resolvedName; }
-        public List<ResolvedAnnotationArgument> resolvedArguments() { return resolvedArguments; }
+        public Token name() {
+            return name;
+        }
+
+        public List<AnnotationArgument> arguments() {
+            return arguments;
+        }
+
+        public Token location() {
+            return location;
+        }
+
+        public String resolvedName() {
+            return resolvedName;
+        }
+
+        public List<ResolvedAnnotationArgument> resolvedArguments() {
+            return resolvedArguments;
+        }
+
         public void resolve(final String qualifiedName, final List<ResolvedAnnotationArgument> values) {
             resolvedName = qualifiedName;
             resolvedArguments = List.copyOf(values);
@@ -99,17 +125,21 @@ public sealed interface Stmt {
 
     record ResolvedAnnotationArgument(String name, AnnotationConstant value) {}
 
-    record AnnotationSite(AnnotationTarget target, String targetName, String signature,
-                          int parameterIndex, boolean isPublic,
-                          List<AnnotationApplication> applications) {
+    record AnnotationSite(
+            AnnotationTarget target,
+            String targetName,
+            String signature,
+            int parameterIndex,
+            boolean isPublic,
+            List<AnnotationApplication> applications) {
         public AnnotationSite {
             applications = List.copyOf(applications);
             if (parameterIndex < -1) throw new IllegalArgumentException("Invalid parameter index.");
         }
     }
 
-    record AnnotationDeclaration(Token name, List<AnnotationParameter> parameters,
-                                 List<AnnotationTarget> targets, boolean isPublic)
+    record AnnotationDeclaration(
+            Token name, List<AnnotationParameter> parameters, List<AnnotationTarget> targets, boolean isPublic)
             implements Stmt, Decl {
         public AnnotationDeclaration {
             parameters = List.copyOf(parameters);
@@ -126,11 +156,17 @@ public sealed interface Stmt {
     sealed interface FunctionDeclaration extends Stmt, Decl
             permits Function, ExternalFunction, ExtensionMethod, Method {
         Token name();
+
         List<Token> parameters();
+
         List<Expr> defaultValues();
+
         int minimumArity();
+
         boolean variadic();
+
         FunctionDescriptor typeDescriptor();
+
         boolean isPublic();
 
         /// ZEP-0144: one entry per declared parameter, aligned by position. A null list means the
@@ -159,13 +195,21 @@ public sealed interface Stmt {
         return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 
-    record ExtensionMethod(Token name, List<Token> parameters,
-                           FunctionDescriptor typeDescriptor, boolean isPublic,
-                           boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                           int minimumArity, boolean variadic, TypeDescriptor receiverType,
-                           List<TypeParameterDescriptor> receiverTypeParameters,
-                           List<TypeParameterDescriptor> methodTypeParameters, boolean property,
-                           List<ParameterRefinement> parameterRefinements)
+    record ExtensionMethod(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isPublic,
+            boolean isMutating,
+            List<Stmt> body,
+            List<Expr> defaultValues,
+            int minimumArity,
+            boolean variadic,
+            TypeDescriptor receiverType,
+            List<TypeParameterDescriptor> receiverTypeParameters,
+            List<TypeParameterDescriptor> methodTypeParameters,
+            boolean property,
+            List<ParameterRefinement> parameterRefinements)
             implements FunctionDeclaration {
         public ExtensionMethod {
             parameters = List.copyOf(parameters);
@@ -176,35 +220,78 @@ public sealed interface Stmt {
             parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
-            if (parameters.isEmpty() || minimumArity < 1 || minimumArity > fixedArity
+            if (parameters.isEmpty()
+                    || minimumArity < 1
+                    || minimumArity > fixedArity
                     || defaultValues.size() > fixedArity - minimumArity
                     || property && (isMutating || parameters.size() != 1 || minimumArity != 1 || variadic)
                     || !(typeDescriptor.parameters().getFirst() instanceof ReferenceDescriptor reference
-                        ? reference.baseType() : typeDescriptor.parameters().getFirst()).equals(receiverType)) {
+                                    ? reference.baseType()
+                                    : typeDescriptor.parameters().getFirst())
+                            .equals(receiverType)) {
                 throw new IllegalArgumentException("Invalid extension method signature.");
             }
         }
 
-        public ExtensionMethod(Token name, List<Token> parameters,
-                               FunctionDescriptor typeDescriptor, boolean isPublic,
-                               boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                               int minimumArity, boolean variadic, TypeDescriptor receiverType,
-                               List<TypeParameterDescriptor> receiverTypeParameters,
-                               List<TypeParameterDescriptor> methodTypeParameters, boolean property) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, variadic, receiverType, receiverTypeParameters, methodTypeParameters,
-                    property, List.of());
+        public ExtensionMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                TypeDescriptor receiverType,
+                List<TypeParameterDescriptor> receiverTypeParameters,
+                List<TypeParameterDescriptor> methodTypeParameters,
+                boolean property) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    isMutating,
+                    body,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    receiverType,
+                    receiverTypeParameters,
+                    methodTypeParameters,
+                    property,
+                    List.of());
         }
 
-        public ExtensionMethod(Token name, List<Token> parameters,
-                               FunctionDescriptor typeDescriptor, boolean isPublic,
-                               boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                               int minimumArity, boolean variadic, TypeDescriptor receiverType,
-                               List<TypeParameterDescriptor> receiverTypeParameters,
-                               List<TypeParameterDescriptor> methodTypeParameters) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, variadic, receiverType, receiverTypeParameters, methodTypeParameters,
-                    false, List.of());
+        public ExtensionMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                TypeDescriptor receiverType,
+                List<TypeParameterDescriptor> receiverTypeParameters,
+                List<TypeParameterDescriptor> methodTypeParameters) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    isMutating,
+                    body,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    receiverType,
+                    receiverTypeParameters,
+                    methodTypeParameters,
+                    false,
+                    List.of());
         }
 
         public int minimumCallArity() {
@@ -224,12 +311,12 @@ public sealed interface Stmt {
         return parameters.size() - (variadic ? 1 : 0);
     }
 
-    static void validateVariadic(final List<Token> parameters,
-                                 final FunctionDescriptor typeDescriptor,
-                                 final boolean variadic) {
+    static void validateVariadic(
+            final List<Token> parameters, final FunctionDescriptor typeDescriptor, final boolean variadic) {
         if (parameters.size() != typeDescriptor.arity()
-                || variadic && (parameters.isEmpty()
-                    || !(typeDescriptor.parameters().getLast() instanceof ArrayDescriptor))) {
+                || variadic
+                        && (parameters.isEmpty()
+                                || !(typeDescriptor.parameters().getLast() instanceof ArrayDescriptor))) {
             throw new IllegalArgumentException("Invalid variadic parameter signature.");
         }
     }
@@ -251,9 +338,17 @@ public sealed interface Stmt {
             this.declaration = declaration;
         }
 
-        public Var declaration() { return declaration; }
-        public Expr.MemberCall disposerCall() { return disposerCall; }
-        public void setDisposerCall(final Expr.MemberCall call) { disposerCall = call; }
+        public Var declaration() {
+            return declaration;
+        }
+
+        public Expr.MemberCall disposerCall() {
+            return disposerCall;
+        }
+
+        public void setDisposerCall(final Expr.MemberCall call) {
+            disposerCall = call;
+        }
     }
 
     record Namespace(Token name, List<Stmt> members) implements Stmt {
@@ -284,17 +379,24 @@ public sealed interface Stmt {
         }
     }
 
-    record SumDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                   List<SumCase> cases, boolean isPublic,
-                   List<Token> derivedContracts) implements Stmt, Decl {
+    record SumDecl(
+            Token name,
+            List<TypeParameterDescriptor> typeParameters,
+            List<SumCase> cases,
+            boolean isPublic,
+            List<Token> derivedContracts)
+            implements Stmt, Decl {
         public SumDecl {
             typeParameters = List.copyOf(typeParameters);
             cases = List.copyOf(cases);
             derivedContracts = List.copyOf(derivedContracts);
         }
 
-        public SumDecl(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final List<SumCase> cases, final boolean isPublic) {
+        public SumDecl(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final List<SumCase> cases,
+                final boolean isPublic) {
             this(name, typeParameters, cases, isPublic, List.of());
         }
 
@@ -303,8 +405,7 @@ public sealed interface Stmt {
         }
     }
 
-    record SumCase(Token name, List<TypeParameterDescriptor> typeParameters,
-                   List<SumPayload> payloads) {
+    record SumCase(Token name, List<TypeParameterDescriptor> typeParameters, List<SumPayload> payloads) {
         public SumCase {
             typeParameters = List.copyOf(typeParameters);
             payloads = List.copyOf(payloads);
@@ -317,17 +418,24 @@ public sealed interface Stmt {
 
     record SumPayload(Token name, TypeDescriptor type) {}
 
-    record ProductDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                       List<ProductComponent> components, boolean isPublic,
-                       List<Token> derivedContracts) implements Stmt, Decl {
+    record ProductDecl(
+            Token name,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ProductComponent> components,
+            boolean isPublic,
+            List<Token> derivedContracts)
+            implements Stmt, Decl {
         public ProductDecl {
             typeParameters = List.copyOf(typeParameters);
             components = List.copyOf(components);
             derivedContracts = List.copyOf(derivedContracts);
         }
 
-        public ProductDecl(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                           final List<ProductComponent> components, final boolean isPublic) {
+        public ProductDecl(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final List<ProductComponent> components,
+                final boolean isPublic) {
             this(name, typeParameters, components, isPublic, List.of());
         }
     }
@@ -344,40 +452,62 @@ public sealed interface Stmt {
         private List<TypeDescriptor> expansion = List.of();
         private boolean resolved;
 
-        public EffectAliasDecl(final Token name, final List<TypeDescriptor> members,
-                               final boolean isPublic) {
+        public EffectAliasDecl(final Token name, final List<TypeDescriptor> members, final boolean isPublic) {
             this.name = name;
             this.members = List.copyOf(members);
             this.isPublic = isPublic;
         }
 
-        public Token name() { return name; }
-        public List<TypeDescriptor> members() { return members; }
-        public boolean isPublic() { return isPublic; }
-        public List<TypeDescriptor> expansion() { return expansion; }
-        public boolean isResolved() { return resolved; }
+        public Token name() {
+            return name;
+        }
+
+        public List<TypeDescriptor> members() {
+            return members;
+        }
+
+        public boolean isPublic() {
+            return isPublic;
+        }
+
+        public List<TypeDescriptor> expansion() {
+            return expansion;
+        }
+
+        public boolean isResolved() {
+            return resolved;
+        }
+
         public void setExpansion(final List<TypeDescriptor> expansion) {
             this.expansion = List.copyOf(expansion);
             this.resolved = true;
         }
     }
 
-    record NewtypeDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                       TypeDescriptor underlyingType, Expr validator,
-                       boolean isPublic, List<Token> derivedContracts) implements Stmt, Decl {
+    record NewtypeDecl(
+            Token name,
+            List<TypeParameterDescriptor> typeParameters,
+            TypeDescriptor underlyingType,
+            Expr validator,
+            boolean isPublic,
+            List<Token> derivedContracts)
+            implements Stmt, Decl {
         public NewtypeDecl {
             typeParameters = List.copyOf(typeParameters);
             derivedContracts = List.copyOf(derivedContracts);
         }
 
-        public NewtypeDecl(final Token name, final TypeDescriptor underlyingType,
-                           final Expr validator, final boolean isPublic,
-                           final List<Token> derivedContracts) {
+        public NewtypeDecl(
+                final Token name,
+                final TypeDescriptor underlyingType,
+                final Expr validator,
+                final boolean isPublic,
+                final List<Token> derivedContracts) {
             this(name, List.of(), underlyingType, validator, isPublic, derivedContracts);
         }
 
-        public NewtypeDecl(final Token name, final TypeDescriptor underlyingType,
-                           final Expr validator, final boolean isPublic) {
+        public NewtypeDecl(
+                final Token name, final TypeDescriptor underlyingType, final Expr validator, final boolean isPublic) {
             this(name, List.of(), underlyingType, validator, isPublic, List.of());
         }
     }
@@ -399,38 +529,92 @@ public sealed interface Stmt {
         private final Token closingBrace;
         private String bundleName;
 
-        public Witness(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods, final boolean derived,
-                       final List<WitnessRequirement> requirements, final boolean higherKinded) {
-            this(name, typeParameters, contractType, targetType, methods, derived,
-                    requirements, higherKinded, null, false);
+        public Witness(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods,
+                final boolean derived,
+                final List<WitnessRequirement> requirements,
+                final boolean higherKinded) {
+            this(
+                    name,
+                    typeParameters,
+                    contractType,
+                    targetType,
+                    methods,
+                    derived,
+                    requirements,
+                    higherKinded,
+                    null,
+                    false);
         }
 
-        public Witness(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods, final boolean derived,
-                       final List<WitnessRequirement> requirements, final boolean higherKinded,
-                       final Token closingBrace) {
-            this(name, typeParameters, contractType, targetType, methods, derived,
-                    requirements, higherKinded, closingBrace, false);
+        public Witness(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods,
+                final boolean derived,
+                final List<WitnessRequirement> requirements,
+                final boolean higherKinded,
+                final Token closingBrace) {
+            this(
+                    name,
+                    typeParameters,
+                    contractType,
+                    targetType,
+                    methods,
+                    derived,
+                    requirements,
+                    higherKinded,
+                    closingBrace,
+                    false);
         }
 
-        public Witness(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods, final boolean derived,
-                       final List<WitnessRequirement> requirements, final boolean higherKinded,
-                       final Token closingBrace, final boolean delegating) {
-            this(name, null, false, false, typeParameters, contractType, targetType, methods,
-                    derived, requirements, higherKinded, closingBrace, delegating);
+        public Witness(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods,
+                final boolean derived,
+                final List<WitnessRequirement> requirements,
+                final boolean higherKinded,
+                final Token closingBrace,
+                final boolean delegating) {
+            this(
+                    name,
+                    null,
+                    false,
+                    false,
+                    typeParameters,
+                    contractType,
+                    targetType,
+                    methods,
+                    derived,
+                    requirements,
+                    higherKinded,
+                    closingBrace,
+                    delegating);
         }
 
-        public Witness(final Token name, final Token sourceName, final boolean isPublic,
-                       final boolean isDefault, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods, final boolean derived,
-                       final List<WitnessRequirement> requirements, final boolean higherKinded,
-                       final Token closingBrace, final boolean delegating) {
+        public Witness(
+                final Token name,
+                final Token sourceName,
+                final boolean isPublic,
+                final boolean isDefault,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods,
+                final boolean derived,
+                final List<WitnessRequirement> requirements,
+                final boolean higherKinded,
+                final Token closingBrace,
+                final boolean delegating) {
             this.name = name;
             this.sourceName = sourceName;
             this.isPublic = isPublic;
@@ -447,33 +631,48 @@ public sealed interface Stmt {
             this.closingBrace = closingBrace;
         }
 
-        public Witness(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods) {
+        public Witness(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods) {
             this(name, typeParameters, contractType, targetType, methods, false, List.of(), false);
         }
 
-        public Witness(final Token name, final List<TypeParameterDescriptor> typeParameters,
-                       final TypeDescriptor contractType, final TypeDescriptor targetType,
-                       final List<WitnessMethod> methods, final boolean derived,
-                       final List<WitnessRequirement> requirements) {
-            this(name, typeParameters, contractType, targetType, methods,
-                    derived, requirements, false);
+        public Witness(
+                final Token name,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor contractType,
+                final TypeDescriptor targetType,
+                final List<WitnessMethod> methods,
+                final boolean derived,
+                final List<WitnessRequirement> requirements) {
+            this(name, typeParameters, contractType, targetType, methods, derived, requirements, false);
         }
 
-        public Witness(Token name, List<TypeParameterDescriptor> typeParameters,
-                       TypeDescriptor contractType, TypeDescriptor targetType) {
+        public Witness(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                TypeDescriptor contractType,
+                TypeDescriptor targetType) {
             this(name, typeParameters, contractType, targetType, List.of());
         }
 
         /// The source name when one was declared, otherwise the declaration token. Anonymous
         /// declarations report the `witness` keyword here, as they always have.
-        public Token name() { return sourceName == null ? name : sourceName; }
+        public Token name() {
+            return sourceName == null ? name : sourceName;
+        }
         /// The token that introduced the declaration: the `witness` keyword for source
         /// declarations, or a synthetic name for loaded witnesses.
-        public Token declarationToken() { return name; }
+        public Token declarationToken() {
+            return name;
+        }
         /// The declared witness name, or `null` when the witness is anonymous.
-        public Token sourceName() { return sourceName; }
+        public Token sourceName() {
+            return sourceName;
+        }
         /// A user-facing identity for diagnostics. Defaults are unnamed and are identified by
         /// their contract and target.
         public String displayName() {
@@ -481,23 +680,64 @@ public sealed interface Stmt {
             if (isDefault) return "default " + contractType.name() + " for " + targetType.name();
             return "anonymous witness";
         }
-        public boolean isPublic() { return isPublic; }
-        public boolean isDefault() { return isDefault; }
-        public List<TypeParameterDescriptor> typeParameters() { return typeParameters; }
-        public TypeDescriptor contractType() { return contractType; }
-        public TypeDescriptor targetType() { return targetType; }
-        public List<WitnessMethod> methods() { return List.copyOf(methods); }
-        public boolean derived() { return derived; }
-        public boolean delegating() { return delegating; }
-        public List<WitnessRequirement> requirements() { return requirements; }
-        public boolean higherKinded() { return higherKinded; }
-        public Token closingBrace() { return closingBrace; }
-        public String bundleName() { return bundleName; }
-        public void setBundleName(final String bundleName) { this.bundleName = bundleName; }
+
+        public boolean isPublic() {
+            return isPublic;
+        }
+
+        public boolean isDefault() {
+            return isDefault;
+        }
+
+        public List<TypeParameterDescriptor> typeParameters() {
+            return typeParameters;
+        }
+
+        public TypeDescriptor contractType() {
+            return contractType;
+        }
+
+        public TypeDescriptor targetType() {
+            return targetType;
+        }
+
+        public List<WitnessMethod> methods() {
+            return List.copyOf(methods);
+        }
+
+        public boolean derived() {
+            return derived;
+        }
+
+        public boolean delegating() {
+            return delegating;
+        }
+
+        public List<WitnessRequirement> requirements() {
+            return requirements;
+        }
+
+        public boolean higherKinded() {
+            return higherKinded;
+        }
+
+        public Token closingBrace() {
+            return closingBrace;
+        }
+
+        public String bundleName() {
+            return bundleName;
+        }
+
+        public void setBundleName(final String bundleName) {
+            this.bundleName = bundleName;
+        }
+
         public void addMethod(final WitnessMethod method) {
             methods.add(method);
             NamespaceMembers.invalidateCache();
         }
+
         public void resetMethodsToDeclarations() {
             methods.clear();
             methods.addAll(declaredMethods);
@@ -516,10 +756,14 @@ public sealed interface Stmt {
         private final List<Witness> members;
         private final Token closingBrace;
 
-        public WitnessBundle(final Token name, final boolean isPublic, final boolean isDefault,
-                             final List<TypeParameterDescriptor> typeParameters,
-                             final TypeDescriptor targetType, final List<Witness> members,
-                             final Token closingBrace) {
+        public WitnessBundle(
+                final Token name,
+                final boolean isPublic,
+                final boolean isDefault,
+                final List<TypeParameterDescriptor> typeParameters,
+                final TypeDescriptor targetType,
+                final List<Witness> members,
+                final Token closingBrace) {
             this.name = name;
             this.isPublic = isPublic;
             this.isDefault = isDefault;
@@ -529,13 +773,33 @@ public sealed interface Stmt {
             this.closingBrace = closingBrace;
         }
 
-        public Token name() { return name; }
-        public boolean isPublic() { return isPublic; }
-        public boolean isDefault() { return isDefault; }
-        public List<TypeParameterDescriptor> typeParameters() { return typeParameters; }
-        public TypeDescriptor targetType() { return targetType; }
-        public List<Witness> members() { return members; }
-        public Token closingBrace() { return closingBrace; }
+        public Token name() {
+            return name;
+        }
+
+        public boolean isPublic() {
+            return isPublic;
+        }
+
+        public boolean isDefault() {
+            return isDefault;
+        }
+
+        public List<TypeParameterDescriptor> typeParameters() {
+            return typeParameters;
+        }
+
+        public TypeDescriptor targetType() {
+            return targetType;
+        }
+
+        public List<Witness> members() {
+            return members;
+        }
+
+        public Token closingBrace() {
+            return closingBrace;
+        }
     }
 
     record WitnessSelection(Token keyword, List<Token> providers, Stmt body) implements Stmt {
@@ -544,30 +808,41 @@ public sealed interface Stmt {
         }
     }
 
-    record WitnessMethod(Token requirementName, Function methodSignature,
-                         Function implementation, boolean isStatic) {
-        public WitnessMethod(final Token requirementName, final Function methodSignature,
-                            final Function implementation) {
+    record WitnessMethod(Token requirementName, Function methodSignature, Function implementation, boolean isStatic) {
+        public WitnessMethod(
+                final Token requirementName, final Function methodSignature, final Function implementation) {
             this(requirementName, methodSignature, implementation, false);
         }
     }
 
-    record ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                     List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                     Constructor constructor, List<NamedConstructor> namedConstructors,
-                     List<Method> methods, List<Stmt.Function> staticFunctions,
-                     List<Pattern> patterns,
-                     boolean isPublic, boolean isEffect,
-                     List<Token> derivedContracts, List<Token> storedStateOrder,
-                     List<ContractUse> higherKindedContractUses,
-                     List<Witness> higherKindedImplementations,
-                     List<LiteralSuffix> literalSuffixes,
-                     boolean dataClass, List<ProductComponent> dataComponents,
-                     List<InitializerBlock> initializerBlocks,
-                     List<TypeDescriptor> declaredConstructorEffects,
-                     Token closingBrace, TypeDescriptor responseType,
-                     boolean onceConstructors, boolean scopedConstructors,
-                     Token immutableModifier) implements Stmt, Decl {
+    record ClassDecl(
+            Token name,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ContractUse> contractUses,
+            List<Field> fields,
+            List<Property> properties,
+            Constructor constructor,
+            List<NamedConstructor> namedConstructors,
+            List<Method> methods,
+            List<Stmt.Function> staticFunctions,
+            List<Pattern> patterns,
+            boolean isPublic,
+            boolean isEffect,
+            List<Token> derivedContracts,
+            List<Token> storedStateOrder,
+            List<ContractUse> higherKindedContractUses,
+            List<Witness> higherKindedImplementations,
+            List<LiteralSuffix> literalSuffixes,
+            boolean dataClass,
+            List<ProductComponent> dataComponents,
+            List<InitializerBlock> initializerBlocks,
+            List<TypeDescriptor> declaredConstructorEffects,
+            Token closingBrace,
+            TypeDescriptor responseType,
+            boolean onceConstructors,
+            boolean scopedConstructors,
+            Token immutableModifier)
+            implements Stmt, Decl {
         public ClassDecl {
             patterns = List.copyOf(patterns);
             staticFunctions = List.copyOf(staticFunctions);
@@ -584,162 +859,430 @@ public sealed interface Stmt {
             }
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Stmt.Function> staticFunctions,
-                         List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations,
-                         List<LiteralSuffix> literalSuffixes,
-                         boolean dataClass, List<ProductComponent> dataComponents,
-                         List<InitializerBlock> initializerBlocks,
-                         List<TypeDescriptor> declaredConstructorEffects,
-                         Token closingBrace, TypeDescriptor responseType) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, staticFunctions, patterns, isPublic, isEffect, derivedContracts,
-                    storedStateOrder, higherKindedContractUses, higherKindedImplementations,
-                    literalSuffixes, dataClass, dataComponents, initializerBlocks,
-                    declaredConstructorEffects, closingBrace, responseType, false, false, null);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Stmt.Function> staticFunctions,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations,
+                List<LiteralSuffix> literalSuffixes,
+                boolean dataClass,
+                List<ProductComponent> dataComponents,
+                List<InitializerBlock> initializerBlocks,
+                List<TypeDescriptor> declaredConstructorEffects,
+                Token closingBrace,
+                TypeDescriptor responseType) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    staticFunctions,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    literalSuffixes,
+                    dataClass,
+                    dataComponents,
+                    initializerBlocks,
+                    declaredConstructorEffects,
+                    closingBrace,
+                    responseType,
+                    false,
+                    false,
+                    null);
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations,
-                         List<LiteralSuffix> literalSuffixes,
-                         boolean dataClass, List<ProductComponent> dataComponents,
-                         List<InitializerBlock> initializerBlocks,
-                         List<TypeDescriptor> declaredConstructorEffects) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, List.of(), patterns, isPublic, isEffect, derivedContracts,
-                    storedStateOrder, higherKindedContractUses, higherKindedImplementations,
-                    literalSuffixes, dataClass, dataComponents, initializerBlocks,
-                    declaredConstructorEffects, null, null);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations,
+                List<LiteralSuffix> literalSuffixes,
+                boolean dataClass,
+                List<ProductComponent> dataComponents,
+                List<InitializerBlock> initializerBlocks,
+                List<TypeDescriptor> declaredConstructorEffects) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    List.of(),
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    literalSuffixes,
+                    dataClass,
+                    dataComponents,
+                    initializerBlocks,
+                    declaredConstructorEffects,
+                    null,
+                    null);
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations,
-                         List<LiteralSuffix> literalSuffixes,
-                         boolean dataClass, List<ProductComponent> dataComponents,
-                         List<InitializerBlock> initializerBlocks,
-                         List<TypeDescriptor> declaredConstructorEffects,
-                         Token closingBrace) {
-            this(name, typeParameters, contractUses, fields, properties, constructor,
-                    namedConstructors, methods, List.of(), patterns, isPublic, isEffect,
-                    derivedContracts, storedStateOrder, higherKindedContractUses,
-                    higherKindedImplementations, literalSuffixes, dataClass, dataComponents,
-                    initializerBlocks, declaredConstructorEffects, closingBrace, null);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations,
+                List<LiteralSuffix> literalSuffixes,
+                boolean dataClass,
+                List<ProductComponent> dataComponents,
+                List<InitializerBlock> initializerBlocks,
+                List<TypeDescriptor> declaredConstructorEffects,
+                Token closingBrace) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    List.of(),
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    literalSuffixes,
+                    dataClass,
+                    dataComponents,
+                    initializerBlocks,
+                    declaredConstructorEffects,
+                    closingBrace,
+                    null);
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations,
-                         List<LiteralSuffix> literalSuffixes,
-                         boolean dataClass, List<ProductComponent> dataComponents,
-                         List<InitializerBlock> initializerBlocks) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, patterns, isPublic, isEffect, derivedContracts, storedStateOrder,
-                    higherKindedContractUses, higherKindedImplementations, literalSuffixes,
-                    dataClass, dataComponents, initializerBlocks, List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations,
+                List<LiteralSuffix> literalSuffixes,
+                boolean dataClass,
+                List<ProductComponent> dataComponents,
+                List<InitializerBlock> initializerBlocks) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    literalSuffixes,
+                    dataClass,
+                    dataComponents,
+                    initializerBlocks,
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations,
-                         List<LiteralSuffix> literalSuffixes) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, patterns, isPublic, isEffect, derivedContracts, storedStateOrder,
-                    higherKindedContractUses, higherKindedImplementations, literalSuffixes,
-                    false, List.of(), List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations,
+                List<LiteralSuffix> literalSuffixes) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    literalSuffixes,
+                    false,
+                    List.of(),
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder,
-                         List<ContractUse> higherKindedContractUses,
-                         List<Witness> higherKindedImplementations) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, patterns, isPublic, isEffect, derivedContracts, storedStateOrder,
-                    higherKindedContractUses, higherKindedImplementations, List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder,
+                List<ContractUse> higherKindedContractUses,
+                List<Witness> higherKindedImplementations) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    higherKindedContractUses,
+                    higherKindedImplementations,
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect,
-                         List<Token> derivedContracts, List<Token> storedStateOrder) {
-            this(name, typeParameters, contractUses, fields, properties, constructor, namedConstructors,
-                    methods, patterns, isPublic, isEffect, derivedContracts, storedStateOrder,
-                    List.of(), List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts,
+                List<Token> storedStateOrder) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    storedStateOrder,
+                    List.of(),
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect) {
-            this(name, typeParameters, contractUses, fields, properties, constructor,
-                    namedConstructors, methods, patterns, isPublic, isEffect, List.of(), List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    List.of(),
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, List<Pattern> patterns,
-                         boolean isPublic, boolean isEffect, List<Token> derivedContracts) {
-            this(name, typeParameters, contractUses, fields, properties, constructor,
-                    namedConstructors, methods, patterns, isPublic, isEffect, derivedContracts, List.of());
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                List<Pattern> patterns,
+                boolean isPublic,
+                boolean isEffect,
+                List<Token> derivedContracts) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    patterns,
+                    isPublic,
+                    isEffect,
+                    derivedContracts,
+                    List.of());
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, boolean isPublic, boolean isEffect) {
-            this(name, typeParameters, contractUses, fields, properties, constructor,
-                    namedConstructors, methods, List.of(), isPublic, isEffect);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                boolean isPublic,
+                boolean isEffect) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    List.of(),
+                    isPublic,
+                    isEffect);
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields, List<Property> properties,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, boolean isPublic) {
-            this(name, typeParameters, contractUses, fields, properties, constructor,
-                    namedConstructors, methods, List.of(), isPublic, false);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                List<Property> properties,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                boolean isPublic) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    properties,
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    List.of(),
+                    isPublic,
+                    false);
         }
 
-        public ClassDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                         List<ContractUse> contractUses, List<Field> fields,
-                         Constructor constructor, List<NamedConstructor> namedConstructors,
-                         List<Method> methods, boolean isPublic) {
-            this(name, typeParameters, contractUses, fields, List.of(), constructor,
-                    namedConstructors, methods, List.of(), isPublic, false);
+        public ClassDecl(
+                Token name,
+                List<TypeParameterDescriptor> typeParameters,
+                List<ContractUse> contractUses,
+                List<Field> fields,
+                Constructor constructor,
+                List<NamedConstructor> namedConstructors,
+                List<Method> methods,
+                boolean isPublic) {
+            this(
+                    name,
+                    typeParameters,
+                    contractUses,
+                    fields,
+                    List.of(),
+                    constructor,
+                    namedConstructors,
+                    methods,
+                    List.of(),
+                    isPublic,
+                    false);
         }
 
         public void addHigherKindedImplementation(final Witness witness) {
@@ -748,7 +1291,8 @@ public sealed interface Stmt {
 
         public List<Token> contractNames() {
             return java.util.stream.Stream.concat(contractUses.stream(), higherKindedContractUses.stream())
-                    .map(ContractUse::name).toList();
+                    .map(ContractUse::name)
+                    .toList();
         }
 
         public boolean immutable() {
@@ -756,17 +1300,21 @@ public sealed interface Stmt {
         }
 
         public boolean canonicalConstructorOnceResult() {
-            return !dataClass && !isEffect
-                    && (onceConstructors || (constructor != null && constructor.onceResult()));
+            return !dataClass && !isEffect && (onceConstructors || (constructor != null && constructor.onceResult()));
         }
 
         public List<TypeDescriptor> canonicalConstructorTypes() {
-            if (dataClass) return dataComponents.stream().map(ProductComponent::type).toList();
+            if (dataClass)
+                return dataComponents.stream().map(ProductComponent::type).toList();
             final var types = new java.util.ArrayList<TypeDescriptor>();
-            fields.stream().filter(field -> field.initializer() == null)
-                    .map(Field::type).forEach(types::add);
-            properties.stream().filter(Property::canonicalConstructorParameter)
-                    .map(Property::type).forEach(types::add);
+            fields.stream()
+                    .filter(field -> field.initializer() == null)
+                    .map(Field::type)
+                    .forEach(types::add);
+            properties.stream()
+                    .filter(Property::canonicalConstructorParameter)
+                    .map(Property::type)
+                    .forEach(types::add);
             return List.copyOf(types);
         }
 
@@ -777,8 +1325,9 @@ public sealed interface Stmt {
         }
 
         public boolean isDataComponent(final String name) {
-            return dataClass && dataComponents.stream()
-                    .anyMatch(component -> component.name().lexeme().equals(name));
+            return dataClass
+                    && dataComponents.stream()
+                            .anyMatch(component -> component.name().lexeme().equals(name));
         }
 
         public List<TypeDescriptor> constructorEffects() {
@@ -797,14 +1346,6 @@ public sealed interface Stmt {
         }
     }
 
-    enum LiteralSuffixCategory { INTEGER, DECIMAL }
-
-    /// How a literal's value reaches its suffix factory. `TEXT` supplies the exact source spelling,
-    /// the bounded forms supply a range-checked value, and `EXACT` supplies the exact carrier
-    /// (`Integer` for integer categories, `Rational` for decimal categories). A declaration may
-    /// omit the form and let the factory parameter type select the existing scalar meaning.
-    enum LiteralSuffixInput { TEXT, INT32, INT64, FLOAT64, EXACT }
-
     record LiteralSuffix(Token name, List<LiteralSuffixFactory> factories) {
         public LiteralSuffix {
             factories = List.copyOf(factories);
@@ -813,15 +1354,17 @@ public sealed interface Stmt {
 
     /// `input` is null when the declaration omits an explicit input form; the factory parameter
     /// type then supplies the shipped scalar meaning.
-    record LiteralSuffixFactory(LiteralSuffixCategory category, LiteralSuffixInput input,
-                                boolean signed, Token constructorName) {
-        public LiteralSuffixFactory(final LiteralSuffixCategory category, final boolean stringInput,
-                                    final Token constructorName) {
+    record LiteralSuffixFactory(
+            LiteralSuffixCategory category, LiteralSuffixInput input, boolean signed, Token constructorName) {
+        public LiteralSuffixFactory(
+                final LiteralSuffixCategory category, final boolean stringInput, final Token constructorName) {
             this(category, stringInput ? LiteralSuffixInput.TEXT : null, false, constructorName);
         }
 
         /// The shipped `string` marker is the spelling of the `text` input form.
-        public boolean stringInput() { return input == LiteralSuffixInput.TEXT; }
+        public boolean stringInput() {
+            return input == LiteralSuffixInput.TEXT;
+        }
     }
 
     record Field(Token name, TypeDescriptor type, Expr initializer, boolean readOnly) {
@@ -844,28 +1387,42 @@ public sealed interface Stmt {
         }
     }
 
-    record NamedConstructor(Token name, List<Token> parameters,
-                            FunctionDescriptor typeDescriptor, boolean isPublic,
-                            List<Stmt> body, boolean variadic) {
+    record NamedConstructor(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isPublic,
+            List<Stmt> body,
+            boolean variadic) {
         public NamedConstructor {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
         }
 
-        public NamedConstructor(Token name, List<Token> parameters,
-                                FunctionDescriptor typeDescriptor, boolean isPublic,
-                                List<Stmt> body) {
+        public NamedConstructor(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                List<Stmt> body) {
             this(name, parameters, typeDescriptor, isPublic, body, false);
         }
     }
 
-    record Method(Token name, List<Token> parameters,
-                  FunctionDescriptor typeDescriptor, boolean isPublic,
-                  boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                  int minimumArity, boolean variadic,
-                  List<ParameterRefinement> parameterRefinements,
-                  ReturnRefinement returnRefinement) implements FunctionDeclaration {
+    record Method(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isPublic,
+            boolean isMutating,
+            List<Stmt> body,
+            List<Expr> defaultValues,
+            int minimumArity,
+            boolean variadic,
+            List<ParameterRefinement> parameterRefinements,
+            ReturnRefinement returnRefinement)
+            implements FunctionDeclaration {
         public Method {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
@@ -873,60 +1430,115 @@ public sealed interface Stmt {
             parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
-            if (minimumArity < 0 || minimumArity > fixedArity
-                    || defaultValues.size() > fixedArity - minimumArity) {
+            if (minimumArity < 0 || minimumArity > fixedArity || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid method minimum arity.");
             }
         }
 
-        public Method(Token name, List<Token> parameters,
-                      FunctionDescriptor typeDescriptor, boolean isPublic,
-                      boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                      int minimumArity, boolean variadic,
-                      List<ParameterRefinement> parameterRefinements) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, variadic, parameterRefinements, null);
+        public Method(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                List<ParameterRefinement> parameterRefinements) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    isMutating,
+                    body,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    parameterRefinements,
+                    null);
         }
 
-        public Method(Token name, List<Token> parameters,
-                      FunctionDescriptor typeDescriptor, boolean isPublic,
-                      boolean isMutating, List<Stmt> body, List<Expr> defaultValues,
-                      int minimumArity, boolean variadic) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, variadic, List.of());
+        public Method(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    isMutating,
+                    body,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    List.of());
         }
 
-        public Method(Token name, List<Token> parameters,
-                      FunctionDescriptor typeDescriptor, boolean isPublic,
-                      boolean isMutating, List<Stmt> body) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, List.of(),
-                    parameters.size(), false);
+        public Method(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body) {
+            this(name, parameters, typeDescriptor, isPublic, isMutating, body, List.of(), parameters.size(), false);
         }
 
-        public Method(Token name, List<Token> parameters,
-                      FunctionDescriptor typeDescriptor, boolean isPublic,
-                      boolean isMutating, List<Stmt> body, List<Expr> defaultValues) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    Stmt.minimumArity(parameters, defaultValues), false);
+        public Method(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    isMutating,
+                    body,
+                    defaultValues,
+                    Stmt.minimumArity(parameters, defaultValues),
+                    false);
         }
 
-        public Method(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                      boolean isPublic, boolean isMutating, List<Stmt> body,
-                      List<Expr> defaultValues, int minimumArity) {
-            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues,
-                    minimumArity, false);
+        public Method(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity) {
+            this(name, parameters, typeDescriptor, isPublic, isMutating, body, defaultValues, minimumArity, false);
         }
     }
 
-    record Pattern(Token name, List<PatternOutput> outputs, Expr condition,
-                   List<Stmt> body, boolean isPublic, boolean refutable) {
+    record Pattern(
+            Token name,
+            List<PatternOutput> outputs,
+            Expr condition,
+            List<Stmt> body,
+            boolean isPublic,
+            boolean refutable) {
         public Pattern {
             outputs = List.copyOf(outputs);
             body = List.copyOf(body);
         }
 
-        public Pattern(Token name, List<PatternOutput> outputs, Expr condition,
-                       List<Stmt> body, boolean isPublic) {
+        public Pattern(Token name, List<PatternOutput> outputs, Expr condition, List<Stmt> body, boolean isPublic) {
             this(name, outputs, condition, body, isPublic, condition != null);
         }
 
@@ -951,96 +1563,197 @@ public sealed interface Stmt {
 
     record PatternOutput(Token name, TypeDescriptor type) {}
 
-    record ContractDecl(Token name, List<TypeParameterDescriptor> typeParameters,
-                        List<ContractUse> requiredContracts,
-                        List<ContractMethod> methods, List<ContractProperty> properties,
-                        boolean isPublic, boolean isSealed, boolean higherKinded,
-                        List<ContractUse> permittedClasses) implements Stmt, Decl {
+    record ContractDecl(
+            Token name,
+            List<TypeParameterDescriptor> typeParameters,
+            List<ContractUse> requiredContracts,
+            List<ContractMethod> methods,
+            List<ContractProperty> properties,
+            boolean isPublic,
+            boolean isSealed,
+            boolean higherKinded,
+            List<ContractUse> permittedClasses)
+            implements Stmt, Decl {
         public ContractDecl {
             requiredContracts = List.copyOf(requiredContracts);
             permittedClasses = List.copyOf(permittedClasses);
         }
-
     }
 
-    record ContractMethod(Token name, List<Token> parameters,
-                          FunctionDescriptor typeDescriptor, boolean isMutating,
-                          boolean isDefault, List<Stmt> body, List<Expr> defaultValues,
-                          int minimumArity, boolean variadic, boolean isStatic) {
+    record ContractMethod(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isMutating,
+            boolean isDefault,
+            List<Stmt> body,
+            List<Expr> defaultValues,
+            int minimumArity,
+            boolean variadic,
+            boolean isStatic) {
         public ContractMethod {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
             defaultValues = List.copyOf(defaultValues);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
-            if (minimumArity < 0 || minimumArity > fixedArity
-                    || defaultValues.size() > fixedArity - minimumArity) {
+            if (minimumArity < 0 || minimumArity > fixedArity || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid contract-method minimum arity.");
             }
         }
 
-        public ContractMethod(Token name, List<Token> parameters,
-                              FunctionDescriptor typeDescriptor, boolean isMutating) {
-            this(name, parameters, typeDescriptor, isMutating, false, List.of(), List.of(),
-                    parameters.size(), false, false);
+        public ContractMethod(
+                Token name, List<Token> parameters, FunctionDescriptor typeDescriptor, boolean isMutating) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isMutating,
+                    false,
+                    List.of(),
+                    List.of(),
+                    parameters.size(),
+                    false,
+                    false);
         }
 
-        public ContractMethod(Token name, List<Token> parameters,
-                              FunctionDescriptor typeDescriptor, boolean isMutating,
-                              boolean isDefault, List<Stmt> body, List<Expr> defaultValues,
-                              int minimumArity, boolean variadic) {
-            this(name, parameters, typeDescriptor, isMutating, isDefault, body, defaultValues,
-                    minimumArity, variadic, false);
+        public ContractMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isMutating,
+                boolean isDefault,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isMutating,
+                    isDefault,
+                    body,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    false);
         }
 
-        public ContractMethod(Token name, List<Token> parameters,
-                              FunctionDescriptor typeDescriptor, boolean isMutating,
-                              boolean isDefault, List<Stmt> body) {
-            this(name, parameters, typeDescriptor, isMutating, isDefault, body, List.of(),
-                    parameters.size(), false, false);
+        public ContractMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isMutating,
+                boolean isDefault,
+                List<Stmt> body) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isMutating,
+                    isDefault,
+                    body,
+                    List.of(),
+                    parameters.size(),
+                    false,
+                    false);
         }
 
-        public ContractMethod(Token name, List<Token> parameters,
-                              FunctionDescriptor typeDescriptor, boolean isMutating,
-                              boolean isDefault, List<Stmt> body, List<Expr> defaultValues) {
-            this(name, parameters, typeDescriptor, isMutating, isDefault, body, defaultValues,
-                    Stmt.minimumArity(parameters, defaultValues), false, false);
+        public ContractMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isMutating,
+                boolean isDefault,
+                List<Stmt> body,
+                List<Expr> defaultValues) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isMutating,
+                    isDefault,
+                    body,
+                    defaultValues,
+                    Stmt.minimumArity(parameters, defaultValues),
+                    false,
+                    false);
         }
 
-        public ContractMethod(Token name, List<Token> parameters,
-                              FunctionDescriptor typeDescriptor, boolean isMutating,
-                              boolean isDefault, List<Stmt> body, List<Expr> defaultValues,
-                              int minimumArity) {
-            this(name, parameters, typeDescriptor, isMutating, isDefault, body, defaultValues,
-                    minimumArity, false);
+        public ContractMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isMutating,
+                boolean isDefault,
+                List<Stmt> body,
+                List<Expr> defaultValues,
+                int minimumArity) {
+            this(name, parameters, typeDescriptor, isMutating, isDefault, body, defaultValues, minimumArity, false);
         }
     }
 
-    record ContractProperty(Token name, TypeDescriptor type, boolean isMutating,
-                            boolean borrowReceiver) {
+    record ContractProperty(Token name, TypeDescriptor type, boolean isMutating, boolean borrowReceiver) {
         public ContractProperty(Token name, TypeDescriptor type, boolean isMutating) {
             this(name, type, isMutating, false);
         }
     }
 
-    record Property(Token name, TypeDescriptor type, Expr initializer,
-                    boolean isPublic, boolean isMutating,
-                    List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody,
-                    boolean canonicalConstructorParameter, boolean borrowReceiver) {
-        public Property(Token name, TypeDescriptor type, Expr initializer,
-                        boolean isPublic, boolean isMutating,
-                        List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody) {
-            this(name, type, initializer, isPublic, isMutating,
-                    getterBody, setterParameter, setterBody,
-                    initializer == null && getterBody == null && setterBody == null, false);
+    record Property(
+            Token name,
+            TypeDescriptor type,
+            Expr initializer,
+            boolean isPublic,
+            boolean isMutating,
+            List<Stmt> getterBody,
+            Token setterParameter,
+            List<Stmt> setterBody,
+            boolean canonicalConstructorParameter,
+            boolean borrowReceiver) {
+        public Property(
+                Token name,
+                TypeDescriptor type,
+                Expr initializer,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> getterBody,
+                Token setterParameter,
+                List<Stmt> setterBody) {
+            this(
+                    name,
+                    type,
+                    initializer,
+                    isPublic,
+                    isMutating,
+                    getterBody,
+                    setterParameter,
+                    setterBody,
+                    initializer == null && getterBody == null && setterBody == null,
+                    false);
         }
 
-        public Property(Token name, TypeDescriptor type, Expr initializer,
-                        boolean isPublic, boolean isMutating,
-                        List<Stmt> getterBody, Token setterParameter, List<Stmt> setterBody,
-                        boolean canonicalConstructorParameter) {
-            this(name, type, initializer, isPublic, isMutating,
-                    getterBody, setterParameter, setterBody, canonicalConstructorParameter, false);
+        public Property(
+                Token name,
+                TypeDescriptor type,
+                Expr initializer,
+                boolean isPublic,
+                boolean isMutating,
+                List<Stmt> getterBody,
+                Token setterParameter,
+                List<Stmt> setterBody,
+                boolean canonicalConstructorParameter) {
+            this(
+                    name,
+                    type,
+                    initializer,
+                    isPublic,
+                    isMutating,
+                    getterBody,
+                    setterParameter,
+                    setterBody,
+                    canonicalConstructorParameter,
+                    false);
         }
 
         public boolean isCustom() {
@@ -1049,19 +1762,27 @@ public sealed interface Stmt {
     }
 
     record Break(Token keyword) implements Stmt {}
+
     record Continue(Token keyword) implements Stmt {}
 
     record Expression(Expr expression) implements Stmt {}
 
     record For(Token iterationBind, Token in, Expr iterable, Stmt body) implements Stmt {}
 
-    record Function(Token name, List<Token> parameters,
-                    FunctionDescriptor typeDescriptor, List<Stmt> body,
-                    boolean isPublic, List<Expr> defaultValues,
-                    int minimumArity, boolean variadic,
-                    boolean predicate, String predicateEncoding,
-                    List<ParameterRefinement> parameterRefinements,
-                    ReturnRefinement returnRefinement) implements FunctionDeclaration {
+    record Function(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            List<Stmt> body,
+            boolean isPublic,
+            List<Expr> defaultValues,
+            int minimumArity,
+            boolean variadic,
+            boolean predicate,
+            String predicateEncoding,
+            List<ParameterRefinement> parameterRefinements,
+            ReturnRefinement returnRefinement)
+            implements FunctionDeclaration {
         public Function {
             parameters = List.copyOf(parameters);
             body = List.copyOf(body);
@@ -1069,8 +1790,7 @@ public sealed interface Stmt {
             parameterRefinements = Stmt.alignedList(parameterRefinements);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
-            if (minimumArity < 0 || minimumArity > fixedArity
-                    || defaultValues.size() > fixedArity - minimumArity) {
+            if (minimumArity < 0 || minimumArity > fixedArity || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid function minimum arity.");
             }
             if (predicate && predicateEncoding != null && predicateEncoding.isBlank()) {
@@ -1078,96 +1798,196 @@ public sealed interface Stmt {
             }
         }
 
-        public Function(Token name, List<Token> parameters,
-                        FunctionDescriptor typeDescriptor, List<Stmt> body,
-                        boolean isPublic, List<Expr> defaultValues,
-                        int minimumArity, boolean variadic,
-                        boolean predicate, String predicateEncoding,
-                        List<ParameterRefinement> parameterRefinements) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity,
-                    variadic, predicate, predicateEncoding, parameterRefinements, null);
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                boolean predicate,
+                String predicateEncoding,
+                List<ParameterRefinement> parameterRefinements) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    body,
+                    isPublic,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    predicate,
+                    predicateEncoding,
+                    parameterRefinements,
+                    null);
         }
 
-        public Function(Token name, List<Token> parameters,
-                        FunctionDescriptor typeDescriptor, List<Stmt> body, boolean isPublic) {
-            this(name, parameters, typeDescriptor, body, isPublic, List.of(), parameters.size(), false,
-                    false, null);
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic) {
+            this(name, parameters, typeDescriptor, body, isPublic, List.of(), parameters.size(), false, false, null);
         }
 
-        public Function(Token name, List<Token> parameters,
-                        FunctionDescriptor typeDescriptor, List<Stmt> body, boolean isPublic,
-                        List<Expr> defaultValues) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues,
-                    Stmt.minimumArity(parameters, defaultValues), false, false, null);
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    body,
+                    isPublic,
+                    defaultValues,
+                    Stmt.minimumArity(parameters, defaultValues),
+                    false,
+                    false,
+                    null);
         }
 
-        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, false,
-                    false, null);
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, false, false, null);
         }
 
-        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
-                        boolean variadic) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
-                    false, null);
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic) {
+            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic, false, null);
         }
 
-        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
-                        boolean variadic, boolean predicate) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
-                    predicate, null, List.of());
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                boolean predicate) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    body,
+                    isPublic,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    predicate,
+                    null,
+                    List.of());
         }
 
-        public Function(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                        List<Stmt> body, boolean isPublic, List<Expr> defaultValues, int minimumArity,
-                        boolean variadic, boolean predicate, String predicateEncoding) {
-            this(name, parameters, typeDescriptor, body, isPublic, defaultValues, minimumArity, variadic,
-                    predicate, predicateEncoding, List.of());
+        public Function(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                List<Stmt> body,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity,
+                boolean variadic,
+                boolean predicate,
+                String predicateEncoding) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    body,
+                    isPublic,
+                    defaultValues,
+                    minimumArity,
+                    variadic,
+                    predicate,
+                    predicateEncoding,
+                    List.of());
         }
     }
 
-    record ExternalFunction(Token name, List<Token> parameters,
-                            FunctionDescriptor typeDescriptor, boolean isPublic,
-                            List<Expr> defaultValues,
-                            int minimumArity, boolean variadic,
-                            List<ExternalExceptionMapping> exceptionMappings) implements FunctionDeclaration {
+    record ExternalFunction(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isPublic,
+            List<Expr> defaultValues,
+            int minimumArity,
+            boolean variadic,
+            List<ExternalExceptionMapping> exceptionMappings)
+            implements FunctionDeclaration {
         public ExternalFunction {
             parameters = List.copyOf(parameters);
             defaultValues = List.copyOf(defaultValues);
             exceptionMappings = List.copyOf(exceptionMappings);
             Stmt.validateVariadic(parameters, typeDescriptor, variadic);
             final var fixedArity = Stmt.fixedArity(parameters, variadic);
-            if (minimumArity < 0 || minimumArity > fixedArity
-                    || defaultValues.size() > fixedArity - minimumArity) {
+            if (minimumArity < 0 || minimumArity > fixedArity || defaultValues.size() > fixedArity - minimumArity) {
                 throw new IllegalArgumentException("Invalid external-function minimum arity.");
             }
         }
 
-        public ExternalFunction(Token name, List<Token> parameters,
-                                FunctionDescriptor typeDescriptor, boolean isPublic) {
+        public ExternalFunction(
+                Token name, List<Token> parameters, FunctionDescriptor typeDescriptor, boolean isPublic) {
             this(name, parameters, typeDescriptor, isPublic, List.of(), parameters.size(), false, List.of());
         }
 
-        public ExternalFunction(Token name, List<Token> parameters,
-                                FunctionDescriptor typeDescriptor, boolean isPublic,
-                                List<Expr> defaultValues) {
-            this(name, parameters, typeDescriptor, isPublic, defaultValues,
-                    Stmt.minimumArity(parameters, defaultValues), false, List.of());
+        public ExternalFunction(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                List<Expr> defaultValues) {
+            this(
+                    name,
+                    parameters,
+                    typeDescriptor,
+                    isPublic,
+                    defaultValues,
+                    Stmt.minimumArity(parameters, defaultValues),
+                    false,
+                    List.of());
         }
 
-        public ExternalFunction(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                                boolean isPublic, List<Expr> defaultValues, int minimumArity) {
+        public ExternalFunction(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                List<Expr> defaultValues,
+                int minimumArity) {
             this(name, parameters, typeDescriptor, isPublic, defaultValues, minimumArity, false, List.of());
         }
     }
 
-    record ExternalClass(Token name, String javaBinaryName, boolean isPublic,
-                         List<ExternalConstructor> constructors,
-                         List<ExternalMethod> methods,
-                         List<ExternalStaticProperty> staticProperties)
+    record ExternalClass(
+            Token name,
+            String javaBinaryName,
+            boolean isPublic,
+            List<ExternalConstructor> constructors,
+            List<ExternalMethod> methods,
+            List<ExternalStaticProperty> staticProperties)
             implements Stmt, Decl {
         public ExternalClass {
             constructors = List.copyOf(constructors);
@@ -1176,8 +1996,12 @@ public sealed interface Stmt {
         }
     }
 
-    record ExternalConstructor(Token name, List<Token> parameters, List<TypeDescriptor> parameterTypes,
-                               boolean isPublic, List<ExternalExceptionMapping> exceptionMappings) {
+    record ExternalConstructor(
+            Token name,
+            List<Token> parameters,
+            List<TypeDescriptor> parameterTypes,
+            boolean isPublic,
+            List<ExternalExceptionMapping> exceptionMappings) {
         public ExternalConstructor {
             parameters = List.copyOf(parameters);
             parameterTypes = List.copyOf(parameterTypes);
@@ -1187,30 +2011,39 @@ public sealed interface Stmt {
             }
         }
 
-        public ExternalConstructor(Token name, List<Token> parameters, List<TypeDescriptor> parameterTypes,
-                                   boolean isPublic) {
+        public ExternalConstructor(
+                Token name, List<Token> parameters, List<TypeDescriptor> parameterTypes, boolean isPublic) {
             this(name, parameters, parameterTypes, isPublic, List.of());
         }
     }
 
-    record ExternalMethod(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                          boolean isPublic, boolean isStatic, boolean isMutating, List<Expr> defaultValues,
-                          List<ExternalExceptionMapping> exceptionMappings) {
+    record ExternalMethod(
+            Token name,
+            List<Token> parameters,
+            FunctionDescriptor typeDescriptor,
+            boolean isPublic,
+            boolean isStatic,
+            boolean isMutating,
+            List<Expr> defaultValues,
+            List<ExternalExceptionMapping> exceptionMappings) {
         public ExternalMethod {
             parameters = List.copyOf(parameters);
             defaultValues = List.copyOf(defaultValues);
             exceptionMappings = List.copyOf(exceptionMappings);
         }
 
-        public ExternalMethod(Token name, List<Token> parameters, FunctionDescriptor typeDescriptor,
-                              boolean isPublic, boolean isMutating) {
+        public ExternalMethod(
+                Token name,
+                List<Token> parameters,
+                FunctionDescriptor typeDescriptor,
+                boolean isPublic,
+                boolean isMutating) {
             this(name, parameters, typeDescriptor, isPublic, false, isMutating, List.of(), List.of());
         }
     }
 
-    record ExternalExceptionMapping(TypeDescriptor javaExceptionType,
-                                    TypeDescriptor effectType,
-                                    Token constructorName) {}
+    record ExternalExceptionMapping(
+            TypeDescriptor javaExceptionType, TypeDescriptor effectType, Token constructorName) {}
 
     record ExternalStaticProperty(Token name, TypeDescriptor type, boolean isPublic) {}
 
@@ -1218,10 +2051,13 @@ public sealed interface Stmt {
 
     record Return(Expr value, Token location) implements Stmt {}
 
-    record Var(Token name, TypeDescriptor type, Expr initializer,
-               BindingMutability mutability, boolean isPublic) implements Stmt, Decl {
-        public Var(final Token name, final TypeDescriptor type, final Expr initializer,
-                   final BindingMutability mutability) {
+    record Var(Token name, TypeDescriptor type, Expr initializer, BindingMutability mutability, boolean isPublic)
+            implements Stmt, Decl {
+        public Var(
+                final Token name,
+                final TypeDescriptor type,
+                final Expr initializer,
+                final BindingMutability mutability) {
             this(name, type, initializer, mutability, false);
         }
     }

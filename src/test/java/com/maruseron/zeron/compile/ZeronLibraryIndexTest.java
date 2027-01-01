@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.TypeDescriptor;
@@ -68,28 +69,28 @@ public final class ZeronLibraryIndexTest {
                     .map(ZeronLibraryIndex.AnnotationApplicationExport.class::cast)
                     .toList();
             assertTrue(applications.stream()
-                    .anyMatch(application -> application.target() == Stmt.AnnotationTarget.PRODUCT
+                    .anyMatch(application -> application.target() == AnnotationTarget.PRODUCT
                             && application.targetName().endsWith(".Pair")));
             assertTrue(applications.stream()
-                    .anyMatch(application -> application.target() == Stmt.AnnotationTarget.PRODUCT_COMPONENT
+                    .anyMatch(application -> application.target() == AnnotationTarget.PRODUCT_COMPONENT
                             && application.targetName().endsWith(".Pair.left")));
             assertTrue(applications.stream()
-                    .anyMatch(application -> application.target() == Stmt.AnnotationTarget.SUM
+                    .anyMatch(application -> application.target() == AnnotationTarget.SUM
                             && application.targetName().endsWith(".Choice")));
             assertTrue(applications.stream()
-                    .anyMatch(application -> application.target() == Stmt.AnnotationTarget.SUM_CASE
+                    .anyMatch(application -> application.target() == AnnotationTarget.SUM_CASE
                             && application.targetName().endsWith(".Choice.Some")));
             assertTrue(applications.stream()
-                    .anyMatch(application -> application.target() == Stmt.AnnotationTarget.NEWTYPE
+                    .anyMatch(application -> application.target() == AnnotationTarget.NEWTYPE
                             && application.targetName().endsWith(".Id")));
 
-            final var indexedUnits = index.toCompilationUnits("library");
+            final var indexedUnits = ZeronLibraryIndexBuilder.toCompilationUnits(index, "library");
             assertTrue(indexedUnits.stream()
                     .flatMap(unit -> unit.annotationSites().stream())
-                    .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PRODUCT_COMPONENT));
+                    .anyMatch(site -> site.target() == AnnotationTarget.PRODUCT_COMPONENT));
             assertTrue(indexedUnits.stream()
                     .flatMap(unit -> unit.annotationSites().stream())
-                    .anyMatch(site -> site.target() == Stmt.AnnotationTarget.SUM_CASE));
+                    .anyMatch(site -> site.target() == AnnotationTarget.SUM_CASE));
         } finally {
             deleteTree(Path.of("dist"));
             deleteTree(libraryOutput);
@@ -155,7 +156,7 @@ public final class ZeronLibraryIndexTest {
                                     libraryApplication.arguments().getFirst().value())
                             .value());
 
-            final var indexedUnits = index.toCompilationUnits("library");
+            final var indexedUnits = ZeronLibraryIndexBuilder.toCompilationUnits(index, "library");
             assertTrue(indexedUnits.stream()
                     .anyMatch(unit ->
                             unit.declarations().stream().anyMatch(Stmt.AnnotationDeclaration.class::isInstance)));
@@ -166,7 +167,7 @@ public final class ZeronLibraryIndexTest {
                                     libraryPackage.concat(".Label").equals(application.resolvedName()))));
             assertTrue(indexedUnits.stream()
                     .flatMap(unit -> unit.annotationSites().stream())
-                    .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PARAMETER
+                    .anyMatch(site -> site.target() == AnnotationTarget.PARAMETER
                             && site.targetName().endsWith(".Entity.run")));
 
             deleteTree(Path.of("dist"));
@@ -264,7 +265,7 @@ public final class ZeronLibraryIndexTest {
             assertEquals(
                     "Returns the fixed value.",
                     index.documentationByQualifiedName().get(packageName + ".Int.documented"));
-            final var indexedUnits = index.toCompilationUnits("library");
+            final var indexedUnits = ZeronLibraryIndexBuilder.toCompilationUnits(index, "library");
             assertTrue(indexedUnits.stream()
                     .anyMatch(indexedUnit ->
                             indexedUnit.documentation().containsValue("Public API summary.\nAdditional details.")));
@@ -1000,7 +1001,7 @@ public final class ZeronLibraryIndexTest {
                     }
                     """.formatted(libraryPackage));
             final var units = new java.util.ArrayList<>(List.of(consumer));
-            units.addAll(index.toCompilationUnits("sealed-api"));
+            units.addAll(ZeronLibraryIndexBuilder.toCompilationUnits(index, "sealed-api"));
             assertThrows(ResolutionError.class, () -> new ResolutionService().resolveUnits(units));
         } finally {
             deleteTree(Path.of("dist"));
@@ -1042,7 +1043,7 @@ public final class ZeronLibraryIndexTest {
             assertEquals(libraryPackage + ".Source", requirement.qualifiedName());
             assertTrue(requirement.typeArguments().getFirst() instanceof ArrayDescriptor);
 
-            final var reconstructed = index.toCompilationUnits("composed-api").stream()
+            final var reconstructed = ZeronLibraryIndexBuilder.toCompilationUnits(index, "composed-api").stream()
                     .flatMap(unit -> unit.declarations().stream())
                     .filter(Stmt.ContractDecl.class::isInstance)
                     .map(Stmt.ContractDecl.class::cast)
@@ -1985,7 +1986,7 @@ public final class ZeronLibraryIndexTest {
             assertTrue(exported.namedConstructors().stream()
                     .anyMatch(constructor -> constructor.name().equals("ofMessage")));
 
-            final var reconstructed = libraryIndex.toCompilationUnits("effect-api").stream()
+            final var reconstructed = ZeronLibraryIndexBuilder.toCompilationUnits(libraryIndex, "effect-api").stream()
                     .flatMap(unit -> unit.declarations().stream())
                     .filter(Stmt.ClassDecl.class::isInstance)
                     .map(Stmt.ClassDecl.class::cast)

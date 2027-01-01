@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronLibraryJar;
@@ -287,7 +288,7 @@ public final class CompiledStandardLibraryFixture {
 
     private static List<CompilationUnit> withStandardLibraryUnits(final List<CompilationUnit> units) {
         final var combined = new ArrayList<CompilationUnit>(units);
-        combined.addAll(index().toCompilationUnits("library-index-0"));
+        combined.addAll(ZeronLibraryIndexBuilder.toCompilationUnits(index(), "library-index-0"));
         return combined;
     }
 

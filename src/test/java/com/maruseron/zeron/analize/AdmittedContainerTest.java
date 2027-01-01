@@ -4,6 +4,7 @@ import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
@@ -1909,7 +1910,7 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(box: Box<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "admitted",
                 function -> function.typeDescriptor(),
@@ -1964,7 +1965,7 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(list: FrozenList<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "multi",
                 function -> function.typeDescriptor(),
@@ -2022,7 +2023,7 @@ public final class AdmittedContainerTest {
                 public fn takeValueOnly(map: Map<File, scoped File>): Unit = ();
                 public fn takeOnce(map: Map<once File, File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "positions",
                 function -> function.typeDescriptor(),
@@ -2080,7 +2081,7 @@ public final class AdmittedContainerTest {
                 }
                 public fn take(list: AffineList<once Cell<Int>>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "affinmulti",
                 function -> function.typeDescriptor(),
@@ -2140,7 +2141,7 @@ public final class AdmittedContainerTest {
                     public constructor new;
                 }
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "mutableindex",
                 function -> function.typeDescriptor(),
@@ -2201,7 +2202,7 @@ public final class AdmittedContainerTest {
                 }
                 public fn consume(view: ScopedBag<scoped File>): Unit = ();
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "viewindex",
                 function -> function.typeDescriptor(),

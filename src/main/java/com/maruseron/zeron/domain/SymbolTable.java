@@ -1,6 +1,5 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
@@ -19,7 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public final class SymbolTable {
+public final class SymbolTable<D> {
     /*
 
     Symbol Table: ideally this structure looks a bit like
@@ -58,7 +57,7 @@ public final class SymbolTable {
     private final Map<String, Bind> functions = new HashMap<>();
     private final Map<String, Bind> symbols = new HashMap<>();
     private final Map<String, Bind> allSymbols = new HashMap<>();
-    private final IdentityHashMap<Bind, Stmt> declarations = new IdentityHashMap<>();
+    private final IdentityHashMap<Bind, D> declarations = new IdentityHashMap<>();
 
     static class Scope {
         int size;
@@ -160,12 +159,12 @@ public final class SymbolTable {
         return locals;
     }
 
-    public Stmt declarationOf(final Bind binding) {
+    public D declarationOf(final Bind binding) {
         return binding == null ? null : declarations.get(binding);
     }
 
     private Bind bind(
-            final Stmt declaration,
+            final D declaration,
             final Token name,
             final int lvt,
             final TypeDescriptor type,
@@ -183,7 +182,7 @@ public final class SymbolTable {
         return replacement;
     }
 
-    public void declareFunction(final Stmt declaration, final Token name, final TypeDescriptor type) {
+    public void declareFunction(final D declaration, final Token name, final TypeDescriptor type) {
         if (containsFunction(name)) {
             abort.accept(new ResolutionError(
                     DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a function bound to this name."));
@@ -196,12 +195,12 @@ public final class SymbolTable {
     }
 
     public int declareSymbol(
-            final Stmt declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
+            final D declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
         return declareSymbol(declaration, name, type, mutability, true);
     }
 
     public int declareSymbol(
-            final Stmt declaration,
+            final D declaration,
             final Token name,
             final TypeDescriptor type,
             final BindingMutability mutability,
@@ -212,7 +211,7 @@ public final class SymbolTable {
     }
 
     private int declareGlobal(
-            final Stmt declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
+            final D declaration, final Token name, final TypeDescriptor type, final BindingMutability mutability) {
         if (containsSymbol(name)) {
             abort.accept(new ResolutionError(
                     DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME, name, "Already a symbol bound to this name."));
@@ -234,7 +233,7 @@ public final class SymbolTable {
     }
 
     private int declareLocal(
-            final Stmt declaration,
+            final D declaration,
             final Token name,
             final TypeDescriptor type,
             final BindingMutability mutability,
@@ -351,7 +350,7 @@ public final class SymbolTable {
         return depth;
     }
 
-    public void removeGlobalSymbol(final Token name, final Stmt declaration) {
+    public void removeGlobalSymbol(final Token name, final D declaration) {
         final var binding = symbols.get(name.lexeme());
         if (binding != null && binding.lvt() == GLOBAL && declarationOf(binding) == declaration) {
             symbols.remove(name.lexeme());

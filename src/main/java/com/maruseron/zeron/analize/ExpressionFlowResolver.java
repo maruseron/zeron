@@ -22,12 +22,15 @@ import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.InferDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
 import com.maruseron.zeron.domain.IntrinsicId;
+import com.maruseron.zeron.domain.LiteralSuffixCategory;
+import com.maruseron.zeron.domain.LiteralSuffixInput;
 import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.NeverDescriptor;
 import com.maruseron.zeron.domain.NewtypeRepresentations;
 import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.NumericSuffixProvider;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.SinkProtocol;
@@ -502,8 +505,8 @@ final class ExpressionFlowResolver {
                     "The imported numeric literal suffix is unavailable."));
         }
         final var category = literal.info().kind() == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
-                ? Stmt.LiteralSuffixCategory.INTEGER
-                : Stmt.LiteralSuffixCategory.DECIMAL;
+                ? LiteralSuffixCategory.INTEGER
+                : LiteralSuffixCategory.DECIMAL;
         final var mapping = suffix.factories().stream()
                 .filter(factory -> factory.category() == category)
                 .findFirst()
@@ -534,11 +537,14 @@ final class ExpressionFlowResolver {
                     "A numeric literal suffix factory must be a unary named constructor."));
         }
         final var parameterType = constructor.typeDescriptor().parameters().getFirst();
-        final var provider = com.maruseron.zeron.domain.NumericSuffixProvider.of(
-                com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
+        final var provider = new NumericSuffixProvider(
+                NumericSuffixProvider.Origin.CLASS,
                 imported.ownerName(),
                 suffix.name().lexeme(),
-                mapping);
+                mapping.category(),
+                mapping.input(),
+                mapping.signed(),
+                mapping.constructorName().lexeme());
         final var input =
                 provider.input() != null ? provider.input() : impliedInput(parameterType, provider.category());
         // Only a signed category factory includes a directly adjacent prefix minus in the value it
@@ -613,9 +619,7 @@ final class ExpressionFlowResolver {
             }
             case EXACT -> {
                 final var carrier = TypeDescriptor.ofName(
-                        category == Stmt.LiteralSuffixCategory.INTEGER
-                                ? "zeron.numeric.Integer"
-                                : "zeron.numeric.Rational");
+                        category == LiteralSuffixCategory.INTEGER ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
                 if (!carrier.equals(parameterType)) {
                     context.diagnostics.abort(new ResolutionError(
                             DiagnosticCatalog.INVALID_NUMERIC_LITERAL_SUFFIX,
@@ -648,13 +652,13 @@ final class ExpressionFlowResolver {
 
     /// The shipped declaration vocabulary omitted the input form and let the factory parameter type
     /// select it. That mapping is retained for `integer: ofInt` and `decimal: ofFloat`.
-    private static Stmt.LiteralSuffixInput impliedInput(
-            final TypeDescriptor parameterType, final Stmt.LiteralSuffixCategory category) {
-        if (parameterType instanceof StringDescriptor) return Stmt.LiteralSuffixInput.TEXT;
-        if (parameterType instanceof IntDescriptor) return Stmt.LiteralSuffixInput.INT32;
-        if (parameterType instanceof LongDescriptor) return Stmt.LiteralSuffixInput.INT64;
-        if (parameterType instanceof FloatDescriptor) return Stmt.LiteralSuffixInput.FLOAT64;
-        return Stmt.LiteralSuffixInput.EXACT;
+    private static LiteralSuffixInput impliedInput(
+            final TypeDescriptor parameterType, final LiteralSuffixCategory category) {
+        if (parameterType instanceof StringDescriptor) return LiteralSuffixInput.TEXT;
+        if (parameterType instanceof IntDescriptor) return LiteralSuffixInput.INT32;
+        if (parameterType instanceof LongDescriptor) return LiteralSuffixInput.INT64;
+        if (parameterType instanceof FloatDescriptor) return LiteralSuffixInput.FLOAT64;
+        return LiteralSuffixInput.EXACT;
     }
 
     /// Whether the directly negated suffixed literal has a factory that opted into signed input.
@@ -672,15 +676,18 @@ final class ExpressionFlowResolver {
                 .orElse(null);
         if (suffix == null) return false;
         final var category = literal.info().kind() == com.maruseron.zeron.scan.SuffixableNumber.Kind.INTEGER
-                ? Stmt.LiteralSuffixCategory.INTEGER
-                : Stmt.LiteralSuffixCategory.DECIMAL;
+                ? LiteralSuffixCategory.INTEGER
+                : LiteralSuffixCategory.DECIMAL;
         return suffix.factories().stream()
                 .filter(factory -> factory.category() == category)
-                .anyMatch(factory -> com.maruseron.zeron.domain.NumericSuffixProvider.of(
-                                com.maruseron.zeron.domain.NumericSuffixProvider.Origin.CLASS,
+                .anyMatch(factory -> new NumericSuffixProvider(
+                                NumericSuffixProvider.Origin.CLASS,
                                 imported.ownerName(),
                                 suffix.name().lexeme(),
-                                factory)
+                                factory.category(),
+                                factory.input(),
+                                factory.signed(),
+                                factory.constructorName().lexeme())
                         .signed());
     }
 
@@ -694,11 +701,11 @@ final class ExpressionFlowResolver {
     private static Expr exactSuffixArgument(
             final ResolutionContext context,
             final Expr.SuffixedLiteral literal,
-            final Stmt.LiteralSuffixCategory category,
+            final LiteralSuffixCategory category,
             final String spelling,
             final Token where) {
         final var carrierType = TypeDescriptor.ofName(
-                category == Stmt.LiteralSuffixCategory.INTEGER ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
+                category == LiteralSuffixCategory.INTEGER ? "zeron.numeric.Integer" : "zeron.numeric.Rational");
         final var carrierToken = new Token(
                 TokenType.IDENTIFIER, carrierType.name(), null, literal.number().span());
         final var carrierReceiver = new Expr.Variable(carrierToken, TypeDescriptor.ofInfer());

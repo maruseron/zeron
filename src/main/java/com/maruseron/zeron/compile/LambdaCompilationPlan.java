@@ -77,7 +77,7 @@ final class LambdaCompilationPlan {
 
     private record LambdaMemberKey(String owner, String member) {}
 
-    private final SymbolTable symbols;
+    private final SymbolTable<Stmt> symbols;
     private final CompilationMetadata metadata;
     private final String mainClassName;
     private final Map<String, Stmt.ClassDecl> classes = new LinkedHashMap<>();
@@ -113,7 +113,7 @@ final class LambdaCompilationPlan {
     LambdaCompilationPlan(
             final List<Stmt> declarations,
             final List<Stmt> signatureDeclarations,
-            final SymbolTable symbols,
+            final SymbolTable<Stmt> symbols,
             final CompilationMetadata metadata,
             final String mainClassName) {
         this(declarations, signatureDeclarations, symbols, metadata, mainClassName, Map.of(), Map.of());
@@ -122,7 +122,7 @@ final class LambdaCompilationPlan {
     LambdaCompilationPlan(
             final List<Stmt> declarations,
             final List<Stmt> signatureDeclarations,
-            final SymbolTable symbols,
+            final SymbolTable<Stmt> symbols,
             final CompilationMetadata metadata,
             final String mainClassName,
             final Map<String, Boolean> providerShapeFlags) {
@@ -132,7 +132,7 @@ final class LambdaCompilationPlan {
     LambdaCompilationPlan(
             final List<Stmt> declarations,
             final List<Stmt> signatureDeclarations,
-            final SymbolTable symbols,
+            final SymbolTable<Stmt> symbols,
             final CompilationMetadata metadata,
             final String mainClassName,
             final Map<String, Boolean> providerShapeFlags,

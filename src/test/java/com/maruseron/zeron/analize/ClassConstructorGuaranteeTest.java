@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 
@@ -489,7 +490,7 @@ public final class ClassConstructorGuaranteeTest {
                 """);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
         final var unit = parsed.compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "guarantees",
                 function -> function.typeDescriptor(),
@@ -533,7 +534,7 @@ public final class ClassConstructorGuaranteeTest {
                 }
                 """);
         assertTrue(parsed.diagnostics().toString(), parsed.diagnostics().isEmpty());
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(parsed.compilationUnit()),
                 _ -> "guarantees",
                 function -> function.typeDescriptor(),

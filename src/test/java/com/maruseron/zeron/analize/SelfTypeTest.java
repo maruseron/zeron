@@ -4,6 +4,7 @@ import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
@@ -223,7 +224,7 @@ public final class SelfTypeTest {
                     property copy: Self;
                 }
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "self",
                 function -> function.typeDescriptor(),

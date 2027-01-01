@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
@@ -412,7 +413,7 @@ public final class OnceValueTest {
                 }
                 public fn open(stream: once Stream): once Stream = stream;
                 """).compilationUnit();
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "affin",
                 function -> function.typeDescriptor(),

@@ -4,6 +4,7 @@ import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.ParseResult;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
@@ -298,7 +299,7 @@ public final class ImmutableClassTest {
 
     private static ZeronLibraryIndex index(final ParseResult parsed) {
         final var unit = parsed.compilationUnit();
-        return ZeronLibraryIndex.fromCompilation(
+        return ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 _ -> "commitments",
                 function -> function.typeDescriptor(),

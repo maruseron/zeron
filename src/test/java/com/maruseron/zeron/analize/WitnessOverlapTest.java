@@ -3,6 +3,7 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
 import com.maruseron.zeron.domain.ResolutionError;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
@@ -156,7 +157,7 @@ public final class WitnessOverlapTest {
                 """);
         new ResolutionService().resolveUnits(List.of(firstLibrary, secondLibrary, clientWithoutImports));
 
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 libraries,
                 _ -> null,
                 function -> function.typeDescriptor(),
@@ -173,8 +174,8 @@ public final class WitnessOverlapTest {
                     import overlap.a.*;
                     import overlap.b.*;
                     """);
-            final var compilation =
-                    new ArrayList<CompilationUnit>(restoredLibrary.toCompilationUnits("witness-library"));
+            final var compilation = new ArrayList<CompilationUnit>(
+                    ZeronLibraryIndexBuilder.toCompilationUnits(restoredLibrary, "witness-library"));
             compilation.add(consumer);
 
             final var error =
@@ -202,7 +203,7 @@ public final class WitnessOverlapTest {
 
         new ResolutionService().resolveUnits(libraries);
 
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 libraries,
                 _ -> null,
                 function -> function.typeDescriptor(),
@@ -219,8 +220,8 @@ public final class WitnessOverlapTest {
                     import overlap.hkt.*;
                     import overlap.types.*;
                     """);
-            final var compilation =
-                    new ArrayList<CompilationUnit>(restoredLibrary.toCompilationUnits("hkt-witness-library"));
+            final var compilation = new ArrayList<CompilationUnit>(
+                    ZeronLibraryIndexBuilder.toCompilationUnits(restoredLibrary, "hkt-witness-library"));
             compilation.add(consumer);
 
             final var error =

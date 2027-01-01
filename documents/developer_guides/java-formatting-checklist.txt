@@ -51,6 +51,7 @@ src/main/java/com/maruseron/zeron/ast/ContractComposition.java
 src/main/java/com/maruseron/zeron/ast/Expr.java
 src/main/java/com/maruseron/zeron/ast/Parser.java
 src/main/java/com/maruseron/zeron/ast/StandardLibrary.java
+src/main/java/com/maruseron/zeron/ast/Stmt.java
 src/main/java/com/maruseron/zeron/ast/SyntheticNames.java
 src/main/java/com/maruseron/zeron/BytecodeMapping.java
 src/main/java/com/maruseron/zeron/CheckCommand.java
@@ -67,12 +68,17 @@ src/main/java/com/maruseron/zeron/compile/LambdaSupportEmitter.java
 src/main/java/com/maruseron/zeron/compile/NominalTypeEmitter.java
 src/main/java/com/maruseron/zeron/compile/RuntimeSupportEmitter.java
 src/main/java/com/maruseron/zeron/compile/StatementEmitter.java
+src/main/java/com/maruseron/zeron/compile/ZeronLibraryIndexBuilder.java
 src/main/java/com/maruseron/zeron/diagnostic/RunDiagnostics.java
+src/main/java/com/maruseron/zeron/domain/AnnotationTarget.java
 src/main/java/com/maruseron/zeron/domain/Bind.java
 src/main/java/com/maruseron/zeron/domain/CapturedTypeDescriptor.java
 src/main/java/com/maruseron/zeron/domain/IterationProtocol.java
 src/main/java/com/maruseron/zeron/domain/JavaClassPath.java
 src/main/java/com/maruseron/zeron/domain/JavaGenericSignatureParser.java
+src/main/java/com/maruseron/zeron/domain/LiteralSuffixCategory.java
+src/main/java/com/maruseron/zeron/domain/LiteralSuffixInput.java
+src/main/java/com/maruseron/zeron/domain/NumericSuffixProvider.java
 src/main/java/com/maruseron/zeron/domain/ResolutionError.java
 src/main/java/com/maruseron/zeron/domain/ScopeIdAllocator.java
 src/main/java/com/maruseron/zeron/domain/SinkProtocol.java
@@ -132,6 +138,7 @@ src/test/java/com/maruseron/zeron/analize/QualifiedConstructorTest.java
 src/test/java/com/maruseron/zeron/analize/RangeLoopFactsTest.java
 src/test/java/com/maruseron/zeron/analize/Rank2PolymorphismTest.java
 src/test/java/com/maruseron/zeron/analize/ResolverInferenceTest.java
+src/test/java/com/maruseron/zeron/analize/ReturnRefinementTest.java
 src/test/java/com/maruseron/zeron/analize/SafeNavigationTest.java
 src/test/java/com/maruseron/zeron/analize/ScopedGenericBoundaryTest.java
 src/test/java/com/maruseron/zeron/analize/ScopedValueTest.java
@@ -143,6 +150,7 @@ src/test/java/com/maruseron/zeron/analize/TimeApiTest.java
 src/test/java/com/maruseron/zeron/analize/WitnessOverlapTest.java
 src/test/java/com/maruseron/zeron/analize/Zep0227AcceptanceTest.java
 src/test/java/com/maruseron/zeron/analize/Zep0238AcceptanceTest.java
+src/test/java/com/maruseron/zeron/api/PublicMemberCatalogTest.java
 src/test/java/com/maruseron/zeron/ArchitectureBoundariesTest.java
 src/test/java/com/maruseron/zeron/CliParserTest.java
 src/test/java/com/maruseron/zeron/CompilationUnitTest.java
@@ -178,6 +186,7 @@ src/test/java/com/maruseron/zeron/compile/RuntimeReificationTest.java
 src/test/java/com/maruseron/zeron/compile/SortableContractCompilationTest.java
 src/test/java/com/maruseron/zeron/compile/SpreadArgumentTest.java
 src/test/java/com/maruseron/zeron/compile/StructuredConcurrencyTest.java
+src/test/java/com/maruseron/zeron/compile/TypedRaisedEffectsTest.java
 src/test/java/com/maruseron/zeron/compile/UnitVoidAbiTest.java
 src/test/java/com/maruseron/zeron/compile/WitnessBundleTest.java
 src/test/java/com/maruseron/zeron/compile/Zep0015AcceptanceTest.java

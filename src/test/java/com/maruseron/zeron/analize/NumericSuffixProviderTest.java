@@ -3,7 +3,8 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.compile.ZeronLibraryIndexBuilder;
+import com.maruseron.zeron.domain.LiteralSuffixInput;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 
@@ -119,7 +120,7 @@ public final class NumericSuffixProviderTest {
                 package %s;
                 %s
                 """.formatted(packageName, LIBRARY_BODY));
-        final var index = ZeronLibraryIndex.fromCompilation(
+        final var index = ZeronLibraryIndexBuilder.fromCompilation(
                 List.of(unit),
                 ignored -> packageName + ".Extensions",
                 function -> function.typeDescriptor(),
@@ -143,7 +144,7 @@ public final class NumericSuffixProviderTest {
                     .orElseThrow();
             assertEquals(ZeronLibraryIndex.LiteralSuffixOrigin.CLASS, wide.origin());
             final var factory = wide.factories().getFirst();
-            assertEquals(Stmt.LiteralSuffixInput.INT64, factory.input());
+            assertEquals(LiteralSuffixInput.INT64, factory.input());
             assertTrue(factory.signed());
             assertEquals("fromInt64", factory.constructorName());
         } finally {

@@ -57,7 +57,7 @@ final class DeclarationRegistry {
     private final Map<String, Token> functionSymbolTokens;
     private final IdentityHashMap<Token, String> functionNamesByDeclaration;
     private final IdentityHashMap<Stmt.ExternalFunction, FunctionBindingRegistry.Binding> externalBindings;
-    private final SymbolTable symbols;
+    private final SymbolTable<Stmt> symbols;
     private final JavaClassPath javaClassPath;
     private final FunctionBindingRegistry functionBindings;
     private final ResolutionDiagnostics diagnostics;
@@ -80,7 +80,7 @@ final class DeclarationRegistry {
             final Map<String, Token> functionSymbolTokens,
             final IdentityHashMap<Token, String> functionNamesByDeclaration,
             final IdentityHashMap<Stmt.ExternalFunction, FunctionBindingRegistry.Binding> externalBindings,
-            final SymbolTable symbols,
+            final SymbolTable<Stmt> symbols,
             final JavaClassPath javaClassPath,
             final FunctionBindingRegistry functionBindings,
             final ResolutionDiagnostics diagnostics,

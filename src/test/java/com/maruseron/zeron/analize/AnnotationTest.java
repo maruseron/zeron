@@ -2,8 +2,8 @@ package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.AnnotationConstant;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.junit.Test;
@@ -140,16 +140,15 @@ public final class AnnotationTest {
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit, external));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
-        assertTrue(
-                unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.CONSTRUCTOR));
-        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.FIELD));
-        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.PROPERTY));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == AnnotationTarget.CONSTRUCTOR));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == AnnotationTarget.FIELD));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == AnnotationTarget.PROPERTY));
         assertTrue(unit.annotationSites().stream()
-                        .filter(site -> site.target() == Stmt.AnnotationTarget.PARAMETER)
+                        .filter(site -> site.target() == AnnotationTarget.PARAMETER)
                         .count()
                 >= 2);
         assertTrue(external.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.METHOD
+                .anyMatch(site -> site.target() == AnnotationTarget.METHOD
                         && site.targetName().equals("java.io.File.exists")));
     }
 
@@ -160,8 +159,7 @@ public final class AnnotationTest {
                 public data class Record(@Marker id: Int) {}
                 """).scanTokens()).parseCompilationUnit("src/main.zn");
 
-        assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.DATA_COMPONENT));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == AnnotationTarget.DATA_COMPONENT));
     }
 
     @Test
@@ -182,19 +180,19 @@ public final class AnnotationTest {
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PRODUCT
+                .anyMatch(site -> site.target() == AnnotationTarget.PRODUCT
                         && site.targetName().endsWith(".Pair")));
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PRODUCT_COMPONENT
+                .anyMatch(site -> site.target() == AnnotationTarget.PRODUCT_COMPONENT
                         && site.targetName().endsWith(".Pair.left")));
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.SUM
+                .anyMatch(site -> site.target() == AnnotationTarget.SUM
                         && site.targetName().endsWith(".Choice")));
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.SUM_CASE
+                .anyMatch(site -> site.target() == AnnotationTarget.SUM_CASE
                         && site.targetName().endsWith(".Choice.Some")));
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.NEWTYPE
+                .anyMatch(site -> site.target() == AnnotationTarget.NEWTYPE
                         && site.targetName().endsWith(".Id")));
     }
 

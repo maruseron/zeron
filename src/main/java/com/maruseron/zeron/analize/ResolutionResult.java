@@ -27,7 +27,7 @@ import java.util.Set;
 
 public record ResolutionResult(
         EntryPoint entryPoint,
-        SymbolTable globalSymbolTable,
+        SymbolTable<Stmt> globalSymbolTable,
         Set<String> types,
         List<Diagnostic> errors,
         Map<String, Stmt.ClassDecl> classes,

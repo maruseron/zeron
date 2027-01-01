@@ -62,7 +62,7 @@ final class CompilationContext {
     InitializationPlanner.Plan initializationPlan =
             new InitializationPlanner.Plan(List.of(), java.util.Map.of(), java.util.Map.of(), List.of());
     String currentHolderName;
-    SymbolTable symbols;
+    SymbolTable<Stmt> symbols;
     TypeDescriptor lastEmittedType;
     TypeDescriptor currentReturnType;
     /// ZEP-0198: the last expression left no value because a lowered `Unit` declaration returned

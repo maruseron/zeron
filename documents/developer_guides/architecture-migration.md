@@ -32,22 +32,22 @@ enforcement gates. Stage 5 requires stage 2b to be complete.
 
 ## Current snapshot
 
-Source Java files in the formatting scope: **547** across `src/main/java`, `src/test/java`,
+Source Java files in the formatting scope: **551** across `src/main/java`, `src/test/java`,
 `src/continuation/java`, and `evaluation/src/main/java`.
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **56** | `legacy-baseline.txt` |
-| Forbidden import entries | 21 | `legacy-baseline.txt` (`import\|...`) |
+| Architecture/state baseline entries | **44** | `legacy-baseline.txt` |
+| Forbidden import entries | 9 | `legacy-baseline.txt` (`import\|...`) |
 | Mutable static state entries in phase packages | 3 | `legacy-baseline.txt` (`static-state\|...`) |
 | Root-package file entries | 32 | `legacy-baseline.txt` (`root-file\|...`) |
 | Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 193 / 547 | `java-formatting-checklist.txt` |
+| Files on the formatting checklist | 203 / 551 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 354 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 348 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -55,7 +55,7 @@ formatted and added when it is changed.
 ### T1. Formatting and style
 
 - **Status:** In progress (lazy ratchet active).
-- **Baseline:** 354 Java files not yet on the formatting checklist; new Java files and touched files
+- **Baseline:** 348 Java files not yet on the formatting checklist; new Java files and touched files
   must use Palantir Java Format through Spotless.
 - **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
   are listed and formatted.
@@ -64,7 +64,7 @@ formatted and added when it is changed.
 
 ### T2. Layer imports
 
-- **Status:** In progress; baseline at 21 entries.
+- **Status:** In progress; baseline at 9 entries.
 - **Rules:** [`architecture-boundaries.md`](./architecture-boundaries.md).
 - **Baseline breakdown:**
 
@@ -72,13 +72,10 @@ formatted and added when it is changed.
 | --- | --- | --- | --- |
 | `diagnostic` | `scan` | 4 | Move token-aware wrapping/highlighting out of `diagnostic` or invert helpers |
 | `diagnostic` | `ast` | 1 | Keep `diagnostic` free of parser/AST dependencies |
-| `domain` | `ast` | 7 | Split AST-facing symbol/index work out of domain |
-| `domain` | `verify` | 4 | Keep pure verification terms out of domain metadata |
-| `domain` | `analize` | 1 | Keep library-index composition out of `domain` |
 | `lsp` | root `ProjectAnalysisWorkspace` | 4 | Move workspace orchestration into a tooling subpackage if the root is split |
 
-- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Moved parser, resolver, compiler, CLI, REPL, check, and LSP warnings, lint, and debug onto per-run `RunDiagnostics`; removed the 8 remaining `analize -> Zeron` entries, the `ast/Parser -> Zeron` entry, and the `compile/BytecodeEmitter -> Zeron` entry (baseline 106 -> 96 entries, forbidden imports 58 -> 48). Moved `ResolutionError` to `domain`, injected the abort callback into `domain.SymbolTable` from `ResolutionContext`, and removed `Zeron.resolutionError`; removed the `domain/SymbolTable -> Zeron` and `domain/SymbolTable -> analize.ResolutionError` entries (baseline 96 -> 94 entries, forbidden imports 48 -> 46). Resolved wildcard imports in the touched files. Removed the `scan -> root` entry by keeping scanner diagnostics only in `ScanResult`; `Scanner.scanTokens()` returns tokens without global reporting (baseline 94 -> 88 entries, forbidden imports 46 -> 45). Moved `ZeronVersions` to `domain`, updated its importers, release scripts, and doc links, and removed the two `ZeronVersions` import entries and its root-file entry (baseline 88 -> 85 entries, forbidden imports 45 -> 43). Moved `Bind` to `domain` with declaration ownership kept in `SymbolTable`, moved `ContractComposition` to `ast`, moved synthetic declarations to `ast.SyntheticNames`, and exposed receiver-variant names and evidence slot keys, HKT default helper types, receiver-context family queries, and `DefaultMethodSelection` through `ResolutionResult`; removed all 18 `compile -> analize` import entries and the `domain/SymbolTable -> analize.Bind` entry (baseline 85 -> 66 entries, forbidden imports 43 -> 24). Moved `StandardLibrary` to `ast`, split its API-version and bundled-source catalog metadata into `domain.StandardLibraryInfo`, and removed the `compile`, `domain`, and `lsp` root imports and the root-file entry (baseline 66 -> 62 entries, forbidden imports 24 -> 21).
-- **Next work:** Remove the remaining `domain -> analize` composition use in `ZeronLibraryIndex` and split the remaining AST-facing symbol and library-index work out of `domain`. Do not widen the baseline for new imports.
+- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Moved parser, resolver, compiler, CLI, REPL, check, and LSP warnings, lint, and debug onto per-run `RunDiagnostics`; removed the 8 remaining `analize -> Zeron` entries, the `ast/Parser -> Zeron` entry, and the `compile/BytecodeEmitter -> Zeron` entry (baseline 106 -> 96 entries, forbidden imports 58 -> 48). Moved `ResolutionError` to `domain`, injected the abort callback into `domain.SymbolTable` from `ResolutionContext`, and removed `Zeron.resolutionError`; removed the `domain/SymbolTable -> Zeron` and `domain/SymbolTable -> analize.ResolutionError` entries (baseline 96 -> 94 entries, forbidden imports 48 -> 46). Resolved wildcard imports in the touched files. Removed the `scan -> root` entry by keeping scanner diagnostics only in `ScanResult`; `Scanner.scanTokens()` returns tokens without global reporting (baseline 94 -> 88 entries, forbidden imports 46 -> 45). Moved `ZeronVersions` to `domain`, updated its importers, release scripts, and doc links, and removed the two `ZeronVersions` import entries and its root-file entry (baseline 88 -> 85 entries, forbidden imports 45 -> 43). Moved `Bind` to `domain` with declaration ownership kept in `SymbolTable`, moved `ContractComposition` to `ast`, moved synthetic declarations to `ast.SyntheticNames`, and exposed receiver-variant names and evidence slot keys, HKT default helper types, receiver-context family queries, and `DefaultMethodSelection` through `ResolutionResult`; removed all 18 `compile -> analize` import entries and the `domain/SymbolTable -> analize.Bind` entry (baseline 85 -> 66 entries, forbidden imports 43 -> 24). Moved `StandardLibrary` to `ast`, split its API-version and bundled-source catalog metadata into `domain.StandardLibraryInfo`, and removed the `compile`, `domain`, and `lsp` root imports and the root-file entry (baseline 66 -> 62 entries, forbidden imports 24 -> 21). Moved `AnnotationTarget`, `LiteralSuffixCategory`, and `LiteralSuffixInput` to `domain`, made `SymbolTable<D>` generic over its declaration type, moved AST-facing library-index construction and reconstruction into `compile.ZeronLibraryIndexBuilder`, and made `NumericSuffixProvider` consume domain metadata only; removed all remaining `domain -> ast`, `domain -> verify`, and `domain -> analize` import entries (baseline 56 -> 44 entries, forbidden imports 21 -> 9).
+- **Next work:** Remove the remaining 9 legacy import entries: `diagnostic -> scan`/`ast` (5) and `lsp -> root ProjectAnalysisWorkspace` (4). Do not widen the baseline for new imports.
 
 ### T3. State ownership and diagnostics flow
 

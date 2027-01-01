@@ -15,6 +15,8 @@ import com.maruseron.zeron.domain.FloatDescriptor;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
+import com.maruseron.zeron.domain.LiteralSuffixCategory;
+import com.maruseron.zeron.domain.LiteralSuffixInput;
 import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
@@ -1121,7 +1123,7 @@ public final class DeclarationResolver {
                         suffix.name(),
                         "A numeric literal suffix must declare at least one factory."));
             }
-            final var categories = new HashSet<Stmt.LiteralSuffixCategory>();
+            final var categories = new HashSet<LiteralSuffixCategory>();
             for (final var factory : suffix.factories()) {
                 if (!categories.add(factory.category())) {
                     context.diagnostics.abort(new ResolutionError(
@@ -1154,15 +1156,15 @@ public final class DeclarationResolver {
                 final var input = factory.input() != null
                         ? factory.input()
                         : parameterType instanceof StringDescriptor
-                                ? Stmt.LiteralSuffixInput.TEXT
+                                ? LiteralSuffixInput.TEXT
                                 : parameterType instanceof IntDescriptor
-                                        ? Stmt.LiteralSuffixInput.INT32
+                                        ? LiteralSuffixInput.INT32
                                         : parameterType instanceof LongDescriptor
-                                                ? Stmt.LiteralSuffixInput.INT64
+                                                ? LiteralSuffixInput.INT64
                                                 : parameterType instanceof FloatDescriptor
-                                                        ? Stmt.LiteralSuffixInput.FLOAT64
-                                                        : Stmt.LiteralSuffixInput.EXACT;
-                final var carrier = factory.category() == Stmt.LiteralSuffixCategory.INTEGER
+                                                        ? LiteralSuffixInput.FLOAT64
+                                                        : LiteralSuffixInput.EXACT;
+                final var carrier = factory.category() == LiteralSuffixCategory.INTEGER
                         ? "zeron.numeric.Integer"
                         : "zeron.numeric.Rational";
                 final var accepted = switch (input) {

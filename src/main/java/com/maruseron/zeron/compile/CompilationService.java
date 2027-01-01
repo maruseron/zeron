@@ -241,7 +241,7 @@ public final class CompilationService {
             final RunDiagnostics runDiagnostics) {
         final var combinedUnits = new ArrayList<>(units);
         for (int i = 0; i < libraries.size(); i++) {
-            combinedUnits.addAll(libraries.get(i).toCompilationUnits("library-index-" + i));
+            combinedUnits.addAll(ZeronLibraryIndexBuilder.toCompilationUnits(libraries.get(i), "library-index-" + i));
         }
         final var compilationUnits = bundleStandardLibrarySources
                 ? StandardLibrary.withBundledUnits(combinedUnits)

@@ -3,8 +3,8 @@ package com.maruseron.zeron.analize;
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.junit.Test;
@@ -56,7 +56,7 @@ public final class ModelMappingAnnotationTest {
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
         final var site = unit.annotationSites().stream()
-                .filter(candidate -> candidate.target() == Stmt.AnnotationTarget.MAPPING)
+                .filter(candidate -> candidate.target() == AnnotationTarget.MAPPING)
                 .findFirst()
                 .orElseThrow();
         assertEquals("mappingannotations.UserSql.name", site.targetName());

@@ -6,6 +6,7 @@ import com.maruseron.zeron.diagnostic.DiagnosticHelp;
 import com.maruseron.zeron.diagnostic.DiagnosticLabel;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.SourceSpan;
+import com.maruseron.zeron.domain.AnnotationTarget;
 import com.maruseron.zeron.domain.AppliedConstructorDescriptor;
 import com.maruseron.zeron.domain.ArrayDescriptor;
 import com.maruseron.zeron.domain.BindingMutability;
@@ -19,6 +20,8 @@ import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.GenericDescriptor;
 import com.maruseron.zeron.domain.InferDescriptor;
 import com.maruseron.zeron.domain.IntDescriptor;
+import com.maruseron.zeron.domain.LiteralSuffixCategory;
+import com.maruseron.zeron.domain.LiteralSuffixInput;
 import com.maruseron.zeron.domain.LongDescriptor;
 import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.NullDescriptor;
@@ -309,12 +312,12 @@ public final class Parser {
         final var name = consume(IDENTIFIER, "Expect suffix identifier after 'suffix'.");
         consume(LEFT_BRACE, "Expect '{' after suffix identifier.");
         final var factories = new ArrayList<Stmt.LiteralSuffixFactory>();
-        final var categories = new java.util.HashSet<Stmt.LiteralSuffixCategory>();
+        final var categories = new java.util.HashSet<LiteralSuffixCategory>();
         while (!check(RIGHT_BRACE) && !isAtEnd()) {
             final var categoryToken = consume(IDENTIFIER, "Expect literal category in suffix declaration.");
             final var category = switch (categoryToken.lexeme()) {
-                case "integer" -> Stmt.LiteralSuffixCategory.INTEGER;
-                case "decimal" -> Stmt.LiteralSuffixCategory.DECIMAL;
+                case "integer" -> LiteralSuffixCategory.INTEGER;
+                case "decimal" -> LiteralSuffixCategory.DECIMAL;
                 default ->
                     throw error(
                             categoryToken,
@@ -353,16 +356,16 @@ public final class Parser {
                 && tokens.get(current + 1).type() == IDENTIFIER;
     }
 
-    private Stmt.LiteralSuffixInput suffixInputForm() {
+    private LiteralSuffixInput suffixInputForm() {
         for (final var form : new String[] {"text", "string", "int32", "int64", "float64", "exact"}) {
             if (!isTrailingFactoryMarker(form)) continue;
             advance();
             return switch (form) {
-                case "text", "string" -> Stmt.LiteralSuffixInput.TEXT;
-                case "int32" -> Stmt.LiteralSuffixInput.INT32;
-                case "int64" -> Stmt.LiteralSuffixInput.INT64;
-                case "float64" -> Stmt.LiteralSuffixInput.FLOAT64;
-                default -> Stmt.LiteralSuffixInput.EXACT;
+                case "text", "string" -> LiteralSuffixInput.TEXT;
+                case "int32" -> LiteralSuffixInput.INT32;
+                case "int64" -> LiteralSuffixInput.INT64;
+                case "float64" -> LiteralSuffixInput.FLOAT64;
+                default -> LiteralSuffixInput.EXACT;
             };
         }
         return null;
@@ -817,11 +820,11 @@ public final class Parser {
             consume(RIGHT_PAREN, "Expect ')' after annotation parameters.");
         }
         consumeSoftKeyword("on");
-        final var targets = new ArrayList<Stmt.AnnotationTarget>();
+        final var targets = new ArrayList<AnnotationTarget>();
         do {
             final var target = advance();
             try {
-                targets.add(Stmt.AnnotationTarget.valueOf(target.lexeme().toUpperCase()));
+                targets.add(AnnotationTarget.valueOf(target.lexeme().toUpperCase()));
             } catch (IllegalArgumentException exception) {
                 throw error(
                         target,
@@ -837,7 +840,7 @@ public final class Parser {
     }
 
     private void recordAnnotationSite(
-            final Stmt.AnnotationTarget target,
+            final AnnotationTarget target,
             final String targetName,
             final String signature,
             final int parameterIndex,
@@ -859,19 +862,17 @@ public final class Parser {
         return packageName.isEmpty() ? name : packageName + "." + name;
     }
 
-    private static Stmt.AnnotationTarget annotationTarget(final Stmt declaration) {
+    private static AnnotationTarget annotationTarget(final Stmt declaration) {
         return switch (declaration) {
-            case Stmt.ClassDecl ignored -> Stmt.AnnotationTarget.CLASS;
-            case Stmt.ExternalClass ignored -> Stmt.AnnotationTarget.CLASS;
-            case Stmt.ContractDecl ignored -> Stmt.AnnotationTarget.CONTRACT;
-            case Stmt.ProductDecl ignored -> Stmt.AnnotationTarget.PRODUCT;
-            case Stmt.SumDecl ignored -> Stmt.AnnotationTarget.SUM;
-            case Stmt.NewtypeDecl ignored -> Stmt.AnnotationTarget.NEWTYPE;
-            case Stmt.ExternalFunction ignored -> Stmt.AnnotationTarget.FUNCTION;
+            case Stmt.ClassDecl ignored -> AnnotationTarget.CLASS;
+            case Stmt.ExternalClass ignored -> AnnotationTarget.CLASS;
+            case Stmt.ContractDecl ignored -> AnnotationTarget.CONTRACT;
+            case Stmt.ProductDecl ignored -> AnnotationTarget.PRODUCT;
+            case Stmt.SumDecl ignored -> AnnotationTarget.SUM;
+            case Stmt.NewtypeDecl ignored -> AnnotationTarget.NEWTYPE;
+            case Stmt.ExternalFunction ignored -> AnnotationTarget.FUNCTION;
             case Stmt.FunctionDeclaration function ->
-                function instanceof Stmt.ExtensionMethod
-                        ? Stmt.AnnotationTarget.METHOD
-                        : Stmt.AnnotationTarget.FUNCTION;
+                function instanceof Stmt.ExtensionMethod ? AnnotationTarget.METHOD : AnnotationTarget.FUNCTION;
             default -> null;
         };
     }
@@ -910,7 +911,7 @@ public final class Parser {
                         final var componentType = collectType();
                         components.add(new Stmt.ProductComponent(componentName, componentType));
                         recordAnnotationSite(
-                                Stmt.AnnotationTarget.PRODUCT_COMPONENT,
+                                AnnotationTarget.PRODUCT_COMPONENT,
                                 annotationTargetName(name.lexeme()) + "." + componentName.lexeme(),
                                 componentType.descriptor(),
                                 components.size() - 1,
@@ -969,7 +970,7 @@ public final class Parser {
                 }
                 cases.add(new Stmt.SumCase(caseName, List.copyOf(caseTypeParameters.values()), payloads));
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.SUM_CASE,
+                        AnnotationTarget.SUM_CASE,
                         annotationTargetName(name.lexeme()) + "." + caseName.lexeme(),
                         null,
                         -1,
@@ -1440,7 +1441,7 @@ public final class Parser {
                             List.of(),
                             true));
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.PROPERTY,
+                            AnnotationTarget.PROPERTY,
                             receiverName + "." + propertyName.lexeme(),
                             property.type().descriptor(),
                             -1,
@@ -1542,7 +1543,7 @@ public final class Parser {
                             false,
                             Stmt.alignedList(extensionRefinements)));
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.METHOD,
+                            AnnotationTarget.METHOD,
                             receiverName + "." + methodName.lexeme(),
                             functionType.descriptor(),
                             -1,
@@ -1550,7 +1551,7 @@ public final class Parser {
                             memberAnnotations);
                     for (var index = 0; index < parsed.parameterAnnotations().size(); index++) {
                         recordAnnotationSite(
-                                Stmt.AnnotationTarget.PARAMETER,
+                                AnnotationTarget.PARAMETER,
                                 receiverName + "." + methodName.lexeme(),
                                 functionType.descriptor(),
                                 index,
@@ -1628,7 +1629,7 @@ public final class Parser {
                 final var externalName = consume(STRING, "Expect a string literal after '->'.");
                 mappings.add(new Expr.ModelLiteral.Mapping(property, externalName, annotations));
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.MAPPING,
+                        AnnotationTarget.MAPPING,
                         annotationTargetName(name.lexeme()) + "." + property.lexeme(),
                         null,
                         -1,
@@ -1776,7 +1777,7 @@ public final class Parser {
                 name.lexeme(), returnType, parameterTypes, List.of(), raisedEffects);
         for (var index = 0; index < parameterAnnotations.size(); index++) {
             recordAnnotationSite(
-                    Stmt.AnnotationTarget.PARAMETER,
+                    AnnotationTarget.PARAMETER,
                     annotationTargetName(name.lexeme()),
                     descriptor.descriptor(),
                     index,
@@ -1873,7 +1874,7 @@ public final class Parser {
                 constructors.add(new Stmt.ExternalConstructor(
                         constructorName, parameters, parameterTypes, isMemberPublic, exceptionMappings));
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.CONSTRUCTOR,
+                        AnnotationTarget.CONSTRUCTOR,
                         annotationTargetName(name.lexeme()) + "." + constructorName.lexeme(),
                         constructorSignature.descriptor(),
                         -1,
@@ -1881,7 +1882,7 @@ public final class Parser {
                         memberAnnotations);
                 for (var index = 0; index < parameterAnnotations.size(); index++) {
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.PARAMETER,
+                            AnnotationTarget.PARAMETER,
                             annotationTargetName(name.lexeme()) + "." + constructorName.lexeme(),
                             constructorSignature.descriptor(),
                             index,
@@ -1906,7 +1907,7 @@ public final class Parser {
                 consume(SEMICOLON, "Expect ';' after external property.");
                 properties.add(new Stmt.ExternalStaticProperty(propertyName, type, isMemberPublic));
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.PROPERTY,
+                        AnnotationTarget.PROPERTY,
                         annotationTargetName(name.lexeme()) + "." + propertyName.lexeme(),
                         type.descriptor(),
                         -1,
@@ -1958,7 +1959,7 @@ public final class Parser {
                     exceptionMappings));
             final var targetName = annotationTargetName(name.lexeme()) + "." + methodName.lexeme();
             recordAnnotationSite(
-                    Stmt.AnnotationTarget.METHOD,
+                    AnnotationTarget.METHOD,
                     targetName,
                     methodType.descriptor(),
                     -1,
@@ -1966,7 +1967,7 @@ public final class Parser {
                     memberAnnotations);
             for (var index = 0; index < parameterAnnotations.size(); index++) {
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.PARAMETER,
+                        AnnotationTarget.PARAMETER,
                         targetName,
                         methodType.descriptor(),
                         index,
@@ -2196,7 +2197,7 @@ public final class Parser {
             final var targetName = annotationTargetName(name.lexeme());
             for (var index = 0; index < parameterAnnotations.size(); index++) {
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.PARAMETER,
+                        AnnotationTarget.PARAMETER,
                         targetName,
                         descriptor.descriptor(),
                         index,
@@ -3037,7 +3038,7 @@ public final class Parser {
                         }
                         dataComponents.add(new Stmt.ProductComponent(componentName, componentType));
                         recordAnnotationSite(
-                                Stmt.AnnotationTarget.DATA_COMPONENT,
+                                AnnotationTarget.DATA_COMPONENT,
                                 name.lexeme() + "." + componentName.lexeme(),
                                 componentType.descriptor(),
                                 dataComponents.size() - 1,
@@ -3119,7 +3120,7 @@ public final class Parser {
                 final var memberDocumentation = documentationBefore(peek());
                 final var memberAnnotations = annotationApplications();
                 Token documentedMemberName = null;
-                var memberTarget = (Stmt.AnnotationTarget) null;
+                var memberTarget = (AnnotationTarget) null;
                 var memberSignature = (String) null;
                 var memberIsPublic = false;
                 if (isDataClass && isDataClassInitializerStart(name)) {
@@ -3184,7 +3185,7 @@ public final class Parser {
                     }
                     if (match(CONSTRUCTOR)) {
                         final var constructorName = consume(IDENTIFIER, "Expect constructor name after 'constructor'.");
-                        memberTarget = Stmt.AnnotationTarget.CONSTRUCTOR;
+                        memberTarget = AnnotationTarget.CONSTRUCTOR;
                         memberSignature = constructorName.lexeme();
                         memberIsPublic = isTopLevelPublic && isPublic;
                         if (isDataClass) {
@@ -3259,7 +3260,7 @@ public final class Parser {
                             final var memberName = consumeMemberName("Expect static function name.");
                             final var function = staticClassFunction(isPublic, memberName, name, isTopLevelPublic);
                             staticFunctions.add(function);
-                            memberTarget = Stmt.AnnotationTarget.METHOD;
+                            memberTarget = AnnotationTarget.METHOD;
                             memberSignature = function.typeDescriptor().descriptor();
                             memberIsPublic = isTopLevelPublic && isPublic;
                             documentedMemberName = memberName;
@@ -3296,7 +3297,7 @@ public final class Parser {
                             final var propertyName = consume(IDENTIFIER, "Expect property name.");
                             consume(COLON, "Expect ':' after property name.");
                             properties.add(classProperty(propertyName, isPublic, isMutating, isBorrow));
-                            memberTarget = Stmt.AnnotationTarget.PROPERTY;
+                            memberTarget = AnnotationTarget.PROPERTY;
                             memberSignature = propertyName.lexeme();
                             memberIsPublic = isTopLevelPublic && isPublic;
                             storedStateOrder.add(propertyName);
@@ -3326,7 +3327,7 @@ public final class Parser {
                                     name,
                                     isTopLevelPublic);
                             methods.add(method);
-                            memberTarget = Stmt.AnnotationTarget.METHOD;
+                            memberTarget = AnnotationTarget.METHOD;
                             memberSignature = method.typeDescriptor().descriptor();
                             memberIsPublic = isTopLevelPublic && isPublic;
                             documentedMemberName = memberName;
@@ -3373,7 +3374,7 @@ public final class Parser {
                         final var memberName = consumeMemberName("Expect static function name.");
                         final var function = staticClassFunction(false, memberName, name, isTopLevelPublic);
                         staticFunctions.add(function);
-                        memberTarget = Stmt.AnnotationTarget.METHOD;
+                        memberTarget = AnnotationTarget.METHOD;
                         memberSignature = function.typeDescriptor().descriptor();
                         documentedMemberName = memberName;
                     } else if (match(PROPERTY)) {
@@ -3390,7 +3391,7 @@ public final class Parser {
                         final var propertyName = consume(IDENTIFIER, "Expect property name.");
                         consume(COLON, "Expect ':' after property name.");
                         properties.add(classProperty(propertyName, false, isMutating, isBorrow));
-                        memberTarget = Stmt.AnnotationTarget.PROPERTY;
+                        memberTarget = AnnotationTarget.PROPERTY;
                         memberSignature = propertyName.lexeme();
                         storedStateOrder.add(propertyName);
                         documentedMemberName = propertyName;
@@ -3405,7 +3406,7 @@ public final class Parser {
                         final var method = classMethod(
                                 false, isMutating, isScoped, isOnce, isBorrow, memberName, name, isTopLevelPublic);
                         methods.add(method);
-                        memberTarget = Stmt.AnnotationTarget.METHOD;
+                        memberTarget = AnnotationTarget.METHOD;
                         memberSignature = method.typeDescriptor().descriptor();
                         documentedMemberName = memberName;
                     } else if (isMutating) {
@@ -3430,7 +3431,7 @@ public final class Parser {
                         final var initializer = match(EQUAL) ? expression() : null;
                         consume(SEMICOLON, "Expect ';' after field declaration.");
                         fields.add(new Stmt.Field(fieldName, fieldType, initializer));
-                        memberTarget = Stmt.AnnotationTarget.FIELD;
+                        memberTarget = AnnotationTarget.FIELD;
                         memberSignature = fieldType.descriptor();
                         storedStateOrder.add(fieldName);
                         documentedMemberName = fieldName;
@@ -3917,7 +3918,7 @@ public final class Parser {
             for (var index = 0; index < signature.parameterAnnotations().size(); index++) {
                 if (className != null) {
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.PARAMETER,
+                            AnnotationTarget.PARAMETER,
                             className.lexeme() + "." + name.lexeme(),
                             signature.typeDescriptor().descriptor(),
                             index,
@@ -3977,7 +3978,7 @@ public final class Parser {
             }
             for (var index = 0; index < signature.parameterAnnotations().size(); index++) {
                 recordAnnotationSite(
-                        Stmt.AnnotationTarget.PARAMETER,
+                        AnnotationTarget.PARAMETER,
                         className.lexeme() + "." + name.lexeme(),
                         signature.typeDescriptor().descriptor(),
                         index,
@@ -4202,7 +4203,7 @@ public final class Parser {
                 .withParameterModes(parameterModes, borrowOnceParameters);
         for (var index = 0; index < parameterAnnotations.size(); index++) {
             recordAnnotationSite(
-                    Stmt.AnnotationTarget.PARAMETER,
+                    AnnotationTarget.PARAMETER,
                     className.lexeme() + "." + constructorName.lexeme(),
                     descriptor.descriptor(),
                     index,
@@ -4338,7 +4339,7 @@ public final class Parser {
                     final var propertyType = collectStoredType();
                     properties.add(new Stmt.ContractProperty(propertyName, propertyType, isMutating, isBorrow));
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.PROPERTY,
+                            AnnotationTarget.PROPERTY,
                             name.lexeme() + "." + propertyName.lexeme(),
                             propertyType.descriptor(),
                             -1,
@@ -4398,7 +4399,7 @@ public final class Parser {
                                 "Static contract methods cannot be mutating.");
                     }
                     recordAnnotationSite(
-                            Stmt.AnnotationTarget.METHOD,
+                            AnnotationTarget.METHOD,
                             name.lexeme() + "." + methodName.lexeme(),
                             signature.typeDescriptor().descriptor(),
                             -1,
@@ -4406,7 +4407,7 @@ public final class Parser {
                             memberAnnotations);
                     for (var index = 0; index < signature.parameterAnnotations().size(); index++) {
                         recordAnnotationSite(
-                                Stmt.AnnotationTarget.PARAMETER,
+                                AnnotationTarget.PARAMETER,
                                 name.lexeme() + "." + methodName.lexeme(),
                                 signature.typeDescriptor().descriptor(),
                                 index,

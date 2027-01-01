@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 final class LambdaCaptureValidator {
-    private final SymbolTable symbols;
+    private final SymbolTable<Stmt> symbols;
     private final ResolutionDiagnostics diagnostics;
     private final String captureDescription;
     private final Map<String, Token> anonymousCaptures = new LinkedHashMap<>();

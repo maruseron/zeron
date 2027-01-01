@@ -80,7 +80,6 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | Violation | Current sites | Target |
 | --- | --- | --- |
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
-| `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types | Split AST-facing index/symbol-table work out of pure domain metadata |
 | Tooling types reachable from phases | `lsp` imports root `ProjectAnalysisWorkspace` | Acceptable while the root is a composition package; move workspace orchestration into a tooling subpackage if root is split |
 
 `ArchitectureBoundariesTest` parses `src/main/java` and enforces these rules: forbidden layer and

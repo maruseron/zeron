@@ -1,38 +1,80 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.analize.Bind;
-import com.maruseron.zeron.analize.ContractComposition;
+import com.maruseron.zeron.ast.ContractComposition;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.ast.SyntheticNames;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.AppliedConstructorDescriptor;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.Bind;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.FunctionShapeKey;
+import com.maruseron.zeron.domain.FunctionShapeNames;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.JavaSamTarget;
+import com.maruseron.zeron.domain.NewtypeRepresentations;
+import com.maruseron.zeron.domain.NominalDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.SymbolTable;
+import com.maruseron.zeron.domain.TypeConstructorDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 final class LambdaCompilationPlan {
     record FunctionAdapter(FunctionDescriptor source, FunctionDescriptor target, String name) {}
-    record NullableFunctionAdapter(FunctionDescriptor source, FunctionDescriptor target, String name) {}
-    record FunctionReference(String owner, String functionName, Stmt.FunctionDeclaration declaration,
-                             FunctionDescriptor sourceType, FunctionDescriptor targetType,
-                             String helperName, JavaSamTarget javaSamTarget,
-                             List<Expr.EvidenceArgument> evidenceArguments,
-                             List<TypeDescriptor> reifiedArguments) {}
 
-    private record FunctionAdapterKey(String sourceInterface, String targetInterface,
-                                      boolean sourceVoid, boolean targetVoid,
-                                      int sourceEvidence, int sourceDescriptors,
-                                      int targetEvidence, int targetDescriptors) {}
-    private record FunctionAdapterDefinition(FunctionDescriptor source, FunctionDescriptor target,
-                                             String name) {}
-    private record FunctionReferenceKey(String owner, String functionName,
-                                        Stmt.FunctionDeclaration declaration,
-                                        FunctionDescriptor targetType, JavaSamTarget javaSamTarget,
-                                        List<TypeDescriptor> reifiedArguments) {}
+    record NullableFunctionAdapter(FunctionDescriptor source, FunctionDescriptor target, String name) {}
+
+    record FunctionReference(
+            String owner,
+            String functionName,
+            Stmt.FunctionDeclaration declaration,
+            FunctionDescriptor sourceType,
+            FunctionDescriptor targetType,
+            String helperName,
+            JavaSamTarget javaSamTarget,
+            List<Expr.EvidenceArgument> evidenceArguments,
+            List<TypeDescriptor> reifiedArguments) {}
+
+    private record FunctionAdapterKey(
+            String sourceInterface,
+            String targetInterface,
+            boolean sourceVoid,
+            boolean targetVoid,
+            int sourceEvidence,
+            int sourceDescriptors,
+            int targetEvidence,
+            int targetDescriptors) {}
+
+    private record FunctionAdapterDefinition(FunctionDescriptor source, FunctionDescriptor target, String name) {}
+
+    private record FunctionReferenceKey(
+            String owner,
+            String functionName,
+            Stmt.FunctionDeclaration declaration,
+            FunctionDescriptor targetType,
+            JavaSamTarget javaSamTarget,
+            List<TypeDescriptor> reifiedArguments) {}
+
     private record LambdaMemberKey(String owner, String member) {}
 
     private final SymbolTable symbols;
@@ -68,40 +110,40 @@ final class LambdaCompilationPlan {
     private Map<String, TypeDescriptor> activeCaptureTypes;
     private String activeOwner;
 
-    LambdaCompilationPlan(final List<Stmt> declarations,
-                          final List<Stmt> signatureDeclarations,
-                          final SymbolTable symbols,
-                          final CompilationMetadata metadata,
-                          final String mainClassName) {
-        this(declarations, signatureDeclarations, symbols, metadata, mainClassName,
-                Map.of(), Map.of());
+    LambdaCompilationPlan(
+            final List<Stmt> declarations,
+            final List<Stmt> signatureDeclarations,
+            final SymbolTable symbols,
+            final CompilationMetadata metadata,
+            final String mainClassName) {
+        this(declarations, signatureDeclarations, symbols, metadata, mainClassName, Map.of(), Map.of());
     }
 
-    LambdaCompilationPlan(final List<Stmt> declarations,
-                          final List<Stmt> signatureDeclarations,
-                          final SymbolTable symbols,
-                          final CompilationMetadata metadata,
-                          final String mainClassName,
-                          final Map<String, Boolean> providerShapeFlags) {
-        this(declarations, signatureDeclarations, symbols, metadata, mainClassName,
-                providerShapeFlags, Map.of());
+    LambdaCompilationPlan(
+            final List<Stmt> declarations,
+            final List<Stmt> signatureDeclarations,
+            final SymbolTable symbols,
+            final CompilationMetadata metadata,
+            final String mainClassName,
+            final Map<String, Boolean> providerShapeFlags) {
+        this(declarations, signatureDeclarations, symbols, metadata, mainClassName, providerShapeFlags, Map.of());
     }
 
-    LambdaCompilationPlan(final List<Stmt> declarations,
-                          final List<Stmt> signatureDeclarations,
-                          final SymbolTable symbols,
-                          final CompilationMetadata metadata,
-                          final String mainClassName,
-                          final Map<String, Boolean> providerShapeFlags,
-                          final Map<String, String> providerShapeNames) {
+    LambdaCompilationPlan(
+            final List<Stmt> declarations,
+            final List<Stmt> signatureDeclarations,
+            final SymbolTable symbols,
+            final CompilationMetadata metadata,
+            final String mainClassName,
+            final Map<String, Boolean> providerShapeFlags,
+            final Map<String, String> providerShapeNames) {
         this.symbols = symbols;
         this.metadata = metadata;
         this.mainClassName = mainClassName;
         this.providerShapeFlags = Map.copyOf(providerShapeFlags);
         this.providerShapeNames = Map.copyOf(providerShapeNames);
         final var encodingsByShapeName = new HashMap<String, String>();
-        providerShapeNames.forEach((encoding, name) ->
-                encodingsByShapeName.putIfAbsent(name, encoding));
+        providerShapeNames.forEach((encoding, name) -> encodingsByShapeName.putIfAbsent(name, encoding));
         this.providerEncodingsByShapeName = Map.copyOf(encodingsByShapeName);
         for (final var declaration : signatureDeclarations) {
             if (declaration instanceof Stmt.ClassDecl classDeclaration) {
@@ -133,8 +175,7 @@ final class LambdaCompilationPlan {
     /// the plan uses the per-build decision; a lazily ensured shape adopts the provider flag when
     /// the provider already emitted it.
     boolean objectBridgeFor(final FunctionShapeKey key) {
-        return bridgedShapes.contains(key)
-                || Boolean.TRUE.equals(providerShapeFlags.get(key.canonicalEncoding()));
+        return bridgedShapes.contains(key) || Boolean.TRUE.equals(providerShapeFlags.get(key.canonicalEncoding()));
     }
 
     List<Expr.Lambda> lambdaImplementations() {
@@ -149,8 +190,8 @@ final class LambdaCompilationPlan {
 
     List<Expr.Lambda> lambdaTemplateFactoriesOwnedBy(final String owner) {
         return lambdaImplementations.stream()
-                .filter(lambda -> owner.equals(lambdaOwners.get(lambda))
-                        && lambdaTemplateFactoryNames.containsKey(lambda))
+                .filter(lambda ->
+                        owner.equals(lambdaOwners.get(lambda)) && lambdaTemplateFactoryNames.containsKey(lambda))
                 .toList();
     }
 
@@ -197,18 +238,19 @@ final class LambdaCompilationPlan {
     }
 
     List<NullableFunctionAdapter> nullableAdapters() {
-    return nullableFunctionAdapters.values().stream()
-        .map(adapter -> new NullableFunctionAdapter(adapter.source(), adapter.target(), adapter.name()))
-        .toList();
+        return nullableFunctionAdapters.values().stream()
+                .map(adapter -> new NullableFunctionAdapter(adapter.source(), adapter.target(), adapter.name()))
+                .toList();
     }
 
     String ensureAdapterName(final FunctionDescriptor source, final FunctionDescriptor target) {
         final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
         final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
         final var key = adapterKey(erasedSource, erasedTarget);
-        final var adapter = functionAdapters.computeIfAbsent(key,
-                _ -> new FunctionAdapterDefinition(erasedSource, erasedTarget,
-                        stableAdapterName("$adapter$", key)));
+        final var adapter = functionAdapters.computeIfAbsent(
+                key,
+                ignored1 ->
+                        new FunctionAdapterDefinition(erasedSource, erasedTarget, stableAdapterName("$adapter$", key)));
         return adapter.name();
     }
 
@@ -275,12 +317,11 @@ final class LambdaCompilationPlan {
         final var inherited = fallback == null ? mainClassName : fallback;
         return switch (statement) {
             case Stmt.ClassDecl declaration -> declaration.name().lexeme();
-            case Stmt.ContractDecl declaration -> declaration.higherKinded()
-                    && declaration.methods().stream().anyMatch(Stmt.ContractMethod::isDefault)
-                    ? SyntheticNames.hktDefaultOwner(declaration.name().lexeme())
-                    : declaration.name().lexeme();
-            case Stmt.FunctionDeclaration declaration ->
-                    metadata.declarationOwner(declaration, inherited);
+            case Stmt.ContractDecl declaration ->
+                declaration.higherKinded() && declaration.methods().stream().anyMatch(Stmt.ContractMethod::isDefault)
+                        ? SyntheticNames.hktDefaultOwner(declaration.name().lexeme())
+                        : declaration.name().lexeme();
+            case Stmt.FunctionDeclaration declaration -> metadata.declarationOwner(declaration, inherited);
             case Stmt.Var variable -> metadata.declarationOwner(variable, inherited);
             case Stmt.Witness witness -> witnessOwner(witness, inherited);
             case Stmt.SumDecl declaration -> declaration.name().lexeme();
@@ -298,8 +339,7 @@ final class LambdaCompilationPlan {
         return fallback;
     }
 
-    private void collectLambdaShapesInStatement(final Stmt statement,
-                                                final TypeDescriptor enclosingReturnType) {
+    private void collectLambdaShapesInStatement(final Stmt statement, final TypeDescriptor enclosingReturnType) {
         switch (statement) {
             case Stmt.ClassDecl declaration -> {
                 for (final var field : declaration.fields()) collectFunctionShapes(field.type());
@@ -323,15 +363,19 @@ final class LambdaCompilationPlan {
                         collectFunctionShapes(parameter);
                     }
                     collectFunctionShapes(constructor.typeDescriptor().returnType());
-                    collectLambdaShapes(constructor.body(), constructor.typeDescriptor().returnType());
+                    collectLambdaShapes(
+                            constructor.body(), constructor.typeDescriptor().returnType());
                 }
                 declaration.higherKindedImplementations().forEach(this::collectWitnessAdapters);
                 collectContractBridgeAdapters(declaration);
             }
-            case Stmt.SumDecl declaration -> declaration.cases().forEach(sumCase ->
-                    sumCase.payloads().forEach(payload -> collectFunctionShapes(payload.type())));
-            case Stmt.ProductDecl declaration -> declaration.components().forEach(component ->
-                    collectFunctionShapes(component.type()));
+            case Stmt.SumDecl declaration ->
+                declaration
+                        .cases()
+                        .forEach(sumCase ->
+                                sumCase.payloads().forEach(payload -> collectFunctionShapes(payload.type())));
+            case Stmt.ProductDecl declaration ->
+                declaration.components().forEach(component -> collectFunctionShapes(component.type()));
             case Stmt.NewtypeDecl declaration -> collectFunctionShapes(declaration.underlyingType());
             case Stmt.ContractDecl declaration -> {
                 for (final var method : declaration.methods()) {
@@ -341,8 +385,19 @@ final class LambdaCompilationPlan {
                 }
                 for (final var property : declaration.properties()) collectFunctionShapes(property.type());
             }
-            case Stmt.Function(Token _, List<Token> _, FunctionDescriptor type, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _, List<Stmt.ParameterRefinement> _, Stmt.ReturnRefinement _) -> {
+            case Stmt.Function(
+                    Token ignored2,
+                    List<Token> ignored3,
+                    FunctionDescriptor type,
+                    List<Stmt> body,
+                    boolean ignored4,
+                    List<Expr> ignored5,
+                    int ignored6,
+                    boolean ignored7,
+                    boolean ignored8,
+                    String ignored9,
+                    List<Stmt.ParameterRefinement> ignored10,
+                    Stmt.ReturnRefinement ignored11) -> {
                 for (final var parameter : type.parameters()) collectFunctionShapes(parameter);
                 collectFunctionShapes(type.returnType());
                 collectLambdaShapes(body, type.returnType());
@@ -361,8 +416,7 @@ final class LambdaCompilationPlan {
                 }
                 collectFunctionShapes(external.typeDescriptor().returnType());
             }
-            case Stmt.Block(List<Stmt> statements) ->
-                    collectLambdaShapes(statements, enclosingReturnType);
+            case Stmt.Block(List<Stmt> statements) -> collectLambdaShapes(statements, enclosingReturnType);
             case Stmt.Using using -> {
                 for (final var resource : using.resources()) {
                     final var declaration = resource.declaration();
@@ -376,12 +430,12 @@ final class LambdaCompilationPlan {
                 }
                 collectLambdaShapes(using.body(), enclosingReturnType);
             }
-            case Stmt.If(Token _, Expr condition, Stmt thenBranch, Stmt elseBranch) -> {
+            case Stmt.If(Token ignored12, Expr condition, Stmt thenBranch, Stmt elseBranch) -> {
                 collectLambdaShapes(condition);
                 if (thenBranch != null) collectLambdaShapes(thenBranch, enclosingReturnType);
                 if (elseBranch != null) collectLambdaShapes(elseBranch, enclosingReturnType);
             }
-            case Stmt.Return(Expr value, Token _) -> {
+            case Stmt.Return(Expr value, Token ignored13) -> {
                 if (value != null) {
                     collectLambdaShapes(value);
                     if (enclosingReturnType != null) {
@@ -390,7 +444,12 @@ final class LambdaCompilationPlan {
                 }
             }
             case Stmt.Expression(Expr expression) -> collectLambdaShapes(expression);
-            case Stmt.Var(Token _, TypeDescriptor type, Expr initializer, BindingMutability _, _) -> {
+            case Stmt.Var(
+                    Token ignored14,
+                    TypeDescriptor type,
+                    Expr initializer,
+                    BindingMutability ignored15,
+                    boolean ignored16) -> {
                 collectFunctionShapes(type);
                 if (initializer != null) {
                     collectLambdaShapes(initializer);
@@ -399,11 +458,11 @@ final class LambdaCompilationPlan {
                     }
                 }
             }
-            case Stmt.While(Token _, Expr condition, Stmt body) -> {
+            case Stmt.While(Token ignored17, Expr condition, Stmt body) -> {
                 collectLambdaShapes(condition);
                 collectLambdaShapes(body, enclosingReturnType);
             }
-            case Stmt.For(Token _, Token _, Expr iterable, Stmt body) -> {
+            case Stmt.For(Token ignored18, Token ignored19, Expr iterable, Stmt body) -> {
                 collectLambdaShapes(iterable);
                 collectLambdaShapes(body, enclosingReturnType);
             }
@@ -441,7 +500,8 @@ final class LambdaCompilationPlan {
                 collectFunctionShapes(parameter);
             }
             collectFunctionShapes(implementation.typeDescriptor().returnType());
-            collectLambdaShapes(implementation.body(), implementation.typeDescriptor().returnType());
+            collectLambdaShapes(
+                    implementation.body(), implementation.typeDescriptor().returnType());
         }
     }
 
@@ -452,7 +512,9 @@ final class LambdaCompilationPlan {
         if (contractUse == null) return;
         for (final var slot : ContractComposition.methods(contracts, contractUse)) {
             final var method = witness.methods().stream()
-                    .filter(candidate -> candidate.requirementName().lexeme()
+                    .filter(candidate -> candidate
+                            .requirementName()
+                            .lexeme()
                             .equals(slot.method().name().lexeme()))
                     .findFirst()
                     .orElse(null);
@@ -460,7 +522,8 @@ final class LambdaCompilationPlan {
             final var required = slot.method().typeDescriptor();
             final var implementation = method.implementation().typeDescriptor();
             for (int index = 0; index < Math.min(required.arity(), implementation.arity()); index++) {
-                collectFunctionAdapters(required.parameters().get(index),
+                collectFunctionAdapters(
+                        required.parameters().get(index),
                         implementation.parameters().get(index));
             }
             collectFunctionAdapters(implementation.returnType(), required.returnType());
@@ -489,8 +552,8 @@ final class LambdaCompilationPlan {
                 collectLambdaShapes(assignment.value);
             }
             case Expr.PropertyCompoundAssignment assignment -> {
-                collectFieldWriteAdapter(new Expr.PropertyAssignment(
-                        assignment.property, assignment.value, TypeDescriptor.ofUnit()));
+                collectFieldWriteAdapter(
+                        new Expr.PropertyAssignment(assignment.property, assignment.value, TypeDescriptor.ofUnit()));
                 collectLambdaShapes(assignment.property.receiver);
                 collectLambdaShapes(assignment.value);
             }
@@ -518,15 +581,14 @@ final class LambdaCompilationPlan {
                     }
                     if (lambda.typeParameters().isEmpty() && hasInferredContractBounds(functionType)) {
                         final var index = templateFactoryNameCounters.merge(owner, 1, Integer::sum) - 1;
-                        lambdaTemplateFactoryNames.putIfAbsent(lambda,
-                                "$lambdaTemplateFactory$" + index);
+                        lambdaTemplateFactoryNames.putIfAbsent(lambda, "$lambdaTemplateFactory$" + index);
                     }
                     collectLambdaShapes(lambda.body, functionType.returnType());
                 }
             }
             case Expr.AnonymousObject object -> object.initializers().forEach(this::collectLambdaShapes);
-            case Expr.ModelLiteral model -> model.assignments.forEach(assignment ->
-                    collectLambdaShapes(assignment.value()));
+            case Expr.ModelLiteral model ->
+                model.assignments.forEach(assignment -> collectLambdaShapes(assignment.value()));
             case Expr.Binary binary -> {
                 collectLambdaShapes(binary.left);
                 collectLambdaShapes(binary.right);
@@ -576,8 +638,7 @@ final class LambdaCompilationPlan {
             }
             case Expr.SumCaseTest test -> collectLambdaShapes(test.value);
             case Expr.Do doExpression -> collectLambdaShapes(doExpression.lowered());
-            case Expr.Pipe pipe -> collectLambdaShapes(
-                    pipe.lowered() != null ? pipe.lowered() : pipe.stage);
+            case Expr.Pipe pipe -> collectLambdaShapes(pipe.lowered() != null ? pipe.lowered() : pipe.stage);
             case Expr.Pipeline pipeline -> {
                 if (pipeline.isComprehension()) {
                     collectLambdaShapes(pipeline.loweredExpression());
@@ -586,23 +647,37 @@ final class LambdaCompilationPlan {
                 collectLambdaShapes(pipeline.source);
                 for (final var stage : pipeline.stages) {
                     switch (stage) {
-                        case Expr.PipelineStage.Map map -> collectPipelineLambda(map.lambda(),
-                                TypeDescriptor.functionOf("", TypeDescriptor.ofName("java.lang.Object"),
-                                        TypeDescriptor.ofName("java.lang.Object")));
-                        case Expr.PipelineStage.FlatMap flatMap -> collectPipelineLambda(flatMap.lambda(),
-                                TypeDescriptor.functionOf("", TypeDescriptor.genericOf(
-                                                TypeDescriptor.ofName("zeron.collections.Iterable"),
-                                                TypeDescriptor.ofAny()),
-                                        TypeDescriptor.ofName("java.lang.Object")));
-                        case Expr.PipelineStage.Filter filter -> collectPipelineLambda(filter.lambda(),
-                                TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(),
-                                        TypeDescriptor.ofName("java.lang.Object")));
-                        case Expr.PipelineStage.DropWhile dropWhile -> collectPipelineLambda(dropWhile.lambda(),
-                                TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(),
-                                        TypeDescriptor.ofName("java.lang.Object")));
-                        case Expr.PipelineStage.TakeWhile takeWhile -> collectPipelineLambda(takeWhile.lambda(),
-                                TypeDescriptor.functionOf("", TypeDescriptor.ofBoolean(),
-                                        TypeDescriptor.ofName("java.lang.Object")));
+                        case Expr.PipelineStage.Map map ->
+                            collectPipelineLambda(
+                                    map.lambda(),
+                                    TypeDescriptor.functionOf(
+                                            "",
+                                            TypeDescriptor.ofName("java.lang.Object"),
+                                            TypeDescriptor.ofName("java.lang.Object")));
+                        case Expr.PipelineStage.FlatMap flatMap ->
+                            collectPipelineLambda(
+                                    flatMap.lambda(),
+                                    TypeDescriptor.functionOf(
+                                            "",
+                                            TypeDescriptor.genericOf(
+                                                    TypeDescriptor.ofName("zeron.collections.Iterable"),
+                                                    TypeDescriptor.ofAny()),
+                                            TypeDescriptor.ofName("java.lang.Object")));
+                        case Expr.PipelineStage.Filter filter ->
+                            collectPipelineLambda(
+                                    filter.lambda(),
+                                    TypeDescriptor.functionOf(
+                                            "", TypeDescriptor.ofBoolean(), TypeDescriptor.ofName("java.lang.Object")));
+                        case Expr.PipelineStage.DropWhile dropWhile ->
+                            collectPipelineLambda(
+                                    dropWhile.lambda(),
+                                    TypeDescriptor.functionOf(
+                                            "", TypeDescriptor.ofBoolean(), TypeDescriptor.ofName("java.lang.Object")));
+                        case Expr.PipelineStage.TakeWhile takeWhile ->
+                            collectPipelineLambda(
+                                    takeWhile.lambda(),
+                                    TypeDescriptor.functionOf(
+                                            "", TypeDescriptor.ofBoolean(), TypeDescriptor.ofName("java.lang.Object")));
                         case Expr.PipelineStage.Drop drop -> collectLambdaShapes(drop.expression());
                         case Expr.PipelineStage.Take take -> collectLambdaShapes(take.expression());
                         case Expr.PipelineStage.Collect collect -> collectLambdaShapes(collect.expression());
@@ -644,19 +719,20 @@ final class LambdaCompilationPlan {
                 collectLambdaShapes(reference.callable());
                 collectLambdaShapes(reference.reader());
                 if (reference.reader() != null) {
-                    collectFunctionAdapters(reference.reader().getType(),
-                            BytecodeEmitter.propertyReferenceReaderType());
+                    collectFunctionAdapters(
+                            reference.reader().getType(), BytecodeEmitter.propertyReferenceReaderType());
                 }
                 collectLambdaShapes(reference.writer());
             }
-            case Expr.Literal _ -> {}
+            case Expr.Literal ignored20 -> {}
             case null -> {}
             default -> {}
         }
     }
 
     static boolean hasInferredContractBounds(final FunctionDescriptor functionType) {
-        return functionType.typeParameters().stream().anyMatch(parameter -> !parameter.bounds().isEmpty());
+        return functionType.typeParameters().stream()
+                .anyMatch(parameter -> !parameter.bounds().isEmpty());
     }
 
     private void collectPipelineLambda(final Expr.Lambda lambda, final FunctionDescriptor targetType) {
@@ -669,17 +745,29 @@ final class LambdaCompilationPlan {
         final var sourceType = (FunctionDescriptor) TypeSubstitution.erase(expression.sourceFunctionType());
         final var targetType = (FunctionDescriptor) TypeSubstitution.erase(expression.specializedFunctionType());
         final var owner = activeOwner == null ? mainClassName : activeOwner;
-        final var key = new FunctionReferenceKey(owner, expression.resolvedFunctionName(),
-                expression.resolvedFunctionDeclaration(), targetType, expression.javaSamTarget(),
+        final var key = new FunctionReferenceKey(
+                owner,
+                expression.resolvedFunctionName(),
+                expression.resolvedFunctionDeclaration(),
+                targetType,
+                expression.javaSamTarget(),
                 expression.reifiedArguments());
-        final var reference = functionReferences.computeIfAbsent(key,
-                _ -> new FunctionReference(owner, expression.resolvedFunctionName(),
-                        expression.resolvedFunctionDeclaration(), sourceType, targetType,
-                        nextFunctionReferenceName(owner), expression.javaSamTarget(),
-                        expression.evidenceArguments(), expression.reifiedArguments()));
+        final var reference = functionReferences.computeIfAbsent(
+                key,
+                ignored21 -> new FunctionReference(
+                        owner,
+                        expression.resolvedFunctionName(),
+                        expression.resolvedFunctionDeclaration(),
+                        sourceType,
+                        targetType,
+                        nextFunctionReferenceName(owner),
+                        expression.javaSamTarget(),
+                        expression.evidenceArguments(),
+                        expression.reifiedArguments()));
         referencesByExpression.put(expression, reference);
         for (int i = 0; i < targetType.arity(); i++) {
-            collectFunctionAdapters(targetType.parameters().get(i), sourceType.parameters().get(i));
+            collectFunctionAdapters(
+                    targetType.parameters().get(i), sourceType.parameters().get(i));
         }
         collectFunctionAdapters(sourceType.returnType(), targetType.returnType());
     }
@@ -708,10 +796,12 @@ final class LambdaCompilationPlan {
         if (lambda.getType() instanceof FunctionDescriptor functionType) {
             for (final var parameter : functionType.typeParameters()) {
                 for (int boundIndex = 0; boundIndex < parameter.bounds().size(); boundIndex++) {
-                    final var contractUse = ContractComposition.fromType(parameter.bounds().get(boundIndex));
+                    final var contractUse =
+                            ContractComposition.fromType(parameter.bounds().get(boundIndex));
                     if (contractUse == null) continue;
                     for (final var slot : ContractComposition.methods(contracts, contractUse)) {
-                        locals.add(Expr.methodEvidenceToken(parameter, boundIndex, slot.index()).lexeme());
+                        locals.add(Expr.methodEvidenceToken(parameter, boundIndex, slot.index())
+                                .lexeme());
                     }
                 }
             }
@@ -724,16 +814,14 @@ final class LambdaCompilationPlan {
         } finally {
             activeCaptureTypes = previousCaptureTypes;
         }
-        lambdaCaptureTypes.put(lambda, captured.stream()
-                .map(token -> captureTypes.get(token.lexeme()))
-                .toList());
+        lambdaCaptureTypes.put(
+                lambda,
+                captured.stream().map(token -> captureTypes.get(token.lexeme())).toList());
         return captured;
     }
 
-    private void collectCapturedVariables(final List<Stmt> statements,
-                                          final Set<String> locals,
-                                          final List<Token> captured,
-                                          final Set<String> seen) {
+    private void collectCapturedVariables(
+            final List<Stmt> statements, final Set<String> locals, final List<Token> captured, final Set<String> seen) {
         final var scopedNames = new HashSet<>(locals);
         for (final var statement : statements) {
             collectCapturedVariables(statement, scopedNames, captured, seen);
@@ -743,10 +831,8 @@ final class LambdaCompilationPlan {
         }
     }
 
-    private void collectCapturedVariables(final Stmt statement,
-                                          final Set<String> localNames,
-                                          final List<Token> captured,
-                                          final Set<String> seen) {
+    private void collectCapturedVariables(
+            final Stmt statement, final Set<String> localNames, final List<Token> captured, final Set<String> seen) {
         switch (statement) {
             case Stmt.Block(List<Stmt> block) -> {
                 final var nestedNames = new HashSet<>(localNames);
@@ -763,31 +849,48 @@ final class LambdaCompilationPlan {
                 }
                 collectCapturedVariables(using.body(), nestedNames, captured, seen);
             }
-            case Stmt.If(Token _, Expr condition, Stmt thenBranch, Stmt elseBranch) -> {
+            case Stmt.If(Token ignored22, Expr condition, Stmt thenBranch, Stmt elseBranch) -> {
                 collectCapturedVariables(condition, localNames, captured, seen);
-                if (thenBranch != null) collectCapturedVariables(thenBranch,
-                        namesWithConditionBindings(condition, localNames), captured, seen);
+                if (thenBranch != null)
+                    collectCapturedVariables(
+                            thenBranch, namesWithConditionBindings(condition, localNames), captured, seen);
                 if (elseBranch != null) collectCapturedVariables(elseBranch, new HashSet<>(localNames), captured, seen);
             }
-            case Stmt.For(Token iterationBind, Token _, Expr iterable, Stmt body) -> {
+            case Stmt.For(Token iterationBind, Token ignored23, Expr iterable, Stmt body) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 nestedNames.add(iterationBind.lexeme());
                 collectCapturedVariables(iterable, nestedNames, captured, seen);
                 collectCapturedVariables(body, nestedNames, captured, seen);
             }
-            case Stmt.Return(Expr value, Token _) -> {
+            case Stmt.Return(Expr value, Token ignored24) -> {
                 if (value != null) collectCapturedVariables(value, localNames, captured, seen);
             }
             case Stmt.Expression(Expr expression) -> collectCapturedVariables(expression, localNames, captured, seen);
-            case Stmt.Var(Token name, TypeDescriptor _, Expr initializer, BindingMutability _, _) -> {
+            case Stmt.Var(
+                    Token name,
+                    TypeDescriptor ignored25,
+                    Expr initializer,
+                    BindingMutability ignored26,
+                    boolean ignored27) -> {
                 if (initializer != null) collectCapturedVariables(initializer, localNames, captured, seen);
             }
-            case Stmt.While(Token _, Expr condition, Stmt body) -> {
+            case Stmt.While(Token ignored28, Expr condition, Stmt body) -> {
                 collectCapturedVariables(condition, localNames, captured, seen);
                 collectCapturedVariables(body, namesWithConditionBindings(condition, localNames), captured, seen);
             }
-            case Stmt.Function(Token _, List<Token> parameters, FunctionDescriptor _, List<Stmt> body,
-                               boolean _, List<Expr> _, int _, boolean _, boolean _, String _, List<Stmt.ParameterRefinement> _, Stmt.ReturnRefinement _) -> {
+            case Stmt.Function(
+                    Token ignored29,
+                    List<Token> parameters,
+                    FunctionDescriptor ignored30,
+                    List<Stmt> body,
+                    boolean ignored31,
+                    List<Expr> ignored32,
+                    int ignored33,
+                    boolean ignored34,
+                    boolean ignored35,
+                    String ignored36,
+                    List<Stmt.ParameterRefinement> ignored37,
+                    Stmt.ReturnRefinement ignored38) -> {
                 final var nestedNames = new HashSet<>(localNames);
                 for (final var param : parameters) nestedNames.add(param.lexeme());
                 collectCapturedVariables(body, nestedNames, captured, seen);
@@ -796,8 +899,7 @@ final class LambdaCompilationPlan {
         }
     }
 
-    private static Set<String> namesWithConditionBindings(final Expr condition,
-                                                           final Set<String> localNames) {
+    private static Set<String> namesWithConditionBindings(final Expr condition, final Set<String> localNames) {
         final var names = new HashSet<>(localNames);
         final var candidate = condition instanceof Expr.Grouping grouping ? grouping.expression : condition;
         if (candidate instanceof Expr.SumCaseTest test) {
@@ -808,10 +910,8 @@ final class LambdaCompilationPlan {
         return names;
     }
 
-    private void collectCapturedVariables(final Expr expr,
-                                          final Set<String> localNames,
-                                          final List<Token> captured,
-                                          final Set<String> seen) {
+    private void collectCapturedVariables(
+            final Expr expr, final Set<String> localNames, final List<Token> captured, final Set<String> seen) {
         if (expr == null) return;
         switch (expr) {
             case Expr.MemberCall call -> {
@@ -827,8 +927,7 @@ final class LambdaCompilationPlan {
                     collectCapturedVariables(argument, localNames, captured, seen);
                 }
             }
-            case Expr.Property property ->
-                    collectCapturedProperty(property, localNames, captured, seen);
+            case Expr.Property property -> collectCapturedProperty(property, localNames, captured, seen);
             case Expr.PropertyAssignment assignment -> {
                 final var owner = nominalName(assignment.property.receiver.getType());
                 if (!assignment.property.resolvedAsProperty()) {
@@ -842,7 +941,8 @@ final class LambdaCompilationPlan {
                 collectCapturedVariables(assignment.value, localNames, captured, seen);
             }
             case Expr.ArrayLiteral literal -> {
-                for (final var element : literal.elements) collectCapturedVariables(element, localNames, captured, seen);
+                for (final var element : literal.elements)
+                    collectCapturedVariables(element, localNames, captured, seen);
             }
             case Expr.Index index -> {
                 collectCapturedVariables(index.array, localNames, captured, seen);
@@ -855,21 +955,19 @@ final class LambdaCompilationPlan {
             }
             case Expr.Assignment assignment -> collectCapturedVariables(assignment.value, localNames, captured, seen);
             case Expr.CoalesceAssignment assignment ->
-                    collectCapturedVariables(assignment.value, localNames, captured, seen);
+                collectCapturedVariables(assignment.value, localNames, captured, seen);
             case Expr.Binary binary -> {
                 if (binary.synthesizedEqualityEvidence() != null) {
-                    collectEvidenceCapture(binary.synthesizedEqualityEvidence().forwardToken(),
-                            localNames, captured, seen);
+                    collectEvidenceCapture(
+                            binary.synthesizedEqualityEvidence().forwardToken(), localNames, captured, seen);
                     collectEvidenceCaptures(
-                            binary.synthesizedEqualityEvidence().prerequisiteEvidence(),
-                            localNames, captured, seen);
+                            binary.synthesizedEqualityEvidence().prerequisiteEvidence(), localNames, captured, seen);
                 }
                 if (binary.hasContainerEquality()) {
-                    collectEvidenceCapture(binary.containerEqualityEvidence().forwardToken(),
-                            localNames, captured, seen);
+                    collectEvidenceCapture(
+                            binary.containerEqualityEvidence().forwardToken(), localNames, captured, seen);
                     collectEvidenceCaptures(
-                            binary.containerEqualityEvidence().prerequisiteEvidence(),
-                            localNames, captured, seen);
+                            binary.containerEqualityEvidence().prerequisiteEvidence(), localNames, captured, seen);
                 }
                 collectCapturedVariables(binary.left, localNames, captured, seen);
                 collectCapturedVariables(binary.right, localNames, captured, seen);
@@ -889,8 +987,10 @@ final class LambdaCompilationPlan {
                         && !call.resolvedGlobalCallee()) {
                     final var callee = call.resolvedSymbolToken();
                     final var calleeName = callee.lexeme();
-                    if (callee.type() == TokenType.THIS && call.resolvedCalleeType() != null
-                            && !localNames.contains(calleeName) && seen.add(calleeName)) {
+                    if (callee.type() == TokenType.THIS
+                            && call.resolvedCalleeType() != null
+                            && !localNames.contains(calleeName)
+                            && seen.add(calleeName)) {
                         captured.add(callee);
                         activeCaptureTypes.putIfAbsent(calleeName, call.resolvedCalleeType());
                     } else if (!localNames.contains(calleeName)
@@ -900,9 +1000,8 @@ final class LambdaCompilationPlan {
                                 && functionView(binding.type()) != null
                                 && seen.add(calleeName)) {
                             captured.add(callee);
-                            final var captureType = call.genericFunctionType() == null
-                                    ? binding.type()
-                                    : call.genericFunctionType();
+                            final var captureType =
+                                    call.genericFunctionType() == null ? binding.type() : call.genericFunctionType();
                             activeCaptureTypes.putIfAbsent(calleeName, captureType);
                         }
                     }
@@ -933,8 +1032,8 @@ final class LambdaCompilationPlan {
             }
             case Expr.If iff -> {
                 collectCapturedVariables(iff.condition, localNames, captured, seen);
-                collectCapturedVariables(iff.thenExpr,
-                        namesWithConditionBindings(iff.condition, localNames), captured, seen);
+                collectCapturedVariables(
+                        iff.thenExpr, namesWithConditionBindings(iff.condition, localNames), captured, seen);
                 collectCapturedVariables(iff.elseExpr, localNames, captured, seen);
             }
             case Expr.Match match -> {
@@ -948,18 +1047,19 @@ final class LambdaCompilationPlan {
                 for (final var arm : match.effectArms) {
                     final var armNames = new HashSet<>(localNames);
                     arm.pattern().bindingNames().forEach(name -> armNames.add(name.lexeme()));
-                    if (arm.suppressedBinding() != null) armNames.add(arm.suppressedBinding().lexeme());
+                    if (arm.suppressedBinding() != null)
+                        armNames.add(arm.suppressedBinding().lexeme());
                     if (arm.guard() != null) collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     final var bodyNames = new HashSet<>(armNames);
-                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    if (arm.resumeBinding() != null)
+                        bodyNames.add(arm.resumeBinding().lexeme());
                     collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
                 }
                 if (match.frameHandler() != null) {
                     collectCapturedVariables(match.frameHandler(), localNames, captured, seen);
                 }
             }
-            case Expr.Do doExpression ->
-                    collectCapturedVariables(doExpression.lowered(), localNames, captured, seen);
+            case Expr.Do doExpression -> collectCapturedVariables(doExpression.lowered(), localNames, captured, seen);
             case Expr.Pipe pipe -> {
                 if (pipe.lowered() != null) {
                     collectCapturedVariables(pipe.lowered(), localNames, captured, seen);
@@ -980,8 +1080,9 @@ final class LambdaCompilationPlan {
                             case Expr.PipelineStage.Filter filter -> filter.lambda();
                             case Expr.PipelineStage.DropWhile dropWhile -> dropWhile.lambda();
                             case Expr.PipelineStage.TakeWhile takeWhile -> takeWhile.lambda();
-                            case Expr.PipelineStage.Drop _, Expr.PipelineStage.Take _,
-                                    Expr.PipelineStage.Collect _ -> null;
+                            case Expr.PipelineStage.Drop ignored39 -> null;
+                            case Expr.PipelineStage.Take ignored40 -> null;
+                            case Expr.PipelineStage.Collect ignored41 -> null;
                         };
                         if (lambda != null) {
                             collectCapturedVariables(lambda, localNames, captured, seen);
@@ -993,8 +1094,7 @@ final class LambdaCompilationPlan {
             }
             case Expr.SumCaseTest test -> collectCapturedVariables(test.value, localNames, captured, seen);
             case Expr.Raise perform -> collectCapturedVariables(perform.effect, localNames, captured, seen);
-            case Expr.Unsafe unsafe ->
-                    collectCapturedVariables(unsafe.expression, localNames, captured, seen);
+            case Expr.Unsafe unsafe -> collectCapturedVariables(unsafe.expression, localNames, captured, seen);
             case Expr.Handle handle -> {
                 collectCapturedVariables(handle.expression, localNames, captured, seen);
                 if (handle.handler != null) {
@@ -1013,12 +1113,13 @@ final class LambdaCompilationPlan {
                         collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     }
                     final var bodyNames = new HashSet<>(armNames);
-                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    if (arm.resumeBinding() != null)
+                        bodyNames.add(arm.resumeBinding().lexeme());
                     collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
                 }
             }
             case Expr.HandlerLiteral handler ->
-                    collectCapturedVariables(handler.implementation, localNames, captured, seen);
+                collectCapturedVariables(handler.implementation, localNames, captured, seen);
             case Expr.HandlerDispatch dispatch -> {
                 for (final var arm : dispatch.arms) {
                     final var armNames = new HashSet<>(localNames);
@@ -1027,7 +1128,8 @@ final class LambdaCompilationPlan {
                         collectCapturedVariables(arm.guard(), armNames, captured, seen);
                     }
                     final var bodyNames = new HashSet<>(armNames);
-                    if (arm.resumeBinding() != null) bodyNames.add(arm.resumeBinding().lexeme());
+                    if (arm.resumeBinding() != null)
+                        bodyNames.add(arm.resumeBinding().lexeme());
                     collectCapturedVariables(arm.expression(), bodyNames, captured, seen);
                 }
             }
@@ -1039,13 +1141,15 @@ final class LambdaCompilationPlan {
                 }
                 collectCapturedVariables(lambda.body, nestedNames, captured, seen);
             }
-            case Expr.AnonymousObject object -> object.initializers().forEach(initializer ->
-                    collectCapturedVariables(initializer, localNames, captured, seen));
-            case Expr.ModelLiteral model -> model.assignments.forEach(assignment ->
-                    collectCapturedVariables(assignment.value(), localNames, captured, seen));
+            case Expr.AnonymousObject object ->
+                object.initializers()
+                        .forEach(initializer -> collectCapturedVariables(initializer, localNames, captured, seen));
+            case Expr.ModelLiteral model ->
+                model.assignments.forEach(
+                        assignment -> collectCapturedVariables(assignment.value(), localNames, captured, seen));
             case Expr.SuffixedLiteral literal ->
-                    collectCapturedVariables(literal.factoryCall(), localNames, captured, seen);
-            case Expr.Literal _ -> {}
+                collectCapturedVariables(literal.factoryCall(), localNames, captured, seen);
+            case Expr.Literal ignored42 -> {}
             case Expr.Logical logical -> {
                 collectCapturedVariables(logical.left, localNames, captured, seen);
                 collectCapturedVariables(logical.right, localNames, captured, seen);
@@ -1054,8 +1158,7 @@ final class LambdaCompilationPlan {
             case Expr.Variable variable -> {
                 collectEvidenceCaptures(variable.evidenceArguments(), localNames, captured, seen);
                 if (variable.implicitFieldReceiver() != null) {
-                    lambdaFieldReads.add(new LambdaMemberKey(
-                            variable.implicitFieldOwner(), variable.name.lexeme()));
+                    lambdaFieldReads.add(new LambdaMemberKey(variable.implicitFieldOwner(), variable.name.lexeme()));
                     collectCapturedVariables(variable.implicitFieldReceiver(), localNames, captured, seen);
                     return;
                 }
@@ -1090,34 +1193,33 @@ final class LambdaCompilationPlan {
         }
     }
 
-    private void collectEvidenceCaptures(final List<Expr.EvidenceArgument> arguments,
-                                         final Set<String> localNames,
-                                         final List<Token> captured,
-                                         final Set<String> seen) {
+    private void collectEvidenceCaptures(
+            final List<Expr.EvidenceArgument> arguments,
+            final Set<String> localNames,
+            final List<Token> captured,
+            final Set<String> seen) {
         for (final var argument : arguments) {
             collectEvidenceCapture(argument.forwardToken(), localNames, captured, seen);
             collectEvidenceCaptures(argument.prerequisiteEvidence(), localNames, captured, seen);
         }
     }
 
-    private void collectEvidenceCapture(final Token token,
-                                        final Set<String> localNames,
-                                        final List<Token> captured,
-                                        final Set<String> seen) {
+    private void collectEvidenceCapture(
+            final Token token, final Set<String> localNames, final List<Token> captured, final Set<String> seen) {
         if (token == null || localNames.contains(token.lexeme()) || !seen.add(token.lexeme())) return;
         captured.add(token);
-        activeCaptureTypes.putIfAbsent(token.lexeme(),
-                TypeDescriptor.ofName("java.lang.invoke.MethodHandle"));
+        activeCaptureTypes.putIfAbsent(token.lexeme(), TypeDescriptor.ofName("java.lang.invoke.MethodHandle"));
     }
 
-    private void collectCapturedProperty(final Expr.Property property,
-                                         final Set<String> localNames,
-                                         final List<Token> captured,
-                                         final Set<String> seen) {
+    private void collectCapturedProperty(
+            final Expr.Property property,
+            final Set<String> localNames,
+            final List<Token> captured,
+            final Set<String> seen) {
         if (property.extensionCall() == null
-                && property.intrinsicOperation() == null && !property.resolvedAsProperty()) {
-            lambdaFieldReads.add(new LambdaMemberKey(
-                    nominalName(property.receiver.getType()), property.name.lexeme()));
+                && property.intrinsicOperation() == null
+                && !property.resolvedAsProperty()) {
+            lambdaFieldReads.add(new LambdaMemberKey(nominalName(property.receiver.getType()), property.name.lexeme()));
         }
         collectCapturedVariables(property.receiver, localNames, captured, seen);
     }
@@ -1127,8 +1229,7 @@ final class LambdaCompilationPlan {
         if (genericType == null) return;
 
         for (int i = 0; i < call.arguments.size(); i++) {
-            final var expected = call.variadicElementType() != null
-                    && i >= call.variadicFixedArity()
+            final var expected = call.variadicElementType() != null && i >= call.variadicFixedArity()
                     ? ((ArrayDescriptor) genericType.parameters().getLast()).elementType()
                     : genericType.parameters().get(i);
             final var actual = call.arguments.get(i).getType();
@@ -1147,7 +1248,8 @@ final class LambdaCompilationPlan {
             final var witnessType = call.witnessFactoryType();
             final var receiverOffset = call.witnessEvidenceHasReceiver() ? 1 : 0;
             for (int index = 0; index < call.arguments.size(); index++) {
-                collectFunctionAdapters(call.arguments.get(index).getType(),
+                collectFunctionAdapters(
+                        call.arguments.get(index).getType(),
                         TypeSubstitution.erase(witnessType.parameters().get(index + receiverOffset)));
             }
             return;
@@ -1157,7 +1259,8 @@ final class LambdaCompilationPlan {
             final var helperType = call.witnessMethodType();
             final var receiverOffset = call.witnessMethodHasReceiver() ? 1 : 0;
             for (int index = 0; index < call.arguments.size(); index++) {
-                collectFunctionAdapters(call.arguments.get(index).getType(),
+                collectFunctionAdapters(
+                        call.arguments.get(index).getType(),
                         TypeSubstitution.erase(helperType.parameters().get(index + receiverOffset)));
             }
             collectFunctionAdapters(TypeSubstitution.erase(helperType.returnType()), call.getType());
@@ -1176,21 +1279,23 @@ final class LambdaCompilationPlan {
                 collectFunctionAdapters(call.arguments.get(i).getType(), TypeSubstitution.erase(expected));
             }
             if (call.resolvedDescriptor() != null
-                    && TypeSubstitution.containsTypeParameter(extensionMethod.typeDescriptor().returnType())) {
-                collectFunctionAdapters(TypeSubstitution.erase(extensionMethod.typeDescriptor().returnType()),
+                    && TypeSubstitution.containsTypeParameter(
+                            extensionMethod.typeDescriptor().returnType())) {
+                collectFunctionAdapters(
+                        TypeSubstitution.erase(extensionMethod.typeDescriptor().returnType()),
                         call.resolvedDescriptor().returnType());
             }
             return;
         }
 
         if (call.name.lexeme().equals("new") && call.receiver instanceof Expr.Variable typeName) {
-            final var declaration = classes.get(call.resolvedClassName() != null
-                    ? call.resolvedClassName() : typeName.name.lexeme());
+            final var declaration =
+                    classes.get(call.resolvedClassName() != null ? call.resolvedClassName() : typeName.name.lexeme());
             if (declaration == null) return;
             final var constructorTypes = declaration.canonicalConstructorTypes();
             for (int i = 0; i < Math.min(call.arguments.size(), constructorTypes.size()); i++) {
-                collectFunctionAdapters(call.arguments.get(i).getType(),
-                        TypeSubstitution.erase(constructorTypes.get(i)));
+                collectFunctionAdapters(
+                        call.arguments.get(i).getType(), TypeSubstitution.erase(constructorTypes.get(i)));
             }
             return;
         }
@@ -1200,8 +1305,9 @@ final class LambdaCompilationPlan {
             final var constructor = declaration == null
                     ? null
                     : declaration.namedConstructors().stream()
-                        .filter(candidate -> candidate.name().lexeme().equals(call.name.lexeme()))
-                        .findFirst().orElse(null);
+                            .filter(candidate -> candidate.name().lexeme().equals(call.name.lexeme()))
+                            .findFirst()
+                            .orElse(null);
             if (constructor != null) {
                 final var parameters = constructor.typeDescriptor().parameters();
                 final var fixedArity = parameters.size() - (constructor.variadic() ? 1 : 0);
@@ -1226,9 +1332,9 @@ final class LambdaCompilationPlan {
                         : descriptor.parameters().get(i);
                 collectFunctionAdapters(call.arguments.get(i).getType(), TypeSubstitution.erase(expected));
             }
-            if (call.resolvedDescriptor() != null
-                    && TypeSubstitution.containsTypeParameter(descriptor.returnType())) {
-                collectFunctionAdapters(TypeSubstitution.erase(descriptor.returnType()),
+            if (call.resolvedDescriptor() != null && TypeSubstitution.containsTypeParameter(descriptor.returnType())) {
+                collectFunctionAdapters(
+                        TypeSubstitution.erase(descriptor.returnType()),
                         call.resolvedDescriptor().returnType());
             }
             return;
@@ -1237,33 +1343,29 @@ final class LambdaCompilationPlan {
         final var ownerName = nominalName(call.receiver.getType());
         final var classDeclaration = classes.get(ownerName);
         final var contractDeclaration = contracts.get(ownerName);
-        final var classMethod = classDeclaration == null
-            ? null
-            : classMethod(classDeclaration, call.name.lexeme());
-        final var contractMethod = classDeclaration == null
-            ? contractMethod(contractDeclaration, call.name.lexeme())
-            : null;
+        final var classMethod = classDeclaration == null ? null : classMethod(classDeclaration, call.name.lexeme());
+        final var contractMethod =
+                classDeclaration == null ? contractMethod(contractDeclaration, call.name.lexeme()) : null;
         if (classMethod == null && contractMethod == null) return;
         final var methodParameters = classMethod != null
-            ? classMethod.typeDescriptor().parameters()
-            : contractMethod.typeDescriptor().parameters();
-        final var variadic = classMethod != null
-                ? classMethod.variadic()
-                : contractMethod.variadic();
+                ? classMethod.typeDescriptor().parameters()
+                : contractMethod.typeDescriptor().parameters();
+        final var variadic = classMethod != null ? classMethod.variadic() : contractMethod.variadic();
         final var fixedArity = methodParameters.size() - (variadic ? 1 : 0);
         final var methodReturnType = classMethod != null
-            ? classMethod.typeDescriptor().returnType()
-            : contractMethod.typeDescriptor().returnType();
+                ? classMethod.typeDescriptor().returnType()
+                : contractMethod.typeDescriptor().returnType();
 
         for (int i = 0; i < call.arguments.size(); i++) {
             final var expected = variadic && i >= fixedArity
                     ? ((ArrayDescriptor) methodParameters.getLast()).elementType()
                     : methodParameters.get(i);
-            collectFunctionAdapters(call.arguments.get(i).getType(),
-                TypeSubstitution.erase(expected));
+            collectFunctionAdapters(call.arguments.get(i).getType(), TypeSubstitution.erase(expected));
         }
         if (call.resolvedDescriptor() != null) {
-            collectFunctionAdapters(TypeSubstitution.erase(methodReturnType), call.resolvedDescriptor().returnType());
+            collectFunctionAdapters(
+                    TypeSubstitution.erase(methodReturnType),
+                    call.resolvedDescriptor().returnType());
         }
     }
 
@@ -1275,8 +1377,8 @@ final class LambdaCompilationPlan {
             contract.properties().stream()
                     .filter(candidate -> candidate.name().lexeme().equals(property.name.lexeme()))
                     .findFirst()
-                    .ifPresent(candidate -> collectFunctionAdapters(
-                            TypeSubstitution.erase(candidate.type()), property.getType()));
+                    .ifPresent(candidate ->
+                            collectFunctionAdapters(TypeSubstitution.erase(candidate.type()), property.getType()));
             return;
         }
         final var classProperty = declaration.properties().stream()
@@ -1302,8 +1404,8 @@ final class LambdaCompilationPlan {
                 contract.properties().stream()
                         .filter(candidate -> candidate.name().lexeme().equals(property.name.lexeme()))
                         .findFirst()
-                        .ifPresent(candidate -> collectFunctionAdapters(assignment.value.getType(),
-                                TypeSubstitution.erase(candidate.type())));
+                        .ifPresent(candidate -> collectFunctionAdapters(
+                                assignment.value.getType(), TypeSubstitution.erase(candidate.type())));
             }
             return;
         }
@@ -1325,27 +1427,33 @@ final class LambdaCompilationPlan {
         for (final var applied : ContractComposition.forClass(contracts, declaration)) {
             final var contract = applied.declaration();
             for (final var required : contract.methods()) {
-                final var requiredType = (FunctionDescriptor) TypeSubstitution.substitute(
-                        required.typeDescriptor(), applied.substitutions());
+                final var requiredType = (FunctionDescriptor)
+                        TypeSubstitution.substitute(required.typeDescriptor(), applied.substitutions());
                 final var implementation = declaration.methods().stream()
-                        .filter(method -> method.name().lexeme().equals(required.name().lexeme()))
+                        .filter(method ->
+                                method.name().lexeme().equals(required.name().lexeme()))
                         .findFirst()
                         .orElse(null);
                 if (implementation == null) continue;
-                for (int i = 0; i < Math.min(requiredType.arity(),
-                        implementation.typeDescriptor().arity()); i++) {
+                for (int i = 0;
+                        i
+                                < Math.min(
+                                        requiredType.arity(),
+                                        implementation.typeDescriptor().arity());
+                        i++) {
                     collectFunctionAdapters(
                             TypeSubstitution.erase(requiredType.parameters().get(i)),
                             implementation.typeDescriptor().parameters().get(i));
                 }
-                collectFunctionAdapters(implementation.typeDescriptor().returnType(),
+                collectFunctionAdapters(
+                        implementation.typeDescriptor().returnType(),
                         TypeSubstitution.erase(requiredType.returnType()));
             }
             for (final var required : contract.properties()) {
-                final var requiredType = TypeSubstitution.substitute(
-                        required.type(), applied.substitutions());
+                final var requiredType = TypeSubstitution.substitute(required.type(), applied.substitutions());
                 final var implementation = declaration.properties().stream()
-                        .filter(property -> property.name().lexeme().equals(required.name().lexeme()))
+                        .filter(property ->
+                                property.name().lexeme().equals(required.name().lexeme()))
                         .findFirst()
                         .orElse(null);
                 if (implementation == null) continue;
@@ -1385,8 +1493,7 @@ final class LambdaCompilationPlan {
         return baseType instanceof NominalDescriptor nominal ? nominal.name() : "";
     }
 
-    private void collectFunctionAdapters(final TypeDescriptor sourceType,
-                                         final TypeDescriptor targetType) {
+    private void collectFunctionAdapters(final TypeDescriptor sourceType, final TypeDescriptor targetType) {
         if (sourceType == null || targetType == null) return;
         final var source = functionView(sourceType);
         final var target = functionView(targetType);
@@ -1401,7 +1508,8 @@ final class LambdaCompilationPlan {
         // ZEP-0199 stage 3: a typed value crossing into its own `Object` shape can use the typed
         // shape's super-interface bridge instead of a standalone adapter. A provider that already
         // compiled the typed shape without the bridge forbids that, so the adapter path remains.
-        if (!erasedSource.hasHiddenSlots() && !erasedTarget.hasHiddenSlots()
+        if (!erasedSource.hasHiddenSlots()
+                && !erasedTarget.hasHiddenSlots()
                 && isObjectShapeOf(erasedSource, erasedTarget)) {
             final var sourceKey = FunctionShapeKey.of(erasedSource);
             if (bridgeAllowedFor(sourceKey)) {
@@ -1419,16 +1527,18 @@ final class LambdaCompilationPlan {
             final var erasedNullableSource = (FunctionDescriptor) TypeSubstitution.erase(source);
             final var erasedNullableTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
             final var key = adapterKey(erasedNullableSource, erasedNullableTarget);
-            nullableFunctionAdapters.computeIfAbsent(key,
-                    _ -> new FunctionAdapterDefinition(erasedNullableSource, erasedNullableTarget,
-                            stableAdapterName("$nullableAdapter$", key)));
+            nullableFunctionAdapters.computeIfAbsent(
+                    key,
+                    ignored43 -> new FunctionAdapterDefinition(
+                            erasedNullableSource, erasedNullableTarget, stableAdapterName("$nullableAdapter$", key)));
         }
 
         if (target.receiverType() != null) {
             collectFunctionAdapters(target.receiverType(), source.receiverType());
         }
         for (int i = 0; i < target.arity(); i++) {
-            collectFunctionAdapters(target.parameters().get(i), source.parameters().get(i));
+            collectFunctionAdapters(
+                    target.parameters().get(i), source.parameters().get(i));
         }
         collectFunctionAdapters(source.returnType(), target.returnType());
     }
@@ -1446,26 +1556,25 @@ final class LambdaCompilationPlan {
 
     private boolean isNullableFunctionView(final TypeDescriptor type) {
         return switch (type) {
-            case NullableDescriptor nullable -> functionView(nullable.baseType()) != null
-                    || isNullableFunctionView(nullable.baseType());
+            case NullableDescriptor nullable ->
+                functionView(nullable.baseType()) != null || isNullableFunctionView(nullable.baseType());
             case ReferenceDescriptor reference -> isNullableFunctionView(reference.baseType());
             default -> false;
         };
     }
 
-    private boolean registerFunctionAdapter(final FunctionDescriptor source,
-                                            final FunctionDescriptor target) {
+    private boolean registerFunctionAdapter(final FunctionDescriptor source, final FunctionDescriptor target) {
         if (source.hasHiddenSlots() || target.hasHiddenSlots()) return false;
         final var erasedSource = (FunctionDescriptor) TypeSubstitution.erase(source);
         final var erasedTarget = (FunctionDescriptor) TypeSubstitution.erase(target);
         final var key = adapterKey(erasedSource, erasedTarget);
-        if (key.sourceInterface().equals(key.targetInterface())
-                && key.sourceVoid() == key.targetVoid()) {
+        if (key.sourceInterface().equals(key.targetInterface()) && key.sourceVoid() == key.targetVoid()) {
             return false;
         }
-        functionAdapters.computeIfAbsent(key,
-                _ -> new FunctionAdapterDefinition(erasedSource, erasedTarget,
-                        stableAdapterName("$adapter$", key)));
+        functionAdapters.computeIfAbsent(
+                key,
+                ignored44 ->
+                        new FunctionAdapterDefinition(erasedSource, erasedTarget, stableAdapterName("$adapter$", key)));
         return true;
     }
 
@@ -1479,8 +1588,7 @@ final class LambdaCompilationPlan {
     /// ZEP-0199 stage 3: register a demanded `Object`-shaped interface independently of the typed
     /// shapes. The interface is emitted only when an adapter or a typed-shape bridge needs it.
     private void addObjectShape(final FunctionDescriptor erasedFunction) {
-        final var objectShape = isCanonicalObjectShape(erasedFunction)
-                ? erasedFunction : objectShapeOf(erasedFunction);
+        final var objectShape = isCanonicalObjectShape(erasedFunction) ? erasedFunction : objectShapeOf(erasedFunction);
         final var key = FunctionShapeKey.of(objectShape);
         registerShapeName(key);
         objectShapes.putIfAbsent(key, objectShape);
@@ -1499,8 +1607,8 @@ final class LambdaCompilationPlan {
         }
         final var providerName = providerShapeNames.get(key.canonicalEncoding());
         if (providerName != null && !providerName.equals(interfaceName)) {
-            throw new IllegalStateException("Provider index names " + key.canonicalEncoding()
-                    + " as " + providerName + " but this compiler renders " + interfaceName);
+            throw new IllegalStateException("Provider index names " + key.canonicalEncoding() + " as " + providerName
+                    + " but this compiler renders " + interfaceName);
         }
         final var previousKey = functionShapeNames.putIfAbsent(interfaceName, key);
         if (previousKey != null && !previousKey.equals(key)) {
@@ -1520,8 +1628,8 @@ final class LambdaCompilationPlan {
         for (final var key : List.copyOf(functionShapes.keySet())) {
             final var descriptor = functionShapes.get(key);
             final var provider = providerShapeFlags.get(key.canonicalEncoding());
-            final var bridge = !descriptor.hasHiddenSlots()
-                    && (provider != null ? provider : objectBridgeDemand.contains(key));
+            final var bridge =
+                    !descriptor.hasHiddenSlots() && (provider != null ? provider : objectBridgeDemand.contains(key));
             if (!bridge) continue;
             bridgedShapes.add(key);
             addObjectShape(objectShapeOf(descriptor));
@@ -1531,17 +1639,14 @@ final class LambdaCompilationPlan {
 
     static FunctionDescriptor objectShapeOf(final FunctionDescriptor type) {
         final var objectType = TypeDescriptor.ofName("java.lang.Object");
-        final List<TypeDescriptor> objectParameters =
-                Collections.nCopies(type.arity(), objectType);
+        final List<TypeDescriptor> objectParameters = Collections.nCopies(type.arity(), objectType);
         return type.receiverType() == null
-                ? TypeDescriptor.functionWithEffectsOf(type.name(), objectType,
-                        objectParameters, List.of(), List.of())
-                : TypeDescriptor.receiverFunctionOf(type.name(), objectType, objectType,
-                        objectParameters, List.of(), List.of());
+                ? TypeDescriptor.functionWithEffectsOf(type.name(), objectType, objectParameters, List.of(), List.of())
+                : TypeDescriptor.receiverFunctionOf(
+                        type.name(), objectType, objectType, objectParameters, List.of(), List.of());
     }
 
-    static boolean isObjectShapeOf(final FunctionDescriptor source,
-                                   final FunctionDescriptor target) {
+    static boolean isObjectShapeOf(final FunctionDescriptor source, final FunctionDescriptor target) {
         return FunctionShapeKey.of(objectShapeOf(source)).equals(FunctionShapeKey.of(target));
     }
 
@@ -1558,19 +1663,19 @@ final class LambdaCompilationPlan {
     }
 
     private static boolean isJavaObject(final TypeDescriptor type) {
-        return type instanceof NominalDescriptor nominal
-                && nominal.name().equals("java.lang.Object");
+        return type instanceof NominalDescriptor nominal && nominal.name().equals("java.lang.Object");
     }
 
-    private static FunctionAdapterKey adapterKey(final FunctionDescriptor source,
-                                                 final FunctionDescriptor target) {
+    private static FunctionAdapterKey adapterKey(final FunctionDescriptor source, final FunctionDescriptor target) {
         return new FunctionAdapterKey(
                 TypeDescriptor.toJavaClassDesc(source).descriptorString(),
                 TypeDescriptor.toJavaClassDesc(target).descriptorString(),
                 TypeDescriptor.isVoidResult(source.returnType()),
                 TypeDescriptor.isVoidResult(target.returnType()),
-                source.hiddenEvidenceCount(), source.hiddenDescriptorCount(),
-                target.hiddenEvidenceCount(), target.hiddenDescriptorCount());
+                source.hiddenEvidenceCount(),
+                source.hiddenDescriptorCount(),
+                target.hiddenEvidenceCount(),
+                target.hiddenDescriptorCount());
     }
 
     /// Adapter names come from the canonical key, not from registration order, so two builds that
@@ -1591,8 +1696,7 @@ final class LambdaCompilationPlan {
 
     private static byte[] sha256(final String value) {
         try {
-            return MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         } catch (final NoSuchAlgorithmException exception) {
             throw new AssertionError("SHA-256 is required by the Java platform", exception);
         }

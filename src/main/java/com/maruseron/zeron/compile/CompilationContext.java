@@ -1,11 +1,11 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
+import com.maruseron.zeron.domain.Bind;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.FunctionShapeKey;

@@ -1,36 +1,41 @@
 package com.maruseron.zeron.compile;
 
+import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.ContractComposition;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.ast.SyntheticNames;
-import com.maruseron.zeron.analize.ContractComposition;
-import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.domain.FunctionDescriptor;
-import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 final class CompilationMetadata {
     private final IdentityHashMap<Stmt, String> declarationOwners = new IdentityHashMap<>();
     private final IdentityHashMap<Stmt.Var, String> initializationOwners = new IdentityHashMap<>();
-    private final Set<Stmt.Function> classHktImplementationHelpers =
-            Collections.newSetFromMap(new IdentityHashMap<>());
-    private final IdentityHashMap<Stmt.Function, FunctionDescriptor> hktBridgeSignatures =
-            new IdentityHashMap<>();
+    private final Set<Stmt.Function> classHktImplementationHelpers = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final IdentityHashMap<Stmt.Function, FunctionDescriptor> hktBridgeSignatures = new IdentityHashMap<>();
     private final Map<String, String> functionOwners = new HashMap<>();
     private final Map<String, String> valueOwners = new HashMap<>();
     private final Map<String, String> valueInitializationOwners = new HashMap<>();
     private final Set<String> metadataTypeNames = new HashSet<>();
 
-    CompilationMetadata(final List<CompilationUnit> units,
-                        final List<ZeronLibraryIndex> libraries,
-                        final String mainClassName) {
+    CompilationMetadata(
+            final List<CompilationUnit> units, final List<ZeronLibraryIndex> libraries, final String mainClassName) {
         indexDeclarationOwners(units, mainClassName);
         for (final var unit : units) {
             if (!unit.metadataOnly()) continue;
@@ -75,7 +80,9 @@ final class CompilationMetadata {
                 final var qualifiedName = member.namespaceName() == null
                         ? qualifiedName(unit.packageName(), variable.name().lexeme())
                         : NamespaceMembers.qualifiedName(
-                                unit.packageName(), member.namespaceName(), variable.name().lexeme());
+                                unit.packageName(),
+                                member.namespaceName(),
+                                variable.name().lexeme());
                 final var owner = valueOwners.get(qualifiedName);
                 final var initializationOwner = valueInitializationOwners.get(qualifiedName);
                 if (owner != null) declarationOwners.put(variable, owner);
@@ -86,8 +93,8 @@ final class CompilationMetadata {
         }
     }
 
-    private void indexLibraryFunctionOwners(final List<CompilationUnit> units,
-                                            final List<ZeronLibraryIndex> libraries) {
+    private void indexLibraryFunctionOwners(
+            final List<CompilationUnit> units, final List<ZeronLibraryIndex> libraries) {
         if (libraries.isEmpty()) return;
         final var exportsByQualifiedName = new HashMap<String, List<ZeronLibraryIndex.ExportedDeclaration>>();
         for (final var library : libraries) {
@@ -95,7 +102,7 @@ final class CompilationMetadata {
                 if (declaration instanceof ZeronLibraryIndex.FunctionExport
                         || declaration instanceof ZeronLibraryIndex.ExtensionExport) {
                     exportsByQualifiedName
-                            .computeIfAbsent(declaration.qualifiedName(), _ -> new ArrayList<>())
+                            .computeIfAbsent(declaration.qualifiedName(), ignored1 -> new ArrayList<>())
                             .add(declaration);
                 }
             }
@@ -106,16 +113,18 @@ final class CompilationMetadata {
                 if (!(member.declaration() instanceof Stmt.FunctionDeclaration function)) continue;
                 final var qualifiedName = member.namespaceName() == null
                         ? qualifiedName(unit.packageName(), function.name().lexeme())
-                        : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                        : NamespaceMembers.qualifiedName(
+                                unit.packageName(),
+                                member.namespaceName(),
                                 function.name().lexeme());
                 final var owner = exportsByQualifiedName.getOrDefault(qualifiedName, List.of()).stream()
                         .filter(export -> switch (export) {
                             case ZeronLibraryIndex.FunctionExport functionExport ->
-                                    !(function instanceof Stmt.ExtensionMethod)
-                                            && functionExport.signature().equals(function.typeDescriptor());
+                                !(function instanceof Stmt.ExtensionMethod)
+                                        && functionExport.signature().equals(function.typeDescriptor());
                             case ZeronLibraryIndex.ExtensionExport extensionExport ->
-                                    function instanceof Stmt.ExtensionMethod
-                                            && extensionExport.signature().equals(function.typeDescriptor());
+                                function instanceof Stmt.ExtensionMethod
+                                        && extensionExport.signature().equals(function.typeDescriptor());
                             default -> false;
                         })
                         .map(export -> switch (export) {
@@ -123,7 +132,8 @@ final class CompilationMetadata {
                             case ZeronLibraryIndex.ExtensionExport extensionExport -> extensionExport.jvmOwner();
                             default -> null;
                         })
-                        .findFirst().orElse(null);
+                        .findFirst()
+                        .orElse(null);
                 if (owner != null) declarationOwners.put(function, owner);
             }
         }
@@ -169,12 +179,11 @@ final class CompilationMetadata {
         return hktBridgeSignatures.get(function);
     }
 
-    void indexResolvedFunctions(final List<CompilationUnit> units, final String mainClassName,
-                                final ResolutionResult resolution) {
+    void indexResolvedFunctions(
+            final List<CompilationUnit> units, final String mainClassName, final ResolutionResult resolution) {
         hktBridgeSignatures.clear();
         for (final var contract : resolution.contracts().values()) {
-            if (contract.higherKinded()
-                    && contract.methods().stream().anyMatch(Stmt.ContractMethod::isDefault)) {
+            if (contract.higherKinded() && contract.methods().stream().anyMatch(Stmt.ContractMethod::isDefault)) {
                 final var owner = SyntheticNames.hktDefaultOwner(contract.name().lexeme());
                 functionOwners.put(owner, owner);
             }
@@ -194,11 +203,16 @@ final class CompilationMetadata {
                             final var helper = method.implementation();
                             classHktImplementationHelpers.add(helper);
                             final var qualifiedName = member.namespaceName() == null
-                                    ? qualifiedName(unit.packageName(), helper.name().lexeme())
-                                    : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                                    ? qualifiedName(
+                                            unit.packageName(), helper.name().lexeme())
+                                    : NamespaceMembers.qualifiedName(
+                                            unit.packageName(),
+                                            member.namespaceName(),
                                             helper.name().lexeme());
-                            functionOwners.put(qualifiedName, classDeclaration.name().lexeme());
-                            declarationOwners.put(helper, classDeclaration.name().lexeme());
+                            functionOwners.put(
+                                    qualifiedName, classDeclaration.name().lexeme());
+                            declarationOwners.put(
+                                    helper, classDeclaration.name().lexeme());
                         }
                     }
                 }
@@ -208,7 +222,9 @@ final class CompilationMetadata {
                 if (!function.name().lexeme().startsWith("$zeron$witness$")) continue;
                 final var qualifiedName = member.namespaceName() == null
                         ? qualifiedName(unit.packageName(), function.name().lexeme())
-                        : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                        : NamespaceMembers.qualifiedName(
+                                unit.packageName(),
+                                member.namespaceName(),
                                 function.name().lexeme());
                 functionOwners.put(qualifiedName, owner);
                 declarationOwners.put(function, owner);
@@ -216,13 +232,14 @@ final class CompilationMetadata {
         }
     }
 
-    private void indexHktBridgeSignatures(final Stmt.Witness witness,
-                                          final Map<String, Stmt.ContractDecl> contracts) {
+    private void indexHktBridgeSignatures(final Stmt.Witness witness, final Map<String, Stmt.ContractDecl> contracts) {
         final var contractUse = ContractComposition.fromType(witness.contractType());
         if (contractUse == null) return;
         for (final var slot : ContractComposition.methods(contracts, contractUse)) {
             final var method = witness.methods().stream()
-                    .filter(candidate -> candidate.requirementName().lexeme()
+                    .filter(candidate -> candidate
+                            .requirementName()
+                            .lexeme()
                             .equals(slot.method().name().lexeme()))
                     .findFirst()
                     .orElse(null);
@@ -233,9 +250,12 @@ final class CompilationMetadata {
     }
 
     String holderName(final CompilationUnit unit, final int unitIndex) {
-        final var sourcePath = Objects.requireNonNullElse(unit.sourcePath(),
-                "anonymous" + unitIndex + ".zn").replace('\\', '/');
-        final var fileName = Path.of(sourcePath).getFileName().toString().replaceFirst("\\.zn$", "")
+        final var sourcePath = Objects.requireNonNullElse(unit.sourcePath(), "anonymous" + unitIndex + ".zn")
+                .replace('\\', '/');
+        final var fileName = Path.of(sourcePath)
+                .getFileName()
+                .toString()
+                .replaceFirst("\\.zn$", "")
                 .replaceAll("[^A-Za-z0-9_$]", "_");
         final var owner = "$File$" + fileName + "$" + shortHash(sourcePath);
         return unit.packageName().isEmpty() ? owner : unit.packageName() + "." + owner;
@@ -250,34 +270,39 @@ final class CompilationMetadata {
             final var unit = units.get(unitIndex);
             if (unit.metadataOnly()) continue;
             final var owner = unitIndex == 0 ? mainClassName : holderName(unit, unitIndex);
-                for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                    final var declaration = member.declaration();
-                    final var declarationOwner = member.namespaceName() == null
-                            ? owner : namespaceOwner(unit.packageName(), member.namespaceName());
-                    if (declaration instanceof Stmt.FunctionDeclaration function) {
-                        declarationOwners.put(declaration, declarationOwner);
-                        final var functionName = member.namespaceName() == null
-                                ? qualifiedName(unit.packageName(), function.name().lexeme())
-                                : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
-                                        function.name().lexeme());
-                        functionOwners.put(functionName, declarationOwner);
-                    } else if (declaration instanceof Stmt.Var) {
-                        declarationOwners.put(declaration, declarationOwner);
-                        final var variable = (Stmt.Var) declaration;
-                        final var valueName = member.namespaceName() == null
-                                ? qualifiedName(unit.packageName(), variable.name().lexeme())
-                                : NamespaceMembers.qualifiedName(
-                                        unit.packageName(), member.namespaceName(), variable.name().lexeme());
-                        valueOwners.put(valueName, declarationOwner);
-                        initializationOwners.put(variable, mainClassName);
-                    }
+            for (final var member : NamespaceMembers.flatten(unit.declarations())) {
+                final var declaration = member.declaration();
+                final var declarationOwner = member.namespaceName() == null
+                        ? owner
+                        : namespaceOwner(unit.packageName(), member.namespaceName());
+                if (declaration instanceof Stmt.FunctionDeclaration function) {
+                    declarationOwners.put(declaration, declarationOwner);
+                    final var functionName = member.namespaceName() == null
+                            ? qualifiedName(unit.packageName(), function.name().lexeme())
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(),
+                                    member.namespaceName(),
+                                    function.name().lexeme());
+                    functionOwners.put(functionName, declarationOwner);
+                } else if (declaration instanceof Stmt.Var) {
+                    declarationOwners.put(declaration, declarationOwner);
+                    final var variable = (Stmt.Var) declaration;
+                    final var valueName = member.namespaceName() == null
+                            ? qualifiedName(unit.packageName(), variable.name().lexeme())
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(),
+                                    member.namespaceName(),
+                                    variable.name().lexeme());
+                    valueOwners.put(valueName, declarationOwner);
+                    initializationOwners.put(variable, mainClassName);
                 }
             }
+        }
     }
 
     static String namespaceOwner(final String ownerPackage, final String namespaceName) {
-            final var name = "$zeron$Namespace$" + namespaceName;
-            return ownerPackage == null || ownerPackage.isEmpty() ? name : ownerPackage + "." + name;
+        final var name = "$zeron$Namespace$" + namespaceName;
+        return ownerPackage == null || ownerPackage.isEmpty() ? name : ownerPackage + "." + name;
     }
 
     private static String shortHash(final String value) {

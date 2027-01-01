@@ -43,7 +43,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_VAR;
 import static com.maruseron.zeron.analize.Resolver.beginScope;
 import static com.maruseron.zeron.analize.Resolver.className;
 import static com.maruseron.zeron.analize.Resolver.declare;
@@ -59,6 +58,7 @@ import static com.maruseron.zeron.analize.Resolver.resolveClass;
 import static com.maruseron.zeron.analize.Resolver.resolveContract;
 import static com.maruseron.zeron.analize.Resolver.resolveStmts;
 import static com.maruseron.zeron.analize.Resolver.simpleName;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR;
 
 public final class DeclarationResolver {
     static void resolveSum(final ResolutionContext context, final Stmt.SumDecl sum) {
@@ -1988,7 +1988,7 @@ public final class DeclarationResolver {
                                     requiredType,
                                     required.variadic(),
                                     family ? requiredType.receiverContext() : null)
-                            : List.<Resolver.DefaultMethodSelection>of();
+                            : List.<ResolutionResult.DefaultMethodSelection>of();
             if (defaults.size() > 1) {
                 methodErrors.add(new ResolutionError(
                         DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
@@ -2254,7 +2254,7 @@ public final class DeclarationResolver {
                                         requiredType,
                                         required.variadic(),
                                         family ? requiredType.receiverContext() : null)
-                                : List.<Resolver.DefaultMethodSelection>of();
+                                : List.<ResolutionResult.DefaultMethodSelection>of();
                 final var hasDefault =
                         defaults.size() == 1 && defaults.getFirst().method().isMutating() == required.isMutating();
                 if (implementation != null
@@ -2276,7 +2276,7 @@ public final class DeclarationResolver {
         return List.copyOf(stubs);
     }
 
-    static Resolver.DefaultMethodSelection defaultMethodFor(
+    static ResolutionResult.DefaultMethodSelection defaultMethodFor(
             final ResolutionContext context,
             final Stmt.ClassDecl declaration,
             final Stmt.ContractUse requiredUse,
@@ -2321,7 +2321,7 @@ public final class DeclarationResolver {
         return false;
     }
 
-    private static List<Resolver.DefaultMethodSelection> defaultMethodsFor(
+    private static List<ResolutionResult.DefaultMethodSelection> defaultMethodsFor(
             final ResolutionContext context,
             final Stmt.ClassDecl declaration,
             final FunctionDescriptor requiredType,
@@ -2329,13 +2329,13 @@ public final class DeclarationResolver {
         return defaultMethodsFor(context, declaration, requiredType, requiredVariadic, null);
     }
 
-    private static List<Resolver.DefaultMethodSelection> defaultMethodsFor(
+    private static List<ResolutionResult.DefaultMethodSelection> defaultMethodsFor(
             final ResolutionContext context,
             final Stmt.ClassDecl declaration,
             final FunctionDescriptor requiredType,
             final boolean requiredVariadic,
             final ReceiverContext requiredContext) {
-        final var matches = new ArrayList<Resolver.DefaultMethodSelection>();
+        final var matches = new ArrayList<ResolutionResult.DefaultMethodSelection>();
         final var seen = new HashSet<String>();
         for (final var root : declaration.contractUses()) {
             for (final var applied : ContractComposition.closure(context, root)) {
@@ -2355,7 +2355,7 @@ public final class DeclarationResolver {
                     if ((requiredContext == null || candidateType.receiverContext() == requiredContext)
                             && compatibleMethodSignatures(
                                     context, requiredType, requiredVariadic, candidateType, candidate.variadic())) {
-                        matches.add(new Resolver.DefaultMethodSelection(
+                        matches.add(new ResolutionResult.DefaultMethodSelection(
                                 candidateContract.name().lexeme(),
                                 candidate,
                                 candidateType,
@@ -2367,9 +2367,9 @@ public final class DeclarationResolver {
         return List.copyOf(matches);
     }
 
-    static List<Resolver.DefaultMethodSelection> defaultMethodsOnClass(
+    static List<ResolutionResult.DefaultMethodSelection> defaultMethodsOnClass(
             final ResolutionContext context, final Stmt.ClassDecl declaration, final String methodName) {
-        final var matches = new ArrayList<Resolver.DefaultMethodSelection>();
+        final var matches = new ArrayList<ResolutionResult.DefaultMethodSelection>();
         final var seen = new HashSet<String>();
         final var supportedVariants = supportedVariants(context, declaration);
         for (final var root : declaration.contractUses()) {
@@ -2392,7 +2392,7 @@ public final class DeclarationResolver {
                     final var projectedType =
                             (FunctionDescriptor) TypeSubstitution.substitute(method.typeDescriptor(), substitutions);
                     final var type = ContractSelf.method(projectedType, ContractSelf.classType(declaration));
-                    matches.add(new Resolver.DefaultMethodSelection(
+                    matches.add(new ResolutionResult.DefaultMethodSelection(
                             contract.name().lexeme(), method, type, projectedType.receiverType()));
                 }
             }

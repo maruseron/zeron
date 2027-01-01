@@ -1,6 +1,5 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.analize.Bind;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
@@ -13,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -58,6 +58,7 @@ public final class SymbolTable {
     private final Map<String, Bind> functions = new HashMap<>();
     private final Map<String, Bind> symbols = new HashMap<>();
     private final Map<String, Bind> allSymbols = new HashMap<>();
+    private final IdentityHashMap<Bind, Stmt> declarations = new IdentityHashMap<>();
 
     static class Scope {
         int size;
@@ -159,6 +160,29 @@ public final class SymbolTable {
         return locals;
     }
 
+    public Stmt declarationOf(final Bind binding) {
+        return binding == null ? null : declarations.get(binding);
+    }
+
+    private Bind bind(
+            final Stmt declaration,
+            final Token name,
+            final int lvt,
+            final TypeDescriptor type,
+            final Width width,
+            final boolean isInit,
+            final BindingMutability mutability) {
+        final var binding = new Bind(name, lvt, type, width, isInit, mutability);
+        declarations.put(binding, declaration);
+        return binding;
+    }
+
+    private Bind carryDeclaration(final Bind previous, final Bind replacement) {
+        final var declaration = declarations.get(previous);
+        if (declaration != null) declarations.put(replacement, declaration);
+        return replacement;
+    }
+
     public void declareFunction(final Stmt declaration, final Token name, final TypeDescriptor type) {
         if (containsFunction(name)) {
             abort.accept(new ResolutionError(
@@ -168,7 +192,7 @@ public final class SymbolTable {
 
         functions.put(
                 name.lexeme(),
-                new Bind(declaration, name, GLOBAL, type, Width.FUNCTION, true, BindingMutability.IMMUTABLE));
+                bind(declaration, name, GLOBAL, type, Width.FUNCTION, true, BindingMutability.IMMUTABLE));
     }
 
     public int declareSymbol(
@@ -197,7 +221,7 @@ public final class SymbolTable {
 
         symbols.put(
                 name.lexeme(),
-                new Bind(
+                bind(
                         declaration,
                         name,
                         GLOBAL,
@@ -239,7 +263,7 @@ public final class SymbolTable {
         }
         symbols.put(
                 name.lexeme(),
-                new Bind(
+                bind(
                         declaration,
                         name,
                         lvt,
@@ -269,7 +293,7 @@ public final class SymbolTable {
             return;
         }
 
-        symbols.computeIfPresent(name.lexeme(), (_, v) -> v.init());
+        symbols.computeIfPresent(name.lexeme(), (_, v) -> carryDeclaration(v, v.init()));
     }
 
     public void setResolvedType(final Token name, final TypeDescriptor resolvedType) {
@@ -282,13 +306,14 @@ public final class SymbolTable {
                     DiagnosticCatalog.TYPE_INFERENCE_FAILURE, name, "Cannot resolve type of non-inferred bind."));
         }
 
-        symbols.computeIfPresent(name.lexeme(), (_, v) -> v.withType(resolvedType));
-        allSymbols.computeIfPresent(name.lexeme(), (_, v) -> v.withType(resolvedType));
+        symbols.computeIfPresent(name.lexeme(), (_, v) -> carryDeclaration(v, v.withType(resolvedType)));
+        allSymbols.computeIfPresent(name.lexeme(), (_, v) -> carryDeclaration(v, v.withType(resolvedType)));
     }
 
     public void setResolvedReturnType(final Token name, final TypeDescriptor resolvedType) {
         functions.computeIfPresent(
-                name.lexeme(), (_, v) -> v.withType(((FunctionDescriptor) v.type()).toReturnType(resolvedType)));
+                name.lexeme(),
+                (_, v) -> carryDeclaration(v, v.withType(((FunctionDescriptor) v.type()).toReturnType(resolvedType))));
     }
 
     public void beginScope() {
@@ -328,7 +353,7 @@ public final class SymbolTable {
 
     public void removeGlobalSymbol(final Token name, final Stmt declaration) {
         final var binding = symbols.get(name.lexeme());
-        if (binding != null && binding.lvt() == GLOBAL && binding.declaration() == declaration) {
+        if (binding != null && binding.lvt() == GLOBAL && declarationOf(binding) == declaration) {
             symbols.remove(name.lexeme());
             allSymbols.remove(name.lexeme());
         }

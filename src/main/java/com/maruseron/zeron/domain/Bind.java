@@ -1,28 +1,18 @@
-package com.maruseron.zeron.analize;
+package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.domain.BindingMutability;
-import com.maruseron.zeron.domain.TypeDescriptor;
-import com.maruseron.zeron.domain.Width;
 import com.maruseron.zeron.scan.Token;
 
 import java.util.Objects;
 
 public record Bind(
-        Stmt declaration,
-        Token name,
-        int lvt,
-        TypeDescriptor type,
-        Width width,
-        boolean isInit,
-        BindingMutability mutability) {
+        Token name, int lvt, TypeDescriptor type, Width width, boolean isInit, BindingMutability mutability) {
 
     public Bind init() {
-        return new Bind(declaration, name, lvt, type, width, true, mutability);
+        return new Bind(name, lvt, type, width, true, mutability);
     }
 
     public Bind withType(final TypeDescriptor type) {
-        return new Bind(declaration, name, lvt, type, width, isInit, mutability);
+        return new Bind(name, lvt, type, width, isInit, mutability);
     }
 
     @Override
@@ -34,8 +24,7 @@ public record Bind(
 
     @Override
     public int hashCode() {
-        int result = Objects.hashCode(declaration);
-        result = 31 * result + Objects.hashCode(name);
+        int result = Objects.hashCode(name);
         result = 31 * result + lvt;
         result = 31 * result + Objects.hashCode(type);
         result = 31 * result + Objects.hashCode(width);

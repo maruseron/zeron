@@ -10,10 +10,28 @@ import com.maruseron.zeron.ast.ImportDeclaration;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.domain.*;
+import com.maruseron.zeron.domain.AppliedConstructorDescriptor;
+import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.BuiltinTypes;
+import com.maruseron.zeron.domain.EffectRowDescriptor;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.GenericDescriptor;
+import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.domain.JavaTypeMapping;
+import com.maruseron.zeron.domain.NominalDescriptor;
+import com.maruseron.zeron.domain.NullableDescriptor;
+import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.TypeConstructorDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeFormatter;
+import com.maruseron.zeron.domain.TypeParameterDescriptor;
+import com.maruseron.zeron.domain.TypeProjectionDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
+import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;
+
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionItemKind;
 import org.eclipse.lsp4j.CompletionList;
@@ -32,7 +50,6 @@ import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
 
 import java.lang.constant.ClassDesc;
-import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -49,21 +66,70 @@ import java.util.regex.Pattern;
 final class LspFeatures {
     private static final int TYPE_HOVER_CHARACTER_LIMIT = 180;
     private static final int SIGNATURE_HOVER_LINE_LIMIT = 100;
-    private static final Pattern QUALIFIED_TYPE_NAME = Pattern.compile(
-            "(?<![A-Za-z0-9_$])(?:[a-z_][A-Za-z0-9_$]*\\.)+([A-Z][A-Za-z0-9_$]*)");
+    private static final Pattern QUALIFIED_TYPE_NAME =
+            Pattern.compile("(?<![A-Za-z0-9_$])(?:[a-z_][A-Za-z0-9_$]*\\.)+([A-Z][A-Za-z0-9_$]*)");
     private static final List<String> KEYWORDS = List.of(
-            "as", "and", "break", "case", "class", "contract", "constructor", "continue",
-            "default", "else", "effect", "extension", "external", "false", "fn", "for",
-            "handle", "if", "implement", "import", "in", "is", "let", "loop",
-            "match", "mut", "namespace", "newtype", "not", "null", "object", "or",
-            "package", "pattern", "predicate", "property", "public", "perform", "performs", "responds", "return", "sealed",
-            "scoped", "once", "borrow", "super", "this", "throw", "true", "try", "type", "unsafe",
-            "using", "var", "while", "witness");
+            "as",
+            "and",
+            "break",
+            "case",
+            "class",
+            "contract",
+            "constructor",
+            "continue",
+            "default",
+            "else",
+            "effect",
+            "extension",
+            "external",
+            "false",
+            "fn",
+            "for",
+            "handle",
+            "if",
+            "implement",
+            "import",
+            "in",
+            "is",
+            "let",
+            "loop",
+            "match",
+            "mut",
+            "namespace",
+            "newtype",
+            "not",
+            "null",
+            "object",
+            "or",
+            "package",
+            "pattern",
+            "predicate",
+            "property",
+            "public",
+            "perform",
+            "performs",
+            "responds",
+            "return",
+            "sealed",
+            "scoped",
+            "once",
+            "borrow",
+            "super",
+            "this",
+            "throw",
+            "true",
+            "try",
+            "type",
+            "unsafe",
+            "using",
+            "var",
+            "while",
+            "witness");
+
     private LspFeatures() {}
 
-    static CompletionList completion(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                     final Path path,
-                                     final Position position) {
+    static CompletionList completion(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final Position position) {
         final var text = snapshot.sourceText().get(path);
         final var tokens = snapshot.tokens().get(path);
         if (text == null || tokens == null) return new CompletionList(false, List.of());
@@ -126,8 +192,11 @@ final class LspFeatures {
     }
 
     private static List<CompletionItem> extensionImportMembers(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final List<Token> beforeCursor, final String prefix, final SymbolIndex symbols) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final List<Token> beforeCursor,
+            final String prefix,
+            final SymbolIndex symbols) {
         var importIndex = -1;
         for (var index = beforeCursor.size() - 1; index >= 0; index--) {
             final var type = beforeCursor.get(index).type();
@@ -158,10 +227,11 @@ final class LspFeatures {
         final var resolution = snapshot.resolution().orElse(null);
         final var unit = symbols.unitFor(path);
         if (resolution == null) return List.of();
-        final var namespaceTarget = unit == null ? null
+        final var namespaceTarget = unit == null
+                ? null
                 : resolveNamespaceTarget(qualifiedNamespace.toString(), unit, snapshot.units(), resolution);
-        final var packageTarget = isKnownPackage(qualifiedNamespace.toString(), snapshot)
-                ? qualifiedNamespace.toString() : null;
+        final var packageTarget =
+                isKnownPackage(qualifiedNamespace.toString(), snapshot) ? qualifiedNamespace.toString() : null;
         final var items = new LinkedHashMap<String, CompletionItem>();
         if (namespaceTarget != null || packageTarget != null) {
             final var wildcard = new CompletionItem("*");
@@ -172,8 +242,7 @@ final class LspFeatures {
         if (namespaceTarget != null) {
             final var separator = namespaceTarget.lastIndexOf('.');
             final var packageName = separator < 0 ? "" : namespaceTarget.substring(0, separator);
-            final var memberNamespace = separator < 0 ? namespaceTarget
-                    : namespaceTarget.substring(separator + 1);
+            final var memberNamespace = separator < 0 ? namespaceTarget : namespaceTarget.substring(separator + 1);
             for (final var candidates : symbols.byName.values()) {
                 for (final var symbol : candidates) {
                     if ((symbol.isPublic() || symbol.packageName().equals(unit.packageName()))
@@ -206,15 +275,15 @@ final class LspFeatures {
             final var separator = qualifiedName == null ? -1 : qualifiedName.lastIndexOf('.');
             final var extensionNamespace = separator < 0 ? null : qualifiedName.substring(0, separator);
             final var namespaceSeparator = namespaceTarget == null ? -1 : namespaceTarget.lastIndexOf('.');
-            final var namespacePackage = namespaceSeparator < 0 ? ""
-                    : namespaceTarget.substring(0, namespaceSeparator);
-            final var namespaceMatch = namespaceTarget != null
-                    && namespaceTarget.equals(extensionNamespace);
-            final var packageMatch = namespaceTarget == null && packageTarget != null
-                    && extensionNamespace != null && extensionNamespace.startsWith(packageTarget + ".");
+            final var namespacePackage = namespaceSeparator < 0 ? "" : namespaceTarget.substring(0, namespaceSeparator);
+            final var namespaceMatch = namespaceTarget != null && namespaceTarget.equals(extensionNamespace);
+            final var packageMatch = namespaceTarget == null
+                    && packageTarget != null
+                    && extensionNamespace != null
+                    && extensionNamespace.startsWith(packageTarget + ".");
             if ((!namespaceMatch && !packageMatch)
-                    || !extension.isPublic() && (!namespaceMatch || unit == null
-                    || !namespacePackage.equals(unit.packageName()))
+                    || !extension.isPublic()
+                            && (!namespaceMatch || unit == null || !namespacePackage.equals(unit.packageName()))
                     || !extension.name().lexeme().startsWith(prefix)) continue;
             if (items.containsKey(extension.name().lexeme())) continue;
             if (extension.property()) {
@@ -228,32 +297,38 @@ final class LspFeatures {
             }
             final var methodType = extension.typeDescriptor();
             final var parameters = methodType.parameters().isEmpty()
-                    ? List.<TypeDescriptor>of() : methodType.parameters().subList(1, methodType.parameters().size());
+                    ? List.<TypeDescriptor>of()
+                    : methodType.parameters().subList(1, methodType.parameters().size());
             final var visibleType = TypeDescriptor.functionWithEffectsOf(
-                    methodType.name(), methodType.returnType(), parameters,
-                    methodType.typeParameters(), methodType.raisedEffects());
-            final var parameterNames = extension.parameters().stream().skip(1)
-                    .map(Token::lexeme).toList();
-            final var item = new CompletionItem(callableLabel(
-                    extension.name().lexeme(), visibleType, parameterNames));
+                    methodType.name(),
+                    methodType.returnType(),
+                    parameters,
+                    methodType.typeParameters(),
+                    methodType.raisedEffects());
+            final var parameterNames =
+                    extension.parameters().stream().skip(1).map(Token::lexeme).toList();
+            final var item = new CompletionItem(callableLabel(extension.name().lexeme(), visibleType, parameterNames));
             item.setInsertText(extension.name().lexeme());
             item.setDetail(TypeFormatter.format(visibleType.returnType()));
             item.setKind(CompletionItemKind.Method);
             item.setSortText("1" + extension.name().lexeme());
-            items.putIfAbsent(qualifiedName == null
-                    ? "extension:" + extension.receiverType().name() + "." + extension.name().lexeme()
-                    : qualifiedName, item);
+            items.putIfAbsent(
+                    qualifiedName == null
+                            ? "extension:" + extension.receiverType().name() + "."
+                                    + extension.name().lexeme()
+                            : qualifiedName,
+                    item);
         }
         return List.copyOf(items.values());
     }
 
-    private static List<CompletionItem> receiverMembers(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                        final Path path,
-                                                        final List<Token> beforeCursor,
-                                                        final String prefix,
-                                                        final SymbolIndex symbols) {
-        if (beforeCursor.size() < 2
-                || beforeCursor.getLast().type() != TokenType.DOT) return null;
+    private static List<CompletionItem> receiverMembers(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final List<Token> beforeCursor,
+            final String prefix,
+            final SymbolIndex symbols) {
+        if (beforeCursor.size() < 2 || beforeCursor.getLast().type() != TokenType.DOT) return null;
         final var receiver = beforeCursor.get(beforeCursor.size() - 2);
         final var resolution = snapshot.resolution().orElse(null);
         final var catalog = snapshot.memberCatalog().orElse(null);
@@ -296,8 +371,8 @@ final class LspFeatures {
                 }
                 return List.copyOf(items.values());
             }
-            final var javaClass = typeToken == null ? null
-                    : javaClassForTypeToken(snapshot, path, symbols, beforeCursor, typeToken);
+            final var javaClass =
+                    typeToken == null ? null : javaClassForTypeToken(snapshot, path, symbols, beforeCursor, typeToken);
             if (javaClass != null) return javaMemberCompletion(snapshot, javaClass, true, prefix);
             final var typeSymbol = typeToken == null ? null : symbols.resolve(path, typeToken);
             if (typeSymbol != null && typeSymbol.kind() == CompletionItemKind.Class) {
@@ -333,20 +408,19 @@ final class LspFeatures {
             case NominalDescriptor nominal -> nominal.name();
             default -> null;
         };
-        final var sourceType = sourceTypeName == null
-                ? null : symbols.sourceType(path, sourceTypeName);
+        final var sourceType = sourceTypeName == null ? null : symbols.sourceType(path, sourceTypeName);
         if (sourceType != null) {
             return sourceTypeMembers(snapshot, path, sourceType, symbols, prefix);
         }
-        if (generic instanceof GenericDescriptor cont
-                && cont.baseType().name().equals("zeron.runtime.Cont")) {
+        if (generic instanceof GenericDescriptor cont && cont.baseType().name().equals("zeron.runtime.Cont")) {
             return runtimeContMemberCompletions(cont, prefix);
         }
         final String typeName;
         final List<PublicMemberCatalog.TypeRef> arguments;
         if (generic instanceof GenericDescriptor applied) {
             typeName = qualifiedTypeName(resolution, applied.baseType().name(), symbols.packageFor(path));
-            arguments = applied.typeParameters().stream().map(LspFeatures::typeRef).toList();
+            arguments =
+                    applied.typeParameters().stream().map(LspFeatures::typeRef).toList();
         } else if (generic instanceof NominalDescriptor nominal) {
             typeName = qualifiedTypeName(resolution, nominal.name(), symbols.packageFor(path));
             arguments = List.of();
@@ -363,28 +437,39 @@ final class LspFeatures {
                     || !extensionIsActive(member, unit, resolution)) continue;
             final var item = memberCompletionItem(member);
             final var visibleName = extensionName(member, unit);
-            item.setLabel(member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
-                    ? visibleName : visibleName + item.getLabel().substring(member.name().length()));
+            item.setLabel(
+                    member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
+                            ? visibleName
+                            : visibleName
+                                    + item.getLabel().substring(member.name().length()));
             item.setInsertText(visibleName);
-            item.setSortText(member.origin() == PublicMemberCatalog.MemberOrigin.EXTENSION
-                    ? "2" + member.name() : "1" + member.name());
+            item.setSortText(
+                    member.origin() == PublicMemberCatalog.MemberOrigin.EXTENSION
+                            ? "2" + member.name()
+                            : "1" + member.name());
             items.putIfAbsent(member.declarationId(), item);
         }
         return List.copyOf(items.values());
     }
 
     private static List<CompletionItem> sourceTypeMembers(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final Stmt declaration, final SymbolIndex symbols, final String prefix) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final Stmt declaration,
+            final SymbolIndex symbols,
+            final String prefix) {
         final var unit = symbols.unitFor(path);
         final var items = new LinkedHashMap<String, CompletionItem>();
         if (declaration instanceof Stmt.ClassDecl classDecl) {
-            classDecl.methods().stream().filter(Stmt.Method::isPublic)
+            classDecl.methods().stream()
+                    .filter(Stmt.Method::isPublic)
                     .filter(method -> method.name().lexeme().startsWith(prefix))
-                    .forEach(method -> items.putIfAbsent(method.name().lexeme(),
-                            completionItemForMethod(method.name().lexeme(),
-                                    method.typeDescriptor(), method.parameters())));
-            classDecl.properties().stream().filter(Stmt.Property::isPublic)
+                    .forEach(method -> items.putIfAbsent(
+                            method.name().lexeme(),
+                            completionItemForMethod(
+                                    method.name().lexeme(), method.typeDescriptor(), method.parameters())));
+            classDecl.properties().stream()
+                    .filter(Stmt.Property::isPublic)
                     .filter(property -> property.name().lexeme().startsWith(prefix))
                     .forEach(property -> {
                         final var item = new CompletionItem(property.name().lexeme());
@@ -392,7 +477,8 @@ final class LspFeatures {
                         item.setKind(CompletionItemKind.Property);
                         items.putIfAbsent(property.name().lexeme(), item);
                     });
-            classDecl.patterns().stream().filter(Stmt.Pattern::isPublic)
+            classDecl.patterns().stream()
+                    .filter(Stmt.Pattern::isPublic)
                     .filter(pattern -> pattern.name().lexeme().startsWith(prefix))
                     .forEach(pattern -> {
                         final var item = new CompletionItem(pattern.name().lexeme() + "(...)");
@@ -404,18 +490,22 @@ final class LspFeatures {
         final var resolution = snapshot.resolution().orElse(null);
         if (resolution == null) return List.copyOf(items.values());
         for (final var extension : resolution.extensions()) {
-            if (!extension.name().lexeme().startsWith(prefix)
-                    || !extensionIsActive(extension, path, unit, symbols)) continue;
+            if (!extension.name().lexeme().startsWith(prefix) || !extensionIsActive(extension, path, unit, symbols))
+                continue;
             if (!sameTypeName(extension.receiverType(), SymbolIndex.typeName(declaration))) continue;
             final var descriptor = extension.typeDescriptor();
             final var parameters = descriptor.parameters().isEmpty()
                     ? List.<TypeDescriptor>of()
                     : descriptor.parameters().subList(1, descriptor.parameters().size());
             final var visibleType = TypeDescriptor.functionWithEffectsOf(
-                    descriptor.name(), descriptor.returnType(), parameters, descriptor.typeParameters(),
+                    descriptor.name(),
+                    descriptor.returnType(),
+                    parameters,
+                    descriptor.typeParameters(),
                     descriptor.raisedEffects());
             final var visibleParameterNames = extension.parameters().isEmpty()
-                    ? List.<Token>of() : extension.parameters().subList(1, extension.parameters().size());
+                    ? List.<Token>of()
+                    : extension.parameters().subList(1, extension.parameters().size());
             final var item = extension.property()
                     ? new CompletionItem(extension.name().lexeme())
                     : completionItemForMethod(extension.name().lexeme(), visibleType, visibleParameterNames);
@@ -429,23 +519,29 @@ final class LspFeatures {
         return List.copyOf(items.values());
     }
 
-    private static boolean extensionIsActive(final Stmt.ExtensionMethod extension, final Path path,
-                                             final CompilationUnit unit, final SymbolIndex symbols) {
+    private static boolean extensionIsActive(
+            final Stmt.ExtensionMethod extension,
+            final Path path,
+            final CompilationUnit unit,
+            final SymbolIndex symbols) {
         final var declarationPath = extension.name().span().sourcePath() == null
-                ? null : symbols.snapshot.filesByCompilerPath()
+                ? null
+                : symbols.snapshot
+                        .filesByCompilerPath()
                         .get(extension.name().span().sourcePath());
         if (Objects.equals(declarationPath, path)) return true;
         if (unit == null) return false;
         final var resolution = symbols.snapshot.resolution().orElse(null);
         final var qualifiedName = resolution == null
-                ? null : resolution.functionNamesByDeclaration().get(extension.name());
+                ? null
+                : resolution.functionNamesByDeclaration().get(extension.name());
         if (qualifiedName == null) return false;
         final var separator = qualifiedName.lastIndexOf('.');
         final var namespace = separator < 0 ? "" : qualifiedName.substring(0, separator);
         return unit.imports().stream().anyMatch(imported -> {
             if (!imported.onDemand()) return qualifiedName.equals(imported.qualifiedName());
-            final var namespaceTarget = resolveNamespaceTarget(
-                    imported.qualifiedName(), unit, symbols.snapshot.units(), resolution);
+            final var namespaceTarget =
+                    resolveNamespaceTarget(imported.qualifiedName(), unit, symbols.snapshot.units(), resolution);
             final var packageSeparator = namespace.lastIndexOf('.');
             final var extensionPackage = packageSeparator < 0 ? "" : namespace.substring(0, packageSeparator);
             return namespaceTarget != null
@@ -454,9 +550,8 @@ final class LspFeatures {
         });
     }
 
-    private static boolean extensionIsActive(final PublicMemberCatalog.Member member,
-                                             final CompilationUnit unit,
-                                             final ResolutionResult resolution) {
+    private static boolean extensionIsActive(
+            final PublicMemberCatalog.Member member, final CompilationUnit unit, final ResolutionResult resolution) {
         if (member.origin() != PublicMemberCatalog.MemberOrigin.EXTENSION) return true;
         if (unit == null || member.activationImport() == null) return false;
         return unit.imports().stream().anyMatch(imported -> {
@@ -471,22 +566,26 @@ final class LspFeatures {
         });
     }
 
-    private static String resolveNamespaceTarget(final String target, final CompilationUnit unit,
-                                                 final List<CompilationUnit> units,
-                                                 final ResolutionResult resolution) {
+    private static String resolveNamespaceTarget(
+            final String target,
+            final CompilationUnit unit,
+            final List<CompilationUnit> units,
+            final ResolutionResult resolution) {
         final Set<String> namespaces = new LinkedHashSet<>();
         for (final var candidate : units) {
             for (final var member : NamespaceMembers.flatten(candidate.declarations())) {
                 if (member.namespaceName() != null) {
-                    namespaces.add(candidate.packageName().isEmpty()
-                            ? member.namespaceName()
-                            : candidate.packageName() + "." + member.namespaceName());
+                    namespaces.add(
+                            candidate.packageName().isEmpty()
+                                    ? member.namespaceName()
+                                    : candidate.packageName() + "." + member.namespaceName());
                 }
             }
         }
         if (resolution != null) {
             for (final var extension : resolution.extensions()) {
-                final var qualifiedName = resolution.functionNamesByDeclaration().get(extension.name());
+                final var qualifiedName =
+                        resolution.functionNamesByDeclaration().get(extension.name());
                 if (qualifiedName != null) {
                     final var separator = qualifiedName.lastIndexOf('.');
                     if (separator > 0) namespaces.add(qualifiedName.substring(0, separator));
@@ -494,19 +593,18 @@ final class LspFeatures {
             }
         }
         if (namespaces.contains(target)) return target;
-        final var localNamespace = unit.packageName().isEmpty()
-                ? target : unit.packageName() + "." + target;
+        final var localNamespace = unit.packageName().isEmpty() ? target : unit.packageName() + "." + target;
         return namespaces.contains(localNamespace) ? localNamespace : null;
     }
 
-    private static boolean isKnownPackage(final String name,
-                                          final ProjectAnalysisWorkspace.Snapshot snapshot) {
+    private static boolean isKnownPackage(final String name, final ProjectAnalysisWorkspace.Snapshot snapshot) {
         if (snapshot.units().stream().anyMatch(unit -> unit.packageName().equals(name))) return true;
         final var catalog = snapshot.memberCatalog().orElse(null);
-        if (catalog != null && catalog.typeNames().stream().anyMatch(typeName -> {
-            final var separator = typeName.lastIndexOf('.');
-            return separator > 0 && typeName.substring(0, separator).equals(name);
-        })) return true;
+        if (catalog != null
+                && catalog.typeNames().stream().anyMatch(typeName -> {
+                    final var separator = typeName.lastIndexOf('.');
+                    return separator > 0 && typeName.substring(0, separator).equals(name);
+                })) return true;
         return snapshot.libraryDocumentation().keySet().stream().anyMatch(documentation -> {
             if (!documentation.startsWith(name + ".")) return false;
             return documentation.indexOf('.', name.length() + 1) < 0;
@@ -516,7 +614,8 @@ final class LspFeatures {
     private static boolean sameTypeName(final TypeDescriptor receiverType, final String typeName) {
         final var receiver = unwrap(receiverType);
         final var baseName = receiver instanceof GenericDescriptor generic
-                ? generic.baseType().name() : receiver.name();
+                ? generic.baseType().name()
+                : receiver.name();
         final var receiverSimpleName = baseName.substring(baseName.lastIndexOf('.') + 1);
         return receiverSimpleName.equals(typeName);
     }
@@ -525,10 +624,8 @@ final class LspFeatures {
     /// effect arm. The parser drops a declaration that contains an unfinished member name, so the
     /// tokens still carry the case while resolution has no receiver type for the case binding.
     private static GenericDescriptor continuationCaseArgumentType(
-            final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final List<Token> beforeCursor) {
-        if (beforeCursor.size() < 4
-                || beforeCursor.getLast().type() != TokenType.DOT) return null;
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final List<Token> beforeCursor) {
+        if (beforeCursor.size() < 4 || beforeCursor.getLast().type() != TokenType.DOT) return null;
         final var receiver = beforeCursor.get(beforeCursor.size() - 2);
         if (receiver.type() != TokenType.IDENTIFIER) return null;
         final var receiverIndex = beforeCursor.size() - 2;
@@ -536,7 +633,8 @@ final class LspFeatures {
             if (beforeCursor.get(caseIndex).type() != TokenType.CASE) continue;
             final var arrow = caseArmArrow(beforeCursor, caseIndex, receiverIndex);
             if (arrow < 0 || arrow >= receiverIndex) continue;
-            if (arrow < 2 || beforeCursor.get(arrow - 2).type() != TokenType.COMMA
+            if (arrow < 2
+                    || beforeCursor.get(arrow - 2).type() != TokenType.COMMA
                     || beforeCursor.get(arrow - 1).type() != TokenType.IDENTIFIER
                     || !beforeCursor.get(arrow - 1).lexeme().equals(receiver.lexeme())) continue;
             final var commaIndex = arrow - 2;
@@ -548,12 +646,12 @@ final class LspFeatures {
             TypeDescriptor protectedType;
             if (isEffectMatchCase) {
                 final var matchIndex = enclosingMatchKeyword(beforeCursor, caseIndex);
-                if (matchIndex < 0 || matchIndex + 1 >= caseIndex
+                if (matchIndex < 0
+                        || matchIndex + 1 >= caseIndex
                         || beforeCursor.get(matchIndex + 1).type() != TokenType.LEFT_PAREN) return null;
                 final var close = matchingRightParen(beforeCursor, matchIndex + 1, caseIndex);
                 if (close < 0) return null;
-                protectedType = inferProtectedExpressionType(
-                        snapshot, beforeCursor, matchIndex + 2, close);
+                protectedType = inferProtectedExpressionType(snapshot, beforeCursor, matchIndex + 2, close);
                 if (protectedType == null) {
                     protectedType = enclosingFunctionReturnType(beforeCursor, matchIndex);
                 }
@@ -562,15 +660,13 @@ final class LspFeatures {
                 if (withIndex < 0) return null;
                 final var handleIndex = enclosingHandleKeyword(beforeCursor, withIndex);
                 if (handleIndex < 0) return null;
-                protectedType = inferProtectedExpressionType(
-                        snapshot, beforeCursor, handleIndex + 1, withIndex);
+                protectedType = inferProtectedExpressionType(snapshot, beforeCursor, handleIndex + 1, withIndex);
                 if (protectedType == null) {
                     protectedType = enclosingFunctionReturnType(beforeCursor, handleIndex);
                 }
             }
             if (protectedType == null) protectedType = TypeDescriptor.ofAny();
-            return TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.runtime.Cont"),
-                    response, protectedType);
+            return TypeDescriptor.genericOf(TypeDescriptor.ofName("zeron.runtime.Cont"), response, protectedType);
         }
         return null;
     }
@@ -599,8 +695,7 @@ final class LspFeatures {
                 else if (tokenType == TokenType.LEFT_PAREN) {
                     paren--;
                     if (paren == 0) {
-                        return cursor > 0 && tokens.get(cursor - 1).type() == TokenType.MATCH
-                                ? cursor - 1 : -1;
+                        return cursor > 0 && tokens.get(cursor - 1).type() == TokenType.MATCH ? cursor - 1 : -1;
                     }
                 }
             }
@@ -609,8 +704,7 @@ final class LspFeatures {
         return -1;
     }
 
-    private static int caseArmArrow(final List<Token> tokens, final int caseIndex,
-                                    final int receiverIndex) {
+    private static int caseArmArrow(final List<Token> tokens, final int caseIndex, final int receiverIndex) {
         var paren = 0;
         var bracket = 0;
         var brace = 0;
@@ -618,15 +712,21 @@ final class LspFeatures {
             final var type = tokens.get(index).type();
             switch (type) {
                 case LEFT_PAREN -> paren++;
-                case RIGHT_PAREN -> { if (paren > 0) paren--; }
+                case RIGHT_PAREN -> {
+                    if (paren > 0) paren--;
+                }
                 case LEFT_BRACKET -> bracket++;
-                case RIGHT_BRACKET -> { if (bracket > 0) bracket--; }
+                case RIGHT_BRACKET -> {
+                    if (bracket > 0) bracket--;
+                }
                 case LEFT_BRACE -> brace++;
-                case RIGHT_BRACE -> { if (brace > 0) brace--; }
+                case RIGHT_BRACE -> {
+                    if (brace > 0) brace--;
+                }
                 case ARROW -> {
                     if (paren == 0 && bracket == 0 && brace == 0) return index;
                 }
-                default -> { }
+                default -> {}
             }
         }
         return -1;
@@ -670,22 +770,22 @@ final class LspFeatures {
                 case SEMICOLON -> {
                     if (paren == 0 && bracket == 0 && brace == 0) return -1;
                 }
-                default -> { }
+                default -> {}
             }
         }
         return -1;
     }
 
-    private record ParsedSourceType(TypeDescriptor type, int nextIndex) { }
+    private record ParsedSourceType(TypeDescriptor type, int nextIndex) {}
 
-    private static ParsedSourceType parseSourceType(final List<Token> tokens, final int start,
-                                                    final int limit) {
+    private static ParsedSourceType parseSourceType(final List<Token> tokens, final int start, final int limit) {
         var index = start;
         while (index < limit && tokens.get(index).type() == TokenType.AMPERSAND) index++;
         if (index >= limit || tokens.get(index).type() != TokenType.IDENTIFIER) return null;
         final var name = new StringBuilder(tokens.get(index).lexeme());
         index++;
-        while (index + 1 < limit && tokens.get(index).type() == TokenType.DOT
+        while (index + 1 < limit
+                && tokens.get(index).type() == TokenType.DOT
                 && tokens.get(index + 1).type() == TokenType.IDENTIFIER) {
             name.append('.').append(tokens.get(index + 1).lexeme());
             index += 2;
@@ -720,7 +820,9 @@ final class LspFeatures {
 
     private static TypeDescriptor effectResponseType(
             final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final List<Token> tokens, final int start, final int limit) {
+            final List<Token> tokens,
+            final int start,
+            final int limit) {
         final var parsed = parseSourceType(tokens, start, limit);
         if (parsed == null) return null;
         final var effect = parsed.type();
@@ -760,13 +862,14 @@ final class LspFeatures {
         return resolution.classes().values().stream()
                 .filter(declaration -> declaration.isEffect()
                         && simpleTypeName(declaration.name().lexeme()).equals(simpleName))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
     }
 
     private static TypeDescriptor inferProtectedExpressionType(
-            final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final List<Token> tokens, int start, int limit) {
-        while (start + 1 < limit && tokens.get(start).type() == TokenType.LEFT_PAREN
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final List<Token> tokens, int start, int limit) {
+        while (start + 1 < limit
+                && tokens.get(start).type() == TokenType.LEFT_PAREN
                 && matchingRightParen(tokens, start, limit) == limit - 1) {
             start++;
             limit--;
@@ -799,8 +902,7 @@ final class LspFeatures {
         };
     }
 
-    private static int matchingRightParen(final List<Token> tokens, final int open,
-                                          final int limit) {
+    private static int matchingRightParen(final List<Token> tokens, final int open, final int limit) {
         var depth = 0;
         for (var index = open; index < limit; index++) {
             final var type = tokens.get(index).type();
@@ -813,8 +915,7 @@ final class LspFeatures {
         return -1;
     }
 
-    private static TypeDescriptor enclosingFunctionReturnType(final List<Token> tokens,
-                                                              final int beforeIndex) {
+    private static TypeDescriptor enclosingFunctionReturnType(final List<Token> tokens, final int beforeIndex) {
         for (var index = beforeIndex; index >= 0; index--) {
             if (tokens.get(index).type() != TokenType.FN) continue;
             var cursor = index + 1;
@@ -887,69 +988,82 @@ final class LspFeatures {
         return List.copyOf(items.values());
     }
 
-    private static CompletionItem completionItemForMethod(final String name,
-                                                           final FunctionDescriptor descriptor,
-                                                           final List<Token> parameterNames) {
-        final var item = new CompletionItem(callableLabel(name, descriptor,
-                parameterNames.stream().map(Token::lexeme).toList()));
+    private static CompletionItem completionItemForMethod(
+            final String name, final FunctionDescriptor descriptor, final List<Token> parameterNames) {
+        final var item = new CompletionItem(callableLabel(
+                name, descriptor, parameterNames.stream().map(Token::lexeme).toList()));
         item.setInsertText(name);
         item.setDetail(TypeFormatter.format(descriptor.returnType()));
         item.setKind(CompletionItemKind.Method);
         return item;
     }
 
-    private static String callableLabel(final String name, final FunctionDescriptor descriptor,
-                                        final List<String> parameterNames) {
+    private static String callableLabel(
+            final String name, final FunctionDescriptor descriptor, final List<String> parameterNames) {
         final var parameters = new ArrayList<String>();
         for (var index = 0; index < descriptor.parameters().size(); index++) {
             final var parameter = descriptor.parameters().get(index);
-            final var parameterName = index < parameterNames.size()
-                    ? parameterNames.get(index) + ": " : "";
+            final var parameterName = index < parameterNames.size() ? parameterNames.get(index) + ": " : "";
             final var mode = descriptor.parameterMode(index);
             final var modePrefix = mode == com.maruseron.zeron.domain.ParameterMode.BORROW
                     ? "borrow " + (descriptor.isBorrowOnceParameter(index) ? "once " : "")
                     : mode == com.maruseron.zeron.domain.ParameterMode.ONCE ? "once " : "";
-            parameters.add(parameterName + modePrefix
+            parameters.add(parameterName
+                    + modePrefix
                     + (descriptor.isScopedParameter(index) ? "scoped " : "")
                     + TypeFormatter.format(parameter));
         }
-        return name + parameters.stream()
-                .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
+        return name + parameters.stream().collect(java.util.stream.Collectors.joining(", ", "(", ")"));
     }
 
     private static List<CompletionItem> sourceTypeConstructors(final Stmt declaration) {
         if (declaration instanceof Stmt.SumDecl sum) {
             final var resultType = sum.typeParameters().isEmpty()
                     ? TypeDescriptor.ofName(sum.name().lexeme())
-                    : TypeDescriptor.genericOf(TypeDescriptor.ofName(sum.name().lexeme()),
-                            sum.typeParameters().stream().map(parameter -> (TypeDescriptor) parameter).toList());
-            return sum.cases().stream().map(sumCase -> {
-                final var parameters = sumCase.payloads().stream()
-                        .map(payload -> payload.name().lexeme() + ": " + TypeFormatter.format(payload.type()))
-                        .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
-                final var caseParameters = sumCase.typeParameters().isEmpty() ? ""
-                        : sumCase.typeParameters().stream().map(TypeParameterDescriptor::name)
-                                .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
-                return constructorCompletion(sumCase.name().lexeme() + caseParameters + parameters,
-                        TypeFormatter.format(new ReferenceDescriptor(resultType)));
-            }).toList();
+                    : TypeDescriptor.genericOf(
+                            TypeDescriptor.ofName(sum.name().lexeme()),
+                            sum.typeParameters().stream()
+                                    .map(parameter -> (TypeDescriptor) parameter)
+                                    .toList());
+            return sum.cases().stream()
+                    .map(sumCase -> {
+                        final var parameters = sumCase.payloads().stream()
+                                .map(payload -> payload.name().lexeme() + ": " + TypeFormatter.format(payload.type()))
+                                .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
+                        final var caseParameters = sumCase.typeParameters().isEmpty()
+                                ? ""
+                                : sumCase.typeParameters().stream()
+                                        .map(TypeParameterDescriptor::name)
+                                        .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
+                        return constructorCompletion(
+                                sumCase.name().lexeme() + caseParameters + parameters,
+                                TypeFormatter.format(new ReferenceDescriptor(resultType)));
+                    })
+                    .toList();
         }
         if (declaration instanceof Stmt.ClassDecl classDecl) {
             final var ownerType = classDecl.typeParameters().isEmpty()
                     ? TypeDescriptor.ofName(classDecl.name().lexeme())
-                    : TypeDescriptor.genericOf(TypeDescriptor.ofName(classDecl.name().lexeme()),
+                    : TypeDescriptor.genericOf(
+                            TypeDescriptor.ofName(classDecl.name().lexeme()),
                             classDecl.typeParameters().stream()
-                                    .map(parameter -> (TypeDescriptor) parameter).toList());
+                                    .map(parameter -> (TypeDescriptor) parameter)
+                                    .toList());
             final var constructors = new ArrayList<CompletionItem>();
             if (classDecl.constructor().isPublic()) {
                 final var parameters = canonicalConstructorParameters(classDecl);
-                constructors.add(constructorCompletion("new" + parameters,
-                        TypeFormatter.format(new ReferenceDescriptor(ownerType))));
+                constructors.add(constructorCompletion(
+                        "new" + parameters, TypeFormatter.format(new ReferenceDescriptor(ownerType))));
             }
-            classDecl.namedConstructors().stream().filter(Stmt.NamedConstructor::isPublic)
+            classDecl.namedConstructors().stream()
+                    .filter(Stmt.NamedConstructor::isPublic)
                     .forEach(constructor -> constructors.add(constructorCompletion(
-                            callableLabel(constructor.name().lexeme(), constructor.typeDescriptor(),
-                                    constructor.parameters().stream().map(Token::lexeme).toList()),
+                            callableLabel(
+                                    constructor.name().lexeme(),
+                                    constructor.typeDescriptor(),
+                                    constructor.parameters().stream()
+                                            .map(Token::lexeme)
+                                            .toList()),
                             TypeFormatter.format(constructor.typeDescriptor().returnType()))));
             return List.copyOf(constructors);
         }
@@ -958,21 +1072,26 @@ final class LspFeatures {
 
     private static String canonicalConstructorParameters(final Stmt.ClassDecl declaration) {
         final var parameters = new ArrayList<String>();
-        declaration.fields().stream().filter(field -> field.initializer() == null)
-                .forEach(field -> parameters.add(field.name().lexeme() + ": "
-                        + TypeFormatter.format(field.type())));
-        declaration.properties().stream().filter(Stmt.Property::canonicalConstructorParameter)
-                .forEach(property -> parameters.add(property.name().lexeme() + ": "
-                        + TypeFormatter.format(property.type())));
+        declaration.fields().stream()
+                .filter(field -> field.initializer() == null)
+                .forEach(field -> parameters.add(field.name().lexeme() + ": " + TypeFormatter.format(field.type())));
+        declaration.properties().stream()
+                .filter(Stmt.Property::canonicalConstructorParameter)
+                .forEach(property ->
+                        parameters.add(property.name().lexeme() + ": " + TypeFormatter.format(property.type())));
         return parameters.stream().collect(java.util.stream.Collectors.joining(", ", "(", ")"));
     }
 
     private static List<String> canonicalConstructorParameterNames(final Stmt.ClassDecl declaration) {
         final var names = new ArrayList<String>();
-        declaration.fields().stream().filter(field -> field.initializer() == null)
-                .map(field -> field.name().lexeme()).forEach(names::add);
-        declaration.properties().stream().filter(Stmt.Property::canonicalConstructorParameter)
-                .map(property -> property.name().lexeme()).forEach(names::add);
+        declaration.fields().stream()
+                .filter(field -> field.initializer() == null)
+                .map(field -> field.name().lexeme())
+                .forEach(names::add);
+        declaration.properties().stream()
+                .filter(Stmt.Property::canonicalConstructorParameter)
+                .map(property -> property.name().lexeme())
+                .forEach(names::add);
         return List.copyOf(names);
     }
 
@@ -1008,7 +1127,8 @@ final class LspFeatures {
             if (depth == 0) {
                 final var nameIndex = index - 1;
                 return nameIndex >= 0 && beforeCursor.get(nameIndex).type() == TokenType.IDENTIFIER
-                        ? beforeCursor.get(nameIndex) : null;
+                        ? beforeCursor.get(nameIndex)
+                        : null;
             }
         }
         return null;
@@ -1018,60 +1138,71 @@ final class LspFeatures {
         final var label = member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
                 ? member.name()
                 : member.kind() == PublicMemberCatalog.MemberKind.PATTERN
-                ? member.name() + "(...)"
-                : member.name() + member.appliedParameters().stream()
-                        .map(parameter -> parameter.name().map(name -> name + ": ").orElse("")
-                                + formatType(parameter.type()))
-                        .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
+                        ? member.name() + "(...)"
+                        : member.name()
+                                + member.appliedParameters().stream()
+                                        .map(parameter -> parameter
+                                                        .name()
+                                                        .map(name -> name + ": ")
+                                                        .orElse("")
+                                                + formatType(parameter.type()))
+                                        .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
         final var item = new CompletionItem(label);
-        item.setInsertText(member.kind() == PublicMemberCatalog.MemberKind.PATTERN
-                ? member.name() + "(" : member.name());
+        item.setInsertText(
+                member.kind() == PublicMemberCatalog.MemberKind.PATTERN ? member.name() + "(" : member.name());
         final var memberType = member.kind() == PublicMemberCatalog.MemberKind.PROPERTY
                 ? member.appliedValueType().or(() -> member.valueType())
                 : member.appliedReturnType().or(() -> member.returnType());
         memberType.ifPresent(type -> item.setDetail(formatType(type)));
-        item.setKind(switch (member.kind()) {
-            case CONSTRUCTOR -> CompletionItemKind.Constructor;
-            case METHOD, PATTERN -> CompletionItemKind.Method;
-            case PROPERTY -> CompletionItemKind.Property;
-        });
+        item.setKind(
+                switch (member.kind()) {
+                    case CONSTRUCTOR -> CompletionItemKind.Constructor;
+                    case METHOD, PATTERN -> CompletionItemKind.Method;
+                    case PROPERTY -> CompletionItemKind.Property;
+                });
         return item;
     }
 
     private static String formatType(final PublicMemberCatalog.TypeRef type) {
         return switch (type) {
             case PublicMemberCatalog.NamedType named -> named.name();
-            case PublicMemberCatalog.GenericType generic -> generic.name()
-                    + generic.arguments().stream().map(LspFeatures::formatType)
-                    .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
+            case PublicMemberCatalog.GenericType generic ->
+                generic.name()
+                        + generic.arguments().stream()
+                                .map(LspFeatures::formatType)
+                                .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
             case PublicMemberCatalog.TypeVariable variable -> variable.name();
             case PublicMemberCatalog.ProjectedType projection ->
-                    (projection.kind() == TypeProjectionDescriptor.Kind.OUT ? "out " : "in ")
-                            + formatType(projection.bound());
+                (projection.kind() == TypeProjectionDescriptor.Kind.OUT ? "out " : "in ")
+                        + formatType(projection.bound());
             case PublicMemberCatalog.ArrayType array -> "Array<" + formatType(array.elementType()) + ">";
             case PublicMemberCatalog.NullableType nullable -> formatType(nullable.baseType()) + "?";
             case PublicMemberCatalog.ReferenceType reference -> "&" + formatType(reference.baseType());
-            case PublicMemberCatalog.FunctionType function -> function.parameters().stream()
-                    .map(LspFeatures::formatType)
-                    .collect(java.util.stream.Collectors.joining(", ", "(", ") -> "))
-                    + formatType(function.returnType());
-            case PublicMemberCatalog.HandlerType handler -> formatType(handler.returnType()) + " ~> "
-                    + formatTypeSet(handler.handledEffects()) + " performs "
-                    + formatTypeSet(handler.raisedEffects());
-            case PublicMemberCatalog.RowType row -> java.util.stream.Stream.concat(
-                            row.effects().stream(), row.variables().stream())
-                    .map(LspFeatures::formatType).sorted()
-                    .collect(java.util.stream.Collectors.joining(", ", "{", "}"));
+            case PublicMemberCatalog.FunctionType function ->
+                function.parameters().stream()
+                                .map(LspFeatures::formatType)
+                                .collect(java.util.stream.Collectors.joining(", ", "(", ") -> "))
+                        + formatType(function.returnType());
+            case PublicMemberCatalog.HandlerType handler ->
+                formatType(handler.returnType()) + " ~> "
+                        + formatTypeSet(handler.handledEffects()) + " performs "
+                        + formatTypeSet(handler.raisedEffects());
+            case PublicMemberCatalog.RowType row ->
+                java.util.stream.Stream.concat(row.effects().stream(), row.variables().stream())
+                        .map(LspFeatures::formatType)
+                        .sorted()
+                        .collect(java.util.stream.Collectors.joining(", ", "{", "}"));
         };
     }
 
     private static String formatTypeSet(final List<PublicMemberCatalog.TypeRef> types) {
-        return types.stream().map(LspFeatures::formatType).sorted()
+        return types.stream()
+                .map(LspFeatures::formatType)
+                .sorted()
                 .collect(java.util.stream.Collectors.joining(", ", "{", "}"));
     }
 
-    private static TypeDescriptor receiverType(final List<Token> beforeCursor,
-                                               final ResolutionResult resolution) {
+    private static TypeDescriptor receiverType(final List<Token> beforeCursor, final ResolutionResult resolution) {
         final var receiver = beforeCursor.get(beforeCursor.size() - 2);
         if (receiver.type() == TokenType.IDENTIFIER || receiver.type() == TokenType.THIS) {
             final var type = resolution.referenceType(receiver);
@@ -1096,9 +1227,7 @@ final class LspFeatures {
         return null;
     }
 
-    static Hover hover(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                       final Path path,
-                       final HoverParams params) {
+    static Hover hover(final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final HoverParams params) {
         final var text = snapshot.sourceText().get(path);
         final var tokens = snapshot.tokens().get(path);
         if (text == null || tokens == null) return null;
@@ -1108,15 +1237,17 @@ final class LspFeatures {
         final var symbols = new SymbolIndex(snapshot, path);
         final var resolution = snapshot.resolution().orElse(null);
         final var callSiteType = resolution == null ? null : resolution.callSiteFunctionType(token);
-        if (token.type() != TokenType.IDENTIFIER && token.type() != TokenType.THIS
+        if (token.type() != TokenType.IDENTIFIER
+                && token.type() != TokenType.THIS
                 && !(callSiteType != null
-                && (token.type() == TokenType.LEFT_PAREN || token.type() == TokenType.RIGHT_PAREN))) {
+                        && (token.type() == TokenType.LEFT_PAREN || token.type() == TokenType.RIGHT_PAREN))) {
             return null;
         }
         final var typeNamePosition = isTypeNamePosition(tokens, token);
         final var typeParameter = symbols.typeParameterAt(path, token, offset, typeNamePosition);
         if (typeParameter != null) {
-            final var contents = new MarkupContent(MarkupKind.MARKDOWN,
+            final var contents = new MarkupContent(
+                    MarkupKind.MARKDOWN,
                     hoverCodeFence(formatHoverText(typeParameterDetail(typeParameter), resolution)));
             final var hover = new Hover(contents);
             hover.setRange(DocumentCoordinates.rangeOf(text, token));
@@ -1129,10 +1260,10 @@ final class LspFeatures {
         var symbol = isAnnotationName(tokens, token)
                 ? symbols.resolveAnnotation(path, token)
                 : !isDeclaration && typeNamePosition
-                ? symbols.resolveType(path, token)
-                : isDeclaration
-                ? symbols.byToken(token)
-                : target == null ? symbols.resolve(path, token) : symbols.byToken(target);
+                        ? symbols.resolveType(path, token)
+                        : isDeclaration
+                                ? symbols.byToken(token)
+                                : target == null ? symbols.resolve(path, token) : symbols.byToken(target);
         if (symbol == null && typeNamePosition) {
             symbol = symbols.resolveType(path, token);
         }
@@ -1142,33 +1273,34 @@ final class LspFeatures {
         if (symbol == null && target == null && type == null) {
             symbol = symbols.resolveExtension(path, token);
         }
-        if (symbol == null && target == null
-                && BuiltinTypes.COMPLETION_CANDIDATES.contains(token.lexeme())) {
+        if (symbol == null && target == null && BuiltinTypes.COMPLETION_CANDIDATES.contains(token.lexeme())) {
             return builtinTypeHover(snapshot, path, params, text, token);
         }
         final var javaHover = javaHoverDetails(snapshot, path, tokens, token, symbols);
         final var javaDetails = javaHover.details();
-        if (symbol == null && type == null && callSiteType == null && javaDetails.isEmpty()
+        if (symbol == null
+                && type == null
+                && callSiteType == null
+                && javaDetails.isEmpty()
                 && symbols.bundledEffectDetail(token.lexeme()) == null
                 && symbols.effectAliasDetail(token.lexeme()) == null) return null;
-        final var scopedReceiver = target != null && target.type() == TokenType.THIS
+        final var scopedReceiver = target != null
+                && target.type() == TokenType.THIS
                 && Boolean.TRUE.equals(scopedReceiverFor(symbols.unitFor(path), target));
         final var symbolModel = symbol != null && symbol.detail().startsWith("model ");
-        final var modelDetail = symbolModel ? symbol.detail()
-                : type == null ? null : symbols.modelDetail(type);
+        final var modelDetail = symbolModel ? symbol.detail() : type == null ? null : symbols.modelDetail(type);
         final var details = new ArrayList<String>();
         final var evidence = new ArrayList<String>();
         if (callSiteType != null) {
             final var parameterNames = symbol == null ? List.<String>of() : symbols.parameterNames(symbol);
-            final var rawSignature = token.type() == TokenType.LEFT_PAREN
-                    || token.type() == TokenType.RIGHT_PAREN
+            final var rawSignature = token.type() == TokenType.LEFT_PAREN || token.type() == TokenType.RIGHT_PAREN
                     ? "function value " + TypeFormatter.format(callSiteType)
                     : SymbolIndex.signature(token.lexeme(), callSiteType, parameterNames);
             final var signature = symbol != null && symbol.kind() == CompletionItemKind.Constructor
-                    ? rawSignature.replaceFirst("^fn ", "constructor ") : rawSignature;
-            final var predicateSignature = symbol != null
-                    && symbol.detail().startsWith("predicate ")
-                    ? "predicate " + signature : signature;
+                    ? rawSignature.replaceFirst("^fn ", "constructor ")
+                    : rawSignature;
+            final var predicateSignature =
+                    symbol != null && symbol.detail().startsWith("predicate ") ? "predicate " + signature : signature;
             if (witnessMethod) {
                 if (symbol != null && !symbol.qualifiedName().startsWith("witness:")) {
                     details.add(symbol.detail());
@@ -1204,9 +1336,10 @@ final class LspFeatures {
         } else if (symbol != null) {
             // A local's symbol carries the type of one of its references, so a reference reads the
             // type refined at the position being hovered instead.
-            details.add(symbols.isLocal(symbol) && target != null && type != null
-                    ? "value " + token.lexeme() + ": " + formatHoverType(type, resolution)
-                    : symbol.detail());
+            details.add(
+                    symbols.isLocal(symbol) && target != null && type != null
+                            ? "value " + token.lexeme() + ": " + formatHoverType(type, resolution)
+                            : symbol.detail());
             evidence.addAll(typeEvidenceContracts(snapshot, path, symbol));
         }
         if (symbol != null && symbol.token() != null && resolution != null) {
@@ -1218,18 +1351,16 @@ final class LspFeatures {
         if (resolution != null) {
             final var rangeKey = target != null ? target : token;
             final var rangeDetail = rangeKey == null ? null : resolution.loopRangeDetail(rangeKey);
-            if (rangeDetail != null
-                    && details.stream().noneMatch(detail -> detail.startsWith("range: "))) {
+            if (rangeDetail != null && details.stream().noneMatch(detail -> detail.startsWith("range: "))) {
                 details.add(rangeDetail);
             }
-            final var refinementKey = symbol != null && symbol.token() != null
-                    ? symbol.token() : target;
+            final var refinementKey = symbol != null && symbol.token() != null ? symbol.token() : target;
             if (refinementKey != null) {
                 for (final var refinement : resolution.parameterRefinementDetails(refinementKey)) {
                     if (details.stream().noneMatch(detail -> detail.endsWith(refinement))) {
                         details.add("refinement: " + refinement);
-                        final var entry = refinement.startsWith("where ")
-                                ? refinement.substring("where ".length()) : refinement;
+                        final var entry =
+                                refinement.startsWith("where ") ? refinement.substring("where ".length()) : refinement;
                         details.add("entry fact: " + entry);
                     }
                 }
@@ -1238,7 +1369,8 @@ final class LspFeatures {
                         && details.stream().noneMatch(detail -> detail.endsWith(returnRefinement))) {
                     details.add("return refinement: " + returnRefinement);
                     final var guarantee = returnRefinement.startsWith("where ")
-                            ? returnRefinement.substring("where ".length()) : returnRefinement;
+                            ? returnRefinement.substring("where ".length())
+                            : returnRefinement;
                     details.add("call-result fact: " + guarantee
                             + " (when the result is materialized into a stable local and every "
                             + "referenced argument is stable)");
@@ -1246,8 +1378,7 @@ final class LspFeatures {
             }
         }
         final var bundledEffect = symbols.bundledEffectDetail(token.lexeme());
-        if (bundledEffect != null
-                && (details.isEmpty() || details.contains("class " + token.lexeme()))) {
+        if (bundledEffect != null && (details.isEmpty() || details.contains("class " + token.lexeme()))) {
             // The compiled library's catalog records effects as plain types. Prefer the bundled
             // declaration text so a `performs` clause explains the effect and its response type.
             details.removeIf(detail -> detail.equals("class " + token.lexeme()));
@@ -1257,20 +1388,19 @@ final class LspFeatures {
         if (aliasDetail != null && details.isEmpty()) {
             details.add(aliasDetail);
         }
-        if (modelDetail != null
-                && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
+        if (modelDetail != null && details.stream().noneMatch(detail -> detail.contains(modelDetail))) {
             details.add(modelDetail);
         }
         if (type != null && callSiteType == null && modelDetail == null) {
             final var formatted = formatHoverType(type, resolution);
             // A value's detail already states its type, but a type-parameter note adds constraints
             // the value line does not carry.
-            final var typeIsStated = symbol != null
-                    && symbol.kind() == CompletionItemKind.Variable;
+            final var typeIsStated = symbol != null && symbol.kind() == CompletionItemKind.Variable;
             if (!typeIsStated && details.stream().noneMatch(detail -> detail.contains(formatted))) {
-                details.add(isDeclaration
-                        ? "value " + token.lexeme() + ": " + formatted
-                        : "type: " + (scopedReceiver ? "scoped " : "") + formatted);
+                details.add(
+                        isDeclaration
+                                ? "value " + token.lexeme() + ": " + formatted
+                                : "type: " + (scopedReceiver ? "scoped " : "") + formatted);
             }
             details.addAll(typeParameterDetails(type));
         }
@@ -1279,16 +1409,15 @@ final class LspFeatures {
                     ? "value this: scoped " + detail.substring("value this: ".length())
                     : detail);
         }
-        details.replaceAll(detail -> formatHoverText(
-                formatWitnessMethodName(detail, target, token), resolution));
+        details.replaceAll(detail -> formatHoverText(formatWitnessMethodName(detail, target, token), resolution));
         for (final var javaDetail : javaDetails) {
-            if (symbol != null && symbol.detail().startsWith("external fn ")
-                    && javaDetail.startsWith("fn ")) continue;
+            if (symbol != null && symbol.detail().startsWith("external fn ") && javaDetail.startsWith("fn ")) continue;
             if (details.stream().noneMatch(detail -> detail.contains(javaDetail))) {
                 details.add(javaDetail);
             }
         }
-        final var contents = new MarkupContent(MarkupKind.MARKDOWN,
+        final var contents = new MarkupContent(
+                MarkupKind.MARKDOWN,
                 hoverCodeFence(String.join("\n", deduplicateHoverDetails(details)))
                         + evidenceMarkdown(evidence)
                         + documentation(snapshot, symbol));
@@ -1297,9 +1426,8 @@ final class LspFeatures {
         return withDefinitionLink(hover, snapshot, path, params);
     }
 
-    static SignatureHelp signatureHelp(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                       final Path path,
-                                       final SignatureHelpParams params) {
+    static SignatureHelp signatureHelp(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final SignatureHelpParams params) {
         final var text = snapshot.sourceText().get(path);
         final var tokens = snapshot.tokens().get(path);
         final var resolution = snapshot.resolution().orElse(null);
@@ -1344,18 +1472,18 @@ final class LspFeatures {
                 case COMMA -> {
                     if (parens == 0 && brackets == 0 && braces == 0) activeParameter++;
                 }
-                default -> { }
+                default -> {}
             }
         }
         var label = callee.type() == TokenType.IDENTIFIER || callee.type() == TokenType.THIS
                 ? SymbolIndex.signature(callee.lexeme(), functionType)
                 : "function value " + TypeFormatter.format(functionType);
         final var declarationToken = resolution.referenceTarget(callee);
-        final var refinements = declarationToken == null ? List.<String>of()
-                : resolution.parameterRefinementDetails(declarationToken);
+        final var refinements =
+                declarationToken == null ? List.<String>of() : resolution.parameterRefinementDetails(declarationToken);
         if (!refinements.isEmpty()) label += " " + String.join(" ", refinements);
-        final var returnRefinement = declarationToken == null ? null
-                : resolution.returnRefinementDetail(declarationToken);
+        final var returnRefinement =
+                declarationToken == null ? null : resolution.returnRefinementDetail(declarationToken);
         if (returnRefinement != null) label += " " + returnRefinement;
         final var signature = new SignatureInformation(label);
         final var parameters = new ArrayList<ParameterInformation>();
@@ -1366,29 +1494,34 @@ final class LspFeatures {
         final var help = new SignatureHelp();
         help.setSignatures(List.of(signature));
         help.setActiveSignature(0);
-        help.setActiveParameter(Math.min(activeParameter,
-                Math.max(0, functionType.parameters().size() - 1)));
+        help.setActiveParameter(
+                Math.min(activeParameter, Math.max(0, functionType.parameters().size() - 1)));
         return help;
     }
 
-    private static Hover withDefinitionLink(final Hover hover,
-                                            final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                            final Path path,
-                                            final HoverParams params) {
+    private static Hover withDefinitionLink(
+            final Hover hover,
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final HoverParams params) {
         final var contents = hover.getContents().getRight();
         if (contents == null) return hover;
-        final var locations = definition(snapshot, path, new DefinitionParams(
-                new TextDocumentIdentifier(path.toUri().toString()), params.getPosition())).getLeft();
+        final var locations = definition(
+                        snapshot,
+                        path,
+                        new DefinitionParams(
+                                new TextDocumentIdentifier(path.toUri().toString()), params.getPosition()))
+                .getLeft();
         if (locations == null || locations.isEmpty()) return hover;
         final var location = locations.getFirst();
         final var hoverRange = hover.getRange();
-        if (hoverRange != null && location.getUri().equals(path.toUri().toString())
+        if (hoverRange != null
+                && location.getUri().equals(path.toUri().toString())
                 && hoverRange.getStart().equals(location.getRange().getStart())) {
             return hover;
         }
         final var line = location.getRange().getStart().getLine() + 1;
-        contents.setValue(contents.getValue() + "\n\n[Go to definition]("
-                + location.getUri() + "#L" + line + ")");
+        contents.setValue(contents.getValue() + "\n\n[Go to definition](" + location.getUri() + "#L" + line + ")");
         return hover;
     }
 
@@ -1417,14 +1550,13 @@ final class LspFeatures {
                         return extension.typeDescriptor().scopedReceiver();
                     }
                 }
-                default -> { }
+                default -> {}
             }
         }
         return null;
     }
 
-    private static String formatHoverType(final TypeDescriptor type,
-                                          final ResolutionResult resolution) {
+    private static String formatHoverType(final TypeDescriptor type, final ResolutionResult resolution) {
         final var anonymousType = anonymousContractType(type, resolution);
         if (anonymousType != null) {
             return formatHoverText(anonymousType, resolution);
@@ -1432,11 +1564,9 @@ final class LspFeatures {
         return formatHoverText(TypeFormatter.format(type), resolution);
     }
 
-    private static String anonymousContractType(final TypeDescriptor type,
-                                                final ResolutionResult resolution) {
+    private static String anonymousContractType(final TypeDescriptor type, final ResolutionResult resolution) {
         if (resolution == null) return null;
-        final var baseType = type instanceof ReferenceDescriptor reference
-                ? reference.baseType() : type;
+        final var baseType = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
         if (!(baseType instanceof NominalDescriptor nominal)
                 || !simpleTypeName(nominal.name()).startsWith("$zeron$anonymous$")) {
             return null;
@@ -1449,8 +1579,8 @@ final class LspFeatures {
                                 .map(TypeFormatter::format)
                                 .collect(java.util.stream.Collectors.joining(", ", "<", ">")))
                 .collect(java.util.stream.Collectors.joining(" + "));
-        return (type instanceof ReferenceDescriptor ? "&" : "")
-                + "anonymous " + (contracts.isEmpty() ? "object" : contracts);
+        return (type instanceof ReferenceDescriptor ? "&" : "") + "anonymous "
+                + (contracts.isEmpty() ? "object" : contracts);
     }
 
     private static String typeParameterDetail(final TypeParameterDescriptor parameter) {
@@ -1465,8 +1595,7 @@ final class LspFeatures {
         if (parameter.admitsImmutableArguments()) markers.add("immutable");
         if (parameter.isEffectKind()) markers.add("effect");
         if (parameter.isEffectRowKind()) markers.add("effect...");
-        final var variance = parameter.variance() == TypeParameterDescriptor.Variance.COVARIANT
-                ? "out " : "";
+        final var variance = parameter.variance() == TypeParameterDescriptor.Variance.COVARIANT ? "out " : "";
         return "type parameter " + variance
                 + (parameter.isReified() ? "reified " : "") + parameter.name()
                 + (bounds.isEmpty() ? "" : ": " + String.join(" + ", bounds))
@@ -1479,9 +1608,7 @@ final class LspFeatures {
         // A bare "type parameter T" repeats the signature without adding constraints.
         return parameters.values().stream()
                 .map(LspFeatures::typeParameterDetail)
-                .filter(detail -> detail.contains(": ")
-                        || detail.contains(" admits ")
-                        || detail.contains("reified "))
+                .filter(detail -> detail.contains(": ") || detail.contains(" admits ") || detail.contains("reified "))
                 .toList();
     }
 
@@ -1500,17 +1627,16 @@ final class LspFeatures {
         return unique;
     }
 
-    private static void collectTypeParameters(final TypeDescriptor type,
-                                              final Map<String, TypeParameterDescriptor> parameters) {
+    private static void collectTypeParameters(
+            final TypeDescriptor type, final Map<String, TypeParameterDescriptor> parameters) {
         switch (type) {
-            case TypeParameterDescriptor parameter -> parameters.putIfAbsent(
-                    parameter.scopeId() + ":" + parameter.name(), parameter);
+            case TypeParameterDescriptor parameter ->
+                parameters.putIfAbsent(parameter.scopeId() + ":" + parameter.name(), parameter);
             case GenericDescriptor generic ->
-                    generic.typeParameters().forEach(argument -> collectTypeParameters(argument, parameters));
+                generic.typeParameters().forEach(argument -> collectTypeParameters(argument, parameters));
             case TypeConstructorDescriptor constructor ->
-                    constructor.arguments().forEach(argument -> collectTypeParameters(argument, parameters));
-            case AppliedConstructorDescriptor applied ->
-                    collectTypeParameters(applied.argument(), parameters);
+                constructor.arguments().forEach(argument -> collectTypeParameters(argument, parameters));
+            case AppliedConstructorDescriptor applied -> collectTypeParameters(applied.argument(), parameters);
             case ArrayDescriptor array -> collectTypeParameters(array.elementType(), parameters);
             case NullableDescriptor nullable -> collectTypeParameters(nullable.baseType(), parameters);
             case ReferenceDescriptor reference -> collectTypeParameters(reference.baseType(), parameters);
@@ -1523,8 +1649,9 @@ final class LspFeatures {
                 if (function.receiverType() != null) {
                     collectTypeParameters(function.receiverType(), parameters);
                 }
-                function.typeParameters().forEach(parameter -> parameters.putIfAbsent(
-                        parameter.scopeId() + ":" + parameter.name(), parameter));
+                function.typeParameters()
+                        .forEach(parameter ->
+                                parameters.putIfAbsent(parameter.scopeId() + ":" + parameter.name(), parameter));
                 function.parameters().forEach(argument -> collectTypeParameters(argument, parameters));
                 collectTypeParameters(function.returnType(), parameters);
                 function.raisedEffects().forEach(effect -> collectTypeParameters(effect, parameters));
@@ -1534,20 +1661,18 @@ final class LspFeatures {
         }
     }
 
-    private static String formatWitnessMethodName(final String text,
-                                                 final Token target,
-                                                 final Token reference) {
+    private static String formatWitnessMethodName(final String text, final Token target, final Token reference) {
         if (target == null || !target.lexeme().startsWith("$zeron$witness$")) return text;
         return text.replace(target.lexeme(), reference.lexeme());
     }
 
-    private static String formatHoverText(final String text,
-                                         final ResolutionResult resolution) {
+    private static String formatHoverText(final String text, final ResolutionResult resolution) {
         var formatted = text;
         if (resolution != null) {
             for (final var sum : resolution.sums().values()) {
                 for (final var sumCase : sum.cases()) {
-                    formatted = formatted.replace(sum.generatedCaseName(sumCase),
+                    formatted = formatted.replace(
+                            sum.generatedCaseName(sumCase),
                             sum.name().lexeme() + "." + sumCase.name().lexeme());
                 }
             }
@@ -1565,8 +1690,7 @@ final class LspFeatures {
         }
         final var generic = detail.indexOf('<');
         final var parameters = detail.indexOf('(');
-        final var open = generic < 0 ? parameters
-                : parameters < 0 ? generic : Math.min(generic, parameters);
+        final var open = generic < 0 ? parameters : parameters < 0 ? generic : Math.min(generic, parameters);
         return open < 0 ? detail : wrapDelimited(detail, open);
     }
 
@@ -1631,9 +1755,7 @@ final class LspFeatures {
             start = separator + 1;
         }
         parts.add(text.substring(start, close).trim());
-        return text.substring(0, open + 1)
-                + "\n    " + String.join(",\n    ", parts)
-                + "\n" + text.substring(close);
+        return text.substring(0, open + 1) + "\n    " + String.join(",\n    ", parts) + "\n" + text.substring(close);
     }
 
     private static String hoverCodeFence(final String text) {
@@ -1643,8 +1765,21 @@ final class LspFeatures {
     /// Contracts that nearly every type carries. They say little about a particular type, so they
     /// collapse into a details block and leave the visible evidence to the distinctive witnesses.
     private static final Set<String> LOW_PRIORITY_EVIDENCE_CONTRACTS = Set.of(
-            "Additive", "Codec", "Comparable", "Decode", "Display", "Divisible", "Encode", "Eq",
-            "Hashable", "Index", "Main", "Multiplicative", "MutableIndex", "Negatable", "Shape",
+            "Additive",
+            "Codec",
+            "Comparable",
+            "Decode",
+            "Display",
+            "Divisible",
+            "Encode",
+            "Eq",
+            "Hashable",
+            "Index",
+            "Main",
+            "Multiplicative",
+            "MutableIndex",
+            "Negatable",
+            "Shape",
             "Subtractive");
 
     private static String evidenceMarkdown(final List<String> evidence) {
@@ -1659,7 +1794,8 @@ final class LspFeatures {
             markdown.append("\n\n").append(hoverCodeFence(String.join("\n", visible)));
         }
         if (!lowPriority.isEmpty()) {
-            markdown.append("\n\n<details>\n<summary>+").append(lowPriority.size())
+            markdown.append("\n\n<details>\n<summary>+")
+                    .append(lowPriority.size())
                     .append(" more</summary>\n\n")
                     .append(hoverCodeFence(String.join("\n", lowPriority)))
                     .append("\n</details>");
@@ -1671,25 +1807,27 @@ final class LspFeatures {
         final var arguments = contract.indexOf('<');
         final var name = arguments < 0 ? contract : contract.substring(0, arguments);
         final var separator = name.lastIndexOf('.');
-        return LOW_PRIORITY_EVIDENCE_CONTRACTS.contains(
-                separator < 0 ? name : name.substring(separator + 1));
+        return LOW_PRIORITY_EVIDENCE_CONTRACTS.contains(separator < 0 ? name : name.substring(separator + 1));
     }
 
-    private static String documentation(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                        final SymbolIndex.Symbol symbol) {
+    private static String documentation(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final SymbolIndex.Symbol symbol) {
         if (symbol == null) return "";
         if (symbol.path() == null) {
             final var libraryDocumentation = snapshot.libraryDocumentation().get(symbol.qualifiedName());
-            return libraryDocumentation == null || libraryDocumentation.isBlank()
-                    ? "" : "\n\n" + libraryDocumentation;
+            return libraryDocumentation == null || libraryDocumentation.isBlank() ? "" : "\n\n" + libraryDocumentation;
         }
         if (symbol.token() == null) return "";
         final var unit = snapshot.units().stream()
-                .filter(candidate -> Objects.equals(candidate.sourcePath(),
+                .filter(candidate -> Objects.equals(
+                        candidate.sourcePath(),
                         snapshot.filesByCompilerPath().entrySet().stream()
                                 .filter(entry -> entry.getValue().equals(symbol.path()))
-                                .map(Map.Entry::getKey).findFirst().orElse(null)))
-                .findFirst().orElse(null);
+                                .map(Map.Entry::getKey)
+                                .findFirst()
+                                .orElse(null)))
+                .findFirst()
+                .orElse(null);
         if (unit == null) return "";
         final var markdown = unit.documentation().get(symbol.token());
         return markdown == null || markdown.isBlank() ? "" : "\n\n" + markdown;
@@ -1698,30 +1836,31 @@ final class LspFeatures {
     private static String symbolHeader(final String detail) {
         final var newline = detail.indexOf('\n');
         final var description = detail.indexOf(": ");
-        final var boundary = newline < 0 ? description
-                : description < 0 ? newline : Math.min(newline, description);
+        final var boundary = newline < 0 ? description : description < 0 ? newline : Math.min(newline, description);
         return boundary < 0 ? detail : detail.substring(0, boundary);
     }
 
-    private static List<String> typeEvidenceContracts(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                      final Path path,
-                                                      final SymbolIndex.Symbol symbol) {
+    private static List<String> typeEvidenceContracts(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final SymbolIndex.Symbol symbol) {
         if (symbol.kind() != CompletionItemKind.Class || symbol.token() == null) return List.of();
         final var declarationUnit = snapshot.units().stream()
                 .filter(unit -> Objects.equals(snapshot.filesByCompilerPath().get(unit.sourcePath()), symbol.path()))
                 .filter(unit -> NamespaceMembers.flatten(unit.declarations()).stream()
                         .anyMatch(member -> sourceTypeName(member.declaration()) == symbol.token()))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (declarationUnit == null) return List.of();
         final var declaration = NamespaceMembers.flatten(declarationUnit.declarations()).stream()
                 .map(NamespaceMembers.Member::declaration)
                 .filter(candidate -> sourceTypeName(candidate) == symbol.token())
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (declaration == null) return List.of();
 
         final var currentUnit = snapshot.units().stream()
                 .filter(unit -> Objects.equals(snapshot.filesByCompilerPath().get(unit.sourcePath()), path))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         if (currentUnit == null) return List.of();
         final var visibleWitnesses = new LinkedHashSet<String>();
         if (witnessPackageIsVisible(currentUnit, declarationUnit.packageName())) {
@@ -1734,25 +1873,25 @@ final class LspFeatures {
                         || !witnessTargetsType(witness.targetType(), witness.typeParameters(), declaration)) {
                     continue;
                 }
-                visibleWitnesses.add(shortTypeNames(
-                        TypeFormatter.format(witness.contractType()), snapshot, currentUnit));
+                visibleWitnesses.add(
+                        shortTypeNames(TypeFormatter.format(witness.contractType()), snapshot, currentUnit));
             }
         }
         if (visibleWitnesses.isEmpty()) return List.of();
         return visibleWitnesses.stream().sorted().toList();
     }
 
-    private static Hover builtinTypeHover(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                          final Path path,
-                                          final HoverParams params,
-                                          final String text,
-                                          final Token token) {
+    private static Hover builtinTypeHover(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final HoverParams params,
+            final String text,
+            final Token token) {
         final var details = new ArrayList<String>();
         details.add("intrinsic type " + builtinTypeLabel(token.lexeme()));
         final var evidence = builtinEvidenceDetails(snapshot, path, token.lexeme());
-        final var contents = new MarkupContent(MarkupKind.MARKDOWN,
-                hoverCodeFence(String.join("\n", details))
-                        + evidenceMarkdown(evidence));
+        final var contents = new MarkupContent(
+                MarkupKind.MARKDOWN, hoverCodeFence(String.join("\n", details)) + evidenceMarkdown(evidence));
         final var hover = new Hover(contents);
         hover.setRange(DocumentCoordinates.rangeOf(text, token));
         return withDefinitionLink(hover, snapshot, path, params);
@@ -1763,9 +1902,7 @@ final class LspFeatures {
     }
 
     private static List<String> builtinEvidenceDetails(
-            final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final Path path,
-            final String typeName) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final String typeName) {
         final var evidence = new LinkedHashSet<String>();
         if (BUILTIN_CONTRACTS.contains(typeName)) {
             evidence.add("Display");
@@ -1783,11 +1920,10 @@ final class LspFeatures {
         return evidence.stream().sorted().toList();
     }
 
-    private static final Set<String> BUILTIN_CONTRACTS = Set.of(
-            "Int", "Char", "Long", "Float", "Boolean", "String", "Unit");
+    private static final Set<String> BUILTIN_CONTRACTS =
+            Set.of("Int", "Char", "Long", "Float", "Boolean", "String", "Unit");
 
-    private static boolean intrinsicTargetMatches(final TypeDescriptor targetType,
-                                                  final String typeName) {
+    private static boolean intrinsicTargetMatches(final TypeDescriptor targetType, final String typeName) {
         final var target = unwrap(targetType);
         if (!BuiltinTypes.isIntrinsicTarget(target)) return false;
         return simpleTypeName(target.name()).equals(typeName);
@@ -1803,7 +1939,8 @@ final class LspFeatures {
         if (witnessPackage == null) return false;
         if (currentUnit.packageName().equals(witnessPackage)) return true;
         if (!witness.isPublic()) return false;
-        final var sourceName = witness.sourceName() == null ? null : witness.sourceName().lexeme();
+        final var sourceName =
+                witness.sourceName() == null ? null : witness.sourceName().lexeme();
         for (final var imported : currentUnit.imports()) {
             if (!imported.witness()) {
                 if (imported.onDemand() && imported.qualifiedName().equals(witnessPackage)) return true;
@@ -1811,34 +1948,35 @@ final class LspFeatures {
             }
             if (imported.onDemand()) {
                 if (imported.qualifiedName().equals(witnessPackage)) return true;
-            } else if (sourceName != null
-                    && imported.qualifiedName().equals(witnessPackage + "." + sourceName)) {
+            } else if (sourceName != null && imported.qualifiedName().equals(witnessPackage + "." + sourceName)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static String witnessPackageName(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                             final Stmt.Witness witness) {
+    private static String witnessPackageName(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Stmt.Witness witness) {
         final var sourcePath = witness.name().span().sourcePath();
         if (sourcePath == null) return null;
         return snapshot.compilerUnits().stream()
                 .filter(unit -> Objects.equals(unit.sourcePath(), sourcePath))
                 .map(CompilationUnit::packageName)
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
     }
 
-    private static CompilationUnit unitForPath(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                               final Path path) {
+    private static CompilationUnit unitForPath(final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path) {
         return snapshot.units().stream()
                 .filter(unit -> Objects.equals(snapshot.filesByCompilerPath().get(unit.sourcePath()), path))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
     }
 
-    private static List<String> derivedEvidenceDetails(final Stmt declaration,
-                                                       final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                       final CompilationUnit contextUnit) {
+    private static List<String> derivedEvidenceDetails(
+            final Stmt declaration,
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final CompilationUnit contextUnit) {
         final var requested = new LinkedHashSet<String>();
         final var derivedContracts = switch (declaration) {
             case Stmt.ClassDecl value -> value.derivedContracts();
@@ -1876,21 +2014,23 @@ final class LspFeatures {
         final var parameters = sourceTypeParameters(declaration);
         final TypeDescriptor target = parameters.isEmpty()
                 ? TypeDescriptor.ofName(name)
-                : TypeDescriptor.genericOf(TypeDescriptor.ofName(name),
-                        parameters.stream().map(parameter -> (TypeDescriptor) parameter).toList());
+                : TypeDescriptor.genericOf(
+                        TypeDescriptor.ofName(name),
+                        parameters.stream()
+                                .map(parameter -> (TypeDescriptor) parameter)
+                                .toList());
         final var emptyRow = com.maruseron.zeron.domain.EffectRows.of(List.<TypeDescriptor>of());
-        final var decodeRow = declaration instanceof Stmt.ClassDecl dataClassDeclaration
-                && dataClassDeclaration.dataClass()
-                ? com.maruseron.zeron.domain.EffectRows.of(
-                        dataClassDeclaration.declaredConstructorEffects())
-                : emptyRow;
+        final var decodeRow =
+                declaration instanceof Stmt.ClassDecl dataClassDeclaration && dataClassDeclaration.dataClass()
+                        ? com.maruseron.zeron.domain.EffectRows.of(dataClassDeclaration.declaredConstructorEffects())
+                        : emptyRow;
         return qualifiedContractNames.stream()
-                .map(contractName -> TypeDescriptor.genericOf(TypeDescriptor.ofName(contractName),
+                .map(contractName -> TypeDescriptor.genericOf(
+                        TypeDescriptor.ofName(contractName),
                         switch (contractName) {
                             case "zeron.serialization.Encode", "zeron.serialization.Codec" ->
-                                    List.<TypeDescriptor>of(target, emptyRow);
-                            case "zeron.serialization.Decode" ->
-                                    List.<TypeDescriptor>of(target, decodeRow);
+                                List.<TypeDescriptor>of(target, emptyRow);
+                            case "zeron.serialization.Decode" -> List.<TypeDescriptor>of(target, decodeRow);
                             default -> List.<TypeDescriptor>of(target);
                         }))
                 .map(TypeFormatter::format)
@@ -1923,16 +2063,17 @@ final class LspFeatures {
         return unit.imports().stream().anyMatch(imported -> {
             if (imported.onDemand()) return imported.qualifiedName().equals(witnessPackage);
             final var separator = imported.qualifiedName().lastIndexOf('.');
-            final var importedPackage = separator < 0 ? "" : imported.qualifiedName().substring(0, separator);
+            final var importedPackage =
+                    separator < 0 ? "" : imported.qualifiedName().substring(0, separator);
             return importedPackage.equals(witnessPackage);
         });
     }
 
-    private static boolean witnessTargetsType(final TypeDescriptor targetType,
-                                              final List<TypeParameterDescriptor> witnessParameters,
-                                              final Stmt declaration) {
-        final var target = targetType instanceof ReferenceDescriptor reference
-                ? reference.baseType() : targetType;
+    private static boolean witnessTargetsType(
+            final TypeDescriptor targetType,
+            final List<TypeParameterDescriptor> witnessParameters,
+            final Stmt declaration) {
+        final var target = targetType instanceof ReferenceDescriptor reference ? reference.baseType() : targetType;
         final TypeDescriptor base;
         final List<TypeDescriptor> arguments;
         if (target instanceof GenericDescriptor generic) {
@@ -1949,20 +2090,19 @@ final class LspFeatures {
                 || arguments.size() != declarationParameters.size()) return false;
         for (var index = 0; index < arguments.size(); index++) {
             if (!(arguments.get(index) instanceof TypeParameterDescriptor argument)
-                    || witnessParameters.stream().noneMatch(parameter ->
-                            parameter.name().equals(argument.name()))) return false;
+                    || witnessParameters.stream()
+                            .noneMatch(parameter -> parameter.name().equals(argument.name()))) return false;
         }
         return true;
     }
 
     private static String shortTypeNames(final String type) {
-        return type.replaceAll("(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\.)+"
-                + "([A-Za-z_$][A-Za-z0-9_$]*)", "$1");
+        return type.replaceAll(
+                "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\.)+" + "([A-Za-z_$][A-Za-z0-9_$]*)", "$1");
     }
 
-    private static String shortTypeNames(final String type,
-                                         final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                         final CompilationUnit contextUnit) {
+    private static String shortTypeNames(
+            final String type, final ProjectAnalysisWorkspace.Snapshot snapshot, final CompilationUnit contextUnit) {
         final var qualifiedNamesBySimpleName = new LinkedHashMap<String, Set<String>>();
         for (final var unit : snapshot.units()) {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
@@ -1977,9 +2117,10 @@ final class LspFeatures {
                 };
                 if (name == null || !typeIsVisible(contextUnit, unit.packageName(), name)) continue;
                 final var simpleName = simpleTypeName(name);
-                final var qualifiedName = unit.packageName().isEmpty()
-                        ? simpleName : unit.packageName() + "." + simpleName;
-                qualifiedNamesBySimpleName.computeIfAbsent(simpleName, _ -> new LinkedHashSet<>())
+                final var qualifiedName =
+                        unit.packageName().isEmpty() ? simpleName : unit.packageName() + "." + simpleName;
+                qualifiedNamesBySimpleName
+                        .computeIfAbsent(simpleName, ignored1 -> new LinkedHashSet<>())
                         .add(qualifiedName);
             }
         }
@@ -1987,22 +2128,23 @@ final class LspFeatures {
         for (final var entry : qualifiedNamesBySimpleName.entrySet()) {
             if (entry.getValue().size() != 1) continue;
             final var qualifiedName = entry.getValue().iterator().next();
-            shortened = Pattern.compile("(?<![A-Za-z0-9_$.])" + Pattern.quote(qualifiedName)
-                            + "(?![A-Za-z0-9_$])")
-                    .matcher(shortened).replaceAll(entry.getKey());
+            shortened = Pattern.compile("(?<![A-Za-z0-9_$.])" + Pattern.quote(qualifiedName) + "(?![A-Za-z0-9_$])")
+                    .matcher(shortened)
+                    .replaceAll(entry.getKey());
         }
         return shortened;
     }
 
-    private static boolean typeIsVisible(final CompilationUnit contextUnit,
-                                         final String candidatePackage,
-                                         final String typeName) {
+    private static boolean typeIsVisible(
+            final CompilationUnit contextUnit, final String candidatePackage, final String typeName) {
         if (contextUnit.packageName().equals(candidatePackage)) return true;
-        final var qualifiedName = candidatePackage.isEmpty() ? simpleTypeName(typeName)
+        final var qualifiedName = candidatePackage.isEmpty()
+                ? simpleTypeName(typeName)
                 : candidatePackage + "." + simpleTypeName(typeName);
-        return contextUnit.imports().stream().anyMatch(imported -> imported.onDemand()
-                ? imported.qualifiedName().equals(candidatePackage)
-                : imported.qualifiedName().equals(qualifiedName));
+        return contextUnit.imports().stream()
+                .anyMatch(imported -> imported.onDemand()
+                        ? imported.qualifiedName().equals(candidatePackage)
+                        : imported.qualifiedName().equals(qualifiedName));
     }
 
     private static String simpleTypeName(final String name) {
@@ -2014,8 +2156,9 @@ final class LspFeatures {
         final var index = tokens.indexOf(token);
         if (index < 0) return false;
         var previous = index - 1;
-        while (previous >= 0 && (tokens.get(previous).type().isComment()
-                || tokens.get(previous).type() == TokenType.NEWLINE)) previous--;
+        while (previous >= 0
+                && (tokens.get(previous).type().isComment()
+                        || tokens.get(previous).type() == TokenType.NEWLINE)) previous--;
         if (previous < 0) return false;
         return switch (tokens.get(previous).type()) {
             case TokenType.COLON, TokenType.LESS, TokenType.COMMA, TokenType.IS, TokenType.AS -> true;
@@ -2024,9 +2167,7 @@ final class LspFeatures {
     }
 
     static Either<List<? extends Location>, List<? extends org.eclipse.lsp4j.LocationLink>> definition(
-            final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final Path path,
-            final DefinitionParams params) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path, final DefinitionParams params) {
         final var text = snapshot.sourceText().get(path);
         final var tokens = snapshot.tokens().get(path);
         if (text == null || tokens == null) return Either.forLeft(List.of());
@@ -2038,8 +2179,10 @@ final class LspFeatures {
         final var resolution = snapshot.resolution().orElse(null);
         final var target = resolution == null ? null : resolution.referenceTarget(token);
         var declaration = target == null ? null : symbols.byToken(target);
-        if (declaration == null && (resolution == null || resolution.referenceType(token) == null
-                || isTypeNamePosition(tokens, token))) {
+        if (declaration == null
+                && (resolution == null
+                        || resolution.referenceType(token) == null
+                        || isTypeNamePosition(tokens, token))) {
             declaration = symbols.resolveType(path, token);
         }
         if (declaration == null) declaration = symbols.resolve(path, token);
@@ -2049,11 +2192,11 @@ final class LspFeatures {
             final var location = symbols.bundledDefinitionLocation(declaration);
             if (location != null) return Either.forLeft(List.of(location));
             final var javaLocation = javaDefinitionLocation(snapshot, path, tokens, symbols, token);
-            return javaLocation == null ? Either.forLeft(List.of())
-                    : Either.forLeft(List.of(javaLocation));
+            return javaLocation == null ? Either.forLeft(List.of()) : Either.forLeft(List.of(javaLocation));
         }
         final var sourcePath = targetToken.span().sourcePath();
-        final var targetPath = sourcePath == null ? null : snapshot.filesByCompilerPath().get(sourcePath);
+        final var targetPath =
+                sourcePath == null ? null : snapshot.filesByCompilerPath().get(sourcePath);
         final var targetText = targetPath == null ? null : snapshot.sourceText().get(targetPath);
         if (targetPath == null || targetText == null) return Either.forLeft(List.of());
         final var uri = targetPath.toUri().toString();
@@ -2068,8 +2211,9 @@ final class LspFeatures {
             final var end = token.span().end().offset();
             if (start == null || end == null || offset < start) continue;
             if (offset < end) return true;
-            if (offset == end && (token.type() != TokenType.BLOCK_COMMENT
-                    || !token.lexeme().endsWith("*/"))) return true;
+            if (offset == end
+                    && (token.type() != TokenType.BLOCK_COMMENT
+                            || !token.lexeme().endsWith("*/"))) return true;
         }
         return false;
     }
@@ -2091,8 +2235,8 @@ final class LspFeatures {
                         && token.span().end().offset() != null
                         && token.span().start().offset() <= offset
                         && offset < token.span().end().offset())
-                .min(Comparator.comparingInt(token -> token.span().end().offset()
-                        - token.span().start().offset()))
+                .min(Comparator.comparingInt(token ->
+                        token.span().end().offset() - token.span().start().offset()))
                 .orElse(null);
     }
 
@@ -2117,15 +2261,16 @@ final class LspFeatures {
 
     private static int previousSignificantTokenIndex(final List<Token> tokens, final int index) {
         for (var previous = index - 1; previous >= 0; previous--) {
-            if (!tokens.get(previous).type().isComment()
-                    && tokens.get(previous).type() != TokenType.NEWLINE) return previous;
+            if (!tokens.get(previous).type().isComment() && tokens.get(previous).type() != TokenType.NEWLINE)
+                return previous;
         }
         return -1;
     }
 
     private static int nextSignificantTokenIndex(final List<Token> tokens, final int index) {
         for (var next = index + 1; next < tokens.size(); next++) {
-            if (!tokens.get(next).type().isComment() && tokens.get(next).type() != TokenType.NEWLINE
+            if (!tokens.get(next).type().isComment()
+                    && tokens.get(next).type() != TokenType.NEWLINE
                     && tokens.get(next).type() != TokenType.EOF) return next;
         }
         return -1;
@@ -2139,9 +2284,8 @@ final class LspFeatures {
         };
     }
 
-    private static String qualifiedTypeName(final ResolutionResult resolution,
-                                            final String name,
-                                            final String currentPackage) {
+    private static String qualifiedTypeName(
+            final ResolutionResult resolution, final String name, final String currentPackage) {
         if (name.contains(".")) return name;
         final var packageName = resolution.typePackages().get(name);
         if (packageName != null && !packageName.isEmpty()) return packageName + "." + name;
@@ -2150,28 +2294,36 @@ final class LspFeatures {
 
     private static PublicMemberCatalog.TypeRef typeRef(final TypeDescriptor type) {
         return switch (type) {
-            case TypeProjectionDescriptor projection -> new PublicMemberCatalog.ProjectedType(
-                    projection.kind(), typeRef(projection.bound()));
-            case GenericDescriptor generic -> new PublicMemberCatalog.GenericType(generic.baseType().name(),
-                    generic.typeParameters().stream().map(LspFeatures::typeRef).toList());
+            case TypeProjectionDescriptor projection ->
+                new PublicMemberCatalog.ProjectedType(projection.kind(), typeRef(projection.bound()));
+            case GenericDescriptor generic ->
+                new PublicMemberCatalog.GenericType(
+                        generic.baseType().name(),
+                        generic.typeParameters().stream()
+                                .map(LspFeatures::typeRef)
+                                .toList());
             case ArrayDescriptor array -> new PublicMemberCatalog.ArrayType(typeRef(array.elementType()));
             case NullableDescriptor nullable -> new PublicMemberCatalog.NullableType(typeRef(nullable.baseType()));
             case ReferenceDescriptor reference -> new PublicMemberCatalog.ReferenceType(typeRef(reference.baseType()));
-            case TypeParameterDescriptor parameter -> new PublicMemberCatalog.TypeVariable(parameter.name(),
-                    parameter.bounds().stream().map(LspFeatures::typeRef).toList(),
-                    parameter.admitsNullableArguments(), parameter.isEffectKind(),
-                    parameter.isEffectRowKind(), parameter.admitsMutableArguments(),
-                    parameter.canonicalBounds());
+            case TypeParameterDescriptor parameter ->
+                new PublicMemberCatalog.TypeVariable(
+                        parameter.name(),
+                        parameter.bounds().stream().map(LspFeatures::typeRef).toList(),
+                        parameter.admitsNullableArguments(),
+                        parameter.isEffectKind(),
+                        parameter.isEffectRowKind(),
+                        parameter.admitsMutableArguments(),
+                        parameter.canonicalBounds());
             case NominalDescriptor nominal -> new PublicMemberCatalog.NamedType(nominal.name());
             default -> new PublicMemberCatalog.NamedType(TypeFormatter.format(type));
         };
     }
 
-    private static List<PublicMemberCatalog.Member> concat(final List<PublicMemberCatalog.Member> first,
-                                                            final List<PublicMemberCatalog.Member> second,
-                                                            final List<PublicMemberCatalog.Member> third) {
-        final var members = new ArrayList<PublicMemberCatalog.Member>(
-                first.size() + second.size() + third.size());
+    private static List<PublicMemberCatalog.Member> concat(
+            final List<PublicMemberCatalog.Member> first,
+            final List<PublicMemberCatalog.Member> second,
+            final List<PublicMemberCatalog.Member> third) {
+        final var members = new ArrayList<PublicMemberCatalog.Member>(first.size() + second.size() + third.size());
         members.addAll(first);
         members.addAll(second);
         members.addAll(third);
@@ -2181,31 +2333,33 @@ final class LspFeatures {
     private static boolean afterRefinableType(final List<Token> beforeCursor) {
         if (beforeCursor.size() < 2) return false;
         final var last = beforeCursor.getLast();
-        if (last.type() != TokenType.IDENTIFIER && last.type() != TokenType.GREATER
-                && last.type() != TokenType.RIGHT_BRACKET && last.type() != TokenType.HUH) {
+        if (last.type() != TokenType.IDENTIFIER
+                && last.type() != TokenType.GREATER
+                && last.type() != TokenType.RIGHT_BRACKET
+                && last.type() != TokenType.HUH) {
             return false;
         }
         for (var index = beforeCursor.size() - 2; index >= 0; index--) {
             final var token = beforeCursor.get(index);
             if (token.type() == TokenType.COLON || token.type() == TokenType.EQUAL) return true;
-            if (token.type() == TokenType.SEMICOLON || token.type() == TokenType.LEFT_BRACE
+            if (token.type() == TokenType.SEMICOLON
+                    || token.type() == TokenType.LEFT_BRACE
                     || token.type() == TokenType.RIGHT_BRACE) return false;
         }
         return false;
     }
 
-    private static String extensionName(final PublicMemberCatalog.Member member,
-                                        final CompilationUnit unit) {
+    private static String extensionName(final PublicMemberCatalog.Member member, final CompilationUnit unit) {
         if (member.origin() != PublicMemberCatalog.MemberOrigin.EXTENSION || unit == null) return member.name();
         return unit.imports().stream()
-                .filter(imported -> !imported.onDemand()
-                        && imported.qualifiedName().equals(member.activationImport()))
+                .filter(imported ->
+                        !imported.onDemand() && imported.qualifiedName().equals(member.activationImport()))
                 .map(imported -> imported.localName())
-                .findFirst().orElse(member.name());
+                .findFirst()
+                .orElse(member.name());
     }
 
-    private static CompletionItem completionItem(final SymbolIndex.Symbol symbol,
-                                                 final ResolutionResult resolution) {
+    private static CompletionItem completionItem(final SymbolIndex.Symbol symbol, final ResolutionResult resolution) {
         final var item = new CompletionItem(symbol.completionLabel());
         item.setInsertText(symbol.name());
         item.setDetail(symbol.completionDetail());
@@ -2232,8 +2386,11 @@ final class LspFeatures {
     private record JavaHover(List<String> details, boolean facadeDeclared) {}
 
     private static JavaHover javaHoverDetails(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final List<Token> tokens, final Token token, final SymbolIndex symbols) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final List<Token> tokens,
+            final Token token,
+            final SymbolIndex symbols) {
         final var details = new ArrayList<String>();
         final var ownerName = javaOwnerName(snapshot, path, tokens, symbols, token);
         if (ownerName != null) {
@@ -2266,20 +2423,21 @@ final class LspFeatures {
         details.add(javaClassDetail(javaClass));
         final var facade = externalClassDeclaration(snapshot, javaClass.binaryName());
         if (facade != null) {
-            details.add(0, "external class " + simpleTypeName(facade.name().lexeme())
-                    + " = " + facade.javaBinaryName());
+            details.add(
+                    0, "external class " + simpleTypeName(facade.name().lexeme()) + " = " + facade.javaBinaryName());
         }
         return new JavaHover(details, false);
     }
 
-    private static List<String> externalMemberDetails(final Stmt.ExternalClass facade,
-                                                      final String memberName) {
+    private static List<String> externalMemberDetails(final Stmt.ExternalClass facade, final String memberName) {
         final var details = new ArrayList<String>();
         for (final var method : facade.methods()) {
             if (!method.isPublic() || !method.name().lexeme().equals(memberName)) continue;
-            details.add("external " + SymbolIndex.signature(method.name().lexeme(),
-                    method.typeDescriptor(),
-                    method.parameters().stream().map(Token::lexeme).toList()));
+            details.add("external "
+                    + SymbolIndex.signature(
+                            method.name().lexeme(),
+                            method.typeDescriptor(),
+                            method.parameters().stream().map(Token::lexeme).toList()));
         }
         for (final var property : facade.staticProperties()) {
             if (!property.isPublic() || !property.name().lexeme().equals(memberName)) continue;
@@ -2290,33 +2448,34 @@ final class LspFeatures {
     }
 
     private static Location javaDefinitionLocation(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final List<Token> tokens, final SymbolIndex symbols, final Token token) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final List<Token> tokens,
+            final SymbolIndex symbols,
+            final Token token) {
         final var ownerName = javaOwnerName(snapshot, path, tokens, symbols, token);
         if (ownerName != null) {
             final var facade = externalClassDeclaration(snapshot, ownerName);
             if (facade != null) {
-                final var memberLocation = externalMemberLocation(
-                        snapshot, facade, token.lexeme());
+                final var memberLocation = externalMemberLocation(snapshot, facade, token.lexeme());
                 if (memberLocation != null) return memberLocation;
             }
             return JavaSourceLocator.locate(
-                    snapshot.javaSourceRoots(), snapshot.javaSourceArchives(),
-                    ownerName, token.lexeme());
+                    snapshot.javaSourceRoots(), snapshot.javaSourceArchives(), ownerName, token.lexeme());
         }
         final var javaClass = javaClassForTypeToken(snapshot, path, symbols, tokens, token);
         if (javaClass == null) return null;
         final var sourceLocation = JavaSourceLocator.locate(
-                snapshot.javaSourceRoots(), snapshot.javaSourceArchives(),
-                javaClass.binaryName(), null);
+                snapshot.javaSourceRoots(), snapshot.javaSourceArchives(), javaClass.binaryName(), null);
         if (sourceLocation != null) return sourceLocation;
         final var facade = externalClassDeclaration(snapshot, javaClass.binaryName());
         return facade == null ? null : declarationLocation(snapshot, facade.name());
     }
 
-    private static Location externalMemberLocation(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                   final Stmt.ExternalClass facade,
-                                                   final String memberName) {
+    private static Location externalMemberLocation(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Stmt.ExternalClass facade,
+            final String memberName) {
         for (final var method : facade.methods()) {
             if (method.isPublic() && method.name().lexeme().equals(memberName)) {
                 final var location = declarationLocation(snapshot, method.name());
@@ -2332,21 +2491,22 @@ final class LspFeatures {
         return null;
     }
 
-    private static Location declarationLocation(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                                final Token token) {
+    private static Location declarationLocation(final ProjectAnalysisWorkspace.Snapshot snapshot, final Token token) {
         if (token == null) return null;
         final var sourcePath = token.span().sourcePath();
-        final var targetPath = sourcePath == null
-                ? null : snapshot.filesByCompilerPath().get(sourcePath);
+        final var targetPath =
+                sourcePath == null ? null : snapshot.filesByCompilerPath().get(sourcePath);
         final var targetText = targetPath == null ? null : snapshot.sourceText().get(targetPath);
         if (targetPath == null || targetText == null) return null;
-        return new Location(targetPath.toUri().toString(),
-                DocumentCoordinates.rangeOf(targetText, token));
+        return new Location(targetPath.toUri().toString(), DocumentCoordinates.rangeOf(targetText, token));
     }
 
-    private static String javaOwnerName(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                        final Path path, final List<Token> tokens,
-                                        final SymbolIndex symbols, final Token token) {
+    private static String javaOwnerName(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final List<Token> tokens,
+            final SymbolIndex symbols,
+            final Token token) {
         final var index = tokens.indexOf(token);
         if (index <= 0) return null;
         final var dot = previousSignificantTokenIndex(tokens, index);
@@ -2375,8 +2535,11 @@ final class LspFeatures {
     }
 
     private static JavaClassPath.JavaClass javaClassForTypeToken(
-            final ProjectAnalysisWorkspace.Snapshot snapshot, final Path path,
-            final SymbolIndex symbols, final List<Token> tokens, final Token token) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final SymbolIndex symbols,
+            final List<Token> tokens,
+            final Token token) {
         if (token == null) return null;
         final var qualified = qualifiedNameEndingAt(tokens, token);
         if (qualified != null && qualified.indexOf('.') >= 0) {
@@ -2424,7 +2587,7 @@ final class LspFeatures {
         if (binaryName == null || binaryName.isEmpty()) return null;
         try {
             return snapshot.javaClassPath().find(binaryName);
-        } catch (final JavaClassPath.MetadataException _) {
+        } catch (final JavaClassPath.MetadataException ignored2) {
             return null;
         }
     }
@@ -2447,8 +2610,7 @@ final class LspFeatures {
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 if (!(member.declaration() instanceof Stmt.ExternalClass external)) continue;
                 final var name = simpleTypeName(external.name().lexeme());
-                final var qualified = unit.packageName().isEmpty()
-                        ? name : unit.packageName() + "." + name;
+                final var qualified = unit.packageName().isEmpty() ? name : unit.packageName() + "." + name;
                 if (qualified.equals(qualifiedName)) return external;
             }
         }
@@ -2457,23 +2619,24 @@ final class LspFeatures {
 
     private static List<CompletionItem> javaMemberCompletion(
             final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final JavaClassPath.JavaClass javaClass, final boolean staticContext,
+            final JavaClassPath.JavaClass javaClass,
+            final boolean staticContext,
             final String prefix) {
         final var facade = externalClassDeclaration(snapshot, javaClass.binaryName());
-        return facade == null ? javaClassCompletion(javaClass, staticContext, prefix)
+        return facade == null
+                ? javaClassCompletion(javaClass, staticContext, prefix)
                 : externalClassCompletion(facade, staticContext, prefix);
     }
 
     private static List<CompletionItem> externalClassCompletion(
-            final Stmt.ExternalClass declaration, final boolean staticContext,
-            final String prefix) {
+            final Stmt.ExternalClass declaration, final boolean staticContext, final String prefix) {
         final var owner = simpleTypeName(declaration.name().lexeme());
         final var items = new ArrayList<CompletionItem>();
         if (staticContext) {
             for (final var constructor : declaration.constructors()) {
                 if (!constructor.isPublic() || !"new".startsWith(prefix)) continue;
-                final var item = new CompletionItem("new" + parameterList(
-                        constructor.parameters(), constructor.parameterTypes()));
+                final var item = new CompletionItem(
+                        "new" + parameterList(constructor.parameters(), constructor.parameterTypes()));
                 item.setInsertText("new");
                 item.setDetail("&" + owner);
                 item.setKind(CompletionItemKind.Constructor);
@@ -2482,10 +2645,10 @@ final class LspFeatures {
             }
         }
         for (final var method : declaration.methods()) {
-            if (!method.isPublic() || method.isStatic() != staticContext
+            if (!method.isPublic()
+                    || method.isStatic() != staticContext
                     || !method.name().lexeme().startsWith(prefix)) continue;
-            items.add(completionItemForMethod(method.name().lexeme(), method.typeDescriptor(),
-                    method.parameters()));
+            items.add(completionItemForMethod(method.name().lexeme(), method.typeDescriptor(), method.parameters()));
         }
         if (staticContext) {
             for (final var property : declaration.staticProperties()) {
@@ -2506,13 +2669,11 @@ final class LspFeatures {
             final var name = index < names.size() ? names.get(index).lexeme() + ": " : "";
             parameters.add(name + TypeFormatter.format(types.get(index)));
         }
-        return parameters.stream()
-                .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
+        return parameters.stream().collect(java.util.stream.Collectors.joining(", ", "(", ")"));
     }
 
     private static List<CompletionItem> javaClassCompletion(
-            final JavaClassPath.JavaClass javaClass, final boolean staticContext,
-            final String prefix) {
+            final JavaClassPath.JavaClass javaClass, final boolean staticContext, final String prefix) {
         final var owner = simpleTypeName(javaClass.binaryName());
         final var items = new ArrayList<CompletionItem>();
         for (final var method : javaClass.methods()) {
@@ -2520,9 +2681,10 @@ final class LspFeatures {
                 if (!staticContext || !"new".startsWith(prefix)) continue;
                 final var parameters = javaParameters(method);
                 if (parameters == null) continue;
-                final var item = new CompletionItem("new" + parameters.stream()
-                        .map(TypeFormatter::format)
-                        .collect(java.util.stream.Collectors.joining(", ", "(", ")")));
+                final var item = new CompletionItem("new"
+                        + parameters.stream()
+                                .map(TypeFormatter::format)
+                                .collect(java.util.stream.Collectors.joining(", ", "(", ")")));
                 item.setInsertText("new");
                 item.setDetail("&" + owner);
                 item.setKind(CompletionItemKind.Constructor);
@@ -2530,14 +2692,17 @@ final class LspFeatures {
                 items.add(item);
                 continue;
             }
-            if (method.isStatic() != staticContext || method.hasGenericSignature()
+            if (method.isStatic() != staticContext
+                    || method.hasGenericSignature()
                     || !method.name().startsWith(prefix)) continue;
             final var parameters = javaParameters(method);
-            final var returnType = JavaTypeMapping.toZeronReturnType(method.descriptor().returnType());
+            final var returnType =
+                    JavaTypeMapping.toZeronReturnType(method.descriptor().returnType());
             if (parameters == null || returnType == null) continue;
-            final var item = new CompletionItem(method.name() + parameters.stream()
-                    .map(TypeFormatter::format)
-                    .collect(java.util.stream.Collectors.joining(", ", "(", ")")));
+            final var item = new CompletionItem(method.name()
+                    + parameters.stream()
+                            .map(TypeFormatter::format)
+                            .collect(java.util.stream.Collectors.joining(", ", "(", ")")));
             item.setInsertText(method.name());
             item.setDetail(TypeFormatter.format(returnType));
             item.setKind(CompletionItemKind.Method);
@@ -2561,8 +2726,8 @@ final class LspFeatures {
     private static List<TypeDescriptor> javaParameters(final JavaClassPath.JavaMethod method) {
         final var parameters = new ArrayList<TypeDescriptor>();
         for (var index = 0; index < method.descriptor().parameterCount(); index++) {
-            final var mapped = JavaTypeMapping.toZeronMethodType(
-                    method.descriptor().parameterType(index));
+            final var mapped =
+                    JavaTypeMapping.toZeronMethodType(method.descriptor().parameterType(index));
             if (mapped == null) return null;
             parameters.add(mapped);
         }
@@ -2570,18 +2735,17 @@ final class LspFeatures {
     }
 
     private static String javaClassDetail(final JavaClassPath.JavaClass javaClass) {
-        return "external " + (javaClass.isInterface() ? "interface " : "class ")
-                + javaClass.binaryName();
+        return "external " + (javaClass.isInterface() ? "interface " : "class ") + javaClass.binaryName();
     }
 
-    private static String javaMethodDetail(final JavaClassPath.JavaClass owner,
-                                           final JavaClassPath.JavaMethod method) {
+    private static String javaMethodDetail(final JavaClassPath.JavaClass owner, final JavaClassPath.JavaMethod method) {
         final var parameters = new StringBuilder();
         for (var index = 0; index < method.descriptor().parameterCount(); index++) {
             if (index > 0) parameters.append(", ");
             parameters.append(javaTypeName(method.descriptor().parameterType(index)));
         }
-        final var prefix = method.isConstructor() ? "java constructor "
+        final var prefix = method.isConstructor()
+                ? "java constructor "
                 : "external " + (method.isStatic() ? "static " : "") + "fn ";
         final var signature = prefix + owner.binaryName()
                 + (method.isConstructor() ? "" : "." + method.name())
@@ -2589,12 +2753,12 @@ final class LspFeatures {
         final var result = method.isConstructor()
                 ? signature + " -> &" + owner.binaryName()
                 : signature + " -> " + javaTypeName(method.descriptor().returnType());
-        return method.exceptionTypes().isEmpty() ? result
+        return method.exceptionTypes().isEmpty()
+                ? result
                 : result + " throws " + String.join(", ", method.exceptionTypes());
     }
 
-    private static String javaFieldDetail(final JavaClassPath.JavaClass owner,
-                                          final JavaClassPath.JavaField field) {
+    private static String javaFieldDetail(final JavaClassPath.JavaClass owner, final JavaClassPath.JavaField field) {
         return "java " + (field.isStatic() ? "static " : "") + "field "
                 + owner.binaryName() + "." + field.name() + ": "
                 + javaTypeName(field.descriptor());
@@ -2613,9 +2777,10 @@ final class LspFeatures {
             case "Z" -> "boolean";
             case "C" -> "char";
             case "S" -> "short";
-            default -> descriptor.startsWith("L") && descriptor.endsWith(";")
-                    ? descriptor.substring(1, descriptor.length() - 1).replace('/', '.')
-                    : type.displayName();
+            default ->
+                descriptor.startsWith("L") && descriptor.endsWith(";")
+                        ? descriptor.substring(1, descriptor.length() - 1).replace('/', '.')
+                        : type.displayName();
         };
     }
 
@@ -2639,47 +2804,90 @@ final class LspFeatures {
         private final ProjectAnalysisWorkspace.Snapshot snapshot;
 
         boolean isLocal(final Symbol symbol) {
-            return symbol != null && symbol.token() != null
-                    && localSymbols.get(symbol.token()) == symbol;
+            return symbol != null && symbol.token() != null && localSymbols.get(symbol.token()) == symbol;
         }
 
-        private record TypeParameterScope(Path path, String name, TypeParameterDescriptor parameter,
-                                          int start, int end) {}
+        private record TypeParameterScope(
+                Path path, String name, TypeParameterDescriptor parameter, int start, int end) {}
 
         private record Owner(String packageName, String namespace) {}
 
         private Owner owner(final String qualifiedOwner, final ResolutionResult resolution) {
             final var ownerPackage = resolution.typePackages().get(qualifiedOwner);
             if (ownerPackage != null) {
-                return new Owner(ownerPackage, qualifiedOwner.substring(
-                        ownerPackage.isEmpty() ? 0 : ownerPackage.length() + 1));
+                return new Owner(
+                        ownerPackage, qualifiedOwner.substring(ownerPackage.isEmpty() ? 0 : ownerPackage.length() + 1));
             }
             final var namespace = namespacesByOwner.get(qualifiedOwner);
             if (namespace != null) {
-                return new Owner(qualifiedOwner.length() == namespace.length() ? ""
-                        : qualifiedOwner.substring(0, qualifiedOwner.length() - namespace.length() - 1),
+                return new Owner(
+                        qualifiedOwner.length() == namespace.length()
+                                ? ""
+                                : qualifiedOwner.substring(0, qualifiedOwner.length() - namespace.length() - 1),
                         namespace);
             }
             return new Owner(qualifiedOwner, null);
         }
 
-        private record Symbol(String name, String qualifiedName, String packageName,
-                              String namespaceName, String detail, CompletionItemKind kind,
-                              Token token, Path path, boolean isPublic, String completionLabel,
-                              String completionDetail) {
-            private Symbol(final String name, final String qualifiedName, final String packageName,
-                           final String namespaceName, final String detail, final CompletionItemKind kind,
-                           final Token token, final Path path, final boolean isPublic) {
-                this(name, qualifiedName, packageName, namespaceName, detail, kind, token, path,
-                        isPublic, name, detail);
+        private record Symbol(
+                String name,
+                String qualifiedName,
+                String packageName,
+                String namespaceName,
+                String detail,
+                CompletionItemKind kind,
+                Token token,
+                Path path,
+                boolean isPublic,
+                String completionLabel,
+                String completionDetail) {
+            private Symbol(
+                    final String name,
+                    final String qualifiedName,
+                    final String packageName,
+                    final String namespaceName,
+                    final String detail,
+                    final CompletionItemKind kind,
+                    final Token token,
+                    final Path path,
+                    final boolean isPublic) {
+                this(
+                        name,
+                        qualifiedName,
+                        packageName,
+                        namespaceName,
+                        detail,
+                        kind,
+                        token,
+                        path,
+                        isPublic,
+                        name,
+                        detail);
             }
 
-            private Symbol(final String name, final String qualifiedName, final String packageName,
-                           final String namespaceName, final String detail, final CompletionItemKind kind,
-                           final Token token, final Path path, final boolean isPublic,
-                           final String completionLabel) {
-                this(name, qualifiedName, packageName, namespaceName, detail, kind, token, path,
-                        isPublic, completionLabel, detail);
+            private Symbol(
+                    final String name,
+                    final String qualifiedName,
+                    final String packageName,
+                    final String namespaceName,
+                    final String detail,
+                    final CompletionItemKind kind,
+                    final Token token,
+                    final Path path,
+                    final boolean isPublic,
+                    final String completionLabel) {
+                this(
+                        name,
+                        qualifiedName,
+                        packageName,
+                        namespaceName,
+                        detail,
+                        kind,
+                        token,
+                        path,
+                        isPublic,
+                        completionLabel,
+                        detail);
             }
         }
 
@@ -2692,8 +2900,8 @@ final class LspFeatures {
                     final var qualifiedName = namespaced.qualifiedName();
                     final var separator = qualifiedName.lastIndexOf('.');
                     if (separator > 0) {
-                        namespacesByOwner.putIfAbsent(qualifiedName.substring(0, separator),
-                                namespaced.namespaceName());
+                        namespacesByOwner.putIfAbsent(
+                                qualifiedName.substring(0, separator), namespaced.namespaceName());
                     }
                 }
             }
@@ -2707,8 +2915,7 @@ final class LspFeatures {
                 for (final var declaration : library.declarations()) {
                     if (!(declaration instanceof ZeronLibraryIndex.EffectAliasExport alias)) continue;
                     final var name = simpleTypeName(alias.qualifiedName());
-                    effectAliasDetails.putIfAbsent(name,
-                            formatEffectAliasDetail(name, alias.expansion()));
+                    effectAliasDetails.putIfAbsent(name, formatEffectAliasDetail(name, alias.expansion()));
                 }
             }
             // Bundled standard-library units are compiled but are not project units. Index them
@@ -2729,15 +2936,19 @@ final class LspFeatures {
             for (final var unit : snapshot.previewUnits()) {
                 for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                     if (member.declaration() instanceof Stmt.ClassDecl clazz && clazz.isEffect()) {
-                        bundledEffectDetails.putIfAbsent(simpleTypeName(clazz.name().lexeme()),
+                        bundledEffectDetails.putIfAbsent(
+                                simpleTypeName(clazz.name().lexeme()),
                                 "effect " + simpleTypeName(clazz.name().lexeme())
                                         + formatTypeParameters(clazz.typeParameters())
-                                        + (clazz.responseType() == null ? ""
-                                        : " responds " + TypeFormatter.format(clazz.responseType())));
+                                        + (clazz.responseType() == null
+                                                ? ""
+                                                : " responds " + TypeFormatter.format(clazz.responseType())));
                     } else if (member.declaration() instanceof Stmt.EffectAliasDecl alias) {
                         final var name = simpleTypeName(alias.name().lexeme());
-                        effectAliasDetails.putIfAbsent(name, formatEffectAliasDetail(name,
-                                alias.isResolved() ? alias.expansion() : alias.members()));
+                        effectAliasDetails.putIfAbsent(
+                                name,
+                                formatEffectAliasDetail(
+                                        name, alias.isResolved() ? alias.expansion() : alias.members()));
                     }
                 }
             }
@@ -2756,12 +2967,22 @@ final class LspFeatures {
             for (final var qualifiedName : catalog.typeNames()) {
                 if (byQualifiedName.containsKey(qualifiedName)) continue;
                 final var split = splitQualifiedName(qualifiedName);
-                final var declaration = catalog.findTypeDeclaration(qualifiedName).orElse(null);
-                final var detail = declaration == null
-                        ? codeModelTypeDetail(split[0], split[1])
-                        : catalogTypeDetail(declaration);
-                add(new Symbol(split[1], qualifiedName, split[0], null, detail,
-                        CompletionItemKind.Class, null, null, true, split[1], detail));
+                final var declaration =
+                        catalog.findTypeDeclaration(qualifiedName).orElse(null);
+                final var detail =
+                        declaration == null ? codeModelTypeDetail(split[0], split[1]) : catalogTypeDetail(declaration);
+                add(new Symbol(
+                        split[1],
+                        qualifiedName,
+                        split[0],
+                        null,
+                        detail,
+                        CompletionItemKind.Class,
+                        null,
+                        null,
+                        true,
+                        split[1],
+                        detail));
             }
         }
 
@@ -2769,32 +2990,32 @@ final class LspFeatures {
             final var name = simpleTypeName(declaration.qualifiedName());
             final var typeParameters = formatCatalogTypeParameters(declaration.typeParameters());
             return switch (declaration.kind()) {
-                case CLASS -> (declaration.immutable() ? "immutable " : "") + "class "
-                        + name + typeParameters;
+                case CLASS -> (declaration.immutable() ? "immutable " : "") + "class " + name + typeParameters;
                 case CONTRACT -> "contract " + name + typeParameters;
                 case SUM, PRODUCT -> "type " + name + typeParameters;
                 case NEWTYPE -> "newtype " + name + typeParameters;
             };
         }
 
-        private static String formatCatalogTypeParameters(
-                final List<PublicMemberCatalog.TypeParameter> parameters) {
+        private static String formatCatalogTypeParameters(final List<PublicMemberCatalog.TypeParameter> parameters) {
             if (parameters.isEmpty()) return "";
-            return parameters.stream().map(parameter -> {
-                final var bounds = new ArrayList<String>();
-                for (int index = 0; index < parameter.bounds().size(); index++) {
-                    bounds.add((parameter.isCanonicalBound(index) ? "canonical " : "")
-                            + LspFeatures.formatType(parameter.bounds().get(index)));
-                }
-                final var markers = new ArrayList<String>();
-                if (parameter.admitsNullableArguments()) markers.add("nullable");
-                if (parameter.admitsMutableArguments()) markers.add("mutable");
-                if (parameter.effectKind()) markers.add("effect");
-                if (parameter.effectRowKind()) markers.add("effect...");
-                return parameter.name()
-                        + (bounds.isEmpty() ? "" : ": " + String.join(" + ", bounds))
-                        + (markers.isEmpty() ? "" : " admits " + String.join(" + ", markers));
-            }).collect(java.util.stream.Collectors.joining(", ", "<", ">"));
+            return parameters.stream()
+                    .map(parameter -> {
+                        final var bounds = new ArrayList<String>();
+                        for (int index = 0; index < parameter.bounds().size(); index++) {
+                            bounds.add((parameter.isCanonicalBound(index) ? "canonical " : "")
+                                    + LspFeatures.formatType(parameter.bounds().get(index)));
+                        }
+                        final var markers = new ArrayList<String>();
+                        if (parameter.admitsNullableArguments()) markers.add("nullable");
+                        if (parameter.admitsMutableArguments()) markers.add("mutable");
+                        if (parameter.effectKind()) markers.add("effect");
+                        if (parameter.effectRowKind()) markers.add("effect...");
+                        return parameter.name()
+                                + (bounds.isEmpty() ? "" : ": " + String.join(" + ", bounds))
+                                + (markers.isEmpty() ? "" : " admits " + String.join(" + ", markers));
+                    })
+                    .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
         }
 
         private void indexResolvedValues(final ResolutionResult resolution) {
@@ -2810,11 +3031,19 @@ final class LspFeatures {
                 final var ownerInfo = owner(owner, resolution);
                 final var packageName = ownerInfo.packageName();
                 final var namespace = ownerInfo.namespace();
-                final var detail = "value " + name + ": "
-                        + TypeFormatter.format(declaration.type());
-                final var symbol = new Symbol(name, qualifiedName, packageName, namespace, detail,
-                        CompletionItemKind.Variable, symbolToken, null, declaration.isPublic(),
-                        name, TypeFormatter.format(declaration.type()));
+                final var detail = "value " + name + ": " + TypeFormatter.format(declaration.type());
+                final var symbol = new Symbol(
+                        name,
+                        qualifiedName,
+                        packageName,
+                        namespace,
+                        detail,
+                        CompletionItemKind.Variable,
+                        symbolToken,
+                        null,
+                        declaration.isPublic(),
+                        name,
+                        TypeFormatter.format(declaration.type()));
                 add(symbol);
                 byToken.put(symbolToken, symbol);
             }
@@ -2827,8 +3056,7 @@ final class LspFeatures {
                 for (var index = 0; index < tokens.size(); index++) {
                     if (tokens.get(index).type() != TokenType.IDENTIFIER
                             || !tokens.get(index).lexeme().equals("matches")) continue;
-                    if (index + 1 >= tokens.size()
-                            || tokens.get(index + 1).type() != TokenType.IDENTIFIER) continue;
+                    if (index + 1 >= tokens.size() || tokens.get(index + 1).type() != TokenType.IDENTIFIER) continue;
                     var open = -1;
                     for (var cursor = index + 1; cursor < tokens.size(); cursor++) {
                         final var type = tokens.get(cursor).type();
@@ -2836,7 +3064,8 @@ final class LspFeatures {
                             open = cursor;
                             break;
                         }
-                        if (type == TokenType.SEMICOLON || type == TokenType.LEFT_BRACE
+                        if (type == TokenType.SEMICOLON
+                                || type == TokenType.LEFT_BRACE
                                 || type == TokenType.RIGHT_BRACE) break;
                     }
                     if (open < 0) continue;
@@ -2853,15 +3082,25 @@ final class LspFeatures {
                             if (depth == 0) break;
                             continue;
                         }
-                        if (type != TokenType.IDENTIFIER || depth == 0
+                        if (type != TokenType.IDENTIFIER
+                                || depth == 0
                                 || token.lexeme().equals("_")) continue;
                         final var next = cursor + 1 < tokens.size()
-                                ? tokens.get(cursor + 1).type() : TokenType.EOF;
+                                ? tokens.get(cursor + 1).type()
+                                : TokenType.EOF;
                         if (next == TokenType.LEFT_PAREN || next == TokenType.DOT) continue;
-                        final var symbol = new Symbol(token.lexeme(), token.lexeme(),
-                                packagesByPath.getOrDefault(path, ""), null,
-                                "value " + token.lexeme(), CompletionItemKind.Variable,
-                                token, path, false, token.lexeme(), "");
+                        final var symbol = new Symbol(
+                                token.lexeme(),
+                                token.lexeme(),
+                                packagesByPath.getOrDefault(path, ""),
+                                null,
+                                "value " + token.lexeme(),
+                                CompletionItemKind.Variable,
+                                token,
+                                path,
+                                false,
+                                token.lexeme(),
+                                "");
                         if (byToken.putIfAbsent(token, symbol) == null) {
                             localSymbols.put(token, symbol);
                         }
@@ -2882,18 +3121,25 @@ final class LspFeatures {
                 final var type = resolution.referenceType(entry.getKey());
                 if (type == null) continue;
                 final var formattedType = formatHoverType(type, resolution);
-                final var symbol = new Symbol(target.lexeme(), target.lexeme(),
-                        packagesByPath.getOrDefault(path, ""), null,
+                final var symbol = new Symbol(
+                        target.lexeme(),
+                        target.lexeme(),
+                        packagesByPath.getOrDefault(path, ""),
+                        null,
                         "value " + target.lexeme() + ": " + formattedType,
-                        CompletionItemKind.Variable, target, path, false,
-                        target.lexeme(), formattedType);
+                        CompletionItemKind.Variable,
+                        target,
+                        path,
+                        false,
+                        target.lexeme(),
+                        formattedType);
                 byToken.put(target, symbol);
                 localSymbols.put(target, symbol);
             }
         }
 
-        List<CompletionItem> lexicalCompletions(final Path path, final List<Token> tokens,
-                                                final int offset, final String prefix) {
+        List<CompletionItem> lexicalCompletions(
+                final Path path, final List<Token> tokens, final int offset, final String prefix) {
             final var items = new LinkedHashMap<String, CompletionItem>();
             final var bracePairs = bracePairs(tokens);
             for (final var symbol : localSymbols.values()) {
@@ -2910,26 +3156,32 @@ final class LspFeatures {
             }
             final var owner = enclosingReceiverOwner(path, tokens, bracePairs, offset);
             if (owner instanceof Stmt.ClassDecl declaration) {
-                declaration.fields().forEach(field ->
-                        addMemberCompletion(items, field.name(), field.type(),
-                                CompletionItemKind.Field, prefix));
-                declaration.dataComponents().forEach(component ->
-                        addMemberCompletion(items, component.name(), component.type(),
-                                CompletionItemKind.Field, prefix));
-                declaration.properties().forEach(property ->
-                        addMemberCompletion(items, property.name(), property.type(),
-                                CompletionItemKind.Property, prefix));
+                declaration
+                        .fields()
+                        .forEach(field -> addMemberCompletion(
+                                items, field.name(), field.type(), CompletionItemKind.Field, prefix));
+                declaration
+                        .dataComponents()
+                        .forEach(component -> addMemberCompletion(
+                                items, component.name(), component.type(), CompletionItemKind.Field, prefix));
+                declaration
+                        .properties()
+                        .forEach(property -> addMemberCompletion(
+                                items, property.name(), property.type(), CompletionItemKind.Property, prefix));
             } else if (owner instanceof Stmt.ContractDecl declaration) {
-                declaration.properties().forEach(property ->
-                        addMemberCompletion(items, property.name(), property.type(),
-                                CompletionItemKind.Property, prefix));
+                declaration
+                        .properties()
+                        .forEach(property -> addMemberCompletion(
+                                items, property.name(), property.type(), CompletionItemKind.Property, prefix));
             }
             return List.copyOf(items.values());
         }
 
         private static void addMemberCompletion(
-                final Map<String, CompletionItem> items, final Token name,
-                final TypeDescriptor type, final CompletionItemKind kind,
+                final Map<String, CompletionItem> items,
+                final Token name,
+                final TypeDescriptor type,
+                final CompletionItemKind kind,
                 final String prefix) {
             if (!name.lexeme().startsWith(prefix)) return;
             final var item = new CompletionItem(name.lexeme());
@@ -2939,8 +3191,8 @@ final class LspFeatures {
             items.putIfAbsent(name.lexeme(), item);
         }
 
-        private Stmt enclosingReceiverOwner(final Path path, final List<Token> tokens,
-                                            final List<int[]> bracePairs, final int offset) {
+        private Stmt enclosingReceiverOwner(
+                final Path path, final List<Token> tokens, final List<int[]> bracePairs, final int offset) {
             Stmt owner = null;
             var ownerWidth = Integer.MAX_VALUE;
             for (final var pair : bracePairs) {
@@ -2960,8 +3212,8 @@ final class LspFeatures {
         private static Token receiverOwnerName(final List<Token> tokens, final int openBrace) {
             for (var index = openBrace - 1; index >= 0; index--) {
                 final var type = tokens.get(index).type();
-                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE
-                        || type == TokenType.SEMICOLON) return null;
+                if (type == TokenType.LEFT_BRACE || type == TokenType.RIGHT_BRACE || type == TokenType.SEMICOLON)
+                    return null;
                 if (type != TokenType.CLASS && type != TokenType.CONTRACT) continue;
                 for (var nameIndex = index + 1; nameIndex < openBrace; nameIndex++) {
                     if (tokens.get(nameIndex).type() == TokenType.IDENTIFIER) {
@@ -2982,9 +3234,12 @@ final class LspFeatures {
                     opens.push(index);
                 } else if (type == TokenType.RIGHT_BRACE && !opens.isEmpty()) {
                     final var open = opens.pop();
-                    pairs.add(new int[]{open, index,
-                            tokens.get(open).span().start().offset(),
-                            tokens.get(index).span().start().offset()});
+                    pairs.add(new int[] {
+                        open,
+                        index,
+                        tokens.get(open).span().start().offset(),
+                        tokens.get(index).span().start().offset()
+                    });
                 }
             }
             return pairs;
@@ -3004,25 +3259,38 @@ final class LspFeatures {
         private void indexResolvedExtensions(final ResolutionResult resolution) {
             for (final var extension : resolution.extensions()) {
                 if (byToken.containsKey(extension.name())) continue;
-                final var qualifiedName = resolution.functionNamesByDeclaration().get(extension.name());
+                final var qualifiedName =
+                        resolution.functionNamesByDeclaration().get(extension.name());
                 if (qualifiedName == null) continue;
                 final var separator = qualifiedName.lastIndexOf('.');
                 final var owner = separator < 0 ? "" : qualifiedName.substring(0, separator);
                 final var ownerInfo = owner(owner, resolution);
                 final var packageName = ownerInfo.packageName();
                 final var namespace = ownerInfo.namespace();
-                final var parameterNames = extension.parameters().stream().map(Token::lexeme).toList();
+                final var parameterNames =
+                        extension.parameters().stream().map(Token::lexeme).toList();
                 recordParameterNames(qualifiedName, parameterNames);
-                final var symbol = new Symbol(extension.name().lexeme(), qualifiedName,
-                        packageName, namespace,
+                final var symbol = new Symbol(
+                        extension.name().lexeme(),
+                        qualifiedName,
+                        packageName,
+                        namespace,
                         "extension on " + TypeFormatter.format(extension.receiverType())
-                                + ":\n" + signature(extension.name().lexeme(),
-                                        extension.typeDescriptor(), parameterNames),
+                                + ":\n"
+                                + signature(extension.name().lexeme(), extension.typeDescriptor(), parameterNames),
                         extension.property() ? CompletionItemKind.Property : CompletionItemKind.Method,
-                        extension.name(), null, extension.isPublic(),
-                        extension.property() ? extension.name().lexeme()
-                                : callableLabel(extension.name().lexeme(), extension.typeDescriptor(),
-                                        extension.parameters().stream().skip(1).map(Token::lexeme).toList()),
+                        extension.name(),
+                        null,
+                        extension.isPublic(),
+                        extension.property()
+                                ? extension.name().lexeme()
+                                : callableLabel(
+                                        extension.name().lexeme(),
+                                        extension.typeDescriptor(),
+                                        extension.parameters().stream()
+                                                .skip(1)
+                                                .map(Token::lexeme)
+                                                .toList()),
                         TypeFormatter.format(extension.typeDescriptor().returnType()));
                 add(symbol);
                 byToken.put(extension.name(), symbol);
@@ -3038,23 +3306,29 @@ final class LspFeatures {
                 if (symbolToken == null || !resolution.globalSymbolTable().containsFunction(symbolToken)) continue;
                 final var binding = resolution.globalSymbolTable().getFunction(symbolToken);
                 final var functionType = (FunctionDescriptor) binding.type();
-                final var declaration = binding.declaration();
-                final var isPublic = declaration instanceof Stmt.FunctionDeclaration function
-                        && function.isPublic();
+                final var declaration = resolution.globalSymbolTable().declarationOf(binding);
+                final var isPublic = declaration instanceof Stmt.FunctionDeclaration function && function.isPublic();
                 final var separator = qualifiedName.lastIndexOf('.');
                 if (separator < 0) continue;
                 final var ownerInfo = owner(qualifiedName.substring(0, separator), resolution);
                 final var packageName = ownerInfo.packageName();
                 final var namespace = ownerInfo.namespace();
                 final var parameterNames = declaration instanceof Stmt.FunctionDeclaration function
-                        ? function.parameters().stream().map(Token::lexeme).toList() : List.<String>of();
+                        ? function.parameters().stream().map(Token::lexeme).toList()
+                        : List.<String>of();
                 recordParameterNames(qualifiedName, parameterNames);
-                final var predicatePrefix = declaration instanceof Stmt.Function function
-                        && function.predicate() ? "predicate " : "";
-                add(new Symbol(declarationToken.lexeme(), qualifiedName, packageName, namespace,
+                final var predicatePrefix =
+                        declaration instanceof Stmt.Function function && function.predicate() ? "predicate " : "";
+                add(new Symbol(
+                        declarationToken.lexeme(),
+                        qualifiedName,
+                        packageName,
+                        namespace,
                         predicatePrefix + signature(declarationToken.lexeme(), functionType, parameterNames),
                         CompletionItemKind.Function,
-                        declarationToken, null, isPublic,
+                        declarationToken,
+                        null,
+                        isPublic,
                         callableLabel(declarationToken.lexeme(), functionType, parameterNames),
                         TypeFormatter.format(functionType.returnType())));
             }
@@ -3076,19 +3350,17 @@ final class LspFeatures {
 
         private void indexUnit(final CompilationUnit unit, final Path path) {
             final var witnessMethods = new IdentityHashMap<Token, String>();
-            final var indexedWitnesses = java.util.Collections.newSetFromMap(
-                    new IdentityHashMap<Stmt.Witness, Boolean>());
+            final var indexedWitnesses =
+                    java.util.Collections.newSetFromMap(new IdentityHashMap<Stmt.Witness, Boolean>());
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
-                if (member.declaration() instanceof Stmt.Witness witness
-                        && indexedWitnesses.add(witness)) {
+                if (member.declaration() instanceof Stmt.Witness witness && indexedWitnesses.add(witness)) {
                     indexWitnessMethods(witness, witness.targetType(), witnessMethods);
                 } else if (member.declaration() instanceof Stmt.ClassDecl declaration) {
-                    declaration.higherKindedImplementations().forEach(witness ->
-                            {
-                                if (indexedWitnesses.add(witness)) {
-                                    indexWitnessMethods(witness, witness.targetType(), witnessMethods);
-                                }
-                            });
+                    declaration.higherKindedImplementations().forEach(witness -> {
+                        if (indexedWitnesses.add(witness)) {
+                            indexWitnessMethods(witness, witness.targetType(), witnessMethods);
+                        }
+                    });
                 }
             }
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
@@ -3098,28 +3370,39 @@ final class LspFeatures {
                 if (declaration instanceof Stmt.AnnotationDeclaration value) {
                     final var qualified = namespace == null
                             ? qualify(unit.packageName(), value.name().lexeme())
-                            : NamespaceMembers.qualifiedName(unit.packageName(), namespace,
-                                    value.name().lexeme());
-                    final var targets = value.targets().stream().map(Enum::name)
-                            .collect(java.util.stream.Collectors.joining(", "));
-                    final var symbol = new Symbol(value.name().lexeme(), qualified, unit.packageName(),
-                            namespace, "annotation @" + value.name().lexeme() + " on " + targets,
-                            CompletionItemKind.Interface, value.name(), path, value.isPublic());
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(), namespace, value.name().lexeme());
+                    final var targets =
+                            value.targets().stream().map(Enum::name).collect(java.util.stream.Collectors.joining(", "));
+                    final var symbol = new Symbol(
+                            value.name().lexeme(),
+                            qualified,
+                            unit.packageName(),
+                            namespace,
+                            "annotation @" + value.name().lexeme() + " on " + targets,
+                            CompletionItemKind.Interface,
+                            value.name(),
+                            path,
+                            value.isPublic());
                     annotationsByQualifiedName.putIfAbsent(qualified, symbol);
                     byToken.put(value.name(), symbol);
                 } else if (declaration instanceof Stmt.ClassDecl value) {
                     if (value.isEffect()) {
                         final var typeParameters = formatTypeParameters(value.typeParameters());
                         final var response = value.responseType() == null
-                                ? "" : " responds " + TypeFormatter.format(value.responseType());
-                        addType(value.name(), unit.packageName(), value.isPublic(), path,
-                                "effect", typeParameters,
-                                "effect " + simpleTypeName(value.name().lexeme()) + typeParameters
-                                        + response);
+                                ? ""
+                                : " responds " + TypeFormatter.format(value.responseType());
+                        addType(
+                                value.name(),
+                                unit.packageName(),
+                                value.isPublic(),
+                                path,
+                                "effect",
+                                typeParameters,
+                                "effect " + simpleTypeName(value.name().lexeme()) + typeParameters + response);
                     } else {
                         final var implementations = java.util.stream.Stream.concat(
-                                        value.contractUses().stream(),
-                                        value.higherKindedContractUses().stream())
+                                        value.contractUses().stream(), value.higherKindedContractUses().stream())
                                 .map(contractUse -> formatContractUse(contractUse, unit))
                                 .collect(java.util.stream.Collectors.joining(", "));
                         final var typeParameters = formatTypeParameters(value.typeParameters());
@@ -3131,115 +3414,207 @@ final class LspFeatures {
                                 : "";
                         final var declarationKind = (value.immutable() ? "immutable " : "")
                                 + (value.dataClass() ? "data class " : "class ");
-                        addType(value.name(), unit.packageName(), value.isPublic(), path,
-                                value.dataClass() ? "data class" : "class", typeParameters,
-                                declarationKind + simpleTypeName(value.name().lexeme())
-                                        + typeParameters + components + (implementations.isBlank() ? "" : " is ")
+                        addType(
+                                value.name(),
+                                unit.packageName(),
+                                value.isPublic(),
+                                path,
+                                value.dataClass() ? "data class" : "class",
+                                typeParameters,
+                                declarationKind
+                                        + simpleTypeName(value.name().lexeme())
+                                        + typeParameters
+                                        + components
+                                        + (implementations.isBlank() ? "" : " is ")
                                         + implementations);
                     }
                     if (value.constructor() != null) {
                         final var ownerType = value.typeParameters().isEmpty()
                                 ? TypeDescriptor.ofName(value.name().lexeme())
-                                : TypeDescriptor.genericOf(TypeDescriptor.ofName(value.name().lexeme()),
+                                : TypeDescriptor.genericOf(
+                                        TypeDescriptor.ofName(value.name().lexeme()),
                                         value.typeParameters().stream()
-                                                .map(parameter -> (TypeDescriptor) parameter).toList());
-                        final var constructorType = TypeDescriptor.genericFunctionOf("new",
+                                                .map(parameter -> (TypeDescriptor) parameter)
+                                                .toList());
+                        final var constructorType = TypeDescriptor.genericFunctionOf(
+                                "new",
                                 new ReferenceDescriptor(ownerType),
                                 value.canonicalConstructorTypes(),
                                 value.typeParameters());
-                        addConstructor(value.constructor().name(), constructorType,
-                                unit.packageName(), value.name().lexeme(), path,
+                        addConstructor(
+                                value.constructor().name(),
+                                constructorType,
+                                unit.packageName(),
+                                value.name().lexeme(),
+                                path,
                                 value.constructor().isPublic());
                     }
-                    value.methods().stream().filter(Stmt.Method::isPublic)
-                            .forEach(method -> addMethod(method.name(), method.typeDescriptor(),
-                                    unit.packageName(), value.name().lexeme(), path,
-                                    method.parameters().stream().map(Token::lexeme).toList()));
-                    value.fields().forEach(field -> byToken.putIfAbsent(field.name(),
-                            new Symbol(field.name().lexeme(),
-                                    value.name().lexeme() + "." + field.name().lexeme(),
-                                    unit.packageName(), null,
-                                    "field " + field.name().lexeme() + ": "
-                                            + TypeFormatter.format(field.type()),
-                                    CompletionItemKind.Field, field.name(), path, false,
-                                    field.name().lexeme(), TypeFormatter.format(field.type()))));
-                    value.dataComponents().forEach(component -> byToken.putIfAbsent(component.name(),
-                            new Symbol(component.name().lexeme(),
-                                    value.name().lexeme() + "." + component.name().lexeme(),
-                                    unit.packageName(), null,
-                                    "field " + component.name().lexeme() + ": "
-                                            + TypeFormatter.format(component.type()),
-                                    CompletionItemKind.Field, component.name(), path, false,
-                                    component.name().lexeme(),
-                                    TypeFormatter.format(component.type()))));
-                    value.properties().stream().filter(Stmt.Property::isPublic)
-                            .forEach(property -> add(new Symbol(property.name().lexeme(),
-                                    value.name().lexeme() + "." + property.name().lexeme(),
-                                    unit.packageName(), null,
+                    value.methods().stream()
+                            .filter(Stmt.Method::isPublic)
+                            .forEach(method -> addMethod(
+                                    method.name(),
+                                    method.typeDescriptor(),
+                                    unit.packageName(),
+                                    value.name().lexeme(),
+                                    path,
+                                    method.parameters().stream()
+                                            .map(Token::lexeme)
+                                            .toList()));
+                    value.fields()
+                            .forEach(field -> byToken.putIfAbsent(
+                                    field.name(),
+                                    new Symbol(
+                                            field.name().lexeme(),
+                                            value.name().lexeme() + "."
+                                                    + field.name().lexeme(),
+                                            unit.packageName(),
+                                            null,
+                                            "field " + field.name().lexeme() + ": "
+                                                    + TypeFormatter.format(field.type()),
+                                            CompletionItemKind.Field,
+                                            field.name(),
+                                            path,
+                                            false,
+                                            field.name().lexeme(),
+                                            TypeFormatter.format(field.type()))));
+                    value.dataComponents()
+                            .forEach(component -> byToken.putIfAbsent(
+                                    component.name(),
+                                    new Symbol(
+                                            component.name().lexeme(),
+                                            value.name().lexeme() + "."
+                                                    + component.name().lexeme(),
+                                            unit.packageName(),
+                                            null,
+                                            "field " + component.name().lexeme() + ": "
+                                                    + TypeFormatter.format(component.type()),
+                                            CompletionItemKind.Field,
+                                            component.name(),
+                                            path,
+                                            false,
+                                            component.name().lexeme(),
+                                            TypeFormatter.format(component.type()))));
+                    value.properties().stream()
+                            .filter(Stmt.Property::isPublic)
+                            .forEach(property -> add(new Symbol(
+                                    property.name().lexeme(),
+                                    value.name().lexeme() + "."
+                                            + property.name().lexeme(),
+                                    unit.packageName(),
+                                    null,
                                     "property " + property.name().lexeme() + ": "
                                             + TypeFormatter.format(property.type()),
-                                    CompletionItemKind.Property, property.name(), path, true,
-                                    property.name().lexeme(), TypeFormatter.format(property.type()))));
-                    value.patterns().stream().filter(Stmt.Pattern::isPublic)
-                            .forEach(pattern -> add(new Symbol(pattern.name().lexeme(),
+                                    CompletionItemKind.Property,
+                                    property.name(),
+                                    path,
+                                    true,
+                                    property.name().lexeme(),
+                                    TypeFormatter.format(property.type()))));
+                    value.patterns().stream()
+                            .filter(Stmt.Pattern::isPublic)
+                            .forEach(pattern -> add(new Symbol(
+                                    pattern.name().lexeme(),
                                     value.name().lexeme() + "." + pattern.name().lexeme(),
-                                    unit.packageName(), null,
+                                    unit.packageName(),
+                                    null,
                                     "pattern " + pattern.name().lexeme()
                                             + pattern.outputs().stream()
                                                     .map(output -> output.name().lexeme() + ": "
                                                             + TypeFormatter.format(output.type()))
-                                                    .collect(java.util.stream.Collectors.joining(
-                                                            ", ", "(", ")")),
-                                    CompletionItemKind.Method, pattern.name(), path, true,
+                                                    .collect(java.util.stream.Collectors.joining(", ", "(", ")")),
+                                    CompletionItemKind.Method,
+                                    pattern.name(),
+                                    path,
+                                    true,
                                     pattern.name().lexeme() + "(...)",
                                     pattern.name().lexeme() + "(...)")));
-                    value.properties().stream().filter(property -> !property.isPublic())
-                            .forEach(property -> byToken.putIfAbsent(property.name(),
-                                    new Symbol(property.name().lexeme(),
-                                            value.name().lexeme() + "." + property.name().lexeme(),
-                                            unit.packageName(), null,
+                    value.properties().stream()
+                            .filter(property -> !property.isPublic())
+                            .forEach(property -> byToken.putIfAbsent(
+                                    property.name(),
+                                    new Symbol(
+                                            property.name().lexeme(),
+                                            value.name().lexeme() + "."
+                                                    + property.name().lexeme(),
+                                            unit.packageName(),
+                                            null,
                                             "property " + property.name().lexeme() + ": "
                                                     + TypeFormatter.format(property.type()),
-                                            CompletionItemKind.Property, property.name(), path, false,
+                                            CompletionItemKind.Property,
+                                            property.name(),
+                                            path,
+                                            false,
                                             property.name().lexeme(),
                                             TypeFormatter.format(property.type()))));
-                    value.namedConstructors().forEach(constructor -> addConstructor(constructor.name(),
-                                    constructor.typeDescriptor(), unit.packageName(),
-                                    value.name().lexeme(), path, constructor.isPublic()));
+                    value.namedConstructors()
+                            .forEach(constructor -> addConstructor(
+                                    constructor.name(),
+                                    constructor.typeDescriptor(),
+                                    unit.packageName(),
+                                    value.name().lexeme(),
+                                    path,
+                                    constructor.isPublic()));
                 } else if (declaration instanceof Stmt.EffectAliasDecl value) {
                     final var name = simpleTypeName(value.name().lexeme());
-                    final var detail = formatEffectAliasDetail(name,
-                            value.isResolved() ? value.expansion() : value.members());
-                    addType(value.name(), unit.packageName(), value.isPublic(), path,
-                            "effect alias", "", detail);
+                    final var detail =
+                            formatEffectAliasDetail(name, value.isResolved() ? value.expansion() : value.members());
+                    addType(value.name(), unit.packageName(), value.isPublic(), path, "effect alias", "", detail);
                     effectAliasDetails.putIfAbsent(name, detail);
                 } else if (declaration instanceof Stmt.ExternalClass value) {
-                    addType(value.name(), unit.packageName(), value.isPublic(), path,
-                            "external class", "", "external class " + simpleTypeName(value.name().lexeme())
-                                    + " = " + value.javaBinaryName());
-                    value.constructors().stream()
-                            .forEach(constructor -> {
-                                final var raisedEffects = constructor.exceptionMappings().stream()
-                                        .map(Stmt.ExternalExceptionMapping::effectType).distinct().toList();
-                                final var type = TypeDescriptor.functionWithEffectsOf(
-                                        constructor.name().lexeme(), TypeDescriptor.ofName(value.name().lexeme()),
-                                        constructor.parameterTypes(), List.of(), raisedEffects);
-                                addConstructor(constructor.name(), type, unit.packageName(),
-                                        value.name().lexeme(), path, "external ",
-                                        constructor.isPublic());
-                            });
-                    value.methods().stream().filter(Stmt.ExternalMethod::isPublic)
-                            .forEach(method -> addMethod(method.name(), method.typeDescriptor(),
-                                    unit.packageName(), value.name().lexeme(), path,
-                                    method.parameters().stream().map(Token::lexeme).toList(), "external "));
-                    value.staticProperties().stream().filter(Stmt.ExternalStaticProperty::isPublic)
-                            .forEach(property -> add(new Symbol(property.name().lexeme(),
+                    addType(
+                            value.name(),
+                            unit.packageName(),
+                            value.isPublic(),
+                            path,
+                            "external class",
+                            "",
+                            "external class " + simpleTypeName(value.name().lexeme()) + " = " + value.javaBinaryName());
+                    value.constructors().stream().forEach(constructor -> {
+                        final var raisedEffects = constructor.exceptionMappings().stream()
+                                .map(Stmt.ExternalExceptionMapping::effectType)
+                                .distinct()
+                                .toList();
+                        final var type = TypeDescriptor.functionWithEffectsOf(
+                                constructor.name().lexeme(),
+                                TypeDescriptor.ofName(value.name().lexeme()),
+                                constructor.parameterTypes(),
+                                List.of(),
+                                raisedEffects);
+                        addConstructor(
+                                constructor.name(),
+                                type,
+                                unit.packageName(),
+                                value.name().lexeme(),
+                                path,
+                                "external ",
+                                constructor.isPublic());
+                    });
+                    value.methods().stream()
+                            .filter(Stmt.ExternalMethod::isPublic)
+                            .forEach(method -> addMethod(
+                                    method.name(),
+                                    method.typeDescriptor(),
+                                    unit.packageName(),
+                                    value.name().lexeme(),
+                                    path,
+                                    method.parameters().stream()
+                                            .map(Token::lexeme)
+                                            .toList(),
+                                    "external "));
+                    value.staticProperties().stream()
+                            .filter(Stmt.ExternalStaticProperty::isPublic)
+                            .forEach(property -> add(new Symbol(
+                                    property.name().lexeme(),
                                     qualify(unit.packageName(), value.name().lexeme()) + "."
                                             + property.name().lexeme(),
-                                    unit.packageName(), null,
-                                    "external static property " + property.name().lexeme() + ": "
-                                            + TypeFormatter.format(property.type()),
-                                    CompletionItemKind.Property, property.name(), path, true,
+                                    unit.packageName(),
+                                    null,
+                                    "external static property "
+                                            + property.name().lexeme() + ": " + TypeFormatter.format(property.type()),
+                                    CompletionItemKind.Property,
+                                    property.name(),
+                                    path,
+                                    true,
                                     property.name().lexeme(),
                                     TypeFormatter.format(property.type()))));
                 } else if (declaration instanceof Stmt.ContractDecl value) {
@@ -3247,123 +3622,218 @@ final class LspFeatures {
                             .map(contractUse -> formatContractUse(contractUse, unit))
                             .collect(java.util.stream.Collectors.joining(", "));
                     final var typeParameters = formatTypeParameters(value.typeParameters());
-                    addType(value.name(), unit.packageName(), value.isPublic(), path,
-                            "contract", typeParameters, "contract " + simpleTypeName(value.name().lexeme())
-                                    + typeParameters + (requirements.isEmpty() ? "" : " : " + requirements));
-                    value.methods().forEach(method -> addMethod(method.name(), method.typeDescriptor(),
-                            unit.packageName(), value.name().lexeme(), path,
-                            method.parameters().stream().map(Token::lexeme).toList()));
+                    addType(
+                            value.name(),
+                            unit.packageName(),
+                            value.isPublic(),
+                            path,
+                            "contract",
+                            typeParameters,
+                            "contract " + simpleTypeName(value.name().lexeme()) + typeParameters
+                                    + (requirements.isEmpty() ? "" : " : " + requirements));
+                    value.methods()
+                            .forEach(method -> addMethod(
+                                    method.name(),
+                                    method.typeDescriptor(),
+                                    unit.packageName(),
+                                    value.name().lexeme(),
+                                    path,
+                                    method.parameters().stream()
+                                            .map(Token::lexeme)
+                                            .toList()));
                     value.methods().forEach(method -> {
                         final var parameterTypes = method.typeDescriptor().parameters();
-                        for (var index = 0; index < method.parameters().size()
-                                && index < parameterTypes.size(); index++) {
+                        for (var index = 0;
+                                index < method.parameters().size() && index < parameterTypes.size();
+                                index++) {
                             final var parameter = method.parameters().get(index);
-                            final var qualifiedName = qualify(unit.packageName(), value.name().lexeme())
-                                    + "." + method.name().lexeme() + "." + parameter.lexeme();
-                            byToken.putIfAbsent(parameter, new Symbol(parameter.lexeme(), qualifiedName,
-                                    unit.packageName(), null,
-                                    "value " + parameter.lexeme() + ": "
-                                            + TypeFormatter.format(parameterTypes.get(index)),
-                                    CompletionItemKind.Variable, parameter, path, true));
+                            final var qualifiedName =
+                                    qualify(unit.packageName(), value.name().lexeme()) + "."
+                                            + method.name().lexeme() + "." + parameter.lexeme();
+                            byToken.putIfAbsent(
+                                    parameter,
+                                    new Symbol(
+                                            parameter.lexeme(),
+                                            qualifiedName,
+                                            unit.packageName(),
+                                            null,
+                                            "value " + parameter.lexeme() + ": "
+                                                    + TypeFormatter.format(parameterTypes.get(index)),
+                                            CompletionItemKind.Variable,
+                                            parameter,
+                                            path,
+                                            true));
                         }
                     });
-                    value.properties().forEach(property -> add(new Symbol(property.name().lexeme(),
-                            value.name().lexeme() + "." + property.name().lexeme(),
-                            unit.packageName(), null,
-                            "property " + property.name().lexeme() + ": "
-                                    + TypeFormatter.format(property.type()),
-                            CompletionItemKind.Property, property.name(), path, true,
-                            property.name().lexeme(), TypeFormatter.format(property.type()))));
+                    value.properties()
+                            .forEach(property -> add(new Symbol(
+                                    property.name().lexeme(),
+                                    value.name().lexeme() + "."
+                                            + property.name().lexeme(),
+                                    unit.packageName(),
+                                    null,
+                                    "property " + property.name().lexeme() + ": "
+                                            + TypeFormatter.format(property.type()),
+                                    CompletionItemKind.Property,
+                                    property.name(),
+                                    path,
+                                    true,
+                                    property.name().lexeme(),
+                                    TypeFormatter.format(property.type()))));
                 } else if (declaration instanceof Stmt.SumDecl value) {
                     final var typeParameters = formatTypeParameters(value.typeParameters());
-                    addType(value.name(), unit.packageName(), value.isPublic(), path, "type",
-                            typeParameters, sumTypeDetail(value));
+                    addType(
+                            value.name(),
+                            unit.packageName(),
+                            value.isPublic(),
+                            path,
+                            "type",
+                            typeParameters,
+                            sumTypeDetail(value));
                     for (final var sumCase : value.cases()) {
                         final var resultType = value.typeParameters().isEmpty()
                                 ? TypeDescriptor.ofName(value.name().lexeme())
-                                : TypeDescriptor.genericOf(TypeDescriptor.ofName(value.name().lexeme()),
+                                : TypeDescriptor.genericOf(
+                                        TypeDescriptor.ofName(value.name().lexeme()),
                                         value.typeParameters().stream()
-                                                .map(parameter -> (TypeDescriptor) parameter).toList());
+                                                .map(parameter -> (TypeDescriptor) parameter)
+                                                .toList());
                         final var constructorTypeParameters =
                                 new ArrayList<TypeParameterDescriptor>(value.typeParameters());
                         constructorTypeParameters.addAll(sumCase.typeParameters());
                         final var constructorType = TypeDescriptor.genericFunctionOf(
-                                sumCase.name().lexeme(), resultType,
-                                sumCase.payloads().stream().map(Stmt.SumPayload::type).toList(),
+                                sumCase.name().lexeme(),
+                                resultType,
+                                sumCase.payloads().stream()
+                                        .map(Stmt.SumPayload::type)
+                                        .toList(),
                                 constructorTypeParameters);
-                        addConstructor(sumCase.name(), constructorType, unit.packageName(),
-                                value.name().lexeme(), path, value.isPublic());
+                        addConstructor(
+                                sumCase.name(),
+                                constructorType,
+                                unit.packageName(),
+                                value.name().lexeme(),
+                                path,
+                                value.isPublic());
                     }
                 } else if (declaration instanceof Stmt.ProductDecl value) {
-                    addType(value.name(), unit.packageName(), value.isPublic(), path, "type",
-                            formatTypeParameters(value.typeParameters()), productTypeDetail(value));
-                    value.components().forEach(component -> add(new Symbol(component.name().lexeme(),
-                            value.name().lexeme() + "." + component.name().lexeme(),
-                            unit.packageName(), null,
-                            "property " + component.name().lexeme() + ": "
-                                    + TypeFormatter.format(component.type()),
-                            CompletionItemKind.Property, component.name(), path, true,
-                            component.name().lexeme(), TypeFormatter.format(component.type()))));
+                    addType(
+                            value.name(),
+                            unit.packageName(),
+                            value.isPublic(),
+                            path,
+                            "type",
+                            formatTypeParameters(value.typeParameters()),
+                            productTypeDetail(value));
+                    value.components()
+                            .forEach(component -> add(new Symbol(
+                                    component.name().lexeme(),
+                                    value.name().lexeme() + "."
+                                            + component.name().lexeme(),
+                                    unit.packageName(),
+                                    null,
+                                    "property " + component.name().lexeme() + ": "
+                                            + TypeFormatter.format(component.type()),
+                                    CompletionItemKind.Property,
+                                    component.name(),
+                                    path,
+                                    true,
+                                    component.name().lexeme(),
+                                    TypeFormatter.format(component.type()))));
                 } else if (declaration instanceof Stmt.NewtypeDecl value) {
                     addType(value.name(), unit.packageName(), value.isPublic(), path, "newtype");
                 } else if (declaration instanceof Stmt.FunctionDeclaration value
                         && value instanceof Stmt.ExtensionMethod extension) {
-                    final var qualified = "extension:" + TypeFormatter.format(extension.receiverType())
-                            + "." + value.name().lexeme();
-                    final var parameterNames = value.parameters().stream().map(Token::lexeme).toList();
+                    final var qualified = "extension:" + TypeFormatter.format(extension.receiverType()) + "."
+                            + value.name().lexeme();
+                    final var parameterNames =
+                            value.parameters().stream().map(Token::lexeme).toList();
                     recordParameterNames(qualified, parameterNames);
-                    byToken.put(value.name(), new Symbol(value.name().lexeme(), qualified,
-                            unit.packageName(), null,
-                            "extension on " + TypeFormatter.format(extension.receiverType())
-                                    + ":\n" + signature(value.name().lexeme(), value.typeDescriptor(),
-                                            parameterNames),
-                            extension.property() ? CompletionItemKind.Property : CompletionItemKind.Method,
-                            value.name(), path, value.isPublic(),
-                            extension.property() ? value.name().lexeme()
-                                    : callableLabel(value.name().lexeme(), value.typeDescriptor(),
-                                            value.parameters().stream().skip(1).map(Token::lexeme).toList()),
-                            TypeFormatter.format(value.typeDescriptor().returnType())));
+                    byToken.put(
+                            value.name(),
+                            new Symbol(
+                                    value.name().lexeme(),
+                                    qualified,
+                                    unit.packageName(),
+                                    null,
+                                    "extension on " + TypeFormatter.format(extension.receiverType())
+                                            + ":\n"
+                                            + signature(value.name().lexeme(), value.typeDescriptor(), parameterNames),
+                                    extension.property() ? CompletionItemKind.Property : CompletionItemKind.Method,
+                                    value.name(),
+                                    path,
+                                    value.isPublic(),
+                                    extension.property()
+                                            ? value.name().lexeme()
+                                            : callableLabel(
+                                                    value.name().lexeme(),
+                                                    value.typeDescriptor(),
+                                                    value.parameters().stream()
+                                                            .skip(1)
+                                                            .map(Token::lexeme)
+                                                            .toList()),
+                                    TypeFormatter.format(value.typeDescriptor().returnType())));
                 } else if (declaration instanceof Stmt.FunctionDeclaration value) {
                     final var qualified = namespace == null
                             ? qualify(unit.packageName(), value.name().lexeme())
-                            : NamespaceMembers.qualifiedName(unit.packageName(), namespace,
-                                    value.name().lexeme());
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(), namespace, value.name().lexeme());
                     final var witnessDetail = witnessMethods.get(value.name());
-                    final var parameterNames = value.parameters().stream().map(Token::lexeme).toList();
+                    final var parameterNames =
+                            value.parameters().stream().map(Token::lexeme).toList();
                     recordParameterNames(qualified, parameterNames);
-                    final var functionSignature = signature(value.name().lexeme(),
-                            value.typeDescriptor(), parameterNames);
-                    final var predicatePrefix = value instanceof Stmt.Function function
-                            && function.predicate() ? "predicate " : "";
+                    final var functionSignature =
+                            signature(value.name().lexeme(), value.typeDescriptor(), parameterNames);
+                    final var predicatePrefix =
+                            value instanceof Stmt.Function function && function.predicate() ? "predicate " : "";
                     final var detail = witnessDetail == null
                             ? (value instanceof Stmt.ExternalFunction ? "external " : predicatePrefix)
-                            + functionSignature
+                                    + functionSignature
                             : witnessDetail + "\n" + functionSignature;
-                    add(new Symbol(value.name().lexeme(), qualified, unit.packageName(), namespace,
-                            detail, CompletionItemKind.Function, value.name(), path, value.isPublic(),
-                            callableLabel(value.name().lexeme(), value.typeDescriptor(),
-                                    value.parameters().stream().map(Token::lexeme).toList()),
+                    add(new Symbol(
+                            value.name().lexeme(),
+                            qualified,
+                            unit.packageName(),
+                            namespace,
+                            detail,
+                            CompletionItemKind.Function,
+                            value.name(),
+                            path,
+                            value.isPublic(),
+                            callableLabel(
+                                    value.name().lexeme(),
+                                    value.typeDescriptor(),
+                                    value.parameters().stream()
+                                            .map(Token::lexeme)
+                                            .toList()),
                             TypeFormatter.format(value.typeDescriptor().returnType())));
                 } else if (declaration instanceof Stmt.Var value) {
                     final var qualified = namespace == null
                             ? qualify(unit.packageName(), value.name().lexeme())
-                            : NamespaceMembers.qualifiedName(unit.packageName(), namespace,
-                                    value.name().lexeme());
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(), namespace, value.name().lexeme());
                     final var isHandler = value.initializer() instanceof Expr.HandlerLiteral;
-                    final var model = value.initializer() instanceof Expr.ModelLiteral literal
-                            ? literal : null;
+                    final var model = value.initializer() instanceof Expr.ModelLiteral literal ? literal : null;
                     final var detail = model != null
                             ? modelDetail(value.name().lexeme(), model)
-                            : isHandler ? "handler " + value.name().lexeme()
-                                    : "value " + value.name().lexeme() + ": "
-                                            + TypeFormatter.format(value.type());
+                            : isHandler
+                                    ? "handler " + value.name().lexeme()
+                                    : "value " + value.name().lexeme() + ": " + TypeFormatter.format(value.type());
                     if (model != null && model.generatedClassName() != null) {
                         modelDetailsByGeneratedClassName.put(model.generatedClassName(), detail);
                     }
-                    add(new Symbol(value.name().lexeme(), qualified, unit.packageName(), namespace,
+                    add(new Symbol(
+                            value.name().lexeme(),
+                            qualified,
+                            unit.packageName(),
+                            namespace,
                             detail,
-                            CompletionItemKind.Variable, value.name(), path, value.isPublic(),
-                            value.name().lexeme(), TypeFormatter.format(value.type())));
+                            CompletionItemKind.Variable,
+                            value.name(),
+                            path,
+                            value.isPublic(),
+                            value.name().lexeme(),
+                            TypeFormatter.format(value.type())));
                 }
             }
         }
@@ -3380,15 +3850,31 @@ final class LspFeatures {
         }
 
         private void addCodeModelTypes() {
-            List.of("SourceLocation", "CodeType", "CodeLiteral", "ComparisonOperator", "CodeShape",
-                    "CodeParameter", "CaptureValue", "CodeCapture", "CodeNode", "CodeModel")
+            List.of(
+                            "SourceLocation",
+                            "CodeType",
+                            "CodeLiteral",
+                            "ComparisonOperator",
+                            "CodeShape",
+                            "CodeParameter",
+                            "CaptureValue",
+                            "CodeCapture",
+                            "CodeNode",
+                            "CodeModel")
                     .forEach(name -> {
-                final var qualifiedName = "zeron.compiler." + name;
-                if (byQualifiedName.containsKey(qualifiedName)) return;
-                add(new Symbol(name, qualifiedName, "zeron.compiler", null,
-                        codeModelTypeDetail("zeron.compiler", name),
-                        CompletionItemKind.Class, null, null, true));
-            });
+                        final var qualifiedName = "zeron.compiler." + name;
+                        if (byQualifiedName.containsKey(qualifiedName)) return;
+                        add(new Symbol(
+                                name,
+                                qualifiedName,
+                                "zeron.compiler",
+                                null,
+                                codeModelTypeDetail("zeron.compiler", name),
+                                CompletionItemKind.Class,
+                                null,
+                                null,
+                                true));
+                    });
         }
 
         private static String codeModelTypeDetail(final String packageName, final String name) {
@@ -3400,17 +3886,22 @@ final class LspFeatures {
             };
         }
 
-        private void indexWitnessMethods(final Stmt.Witness witness, final TypeDescriptor targetType,
-                                         final Map<Token, String> witnessMethods) {
-            final var detail = "extension on " + TypeFormatter.format(targetType)
-                    + " via " + TypeFormatter.format(witness.contractType());
+        private void indexWitnessMethods(
+                final Stmt.Witness witness, final TypeDescriptor targetType, final Map<Token, String> witnessMethods) {
+            final var detail = "extension on " + TypeFormatter.format(targetType) + " via "
+                    + TypeFormatter.format(witness.contractType());
             for (final var method : witness.methods()) {
                 final var sourceMethod = method.methodSignature();
-                final var symbol = new Symbol(sourceMethod.name().lexeme(),
+                final var symbol = new Symbol(
+                        sourceMethod.name().lexeme(),
                         "witness:" + detail + "." + sourceMethod.name().lexeme(),
-                        "", null, detail + "\n" + signature(sourceMethod),
+                        "",
+                        null,
+                        detail + "\n" + signature(sourceMethod),
                         CompletionItemKind.Method,
-                        witness.delegating() ? null : sourceMethod.name(), null, false);
+                        witness.delegating() ? null : sourceMethod.name(),
+                        null,
+                        false);
                 add(symbol);
                 byToken.put(method.implementation().name(), symbol);
                 if (witness.delegating()) {
@@ -3442,34 +3933,60 @@ final class LspFeatures {
             });
         }
 
-        private void addType(final Token token, final String packageName,
-                             final boolean isPublic, final Path path, final String kind) {
+        private void addType(
+                final Token token,
+                final String packageName,
+                final boolean isPublic,
+                final Path path,
+                final String kind) {
             addType(token, packageName, isPublic, path, kind, "");
         }
 
-        private void addType(final Token token, final String packageName,
-                             final boolean isPublic, final Path path, final String kind,
-                             final String typeParameters) {
-            addType(token, packageName, isPublic, path, kind, typeParameters,
+        private void addType(
+                final Token token,
+                final String packageName,
+                final boolean isPublic,
+                final Path path,
+                final String kind,
+                final String typeParameters) {
+            addType(
+                    token,
+                    packageName,
+                    isPublic,
+                    path,
+                    kind,
+                    typeParameters,
                     kind + " " + simpleTypeName(token.lexeme()) + typeParameters);
         }
 
-        private void addType(final Token token, final String packageName,
-                             final boolean isPublic, final Path path, final String kind,
-                             final String typeParameters, final String detail) {
+        private void addType(
+                final Token token,
+                final String packageName,
+                final boolean isPublic,
+                final Path path,
+                final String kind,
+                final String typeParameters,
+                final String detail) {
             final var name = simpleTypeName(token.lexeme());
-            add(new Symbol(name, qualify(packageName, name), packageName, null,
+            add(new Symbol(
+                    name,
+                    qualify(packageName, name),
+                    packageName,
+                    null,
                     detail,
-                    CompletionItemKind.Class, token, path, isPublic));
+                    CompletionItemKind.Class,
+                    token,
+                    path,
+                    isPublic));
         }
 
         private static String formatTypeParameters(final List<TypeParameterDescriptor> parameters) {
             if (parameters.isEmpty()) return "";
             return parameters.stream()
-                    .map(parameter -> (parameter.variance() == TypeParameterDescriptor.Variance.COVARIANT
-                                    ? "out " : "")
+                    .map(parameter -> (parameter.variance() == TypeParameterDescriptor.Variance.COVARIANT ? "out " : "")
                             + (parameter.isReified() ? "reified " : "")
-                            + parameter.name() + (parameter.isHigherKinded() ? "<_>" : "")
+                            + parameter.name()
+                            + (parameter.isHigherKinded() ? "<_>" : "")
                             + typeParameterConstraints(parameter))
                     .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
         }
@@ -3491,8 +4008,7 @@ final class LspFeatures {
                     + (markers.isEmpty() ? "" : " admits " + String.join(" + ", markers));
         }
 
-        private String formatContractUse(final Stmt.ContractUse contractUse,
-                                         final CompilationUnit unit) {
+        private String formatContractUse(final Stmt.ContractUse contractUse, final CompilationUnit unit) {
             final var arguments = contractUse.typeArguments().stream()
                     .map(TypeFormatter::format)
                     .map(type -> shortTypeNames(type, snapshot, unit))
@@ -3501,54 +4017,97 @@ final class LspFeatures {
                     + (contractUse.typeArguments().isEmpty() ? "" : arguments);
         }
 
-        private void addMethod(final Token token, final FunctionDescriptor type,
-                               final String packageName, final String owner, final Path path,
-                               final List<String> parameterNames) {
+        private void addMethod(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path,
+                final List<String> parameterNames) {
             addMethod(token, type, packageName, owner, path, parameterNames, "");
         }
 
-        private void addMethod(final Token token, final FunctionDescriptor type,
-                               final String packageName, final String owner, final Path path,
-                               final List<String> parameterNames, final String modifier) {
+        private void addMethod(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path,
+                final List<String> parameterNames,
+                final String modifier) {
             final var qualifiedName = qualify(packageName, owner) + "." + token.lexeme();
             recordParameterNames(qualifiedName, parameterNames);
-            add(new Symbol(token.lexeme(), qualifiedName,
-                    packageName, null, modifier + signature(token.lexeme(), type, parameterNames),
-                    CompletionItemKind.Method, token, path, true,
+            add(new Symbol(
+                    token.lexeme(),
+                    qualifiedName,
+                    packageName,
+                    null,
+                    modifier + signature(token.lexeme(), type, parameterNames),
+                    CompletionItemKind.Method,
+                    token,
+                    path,
+                    true,
                     callableLabel(token.lexeme(), type, parameterNames),
                     TypeFormatter.format(type.returnType())));
         }
 
-        private void addConstructor(final Token token, final FunctionDescriptor type,
-                                    final String packageName, final String owner, final Path path) {
+        private void addConstructor(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path) {
             addConstructor(token, type, packageName, owner, path, "", true);
         }
 
-        private void addConstructor(final Token token, final FunctionDescriptor type,
-                                    final String packageName, final String owner, final Path path,
-                                    final String modifier) {
+        private void addConstructor(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path,
+                final String modifier) {
             addConstructor(token, type, packageName, owner, path, modifier, true);
         }
 
-        private void addConstructor(final Token token, final FunctionDescriptor type,
-                                    final String packageName, final String owner, final Path path,
-                                    final boolean isPublic) {
+        private void addConstructor(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path,
+                final boolean isPublic) {
             addConstructor(token, type, packageName, owner, path, "", isPublic);
         }
 
-        private void addConstructor(final Token token, final FunctionDescriptor type,
-                                    final String packageName, final String owner, final Path path,
-                                    final String modifier, final boolean isPublic) {
+        private void addConstructor(
+                final Token token,
+                final FunctionDescriptor type,
+                final String packageName,
+                final String owner,
+                final Path path,
+                final String modifier,
+                final boolean isPublic) {
             final var signature = signature(token.lexeme(), type);
-            add(new Symbol(token.lexeme(), qualify(packageName, owner) + "." + token.lexeme(),
-                    packageName, null, modifier + signature.replaceFirst("^fn ", "constructor "),
-                    CompletionItemKind.Constructor, token, path, isPublic));
+            add(new Symbol(
+                    token.lexeme(),
+                    qualify(packageName, owner) + "." + token.lexeme(),
+                    packageName,
+                    null,
+                    modifier + signature.replaceFirst("^fn ", "constructor "),
+                    CompletionItemKind.Constructor,
+                    token,
+                    path,
+                    isPublic));
         }
 
         private void add(final Symbol symbol) {
             if (!isCompilerGenerated(symbol.name())) {
-                byName.computeIfAbsent(symbol.name(), _ -> new ArrayList<>()).add(symbol);
-                byQualifiedName.computeIfAbsent(symbol.qualifiedName(), _ -> new ArrayList<>()).add(symbol);
+                byName.computeIfAbsent(symbol.name(), ignored3 -> new ArrayList<>())
+                        .add(symbol);
+                byQualifiedName
+                        .computeIfAbsent(symbol.qualifiedName(), ignored4 -> new ArrayList<>())
+                        .add(symbol);
             }
             if (symbol.token() != null) byToken.put(symbol.token(), symbol);
         }
@@ -3561,10 +4120,11 @@ final class LspFeatures {
             return effectAliasDetails.get(name);
         }
 
-        private static String formatEffectAliasDetail(final String name,
-                                                     final List<TypeDescriptor> members) {
-            final var row = members.isEmpty() ? "{}"
-                    : members.stream().map(TypeFormatter::format)
+        private static String formatEffectAliasDetail(final String name, final List<TypeDescriptor> members) {
+            final var row = members.isEmpty()
+                    ? "{}"
+                    : members.stream()
+                            .map(TypeFormatter::format)
                             .collect(java.util.stream.Collectors.joining(", ", "{ ", " }"));
             return "effect alias " + name + " = " + row;
         }
@@ -3578,9 +4138,7 @@ final class LspFeatures {
         }
 
         String modelDetail(final TypeDescriptor type) {
-            final var base = type instanceof ReferenceDescriptor reference
-                    ? reference.baseType()
-                    : type;
+            final var base = type instanceof ReferenceDescriptor reference ? reference.baseType() : type;
             if (!(base instanceof NominalDescriptor nominal)) return null;
             return modelDetailsByGeneratedClassName.get(nominal.name());
         }
@@ -3589,22 +4147,26 @@ final class LspFeatures {
             switch (declaration) {
                 case Stmt.ClassDecl value -> {
                     indexTypeParameterTokens(value.name(), value.typeParameters(), path);
-                    value.methods().forEach(method -> indexTypeParameterTokens(
-                            method.name(), method.typeDescriptor().typeParameters(), path));
-                    value.namedConstructors().forEach(constructor -> indexTypeParameterTokens(
-                            constructor.name(), constructor.typeDescriptor().typeParameters(), path));
+                    value.methods()
+                            .forEach(method -> indexTypeParameterTokens(
+                                    method.name(), method.typeDescriptor().typeParameters(), path));
+                    value.namedConstructors()
+                            .forEach(constructor -> indexTypeParameterTokens(
+                                    constructor.name(),
+                                    constructor.typeDescriptor().typeParameters(),
+                                    path));
                 }
                 case Stmt.ContractDecl value -> {
                     indexTypeParameterTokens(value.name(), value.typeParameters(), path);
-                    value.methods().forEach(method -> indexTypeParameterTokens(
-                            method.name(), method.typeDescriptor().typeParameters(), path));
+                    value.methods()
+                            .forEach(method -> indexTypeParameterTokens(
+                                    method.name(), method.typeDescriptor().typeParameters(), path));
                 }
-                case Stmt.SumDecl value ->
-                        indexTypeParameterTokens(value.name(), value.typeParameters(), path);
-                case Stmt.ProductDecl value ->
-                        indexTypeParameterTokens(value.name(), value.typeParameters(), path);
+                case Stmt.SumDecl value -> indexTypeParameterTokens(value.name(), value.typeParameters(), path);
+                case Stmt.ProductDecl value -> indexTypeParameterTokens(value.name(), value.typeParameters(), path);
                 case Stmt.FunctionDeclaration value -> {
-                    indexTypeParameterTokens(value.name(), value.typeDescriptor().typeParameters(), path);
+                    indexTypeParameterTokens(
+                            value.name(), value.typeDescriptor().typeParameters(), path);
                     if (value instanceof Stmt.ExtensionMethod extension) {
                         indexExtensionTypeParameters(extension, path);
                     }
@@ -3628,9 +4190,8 @@ final class LspFeatures {
             }
         }
 
-        private void indexTypeParameterTokens(final Token declarationName,
-                                              final List<TypeParameterDescriptor> parameters,
-                                              final Path path) {
+        private void indexTypeParameterTokens(
+                final Token declarationName, final List<TypeParameterDescriptor> parameters, final Path path) {
             if (parameters.isEmpty()) return;
             final var tokens = snapshot.tokens().get(path);
             if (tokens == null) return;
@@ -3662,7 +4223,8 @@ final class LspFeatures {
                         if (token.lexeme().equals("out")) continue;
                         final var parameter = parameters.stream()
                                 .filter(candidate -> candidate.name().equals(token.lexeme()))
-                                .findFirst().orElse(null);
+                                .findFirst()
+                                .orElse(null);
                         if (parameter != null) {
                             declarations.add(index);
                             declared.add(parameter);
@@ -3683,8 +4245,8 @@ final class LspFeatures {
                 typeParametersByToken.put(token, parameter);
                 final var startOffset = tokenStartOffset(token);
                 if (startOffset == null || endOffset == null) continue;
-                typeParameterScopes.add(new TypeParameterScope(path, parameter.name(), parameter,
-                        startOffset, endOffset));
+                typeParameterScopes.add(
+                        new TypeParameterScope(path, parameter.name(), parameter, startOffset, endOffset));
             }
         }
 
@@ -3696,8 +4258,8 @@ final class LspFeatures {
             if (start == null) return -1;
             for (var index = 0; index < tokens.size(); index++) {
                 final var candidate = tokens.get(index);
-                if (candidate.lexeme().equals(token.lexeme())
-                        && Objects.equals(tokenStartOffset(candidate), start)) return index;
+                if (candidate.lexeme().equals(token.lexeme()) && Objects.equals(tokenStartOffset(candidate), start))
+                    return index;
             }
             return -1;
         }
@@ -3706,8 +4268,10 @@ final class LspFeatures {
             for (var index = nameIndex + 1; index < tokens.size(); index++) {
                 final var type = tokens.get(index).type();
                 if (type == TokenType.LESS) return index;
-                if (type == TokenType.LEFT_PAREN || type == TokenType.LEFT_BRACE
-                        || type == TokenType.EQUAL || type == TokenType.SEMICOLON) return -1;
+                if (type == TokenType.LEFT_PAREN
+                        || type == TokenType.LEFT_BRACE
+                        || type == TokenType.EQUAL
+                        || type == TokenType.SEMICOLON) return -1;
             }
             return -1;
         }
@@ -3746,15 +4310,17 @@ final class LspFeatures {
             return token.span().end() == null ? null : token.span().end().offset();
         }
 
-        TypeParameterDescriptor typeParameterAt(final Path path, final Token token,
-                                               final int offset, final boolean typeNamePosition) {
+        TypeParameterDescriptor typeParameterAt(
+                final Path path, final Token token, final int offset, final boolean typeNamePosition) {
             final var declaration = typeParametersByToken.get(token);
             if (declaration != null) return declaration;
             if (!typeNamePosition) return null;
             TypeParameterScope best = null;
             for (final var scope : typeParameterScopes) {
-                if (!scope.path().equals(path) || !scope.name().equals(token.lexeme())
-                        || offset < scope.start() || offset > scope.end()) continue;
+                if (!scope.path().equals(path)
+                        || !scope.name().equals(token.lexeme())
+                        || offset < scope.start()
+                        || offset > scope.end()) continue;
                 if (best == null || scope.end() - scope.start() < best.end() - best.start()) {
                     best = scope;
                 }
@@ -3763,8 +4329,7 @@ final class LspFeatures {
         }
 
         List<String> parameterNames(final Symbol symbol) {
-            final var names = parameterNamesByQualifiedName.getOrDefault(
-                    symbol.qualifiedName(), List.of());
+            final var names = parameterNamesByQualifiedName.getOrDefault(symbol.qualifiedName(), List.of());
             if (symbol.qualifiedName().startsWith("extension:") && names.size() > 1) {
                 return names.subList(1, names.size());
             }
@@ -3791,13 +4356,13 @@ final class LspFeatures {
             final var resolution = snapshot.resolution().orElse(null);
             for (final var imported : unit.imports()) {
                 if (imported.onDemand()) {
-                    if (resolveNamespaceTarget(imported.qualifiedName(), unit,
-                            snapshot.units(), resolution) == null) {
+                    if (resolveNamespaceTarget(imported.qualifiedName(), unit, snapshot.units(), resolution) == null) {
                         visiblePackages.add(imported.qualifiedName());
                     }
                 } else if (imported.localName().equals(name)) {
                     final var separator = imported.qualifiedName().lastIndexOf('.');
-                    if (separator >= 0) visiblePackages.add(imported.qualifiedName().substring(0, separator));
+                    if (separator >= 0)
+                        visiblePackages.add(imported.qualifiedName().substring(0, separator));
                 }
             }
             visiblePackages.add("zeron.lang");
@@ -3809,11 +4374,11 @@ final class LspFeatures {
                     .filter(SymbolIndex::isTypeDeclaration)
                     .filter(declaration -> typeName(declaration).equals(name))
                     .filter(SymbolIndex::isPublicType)
-                    .findFirst().orElse(null);
+                    .findFirst()
+                    .orElse(null);
         }
 
-        Stmt sourceTypeOfValue(final Path path, final List<Token> beforeCursor,
-                               final Token valueReference) {
+        Stmt sourceTypeOfValue(final Path path, final List<Token> beforeCursor, final Token valueReference) {
             final var referenceIndex = beforeCursor.lastIndexOf(valueReference);
             if (referenceIndex < 0) return null;
             for (var index = referenceIndex - 1; index >= 0; index--) {
@@ -3824,7 +4389,8 @@ final class LspFeatures {
                 if (colon < 0 || beforeCursor.get(colon).type() != TokenType.COLON) continue;
                 final var typeIndex = nextSignificantTokenIndex(beforeCursor, colon);
                 if (typeIndex < 0 || beforeCursor.get(typeIndex).type() != TokenType.IDENTIFIER) continue;
-                final var declaration = sourceType(path, beforeCursor.get(typeIndex).lexeme());
+                final var declaration =
+                        sourceType(path, beforeCursor.get(typeIndex).lexeme());
                 if (declaration != null) return declaration;
             }
             return null;
@@ -3852,15 +4418,16 @@ final class LspFeatures {
         }
 
         private static String typeName(final Stmt declaration) {
-            return simpleTypeName(switch (declaration) {
-                case Stmt.ClassDecl value -> value.name().lexeme();
-                case Stmt.ExternalClass value -> value.name().lexeme();
-                case Stmt.ContractDecl value -> value.name().lexeme();
-                case Stmt.SumDecl value -> value.name().lexeme();
-                case Stmt.ProductDecl value -> value.name().lexeme();
-                case Stmt.NewtypeDecl value -> value.name().lexeme();
-                default -> "";
-            });
+            return simpleTypeName(
+                    switch (declaration) {
+                        case Stmt.ClassDecl value -> value.name().lexeme();
+                        case Stmt.ExternalClass value -> value.name().lexeme();
+                        case Stmt.ContractDecl value -> value.name().lexeme();
+                        case Stmt.SumDecl value -> value.name().lexeme();
+                        case Stmt.ProductDecl value -> value.name().lexeme();
+                        case Stmt.NewtypeDecl value -> value.name().lexeme();
+                        default -> "";
+                    });
         }
 
         private static String simpleTypeName(final String name) {
@@ -3894,8 +4461,8 @@ final class LspFeatures {
                             || !typeName(declaration).equals(symbol.name())) continue;
                     final var token = sourceTypeNameToken(declaration);
                     if (token != null) {
-                        return new Location(entry.getValue().toUri().toString(),
-                                DocumentCoordinates.rangeOf(text, token));
+                        return new Location(
+                                entry.getValue().toUri().toString(), DocumentCoordinates.rangeOf(text, token));
                     }
                 }
             }
@@ -3955,8 +4522,7 @@ final class LspFeatures {
             if (unit != null) {
                 final var imported = unit.imports().stream()
                         .filter(entry -> !entry.onDemand() && entry.localName().equals(token.lexeme()))
-                        .flatMap(entry -> byQualifiedName.getOrDefault(entry.qualifiedName(), List.of())
-                                .stream())
+                        .flatMap(entry -> byQualifiedName.getOrDefault(entry.qualifiedName(), List.of()).stream())
                         .filter(symbol -> symbol.kind() == CompletionItemKind.Class)
                         .toList();
                 if (imported.size() == 1) return imported.getFirst();
@@ -3996,15 +4562,14 @@ final class LspFeatures {
             final var resolution = snapshot.resolution().orElse(null);
             for (final var imported : unit.imports()) {
                 if (imported.onDemand()) {
-                    final var namespace = resolveNamespaceTarget(imported.qualifiedName(), unit,
-                            snapshot.units(), resolution);
+                    final var namespace =
+                            resolveNamespaceTarget(imported.qualifiedName(), unit, snapshot.units(), resolution);
                     if (namespace == null) {
                         onDemand.add(imported.qualifiedName());
                     } else {
                         importedNamespaces.add(namespace);
                     }
-                }
-                else explicitImports.put(imported.localName(), imported.qualifiedName());
+                } else explicitImports.put(imported.localName(), imported.qualifiedName());
             }
             final var visible = new LinkedHashMap<String, Symbol>();
             for (final var candidates : byName.values()) {
@@ -4012,35 +4577,52 @@ final class LspFeatures {
                     if (symbol.kind() == CompletionItemKind.Method
                             || symbol.kind() == CompletionItemKind.Property
                             || symbol.kind() == CompletionItemKind.Constructor) continue;
-                    final var qualifiedNamespace = symbol.namespaceName() == null ? null
+                    final var qualifiedNamespace = symbol.namespaceName() == null
+                            ? null
                             : qualify(symbol.packageName(), symbol.namespaceName());
                     final var importedName = explicitImports.get(symbol.name());
-                    final var samePackageTopLevel = symbol.packageName().equals(packageName)
-                            && symbol.namespaceName() == null;
+                    final var samePackageTopLevel =
+                            symbol.packageName().equals(packageName) && symbol.namespaceName() == null;
                     final var samePackageNamespace = symbol.packageName().equals(packageName)
-                            && qualifiedNamespace != null && importedNamespaces.contains(qualifiedNamespace);
-                    final var importedNamespaceMember = symbol.isPublic() && qualifiedNamespace != null
+                            && qualifiedNamespace != null
                             && importedNamespaces.contains(qualifiedNamespace);
-                    final var accessible = samePackageTopLevel || samePackageNamespace
+                    final var importedNamespaceMember = symbol.isPublic()
+                            && qualifiedNamespace != null
+                            && importedNamespaces.contains(qualifiedNamespace);
+                    final var accessible = samePackageTopLevel
+                            || samePackageNamespace
                             || symbol.isPublic() && Objects.equals(importedName, symbol.qualifiedName())
                             || importedNamespaceMember
-                            || symbol.namespaceName() == null && symbol.isPublic()
-                                    && onDemand.stream().anyMatch(packagePrefix ->
-                                    symbol.packageName().equals(packagePrefix))
+                            || symbol.namespaceName() == null
+                                    && symbol.isPublic()
+                                    && onDemand.stream()
+                                            .anyMatch(packagePrefix ->
+                                                    symbol.packageName().equals(packagePrefix))
                             || symbol.isPublic() && symbol.packageName().equals("zeron.lang")
-                                    || symbol.isPublic() && symbol.packageName().equals("zeron.io");
+                            || symbol.isPublic() && symbol.packageName().equals("zeron.io");
                     if (accessible) visible.putIfAbsent(symbol.qualifiedName(), symbol);
                 }
             }
             for (final var imported : explicitImports.entrySet()) {
                 final var qualified = imported.getValue();
-                byQualifiedName.getOrDefault(qualified, List.of()).stream().findFirst().ifPresent(symbol ->
-                        visible.putIfAbsent(qualified, new Symbol(imported.getKey(), qualified,
-                                symbol.packageName(), symbol.namespaceName(),
-                                symbol.detail(), symbol.kind(), symbol.token(), symbol.path(),
-                                symbol.isPublic(), imported.getKey()
-                                        + symbol.completionLabel().substring(symbol.name().length()),
-                                symbol.completionDetail())));
+                byQualifiedName.getOrDefault(qualified, List.of()).stream()
+                        .findFirst()
+                        .ifPresent(symbol -> visible.putIfAbsent(
+                                qualified,
+                                new Symbol(
+                                        imported.getKey(),
+                                        qualified,
+                                        symbol.packageName(),
+                                        symbol.namespaceName(),
+                                        symbol.detail(),
+                                        symbol.kind(),
+                                        symbol.token(),
+                                        symbol.path(),
+                                        symbol.isPublic(),
+                                        imported.getKey()
+                                                + symbol.completionLabel()
+                                                        .substring(symbol.name().length()),
+                                        symbol.completionDetail())));
             }
             return List.copyOf(visible.values());
         }
@@ -4051,17 +4633,29 @@ final class LspFeatures {
             final var packageName = unit.packageName();
             final var imported = unit.imports();
             final var resolution = snapshot.resolution().orElse(null);
-            return byName.values().stream().flatMap(List::stream)
+            return byName.values().stream()
+                    .flatMap(List::stream)
                     .filter(symbol -> Objects.equals(symbol.namespaceName(), namespaceName))
                     .filter(symbol -> symbol.packageName().equals(packageName)
-                            || symbol.isPublic() && imported.stream().anyMatch(entry -> entry.onDemand()
-                                    ? Objects.equals(resolveNamespaceTarget(entry.qualifiedName(), unit,
-                                            snapshot.units(), resolution),
-                                            qualify(symbol.packageName(), namespaceName))
-                                            || resolveNamespaceTarget(entry.qualifiedName(), unit,
-                                                    snapshot.units(), resolution) == null
-                                                    && symbol.packageName().equals(entry.qualifiedName())
-                                    : entry.qualifiedName().equals(symbol.qualifiedName())))
+                            || symbol.isPublic()
+                                    && imported.stream()
+                                            .anyMatch(entry -> entry.onDemand()
+                                                    ? Objects.equals(
+                                                                    resolveNamespaceTarget(
+                                                                            entry.qualifiedName(),
+                                                                            unit,
+                                                                            snapshot.units(),
+                                                                            resolution),
+                                                                    qualify(symbol.packageName(), namespaceName))
+                                                            || resolveNamespaceTarget(
+                                                                                    entry.qualifiedName(),
+                                                                                    unit,
+                                                                                    snapshot.units(),
+                                                                                    resolution)
+                                                                            == null
+                                                                    && symbol.packageName()
+                                                                            .equals(entry.qualifiedName())
+                                                    : entry.qualifiedName().equals(symbol.qualifiedName())))
                     .toList();
         }
 
@@ -4086,9 +4680,8 @@ final class LspFeatures {
         private static String[] splitQualifiedName(final String qualifiedName) {
             final var separator = qualifiedName.lastIndexOf('.');
             return separator < 0
-                    ? new String[]{"", qualifiedName}
-                    : new String[]{qualifiedName.substring(0, separator),
-                            qualifiedName.substring(separator + 1)};
+                    ? new String[] {"", qualifiedName}
+                    : new String[] {qualifiedName.substring(0, separator), qualifiedName.substring(separator + 1)};
         }
 
         private static String qualify(final String packageName, final String name) {
@@ -4096,7 +4689,9 @@ final class LspFeatures {
         }
 
         private static String signature(final Stmt.FunctionDeclaration declaration) {
-            return signature(declaration.name().lexeme(), declaration.typeDescriptor(),
+            return signature(
+                    declaration.name().lexeme(),
+                    declaration.typeDescriptor(),
                     declaration.parameters().stream().map(Token::lexeme).toList());
         }
 
@@ -4104,13 +4699,16 @@ final class LspFeatures {
             return signature(name, descriptor, List.of());
         }
 
-        private static String signature(final String name, final FunctionDescriptor descriptor,
-                                        final List<String> parameterNames) {
-            final var performs = descriptor.raisedEffects().isEmpty() ? ""
-                    : descriptor.raisedEffects().stream().map(TypeFormatter::format).sorted()
+        private static String signature(
+                final String name, final FunctionDescriptor descriptor, final List<String> parameterNames) {
+            final var performs = descriptor.raisedEffects().isEmpty()
+                    ? ""
+                    : descriptor.raisedEffects().stream()
+                            .map(TypeFormatter::format)
+                            .sorted()
                             .collect(java.util.stream.Collectors.joining(", ", " performs {", "}"));
-            final var names = parameterNames.size() == descriptor.parameters().size()
-                    ? parameterNames : List.<String>of();
+            final var names =
+                    parameterNames.size() == descriptor.parameters().size() ? parameterNames : List.<String>of();
             final var parameters = new ArrayList<String>();
             for (var index = 0; index < descriptor.parameters().size(); index++) {
                 final var parameterName = index < names.size() ? names.get(index) : null;
@@ -4118,33 +4716,32 @@ final class LspFeatures {
                 final var modePrefix = mode == com.maruseron.zeron.domain.ParameterMode.BORROW
                         ? "borrow " + (descriptor.isBorrowOnceParameter(index) ? "once " : "")
                         : mode == com.maruseron.zeron.domain.ParameterMode.ONCE ? "once " : "";
-                parameters.add((parameterName == null || parameterName.isBlank()
-                        ? "" : parameterName + ": ")
+                parameters.add((parameterName == null || parameterName.isBlank() ? "" : parameterName + ": ")
                         + modePrefix
                         + (descriptor.isScopedParameter(index) ? "scoped " : "")
                         + TypeFormatter.format(descriptor.parameters().get(index)));
             }
-            final var receiver = descriptor.receiverType() == null ? ""
-                    : TypeFormatter.format(descriptor.receiverType()) + ".";
+            final var receiver =
+                    descriptor.receiverType() == null ? "" : TypeFormatter.format(descriptor.receiverType()) + ".";
             final var parameterList = String.join(", ", parameters);
             // `scoped` on a method scopes its receiver, so it reads as a modifier before `fn` for
             // both class methods and extensions (ZEP-0185 rejects `scoped extension`).
-            final var signature = unqualifyTypeNames(
-                    (descriptor.scopedReceiver() ? "scoped " : "") + "fn " + receiver + name
-                    + formatTypeParameters(descriptor.typeParameters())
-                    + "(" + parameterList + ")"
-                    + " -> " + (descriptor.scopedResult() ? "scoped " : "")
-                    + TypeFormatter.format(descriptor.returnType()) + performs);
+            final var signature =
+                    unqualifyTypeNames((descriptor.scopedReceiver() ? "scoped " : "") + "fn " + receiver + name
+                            + formatTypeParameters(descriptor.typeParameters())
+                            + "(" + parameterList + ")"
+                            + " -> " + (descriptor.scopedResult() ? "scoped " : "")
+                            + TypeFormatter.format(descriptor.returnType()) + performs);
             return signature.length() <= SIGNATURE_HOVER_LINE_LIMIT
-                    ? signature : wrapDelimited(signature, signature.indexOf('('));
+                    ? signature
+                    : wrapDelimited(signature, signature.indexOf('('));
         }
 
         private static String modelDetail(final String name, final Expr.ModelLiteral model) {
             final var lines = new ArrayList<String>();
             lines.add("model " + name + ": " + modelContract(model));
             for (final var assignment : model.assignments) {
-                lines.add("    " + assignment.property().lexeme() + " = "
-                        + modelValue(assignment.value()));
+                lines.add("    " + assignment.property().lexeme() + " = " + modelValue(assignment.value()));
             }
             for (final var mapping : model.mappings) {
                 lines.add("    " + mapping.property().lexeme() + " -> "
@@ -4156,8 +4753,7 @@ final class LspFeatures {
         private static String modelValue(final Expr value) {
             if (value instanceof Expr.Literal literal) return literalText(literal.value);
             if (value instanceof Expr.PropertyReference reference) {
-                return (reference.declaringTypeName() == null ? ""
-                        : reference.declaringTypeName() + ".")
+                return (reference.declaringTypeName() == null ? "" : reference.declaringTypeName() + ".")
                         + reference.propertyName.lexeme();
             }
             return "<constant>";
@@ -4170,21 +4766,26 @@ final class LspFeatures {
 
         private static String modelContract(final Expr.ModelLiteral model) {
             final var name = model.contract.name().lexeme();
-            final var contract = model.contract.typeArguments().isEmpty() ? name
-                    : name + model.contract.typeArguments().stream()
-                            .map(TypeFormatter::format)
-                            .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
+            final var contract = model.contract.typeArguments().isEmpty()
+                    ? name
+                    : name
+                            + model.contract.typeArguments().stream()
+                                    .map(TypeFormatter::format)
+                                    .collect(java.util.stream.Collectors.joining(", ", "<", ">"));
             return unqualifyTypeNames(contract);
         }
 
         private static String sumTypeDetail(final Stmt.SumDecl declaration) {
             final var prefix = "type " + simpleTypeName(declaration.name().lexeme())
                     + formatTypeParameters(declaration.typeParameters()) + " = ";
-            final var cases = declaration.cases().stream().map(sumCase -> sumCase.name().lexeme()
-                    + formatTypeParameters(sumCase.typeParameters())
-                    + (sumCase.payloads().isEmpty() ? "" : sumCase.payloads().stream()
-                            .map(payload -> TypeFormatter.format(payload.type()))
-                            .collect(java.util.stream.Collectors.joining(", ", "(", ")"))))
+            final var cases = declaration.cases().stream()
+                    .map(sumCase -> sumCase.name().lexeme()
+                            + formatTypeParameters(sumCase.typeParameters())
+                            + (sumCase.payloads().isEmpty()
+                                    ? ""
+                                    : sumCase.payloads().stream()
+                                            .map(payload -> TypeFormatter.format(payload.type()))
+                                            .collect(java.util.stream.Collectors.joining(", ", "(", ")"))))
                     .collect(java.util.stream.Collectors.joining(" | "));
             final var detail = prefix + cases;
             return truncateTypeDetail(detail);
@@ -4192,8 +4793,7 @@ final class LspFeatures {
 
         private static String productTypeDetail(final Stmt.ProductDecl declaration) {
             final var members = declaration.components().stream()
-                    .map(component -> component.name().lexeme() + ": "
-                            + TypeFormatter.format(component.type()))
+                    .map(component -> component.name().lexeme() + ": " + TypeFormatter.format(component.type()))
                     .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
             final var detail = "type " + simpleTypeName(declaration.name().lexeme())
                     + formatTypeParameters(declaration.typeParameters()) + " = " + members;
@@ -4201,7 +4801,8 @@ final class LspFeatures {
         }
 
         private static String truncateTypeDetail(final String detail) {
-            return detail.length() <= TYPE_HOVER_CHARACTER_LIMIT ? detail
+            return detail.length() <= TYPE_HOVER_CHARACTER_LIMIT
+                    ? detail
                     : detail.substring(0, TYPE_HOVER_CHARACTER_LIMIT - 3) + "...";
         }
     }

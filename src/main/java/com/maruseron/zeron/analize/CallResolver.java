@@ -691,8 +691,7 @@ final class CallResolver {
         if (call.resolvedFunctionName() != null
                 || call.resolvedSymbolToken() == null
                 || !context.symbols.containsSymbol(call.resolvedSymbolToken())) return null;
-        final var declaration =
-                context.symbols.getSymbol(call.resolvedSymbolToken()).declaration();
+        final var declaration = context.symbols.declarationOf(context.symbols.getSymbol(call.resolvedSymbolToken()));
         return declaration instanceof Stmt.Var variable
                         && variable.mutability() == BindingMutability.IMMUTABLE
                         && variable.initializer() instanceof Expr.Lambda
@@ -751,7 +750,7 @@ final class CallResolver {
                 arguments.stream()
                         .map(expression -> ExpressionFlowResolver.resolveExpression(context, expression))
                         .toArray(TypeDescriptor[]::new));
-        final var declaration = (Stmt.Var) context.symbols.getSymbol(callee).declaration();
+        final var declaration = (Stmt.Var) context.symbols.declarationOf(context.symbols.getSymbol(callee));
         final var lambda = (Expr.Lambda) declaration.initializer();
         final var candidate = new Expr.Lambda(
                 lambda.arrow,

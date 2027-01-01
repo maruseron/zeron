@@ -39,26 +39,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_IDENTIFIER;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR;
+
 public final class Resolver {
-    public record DefaultMethodSelection(
-            String ownerName,
-            Stmt.ContractMethod method,
-            FunctionDescriptor instantiatedType,
-            TypeDescriptor receiverPattern) {}
-
     static final AtomicInteger LAMBDA_TYPE_SCOPES = new AtomicInteger(Integer.MIN_VALUE + 1_000);
-
-    public static final Token SYNTHETIC_IDENTIFIER = new Token(TokenType.IDENTIFIER, "<synthetic>", null, -1);
-
-    public static final Stmt SYNTHETIC_VAR =
-            new Stmt.Var(SYNTHETIC_IDENTIFIER, TypeDescriptor.ofNever(), null, BindingMutability.IMMUTABLE);
-
-    public static final Stmt SYNTHETIC_FUN = new Stmt.Function(
-            SYNTHETIC_IDENTIFIER,
-            List.of(),
-            TypeDescriptor.functionOf("<synthetic>", TypeDescriptor.ofUnit()),
-            List.of(),
-            false);
 
     static String qualify(final String ownerPackage, final String simpleName) {
         return ownerPackage == null || ownerPackage.isEmpty() ? simpleName : ownerPackage + "." + simpleName;
@@ -740,7 +725,7 @@ public final class Resolver {
         DeclarationResolver.resolveClass(context, declaration);
     }
 
-    static Resolver.DefaultMethodSelection defaultMethodFor(
+    static ResolutionResult.DefaultMethodSelection defaultMethodFor(
             final ResolutionContext context,
             final Stmt.ClassDecl declaration,
             final Stmt.ContractUse requiredUse,

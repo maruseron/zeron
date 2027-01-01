@@ -1,24 +1,6 @@
 # Legacy architecture violations; not precedent.
 # Keep sorted. Remove entries as violations are fixed; do not add without review.
-import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Bind
-import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.ContractComposition
-import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Resolver
-import|com/maruseron/zeron/compile/CompilationContext.java|com.maruseron.zeron.analize.Bind
-import|com/maruseron/zeron/compile/CompilationMetadata.java|com.maruseron.zeron.analize.ContractComposition
 import|com/maruseron/zeron/compile/CompilationService.java|com.maruseron.zeron.StandardLibrary
-import|com/maruseron/zeron/compile/ExpressionFlowEmitter.java|com.maruseron.zeron.analize.Bind
-import|com/maruseron/zeron/compile/ExpressionFlowEmitter.java|com.maruseron.zeron.analize.Resolver
-import|com/maruseron/zeron/compile/LambdaCompilationPlan.java|com.maruseron.zeron.analize.Bind
-import|com/maruseron/zeron/compile/LambdaCompilationPlan.java|com.maruseron.zeron.analize.ContractComposition
-import|com/maruseron/zeron/compile/LambdaSupportEmitter.java|com.maruseron.zeron.analize.Resolver
-import|com/maruseron/zeron/compile/NominalTypeEmitter.java|com.maruseron.zeron.analize.ContractComposition
-import|com/maruseron/zeron/compile/NominalTypeEmitter.java|com.maruseron.zeron.analize.DeclarationResolver
-import|com/maruseron/zeron/compile/NominalTypeEmitter.java|com.maruseron.zeron.analize.HktDefaultSupport
-import|com/maruseron/zeron/compile/NominalTypeEmitter.java|com.maruseron.zeron.analize.ReceiverVariants
-import|com/maruseron/zeron/compile/NominalTypeEmitter.java|com.maruseron.zeron.analize.Resolver
-import|com/maruseron/zeron/compile/RuntimeSupportEmitter.java|com.maruseron.zeron.analize.ContractComposition
-import|com/maruseron/zeron/compile/StatementEmitter.java|com.maruseron.zeron.analize.Bind
-import|com/maruseron/zeron/compile/StatementEmitter.java|com.maruseron.zeron.analize.Resolver
 import|com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java|com.maruseron.zeron.ast.Parser
 import|com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java|com.maruseron.zeron.scan.Scanner
 import|com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java|com.maruseron.zeron.scan.Token
@@ -26,7 +8,6 @@ import|com/maruseron/zeron/diagnostic/AnsiSyntaxHighlighter.java|com.maruseron.z
 import|com/maruseron/zeron/diagnostic/Diagnostic.java|com.maruseron.zeron.scan.Token
 import|com/maruseron/zeron/domain/NumericSuffixProvider.java|com.maruseron.zeron.ast.Stmt
 
-import|com/maruseron/zeron/domain/SymbolTable.java|com.maruseron.zeron.analize.Bind
 import|com/maruseron/zeron/domain/SymbolTable.java|com.maruseron.zeron.ast.Stmt
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.StandardLibrary
 import|com/maruseron/zeron/domain/ZeronLibraryIndex.java|com.maruseron.zeron.analize.ContractComposition

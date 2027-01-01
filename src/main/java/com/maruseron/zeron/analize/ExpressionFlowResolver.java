@@ -6,6 +6,7 @@ import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.AnyDescriptor;
 import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.Bind;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.BooleanDescriptor;
 import com.maruseron.zeron.domain.ByteArrayDescriptor;
@@ -51,8 +52,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_IDENTIFIER;
-import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_VAR;
 import static com.maruseron.zeron.analize.Resolver.beginScope;
 import static com.maruseron.zeron.analize.Resolver.className;
 import static com.maruseron.zeron.analize.Resolver.declare;
@@ -66,6 +65,8 @@ import static com.maruseron.zeron.analize.Resolver.resolve;
 import static com.maruseron.zeron.analize.Resolver.resolveCondition;
 import static com.maruseron.zeron.analize.Resolver.resolveExpression;
 import static com.maruseron.zeron.analize.Resolver.simpleName;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_IDENTIFIER;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR;
 
 final class ExpressionFlowResolver {
     private static void ensureImmutableCaptures(final ResolutionContext context, final Expr.Lambda lambda) {
@@ -1769,7 +1770,7 @@ final class ExpressionFlowResolver {
                 final var binding = context.symbols.getSymbol(resolvedSymbol);
                 final var resolvedType = effectiveType(context, binding);
                 context.recordReference(name, binding.name(), resolvedType);
-                if (binding.declaration() instanceof Stmt.Var value) {
+                if (context.symbols.declarationOf(binding) instanceof Stmt.Var value) {
                     variable.setResolvedValue(resolvedSymbol, value);
                 }
                 variable.setType(resolvedType);
@@ -2834,7 +2835,7 @@ final class ExpressionFlowResolver {
             }
             elementType = switch (stage) {
                 case Expr.PipelineStage.Map m -> {
-                    final var parameter = m.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : m.binding();
+                    final var parameter = m.wildcard() ? SYNTHETIC_IDENTIFIER : m.binding();
                     final var lambda = new Expr.Lambda(
                             m.keyword(),
                             List.of(parameter),
@@ -2850,7 +2851,7 @@ final class ExpressionFlowResolver {
                     yield mappedType;
                 }
                 case Expr.PipelineStage.FlatMap f -> {
-                    final var parameter = f.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : f.binding();
+                    final var parameter = f.wildcard() ? SYNTHETIC_IDENTIFIER : f.binding();
                     final var lambda = f.lambda() == null
                             ? new Expr.Lambda(
                                     f.keyword(),
@@ -2877,7 +2878,7 @@ final class ExpressionFlowResolver {
                     yield flattenedType;
                 }
                 case Expr.PipelineStage.Filter f -> {
-                    final var parameter = f.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : f.binding();
+                    final var parameter = f.wildcard() ? SYNTHETIC_IDENTIFIER : f.binding();
                     final var lambda = new Expr.Lambda(
                             f.keyword(),
                             List.of(parameter),
@@ -2901,7 +2902,7 @@ final class ExpressionFlowResolver {
                     yield elementType;
                 }
                 case Expr.PipelineStage.DropWhile d -> {
-                    final var parameter = d.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : d.binding();
+                    final var parameter = d.wildcard() ? SYNTHETIC_IDENTIFIER : d.binding();
                     final var lambda = new Expr.Lambda(
                             d.keyword(),
                             List.of(parameter),
@@ -2913,7 +2914,7 @@ final class ExpressionFlowResolver {
                     yield elementType;
                 }
                 case Expr.PipelineStage.TakeWhile t -> {
-                    final var parameter = t.wildcard() ? Resolver.SYNTHETIC_IDENTIFIER : t.binding();
+                    final var parameter = t.wildcard() ? SYNTHETIC_IDENTIFIER : t.binding();
                     final var lambda = new Expr.Lambda(
                             t.keyword(),
                             List.of(parameter),

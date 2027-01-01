@@ -8,6 +8,7 @@ import com.maruseron.zeron.domain.EffectSubtyping;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;
 import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.IterationProtocol;
+import com.maruseron.zeron.domain.ReceiverContext;
 import com.maruseron.zeron.domain.SymbolTable;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
@@ -64,6 +65,12 @@ public record ResolutionResult(
             TypeDescriptor valueType,
             Expr.EvidenceArgument runEvidence,
             boolean awaits) {}
+
+    public record DefaultMethodSelection(
+            String ownerName,
+            Stmt.ContractMethod method,
+            FunctionDescriptor instantiatedType,
+            TypeDescriptor receiverPattern) {}
 
     public ResolutionResult {
         Objects.requireNonNull(globalSymbolTable);
@@ -185,7 +192,7 @@ public record ResolutionResult(
         return loopRangeDetails.get(token);
     }
 
-    public Resolver.DefaultMethodSelection defaultMethodFor(
+    public DefaultMethodSelection defaultMethodFor(
             final Stmt.ClassDecl declaration, final Stmt.ContractUse requiredUse, final Stmt.ContractMethod required) {
         final var substitutions = contractSubstitutions(requiredUse);
         final var requiredType =
@@ -258,9 +265,9 @@ public record ResolutionResult(
                 .orElse(null);
     }
 
-    private List<Resolver.DefaultMethodSelection> defaultMethodsFor(
+    private List<DefaultMethodSelection> defaultMethodsFor(
             final Stmt.ClassDecl declaration, final FunctionDescriptor requiredType) {
-        final var matches = new ArrayList<Resolver.DefaultMethodSelection>();
+        final var matches = new ArrayList<DefaultMethodSelection>();
         final var seen = new HashSet<String>();
         for (final var root : declaration.contractUses()) {
             for (final var applied : ContractComposition.closure(contracts, root)) {
@@ -280,7 +287,7 @@ public record ResolutionResult(
                             (FunctionDescriptor) TypeSubstitution.substitute(candidate.typeDescriptor(), substitutions);
                     if ((!family || candidateType.receiverContext() == requiredType.receiverContext())
                             && compatibleMethodSignatures(requiredType, candidateType)) {
-                        matches.add(new Resolver.DefaultMethodSelection(
+                        matches.add(new DefaultMethodSelection(
                                 candidateContract.name().lexeme(),
                                 candidate,
                                 candidateType,
@@ -338,5 +345,38 @@ public record ResolutionResult(
     /// source is assignable to the target.
     public boolean isJvmSubtype(final TypeDescriptor expectedType, final TypeDescriptor resolvedType) {
         return new TypeCompatibility(classes, contracts).isJvmSubtype(expectedType, resolvedType);
+    }
+
+    /// The stable JVM method name for a contract member under receiver-context variants.
+    public String receiverVariantJvmName(
+            final Stmt.ContractDecl owner, final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(this, owner, sourceName, receiverContext);
+    }
+
+    /// The stable JVM method name for a class member under receiver-context variants.
+    public String receiverVariantJvmName(
+            final Stmt.ClassDecl owner, final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(this, owner, sourceName, receiverContext);
+    }
+
+    /// The stable JVM method name for a named owner under receiver-context variants.
+    public String receiverVariantJvmName(
+            final String ownerName, final String sourceName, final ReceiverContext receiverContext) {
+        return ReceiverVariants.jvmName(this, ownerName, sourceName, receiverContext);
+    }
+
+    /// Packs a bound-local method slot into the per-parameter evidence slot key.
+    public int receiverEvidenceSlotKey(final int boundIndex, final int slotIndex) {
+        return ReceiverVariants.evidenceSlotKey(boundIndex, slotIndex);
+    }
+
+    /// Whether a contract member name has more than one receiver-context variant.
+    public boolean isReceiverContextFamily(final Stmt.ContractDecl contract, final String name) {
+        return DeclarationResolver.isReceiverContextFamily(contract, name);
+    }
+
+    /// The helper signature for a higher-kinded contract default method.
+    public FunctionDescriptor hktDefaultHelperType(final Stmt.ContractDecl owner, final Stmt.ContractMethod method) {
+        return HktDefaultSupport.helperType(contracts, owner, method);
     }
 }

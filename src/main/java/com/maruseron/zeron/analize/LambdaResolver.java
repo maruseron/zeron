@@ -39,7 +39,6 @@ import java.util.Objects;
 import java.util.Set;
 
 import static com.maruseron.zeron.analize.Resolver.LAMBDA_TYPE_SCOPES;
-import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_VAR;
 import static com.maruseron.zeron.analize.Resolver.beginScope;
 import static com.maruseron.zeron.analize.Resolver.declare;
 import static com.maruseron.zeron.analize.Resolver.define;
@@ -49,6 +48,7 @@ import static com.maruseron.zeron.analize.Resolver.ensureReturns;
 import static com.maruseron.zeron.analize.Resolver.ensureReturnsOnAllPaths;
 import static com.maruseron.zeron.analize.Resolver.resolveLambda;
 import static com.maruseron.zeron.analize.Resolver.resolveStmts;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR;
 
 final class LambdaResolver {
     static FunctionDescriptor instantiateLambdaScheme(

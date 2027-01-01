@@ -181,7 +181,10 @@ final class StatementResolver {
                 context.iterationElementTypes.put(iterationBind, elementType);
                 context.recordDeclarationType(iterationBind, elementType);
                 context.symbols.declareSymbol(
-                        Resolver.SYNTHETIC_VAR, iterationBind, elementType, BindingMutability.IMMUTABLE);
+                        com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR,
+                        iterationBind,
+                        elementType,
+                        BindingMutability.IMMUTABLE);
                 context.symbols.define(iterationBind);
                 final var beforeLoop = context.frame.flowState.copy();
                 final var loopBase = beforeLoop.copy();

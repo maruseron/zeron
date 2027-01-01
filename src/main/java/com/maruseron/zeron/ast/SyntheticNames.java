@@ -1,13 +1,29 @@
 package com.maruseron.zeron.ast;
 
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.scan.Token;
+import com.maruseron.zeron.scan.TokenType;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 
 public final class SyntheticNames {
+    /// Compiler-only identifier used when a synthesized node has no source token.
+    public static final Token SYNTHETIC_IDENTIFIER = new Token(TokenType.IDENTIFIER, "<synthetic>", null, -1);
+    /// Compiler-only placeholder declaration for synthesized variable bindings.
+    public static final Stmt SYNTHETIC_VAR =
+            new Stmt.Var(SYNTHETIC_IDENTIFIER, TypeDescriptor.ofNever(), null, BindingMutability.IMMUTABLE);
+    /// Compiler-only placeholder declaration for synthesized functions.
+    public static final Stmt SYNTHETIC_FUN = new Stmt.Function(
+            SYNTHETIC_IDENTIFIER,
+            List.of(),
+            TypeDescriptor.functionOf("<synthetic>", TypeDescriptor.ofUnit()),
+            List.of(),
+            false);
     /// The standard-library property-reference type.
     public static final String PROPERTY_REF_TYPE = "zeron.lang.PropertyRef";
     /// The compiler-only factory that constructs property references. `$` is not a legal
@@ -43,14 +59,15 @@ public final class SyntheticNames {
     }
 
     public static String hktDefaultMethod(final String contractName, final String methodName) {
-        return hktDefaultMethod(contractName, methodName,
-                com.maruseron.zeron.domain.ReceiverContext.ORDINARY);
+        return hktDefaultMethod(contractName, methodName, com.maruseron.zeron.domain.ReceiverContext.ORDINARY);
     }
 
-    public static String hktDefaultMethod(final String contractName, final String methodName,
-                                          final com.maruseron.zeron.domain.ReceiverContext context) {
-        return "$zeron$hkt$default$" + sourceId(contractName + "#" + methodName + "#" + context.name())
-                + "$" + context.jvmName(methodName);
+    public static String hktDefaultMethod(
+            final String contractName,
+            final String methodName,
+            final com.maruseron.zeron.domain.ReceiverContext context) {
+        return "$zeron$hkt$default$" + sourceId(contractName + "#" + methodName + "#" + context.name()) + "$"
+                + context.jvmName(methodName);
     }
 
     public static String hktDefaultOwner(final String contractName) {

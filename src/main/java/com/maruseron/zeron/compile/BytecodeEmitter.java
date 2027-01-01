@@ -1,13 +1,12 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.analize.Bind;
-import com.maruseron.zeron.analize.ContractComposition;
-import com.maruseron.zeron.analize.Resolver;
+import com.maruseron.zeron.ast.ContractComposition;
 import com.maruseron.zeron.ast.Expr;
 import com.maruseron.zeron.ast.NamespaceMembers;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.ast.SyntheticNames;
 import com.maruseron.zeron.domain.ArrayDescriptor;
+import com.maruseron.zeron.domain.Bind;
 import com.maruseron.zeron.domain.BindingMutability;
 import com.maruseron.zeron.domain.BooleanDescriptor;
 import com.maruseron.zeron.domain.ByteArrayDescriptor;
@@ -323,7 +322,7 @@ final class BytecodeEmitter {
                 context.propertyTemporaryCount++;
                 final var currentType = property.getType();
                 final var currentSlot = context.symbols.declareSymbol(
-                        Resolver.SYNTHETIC_VAR, currentToken, currentType, BindingMutability.IMMUTABLE);
+                        SyntheticNames.SYNTHETIC_VAR, currentToken, currentType, BindingMutability.IMMUTABLE);
                 context.symbols.define(currentToken);
 
                 // Keep the receiver under the computed value, so one stack slot serves both the
@@ -370,7 +369,7 @@ final class BytecodeEmitter {
             context.propertyTemporaryCount++;
             final var currentType = property.getType();
             final var currentSlot = context.symbols.declareSymbol(
-                    Resolver.SYNTHETIC_VAR, currentToken, currentType, BindingMutability.IMMUTABLE);
+                    SyntheticNames.SYNTHETIC_VAR, currentToken, currentType, BindingMutability.IMMUTABLE);
             context.symbols.define(currentToken);
             emitExpr(context, composer, property.receiver);
             composer.dup();
@@ -427,7 +426,7 @@ final class BytecodeEmitter {
         context.propertyTemporaryCount++;
         final var valueType = resolved.right.getType();
         final var valueSlot = context.symbols.declareSymbol(
-                Resolver.SYNTHETIC_VAR, valueToken, valueType, BindingMutability.IMMUTABLE);
+                SyntheticNames.SYNTHETIC_VAR, valueToken, valueType, BindingMutability.IMMUTABLE);
         context.symbols.define(valueToken);
         emitExpr(context, composer, assignment.value);
         emitConversion(context, composer, context.lastEmittedType, valueType);
@@ -599,7 +598,7 @@ final class BytecodeEmitter {
                     null,
                     assignment.operator.span());
             storedSlot = context.symbols.declareSymbol(
-                    Resolver.SYNTHETIC_VAR, temporary, storedType, BindingMutability.IMMUTABLE);
+                    SyntheticNames.SYNTHETIC_VAR, temporary, storedType, BindingMutability.IMMUTABLE);
             context.symbols.define(temporary);
             composer.storeLocal(TypeKind.fromDescriptor(storedKind), storedSlot + context.localSlotOffset);
             NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
@@ -666,7 +665,7 @@ final class BytecodeEmitter {
                     null,
                     assignment.operator.span());
             storedSlot = context.symbols.declareSymbol(
-                    Resolver.SYNTHETIC_VAR, temporary, storedType, BindingMutability.IMMUTABLE);
+                    SyntheticNames.SYNTHETIC_VAR, temporary, storedType, BindingMutability.IMMUTABLE);
             context.symbols.define(temporary);
             composer.storeLocal(TypeKind.fromDescriptor(storedKind), storedSlot + context.localSlotOffset);
             NominalTypeEmitter.loadLocal(context, composer, storedSlot + context.localSlotOffset, storedType);
@@ -870,7 +869,7 @@ final class BytecodeEmitter {
                             null,
                             assignment.name.span());
                     final var slot = context.symbols.declareSymbol(
-                            Resolver.SYNTHETIC_VAR, temporary, fieldType, BindingMutability.IMMUTABLE);
+                            SyntheticNames.SYNTHETIC_VAR, temporary, fieldType, BindingMutability.IMMUTABLE);
                     context.symbols.define(temporary);
                     composer.storeLocal(
                             TypeKind.fromDescriptor(
@@ -891,8 +890,8 @@ final class BytecodeEmitter {
                     duplicateValue(context, composer, binding.type());
                     if (binding.lvt() == SymbolTable.GLOBAL) {
                         composer.putstatic(
-                                ClassDesc.of(holderForDeclaration(context, binding.declaration())),
-                                globalFieldName(binding, assignment.name),
+                                ClassDesc.of(holderForDeclaration(context, context.symbols.declarationOf(binding))),
+                                globalFieldName(context, binding, assignment.name),
                                 TypeDescriptor.toJavaClassDesc(binding.type()));
                     } else {
                         composer.storeLocal(
@@ -2120,7 +2119,7 @@ final class BytecodeEmitter {
         final var runtimeType =
                 functionType.isGeneric() ? (FunctionDescriptor) TypeSubstitution.erase(functionType) : functionType;
         final var constrainedTemplate = LambdaCompilationPlan.hasInferredContractBounds(functionType)
-                && isInferredConstrainedLambdaBinding(binding);
+                && isInferredConstrainedLambdaBinding(context, binding);
         final FunctionDescriptor invocationType;
         if (constrainedTemplate) {
             final var specializedType = call.specializedFunctionType();
@@ -2196,8 +2195,9 @@ final class BytecodeEmitter {
         return UnitAbi.emitsVoidResult(context, declaration, declaredType);
     }
 
-    private static boolean isInferredConstrainedLambdaBinding(final com.maruseron.zeron.analize.Bind binding) {
-        return binding.declaration() instanceof Stmt.Var variable && isInferredConstrainedLambdaBinding(variable);
+    private static boolean isInferredConstrainedLambdaBinding(final CompilationContext context, final Bind binding) {
+        return context.symbols.declarationOf(binding) instanceof Stmt.Var variable
+                && isInferredConstrainedLambdaBinding(variable);
     }
 
     private static boolean isInferredConstrainedLambdaBinding(final Stmt.Var variable) {
@@ -2335,8 +2335,9 @@ final class BytecodeEmitter {
                                             .typeDescriptor()
                                             .receiverContext()
                                             .ordinary()
-                                    : !usedSlots.contains(com.maruseron.zeron.analize.ReceiverVariants.evidenceSlotKey(
-                                            boundIndex, method.index())))) continue;
+                                    : !usedSlots.contains(
+                                            context.resolution.receiverEvidenceSlotKey(boundIndex, method.index()))))
+                        continue;
                     final var token = Expr.methodEvidenceToken(parameter, boundIndex, method.index());
                     fields.add(new EvidenceField(
                             token,
@@ -2513,8 +2514,8 @@ final class BytecodeEmitter {
                         final var method = contract == null
                                 ? null
                                 : contract.methods().stream()
-                                        .filter(candidate -> com.maruseron.zeron.analize.ReceiverVariants.jvmName(
-                                                        context.resolution,
+                                        .filter(candidate -> context.resolution
+                                                .receiverVariantJvmName(
                                                         contract,
                                                         candidate.name().lexeme(),
                                                         candidate
@@ -4621,8 +4622,9 @@ final class BytecodeEmitter {
             if (context.symbols.containsAnySymbol(name)) {
                 final var binding = context.symbols.getAnySymbol(name);
                 if (binding.lvt() == SymbolTable.GLOBAL) {
-                    final var owner = ClassDesc.of(holderForDeclaration(context, binding.declaration()));
-                    if (binding.declaration() instanceof Stmt.Var variable) {
+                    final var owner =
+                            ClassDesc.of(holderForDeclaration(context, context.symbols.declarationOf(binding)));
+                    if (context.symbols.declarationOf(binding) instanceof Stmt.Var variable) {
                         composer.invokestatic(
                                 owner,
                                 DeclarationEmitter.topLevelValueAccessorName(
@@ -4630,7 +4632,9 @@ final class BytecodeEmitter {
                                 MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(binding.type())));
                     } else {
                         composer.getstatic(
-                                owner, globalFieldName(binding, name), TypeDescriptor.toJavaClassDesc(binding.type()));
+                                owner,
+                                globalFieldName(context, binding, name),
+                                TypeDescriptor.toJavaClassDesc(binding.type()));
                     }
                     if (StoredExistentialSupport.requiresHolder(binding.type())) {
                         emitStoredUnpack(context, composer, binding.type());
@@ -4651,8 +4655,8 @@ final class BytecodeEmitter {
             return;
         }
         if (binding.lvt() == SymbolTable.GLOBAL) {
-            final var owner = ClassDesc.of(holderForDeclaration(context, binding.declaration()));
-            if (binding.declaration() instanceof Stmt.Var variable) {
+            final var owner = ClassDesc.of(holderForDeclaration(context, context.symbols.declarationOf(binding)));
+            if (context.symbols.declarationOf(binding) instanceof Stmt.Var variable) {
                 composer.invokestatic(
                         owner,
                         DeclarationEmitter.topLevelValueAccessorName(
@@ -4660,7 +4664,7 @@ final class BytecodeEmitter {
                         MethodTypeDesc.of(TypeDescriptor.toJavaClassDesc(binding.type())));
             } else {
                 composer.getstatic(
-                        owner, globalFieldName(binding, name), TypeDescriptor.toJavaClassDesc(binding.type()));
+                        owner, globalFieldName(context, binding, name), TypeDescriptor.toJavaClassDesc(binding.type()));
             }
         } else {
             switch (TypeDescriptor.toJavaClassDesc(binding.type()).descriptorString()) {
@@ -4677,8 +4681,8 @@ final class BytecodeEmitter {
         }
     }
 
-    private static String globalFieldName(final Bind binding, final Token fallback) {
-        return binding.declaration() instanceof Stmt.Var variable
+    private static String globalFieldName(final CompilationContext context, final Bind binding, final Token fallback) {
+        return context.symbols.declarationOf(binding) instanceof Stmt.Var variable
                 ? variable.name().lexeme()
                 : fallback.lexeme();
     }
@@ -4893,7 +4897,7 @@ final class BytecodeEmitter {
             final CompilationContext context, final String hint, final TypeDescriptor type) {
         final var token = new Token(
                 TokenType.IDENTIFIER, "$zeron$stored$" + hint + "$" + (context.propertyTemporaryCount++), null, -1);
-        return context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, token, type, BindingMutability.IMMUTABLE);
+        return context.symbols.declareSymbol(SyntheticNames.SYNTHETIC_VAR, token, type, BindingMutability.IMMUTABLE);
     }
 
     private static void storeStoredEvidenceGroup(
@@ -4951,7 +4955,7 @@ final class BytecodeEmitter {
     private static void ensureStoredToken(
             final CompilationContext context, final Token token, final TypeDescriptor type) {
         if (!context.symbols.containsSymbol(token)) {
-            context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, token, type, BindingMutability.IMMUTABLE);
+            context.symbols.declareSymbol(SyntheticNames.SYNTHETIC_VAR, token, type, BindingMutability.IMMUTABLE);
             context.symbols.define(token);
         }
     }

@@ -1,20 +1,46 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.analize.Resolver;
-import com.maruseron.zeron.ast.*;
-import com.maruseron.zeron.domain.*;
-import com.maruseron.zeron.scan.Token;
+import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.ast.Stmt;
+import com.maruseron.zeron.ast.SyntheticNames;
+import com.maruseron.zeron.domain.BindingMutability;
+import com.maruseron.zeron.domain.FunctionDescriptor;
+import com.maruseron.zeron.domain.InferDescriptor;
+import com.maruseron.zeron.domain.NeverDescriptor;
+import com.maruseron.zeron.domain.TypeDescriptor;
+import com.maruseron.zeron.domain.TypeSubstitution;
+import com.maruseron.zeron.domain.UnitDescriptor;
 
-import java.lang.classfile.*;
-import java.lang.constant.*;
-import java.util.*;
+import java.lang.classfile.ClassBuilder;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.DirectMethodHandleDesc;
+import java.lang.constant.DynamicCallSiteDesc;
+import java.lang.constant.MethodHandleDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 
-import static com.maruseron.zeron.compile.BytecodeEmitter.*;
+import static com.maruseron.zeron.compile.BytecodeEmitter.beginScope;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitConversion;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitEvidenceArguments;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitExpr;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitPop;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitReifiedArguments;
+import static com.maruseron.zeron.compile.BytecodeEmitter.emitUnitValue;
+import static com.maruseron.zeron.compile.BytecodeEmitter.endScope;
+import static com.maruseron.zeron.compile.BytecodeEmitter.evidenceFields;
+import static com.maruseron.zeron.compile.BytecodeEmitter.toJavaMethodDescriptor;
+import static com.maruseron.zeron.compile.BytecodeEmitter.withHiddenParameters;
 
 final class LambdaSupportEmitter {
-    static void emitFunctionReference(final CompilationContext context,
-                                              final CodeBuilder composer,
-                                              final Expr.Variable reference) {
+    static void emitFunctionReference(
+            final CompilationContext context, final CodeBuilder composer, final Expr.Variable reference) {
         final var functionType = reference.specializedFunctionType();
         final var javaSam = reference.javaSamTarget();
         final var generatedInterface = javaSam == null
@@ -22,66 +48,66 @@ final class LambdaSupportEmitter {
                 : TypeDescriptor.toJavaClassDesc(javaSam.interfaceType());
         final var samMethodType = javaSam == null
                 ? (TypeDescriptor.isVoidResult(functionType.returnType())
-                        ? toJavaMethodDescriptor(functionType)
-                                .changeReturnType(ConstantDescs.CD_void)
+                        ? toJavaMethodDescriptor(functionType).changeReturnType(ConstantDescs.CD_void)
                         : toJavaMethodDescriptor(functionType))
                 : javaSam.erasedMethodType();
-        final var instantiatedMethodType = javaSam == null
-                ? samMethodType : javaSam.instantiatedMethodType();
+        final var instantiatedMethodType = javaSam == null ? samMethodType : javaSam.instantiatedMethodType();
         final var helper = context.lambdaPlan.functionReference(reference);
         if (helper == null) {
-            throw new IllegalStateException("Missing specialization bridge for "
-                + reference.resolvedFunctionName());
+            throw new IllegalStateException("Missing specialization bridge for " + reference.resolvedFunctionName());
         }
         final var metafactoryType = MethodTypeDesc.of(
-            ClassDesc.of("java.lang.invoke.CallSite"),
-            ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
-            ConstantDescs.CD_String,
-            ClassDesc.of("java.lang.invoke.MethodType"),
-            ClassDesc.of("java.lang.invoke.MethodType"),
-            ClassDesc.of("java.lang.invoke.MethodHandle"),
-            ClassDesc.of("java.lang.invoke.MethodType"));
+                ClassDesc.of("java.lang.invoke.CallSite"),
+                ClassDesc.of("java.lang.invoke.MethodHandles$Lookup"),
+                ConstantDescs.CD_String,
+                ClassDesc.of("java.lang.invoke.MethodType"),
+                ClassDesc.of("java.lang.invoke.MethodType"),
+                ClassDesc.of("java.lang.invoke.MethodHandle"),
+                ClassDesc.of("java.lang.invoke.MethodType"));
         final var metafactory = MethodHandleDesc.of(
-            DirectMethodHandleDesc.Kind.STATIC,
-            ClassDesc.of("java.lang.invoke.LambdaMetafactory"),
-            "metafactory",
-            metafactoryType.descriptorString());
+                DirectMethodHandleDesc.Kind.STATIC,
+                ClassDesc.of("java.lang.invoke.LambdaMetafactory"),
+                "metafactory",
+                metafactoryType.descriptorString());
         final var implementation = MethodHandleDesc.of(
-            DirectMethodHandleDesc.Kind.STATIC,
-            ClassDesc.of(helper.owner()),
-            helper.helperName(),
-            functionReferenceMethodType(helper).descriptorString());
+                DirectMethodHandleDesc.Kind.STATIC,
+                ClassDesc.of(helper.owner()),
+                helper.helperName(),
+                functionReferenceMethodType(helper).descriptorString());
         emitEvidenceArguments(context, composer, helper.evidenceArguments());
         emitReifiedArguments(context, composer, helper.reifiedArguments());
         final var capturedEvidence = java.util.Collections.nCopies(
-                helper.evidenceArguments().size(), ClassDesc.of("java.lang.invoke.MethodHandle"))
+                        helper.evidenceArguments().size(), ClassDesc.of("java.lang.invoke.MethodHandle"))
                 .toArray(ClassDesc[]::new);
         final var capturedReified = java.util.Collections.nCopies(
-                helper.reifiedArguments().size(), RuntimeTypeDescriptorEmitter.DESCRIPTOR_CLASS)
+                        helper.reifiedArguments().size(), RuntimeTypeDescriptorEmitter.DESCRIPTOR_CLASS)
                 .toArray(ClassDesc[]::new);
         final var captured = new ClassDesc[capturedEvidence.length + capturedReified.length];
         System.arraycopy(capturedEvidence, 0, captured, 0, capturedEvidence.length);
         System.arraycopy(capturedReified, 0, captured, capturedEvidence.length, capturedReified.length);
         composer.invokedynamic(DynamicCallSiteDesc.of(
-            metafactory,
-            javaSam == null ? "invoke" : javaSam.methodName(),
-            MethodTypeDesc.of(generatedInterface, captured),
-            samMethodType,
-            implementation,
-            instantiatedMethodType));
+                metafactory,
+                javaSam == null ? "invoke" : javaSam.methodName(),
+                MethodTypeDesc.of(generatedInterface, captured),
+                samMethodType,
+                implementation,
+                instantiatedMethodType));
         context.lastEmittedType = javaSam == null ? functionType : javaSam.interfaceType();
     }
 
-    static void emitFunctionReferenceImplementation(final CompilationContext context,
-                                                             final CodeBuilder composer,
-                                                             final LambdaCompilationPlan.FunctionReference reference) {
+    static void emitFunctionReferenceImplementation(
+            final CompilationContext context,
+            final CodeBuilder composer,
+            final LambdaCompilationPlan.FunctionReference reference) {
         final var sourceType = reference.sourceType();
         final var targetType = reference.targetType();
-        var slot = reference.evidenceArguments().size() + reference.reifiedArguments().size();
+        var slot = reference.evidenceArguments().size()
+                + reference.reifiedArguments().size();
         for (int i = 0; i < targetType.arity(); i++) {
             final var parameterType = targetType.parameters().get(i);
             NominalTypeEmitter.loadLocal(context, composer, slot, parameterType);
-            emitConversion(context, composer, parameterType, sourceType.parameters().get(i));
+            emitConversion(
+                    context, composer, parameterType, sourceType.parameters().get(i));
             final var descriptor = TypeDescriptor.toJavaClassDesc(parameterType).descriptorString();
             slot += descriptor.equals("D") || descriptor.equals("J") ? 2 : 1;
         }
@@ -115,19 +141,17 @@ final class LambdaSupportEmitter {
         final var declaredType = declaration == null
                 ? sourceType
                 : declaration.typeDescriptor().returnType() instanceof InferDescriptor
-                        ? context.symbols.getFunctionType(
-                                context.resolution.functionSymbolToken(declaration.name()))
+                        ? context.symbols.getFunctionType(context.resolution.functionSymbolToken(declaration.name()))
                         : declaration.typeDescriptor();
-        final var sourceEmitsVoid = declaration != null
-                && UnitAbi.emitsVoidResult(context, declaration, declaredType);
+        final var sourceEmitsVoid = declaration != null && UnitAbi.emitsVoidResult(context, declaration, declaredType);
         final var sourceDescriptor = toJavaMethodDescriptor(sourceType);
-        composer.invokestatic(ClassDesc.of(owner),
-            reference.functionName().substring(reference.functionName().lastIndexOf('.') + 1),
-            withHiddenParameters(sourceEmitsVoid
-                            ? sourceDescriptor.changeReturnType(ConstantDescs.CD_void)
-                            : sourceDescriptor,
-                    reference.evidenceArguments().size() + targetType.hiddenEvidenceCount(),
-                    reference.reifiedArguments().size() + targetType.hiddenDescriptorCount()));
+        composer.invokestatic(
+                ClassDesc.of(owner),
+                reference.functionName().substring(reference.functionName().lastIndexOf('.') + 1),
+                withHiddenParameters(
+                        sourceEmitsVoid ? sourceDescriptor.changeReturnType(ConstantDescs.CD_void) : sourceDescriptor,
+                        reference.evidenceArguments().size() + targetType.hiddenEvidenceCount(),
+                        reference.reifiedArguments().size() + targetType.hiddenDescriptorCount()));
         final var referenceSam = reference.javaSamTarget();
         final var voidReturn = referenceSam != null
                 ? referenceSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void)
@@ -142,41 +166,38 @@ final class LambdaSupportEmitter {
             // A reference-returning shape over a lowered source materializes the singleton.
             emitUnitValue(context, composer);
             composer.return_(TypeKind.fromDescriptor(
-                TypeDescriptor.toJavaClassDesc(targetType.returnType()).descriptorString()));
+                    TypeDescriptor.toJavaClassDesc(targetType.returnType()).descriptorString()));
         } else {
             emitConversion(context, composer, sourceType.returnType(), targetType.returnType());
             composer.return_(TypeKind.fromDescriptor(
-                TypeDescriptor.toJavaClassDesc(targetType.returnType()).descriptorString()));
+                    TypeDescriptor.toJavaClassDesc(targetType.returnType()).descriptorString()));
         }
-        }
+    }
 
     /// ZEP-0199 stage 1: emit the lambda bodies, template factories, and function-reference helpers
     /// written in `owner` into that owner's class file. The call sites already name the owner, so
     /// no entry-holder hoisting or synthetic cross-package access bridge is needed for a lambda
     /// that stays in its declaring class.
-    static void emitOwnedLambdaSupport(final CompilationContext context,
-                                       final ClassBuilder classBuilder,
-                                       final String owner) {
+    static void emitOwnedLambdaSupport(
+            final CompilationContext context, final ClassBuilder classBuilder, final String owner) {
         for (final var lambda : context.lambdaPlan.lambdaImplementationsOwnedBy(owner)) {
             final var functionType = (FunctionDescriptor) lambda.getType();
             final var implementationParameters = new ArrayList<TypeDescriptor>();
             implementationParameters.addAll(context.lambdaPlan.captureTypes(lambda));
             final var evidenceFields = BytecodeEmitter.evidenceFields(
-                    context, functionType.typeParameters(), "lambda",
-                    context.lambdaPlan.lambdaMethodName(lambda));
+                    context, functionType.typeParameters(), "lambda", context.lambdaPlan.lambdaMethodName(lambda));
             final var template = context.lambdaPlan.lambdaTemplateFactoryName(lambda) != null;
             if (template) {
-                implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
-                        TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
+                implementationParameters.addAll(Collections.nCopies(
+                        evidenceFields.size(), TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
             }
             implementationParameters.addAll(functionType.invocationParameters());
             if (!template) {
-                implementationParameters.addAll(Collections.nCopies(evidenceFields.size(),
-                        TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
+                implementationParameters.addAll(Collections.nCopies(
+                        evidenceFields.size(), TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
             }
             implementationParameters.addAll(Collections.nCopies(
-                    functionType.hiddenDescriptorCount(),
-                    RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
+                    functionType.hiddenDescriptorCount(), RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
             final var javaSam = lambda.javaSamTarget();
             final var voidReturn = javaSam == null
                     ? TypeDescriptor.isVoidResult(functionType.returnType())
@@ -189,8 +210,10 @@ final class LambdaSupportEmitter {
         }
 
         for (final var lambda : context.lambdaPlan.lambdaTemplateFactoriesOwnedBy(owner)) {
-            classBuilder.withMethodBody(context.lambdaPlan.lambdaTemplateFactoryName(lambda),
-                    MethodTypeDesc.of(ConstantDescs.CD_Object,
+            classBuilder.withMethodBody(
+                    context.lambdaPlan.lambdaTemplateFactoryName(lambda),
+                    MethodTypeDesc.of(
+                            ConstantDescs.CD_Object,
                             ConstantDescs.CD_Object.arrayType(),
                             ClassDesc.of("java.lang.invoke.MethodHandle").arrayType()),
                     ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
@@ -206,8 +229,7 @@ final class LambdaSupportEmitter {
         }
     }
 
-    static MethodTypeDesc functionReferenceMethodType(
-            final LambdaCompilationPlan.FunctionReference reference) {
+    static MethodTypeDesc functionReferenceMethodType(final LambdaCompilationPlan.FunctionReference reference) {
         final var parameters = new ArrayList<TypeDescriptor>();
         for (int index = 0; index < reference.evidenceArguments().size(); index++) {
             parameters.add(TypeDescriptor.ofName("java.lang.invoke.MethodHandle"));
@@ -225,15 +247,20 @@ final class LambdaSupportEmitter {
         // A Zeron shape with an exact-`Unit` result is `void`; a Java SAM decides by its own
         // erased method type, so a host method that literally returns the singleton keeps the
         // reference form.
-        return toJavaMethodDescriptor(reference.targetType(), parameters,
+        return toJavaMethodDescriptor(
+                reference.targetType(),
+                parameters,
                 reference.javaSamTarget() != null
-                        ? reference.javaSamTarget().erasedMethodType().returnType()
+                        ? reference
+                                .javaSamTarget()
+                                .erasedMethodType()
+                                .returnType()
                                 .equals(ConstantDescs.CD_void)
                         : TypeDescriptor.isVoidResult(reference.targetType().returnType()));
     }
 
-
-    static void emitLambdaImplementation(CompilationContext context, final CodeBuilder composer, final Expr.Lambda lambda) {
+    static void emitLambdaImplementation(
+            CompilationContext context, final CodeBuilder composer, final Expr.Lambda lambda) {
         if (!(lambda.getType() instanceof FunctionDescriptor functionType)) {
             throw new IllegalStateException("Lambda has no resolved function type");
         }
@@ -244,8 +271,7 @@ final class LambdaSupportEmitter {
                 ? javaSam.erasedMethodType().returnType().equals(ConstantDescs.CD_void)
                 : TypeDescriptor.isVoidResult(functionType.returnType());
         final var evidenceFields = BytecodeEmitter.evidenceFields(
-                context, functionType.typeParameters(), "lambda",
-                context.lambdaPlan.lambdaMethodName(lambda));
+                context, functionType.typeParameters(), "lambda", context.lambdaPlan.lambdaMethodName(lambda));
 
         final var methodHandleType = TypeDescriptor.ofName("java.lang.invoke.MethodHandle");
         final var template = context.lambdaPlan.lambdaTemplateFactoryName(lambda) != null;
@@ -260,8 +286,8 @@ final class LambdaSupportEmitter {
         if (!template) {
             allParameters.addAll(Collections.nCopies(evidenceFields.size(), methodHandleType));
         }
-        allParameters.addAll(Collections.nCopies(functionType.hiddenDescriptorCount(),
-                RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
+        allParameters.addAll(Collections.nCopies(
+                functionType.hiddenDescriptorCount(), RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE));
         final var previousOffset = context.localSlotOffset;
         final var previousReturnType = context.currentReturnType;
         final var previousLambdaImplementation = context.emittingLambdaImplementation;
@@ -275,13 +301,17 @@ final class LambdaSupportEmitter {
             for (int i = 0; i < captures.size(); i++) {
                 final var capture = captures.get(i);
                 final var captureType = context.lambdaPlan.captureTypes(lambda).get(i);
-                context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, capture, captureType, BindingMutability.IMMUTABLE);
+                context.symbols.declareSymbol(
+                        SyntheticNames.SYNTHETIC_VAR, capture, captureType, BindingMutability.IMMUTABLE);
                 context.symbols.define(capture);
             }
             if (template) {
                 for (final var evidenceField : evidenceFields) {
-                    context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, evidenceField.token(),
-                            methodHandleType, BindingMutability.IMMUTABLE);
+                    context.symbols.declareSymbol(
+                            SyntheticNames.SYNTHETIC_VAR,
+                            evidenceField.token(),
+                            methodHandleType,
+                            BindingMutability.IMMUTABLE);
                     context.symbols.define(evidenceField.token());
                 }
             }
@@ -290,29 +320,39 @@ final class LambdaSupportEmitter {
                 if (receiverToken == null) {
                     throw new IllegalStateException("Receiver lambda has no receiver symbol.");
                 }
-                context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR,
-                        receiverToken, functionType.receiverType(), BindingMutability.IMMUTABLE);
+                context.symbols.declareSymbol(
+                        SyntheticNames.SYNTHETIC_VAR,
+                        receiverToken,
+                        functionType.receiverType(),
+                        BindingMutability.IMMUTABLE);
                 context.symbols.define(receiverToken);
             }
             final var lambdaParameters = lambda.parameterTokens();
             for (int i = 0; i < lambdaParameters.size(); i++) {
                 final var param = lambdaParameters.get(i);
                 final var parameterType = functionType.parameters().get(i);
-                context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, param, parameterType, BindingMutability.IMMUTABLE);
+                context.symbols.declareSymbol(
+                        SyntheticNames.SYNTHETIC_VAR, param, parameterType, BindingMutability.IMMUTABLE);
                 context.symbols.define(param);
             }
             if (!template) {
                 for (final var evidenceField : evidenceFields) {
-                    context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, evidenceField.token(),
-                            methodHandleType, BindingMutability.IMMUTABLE);
+                    context.symbols.declareSymbol(
+                            SyntheticNames.SYNTHETIC_VAR,
+                            evidenceField.token(),
+                            methodHandleType,
+                            BindingMutability.IMMUTABLE);
                     context.symbols.define(evidenceField.token());
                 }
             }
             for (final var parameter : functionType.typeParameters()) {
                 if (!parameter.isReified()) continue;
                 final var token = Expr.reifiedToken(parameter);
-                context.symbols.declareSymbol(Resolver.SYNTHETIC_VAR, token,
-                        RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE, BindingMutability.IMMUTABLE);
+                context.symbols.declareSymbol(
+                        SyntheticNames.SYNTHETIC_VAR,
+                        token,
+                        RuntimeTypeDescriptorEmitter.DESCRIPTOR_TYPE,
+                        BindingMutability.IMMUTABLE);
                 context.symbols.define(token);
             }
 
@@ -335,8 +375,8 @@ final class LambdaSupportEmitter {
                     composer.athrow();
                 } else {
                     emitConversion(context, composer, context.lastEmittedType, functionType.returnType());
-                    composer.return_(TypeKind.fromDescriptor(
-                            TypeDescriptor.toJavaClassDesc(functionType.returnType()).descriptorString()));
+                    composer.return_(TypeKind.fromDescriptor(TypeDescriptor.toJavaClassDesc(functionType.returnType())
+                            .descriptorString()));
                 }
             } else {
                 StatementEmitter.emitStmts(context, composer, lambda.body);
@@ -346,8 +386,8 @@ final class LambdaSupportEmitter {
                     if (functionType.returnType() instanceof UnitDescriptor) {
                         emitUnitValue(context, composer);
                     }
-                    composer.return_(TypeKind.fromDescriptor(
-                            TypeDescriptor.toJavaClassDesc(functionType.returnType()).descriptorString()));
+                    composer.return_(TypeKind.fromDescriptor(TypeDescriptor.toJavaClassDesc(functionType.returnType())
+                            .descriptorString()));
                 }
             }
         } finally {
@@ -359,9 +399,8 @@ final class LambdaSupportEmitter {
         }
     }
 
-    static void emitLambdaTemplateFactory(final CompilationContext context,
-                                          final CodeBuilder composer,
-                                          final Expr.Lambda lambda) {
+    static void emitLambdaTemplateFactory(
+            final CompilationContext context, final CodeBuilder composer, final Expr.Lambda lambda) {
         final var functionType = (FunctionDescriptor) lambda.getType();
         final var erasedFunctionType = (FunctionDescriptor) TypeSubstitution.erase(functionType);
         final var samType = erasedFunctionType.withHiddenSlots(0, 0);
@@ -372,8 +411,8 @@ final class LambdaSupportEmitter {
                 : toJavaMethodDescriptor(samType);
         final var captures = context.lambdaPlan.captureTypes(lambda);
         final var evidenceCount = BytecodeEmitter.evidenceFields(
-                context, functionType.typeParameters(), "lambda",
-                context.lambdaPlan.lambdaMethodName(lambda)).size();
+                        context, functionType.typeParameters(), "lambda", context.lambdaPlan.lambdaMethodName(lambda))
+                .size();
         final var methodHandleType = ClassDesc.of("java.lang.invoke.MethodHandle");
         final var invokedParameters = new ArrayList<ClassDesc>();
         for (int index = 0; index < captures.size(); index++) {
@@ -392,17 +431,17 @@ final class LambdaSupportEmitter {
         }
 
         final var implementationParameters = new ArrayList<TypeDescriptor>(captures);
-        implementationParameters.addAll(Collections.nCopies(evidenceCount,
-                TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
+        implementationParameters.addAll(
+                Collections.nCopies(evidenceCount, TypeDescriptor.ofName("java.lang.invoke.MethodHandle")));
         implementationParameters.addAll(erasedFunctionType.invocationParameters());
         final var implementation = MethodHandleDesc.of(
                 DirectMethodHandleDesc.Kind.STATIC,
                 ClassDesc.of(context.lambdaPlan.lambdaOwner(lambda)),
                 context.lambdaPlan.lambdaMethodName(lambda),
                 (TypeDescriptor.isVoidResult(samType.returnType())
-                        ? toJavaMethodDescriptor(samType, implementationParameters)
-                                .changeReturnType(ConstantDescs.CD_void)
-                        : toJavaMethodDescriptor(samType, implementationParameters))
+                                ? toJavaMethodDescriptor(samType, implementationParameters)
+                                        .changeReturnType(ConstantDescs.CD_void)
+                                : toJavaMethodDescriptor(samType, implementationParameters))
                         .descriptorString());
         final var metafactoryType = MethodTypeDesc.of(
                 ClassDesc.of("java.lang.invoke.CallSite"),
@@ -427,14 +466,17 @@ final class LambdaSupportEmitter {
         composer.areturn();
     }
 
-
-    static void emitNullableFunctionAdapterImplementation(CompilationContext context, final CodeBuilder composer,
-                                                           final FunctionDescriptor sourceType,
-                                                           final FunctionDescriptor targetType ){
+    static void emitNullableFunctionAdapterImplementation(
+            CompilationContext context,
+            final CodeBuilder composer,
+            final FunctionDescriptor sourceType,
+            final FunctionDescriptor targetType) {
         final var targetVoid = TypeDescriptor.isVoidResult(targetType.returnType());
         final var nullValue = composer.newLabel();
         composer.aload(0);
-        composer.invokestatic(ClassDesc.of("java.util.Objects"), "isNull",
+        composer.invokestatic(
+                ClassDesc.of("java.util.Objects"),
+                "isNull",
                 MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
         composer.ifne(nullValue);
         composer.aload(0);
@@ -455,9 +497,11 @@ final class LambdaSupportEmitter {
         }
     }
 
-    static void emitFunctionAdapter(CompilationContext context, final CodeBuilder composer,
-                                    final FunctionDescriptor sourceType,
-                                    final FunctionDescriptor targetType ){
+    static void emitFunctionAdapter(
+            CompilationContext context,
+            final CodeBuilder composer,
+            final FunctionDescriptor sourceType,
+            final FunctionDescriptor targetType) {
         final var sourceInterface = TypeDescriptor.toJavaClassDesc(sourceType);
         final var targetInterface = TypeDescriptor.toJavaClassDesc(targetType);
         final var targetVoid = TypeDescriptor.isVoidResult(targetType.returnType());
@@ -484,28 +528,27 @@ final class LambdaSupportEmitter {
                 "metafactory",
                 metafactoryType.descriptorString());
         final var implementation = MethodHandleDesc.of(
-            DirectMethodHandleDesc.Kind.STATIC,
-            ClassDesc.of(context.lambdaPlan.adapterHolder()),
-            adapterName,
-            (targetVoid
-                    ? toJavaMethodDescriptor(targetType, implementationParameters)
-                            .changeReturnType(ConstantDescs.CD_void)
-                    : toJavaMethodDescriptor(targetType, implementationParameters))
-                    .descriptorString());
+                DirectMethodHandleDesc.Kind.STATIC,
+                ClassDesc.of(context.lambdaPlan.adapterHolder()),
+                adapterName,
+                (targetVoid
+                                ? toJavaMethodDescriptor(targetType, implementationParameters)
+                                        .changeReturnType(ConstantDescs.CD_void)
+                                : toJavaMethodDescriptor(targetType, implementationParameters))
+                        .descriptorString());
         composer.invokedynamic(DynamicCallSiteDesc.of(
                 metafactory,
                 "invoke",
                 MethodTypeDesc.of(targetInterface, sourceInterface),
                 targetMethodType,
                 implementation,
-            targetMethodType));
+                targetMethodType));
     }
 
     /// ZEP-0199 stage 2: emit each canonical adapter once into the artifact's entry holder. The
     /// loops keep growing the plan because an adapter body can require another erased conversion;
     /// nullable adapters are emitted after the plain adapters they call.
-    static void emitCanonicalAdapterMethods(final CompilationContext context,
-                                            final ClassBuilder classBuilder) {
+    static void emitCanonicalAdapterMethods(final CompilationContext context, final ClassBuilder classBuilder) {
         final var emitted = new HashSet<String>();
         while (true) {
             var emittedAny = false;
@@ -518,8 +561,7 @@ final class LambdaSupportEmitter {
                 emittedAny = true;
             }
             final var nullableAdapters = context.lambdaPlan.nullableAdapters().stream()
-                    .sorted(Comparator.comparing(
-                            LambdaCompilationPlan.NullableFunctionAdapter::name))
+                    .sorted(Comparator.comparing(LambdaCompilationPlan.NullableFunctionAdapter::name))
                     .toList();
             for (final var adapter : nullableAdapters) {
                 if (!emitted.add(adapter.name())) continue;
@@ -530,15 +572,17 @@ final class LambdaSupportEmitter {
         }
     }
 
-    private static void emitFunctionAdapterMethod(final CompilationContext context,
-                                                  final ClassBuilder classBuilder,
-                                                  final LambdaCompilationPlan.FunctionAdapter adapter) {
+    private static void emitFunctionAdapterMethod(
+            final CompilationContext context,
+            final ClassBuilder classBuilder,
+            final LambdaCompilationPlan.FunctionAdapter adapter) {
         final var sourceType = adapter.source();
         final var targetType = adapter.target();
         final var parameters = new ArrayList<TypeDescriptor>();
         parameters.add(sourceType);
         parameters.addAll(targetType.invocationParameters());
-        final var witnessCount = BytecodeEmitter.witnessSlots(context, sourceType).size();
+        final var witnessCount =
+                BytecodeEmitter.witnessSlots(context, sourceType).size();
         final var reifiedCount = BytecodeEmitter.reifiedSlots(sourceType).size();
         final var adapterDescriptor = BytecodeEmitter.withHiddenParameters(
                 toJavaMethodDescriptor(targetType, parameters), witnessCount, reifiedCount);
@@ -567,12 +611,13 @@ final class LambdaSupportEmitter {
                         context, composer, adapter.source(), adapter.target()));
     }
 
-    static void emitFunctionAdapterImplementation(final CompilationContext context,
-                                                           final CodeBuilder composer,
-                                                           final FunctionDescriptor sourceType,
-                                                           final FunctionDescriptor targetType,
-                                                           final int witnessCount,
-                                                           final int reifiedCount) {
+    static void emitFunctionAdapterImplementation(
+            final CompilationContext context,
+            final CodeBuilder composer,
+            final FunctionDescriptor sourceType,
+            final FunctionDescriptor targetType,
+            final int witnessCount,
+            final int reifiedCount) {
         composer.aload(0);
         var slot = 1;
         final var targetParameters = targetType.invocationParameters();
@@ -581,7 +626,8 @@ final class LambdaSupportEmitter {
             final var targetParameter = targetParameters.get(i);
             NominalTypeEmitter.loadLocal(context, composer, slot, targetParameter);
             emitConversion(context, composer, targetParameter, sourceParameters.get(i));
-            final var descriptor = TypeDescriptor.toJavaClassDesc(targetParameter).descriptorString();
+            final var descriptor =
+                    TypeDescriptor.toJavaClassDesc(targetParameter).descriptorString();
             slot += descriptor.equals("D") || descriptor.equals("J") ? 2 : 1;
         }
         for (var hidden = 0; hidden < witnessCount + reifiedCount; hidden++) {
@@ -591,12 +637,15 @@ final class LambdaSupportEmitter {
         final var targetReturn = targetType.returnType();
         final var sourceVoid = TypeDescriptor.isVoidResult(sourceReturn);
         final var targetVoid = TypeDescriptor.isVoidResult(targetReturn);
-        composer.invokeinterface(TypeDescriptor.toJavaClassDesc(sourceType), "invoke",
-            BytecodeEmitter.withHiddenParameters(sourceVoid
-                            ? toJavaMethodDescriptor(sourceType)
-                                    .changeReturnType(ConstantDescs.CD_void)
-                            : toJavaMethodDescriptor(sourceType),
-                    witnessCount, reifiedCount));
+        composer.invokeinterface(
+                TypeDescriptor.toJavaClassDesc(sourceType),
+                "invoke",
+                BytecodeEmitter.withHiddenParameters(
+                        sourceVoid
+                                ? toJavaMethodDescriptor(sourceType).changeReturnType(ConstantDescs.CD_void)
+                                : toJavaMethodDescriptor(sourceType),
+                        witnessCount,
+                        reifiedCount));
         if (targetVoid) {
             if (!sourceVoid) emitPop(context, composer, sourceReturn);
             composer.return_();
@@ -620,7 +669,6 @@ final class LambdaSupportEmitter {
             emitConversion(context, composer, sourceReturn, targetReturn);
         }
         composer.return_(TypeKind.fromDescriptor(
-            TypeDescriptor.toJavaClassDesc(targetReturn).descriptorString()));
+                TypeDescriptor.toJavaClassDesc(targetReturn).descriptorString()));
     }
-
 }

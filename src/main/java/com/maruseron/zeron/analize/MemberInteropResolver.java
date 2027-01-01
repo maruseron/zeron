@@ -57,7 +57,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.maruseron.zeron.analize.Resolver.SYNTHETIC_IDENTIFIER;
 import static com.maruseron.zeron.analize.Resolver.className;
 import static com.maruseron.zeron.analize.Resolver.classType;
 import static com.maruseron.zeron.analize.Resolver.ensureAssignable;
@@ -68,6 +67,7 @@ import static com.maruseron.zeron.analize.Resolver.resolveLambda;
 import static com.maruseron.zeron.analize.Resolver.resolveMemberCall;
 import static com.maruseron.zeron.analize.Resolver.resolveProperty;
 import static com.maruseron.zeron.analize.Resolver.simpleName;
+import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_IDENTIFIER;
 
 final class MemberInteropResolver {
     record PropertyInfo(
@@ -92,7 +92,7 @@ final class MemberInteropResolver {
             final ResolutionContext context,
             final Stmt.ClassDecl owner,
             final TypeDescriptor receiverType,
-            final Resolver.DefaultMethodSelection selection) {
+            final ResolutionResult.DefaultMethodSelection selection) {
         return (FunctionDescriptor) TypeSubstitution.substitute(
                 selection.instantiatedType(),
                 TypeResolver.substitutionsFor(context, owner.typeParameters(), receiverType),
@@ -114,7 +114,7 @@ final class MemberInteropResolver {
             final ResolutionContext context,
             final Stmt.ClassDecl owner,
             final TypeDescriptor receiverType,
-            final Resolver.DefaultMethodSelection selection) {
+            final ResolutionResult.DefaultMethodSelection selection) {
         if (selection.receiverPattern() == null) return null;
         return TypeSubstitution.substitute(
                 selection.receiverPattern(),
@@ -1682,10 +1682,10 @@ final class MemberInteropResolver {
         return ReceiverVariants.jvmName(context, owner, sourceName, receiverContext);
     }
 
-    private static Resolver.DefaultMethodSelection selectDefaultMethod(
+    private static ResolutionResult.DefaultMethodSelection selectDefaultMethod(
             final ResolutionContext context,
             final Expr.MemberCall call,
-            final List<Resolver.DefaultMethodSelection> defaults,
+            final List<ResolutionResult.DefaultMethodSelection> defaults,
             final ReceiverContext receiverContext) {
         if (defaults.isEmpty()) return null;
         if (defaults.size() == 1) return defaults.getFirst();
@@ -4624,7 +4624,7 @@ final class MemberInteropResolver {
             if (bindingType instanceof FunctionDescriptor scheme && scheme.isGeneric()) {
                 final var expectedFunction = LambdaResolver.functionType(context, expectedType);
                 if (expectedFunction != null) {
-                    if (binding.declaration() instanceof Stmt.Var declaration) {
+                    if (context.symbols.declarationOf(binding) instanceof Stmt.Var declaration) {
                         variable.setResolvedValue(binding.name(), declaration);
                     }
                     final var specialized = LambdaResolver.instantiateLambdaScheme(

@@ -1,9 +1,5 @@
 # Legacy architecture violations; not precedent.
 # Keep sorted. Remove entries as violations are fixed; do not add without review.
-bare-throw|com/maruseron/zeron/analize/AnnotationResolver.java|IllegalArgumentException
-bare-throw|com/maruseron/zeron/compile/BytecodeEmitter.java|IllegalStateException
-bare-throw|com/maruseron/zeron/compile/ConstantFolder.java|IllegalStateException
-
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.ZeronVersions
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.Bind
 import|com/maruseron/zeron/compile/BytecodeEmitter.java|com.maruseron.zeron.analize.ContractComposition
@@ -50,8 +46,6 @@ import|com/maruseron/zeron/lsp/LspFeatures.java|com.maruseron.zeron.StandardLibr
 import|com/maruseron/zeron/lsp/LspServer.java|com.maruseron.zeron.ProjectAnalysisWorkspace
 import|com/maruseron/zeron/lsp/ZeronLanguageServer.java|com.maruseron.zeron.ProjectAnalysisWorkspace
 import|com/maruseron/zeron/lsp/ZeronTextDocumentService.java|com.maruseron.zeron.ProjectAnalysisWorkspace
-import|com/maruseron/zeron/scan/Scanner.java|com.maruseron.zeron.Zeron
-output|com/maruseron/zeron/lsp/LspServer.java|System.out
 root-file|com/maruseron/zeron/AgentCapabilities.java
 root-file|com/maruseron/zeron/BytecodeInspector.java
 root-file|com/maruseron/zeron/BytecodeMapping.java
@@ -90,7 +84,6 @@ static-state|com/maruseron/zeron/analize/LambdaConstraintCollector.java|SCOPES
 static-state|com/maruseron/zeron/analize/Resolver.java|LAMBDA_TYPE_SCOPES
 static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_CACHE
 static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_QUEUE
-static-state|com/maruseron/zeron/diagnostic/DiagnosticExplanations.java|CACHE
 static-state|com/maruseron/zeron/domain/CapturedTypeDescriptor.java|NEXT_ID
 static-state|com/maruseron/zeron/domain/JavaGenericSignatureParser.java|SCOPE_IDS
 static-state|com/maruseron/zeron/domain/NewtypeRepresentations.java|REPRESENTATIONS

@@ -945,7 +945,9 @@ final class BytecodeEmitter {
                                 case SHIFT_LEFT -> composer.ishl();
                                 case SHIFT_RIGHT -> composer.ishr();
                                 case UNSIGNED_SHIFT_RIGHT -> composer.iushr();
-                                default -> throw new IllegalStateException();
+                                default ->
+                                    throw new IllegalStateException(
+                                            "Unsupported int binary operator: " + binary.operator.type());
                             }
                             context.lastEmittedType = TypeDescriptor.ofInt();
                         }
@@ -964,7 +966,9 @@ final class BytecodeEmitter {
                                 case SHIFT_LEFT -> composer.lshl();
                                 case SHIFT_RIGHT -> composer.lshr();
                                 case UNSIGNED_SHIFT_RIGHT -> composer.lushr();
-                                default -> throw new IllegalStateException();
+                                default ->
+                                    throw new IllegalStateException(
+                                            "Unsupported long binary operator: " + binary.operator.type());
                             }
                             context.lastEmittedType = TypeDescriptor.ofLong();
                         }
@@ -977,7 +981,9 @@ final class BytecodeEmitter {
                                 case STAR -> composer.dmul();
                                 case SLASH -> composer.ddiv();
                                 case PERCENT -> composer.drem();
-                                default -> throw new IllegalStateException();
+                                default ->
+                                    throw new IllegalStateException(
+                                            "Unsupported float binary operator: " + binary.operator.type());
                             }
                             context.lastEmittedType = TypeDescriptor.ofFloat();
                         }

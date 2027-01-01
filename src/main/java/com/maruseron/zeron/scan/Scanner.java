@@ -1,6 +1,5 @@
 package com.maruseron.zeron.scan;
 
-import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.Severity;
@@ -8,13 +7,132 @@ import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 
 import java.math.BigInteger;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static com.maruseron.zeron.scan.TokenType.*;
+import static com.maruseron.zeron.scan.TokenType.AMPERSAND;
+import static com.maruseron.zeron.scan.TokenType.AMPERSAND_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.AND;
+import static com.maruseron.zeron.scan.TokenType.ANNOTATION;
+import static com.maruseron.zeron.scan.TokenType.ARROW;
+import static com.maruseron.zeron.scan.TokenType.AS;
+import static com.maruseron.zeron.scan.TokenType.AT;
+import static com.maruseron.zeron.scan.TokenType.BANG;
+import static com.maruseron.zeron.scan.TokenType.BANG_BANG;
+import static com.maruseron.zeron.scan.TokenType.BANG_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.BLOCK_COMMENT;
+import static com.maruseron.zeron.scan.TokenType.BREAK;
+import static com.maruseron.zeron.scan.TokenType.CARET;
+import static com.maruseron.zeron.scan.TokenType.CARET_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.CASE;
+import static com.maruseron.zeron.scan.TokenType.CHAR;
+import static com.maruseron.zeron.scan.TokenType.CLASS;
+import static com.maruseron.zeron.scan.TokenType.COLON;
+import static com.maruseron.zeron.scan.TokenType.COLON_COLON;
+import static com.maruseron.zeron.scan.TokenType.COMMA;
+import static com.maruseron.zeron.scan.TokenType.CONSTRUCTOR;
+import static com.maruseron.zeron.scan.TokenType.CONTINUE;
+import static com.maruseron.zeron.scan.TokenType.CONTRACT;
+import static com.maruseron.zeron.scan.TokenType.DEFAULT;
+import static com.maruseron.zeron.scan.TokenType.DOC_COMMENT;
+import static com.maruseron.zeron.scan.TokenType.DOT;
+import static com.maruseron.zeron.scan.TokenType.DOT_DOT;
+import static com.maruseron.zeron.scan.TokenType.DOT_DOT_LT;
+import static com.maruseron.zeron.scan.TokenType.DOUBLE;
+import static com.maruseron.zeron.scan.TokenType.EFFECT;
+import static com.maruseron.zeron.scan.TokenType.ELLIPSIS;
+import static com.maruseron.zeron.scan.TokenType.ELSE;
+import static com.maruseron.zeron.scan.TokenType.EOF;
+import static com.maruseron.zeron.scan.TokenType.EQUAL;
+import static com.maruseron.zeron.scan.TokenType.EQUAL_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.EQUAL_EQUAL_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.EXTENSION;
+import static com.maruseron.zeron.scan.TokenType.EXTERNAL;
+import static com.maruseron.zeron.scan.TokenType.FALSE;
+import static com.maruseron.zeron.scan.TokenType.FN;
+import static com.maruseron.zeron.scan.TokenType.FOR;
+import static com.maruseron.zeron.scan.TokenType.GREATER;
+import static com.maruseron.zeron.scan.TokenType.GREATER_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.HANDLE;
+import static com.maruseron.zeron.scan.TokenType.HUH;
+import static com.maruseron.zeron.scan.TokenType.HUH_DOT;
+import static com.maruseron.zeron.scan.TokenType.HUH_HUH;
+import static com.maruseron.zeron.scan.TokenType.HUH_HUH_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.IDENTIFIER;
+import static com.maruseron.zeron.scan.TokenType.IF;
+import static com.maruseron.zeron.scan.TokenType.IMPLEMENT;
+import static com.maruseron.zeron.scan.TokenType.IMPORT;
+import static com.maruseron.zeron.scan.TokenType.IN;
+import static com.maruseron.zeron.scan.TokenType.INT;
+import static com.maruseron.zeron.scan.TokenType.IS;
+import static com.maruseron.zeron.scan.TokenType.LEFT_ARROW;
+import static com.maruseron.zeron.scan.TokenType.LEFT_BRACE;
+import static com.maruseron.zeron.scan.TokenType.LEFT_BRACKET;
+import static com.maruseron.zeron.scan.TokenType.LEFT_PAREN;
+import static com.maruseron.zeron.scan.TokenType.LESS;
+import static com.maruseron.zeron.scan.TokenType.LESS_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.LET;
+import static com.maruseron.zeron.scan.TokenType.LINE_COMMENT;
+import static com.maruseron.zeron.scan.TokenType.LONG;
+import static com.maruseron.zeron.scan.TokenType.LOOP;
+import static com.maruseron.zeron.scan.TokenType.MATCH;
+import static com.maruseron.zeron.scan.TokenType.MINUS;
+import static com.maruseron.zeron.scan.TokenType.MINUS_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.MUT;
+import static com.maruseron.zeron.scan.TokenType.NAMESPACE;
+import static com.maruseron.zeron.scan.TokenType.NOT;
+import static com.maruseron.zeron.scan.TokenType.NULL;
+import static com.maruseron.zeron.scan.TokenType.OBJECT;
+import static com.maruseron.zeron.scan.TokenType.OR;
+import static com.maruseron.zeron.scan.TokenType.PACKAGE;
+import static com.maruseron.zeron.scan.TokenType.PATTERN;
+import static com.maruseron.zeron.scan.TokenType.PERCENT;
+import static com.maruseron.zeron.scan.TokenType.PERCENT_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.PERFORM;
+import static com.maruseron.zeron.scan.TokenType.PERFORMS;
+import static com.maruseron.zeron.scan.TokenType.PIPE;
+import static com.maruseron.zeron.scan.TokenType.PIPE_APPLY;
+import static com.maruseron.zeron.scan.TokenType.PIPE_BIND;
+import static com.maruseron.zeron.scan.TokenType.PIPE_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.PIPE_FILTER;
+import static com.maruseron.zeron.scan.TokenType.PIPE_MAP;
+import static com.maruseron.zeron.scan.TokenType.PLUS;
+import static com.maruseron.zeron.scan.TokenType.PLUS_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.PRIVATE;
+import static com.maruseron.zeron.scan.TokenType.PROPERTY;
+import static com.maruseron.zeron.scan.TokenType.PUBLIC;
+import static com.maruseron.zeron.scan.TokenType.RETURN;
+import static com.maruseron.zeron.scan.TokenType.RIGHT_BRACE;
+import static com.maruseron.zeron.scan.TokenType.RIGHT_BRACKET;
+import static com.maruseron.zeron.scan.TokenType.RIGHT_PAREN;
+import static com.maruseron.zeron.scan.TokenType.SEALED;
+import static com.maruseron.zeron.scan.TokenType.SEMICOLON;
+import static com.maruseron.zeron.scan.TokenType.SHIFT_LEFT;
+import static com.maruseron.zeron.scan.TokenType.SHIFT_LEFT_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.SHIFT_RIGHT_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.SLASH;
+import static com.maruseron.zeron.scan.TokenType.SLASH_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.STAR;
+import static com.maruseron.zeron.scan.TokenType.STAR_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.STATIC;
+import static com.maruseron.zeron.scan.TokenType.STRING;
+import static com.maruseron.zeron.scan.TokenType.SUFFIXABLE_NUMBER;
+import static com.maruseron.zeron.scan.TokenType.THEN;
+import static com.maruseron.zeron.scan.TokenType.THIS;
+import static com.maruseron.zeron.scan.TokenType.THROWS;
+import static com.maruseron.zeron.scan.TokenType.TILDE;
+import static com.maruseron.zeron.scan.TokenType.TRUE;
+import static com.maruseron.zeron.scan.TokenType.TYPE;
+import static com.maruseron.zeron.scan.TokenType.TYPEOF;
+import static com.maruseron.zeron.scan.TokenType.UNDER;
+import static com.maruseron.zeron.scan.TokenType.UNSAFE;
+import static com.maruseron.zeron.scan.TokenType.UNSIGNED_SHIFT_RIGHT_EQUAL;
+import static com.maruseron.zeron.scan.TokenType.UNTIL;
+import static com.maruseron.zeron.scan.TokenType.USING;
+import static com.maruseron.zeron.scan.TokenType.WHILE;
+import static com.maruseron.zeron.scan.TokenType.WITNESS;
 import static java.util.Map.entry;
 
 public final class Scanner {
@@ -30,60 +148,60 @@ public final class Scanner {
     private ScanResult scanResult;
 
     private static final Map<String, TokenType> keywords = Map.ofEntries(
-            entry("as",          AS),
-            entry("and",         AND),
-            entry("annotation",  ANNOTATION),
-            entry("break",       BREAK),
-            entry("case",        CASE),
-            entry("class",       CLASS),
-            entry("contract",    CONTRACT),
+            entry("as", AS),
+            entry("and", AND),
+            entry("annotation", ANNOTATION),
+            entry("break", BREAK),
+            entry("case", CASE),
+            entry("class", CLASS),
+            entry("contract", CONTRACT),
             entry("constructor", CONSTRUCTOR),
-            entry("continue",    CONTINUE),
-            entry("default",     DEFAULT),
-            entry("else",        ELSE),
-            entry("effect",      EFFECT),
-            entry("under",       UNDER),
-            entry("extension",   EXTENSION),
-            entry("external",    EXTERNAL),
-            entry("false",       FALSE),
-            entry("fn",          FN),
-            entry("for",         FOR),
-            entry("handle",      HANDLE),
-            entry("if",          IF),
-            entry("implement",   IMPLEMENT),
-            entry("import",      IMPORT),
-            entry("in",          IN),
-            entry("is",          IS),
-            entry("let",         LET),
-            entry("loop",        LOOP),
-            entry("match",       MATCH),
-            entry("mut",         MUT),
-            entry("not",         NOT),
-            entry("null",        NULL),
-            entry("namespace",    NAMESPACE),
-            entry("object",      OBJECT),
-            entry("or",          OR),
-            entry("package",     PACKAGE),
-            entry("pattern",     PATTERN),
-            entry("property",    PROPERTY),
-            entry("public",      PUBLIC),
-            entry("private",     PRIVATE),
-            entry("perform",     PERFORM),
-            entry("performs",    PERFORMS),
-            entry("throws",      THROWS),
-            entry("return",      RETURN),
-            entry("sealed",      SEALED),
-            entry("static",       STATIC),
-            entry("then",        THEN),
-            entry("this",        THIS),
-            entry("true",        TRUE),
-            entry("type",        TYPE),
-            entry("typeof",      TYPEOF),
-            entry("unsafe",      UNSAFE),
-            entry("until",       UNTIL),
-            entry("using",       USING),
-            entry("witness",     WITNESS),
-            entry("while",       WHILE));
+            entry("continue", CONTINUE),
+            entry("default", DEFAULT),
+            entry("else", ELSE),
+            entry("effect", EFFECT),
+            entry("under", UNDER),
+            entry("extension", EXTENSION),
+            entry("external", EXTERNAL),
+            entry("false", FALSE),
+            entry("fn", FN),
+            entry("for", FOR),
+            entry("handle", HANDLE),
+            entry("if", IF),
+            entry("implement", IMPLEMENT),
+            entry("import", IMPORT),
+            entry("in", IN),
+            entry("is", IS),
+            entry("let", LET),
+            entry("loop", LOOP),
+            entry("match", MATCH),
+            entry("mut", MUT),
+            entry("not", NOT),
+            entry("null", NULL),
+            entry("namespace", NAMESPACE),
+            entry("object", OBJECT),
+            entry("or", OR),
+            entry("package", PACKAGE),
+            entry("pattern", PATTERN),
+            entry("property", PROPERTY),
+            entry("public", PUBLIC),
+            entry("private", PRIVATE),
+            entry("perform", PERFORM),
+            entry("performs", PERFORMS),
+            entry("throws", THROWS),
+            entry("return", RETURN),
+            entry("sealed", SEALED),
+            entry("static", STATIC),
+            entry("then", THEN),
+            entry("this", THIS),
+            entry("true", TRUE),
+            entry("type", TYPE),
+            entry("typeof", TYPEOF),
+            entry("unsafe", UNSAFE),
+            entry("until", UNTIL),
+            entry("using", USING),
+            entry("witness", WITNESS),
+            entry("while", WHILE));
 
     Scanner(final String source, final String sourcePath) {
         this.source = source;
@@ -112,10 +230,10 @@ public final class Scanner {
         return scanResult;
     }
 
+    /// Convenience for callers that only need tokens. Diagnostics stay in the scan result; use
+    /// `scanWithDiagnostics()` to read them.
     public List<Token> scanTokens() {
-        final var result = scanWithDiagnostics();
-        result.diagnostics().forEach(Zeron::reportParseDiagnostic);
-        return result.tokens();
+        return scanWithDiagnostics().tokens();
     }
 
     private void scanToken() {
@@ -161,9 +279,7 @@ public final class Scanner {
                 }
             }
             case ':' -> addToken(match(':') ? COLON_COLON : COLON);
-            case '-' -> addToken(
-                    match('=') ? MINUS_EQUAL :
-                    match('>') ? ARROW       : MINUS);
+            case '-' -> addToken(match('=') ? MINUS_EQUAL : match('>') ? ARROW : MINUS);
             case '+' -> addToken(match('=') ? PLUS_EQUAL : PLUS);
             case '%' -> addToken(match('=') ? PERCENT_EQUAL : PERCENT);
             case '/' -> {
@@ -178,8 +294,10 @@ public final class Scanner {
                     }
                     if (isAtEnd()) {
                         addToken(BLOCK_COMMENT);
-                        recordDiagnostic(DiagnosticCatalog.UNTERMINATED_BLOCK_COMMENT,
-                                span(tokenStart, position()), "Unterminated block comment.");
+                        recordDiagnostic(
+                                DiagnosticCatalog.UNTERMINATED_BLOCK_COMMENT,
+                                span(tokenStart, position()),
+                                "Unterminated block comment.");
                     } else {
                         advance();
                         advance();
@@ -236,8 +354,11 @@ public final class Scanner {
             default -> {
                 if (isDigit(c)) number();
                 else if (isAlpha(c)) identifier();
-                else recordDiagnostic(DiagnosticCatalog.UNEXPECTED_CHARACTER,
-                        span(tokenStart, position()), "Unexpected character: " + c);
+                else
+                    recordDiagnostic(
+                            DiagnosticCatalog.UNEXPECTED_CHARACTER,
+                            span(tokenStart, position()),
+                            "Unexpected character: " + c);
             }
         }
     }
@@ -266,8 +387,10 @@ public final class Scanner {
             }
             final var decoded = escapeValue(escape);
             if (decoded < 0) {
-                recordDiagnostic(DiagnosticCatalog.INVALID_STRING_ESCAPE,
-                        span(tokenStart, position()), escape == 'u'
+                recordDiagnostic(
+                        DiagnosticCatalog.INVALID_STRING_ESCAPE,
+                        span(tokenStart, position()),
+                        escape == 'u'
                                 ? "Malformed Unicode scalar escape in string literal."
                                 : "Unsupported escape sequence in string literal.");
                 continue;
@@ -276,8 +399,8 @@ public final class Scanner {
         }
 
         if (!closed) {
-            recordDiagnostic(DiagnosticCatalog.UNTERMINATED_STRING,
-                    span(tokenStart, position()), "Unterminated string.");
+            recordDiagnostic(
+                    DiagnosticCatalog.UNTERMINATED_STRING, span(tokenStart, position()), "Unterminated string.");
         }
 
         addToken(STRING, value.toString());
@@ -318,8 +441,7 @@ public final class Scanner {
                             : "Unsupported escape sequence in character literal.";
                     continue;
                 }
-            } else if (Character.isHighSurrogate(currentCharacter)
-                    && Character.isLowSurrogate(peek())) {
+            } else if (Character.isHighSurrogate(currentCharacter) && Character.isLowSurrogate(peek())) {
                 value = Character.toCodePoint(currentCharacter, advance());
             } else if (Character.isSurrogate(currentCharacter)) {
                 valid = false;
@@ -346,8 +468,7 @@ public final class Scanner {
         }
 
         if (!valid) {
-            recordDiagnostic(DiagnosticCatalog.INVALID_CHARACTER_LITERAL,
-                    span(tokenStart, position()), reason);
+            recordDiagnostic(DiagnosticCatalog.INVALID_CHARACTER_LITERAL, span(tokenStart, position()), reason);
         }
         addToken(CHAR, scalarCount == 1 ? scalar : 0);
     }
@@ -380,7 +501,9 @@ public final class Scanner {
             digits++;
         }
         if (!match('}')) return -1;
-        if (!valid || digits == 0 || value > Character.MAX_CODE_POINT
+        if (!valid
+                || digits == 0
+                || value > Character.MAX_CODE_POINT
                 || value >= Character.MIN_SURROGATE && value <= Character.MAX_SURROGATE) {
             return -1;
         }
@@ -415,8 +538,10 @@ public final class Scanner {
         }
 
         if (!isLong && isAlpha(peek())) {
-            addToken(SUFFIXABLE_NUMBER, new SuffixableNumber(
-                    isDecimal ? SuffixableNumber.Kind.DECIMAL : SuffixableNumber.Kind.INTEGER, 10));
+            addToken(
+                    SUFFIXABLE_NUMBER,
+                    new SuffixableNumber(
+                            isDecimal ? SuffixableNumber.Kind.DECIMAL : SuffixableNumber.Kind.INTEGER, 10));
             return;
         }
 
@@ -473,8 +598,7 @@ public final class Scanner {
     private boolean startsFraction() {
         if (peek() != '.') return false;
         if (isDigit(peekNext())) return true;
-        return peekNext() == '_' && current + 2 < source.length()
-                && isDigit(source.charAt(current + 2));
+        return peekNext() == '_' && current + 2 < source.length() && isDigit(source.charAt(current + 2));
     }
 
     private boolean consumeDigits(final int radix, final boolean hasInitialDigit) {
@@ -518,8 +642,7 @@ public final class Scanner {
         // `Long.MIN_VALUE`; the positive form is rejected once the parser knows the sign.
         final var provider = com.maruseron.zeron.domain.NumericSuffixProvider.intrinsicLong();
         if (value.compareTo(BigInteger.ONE.shiftLeft(63)) > 0) {
-            integerLiteralOutOfRange(LONG,
-                    provider.suffixName() + " literal is outside the supported Long range.");
+            integerLiteralOutOfRange(LONG, provider.suffixName() + " literal is outside the supported Long range.");
         } else {
             addToken(LONG, value);
         }
@@ -527,8 +650,7 @@ public final class Scanner {
 
     private void integerLiteralOutOfRange(final TokenType tokenType, final String message) {
         addToken(tokenType, BigInteger.ZERO);
-        recordDiagnostic(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE,
-                span(tokenStart, position()), message);
+        recordDiagnostic(DiagnosticCatalog.INTEGER_LITERAL_OUT_OF_RANGE, span(tokenStart, position()), message);
     }
 
     private void invalidNumericLiteral(final boolean isDecimal, final boolean isLong) {
@@ -537,15 +659,14 @@ public final class Scanner {
         // kind, so later phases never see an `Integer` where a `BigInteger` is expected.
         final Object value = type == DOUBLE ? 0.0 : BigInteger.ZERO;
         addToken(type, value);
-        recordDiagnostic(DiagnosticCatalog.INVALID_NUMERIC_LITERAL,
-                span(tokenStart, position()), "Invalid numeric literal.");
+        recordDiagnostic(
+                DiagnosticCatalog.INVALID_NUMERIC_LITERAL, span(tokenStart, position()), "Invalid numeric literal.");
     }
 
     private void identifier() {
         while (isAlphanumeric(peek())) advance();
 
-        final var type = Optional.ofNullable(
-                keywords.get(source.substring(start, current)));
+        final var type = Optional.ofNullable(keywords.get(source.substring(start, current)));
 
         type.ifPresentOrElse(this::addToken, () -> addToken(IDENTIFIER));
     }
@@ -570,9 +691,7 @@ public final class Scanner {
     }
 
     private boolean isAlpha(final char c) {
-        return (c >= 'a' && c <= 'z') ||
-               (c >= 'A' && c <= 'Z') ||
-                c == '_';
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
     }
 
     private boolean isDigit(final char c) {
@@ -603,11 +722,7 @@ public final class Scanner {
     }
 
     private void addToken(final TokenType type, final Object literal) {
-        tokens.add(new Token(
-                type,
-                source.substring(start, current),
-                literal,
-                span(tokenStart, position())));
+        tokens.add(new Token(type, source.substring(start, current), literal, span(tokenStart, position())));
     }
 
     private SourcePosition position() {
@@ -618,10 +733,7 @@ public final class Scanner {
         return new SourceSpan(sourcePath, startPosition, endPosition);
     }
 
-    private void recordDiagnostic(final DiagnosticCatalog.Entry entry,
-                                  final SourceSpan span,
-                                  final String message) {
-        diagnostics.add(new Diagnostic(entry.code(), Severity.ERROR, message, span,
-                List.of(), List.of(), List.of()));
+    private void recordDiagnostic(final DiagnosticCatalog.Entry entry, final SourceSpan span, final String message) {
+        diagnostics.add(new Diagnostic(entry.code(), Severity.ERROR, message, span, List.of(), List.of(), List.of()));
     }
 }

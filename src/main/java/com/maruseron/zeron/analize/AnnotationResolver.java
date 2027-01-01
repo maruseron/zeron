@@ -318,7 +318,8 @@ final class AnnotationResolver {
             if (literal.value == null) {
                 if (expected instanceof NullableDescriptor) return new Constant(null, expected);
                 if (expected instanceof NullDescriptor) return new Constant(null, expected);
-                throw new IllegalArgumentException();
+                throw new IllegalArgumentException(
+                        "A null annotation argument requires a nullable or null type, got " + expected + ".");
             }
             if (literal.value instanceof String value && valueType instanceof StringDescriptor) {
                 return new Constant(value, expected);
@@ -332,7 +333,8 @@ final class AnnotationResolver {
             if (literal.exactDecimal() != null) {
                 return decimal(literal.exactDecimal(), valueType);
             }
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException(
+                    "Literal " + literal.value + " is not a supported constant for type " + expected + ".");
         }
         if (expression instanceof Expr.Unary unary
                 && (unary.operator.type() == TokenType.PLUS || unary.operator.type() == TokenType.MINUS)) {
@@ -345,7 +347,8 @@ final class AnnotationResolver {
                 final var signed = unary.operator.type() == TokenType.MINUS ? decimal.negate() : decimal;
                 return decimal(signed, valueType);
             }
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("Unary " + unary.operator.type()
+                    + " requires an integer or decimal constant, got " + value.value() + ".");
         }
         if (expression instanceof Expr.ArrayLiteral array && valueType instanceof ArrayDescriptor descriptor) {
             final var values = new ArrayList<Object>(array.elements.size());
@@ -354,7 +357,8 @@ final class AnnotationResolver {
             }
             return new Constant(Collections.unmodifiableList(values), expected);
         }
-        throw new IllegalArgumentException();
+        throw new IllegalArgumentException("Unsupported constant expression "
+                + expression.getClass().getSimpleName() + " for type " + expected + ".");
     }
 
     private static Constant integer(final BigInteger value, final TypeDescriptor expected) {
@@ -366,20 +370,26 @@ final class AnnotationResolver {
             case LongDescriptor ignored ->
                 new BigInteger[] {BigInteger.valueOf(Long.MIN_VALUE), BigInteger.valueOf(Long.MAX_VALUE)};
             case FloatDescriptor ignored -> null;
-            default -> throw new IllegalArgumentException();
+            default ->
+                throw new IllegalArgumentException(
+                        "An integer annotation constant requires a Byte, Int, Long, or Float type, got " + expected
+                                + ".");
         };
         if (expected instanceof FloatDescriptor && !Double.isFinite(new BigDecimal(value).doubleValue())) {
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("Integer constant " + value + " is outside the Float range.");
         }
         if (range != null && (value.compareTo(range[0]) < 0 || value.compareTo(range[1]) > 0)) {
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("Constant " + value + " is outside the range of " + expected + ".");
         }
         return new Constant(value, expected);
     }
 
     private static Constant decimal(final BigDecimal value, final TypeDescriptor expected) {
-        if (!(expected instanceof FloatDescriptor)) throw new IllegalArgumentException();
-        if (!Double.isFinite(value.doubleValue())) throw new IllegalArgumentException();
+        if (!(expected instanceof FloatDescriptor))
+            throw new IllegalArgumentException(
+                    "A decimal annotation constant requires a Float type, got " + expected + ".");
+        if (!Double.isFinite(value.doubleValue()))
+            throw new IllegalArgumentException("Decimal constant " + value + " is outside the Float range.");
         return new Constant(value, expected);
     }
 

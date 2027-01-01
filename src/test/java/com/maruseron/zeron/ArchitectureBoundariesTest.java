@@ -54,6 +54,10 @@ public final class ArchitectureBoundariesTest {
             "api", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api"),
             "lsp", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api", "lsp"));
     private static final Set<String> PUBLIC_RESOLUTION_TYPES = Set.of("ResolutionService", "ResolutionResult");
+    /// Reviewed exceptions that are not migration debt: a pure, immutable-keyed, thread-safe
+    /// memoization cache that is never cleared for correctness.
+    private static final Set<String> REVIEWED_STATIC_STATE_EXCEPTIONS =
+            Set.of("static-state|com/maruseron/zeron/diagnostic/DiagnosticExplanations.java|CACHE");
 
     private static final Set<String> VIOLATIONS = new TreeSet<>();
 
@@ -196,12 +200,19 @@ public final class ArchitectureBoundariesTest {
             return;
         }
         if (!flags.contains(Modifier.FINAL)) {
-            VIOLATIONS.add("static-state|" + relativePath + "|" + field.getName());
+            recordStaticStateViolation(relativePath, field.getName().toString());
             return;
         }
         if (field.getInitializer() instanceof NewClassTree
                 && isMutableContainerType(field.getType().toString())) {
-            VIOLATIONS.add("static-state|" + relativePath + "|" + field.getName());
+            recordStaticStateViolation(relativePath, field.getName().toString());
+        }
+    }
+
+    private static void recordStaticStateViolation(final String relativePath, final String fieldName) {
+        final String violation = "static-state|" + relativePath + "|" + fieldName;
+        if (!REVIEWED_STATIC_STATE_EXCEPTIONS.contains(violation)) {
+            VIOLATIONS.add(violation);
         }
     }
 
@@ -236,8 +247,13 @@ public final class ArchitectureBoundariesTest {
                                 && identifier.getName().contentEquals("System")) {
                             final String member = node.getIdentifier().toString();
                             final boolean allowedLspStderr = "lsp".equals(sourceLayer) && member.equals("err");
+                            // The language server uses stdout only as the JSON-RPC protocol transport.
+                            final boolean allowedLspProtocolTransport = "lsp".equals(sourceLayer)
+                                    && relativePath.equals("com/maruseron/zeron/lsp/LspServer.java")
+                                    && member.equals("out");
                             if ((member.equals("out") || member.equals("err") || member.equals("exit"))
-                                    && !allowedLspStderr) {
+                                    && !allowedLspStderr
+                                    && !allowedLspProtocolTransport) {
                                 VIOLATIONS.add("output|" + relativePath + "|System." + member);
                             }
                         }

@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Active migration tracker |
 | Scope | Java layer boundaries, state ownership, diagnostics flow, formatting, build, and CI enforcement |
-| Last updated | 2026-12-31 |
+| Last updated | 2027-01-01 |
 | Authoritative baseline | [`src/test/fixtures/architecture/legacy-baseline.txt`](../../src/test/fixtures/architecture/legacy-baseline.txt) |
 | Authoritative formatting list | [`java-formatting-checklist.txt`](./java-formatting-checklist.txt) |
 
@@ -37,17 +37,17 @@ Source Java files in the formatting scope: **544** across `src/main/java`, `src/
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **94** | `legacy-baseline.txt` |
-| Forbidden import entries | 46 | `legacy-baseline.txt` (`import\|...`) |
-| Mutable static state entries in phase packages | 10 | `legacy-baseline.txt` (`static-state\|...`) |
+| Architecture/state baseline entries | **88** | `legacy-baseline.txt` |
+| Forbidden import entries | 45 | `legacy-baseline.txt` (`import\|...`) |
+| Mutable static state entries in phase packages | 9 | `legacy-baseline.txt` (`static-state\|...`) |
 | Root-package file entries | 34 | `legacy-baseline.txt` (`root-file\|...`) |
-| Bare invariant throw entries | 3 | `legacy-baseline.txt` (`bare-throw\|...`) |
-| Phase output/exit entries | 1 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 132 / 544 | `java-formatting-checklist.txt` |
+| Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
+| Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
+| Files on the formatting checklist | 134 / 544 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 412 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 410 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -55,7 +55,7 @@ formatted and added when it is changed.
 ### T1. Formatting and style
 
 - **Status:** In progress (lazy ratchet active).
-- **Baseline:** 412 Java files not yet on the formatting checklist; new Java files and touched files
+- **Baseline:** 410 Java files not yet on the formatting checklist; new Java files and touched files
   must use Palantir Java Format through Spotless.
 - **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
   are listed and formatted.
@@ -64,7 +64,7 @@ formatted and added when it is changed.
 
 ### T2. Layer imports
 
-- **Status:** In progress; baseline at 46 entries.
+- **Status:** In progress; baseline at 45 entries.
 - **Rules:** [`architecture-boundaries.md`](./architecture-boundaries.md).
 - **Baseline breakdown:**
 
@@ -72,7 +72,6 @@ formatted and added when it is changed.
 | --- | --- | --- | --- |
 | `diagnostic` | `scan` | 4 | Move token-aware wrapping/highlighting out of `diagnostic` or invert helpers |
 | `diagnostic` | `ast` | 1 | Keep `diagnostic` free of parser/AST dependencies |
-| `scan` | root `Zeron` | 1 | Return scanner diagnostics through `ScanResult` |
 | `domain` | `ast` | 7 | Split AST-facing symbol/index work out of domain |
 | `domain` | `verify` | 4 | Keep pure verification terms out of domain metadata |
 | `domain` | `analize` | 2 | Move small vocabulary records (`Bind`, etc.) down to `domain`, after deciding how to drop their AST fields |
@@ -84,26 +83,29 @@ formatted and added when it is changed.
 | `lsp` | root `ProjectAnalysisWorkspace` | 4 | Move workspace orchestration into a tooling subpackage if the root is split |
 | `lsp` | root `StandardLibrary` | 1 | Move shared type to the lowest owning layer |
 
-- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Moved parser, resolver, compiler, CLI, REPL, check, and LSP warnings, lint, and debug onto per-run `RunDiagnostics`; removed the 8 remaining `analize -> Zeron` entries, the `ast/Parser -> Zeron` entry, and the `compile/BytecodeEmitter -> Zeron` entry (baseline 106 -> 96 entries, forbidden imports 58 -> 48). Moved `ResolutionError` to `domain`, injected the abort callback into `domain.SymbolTable` from `ResolutionContext`, and removed `Zeron.resolutionError`; removed the `domain/SymbolTable -> Zeron` and `domain/SymbolTable -> analize.ResolutionError` entries (baseline 96 -> 94 entries, forbidden imports 48 -> 46). Resolved wildcard imports in the touched files.
-- **Next work:** Retire `scan -> root`. Continue with the `compile -> analize` internals and move remaining `domain -> analize` records such as `Bind`. Do not widen the baseline for new imports.
+- **Done:** Moved `UnitLiteral`, `Width`, `IterationProtocol`, and `SinkProtocol` to `domain`, removing 6 baseline entries (5 forbidden imports and the root `UnitLiteral` entry). Moved the resolution-error policy point from `Zeron.resolutionError` into per-run `ResolutionDiagnostics.abort`; converted all 34 resolver files and removed 26 `analize -> Zeron` import entries. Moved parser, resolver, compiler, CLI, REPL, check, and LSP warnings, lint, and debug onto per-run `RunDiagnostics`; removed the 8 remaining `analize -> Zeron` entries, the `ast/Parser -> Zeron` entry, and the `compile/BytecodeEmitter -> Zeron` entry (baseline 106 -> 96 entries, forbidden imports 58 -> 48). Moved `ResolutionError` to `domain`, injected the abort callback into `domain.SymbolTable` from `ResolutionContext`, and removed `Zeron.resolutionError`; removed the `domain/SymbolTable -> Zeron` and `domain/SymbolTable -> analize.ResolutionError` entries (baseline 96 -> 94 entries, forbidden imports 48 -> 46). Resolved wildcard imports in the touched files. Removed the `scan -> root` entry by keeping scanner diagnostics only in `ScanResult`; `Scanner.scanTokens()` returns tokens without global reporting (baseline 94 -> 88 entries, forbidden imports 46 -> 45).
+- **Next work:** Continue with the `compile -> analize` internals, move shared root types such as `ZeronVersions` to the lowest owning layer, and move remaining `domain -> analize` records such as `Bind`. Do not widen the baseline for new imports.
 
 ### T3. State ownership and diagnostics flow
 
 - **Status:** In progress; enforcement active.
 - **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md).
-- **Baseline mutable static entries in phase packages (10):**
+- **Baseline mutable static entries in phase packages (9):**
 
 | File | Field | Target |
 | --- | --- | --- |
 | `analize/LambdaConstraintCollector.java` | `SCOPES` | Per-run scope allocation |
 | `analize/Resolver.java` | `LAMBDA_TYPE_SCOPES` | Per-run scope allocation |
 | `ast/NamespaceMembers.java` | `FLATTEN_CACHE`, `FLATTEN_QUEUE` | Move cache/queue to per-run context or justify as pure concurrent cache |
-| `diagnostic/DiagnosticExplanations.java` | `CACHE` | Review as pure immutable-keyed cache; encode exception in rule/test if retained |
 | `domain/CapturedTypeDescriptor.java` | `NEXT_ID` | Per-run ID allocation |
 | `domain/JavaGenericSignatureParser.java` | `SCOPE_IDS` | Per-run scope allocation |
 | `domain/NewtypeRepresentations.java` | `REPRESENTATIONS` | Store registrations in `ResolutionContext`/`ResolutionResult` |
 | `domain/TypeParameterDescriptor.java` | `NEXT_SCOPE_ID` | Per-run scope allocation |
 | `domain/ZeronLibraryIndex.java` | `READ_SCOPE_IDS` | Per-run scope allocation |
+
+`diagnostic/DiagnosticExplanations.CACHE` is a reviewed exception: a pure, immutable-keyed,
+thread-safe memoization cache that is never cleared for correctness. `ArchitectureBoundariesTest`
+encodes the exception.
 
 - **Root CLI state is tracked separately:** `Zeron` CLI flags, source-line cache, and emitted
   diagnostic list remain, along with `Repl.warningsMode` and `Repl`/LSP global policies; they are
@@ -125,28 +127,26 @@ formatted and added when it is changed.
 
 ### T4. Root package thinning
 
-- **Status:** Not started; baseline frozen at 35 root classes.
+- **Status:** Not started; baseline frozen at 34 root classes.
 - **Rule:** Keep `com.maruseron.zeron` for composition and launcher wiring; put feature code in
   focused subpackages (`cli`, `repl`, `format`, `project`, `tooling`).
-- **Baseline:** 35 `root-file` entries in `legacy-baseline.txt`.
+- **Baseline:** 34 `root-file` entries in `legacy-baseline.txt`.
 - **Next work:** Split CLI parsing/execution, REPL, formatter, project workspace, and standard-library
   helpers into focused packages, removing each baseline entry as its class moves. Do not add new root
   classes without review.
 
 ### T5. Exceptions, output, and diagnostics
 
-- **Status:** Not started; 3 `bare-throw` entries and 1 `output` entry.
+- **Status:** In progress; no `bare-throw` or `output` baseline entries remain.
 - **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md) and
   [`java-style.md`](./java-style.md).
-- **Bare invariant throw entries:**
-  - `analize/AnnotationResolver.java` — `IllegalArgumentException` (one baseline key, multiple sites)
-  - `compile/BytecodeEmitter.java` — `IllegalStateException`
-  - `compile/ConstantFolder.java` — `IllegalStateException`
-- **Output entry:** `lsp/LspServer.java` uses `System.out` as the LSP protocol transport. Confirm and
-  encode a protocol-transport exception in the test rule if retained; keep all new printing out of
-  LSP stdout and phase packages.
-- **Next work:** Add explanatory messages or catalogued diagnostics when touching the listed files;
-  migrate warnings/lint/debug state from `Zeron` to per-run options/results.
+- **Bare invariant throws:** none remain. `AnnotationResolver`, `BytecodeEmitter`, and
+  `ConstantFolder` now give each invariant throw a message.
+- **Output:** `lsp/LspServer.java` passes `System.out` to the language-server launcher as the
+  JSON-RPC protocol transport. `ArchitectureBoundariesTest` allows this single reviewed exception;
+  all other phase code stays free of output and exits.
+- **Next work:** Delete commented-out debug calls and thread remaining debug calls through options
+  or a sink. Keep new printing out of LSP stdout and phase packages.
 
 ## Update procedure
 

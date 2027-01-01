@@ -54,6 +54,7 @@ src/main/java/com/maruseron/zeron/compile/BytecodeEmitter.java
 src/main/java/com/maruseron/zeron/compile/CompilationContext.java
 src/main/java/com/maruseron/zeron/compile/CompilationService.java
 src/main/java/com/maruseron/zeron/compile/Compiler.java
+src/main/java/com/maruseron/zeron/compile/ConstantFolder.java
 src/main/java/com/maruseron/zeron/diagnostic/RunDiagnostics.java
 src/main/java/com/maruseron/zeron/domain/IterationProtocol.java
 src/main/java/com/maruseron/zeron/domain/ResolutionError.java
@@ -63,6 +64,7 @@ src/main/java/com/maruseron/zeron/domain/UnitLiteral.java
 src/main/java/com/maruseron/zeron/domain/Width.java
 src/main/java/com/maruseron/zeron/ProjectAnalysisWorkspace.java
 src/main/java/com/maruseron/zeron/Repl.java
+src/main/java/com/maruseron/zeron/scan/Scanner.java
 src/main/java/com/maruseron/zeron/Zeron.java
 src/test/java/com/maruseron/zeron/analize/AdmittedContainerTest.java
 src/test/java/com/maruseron/zeron/analize/AggregateLiteralTest.java

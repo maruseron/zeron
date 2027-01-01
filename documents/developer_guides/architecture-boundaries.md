@@ -80,7 +80,6 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | Violation | Current sites | Target |
 | --- | --- | --- |
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
-| `scan → root` | `Scanner` calls `Zeron` | Return scanner diagnostics through `ScanResult`; see [`state-and-diagnostics.md`](./state-and-diagnostics.md) |
 | `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types; `SymbolTable` imports `analize.Bind` | Move `Bind` to `domain` after dropping its AST field; split AST-facing index/symbol-table work out of pure domain metadata |
 | `compile → analize` internals | `NominalTypeEmitter` imports `DeclarationResolver`, `HktDefaultSupport`, and `ReceiverVariants`; several emitters import `ContractComposition`, `Bind`, and `Resolver` nested types | Move shared records to `domain` or expose the needed fact through `ResolutionResult` |
 | Shared types in root | `StandardLibrary` and `ZeronVersions` are imported by `domain`, `compile`, and `lsp` | Move each type to the lowest layer that owns it |
@@ -92,6 +91,11 @@ phase packages, new message-less invariant throws, and new root-package classes.
 are recorded in `src/test/fixtures/architecture/legacy-baseline.txt`. The test fails on new
 violations and on stale baseline entries; remove an entry when fixing its violation, and never add a
 baseline entry without review.
+
+The test also encodes reviewed exceptions that are not debt: `lsp/LspServer.java` may pass
+`System.out` to the language-server launcher as the JSON-RPC protocol transport, and
+`diagnostic/DiagnosticExplanations.CACHE` is a pure, immutable-keyed, thread-safe memoization cache
+that is never cleared for correctness.
 
 ## Placement rules for new features
 

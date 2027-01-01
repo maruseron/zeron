@@ -1,10 +1,10 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.domain.*;
 import com.maruseron.zeron.ast.Expr;
+import com.maruseron.zeron.domain.TypeDescriptor;
 
-import java.lang.constant.ConstantDesc;
 import java.lang.constant.Constable;
+import java.lang.constant.ConstantDesc;
 
 final class ConstantFolder {
     private ConstantFolder() {}
@@ -37,7 +37,8 @@ final class ConstantFolder {
         return switch (expr) {
             case Expr.Literal lit -> {
                 if (lit.value instanceof Boolean b) yield b ? 1 : 0;
-                if (lit.value instanceof Constable constable) yield constable.describeConstable().orElse(null);
+                if (lit.value instanceof Constable constable)
+                    yield constable.describeConstable().orElse(null);
                 else yield null;
             }
             case Expr.Grouping grouping -> fold(grouping.expression);
@@ -54,8 +55,7 @@ final class ConstantFolder {
         if (operand == null) return null;
         final var operator = unary.operator.type();
         if (operator == com.maruseron.zeron.scan.TokenType.PLUS) return operand;
-        if (operator == com.maruseron.zeron.scan.TokenType.BANG
-                || operator == com.maruseron.zeron.scan.TokenType.NOT) {
+        if (operator == com.maruseron.zeron.scan.TokenType.BANG || operator == com.maruseron.zeron.scan.TokenType.NOT) {
             return operand instanceof Integer value && isBooleanValue(value) ? (value == 0 ? 1 : 0) : null;
         }
         if (operator == com.maruseron.zeron.scan.TokenType.TILDE) {
@@ -97,14 +97,12 @@ final class ConstantFolder {
         if (operator == com.maruseron.zeron.scan.TokenType.EQUAL_EQUAL
                 || operator == com.maruseron.zeron.scan.TokenType.BANG_EQUAL) {
             final var equal = switch (left) {
-                case Integer leftInteger -> right instanceof Integer rightInteger
-                        && leftInteger.intValue() == rightInteger.intValue();
-                case Long leftLong -> right instanceof Long rightLong
-                        && leftLong.longValue() == rightLong.longValue();
-                case Double leftFloat -> right instanceof Double rightFloat
-                        && Double.compare(leftFloat, rightFloat) == 0;
-                case String leftString -> right instanceof String rightString
-                        && leftString.equals(rightString);
+                case Integer leftInteger ->
+                    right instanceof Integer rightInteger && leftInteger.intValue() == rightInteger.intValue();
+                case Long leftLong -> right instanceof Long rightLong && leftLong.longValue() == rightLong.longValue();
+                case Double leftFloat ->
+                    right instanceof Double rightFloat && Double.compare(leftFloat, rightFloat) == 0;
+                case String leftString -> right instanceof String rightString && leftString.equals(rightString);
                 default -> false;
             };
             final var result = operator == com.maruseron.zeron.scan.TokenType.EQUAL_EQUAL ? equal : !equal;
@@ -120,8 +118,8 @@ final class ConstantFolder {
         };
     }
 
-    private static ConstantDesc foldInteger(final com.maruseron.zeron.scan.TokenType operator,
-                                            final int left, final int right) {
+    private static ConstantDesc foldInteger(
+            final com.maruseron.zeron.scan.TokenType operator, final int left, final int right) {
         return switch (operator) {
             case PLUS -> left + right;
             case MINUS -> left - right;
@@ -142,8 +140,8 @@ final class ConstantFolder {
         };
     }
 
-    private static ConstantDesc foldLong(final com.maruseron.zeron.scan.TokenType operator,
-                                         final long left, final long right) {
+    private static ConstantDesc foldLong(
+            final com.maruseron.zeron.scan.TokenType operator, final long left, final long right) {
         return switch (operator) {
             case PLUS -> left + right;
             case MINUS -> left - right;
@@ -164,8 +162,8 @@ final class ConstantFolder {
         };
     }
 
-    private static ConstantDesc foldDouble(final com.maruseron.zeron.scan.TokenType operator,
-                                           final double left, final double right) {
+    private static ConstantDesc foldDouble(
+            final com.maruseron.zeron.scan.TokenType operator, final double left, final double right) {
         return switch (operator) {
             case PLUS -> left + right;
             case MINUS -> left - right;
@@ -190,7 +188,7 @@ final class ConstantFolder {
             case Long _ -> TypeDescriptor.ofLong();
             case Double _ -> TypeDescriptor.ofFloat();
             case String _ -> TypeDescriptor.ofString();
-            default -> throw new IllegalStateException();
+            default -> throw new IllegalStateException("Unsupported constant value: " + value);
         };
     }
 }

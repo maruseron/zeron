@@ -1,19 +1,17 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public final class ModelMappingAnnotationTest {
@@ -37,8 +35,8 @@ public final class ModelMappingAnnotationTest {
     }
 
     private static List<Diagnostic> errors(final String source) {
-        return CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(parse(source))).errors();
+        return CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(parse(source)))
+                .errors();
     }
 
     @Test
@@ -54,17 +52,17 @@ public final class ModelMappingAnnotationTest {
                     name -> "user_name";
                 }
                 """);
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(unit));
+        final var result = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
         final var site = unit.annotationSites().stream()
                 .filter(candidate -> candidate.target() == Stmt.AnnotationTarget.MAPPING)
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertEquals("mappingannotations.UserSql.name", site.targetName());
         assertEquals(2, site.applications().size());
-        assertEquals("mappingannotations.PrimaryKey",
-                site.applications().getFirst().resolvedName());
+        assertEquals(
+                "mappingannotations.PrimaryKey", site.applications().getFirst().resolvedName());
         assertEquals("mappingannotations.Column", site.applications().get(1).resolvedName());
     }
 
@@ -81,8 +79,9 @@ public final class ModelMappingAnnotationTest {
                 }
                 """);
 
-        assertTrue(errors.toString(), errors.stream()
-                .anyMatch(error -> error.message().contains("does not target this declaration")));
+        assertTrue(
+                errors.toString(),
+                errors.stream().anyMatch(error -> error.message().contains("does not target this declaration")));
     }
 
     @Test
@@ -98,8 +97,9 @@ public final class ModelMappingAnnotationTest {
                 }
                 """);
 
-        assertTrue(errors.toString(), errors.stream()
-                .anyMatch(error -> error.message().contains("may only be applied once")));
+        assertTrue(
+                errors.toString(),
+                errors.stream().anyMatch(error -> error.message().contains("may only be applied once")));
     }
 
     @Test
@@ -115,13 +115,15 @@ public final class ModelMappingAnnotationTest {
                 }
                 """);
 
-        assertTrue(errors.toString(), errors.stream()
-                .anyMatch(error -> error.message().contains("must be public")));
+        assertTrue(
+                errors.toString(),
+                errors.stream().anyMatch(error -> error.message().contains("must be public")));
     }
 
     @Test
     public void rejectsAnnotationsOnAssignmentClauses() {
-        final var parsed = Parser.of(Scanner.from(BASE + """
+        final var parsed =
+                Parser.of(Scanner.from(BASE + """
                 public annotation PrimaryKey on MAPPING;
 
                 public model UserSql is SqlModel<User> {

@@ -1,11 +1,10 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.net.URLClassLoader;
@@ -17,7 +16,6 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -63,7 +61,8 @@ public final class StructuredConcurrencyTest {
 
     @Test
     public void reRaisesCapturedEffectsAtTheJoinAndChecksTheCallersRow() throws Exception {
-        final var packageName = "concurrencyEffects" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "concurrencyEffects" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-concurrency-effects-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -91,8 +90,11 @@ public final class StructuredConcurrencyTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = loader(output)) {
-                assertEquals(7, loader.loadClass(packageName + ".Main")
-                        .getMethod("handled").invoke(null));
+                assertEquals(
+                        7,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("handled")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -113,14 +115,19 @@ public final class StructuredConcurrencyTest {
                     }
                 }
                 """.formatted(packageName));
-        final var errors = compiler(invalid, packageName, output).resolveWithDiagnostics().errors();
-        assertTrue(errors.toString(), errors.stream().anyMatch(error ->
-                error.message().contains("Boom") && error.message().contains("performs")));
+        final var errors =
+                compiler(invalid, packageName, output).resolveWithDiagnostics().errors();
+        assertTrue(
+                errors.toString(),
+                errors.stream()
+                        .anyMatch(error -> error.message().contains("Boom")
+                                && error.message().contains("performs")));
     }
 
     @Test
     public void cancellationInterruptsTheTaskAndRunsUsingCleanup() throws Exception {
-        final var packageName = "concurrencyCancel" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "concurrencyCancel" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-concurrency-cancel-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -217,7 +224,8 @@ public final class StructuredConcurrencyTest {
 
     @Test
     public void deadlineCancelsTasksAndInjectedExecutorKeepsOrderingDeterministic() throws Exception {
-        final var packageName = "concurrencyDeadline" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "concurrencyDeadline" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-concurrency-deadline-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -258,8 +266,10 @@ public final class StructuredConcurrencyTest {
             try (final var loader = loader(output)) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertTrue((Boolean) main.getMethod("deadlineCancels").invoke(null));
-                assertEquals(6, main.getMethod("singleThreaded",
-                        java.util.concurrent.ExecutorService.class).invoke(null, executor));
+                assertEquals(
+                        6,
+                        main.getMethod("singleThreaded", java.util.concurrent.ExecutorService.class)
+                                .invoke(null, executor));
             } finally {
                 executor.shutdownNow();
             }
@@ -306,15 +316,18 @@ public final class StructuredConcurrencyTest {
             compiler.compile();
             try (final var loader = loader(output)) {
                 final var main = loader.loadClass(packageName + ".Main");
-                final var hostFailure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var hostFailure = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> main.getMethod("hostFailure").invoke(null));
                 // ZEP-0095: array access relies on the JVM bounds check, so
                 // ArrayIndexOutOfBoundsException is the accepted subtype of the source contract.
                 assertTrue(hostFailure.getCause() instanceof IndexOutOfBoundsException);
 
-                final var cancelled = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var cancelled = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> main.getMethod("cancelledValue").invoke(null));
-                assertEquals(java.util.concurrent.CancellationException.class,
+                assertEquals(
+                        java.util.concurrent.CancellationException.class,
                         cancelled.getCause().getClass());
             }
         } finally {
@@ -322,21 +335,19 @@ public final class StructuredConcurrencyTest {
         }
     }
 
-    private static CompilationService compiler(final CompilationUnit unit, final String packageName,
-                                               final Path output) {
+    private static CompilationService compiler(
+            final CompilationUnit unit, final String packageName, final Path output) {
         return CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                StructuredConcurrencyTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, StructuredConcurrencyTest.class.getClassLoader());
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {

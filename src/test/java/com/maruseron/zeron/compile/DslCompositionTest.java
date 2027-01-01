@@ -1,14 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -171,16 +169,24 @@ public final class DslCompositionTest {
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(SOURCE)),
-                    "dslcomposition.Main", "dslcomposition", List.of(), true, List.of(), output);
+                    "dslcomposition.Main",
+                    "dslcomposition",
+                    List.of(),
+                    true,
+                    List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("dslcomposition.Main");
-                assertEquals("user_age >= 18|user_name", main.getMethod("composed").invoke(null));
-                assertEquals("unmapped:dslcomposition.User#age",
+                assertEquals(
+                        "user_age >= 18|user_name", main.getMethod("composed").invoke(null));
+                assertEquals(
+                        "unmapped:dslcomposition.User#age",
                         main.getMethod("unmappedPropertyIsReported").invoke(null));
-                assertEquals(Boolean.TRUE,
+                assertEquals(
+                        Boolean.TRUE,
                         main.getMethod("referenceAndLambdaSelectorsAgree").invoke(null));
             }
         } finally {
@@ -189,7 +195,8 @@ public final class DslCompositionTest {
     }
 
     private static CompilationUnit parse(final String source) {
-        final var result = Parser.of(Scanner.from(source, "DslCompositionTest.zn").scanTokens())
+        final var result = Parser.of(
+                        Scanner.from(source, "DslCompositionTest.zn").scanTokens())
                 .parseCompilationUnitWithDiagnostics("DslCompositionTest.zn");
         if (!result.diagnostics().isEmpty()) {
             throw new AssertionError(result.diagnostics().toString());
@@ -200,7 +207,8 @@ public final class DslCompositionTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

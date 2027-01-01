@@ -1,13 +1,13 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.File;
@@ -36,7 +36,8 @@ import static org.junit.Assert.assertTrue;
 public final class Zep0214AcceptanceTest {
     @Test
     public void disposeFailureFieldsSuppressionPrecedenceAndUncheckedDisposal() throws Exception {
-        final var packageName = "resourceContract" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "resourceContract" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-resource-contract-");
         final var unit = parse("Main.zn", """
                 package %s;
@@ -183,26 +184,27 @@ public final class Zep0214AcceptanceTest {
                 assertEquals("body", main.getMethod("caughtBodyFailure").invoke(null));
                 assertEquals(0, main.getMethod("caughtSuppressedLength").invoke(null));
 
-                final var firstState = new Integer[]{0, 0, 0, 0};
-                assertEquals(3, main.getMethod("firstCleanupCause", Object[].class)
-                        .invoke(null, (Object) firstState));
-                assertArrayEquals(new Integer[]{3, 3, 2, 1}, firstState);
+                final var firstState = new Integer[] {0, 0, 0, 0};
+                assertEquals(
+                        3, main.getMethod("firstCleanupCause", Object[].class).invoke(null, (Object) firstState));
+                assertArrayEquals(new Integer[] {3, 3, 2, 1}, firstState);
 
-                final var suppressedState = new Integer[]{0, 0, 0, 0};
-                final var suppressed = (Object[]) main.getMethod("suppressedAfterFirst",
-                        Object[].class).invoke(null, (Object) suppressedState);
-                assertArrayEquals(new Integer[]{3, 3, 2, 1}, suppressedState);
+                final var suppressedState = new Integer[] {0, 0, 0, 0};
+                final var suppressed = (Object[])
+                        main.getMethod("suppressedAfterFirst", Object[].class).invoke(null, (Object) suppressedState);
+                assertArrayEquals(new Integer[] {3, 3, 2, 1}, suppressedState);
                 assertEffectCauses(suppressed, 2, 1);
 
-                final var relayState = new Integer[]{0, 0, 0, 0};
-                final var relayed = (Object[]) main.getMethod("retainedSuppressedField",
-                        Object[].class).invoke(null, (Object) relayState);
+                final var relayState = new Integer[] {0, 0, 0, 0};
+                final var relayed = (Object[]) main.getMethod("retainedSuppressedField", Object[].class)
+                        .invoke(null, (Object) relayState);
                 assertEffectCauses(relayed, 2, 1);
 
-                final var bodyState = new Integer[]{0, 0, 0};
-                assertEquals(9902, main.getMethod("bodyRemainsPrimary", Object[].class)
-                        .invoke(null, (Object) bodyState));
-                assertArrayEquals(new Integer[]{2, 2, 1}, bodyState);
+                final var bodyState = new Integer[] {0, 0, 0};
+                assertEquals(
+                        9902,
+                        main.getMethod("bodyRemainsPrimary", Object[].class).invoke(null, (Object) bodyState));
+                assertArrayEquals(new Integer[] {2, 2, 1}, bodyState);
 
                 try {
                     main.getMethod("uncheckedDisposal").invoke(null);
@@ -210,12 +212,14 @@ public final class Zep0214AcceptanceTest {
                 } catch (final InvocationTargetException exception) {
                     final var cause = exception.getCause();
                     assertTrue(cause.toString(), cause instanceof IndexOutOfBoundsException);
-                    assertFalse("Unchecked disposal must not become a DisposeFailure carrier.",
+                    assertFalse(
+                            "Unchecked disposal must not become a DisposeFailure carrier.",
                             cause.getClass().getName().equals("zeron.runtime.RaisedEffect"));
                     assertEquals(0, cause.getSuppressed().length);
                 }
 
-                assertEquals(701, main.getMethod("bodyEffectWithUncheckedCleanup").invoke(null));
+                assertEquals(
+                        701, main.getMethod("bodyEffectWithUncheckedCleanup").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -268,9 +272,9 @@ public final class Zep0214AcceptanceTest {
             deleteTree(output);
         }
 
-        final var ordinaryPackage = "disposeOrdinary" + UUID.randomUUID().toString().replace("-", "");
-        final var ordinaryOutput = Files.createTempDirectory(Path.of("target"),
-                "zeron-dispose-ordinary-");
+        final var ordinaryPackage =
+                "disposeOrdinary" + UUID.randomUUID().toString().replace("-", "");
+        final var ordinaryOutput = Files.createTempDirectory(Path.of("target"), "zeron-dispose-ordinary-");
         final var ordinary = parse("Main.zn", """
                 package %s;
                 import zeron.resource.Disposable;
@@ -284,8 +288,8 @@ public final class Zep0214AcceptanceTest {
                 }
                 """.formatted(ordinaryPackage));
         try {
-            final var resolution = compiler(ordinary, ordinaryPackage, ordinaryOutput)
-                    .resolveWithDiagnostics();
+            final var resolution =
+                    compiler(ordinary, ordinaryPackage, ordinaryOutput).resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         } finally {
             deleteTree(ordinaryOutput);
@@ -313,8 +317,7 @@ public final class Zep0214AcceptanceTest {
                 }
                 """.formatted(packageName));
         try {
-            final var resolution = compiler(returnEscape, packageName, output)
-                    .resolveWithDiagnostics();
+            final var resolution = compiler(returnEscape, packageName, output).resolveWithDiagnostics();
             final var errors = resolution.errors().toString();
             assertTrue(errors, errors.contains("escapes through the return type"));
             assertTrue(errors, errors.contains("cannot be captured by a nested lambda"));
@@ -326,9 +329,9 @@ public final class Zep0214AcceptanceTest {
 
     @Test
     public void structuredConcurrencyJoinsAndCancelsTasks() throws Exception {
-        final var packageName = "concurrencyContract" + UUID.randomUUID().toString().replace("-", "");
-        final var output = Files.createTempDirectory(Path.of("target"),
-                "zeron-concurrency-contract-");
+        final var packageName =
+                "concurrencyContract" + UUID.randomUUID().toString().replace("-", "");
+        final var output = Files.createTempDirectory(Path.of("target"), "zeron-concurrency-contract-");
         final var unit = parse("Main.zn", """
                 package %s;
                 import java.lang.Thread;
@@ -379,12 +382,13 @@ public final class Zep0214AcceptanceTest {
 
             try (final var loader = loader(output)) {
                 final var main = loader.loadClass(packageName + ".Main");
-                final var joinState = new Integer[]{0};
-                assertEquals(7, main.getMethod("joinsAtClose", Object[].class)
-                        .invoke(null, (Object) joinState));
-                final var cancelState = new Integer[]{0, 0};
-                assertEquals(1, main.getMethod("cancellationRunsCleanup", Object[].class)
-                        .invoke(null, (Object) cancelState));
+                final var joinState = new Integer[] {0};
+                assertEquals(7, main.getMethod("joinsAtClose", Object[].class).invoke(null, (Object) joinState));
+                final var cancelState = new Integer[] {0, 0};
+                assertEquals(
+                        1,
+                        main.getMethod("cancellationRunsCleanup", Object[].class)
+                                .invoke(null, (Object) cancelState));
             }
         } finally {
             deleteTree(output);
@@ -423,11 +427,11 @@ public final class Zep0214AcceptanceTest {
             for (final var declaration : declarations) {
                 if (declaration instanceof Stmt.ClassDecl cls) {
                     final var conforms = cls.contractUses().stream()
-                            .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts))
+                                    .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts))
                             || cls.derivedContracts().stream()
-                            .anyMatch(token -> referencesAny(token.lexeme(), conformingContracts))
+                                    .anyMatch(token -> referencesAny(token.lexeme(), conformingContracts))
                             || cls.higherKindedContractUses().stream()
-                            .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts));
+                                    .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts));
                     if (!conforms) continue;
                     (cls.isPublic() ? publicResources : internalResources)
                             .add(simpleName(cls.name().lexeme()));
@@ -435,52 +439,66 @@ public final class Zep0214AcceptanceTest {
                         && contract.isPublic()
                         && !simpleName(contract.name().lexeme()).equals("Disposable")
                         && contract.requiredContracts().stream()
-                        .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts))) {
+                                .anyMatch(use -> referencesAny(use.name().lexeme(), conformingContracts))) {
                     publicResources.add(simpleName(contract.name().lexeme()));
                 }
             }
         }
-        assertEquals(Set.of("ConcurrentBlock", "ConsoleSink", "FileByteReader", "FileByteWriter",
-                        "FilteredSink", "ProcessByteReader", "ProcessByteWriter", "StreamCursorGuard"),
+        assertEquals(
+                Set.of(
+                        "ConcurrentBlock",
+                        "ConsoleSink",
+                        "FileByteReader",
+                        "FileByteWriter",
+                        "FilteredSink",
+                        "ProcessByteReader",
+                        "ProcessByteWriter",
+                        "StreamCursorGuard"),
                 internalResources);
 
-        final var document = Files.readString(
-                TestPaths.projectFile("guide", "26-resource-management.md"), StandardCharsets.UTF_8);
+        final var document =
+                Files.readString(TestPaths.projectFile("guide", "26-resource-management.md"), StandardCharsets.UTF_8);
         for (final var internal : internalResources) {
-            assertTrue("The guide must account for internal helper " + internal,
-                    document.contains("`" + internal + "`"));
+            assertTrue(
+                    "The guide must account for internal helper " + internal, document.contains("`" + internal + "`"));
         }
         final var checklist = parseChecklist(document);
         assertEquals(publicResources, new TreeSet<>(checklist.keySet()));
 
         final var expectedLifetimeTokens = Map.ofEntries(
                 Map.entry("File", List.of("File.read", "File.from", "using")),
-                Map.entry("TextReader", List.of("TextReader.open", "TextReader.fromReader",
-                        "openTextReader", "using")),
-                Map.entry("TextWriter", List.of("TextWriter.create", "TextWriter.fromWriter",
-                        "openTextWriter", "openTextWriterMode", "using")),
+                Map.entry("TextReader", List.of("TextReader.open", "TextReader.fromReader", "openTextReader", "using")),
+                Map.entry(
+                        "TextWriter",
+                        List.of(
+                                "TextWriter.create",
+                                "TextWriter.fromWriter",
+                                "openTextWriter",
+                                "openTextWriterMode",
+                                "using")),
                 Map.entry("HttpClient", List.of("HttpClient.use", "HttpClient.fromConfig", "using")),
                 Map.entry("HttpResponse", List.of("HttpClient.send", "body()", "using")),
-                Map.entry("HttpResponseBody", List.of("HttpResponseBody.from", "HttpResponse.body()",
-                        "Reader", "using")),
+                Map.entry(
+                        "HttpResponseBody", List.of("HttpResponseBody.from", "HttpResponse.body()", "Reader", "using")),
                 Map.entry("Process", List.of("Command.start()", "Process.from", "using")),
-                Map.entry("ConcurrentScope", List.of("ConcurrentScope.open", "openManual",
-                        "openWith", "openManualWith", "using")),
+                Map.entry(
+                        "ConcurrentScope",
+                        List.of("ConcurrentScope.open", "openManual", "openWith", "openManualWith", "using")),
                 Map.entry("Stream", List.of("using", "close", "cancel", "dispose")),
-                Map.entry("Reader", List.of("openReader", "using", "HttpResponse.body",
-                        "Process.standardOutput")),
-                Map.entry("Writer", List.of("openWriter", "openWriterMode", "using",
-                        "Process.standardInput")),
+                Map.entry("Reader", List.of("openReader", "using", "HttpResponse.body", "Process.standardOutput")),
+                Map.entry("Writer", List.of("openWriter", "openWriterMode", "using", "Process.standardInput")),
                 Map.entry("LogSink", List.of("LogSink.console", "minLevel", "using")));
         assertEquals(new TreeSet<>(expectedLifetimeTokens.keySet()), publicResources);
         for (final var entry : expectedLifetimeTokens.entrySet()) {
             final var row = checklist.get(entry.getKey());
             assertNotNull("Missing checklist row for " + entry.getKey(), row);
             for (final var token : entry.getValue()) {
-                assertTrue(entry.getKey() + " lifetime path must mention " + token + ": " + row.path(),
+                assertTrue(
+                        entry.getKey() + " lifetime path must mention " + token + ": " + row.path(),
                         row.path().contains(token));
             }
-            if (entry.getKey().equals("Reader") || entry.getKey().equals("Writer")
+            if (entry.getKey().equals("Reader")
+                    || entry.getKey().equals("Writer")
                     || entry.getKey().equals("LogSink")) {
                 assertTrue(row.kind(), row.kind().contains("Contract requiring"));
             } else {
@@ -517,25 +535,29 @@ public final class Zep0214AcceptanceTest {
             compiler.resolve();
             compiler.compile();
 
-            final var java = Path.of(System.getProperty("java.home"), "bin",
-                    System.getProperty("os.name").toLowerCase().contains("win")
-                            ? "java.exe" : "java");
+            final var java = Path.of(
+                    System.getProperty("java.home"),
+                    "bin",
+                    System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
             final var classPath = output.toAbsolutePath().normalize()
-                    + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory()
-                    + File.pathSeparator + System.getProperty("java.class.path");
-            final var process = new ProcessBuilder(java.toString(), "-cp", classPath,
-                    packageName + ".Main").redirectErrorStream(true).start();
+                    + File.pathSeparator
+                    + CompiledStandardLibraryFixture.classDirectory()
+                    + File.pathSeparator
+                    + System.getProperty("java.class.path");
+            final var process = new ProcessBuilder(java.toString(), "-cp", classPath, packageName + ".Main")
+                    .redirectErrorStream(true)
+                    .start();
             final var completed = process.waitFor(60, TimeUnit.SECONDS);
             if (!completed) {
                 process.destroyForcibly();
                 throw new AssertionError("The generated exit process timed out.");
             }
-            final var text = new String(process.getInputStream().readAllBytes(),
-                    StandardCharsets.UTF_8);
+            final var text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertEquals(text, 0, process.exitValue());
             assertTrue(text, text.contains("OPEN"));
-            assertFalse("Process exit must not dispose resources through a runtime shutdown hook: "
-                    + text, text.contains("DISPOSED"));
+            assertFalse(
+                    "Process exit must not dispose resources through a runtime shutdown hook: " + text,
+                    text.contains("DISPOSED"));
         } finally {
             deleteTree(output);
         }
@@ -566,8 +588,7 @@ public final class Zep0214AcceptanceTest {
         return rows;
     }
 
-    private static void collectTopLevel(final List<Stmt> declarations,
-                                        final List<Stmt.ContractDecl> contracts) {
+    private static void collectTopLevel(final List<Stmt> declarations, final List<Stmt.ContractDecl> contracts) {
         final var flattened = new ArrayList<Stmt>();
         unwrap(declarations, flattened);
         for (final var declaration : flattened) {
@@ -604,8 +625,8 @@ public final class Zep0214AcceptanceTest {
         assertEquals(expected.length, effects.length);
         for (int index = 0; index < expected.length; index++) {
             try {
-                final var cause = effects[index].getClass().getMethod("$zeron$get$cause")
-                        .invoke(effects[index]);
+                final var cause =
+                        effects[index].getClass().getMethod("$zeron$get$cause").invoke(effects[index]);
                 assertEquals(Integer.valueOf(expected[index]), cause);
             } catch (final ReflectiveOperationException exception) {
                 throw new AssertionError("Cannot read suppressed effect cause.", exception);
@@ -617,21 +638,19 @@ public final class Zep0214AcceptanceTest {
         assertEquals(List.of(expected), List.of(actual));
     }
 
-    private static CompilationService compiler(final CompilationUnit unit, final String packageName,
-                                               final Path output) {
+    private static CompilationService compiler(
+            final CompilationUnit unit, final String packageName, final Path output) {
         return CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                Zep0214AcceptanceTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, Zep0214AcceptanceTest.class.getClassLoader());
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {

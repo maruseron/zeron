@@ -1,13 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
-import org.junit.Test;
 import zeron.runtime.ContinuationProviderLoader;
+
+import org.junit.Test;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -150,8 +149,7 @@ public final class Level3ContinuationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -203,8 +201,7 @@ public final class Level3ContinuationTest {
                 """.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             final var resolution = compiler.resolveWithDiagnostics();
             final var errors = resolution.errors().toString();
             assertTrue(errors, errors.contains("cannot declare Await"));
@@ -216,23 +213,28 @@ public final class Level3ContinuationTest {
 
     private record ProgramResult(int exitCode, String output) {}
 
-    private static ProgramResult runProgram(final Path output, final String mainClass)
-            throws Exception {
-        assertTrue("level-3 requires the continuation provider export",
-                ContinuationProviderLoader.loomPackagePresent());
-        final var java = Path.of(System.getProperty("java.home"), "bin",
+    private static ProgramResult runProgram(final Path output, final String mainClass) throws Exception {
+        assertTrue(
+                "level-3 requires the continuation provider export", ContinuationProviderLoader.loomPackagePresent());
+        final var java = Path.of(
+                System.getProperty("java.home"),
+                "bin",
                 System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
         final var command = new ArrayList<String>();
         command.add(java.toString());
         command.addAll(ContinuationProviderLoader.launcherArguments());
         command.add("-D" + ContinuationProviderLoader.BACKEND_PROPERTY + "=a");
         command.add("-cp");
-        command.add(System.getProperty("java.class.path") + File.pathSeparator + output
-                + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory());
+        command.add(System.getProperty("java.class.path")
+                + File.pathSeparator
+                + output
+                + File.pathSeparator
+                + CompiledStandardLibraryFixture.classDirectory());
         command.add(Program.class.getName());
         command.add(mainClass);
 
-        final var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        final var process =
+                new ProcessBuilder(command).redirectErrorStream(true).start();
         final var completed = process.waitFor(60, TimeUnit.SECONDS);
         if (!completed) {
             process.destroyForcibly();
@@ -246,16 +248,24 @@ public final class Level3ContinuationTest {
     public static final class Program {
         public static void main(final String[] arguments) throws Exception {
             final var main = Class.forName(arguments[0]);
-            for (final var name : List.of("general", "stored", "deep", "aborts", "escapedCaseEffect",
-                    "cancelled", "explicitCancelObserved", "implicitAbortCleanup", "tailStack", "tailBlock")) {
+            for (final var name : List.of(
+                    "general",
+                    "stored",
+                    "deep",
+                    "aborts",
+                    "escapedCaseEffect",
+                    "cancelled",
+                    "explicitCancelObserved",
+                    "implicitAbortCleanup",
+                    "tailStack",
+                    "tailBlock")) {
                 System.out.println(name + "=" + main.getMethod(name).invoke(null));
             }
         }
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {

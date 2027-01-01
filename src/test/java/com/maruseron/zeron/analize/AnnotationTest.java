@@ -1,12 +1,11 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.AnnotationConstant;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.util.List;
@@ -51,10 +50,12 @@ public final class AnnotationTest {
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
-        final var arguments = unit.annotationSites().getFirst().applications().getFirst().resolvedArguments();
+        final var arguments =
+                unit.annotationSites().getFirst().applications().getFirst().resolvedArguments();
         assertTrue(arguments.get(0).value() instanceof AnnotationConstant.ArrayValue);
         assertTrue(arguments.get(1).value() instanceof AnnotationConstant.NullValue);
-        assertEquals(new java.math.BigDecimal("-2.25"),
+        assertEquals(
+                new java.math.BigDecimal("-2.25"),
                 ((AnnotationConstant.DecimalValue) arguments.get(2).value()).value());
     }
 
@@ -105,8 +106,7 @@ public final class AnnotationTest {
                 public fn where(predicate: CodeModel<(Int) -> Boolean>): Unit {}
                 """).scanTokens()).parseCompilationUnit("src/query.zn");
 
-        final var result = CompiledStandardLibraryFixture
-                .resolveUnitsWithDiagnostics(List.of(usage));
+        final var result = CompiledStandardLibraryFixture.resolveUnitsWithDiagnostics(List.of(usage));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
     }
@@ -140,15 +140,14 @@ public final class AnnotationTest {
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit, external));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
+        assertTrue(
+                unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.CONSTRUCTOR));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.FIELD));
+        assertTrue(unit.annotationSites().stream().anyMatch(site -> site.target() == Stmt.AnnotationTarget.PROPERTY));
         assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.CONSTRUCTOR));
-        assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.FIELD));
-        assertTrue(unit.annotationSites().stream()
-                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PROPERTY));
-        assertTrue(unit.annotationSites().stream()
-                .filter(site -> site.target() == Stmt.AnnotationTarget.PARAMETER)
-                .count() >= 2);
+                        .filter(site -> site.target() == Stmt.AnnotationTarget.PARAMETER)
+                        .count()
+                >= 2);
         assertTrue(external.annotationSites().stream()
                 .anyMatch(site -> site.target() == Stmt.AnnotationTarget.METHOD
                         && site.targetName().equals("java.io.File.exists")));
@@ -182,20 +181,20 @@ public final class AnnotationTest {
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit));
 
         assertTrue(result.errors().toString(), result.errors().isEmpty());
-        assertTrue(unit.annotationSites().stream().anyMatch(site ->
-                site.target() == Stmt.AnnotationTarget.PRODUCT
+        assertTrue(unit.annotationSites().stream()
+                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PRODUCT
                         && site.targetName().endsWith(".Pair")));
-        assertTrue(unit.annotationSites().stream().anyMatch(site ->
-                site.target() == Stmt.AnnotationTarget.PRODUCT_COMPONENT
+        assertTrue(unit.annotationSites().stream()
+                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.PRODUCT_COMPONENT
                         && site.targetName().endsWith(".Pair.left")));
-        assertTrue(unit.annotationSites().stream().anyMatch(site ->
-                site.target() == Stmt.AnnotationTarget.SUM
+        assertTrue(unit.annotationSites().stream()
+                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.SUM
                         && site.targetName().endsWith(".Choice")));
-        assertTrue(unit.annotationSites().stream().anyMatch(site ->
-                site.target() == Stmt.AnnotationTarget.SUM_CASE
+        assertTrue(unit.annotationSites().stream()
+                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.SUM_CASE
                         && site.targetName().endsWith(".Choice.Some")));
-        assertTrue(unit.annotationSites().stream().anyMatch(site ->
-                site.target() == Stmt.AnnotationTarget.NEWTYPE
+        assertTrue(unit.annotationSites().stream()
+                .anyMatch(site -> site.target() == Stmt.AnnotationTarget.NEWTYPE
                         && site.targetName().endsWith(".Id")));
     }
 
@@ -206,8 +205,7 @@ public final class AnnotationTest {
                 @OnlyCases
                 type Choice = Some(value: Int) | None;
                 """).scanTokens()).parseCompilationUnit("src/main.zn");
-        final var wrongTargetResult = new ResolutionService()
-                .resolveUnitsWithDiagnostics(List.of(wrongTarget));
+        final var wrongTargetResult = new ResolutionService().resolveUnitsWithDiagnostics(List.of(wrongTarget));
 
         assertTrue(wrongTargetResult.errors().stream()
                 .anyMatch(error -> error.message().contains("does not target")));

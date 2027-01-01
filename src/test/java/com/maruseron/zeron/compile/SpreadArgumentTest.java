@@ -1,14 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -76,12 +74,11 @@ public final class SpreadArgumentTest {
                 """);
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    "app.Main", "app", List.of(), true, List.of(), output);
+                    List.of(unit), "app.Main", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass("app.Main");
                 assertEquals(6, main.getMethod("directArray").invoke(null));
                 assertEquals(6, main.getMethod("mixedArray").invoke(null));
@@ -98,8 +95,8 @@ public final class SpreadArgumentTest {
     }
 
     private static CompilationUnit parse(final String source) {
-        final var result = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
+        final var result =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
         if (!result.diagnostics().isEmpty()) {
             throw new AssertionError(result.diagnostics().toString());
         }

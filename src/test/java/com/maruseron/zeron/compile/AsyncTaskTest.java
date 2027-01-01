@@ -1,12 +1,11 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.File;
@@ -25,8 +24,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public final class AsyncTaskTest {
-    private static final String AWAIT_HANDLER =
-            "case Await as awaited, k -> k.resume(awaited.pending.awaitDone());";
+    private static final String AWAIT_HANDLER = "case Await as awaited, k -> k.resume(awaited.pending.awaitDone());";
 
     @Test
     public void spawnAndAwaitReturnValuesOnVirtualThreads() throws Exception {
@@ -137,21 +135,24 @@ public final class AsyncTaskTest {
             compiler.resolve();
             compiler.compile();
 
-            final var java = Path.of(System.getProperty("java.home"), "bin",
-                    System.getProperty("os.name").toLowerCase().contains("win")
-                            ? "java.exe" : "java");
+            final var java = Path.of(
+                    System.getProperty("java.home"),
+                    "bin",
+                    System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
             final var classPath = output.toAbsolutePath().normalize()
-                    + File.pathSeparator + CompiledStandardLibraryFixture.classDirectory()
-                    + File.pathSeparator + System.getProperty("java.class.path");
-            final var process = new ProcessBuilder(java.toString(), "-cp", classPath,
-                    packageName + ".Main").redirectErrorStream(true).start();
+                    + File.pathSeparator
+                    + CompiledStandardLibraryFixture.classDirectory()
+                    + File.pathSeparator
+                    + System.getProperty("java.class.path");
+            final var process = new ProcessBuilder(java.toString(), "-cp", classPath, packageName + ".Main")
+                    .redirectErrorStream(true)
+                    .start();
             final var completed = process.waitFor(60, TimeUnit.SECONDS);
             if (!completed) {
                 process.destroyForcibly();
                 throw new AssertionError("The generated entry process timed out.");
             }
-            final var text = new String(process.getInputStream().readAllBytes(),
-                    StandardCharsets.UTF_8);
+            final var text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertEquals(text, 0, process.exitValue());
         } finally {
             deleteTree(output);
@@ -185,8 +186,13 @@ public final class AsyncTaskTest {
                 """.formatted(clientPackage, libraryPackage));
         try {
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(library), libraryPackage + ".Library", libraryPackage,
-                    List.of(), true, List.of(), libraryOutput);
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             final var libraryErrors = libraryCompiler.resolveWithDiagnostics().errors();
             assertTrue(libraryErrors.toString(), libraryErrors.isEmpty());
             libraryCompiler.compile();
@@ -198,22 +204,29 @@ public final class AsyncTaskTest {
                     .filter(function -> function.qualifiedName().equals(libraryPackage + ".join"))
                     .findFirst()
                     .orElseThrow();
-            assertEquals("zeron.concurrent.Task",
+            assertEquals(
+                    "zeron.concurrent.Task",
                     join.signature().parameters().getFirst().name());
             assertTrue(join.signature().raisedEffects().stream()
                     .anyMatch(effect -> effect.name().equals("zeron.concurrent.Await")));
 
             final var taskParameter = join.signature().parameters().getFirst();
             assertEquals("zeron.concurrent.Task", taskParameter.name());
-            assertTrue(taskParameter.descriptor(),
+            assertTrue(
+                    taskParameter.descriptor(),
                     taskParameter.descriptor().contains("zeron.concurrent.Task")
                             && taskParameter.descriptor().contains("@row:{E}"));
             assertFalse(index.declarations().stream()
                     .anyMatch(declaration -> declaration.qualifiedName().contains("Future")));
 
             final var clientCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client), clientPackage + ".Main", clientPackage,
-                    List.of(index), true, List.of(), clientOutput);
+                    List.of(client),
+                    clientPackage + ".Main",
+                    clientPackage,
+                    List.of(index),
+                    true,
+                    List.of(),
+                    clientOutput);
             final var clientErrors = clientCompiler.resolveWithDiagnostics().errors();
             assertTrue(clientErrors.toString(), clientErrors.isEmpty());
             clientCompiler.compile();
@@ -222,7 +235,6 @@ public final class AsyncTaskTest {
             deleteTree(libraryOutput);
         }
     }
-
 
     @Test
     public void awaitReRaisesCapturedEffectsAndChecksTheCallersRow() throws Exception {
@@ -258,8 +270,11 @@ public final class AsyncTaskTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = loader(output)) {
-                assertEquals(7, loader.loadClass(packageName + ".Main")
-                        .getMethod("handled").invoke(null));
+                assertEquals(
+                        7,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("handled")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -281,9 +296,13 @@ public final class AsyncTaskTest {
                     }
                 }
                 """.formatted(packageName));
-        final var errors = compiler(invalid, packageName, output).resolveWithDiagnostics().errors();
-        assertTrue(errors.toString(), errors.stream().anyMatch(error ->
-                error.message().contains("Boom") && error.message().contains("performs")));
+        final var errors =
+                compiler(invalid, packageName, output).resolveWithDiagnostics().errors();
+        assertTrue(
+                errors.toString(),
+                errors.stream()
+                        .anyMatch(error -> error.message().contains("Boom")
+                                && error.message().contains("performs")));
     }
 
     @Test
@@ -304,9 +323,11 @@ public final class AsyncTaskTest {
                 """.formatted(packageName));
 
         try {
-            final var errors = compiler(unit, packageName, output).resolveWithDiagnostics().errors();
-            assertTrue(errors.toString(), errors.stream().anyMatch(error ->
-                    error.message().contains("zeron.concurrent.Await")));
+            final var errors =
+                    compiler(unit, packageName, output).resolveWithDiagnostics().errors();
+            assertTrue(
+                    errors.toString(),
+                    errors.stream().anyMatch(error -> error.message().contains("zeron.concurrent.Await")));
         } finally {
             deleteTree(output);
         }
@@ -375,9 +396,11 @@ public final class AsyncTaskTest {
             compiler.compile();
             try (final var loader = loader(output)) {
                 final var main = loader.loadClass(packageName + ".Main");
-                final var cancelled = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var cancelled = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> main.getMethod("cancelled").invoke(null));
-                assertEquals(java.util.concurrent.CancellationException.class,
+                assertEquals(
+                        java.util.concurrent.CancellationException.class,
                         cancelled.getCause().getClass());
                 assertEquals(1, main.getMethod("cleanupRan").invoke(null));
             }
@@ -386,21 +409,19 @@ public final class AsyncTaskTest {
         }
     }
 
-    private static CompilationService compiler(final CompilationUnit unit, final String packageName,
-                                               final Path output) {
+    private static CompilationService compiler(
+            final CompilationUnit unit, final String packageName, final Path output) {
         return CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                AsyncTaskTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, AsyncTaskTest.class.getClassLoader());
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {

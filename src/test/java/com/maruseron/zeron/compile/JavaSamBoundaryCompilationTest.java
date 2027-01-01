@@ -1,12 +1,11 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -37,8 +36,12 @@ public final class JavaSamBoundaryCompilationTest {
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true,
-                    List.of(JAVA_FIXTURE_ROOT), output);
+                    packageName + ".Main",
+                    packageName,
+                    List.of(),
+                    true,
+                    List.of(JAVA_FIXTURE_ROOT),
+                    output);
             final var resolution = compiler.resolveWithDiagnostics();
             assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
             final var compilation = compiler.compileWithDiagnostics();
@@ -46,13 +49,14 @@ public final class JavaSamBoundaryCompilationTest {
 
             final var classFile = output.resolve(Path.of(packageName, "Main.class"));
             assertTrue(classFile.toString(), Files.exists(classFile));
-            final var bytecode = new String(Files.readAllBytes(classFile),
-                    StandardCharsets.ISO_8859_1);
+            final var bytecode = new String(Files.readAllBytes(classFile), StandardCharsets.ISO_8859_1);
             assertTrue(bytecode, bytecode.contains("SuspensionGuard"));
             assertTrue(bytecode, bytecode.contains("host callback"));
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    output.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        output.toUri().toURL(), JAVA_FIXTURE_ROOT.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals("value", main.getMethod("apply", String.class).invoke(null, "  value  "));
@@ -63,8 +67,7 @@ public final class JavaSamBoundaryCompilationTest {
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {

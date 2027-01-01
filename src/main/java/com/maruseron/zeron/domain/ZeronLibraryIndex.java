@@ -1,6 +1,5 @@
 package com.maruseron.zeron.domain;
 
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ContractComposition;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Expr;
@@ -2252,8 +2251,8 @@ public record ZeronLibraryIndex(
         final var receiverVariants = new ArrayList<ReceiverVariantExport>();
         var witnessIndex = 0;
         for (final var unit : units) {
-            if (unit.metadataOnly() || !includeBundledSources && StandardLibrary.isBundledSourcePath(unit.sourcePath()))
-                continue;
+            if (unit.metadataOnly()
+                    || !includeBundledSources && StandardLibraryInfo.isBundledSourcePath(unit.sourcePath())) continue;
             for (final var member : NamespaceMembers.flatten(unit.declarations())) {
                 final var declaration = member.declaration();
                 switch (declaration) {
@@ -2868,7 +2867,7 @@ public record ZeronLibraryIndex(
                 .thenComparing(ReceiverVariantExport::operationName)
                 .thenComparing(variant -> variant.receiverContext().name())
                 .thenComparing(ReceiverVariantExport::jvmName));
-        return new ZeronLibraryIndex(StandardLibrary.API_VERSION, exports, shapes, receiverVariants);
+        return new ZeronLibraryIndex(StandardLibraryInfo.API_VERSION, exports, shapes, receiverVariants);
     }
 
     private static void appendRequiredCallableVariants(
@@ -3259,10 +3258,10 @@ public record ZeronLibraryIndex(
     }
 
     private static void validateStandardLibraryCompatibility(final ZeronLibraryIndex index) throws IOException {
-        if (index.standardLibraryApiVersion() != StandardLibrary.API_VERSION) {
+        if (index.standardLibraryApiVersion() != StandardLibraryInfo.API_VERSION) {
             throw new IOException("Zeron library requires standard-library API version "
                     + index.standardLibraryApiVersion() + ", but this compiler provides version "
-                    + StandardLibrary.API_VERSION + ".");
+                    + StandardLibraryInfo.API_VERSION + ".");
         }
     }
 

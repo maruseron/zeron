@@ -1,17 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,7 +52,8 @@ public final class NumericSuffixProviderTest {
                 package %s;
                 %s
                 """.formatted(libraryPackage, LIBRARY_BODY));
-        final var client = parseUnit("Main.zn", """
+        final var client =
+                parseUnit("Main.zn", """
                 package %s;
                 import suffix %s.Measure.deg;
                 import suffix %s.Measure.wide;
@@ -67,21 +65,22 @@ public final class NumericSuffixProviderTest {
                     public exact(): String = (9223372036854775808exactm).text;
                 }
                 """.formatted(clientPackage, libraryPackage, libraryPackage, libraryPackage));
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(library, client),
-                clientPackage + ".Main", clientPackage, List.of(), true, List.of(), output);
+        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                List.of(library, client), clientPackage + ".Main", clientPackage, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue(resolution.errors().toString(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
-        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                getClass().getClassLoader())) {
-            final var checks = loader.loadClass(clientPackage + ".Checks")
-                    .getConstructor().newInstance();
+        try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+            final var checks =
+                    loader.loadClass(clientPackage + ".Checks").getConstructor().newInstance();
             assertEquals("-42", checks.getClass().getMethod("negativeText").invoke(checks));
-            assertEquals("-9223372036854775808",
+            assertEquals(
+                    "-9223372036854775808",
                     checks.getClass().getMethod("minimumLong").invoke(checks));
-            assertEquals("9223372036854775808",
-                    checks.getClass().getMethod("exact").invoke(checks));
+            assertEquals(
+                    "9223372036854775808", checks.getClass().getMethod("exact").invoke(checks));
         }
     }
 
@@ -94,10 +93,10 @@ public final class NumericSuffixProviderTest {
                 package %s;
                 %s
                 """.formatted(libraryPackage, LIBRARY_BODY));
-        for (final var expression : List.of(
-                "2147483648narrow", "-2147483648narrow", "-2147483649narrow",
-                "9223372036854775808wide")) {
-            final var client = parseUnit("Main.zn", """
+        for (final var expression :
+                List.of("2147483648narrow", "-2147483648narrow", "-2147483649narrow", "9223372036854775808wide")) {
+            final var client =
+                    parseUnit("Main.zn", """
                     package %s;
                     import suffix %s.Measure.narrow;
                     import suffix %s.Measure.wide;
@@ -107,8 +106,8 @@ public final class NumericSuffixProviderTest {
                             List.of(library, client), clientPackage + ".Main", clientPackage)
                     .resolveWithDiagnostics();
             assertFalse(expression, resolution.errors().isEmpty());
-            assertEquals(expression, "ZR1004",
-                    resolution.errors().getFirst().code().toString());
+            assertEquals(
+                    expression, "ZR1004", resolution.errors().getFirst().code().toString());
         }
     }
 
@@ -120,11 +119,12 @@ public final class NumericSuffixProviderTest {
                 package %s;
                 %s
                 """.formatted(packageName, LIBRARY_BODY));
-        final var index = ZeronLibraryIndex.fromCompilation(List.of(unit),
-                _ -> packageName + ".Extensions",
+        final var index = ZeronLibraryIndex.fromCompilation(
+                List.of(unit),
+                ignored -> packageName + ".Extensions",
                 function -> function.typeDescriptor(),
                 variable -> variable.type(),
-                _ -> packageName + ".Values",
+                ignored -> packageName + ".Values",
                 packageName + ".Init",
                 true);
         final var path = Path.of("target", "suffix-provider-" + UUID.randomUUID() + ".bin");
@@ -135,10 +135,12 @@ public final class NumericSuffixProviderTest {
                     .filter(ZeronLibraryIndex.ClassExport.class::isInstance)
                     .map(ZeronLibraryIndex.ClassExport.class::cast)
                     .filter(export -> export.qualifiedName().equals(packageName + ".Measure"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             final var wide = measure.literalSuffixes().stream()
                     .filter(export -> export.name().equals("wide"))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(ZeronLibraryIndex.LiteralSuffixOrigin.CLASS, wide.origin());
             final var factory = wide.factories().getFirst();
             assertEquals(Stmt.LiteralSuffixInput.INT64, factory.input());
@@ -150,7 +152,6 @@ public final class NumericSuffixProviderTest {
     }
 
     private static CompilationUnit parseUnit(final String name, final String source) {
-        return Parser.of(Scanner.from(source, name).scanWithDiagnostics())
-                .parseCompilationUnit(name);
+        return Parser.of(Scanner.from(source, name).scanWithDiagnostics()).parseCompilationUnit(name);
     }
 }

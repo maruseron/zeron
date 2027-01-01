@@ -2,10 +2,10 @@ package com.maruseron.zeron.lsp;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
 import com.maruseron.zeron.ProjectAnalysisWorkspace;
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;

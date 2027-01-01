@@ -20,12 +20,12 @@ in its "may depend on" column and nothing above it.
 | Foundation | `diagnostic` | Diagnostic records, catalog, severities, source spans, rendering | Nothing in the phase packages |
 | Lexical | `scan` | Tokens, source positions, scanner | `diagnostic` |
 | Vocabulary | `domain` | Type descriptors, symbols, bindings, library metadata, pure domain rules | `diagnostic`, `scan` |
-| Syntax | `ast` | Syntax tree, parser, parse results | `diagnostic`, `scan`, `domain` |
+| Syntax | `ast` | Syntax tree, parser, parse results, bundled standard-library loading | `diagnostic`, `scan`, `domain` |
 | Verification | `verify` | Symbolic terms, predicates, constant evaluation over syntax | `diagnostic`, `scan`, `domain`, `ast` |
 | Resolution | `analize` | Names, types, flow, effects, generics, witnesses, diagnostics | `diagnostic`, `scan`, `domain`, `ast`, `verify` |
 | Compilation | `compile` | Bytecode emission, planning, class-file metadata | `diagnostic`, `scan`, `domain`, `ast`, `verify`, and the public resolver entry points and results (`ResolutionService`, `ResolutionResult`) |
 | Presentation/API | `api`, `lsp` | Public member catalog, language server | Any lower layer; `api` must not depend on `lsp` or root |
-| Composition | root `com.maruseron.zeron` and tooling subpackages | CLI, REPL, formatter, project workspace, standard-library loading, wiring | Any layer |
+| Composition | root `com.maruseron.zeron` and tooling subpackages | CLI, REPL, formatter, project workspace, wiring | Any layer |
 
 Runtime packages sit outside the compiler layers:
 
@@ -81,7 +81,6 @@ Do not add new edges of these shapes; remove one when the surrounding code is al
 | --- | --- | --- |
 | `diagnostic → scan` / `ast` | `Diagnostic.atToken` uses `scan.Token`; `AnsiSyntaxHighlighter` uses `Scanner`, `Parser`, and tokens | Move token-aware wrapping/highlighting into tooling or invert the helper so `diagnostic` holds only data and rendering |
 | `domain → ast` / `verify` / `analize` | `SymbolTable` and `NumericSuffixProvider` import `Stmt`; `ZeronLibraryIndex` imports AST nodes, `verify` terms, and `analize` composition types | Split AST-facing index/symbol-table work out of pure domain metadata |
-| Shared types in root | `StandardLibrary` is imported by `domain`, `compile`, and `lsp` | Move the type to the lowest layer that owns it or split it |
 | Tooling types reachable from phases | `lsp` imports root `ProjectAnalysisWorkspace` | Acceptable while the root is a composition package; move workspace orchestration into a tooling subpackage if root is split |
 
 `ArchitectureBoundariesTest` parses `src/main/java` and enforces these rules: forbidden layer and

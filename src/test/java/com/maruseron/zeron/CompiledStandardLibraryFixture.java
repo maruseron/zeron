@@ -2,6 +2,7 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.compile.CompilationService;

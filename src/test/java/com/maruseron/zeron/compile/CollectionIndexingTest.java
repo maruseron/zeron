@@ -1,15 +1,13 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
-import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -50,8 +48,8 @@ public final class CollectionIndexingTest {
                     return list[3];
                 }
                 """, "app.ListBounds");
-        final var thrown = assertThrows(InvocationTargetException.class,
-                () -> main.getMethod("read").invoke(null));
+        final var thrown = assertThrows(
+                InvocationTargetException.class, () -> main.getMethod("read").invoke(null));
         assertTrue(thrown.getCause() instanceof IndexOutOfBoundsException);
     }
 
@@ -87,8 +85,8 @@ public final class CollectionIndexingTest {
                     return map["absent"];
                 }
                 """, "app.MapBounds");
-        final var thrown = assertThrows(InvocationTargetException.class,
-                () -> main.getMethod("read").invoke(null));
+        final var thrown = assertThrows(
+                InvocationTargetException.class, () -> main.getMethod("read").invoke(null));
         assertTrue(thrown.getCause() instanceof IndexOutOfBoundsException);
     }
 
@@ -164,31 +162,31 @@ public final class CollectionIndexingTest {
         assertTrue(errors.toString(), errors.isEmpty());
     }
 
-    private static java.util.List<com.maruseron.zeron.diagnostic.Diagnostic> resolutionErrors(
-            final String source) {
-        final var parsed = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
-        if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
+    private static java.util.List<com.maruseron.zeron.diagnostic.Diagnostic> resolutionErrors(final String source) {
+        final var parsed =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
+        if (!parsed.diagnostics().isEmpty())
+            throw new AssertionError(parsed.diagnostics().toString());
         final var unit = (CompilationUnit) parsed.compilationUnit();
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit), "app.Main", "app", List.of(), true);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), "app.Main", "app", List.of(), true);
         return compiler.resolveWithDiagnostics().errors();
     }
 
     private static Class<?> compileAndLoad(final String source, final String className) throws Exception {
-        final var parsed = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
-        if (!parsed.diagnostics().isEmpty()) throw new AssertionError(parsed.diagnostics().toString());
+        final var parsed =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
+        if (!parsed.diagnostics().isEmpty())
+            throw new AssertionError(parsed.diagnostics().toString());
         final var unit = (CompilationUnit) parsed.compilationUnit();
-        final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit), className, "app", List.of(), true);
+        final var compiler =
+                CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit), className, "app", List.of(), true);
         final var resolution = compiler.resolveWithDiagnostics();
         assertTrue("resolution: " + resolution.errors(), resolution.errors().isEmpty());
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue("compile: " + compilation.errors(), compilation.successful());
         final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new java.net.URL[]{Path.of("dist").toUri().toURL()},
-                CollectionIndexingTest.class.getClassLoader());
+                new java.net.URL[] {Path.of("dist").toUri().toURL()}, CollectionIndexingTest.class.getClassLoader());
         return loader.loadClass(className);
     }
 }

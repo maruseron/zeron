@@ -1,8 +1,8 @@
 package com.maruseron.zeron.compile;
 
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.CompilationUnit;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.domain.FunctionBindingRegistry;

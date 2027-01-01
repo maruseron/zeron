@@ -1,14 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -36,22 +34,30 @@ public final class IntegerLiteralTest {
 
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(client),
-                    "bigintconsumer.Main", "bigintconsumer",
-                    List.of(), true, List.of(), output);
+                    List.of(client), "bigintconsumer.Main", "bigintconsumer", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var program = loader.loadClass("bigintconsumer.IntegerCases")
-                        .getConstructor().newInstance();
-                assertEquals("123456789012345678901234567890",
+                        .getConstructor()
+                        .newInstance();
+                assertEquals(
+                        "123456789012345678901234567890",
                         program.getClass().getMethod("literal").invoke(program).toString());
-                assertEquals("65535", program.getClass().getMethod("radix").invoke(program).toString());
-                assertEquals("9223372036854775813", program.getClass().getMethod("sum").invoke(program).toString());
-                assertEquals("24691357802469135780", program.getClass().getMethod("product").invoke(program).toString());
-                assertEquals("-42", program.getClass().getMethod("negative").invoke(program).toString());
+                assertEquals(
+                        "65535",
+                        program.getClass().getMethod("radix").invoke(program).toString());
+                assertEquals(
+                        "9223372036854775813",
+                        program.getClass().getMethod("sum").invoke(program).toString());
+                assertEquals(
+                        "24691357802469135780",
+                        program.getClass().getMethod("product").invoke(program).toString());
+                assertEquals(
+                        "-42",
+                        program.getClass().getMethod("negative").invoke(program).toString());
             }
         } finally {
             deleteTree(output);
@@ -69,7 +75,8 @@ public final class IntegerLiteralTest {
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

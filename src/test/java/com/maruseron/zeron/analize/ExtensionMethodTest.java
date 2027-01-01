@@ -1,16 +1,14 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -41,7 +39,7 @@ public final class ExtensionMethodTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.Main");
                 assertEquals(6, generated.getMethod("integerSum").invoke(null));
                 assertEquals("abc", generated.getMethod("stringSum").invoke(null));
@@ -65,8 +63,10 @@ public final class ExtensionMethodTest {
 
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(extensions));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("An extension for this receiver and name")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream()
+                        .anyMatch(error -> error.message().contains("An extension for this receiver and name")));
     }
 
     @Test
@@ -84,8 +84,9 @@ public final class ExtensionMethodTest {
 
         final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(extensions));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("same erased JVM signature")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("same erased JVM signature")));
 
         final var defaultArgumentExtensions = unit("""
                 package app;
@@ -97,10 +98,12 @@ public final class ExtensionMethodTest {
                     fn format(value: String = ""): String = "string";
                 }
                 """, "DefaultExtensions.zn");
-        final var defaultResult = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(defaultArgumentExtensions));
-        assertTrue(defaultResult.errors().toString(), defaultResult.errors().stream()
-                .anyMatch(error -> error.message().contains("same erased JVM signature")));
+        final var defaultResult =
+                new ResolutionService().resolveUnitsWithDiagnostics(List.of(defaultArgumentExtensions));
+        assertTrue(
+                defaultResult.errors().toString(),
+                defaultResult.errors().stream()
+                        .anyMatch(error -> error.message().contains("same erased JVM signature")));
     }
 
     @Test
@@ -121,7 +124,7 @@ public final class ExtensionMethodTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 assertEquals(6, loader.loadClass("app.Main").getMethod("result").invoke(null));
             }
         } finally {
@@ -145,7 +148,7 @@ public final class ExtensionMethodTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 loader.loadClass("app.Main").getMethod("main").invoke(null);
             }
         } finally {
@@ -170,8 +173,9 @@ public final class ExtensionMethodTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(3, loader.loadClass("app.Main").getMethod("indexOfNull").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        3, loader.loadClass("app.Main").getMethod("indexOfNull").invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -219,30 +223,49 @@ public final class ExtensionMethodTest {
                     """, "Main.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, firstExtension, secondExtension, model),
-                    "app.SharedExtensionNamespace", "app", List.of(), false, List.of(), output);
+                    "app.SharedExtensionNamespace",
+                    "app",
+                    List.of(),
+                    false,
+                    List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
 
             final var sharedOwner = output.resolve("extras").resolve("$zeron$Namespace$Box.class");
             assertTrue(Files.exists(sharedOwner));
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.SharedExtensionNamespace");
                 assertEquals(3, generated.getMethod("extensionResults").invoke(null));
                 assertEquals(3, generated.getMethod("namespaceResult").invoke(null));
                 final var namespace = loader.loadClass("extras.$zeron$Namespace$Box");
-                assertEquals(1, namespace.getMethod("first", loader.loadClass("model.Box")).invoke(null,
-                        loader.loadClass("model.Box").getConstructor().newInstance()));
-                assertEquals(2, namespace.getMethod("second", loader.loadClass("model.Box")).invoke(null,
-                        loader.loadClass("model.Box").getConstructor().newInstance()));
+                assertEquals(
+                        1,
+                        namespace
+                                .getMethod("first", loader.loadClass("model.Box"))
+                                .invoke(
+                                        null,
+                                        loader.loadClass("model.Box")
+                                                .getConstructor()
+                                                .newInstance()));
+                assertEquals(
+                        2,
+                        namespace
+                                .getMethod("second", loader.loadClass("model.Box"))
+                                .invoke(
+                                        null,
+                                        loader.loadClass("model.Box")
+                                                .getConstructor()
+                                                .newInstance()));
                 final var fromArray = java.util.Arrays.stream(namespace.getMethods())
                         .filter(method -> method.getName().equals("fromArray"))
                         .filter(method -> method.getParameterCount() == 1)
                         .filter(method -> method.getParameterTypes()[0].isArray())
                         .findFirst()
                         .orElseThrow();
-                final var values = java.lang.reflect.Array.newInstance(
-                        fromArray.getParameterTypes()[0].getComponentType(), 2);
+                final var values =
+                        java.lang.reflect.Array.newInstance(fromArray.getParameterTypes()[0].getComponentType(), 2);
                 java.lang.reflect.Array.set(values, 0, 3);
                 java.lang.reflect.Array.set(values, 1, 4);
                 assertEquals(3, fromArray.invoke(null, values));
@@ -271,11 +294,11 @@ public final class ExtensionMethodTest {
                 }
                 """, "Declarations.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(declarations, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(declarations, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Function and extension names")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Function and extension names")));
     }
 
     @Test
@@ -290,14 +313,16 @@ public final class ExtensionMethodTest {
                     }
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app), "app.FileLocalExtension", "app", List.of(), false,
-                    List.of(), output);
+                    List.of(app), "app.FileLocalExtension", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(8, loader.loadClass("app.FileLocalExtension")
-                        .getMethod("result").invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        8,
+                        loader.loadClass("app.FileLocalExtension")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -313,10 +338,10 @@ public final class ExtensionMethodTest {
                 package app;
                 fn result(): Int = 4.twice();
                 """, "AppWithoutImport.zn");
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(appWithoutImport, extension));
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Unknown method")));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(appWithoutImport, extension));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Unknown method")));
     }
 
     @Test
@@ -356,13 +381,21 @@ public final class ExtensionMethodTest {
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, starExtensions, explicitExtensions, model),
-                    "app.ExtensionStarImport", "app", List.of(), false, List.of(), output);
+                    "app.ExtensionStarImport",
+                    "app",
+                    List.of(),
+                    false,
+                    List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals("explicit:available", loader.loadClass("app.ExtensionStarImport")
-                        .getMethod("result").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        "explicit:available",
+                        loader.loadClass("app.ExtensionStarImport")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -417,14 +450,22 @@ public final class ExtensionMethodTest {
                     }
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app, extensions, model), "app.NamespaceWildcardImport", "app",
-                    List.of(), false, List.of(), output);
+                    List.of(app, extensions, model),
+                    "app.NamespaceWildcardImport",
+                    "app",
+                    List.of(),
+                    false,
+                    List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(23, loader.loadClass("app.NamespaceWildcardImport")
-                        .getMethod("result").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        23,
+                        loader.loadClass("app.NamespaceWildcardImport")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -456,11 +497,11 @@ public final class ExtensionMethodTest {
                 fn result(): Int = Box.new().outside();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, extensions, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(app, extensions, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Unknown method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Unknown method")));
     }
 
     @Test
@@ -506,11 +547,11 @@ public final class ExtensionMethodTest {
                 fn result(): Int = Box.new().label();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, first, second, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(app, first, second, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Ambiguous extension method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Ambiguous extension method")));
     }
 
     @Test
@@ -536,11 +577,11 @@ public final class ExtensionMethodTest {
                 fn result(): Int = Box.new().hidden();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, extensions, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(app, extensions, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Unknown method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Unknown method")));
     }
 
     @Test
@@ -573,11 +614,11 @@ public final class ExtensionMethodTest {
                 fn result(): String = Box.new().label();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, first, second, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(app, first, second, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Ambiguous extension method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Ambiguous extension method")));
     }
 
     @Test
@@ -624,20 +665,32 @@ public final class ExtensionMethodTest {
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(app, concreteExtensions, contractExtensions, model),
-                    "app.ContractExtensionProjection", "app", List.of(), false, List.of(), output);
+                    "app.ContractExtensionProjection",
+                    "app",
+                    List.of(),
+                    false,
+                    List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.ContractExtensionProjection");
                 assertEquals("concrete", generated.getMethod("concrete").invoke(null));
-                final var instance = loader.loadClass("model.Cell").getDeclaredConstructor(Object.class)
+                final var instance = loader.loadClass("model.Cell")
+                        .getDeclaredConstructor(Object.class)
                         .newInstance(7);
-                assertEquals("contract", generated.getMethod("contractResult", loader.loadClass("model.Cell"))
-                        .invoke(null, instance));
+                assertEquals(
+                        "contract",
+                        generated
+                                .getMethod("contractResult", loader.loadClass("model.Cell"))
+                                .invoke(null, instance));
                 final var cell = loader.loadClass("model.Cell");
-                assertEquals(7, generated.getMethod("throughContract", loader.loadClass("model.Readable"))
-                        .invoke(null, instance));
+                assertEquals(
+                        7,
+                        generated
+                                .getMethod("throughContract", loader.loadClass("model.Readable"))
+                                .invoke(null, instance));
                 assertEquals(7, generated.getMethod("projected", cell).invoke(null, instance));
             }
         } finally {
@@ -679,11 +732,12 @@ public final class ExtensionMethodTest {
                 fn result(): String = Both.new().label();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, firstExtensions, secondExtensions, model));
+        final var result = new ResolutionService()
+                .resolveUnitsWithDiagnostics(List.of(app, firstExtensions, secondExtensions, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Ambiguous extension method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Ambiguous extension method")));
     }
 
     @Test
@@ -718,11 +772,12 @@ public final class ExtensionMethodTest {
                 fn result(): String = Cell.new().label();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, concreteExtensions, contractExtensions, model));
+        final var result = new ResolutionService()
+                .resolveUnitsWithDiagnostics(List.of(app, concreteExtensions, contractExtensions, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Ambiguous extension method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Ambiguous extension method")));
     }
 
     @Test
@@ -746,11 +801,11 @@ public final class ExtensionMethodTest {
                 fn result(): String = Box.new().label();
                 """, "App.zn");
 
-        final var result = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(app, extensions, model));
+        final var result = new ResolutionService().resolveUnitsWithDiagnostics(List.of(app, extensions, model));
 
-        assertTrue(result.errors().toString(), result.errors().stream()
-                .anyMatch(error -> error.message().contains("Unknown method")));
+        assertTrue(
+                result.errors().toString(),
+                result.errors().stream().anyMatch(error -> error.message().contains("Unknown method")));
     }
 
     @Test
@@ -794,12 +849,12 @@ public final class ExtensionMethodTest {
                     fn fallback(): String = Box.new(1).extensionSelected();
                     fn instanceWins(): String = Box.new(1).priority();
                     """, "App.zn");
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(app, extensions, model),
-                    "app.ExtensionApp", "app", List.of(), false, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(app, extensions, model), "app.ExtensionApp", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.ExtensionApp");
                 assertEquals(8, generated.getMethod("value").invoke(null));
                 assertEquals("extension", generated.getMethod("fallback").invoke(null));
@@ -814,10 +869,12 @@ public final class ExtensionMethodTest {
                         box.bump();
                     }
                     """, "ReadonlyApp.zn");
-            final var readonlyResult = new ResolutionService().resolveUnitsWithDiagnostics(
-                    List.of(readonlyApp, extensions, model));
-            assertTrue(readonlyResult.errors().toString(), readonlyResult.errors().stream()
-                    .anyMatch(error -> error.message().contains("mutable receiver")));
+            final var readonlyResult =
+                    new ResolutionService().resolveUnitsWithDiagnostics(List.of(readonlyApp, extensions, model));
+            assertTrue(
+                    readonlyResult.errors().toString(),
+                    readonlyResult.errors().stream()
+                            .anyMatch(error -> error.message().contains("mutable receiver")));
 
             final var privateExtension = unit("""
                     package model;
@@ -825,9 +882,10 @@ public final class ExtensionMethodTest {
                         public fn forbidden(): Int = this.hidden();
                     }
                     """, "PrivateExtension.zn");
-            final var privateResult = new ResolutionService().resolveUnitsWithDiagnostics(
-                    List.of(privateExtension, model));
-            assertTrue(privateResult.errors().toString(), !privateResult.errors().isEmpty());
+            final var privateResult =
+                    new ResolutionService().resolveUnitsWithDiagnostics(List.of(privateExtension, model));
+            assertTrue(
+                    privateResult.errors().toString(), !privateResult.errors().isEmpty());
         } finally {
             deleteTree(output);
         }
@@ -906,13 +964,16 @@ public final class ExtensionMethodTest {
                     }
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app, extensions), "app.BuiltinExtensions", "app",
-                    List.of(), false, List.of(), output);
+                    List.of(app, extensions), "app.BuiltinExtensions", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
-                assertEquals(12, loader.loadClass("app.BuiltinExtensions").getMethod("result").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
+                assertEquals(
+                        12,
+                        loader.loadClass("app.BuiltinExtensions")
+                                .getMethod("result")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -931,12 +992,11 @@ public final class ExtensionMethodTest {
                     fn hasValue(value: Float): Boolean = value.toInt().isSome();
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app), "app.IntToFloat", "app", List.of(), true,
-                    List.of(), output);
+                    List.of(app), "app.IntToFloat", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.IntToFloat");
                 assertEquals(2147483647.0, generated.getMethod("positive").invoke(null));
                 assertEquals(-2147483648.0, generated.getMethod("negative").invoke(null));
@@ -968,8 +1028,9 @@ public final class ExtensionMethodTest {
         final var libraryAndUnauthorizedImport = new java.util.ArrayList<>(StandardLibrary.bundledUnits());
         libraryAndUnauthorizedImport.add(unauthorizedImport);
         final var importResult = new ResolutionService().resolveUnitsWithDiagnostics(libraryAndUnauthorizedImport);
-        assertTrue(importResult.errors().toString(), importResult.errors().stream()
-                .anyMatch(error -> error.message().contains("is not public")));
+        assertTrue(
+                importResult.errors().toString(),
+                importResult.errors().stream().anyMatch(error -> error.message().contains("is not public")));
     }
 
     @Test
@@ -985,12 +1046,11 @@ public final class ExtensionMethodTest {
                     fn differentValues(): Boolean = notEqual("left", "right") and equal(3, 3);
                     """, "GenericEquality.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app), "app.GenericEquality", "app", List.of(), true,
-                    List.of(), output);
+                    List.of(app), "app.GenericEquality", "app", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, getClass().getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.GenericEquality");
                 assertEquals(true, generated.getMethod("sameValues").invoke(null));
                 assertEquals(true, generated.getMethod("differentValues").invoke(null));
@@ -1016,8 +1076,8 @@ public final class ExtensionMethodTest {
                 import extras.Int.doubled;
                 fn invalid(value: Int?): Int = value.doubled();
                 """, "InvalidMethod.zn");
-        final var methodResult = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(invalidMethod, extensions));
+        final var methodResult =
+                new ResolutionService().resolveUnitsWithDiagnostics(List.of(invalidMethod, extensions));
         assertTrue(methodResult.errors().toString(), !methodResult.errors().isEmpty());
 
         final var invalidProperty = unit("""
@@ -1025,8 +1085,8 @@ public final class ExtensionMethodTest {
                 import extras.Int.sign;
                 fn invalid(value: Int?): Int = value.sign;
                 """, "InvalidProperty.zn");
-        final var propertyResult = new ResolutionService().resolveUnitsWithDiagnostics(
-                List.of(invalidProperty, extensions));
+        final var propertyResult =
+                new ResolutionService().resolveUnitsWithDiagnostics(List.of(invalidProperty, extensions));
         assertTrue(propertyResult.errors().toString(), !propertyResult.errors().isEmpty());
 
         final var output = Files.createTempDirectory("zeron-nullable-extensions");
@@ -1043,19 +1103,21 @@ public final class ExtensionMethodTest {
                     fn safeProperty(value: Int?): Int? = value?.sign;
                     """, "App.zn");
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app, extensions), "app.NullableExtensions", "app",
-                    List.of(), false, List.of(), output);
+                    List.of(app, extensions), "app.NullableExtensions", "app", List.of(), false, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass("app.NullableExtensions");
-                assertEquals(0, generated.getMethod("narrowed", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(0, generated.getMethod("narrowed", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(6, generated.getMethod("narrowed", Integer.class).invoke(null, 3));
-                assertEquals(null, generated.getMethod("safeCall", Integer.class).invoke(null, new Object[]{null}));
+                assertEquals(
+                        null, generated.getMethod("safeCall", Integer.class).invoke(null, new Object[] {null}));
                 assertEquals(-4, generated.getMethod("safeCall", Integer.class).invoke(null, -2));
-                assertEquals(null, generated.getMethod("safeProperty", Integer.class).invoke(null, new Object[]{null}));
-                assertEquals(-1, generated.getMethod("safeProperty", Integer.class).invoke(null, -2));
+                assertEquals(
+                        null, generated.getMethod("safeProperty", Integer.class).invoke(null, new Object[] {null}));
+                assertEquals(
+                        -1, generated.getMethod("safeProperty", Integer.class).invoke(null, -2));
             }
         } finally {
             deleteTree(output);
@@ -1104,8 +1166,13 @@ public final class ExtensionMethodTest {
                     }
                     """, "BoxExtensions.zn");
             final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(extensions, model), "library.Provider", "extras",
-                    List.of(), false, List.of(), libraryOutput);
+                    List.of(extensions, model),
+                    "library.Provider",
+                    "extras",
+                    List.of(),
+                    false,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
             final var index = ZeronLibraryIndex.readFromDirectory(libraryOutput);
@@ -1113,13 +1180,15 @@ public final class ExtensionMethodTest {
             assertTrue(index.declarations().stream()
                     .filter(ZeronLibraryIndex.ExtensionExport.class::isInstance)
                     .map(ZeronLibraryIndex.ExtensionExport.class::cast)
-                    .anyMatch(extension -> extension.property()
-                            && extension.qualifiedName().equals("extras.Int.absoluteValue")));
-            assertEquals(2, index.declarations().stream()
-                    .filter(ZeronLibraryIndex.ExtensionExport.class::isInstance)
-                    .map(ZeronLibraryIndex.ExtensionExport.class::cast)
-                    .filter(extension -> extension.qualifiedName().equals("extras.Container.sum"))
-                    .count());
+                    .anyMatch(extension ->
+                            extension.property() && extension.qualifiedName().equals("extras.Int.absoluteValue")));
+            assertEquals(
+                    2,
+                    index.declarations().stream()
+                            .filter(ZeronLibraryIndex.ExtensionExport.class::isInstance)
+                            .map(ZeronLibraryIndex.ExtensionExport.class::cast)
+                            .filter(extension -> extension.qualifiedName().equals("extras.Container.sum"))
+                            .count());
 
             final var app = unit("""
                     package app;
@@ -1139,22 +1208,39 @@ public final class ExtensionMethodTest {
                     fn stringSum(): String = Container<String>.new("abc").sum();
                     """, "Consumer.zn");
             final var consumerCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(app), "app.ExtensionConsumer", "app",
-                    List.of(index), false, List.of(), appOutput);
+                    List.of(app), "app.ExtensionConsumer", "app", List.of(index), false, List.of(), appOutput);
             consumerCompiler.resolve();
             consumerCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    appOutput.toUri().toURL(), libraryOutput.toUri().toURL()}, getClass().getClassLoader())) {
-                assertEquals(5, loader.loadClass("app.ExtensionConsumer")
-                        .getMethod("result").invoke(null));
-                assertEquals(9, loader.loadClass("app.ExtensionConsumer")
-                        .getMethod("genericResult").invoke(null));
-                assertEquals(8, loader.loadClass("app.ExtensionConsumer")
-                        .getMethod("absoluteResult").invoke(null));
-                assertEquals(1, loader.loadClass("app.ExtensionConsumer")
-                        .getMethod("integerSum").invoke(null));
-                assertEquals("strings", loader.loadClass("app.ExtensionConsumer")
-                        .getMethod("stringSum").invoke(null));
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        appOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
+                    getClass().getClassLoader())) {
+                assertEquals(
+                        5,
+                        loader.loadClass("app.ExtensionConsumer")
+                                .getMethod("result")
+                                .invoke(null));
+                assertEquals(
+                        9,
+                        loader.loadClass("app.ExtensionConsumer")
+                                .getMethod("genericResult")
+                                .invoke(null));
+                assertEquals(
+                        8,
+                        loader.loadClass("app.ExtensionConsumer")
+                                .getMethod("absoluteResult")
+                                .invoke(null));
+                assertEquals(
+                        1,
+                        loader.loadClass("app.ExtensionConsumer")
+                                .getMethod("integerSum")
+                                .invoke(null));
+                assertEquals(
+                        "strings",
+                        loader.loadClass("app.ExtensionConsumer")
+                                .getMethod("stringSum")
+                                .invoke(null));
             }
         } finally {
             deleteTree(root);
@@ -1168,7 +1254,8 @@ public final class ExtensionMethodTest {
     private static void deleteTree(final Path root) throws Exception {
         if (!Files.exists(root)) return;
         try (final var paths = Files.walk(root)) {
-            for (final var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var path :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
         }

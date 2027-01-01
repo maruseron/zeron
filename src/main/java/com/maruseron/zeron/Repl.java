@@ -2,6 +2,7 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.ast.SubmissionCompleteness;
 import com.maruseron.zeron.ast.SubmissionParse;

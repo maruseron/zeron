@@ -1,16 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -52,8 +50,8 @@ public final class FunctionLibraryAdapterTest {
                 """, null));
 
         final var outputDirectory = Files.createTempDirectory("zeron-function-adapters-");
-        final var className = "FunctionAdapterVerification"
-                + UUID.randomUUID().toString().replace("-", "");
+        final var className =
+                "FunctionAdapterVerification" + UUID.randomUUID().toString().replace("-", "");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     units, className, "", List.of(), false, List.of(), outputDirectory);
@@ -61,8 +59,10 @@ public final class FunctionLibraryAdapterTest {
             compiler.compile();
 
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{outputDirectory.toUri().toURL()}, getClass().getClassLoader())) {
-                assertTrue((Boolean) loader.loadClass(className).getMethod("verify").invoke(null));
+                    new java.net.URL[] {outputDirectory.toUri().toURL()},
+                    getClass().getClassLoader())) {
+                assertTrue((Boolean)
+                        loader.loadClass(className).getMethod("verify").invoke(null));
             }
         } finally {
             try (final var paths = Files.walk(outputDirectory)) {

@@ -1,7 +1,7 @@
 package zeron.lang.rank2;
 
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.scan.Scanner;
 
@@ -41,18 +41,22 @@ public final class Rank2ApplicationBenchmark {
         final var packageName = "zep0109bench" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-rank2-bench-");
         try {
-            final var unit = Parser.of(Scanner.from(source(packageName), "Rank2.zn").scanTokens())
+            final var unit = Parser.of(
+                            Scanner.from(source(packageName), "Rank2.zn").scanTokens())
                     .parseCompilationUnit("Rank2.zn");
             final var compiler = CompilationService.forCompilationUnits(
                     StandardLibrary.withBundledUnits(java.util.List.of(unit)),
-                    packageName + ".Main", packageName, java.util.List.of(), false,
-                    java.util.List.of(), output);
+                    packageName + ".Main",
+                    packageName,
+                    java.util.List.of(),
+                    false,
+                    java.util.List.of(),
+                    output);
             compiler.resolve();
             compiler.compile();
 
             try (final var loader = new URLClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()},
-                    Rank2ApplicationBenchmark.class.getClassLoader())) {
+                    new java.net.URL[] {output.toUri().toURL()}, Rank2ApplicationBenchmark.class.getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 final var number = loader.loadClass(packageName + ".Number");
                 final var constructor = number.getConstructor(int.class);
@@ -75,16 +79,24 @@ public final class Rank2ApplicationBenchmark {
                 final var callbackUnit = measure(polymorphicUnit, values);
                 final var direct = measure(monomorphic, values);
 
-                System.out.printf("java=%s vm=%s size=%d rounds=%d measureRounds=%d%n",
-                        System.getProperty("java.version"), System.getProperty("java.vm.name"),
-                        SIZE, ROUNDS, MEASURE_ROUNDS);
-                System.out.printf("rank-2-callback      ns/field=%8.3f bytes/op=%8.3f%n",
+                System.out.printf(
+                        "java=%s vm=%s size=%d rounds=%d measureRounds=%d%n",
+                        System.getProperty("java.version"),
+                        System.getProperty("java.vm.name"),
+                        SIZE,
+                        ROUNDS,
+                        MEASURE_ROUNDS);
+                System.out.printf(
+                        "rank-2-callback      ns/field=%8.3f bytes/op=%8.3f%n",
                         median(callback.nanos), median(callback.bytes));
-                System.out.printf("rank-2-callback-unit ns/field=%8.3f bytes/op=%8.3f%n",
+                System.out.printf(
+                        "rank-2-callback-unit ns/field=%8.3f bytes/op=%8.3f%n",
                         median(callbackUnit.nanos), median(callbackUnit.bytes));
-                System.out.printf("monomorphic           ns/field=%8.3f bytes/op=%8.3f%n",
+                System.out.printf(
+                        "monomorphic           ns/field=%8.3f bytes/op=%8.3f%n",
                         median(direct.nanos), median(direct.bytes));
-                System.out.printf("callback/monomorphic ratio=%.3f; unit ratio=%.3f%n",
+                System.out.printf(
+                        "callback/monomorphic ratio=%.3f; unit ratio=%.3f%n",
                         median(callback.nanos) / median(direct.nanos),
                         median(callbackUnit.nanos) / median(direct.nanos));
                 System.out.println("sink=" + sink);
@@ -101,8 +113,7 @@ public final class Rank2ApplicationBenchmark {
                 .orElseThrow();
     }
 
-    private static Sample measure(final java.lang.reflect.Method method, final Object values)
-            throws Exception {
+    private static Sample measure(final java.lang.reflect.Method method, final Object values) throws Exception {
         final var nanos = new double[MEASURE_ROUNDS];
         final var bytes = new double[MEASURE_ROUNDS];
         final var bean = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
@@ -205,6 +216,5 @@ public final class Rank2ApplicationBenchmark {
                 """.formatted(packageName);
     }
 
-    private record Sample(double[] nanos, double[] bytes) {
-    }
+    private record Sample(double[] nanos, double[] bytes) {}
 }

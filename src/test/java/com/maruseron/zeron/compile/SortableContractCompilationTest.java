@@ -1,12 +1,11 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
+import com.maruseron.zeron.ast.StandardLibrary;
 
-import com.maruseron.zeron.StandardLibrary;
 import org.junit.Test;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 

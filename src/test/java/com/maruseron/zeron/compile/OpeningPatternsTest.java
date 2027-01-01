@@ -1,13 +1,12 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -432,23 +431,23 @@ public final class OpeningPatternsTest {
                 """);
     }
 
-    private static void assertCompiledResult(final String testName,
-                                             final String source,
-                                             final String method,
-                                             final Object expected) throws Exception {
+    private static void assertCompiledResult(
+            final String testName, final String source, final String method, final Object expected) throws Exception {
         final var packageName = "zep0105" + testName + suffix();
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0105-");
         final var unit = parse("Main.zn", source.formatted(packageName));
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
             try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                    new java.net.URL[]{output.toUri().toURL()}, OpeningPatternsTest.class.getClassLoader())) {
-                assertEquals(expected, loader.loadClass(packageName + ".Main")
-                        .getMethod(method).invoke(null));
+                    new java.net.URL[] {output.toUri().toURL()}, OpeningPatternsTest.class.getClassLoader())) {
+                assertEquals(
+                        expected,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod(method)
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -458,12 +457,16 @@ public final class OpeningPatternsTest {
     private static void assertRejected(final String source) {
         final var packageName = "zep0105Rejected" + suffix();
         try {
-            final var unit = parse("Main.zn",
-                    "package " + packageName + ";\n" + source);
+            final var unit = parse("Main.zn", "package " + packageName + ";\n" + source);
             CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(),
-                    Path.of("target", "zeron-zep0105-rejected-" + suffix())).resolve();
+                            List.of(unit),
+                            packageName + ".Main",
+                            packageName,
+                            List.of(),
+                            true,
+                            List.of(),
+                            Path.of("target", "zeron-zep0105-rejected-" + suffix()))
+                    .resolve();
         } catch (RuntimeException expected) {
             return;
         }
@@ -475,8 +478,7 @@ public final class OpeningPatternsTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

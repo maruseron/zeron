@@ -1,16 +1,14 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -317,13 +315,13 @@ public final class Zep0197AcceptanceTest {
     @Test
     public void lifecycleStateMisuseIsRejectedStatically() throws Exception {
         final var packageName = uniquePackage("zep0197Life");
-        final var errors = resolveErrors(packageName,
-                LIFECYCLE_SOURCE.formatted(packageName));
-        assertTrue(errors.toString(), errors.stream()
-                .anyMatch(message -> message.contains("already consumed")));
-        assertTrue(errors.toString(), errors.stream()
-                .anyMatch(message -> message.contains("captured by a lambda")
-                        || message.contains("already consumed")));
+        final var errors = resolveErrors(packageName, LIFECYCLE_SOURCE.formatted(packageName));
+        assertTrue(errors.toString(), errors.stream().anyMatch(message -> message.contains("already consumed")));
+        assertTrue(
+                errors.toString(),
+                errors.stream()
+                        .anyMatch(message ->
+                                message.contains("captured by a lambda") || message.contains("already consumed")));
     }
 
     /// ZEP-0197 stage 7: extension operators consume the binding; a second terminal or pipeline call
@@ -362,8 +360,8 @@ public final class Zep0197AcceptanceTest {
                 public fn borrowThenTerminal(stream: once Stream<Int>): Int =
                     if (stream.isClosed()) then -1 else stream.count();
                 """.formatted(packageName);
-        assertTrue(resolveErrors(packageName, source).stream()
-                .anyMatch(message -> message.contains("already consumed")));
+        assertTrue(
+                resolveErrors(packageName, source).stream().anyMatch(message -> message.contains("already consumed")));
         final var dependencySource = """
                 package %s;
                 import zeron.collections.Stream;
@@ -407,7 +405,8 @@ public final class Zep0197AcceptanceTest {
             assertEquals(601, invoke(main, "normalExit"));
             assertEquals(101, invoke(main, "shortCircuitExit"));
             assertEquals(101, invoke(main, "raisedEffectExit"));
-            final var failure = assertThrows(InvocationTargetException.class,
+            final var failure = assertThrows(
+                    InvocationTargetException.class,
                     () -> main.getMethod("exceptionalExit").invoke(null));
             assertTrue(String.valueOf(failure.getCause()), failure.getCause() instanceof IndexOutOfBoundsException);
             assertEquals(2, invoke(main, "disposeReportsFailure"));
@@ -425,7 +424,8 @@ public final class Zep0197AcceptanceTest {
             final var main = compileAndLoad(packageName, DISPATCH_SOURCE.formatted(packageName), output);
             assertEquals(142056, invoke(main, "witnessOperations"));
             assertEquals(26915, invoke(main, "pipelineExtensions"));
-            assertEquals("3:6:12:6:1:1:3:1", main.getMethod("terminalExtensions").invoke(null));
+            assertEquals(
+                    "3:6:12:6:1:1:3:1", main.getMethod("terminalExtensions").invoke(null));
             assertEquals(11, invoke(main, "laziness"));
         } finally {
             deleteTree(output);
@@ -453,9 +453,12 @@ public final class Zep0197AcceptanceTest {
                 """.formatted(packageName);
         final var errors = resolveErrors(packageName, source);
         assertFalse(errors.isEmpty());
-        assertTrue(errors.toString(), errors.stream().anyMatch(message ->
-                message.contains("Touch") || message.contains("performs")
-                        || message.contains("effect")));
+        assertTrue(
+                errors.toString(),
+                errors.stream()
+                        .anyMatch(message -> message.contains("Touch")
+                                || message.contains("performs")
+                                || message.contains("effect")));
     }
 
     @Test
@@ -473,8 +476,10 @@ public final class Zep0197AcceptanceTest {
                 """.formatted(foldablePackage);
         final var foldableErrors = resolveErrors(foldablePackage, foldableSource);
         assertFalse(foldableErrors.isEmpty());
-        assertTrue(foldableErrors.toString(), foldableErrors.stream().anyMatch(message ->
-                message.contains("Foldable") || message.contains("Stream")));
+        assertTrue(
+                foldableErrors.toString(),
+                foldableErrors.stream()
+                        .anyMatch(message -> message.contains("Foldable") || message.contains("Stream")));
 
         final var forPackage = uniquePackage("zep0197For");
         final var forSource = """
@@ -489,8 +494,9 @@ public final class Zep0197AcceptanceTest {
                 """.formatted(forPackage);
         final var forErrors = resolveErrors(forPackage, forSource);
         assertFalse(forErrors.isEmpty());
-        assertTrue(forErrors.toString(), forErrors.stream().anyMatch(message ->
-                message.contains("Iterable") || message.contains("Stream")));
+        assertTrue(
+                forErrors.toString(),
+                forErrors.stream().anyMatch(message -> message.contains("Iterable") || message.contains("Stream")));
 
         final var importPackage = uniquePackage("zep0197Import");
         final var importSource = """
@@ -501,14 +507,12 @@ public final class Zep0197AcceptanceTest {
                 """.formatted(importPackage);
         final var importErrors = resolveErrors(importPackage, importSource);
         assertFalse(importErrors.isEmpty());
-        assertTrue(importErrors.toString(), importErrors.stream().anyMatch(message ->
-                message.contains("count")));
+        assertTrue(importErrors.toString(), importErrors.stream().anyMatch(message -> message.contains("count")));
     }
 
-    private static void assertPanicMessage(final Class<?> main, final String method,
-                                           final String expectedMessage) {
-        final var failure = assertThrows(InvocationTargetException.class,
-                () -> main.getMethod(method).invoke(null));
+    private static void assertPanicMessage(final Class<?> main, final String method, final String expectedMessage) {
+        final var failure = assertThrows(
+                InvocationTargetException.class, () -> main.getMethod(method).invoke(null));
         assertNotNull(failure.getCause());
         assertTrue(String.valueOf(failure.getCause()), failure.getCause() instanceof IllegalStateException);
         assertEquals(expectedMessage, failure.getCause().getMessage());
@@ -518,8 +522,8 @@ public final class Zep0197AcceptanceTest {
         return (Integer) main.getMethod(method).invoke(null);
     }
 
-    private static Class<?> compileAndLoad(final String packageName, final String source,
-                                           final Path output) throws Exception {
+    private static Class<?> compileAndLoad(final String packageName, final String source, final Path output)
+            throws Exception {
         final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                 List.of(parse(source)), packageName + ".Main", packageName, List.of(), true, List.of(), output);
         final var resolution = compiler.resolveWithDiagnostics();
@@ -527,17 +531,18 @@ public final class Zep0197AcceptanceTest {
         final var compilation = compiler.compileWithDiagnostics();
         assertTrue(compilation.diagnostics().toString(), compilation.successful());
         final var loader = CompiledStandardLibraryFixture.urlClassLoader(
-                new URL[]{output.toUri().toURL()}, Zep0197AcceptanceTest.class.getClassLoader());
+                new URL[] {output.toUri().toURL()}, Zep0197AcceptanceTest.class.getClassLoader());
         return Class.forName(packageName + ".Main", true, loader);
     }
 
-    private static List<String> resolveErrors(final String packageName, final String source)
-            throws Exception {
+    private static List<String> resolveErrors(final String packageName, final String source) throws Exception {
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-zep0197-");
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
                     List.of(parse(source)), packageName + ".Main", packageName, List.of(), true, List.of(), output);
-            return compiler.resolveWithDiagnostics().errors().stream().map(error -> error.message()).toList();
+            return compiler.resolveWithDiagnostics().errors().stream()
+                    .map(error -> error.message())
+                    .toList();
         } finally {
             try {
                 deleteTree(output);
@@ -548,8 +553,8 @@ public final class Zep0197AcceptanceTest {
     }
 
     private static CompilationUnit parse(final String source) {
-        final var result = Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnitWithDiagnostics("Main.zn");
+        final var result =
+                Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnitWithDiagnostics("Main.zn");
         if (!result.diagnostics().isEmpty()) {
             throw new AssertionError(result.diagnostics().toString());
         }

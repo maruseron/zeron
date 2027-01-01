@@ -1,17 +1,16 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.analize.ResolutionService;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.io.DataOutputStream;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -43,12 +42,12 @@ public final class EffectIdentityTest {
                 };
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals(3, main.getMethod("handleChild").invoke(null));
                 assertEquals("caught", main.getMethod("catchAll").invoke(null));
@@ -84,8 +83,8 @@ public final class EffectIdentityTest {
     private static void assertParseDiagnostic(final String source, final String expectedMessage) {
         final var result = Parser.of(Scanner.from(source, "Diagnostic.zn").scanWithDiagnostics())
                 .parseCompilationUnitWithDiagnostics("Diagnostic.zn");
-        assertTrue("Expected a parse diagnostic containing: " + expectedMessage + " but got "
-                        + result.diagnostics(),
+        assertTrue(
+                "Expected a parse diagnostic containing: " + expectedMessage + " but got " + result.diagnostics(),
                 result.diagnostics().stream()
                         .anyMatch(diagnostic -> diagnostic.message().contains(expectedMessage)));
     }
@@ -119,12 +118,12 @@ public final class EffectIdentityTest {
                 }
                 """.formatted(packageName));
         try {
-            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(unit),
-                    packageName + ".Main", packageName, List.of(), true, List.of(), output);
+            final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var main = loader.loadClass(packageName + ".Main");
                 assertEquals("/missing", main.getMethod("handleBoth").invoke(null));
                 assertEquals("everything", main.getMethod("handleEverything").invoke(null));
@@ -194,8 +193,14 @@ public final class EffectIdentityTest {
                 public fn fail(): String performs FileErrors = perform FileNotFound.new();
                 """.formatted(libraryPackage));
         try {
-            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(library),
-                    libraryPackage + ".Library", libraryPackage, List.of(), true, List.of(), libraryOutput);
+            final var libraryCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(library),
+                    libraryPackage + ".Library",
+                    libraryPackage,
+                    List.of(),
+                    true,
+                    List.of(),
+                    libraryOutput);
             libraryCompiler.resolve();
             libraryCompiler.compile();
 
@@ -203,7 +208,8 @@ public final class EffectIdentityTest {
             final var exported = index.declarations().stream()
                     .filter(ZeronLibraryIndex.EffectAliasExport.class::isInstance)
                     .map(ZeronLibraryIndex.EffectAliasExport.class::cast)
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertEquals(libraryPackage + ".FileErrors", exported.qualifiedName());
             assertEquals(2, exported.expansion().size());
 
@@ -217,14 +223,16 @@ public final class EffectIdentityTest {
                         case FileNotFound -> "missing";
                         case PermissionDenied -> "denied";
                     };
-                    """.formatted(appPackage, libraryPackage, libraryPackage, libraryPackage,
-                            libraryPackage));
-            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(List.of(app),
-                    appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
+                    """.formatted(
+                            appPackage, libraryPackage, libraryPackage, libraryPackage, libraryPackage));
+            final var appCompiler = CompiledStandardLibraryFixture.forCompilationUnits(
+                    List.of(app), appPackage + ".Main", appPackage, List.of(index), true, List.of(), appOutput);
             appCompiler.resolve();
             appCompiler.compile();
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{
-                    appOutput.toUri().toURL(), libraryOutput.toUri().toURL()},
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {
+                        appOutput.toUri().toURL(), libraryOutput.toUri().toURL()
+                    },
                     getClass().getClassLoader())) {
                 final var main = loader.loadClass(appPackage + ".Main");
                 assertEquals("missing", main.getMethod("handled").invoke(null));
@@ -260,8 +268,11 @@ public final class EffectIdentityTest {
 
     private static void assertDiagnostic(final String source, final String expectedMessage) {
         final var unit = parse("Diagnostic.zn", source);
-        final var errors = new ResolutionService().resolveUnitsWithDiagnostics(List.of(unit)).errors();
-        assertTrue("Expected a diagnostic containing: " + expectedMessage + " but got " + errors,
+        final var errors = new ResolutionService()
+                .resolveUnitsWithDiagnostics(List.of(unit))
+                .errors();
+        assertTrue(
+                "Expected a diagnostic containing: " + expectedMessage + " but got " + errors,
                 errors.stream().anyMatch(error -> error.message().contains(expectedMessage)));
     }
 
@@ -270,8 +281,7 @@ public final class EffectIdentityTest {
     }
 
     private static CompilationUnit parse(final String sourcePath, final String source) {
-        return Parser.of(Scanner.from(source, sourcePath).scanTokens())
-                .parseCompilationUnit(sourcePath);
+        return Parser.of(Scanner.from(source, sourcePath).scanTokens()).parseCompilationUnit(sourcePath);
     }
 
     private static void deleteTree(final Path path) throws Exception {

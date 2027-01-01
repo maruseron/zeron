@@ -1,5 +1,6 @@
 package com.maruseron.zeron;
 
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;

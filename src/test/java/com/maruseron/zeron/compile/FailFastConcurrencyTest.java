@@ -1,11 +1,10 @@
 package com.maruseron.zeron.compile;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
 import java.net.URLClassLoader;
@@ -18,7 +17,6 @@ import java.util.concurrent.Executors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 public final class FailFastConcurrencyTest {
     @Test
@@ -42,8 +40,11 @@ public final class FailFastConcurrencyTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = loader(output)) {
-                assertEquals(42, loader.loadClass(packageName + ".Main")
-                        .getMethod("fanOut").invoke(null));
+                assertEquals(
+                        42,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("fanOut")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -94,8 +95,11 @@ public final class FailFastConcurrencyTest {
             compiler.resolve();
             compiler.compile();
             try (final var loader = loader(output)) {
-                assertEquals(9, loader.loadClass(packageName + ".Main")
-                        .getMethod("siblingReportsPrimary").invoke(null));
+                assertEquals(
+                        9,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("siblingReportsPrimary")
+                                .invoke(null));
             }
         } finally {
             deleteTree(output);
@@ -135,9 +139,11 @@ public final class FailFastConcurrencyTest {
             compiler.compile();
             try (final var loader = loader(output)) {
                 final var main = loader.loadClass(packageName + ".Main");
-                final var thrown = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                final var thrown = assertThrows(
+                        java.lang.reflect.InvocationTargetException.class,
                         () -> main.getMethod("unobserved").invoke(null));
-                assertEquals("zeron.runtime.RaisedEffect",
+                assertEquals(
+                        "zeron.runtime.RaisedEffect",
                         thrown.getCause().getClass().getName());
                 assertEquals(0, main.getMethod("manual").invoke(null));
             }
@@ -148,7 +154,8 @@ public final class FailFastConcurrencyTest {
 
     @Test
     public void injectedExecutorRunsConcurrentBodyDeterministically() throws Exception {
-        final var packageName = "failFastExecutor" + UUID.randomUUID().toString().replace("-", "");
+        final var packageName =
+                "failFastExecutor" + UUID.randomUUID().toString().replace("-", "");
         final var output = Files.createTempDirectory(Path.of("target"), "zeron-fail-fast-executor-");
         final var unit = parse("""
                 package %s;
@@ -169,9 +176,11 @@ public final class FailFastConcurrencyTest {
             compiler.compile();
             final var executor = Executors.newSingleThreadExecutor();
             try (final var loader = loader(output)) {
-                assertEquals(42, loader.loadClass(packageName + ".Main")
-                        .getMethod("fanOut", java.util.concurrent.ExecutorService.class)
-                        .invoke(null, executor));
+                assertEquals(
+                        42,
+                        loader.loadClass(packageName + ".Main")
+                                .getMethod("fanOut", java.util.concurrent.ExecutorService.class)
+                                .invoke(null, executor));
             } finally {
                 executor.shutdownNow();
             }
@@ -180,21 +189,19 @@ public final class FailFastConcurrencyTest {
         }
     }
 
-    private static CompilationService compiler(final CompilationUnit unit, final String packageName,
-                                               final Path output) {
+    private static CompilationService compiler(
+            final CompilationUnit unit, final String packageName, final Path output) {
         return CompiledStandardLibraryFixture.forCompilationUnits(
-                List.of(unit),
-                packageName + ".Main", packageName, List.of(), true, List.of(), output);
+                List.of(unit), packageName + ".Main", packageName, List.of(), true, List.of(), output);
     }
 
     private static URLClassLoader loader(final Path output) throws Exception {
-        return CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                FailFastConcurrencyTest.class.getClassLoader());
+        return CompiledStandardLibraryFixture.urlClassLoader(
+                new java.net.URL[] {output.toUri().toURL()}, FailFastConcurrencyTest.class.getClassLoader());
     }
 
     private static CompilationUnit parse(final String source) {
-        return Parser.of(Scanner.from(source, "Main.zn").scanTokens())
-                .parseCompilationUnit("Main.zn");
+        return Parser.of(Scanner.from(source, "Main.zn").scanTokens()).parseCompilationUnit("Main.zn");
     }
 
     private static void deleteTree(final Path path) throws Exception {

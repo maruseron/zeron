@@ -1,15 +1,12 @@
 package com.maruseron.zeron.analize;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-
-import com.maruseron.zeron.StandardLibrary;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
-import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.scan.Scanner;
+
 import org.junit.Test;
 
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -118,21 +115,22 @@ public final class LoggingApiTest {
 
         try {
             final var compiler = CompiledStandardLibraryFixture.forCompilationUnits(
-                    List.of(unit), className, "loggingfixture",
-                    List.of(), true, List.of(), output);
+                    List.of(unit), className, "loggingfixture", List.of(), true, List.of(), output);
             compiler.resolve();
             compiler.compile();
 
-            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(new java.net.URL[]{output.toUri().toURL()},
-                    getClass().getClassLoader())) {
+            try (final var loader = CompiledStandardLibraryFixture.urlClassLoader(
+                    new java.net.URL[] {output.toUri().toURL()}, getClass().getClassLoader())) {
                 final var generated = loader.loadClass(className);
-                assertTrue((Boolean) generated.getMethod("filteringStopsBelowMinimum").invoke(null));
-                assertTrue((Boolean) generated.getMethod("fixedClockStampsRecord").invoke(null));
+                assertTrue((Boolean)
+                        generated.getMethod("filteringStopsBelowMinimum").invoke(null));
+                assertTrue(
+                        (Boolean) generated.getMethod("fixedClockStampsRecord").invoke(null));
                 assertTrue((Boolean) generated.getMethod("contextIsCopied").invoke(null));
                 assertTrue((Boolean) generated.getMethod("flushReachesSink").invoke(null));
 
-                final var formatted = (String) generated.getMethod("formattedRecordIncludesFields")
-                        .invoke(null);
+                final var formatted = (String)
+                        generated.getMethod("formattedRecordIncludesFields").invoke(null);
                 assertTrue(formatted, formatted.startsWith("INFO [app] message {"));
                 assertTrue(formatted, formatted.contains("key=\"value\""));
                 assertTrue(formatted, formatted.contains("list=[1, true]"));
@@ -144,14 +142,14 @@ public final class LoggingApiTest {
     }
 
     private static CompilationUnit parse(final String sourceName, final String source) {
-        return Parser.of(Scanner.from(source, sourceName).scanTokens())
-                .parseCompilationUnit(sourceName);
+        return Parser.of(Scanner.from(source, sourceName).scanTokens()).parseCompilationUnit(sourceName);
     }
 
     private static void deleteTree(final Path path) throws Exception {
         if (!Files.exists(path)) return;
         try (final var paths = Files.walk(path)) {
-            for (final var entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (final var entry :
+                    paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(entry);
             }
         }

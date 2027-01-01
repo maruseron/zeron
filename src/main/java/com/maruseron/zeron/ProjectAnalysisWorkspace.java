@@ -4,6 +4,7 @@ import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
+import com.maruseron.zeron.ast.StandardLibrary;
 import com.maruseron.zeron.compile.CompilationOptions;
 import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.Diagnostic;

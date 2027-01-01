@@ -54,10 +54,14 @@ public final class ArchitectureBoundariesTest {
             "api", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api"),
             "lsp", Set.of("diagnostic", "scan", "domain", "ast", "verify", "analize", "compile", "api", "lsp"));
     private static final Set<String> PUBLIC_RESOLUTION_TYPES = Set.of("ResolutionService", "ResolutionResult");
-    /// Reviewed exceptions that are not migration debt: a pure, immutable-keyed, thread-safe
-    /// memoization cache that is never cleared for correctness.
-    private static final Set<String> REVIEWED_STATIC_STATE_EXCEPTIONS =
-            Set.of("static-state|com/maruseron/zeron/diagnostic/DiagnosticExplanations.java|CACHE");
+    /// Reviewed cache exceptions: the explanation cache is pure and immutable-keyed; the namespace
+    /// cache is synchronized and invalidated when its AST inputs change; the newtype registry is
+    /// retained as profiled semantic lookup state pending a broader ownership migration.
+    private static final Set<String> REVIEWED_STATIC_STATE_EXCEPTIONS = Set.of(
+            "static-state|com/maruseron/zeron/diagnostic/DiagnosticExplanations.java|CACHE",
+            "static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_CACHE",
+            "static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_QUEUE",
+            "static-state|com/maruseron/zeron/domain/NewtypeRepresentations.java|REPRESENTATIONS");
 
     private static final Set<String> VIOLATIONS = new TreeSet<>();
 

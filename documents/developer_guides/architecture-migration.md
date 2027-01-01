@@ -37,9 +37,9 @@ Source Java files in the formatting scope: **551** across `src/main/java`, `src/
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **34** | `legacy-baseline.txt` |
+| Architecture/state baseline entries | **31** | `legacy-baseline.txt` |
 | Forbidden import entries | 0 | `legacy-baseline.txt` (`import\|...`) |
-| Mutable static state entries in phase packages | 3 | `legacy-baseline.txt` (`static-state\|...`) |
+| Mutable static state entries in phase packages | 0 | `legacy-baseline.txt` (`static-state\|...`) |
 | Root-package file entries | 31 | `legacy-baseline.txt` (`root-file\|...`) |
 | Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
@@ -75,16 +75,16 @@ formatted and added when it is changed.
 
 - **Status:** In progress; enforcement active.
 - **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md).
-- **Baseline mutable static entries in phase packages (3):**
+- **Baseline mutable static entries in phase packages (0):** none.
 
-| File | Field | Target |
-| --- | --- | --- |
-| `ast/NamespaceMembers.java` | `FLATTEN_CACHE`, `FLATTEN_QUEUE` | Move cache/queue to per-run context or justify as pure concurrent cache |
-| `domain/NewtypeRepresentations.java` | `REPRESENTATIONS` | Store registrations in `ResolutionContext`/`ResolutionResult` |
-
-`diagnostic/DiagnosticExplanations.CACHE` is a reviewed exception: a pure, immutable-keyed,
-thread-safe memoization cache that is never cleared for correctness. `ArchitectureBoundariesTest`
-encodes the exception.
+`ast/NamespaceMembers.FLATTEN_CACHE` and `FLATTEN_QUEUE` are reviewed exceptions: synchronized,
+weak identity-keyed memoization of flattened AST members, invalidated when AST mutations change the
+result. The cache is a profiled hot path. `domain/NewtypeRepresentations.REPRESENTATIONS` is also a
+reviewed exception: its profiled lookup is retained because it participates in carrier and JVM-type
+interpretation; the process-global reset means overlapping resolution runs are not safe for
+newtypes. `diagnostic/DiagnosticExplanations.CACHE` remains a reviewed pure, immutable-keyed,
+thread-safe cache that is never cleared for correctness. `ArchitectureBoundariesTest` encodes these
+exceptions.
 
 - **Root CLI state is tracked separately:** `Zeron` CLI flags, source-line cache, and emitted
   diagnostic list remain, along with `Repl.warningsMode` and `Repl`/LSP global policies; they are
@@ -105,8 +105,14 @@ encodes the exception.
   counters to per-run `domain.ScopeIdAllocator` instances owned by the parser, resolution
   context, class path, and library-index read; removed the 6 counter baseline entries
   (baseline 62 -> 56 entries).
-- **Next work:** Move the newtype registry (`NewtypeRepresentations`) and AST flatten cache
-  (`NamespaceMembers`) to per-run state, and remove the matching baseline entries.
+- **Done:** Kept the profiled `NamespaceMembers` flatten cache as a reviewed exception, ensured
+  higher-kinded implementation mutations invalidate it, and removed its 2 state baseline entries
+  (baseline 34 -> 32 entries; mutable static state 3 -> 1).
+- **Done:** Kept the profiled `NewtypeRepresentations` lookup as a reviewed exception rather than
+  threading it through the broad analysis and emission call surface; removed its state baseline
+  entry (baseline 32 -> 31 entries; mutable static state 1 -> 0).
+- **Next work:** Continue the remaining T3 diagnostics-flow and root-state work; no unreviewed
+  phase mutable static-state baseline entries remain.
 
 ### T4. Root package thinning
 

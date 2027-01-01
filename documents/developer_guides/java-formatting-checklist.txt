@@ -166,6 +166,7 @@ src/test/java/com/maruseron/zeron/analize/Zep0227AcceptanceTest.java
 src/test/java/com/maruseron/zeron/analize/Zep0238AcceptanceTest.java
 src/test/java/com/maruseron/zeron/api/PublicMemberCatalogTest.java
 src/test/java/com/maruseron/zeron/ArchitectureBoundariesTest.java
+src/test/java/com/maruseron/zeron/ast/NamespaceMembersTest.java
 src/test/java/com/maruseron/zeron/CliParserTest.java
 src/test/java/com/maruseron/zeron/CompilationUnitTest.java
 src/test/java/com/maruseron/zeron/compile/AnonymousContractObjectTest.java

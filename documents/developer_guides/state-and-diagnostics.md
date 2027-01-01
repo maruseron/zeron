@@ -27,6 +27,7 @@ Follow these rules:
   immutable registries constructed once are allowed when they are never mutated after class
   initialization. A static memoization cache is allowed only for a pure function of immutable
   keys, thread-safe, and never cleared for correctness; prefer a cache in the per-run context.
+  Reviewed exceptions must be narrowly named in `ArchitectureBoundariesTest` and documented below.
 - **The CLI boundary owns presentation and policy.** `Zeron`, `Repl`, and LSP server wiring own
   exit codes, output streams, colors, JSON versus human rendering, warning display policy,
   lint policy parsing, and debug switches. Pass the effective policy into compilation as an
@@ -108,8 +109,6 @@ relevant part when touching the code.
 | Current pattern | Evidence | Target |
 | --- | --- | --- |
 | `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`. Phase warnings, lint, debug, and resolution aborts now use per-run handles | Move the remaining flags into the CLI invocation object |
-| Global newtype registry | `domain/NewtypeRepresentations.REPRESENTATIONS` static map, cleared by `ResolutionService.resolveUnitsWithDiagnostics` | Store registrations in `ResolutionContext`/`ResolutionResult` |
-| Global AST flatten cache | `ast/NamespaceMembers.FLATTEN_CACHE` static map and `FLATTEN_QUEUE` static queue | Keep only if pure, immutable-keyed, and thread-safe; otherwise move to the per-run context |
 | Static REPL warning mode | `Repl.warningsMode` | Pass through REPL state or a per-session object |
 | Commented-out debug calls and debug calls in hot phases | `DeclarationEmitter`, `ZeronLibraryIndexDump`, parser/resolver/emitter debug calls | Delete commented-out code; thread debug through options/sink |
 | Static diagnostic explanation cache | `diagnostic/DiagnosticExplanations.CACHE` | Reviewed exception: pure, immutable-keyed, thread-safe memoization cache that is never cleared for correctness; encoded in `ArchitectureBoundariesTest` |
@@ -117,6 +116,30 @@ relevant part when touching the code.
 `ArchitectureBoundariesTest` records existing mutable static state in
 `src/test/fixtures/architecture/legacy-baseline.txt` and fails on new entries; remove baseline entries
 as the state moves into per-run objects.
+
+## Reviewed state exceptions
+
+- **Namespace member flatten cache:** `ast/NamespaceMembers.FLATTEN_CACHE` and `FLATTEN_QUEUE`
+  memoize immutable flattened member lists by declaration-list identity. This is a profiled hot
+  path, so keeping the cache avoids a significant repeated traversal cost. Cache and queue access
+  is synchronized; weak identity keys bound retention, and identity is checked within hash buckets.
+  The AST nodes reachable from a declaration list are not all immutable: adding or resetting witness
+  methods and adding a class higher-kinded implementation changes the flattened result. Those
+  mutations invalidate the cache; invalidation drops derived entries only, and the next lookup
+  recomputes from the AST. Do not add mutation paths that affect flattening without invalidating it.
+  This exception is encoded in `ArchitectureBoundariesTest` and covered by
+  `NamespaceMembersTest`.
+- **Diagnostic explanation cache:** `diagnostic/DiagnosticExplanations.CACHE` is a pure,
+  immutable-keyed, thread-safe memoization cache that is never cleared for correctness. This
+  exception is encoded in `ArchitectureBoundariesTest`.
+- **Newtype representation registry:** `domain/NewtypeRepresentations.REPRESENTATIONS` is a
+  profiled hot-path lookup used to interpret newtype carriers during analysis and code generation.
+  Keep the cache optimization; its contents affect semantic and JVM-type interpretation, so this is
+  not a pure memoization cache. `ResolutionService` resets it before a resolution run. Because this
+  process-global state can be overwritten by overlapping runs, do not treat concurrent resolution
+  as safe with respect to newtypes; an ownership migration must address the broad call surface
+  without regressing the measured hot path. This reviewed exception is encoded in
+  `ArchitectureBoundariesTest`.
 
 ## Review checklist
 

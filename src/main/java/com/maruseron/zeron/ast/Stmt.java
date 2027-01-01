@@ -1287,6 +1287,7 @@ public sealed interface Stmt {
 
         public void addHigherKindedImplementation(final Witness witness) {
             higherKindedImplementations.add(witness);
+            NamespaceMembers.invalidateCache();
         }
 
         public List<Token> contractNames() {

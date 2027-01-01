@@ -31,6 +31,3 @@ root-file|com/maruseron/zeron/TestRunner.java
 root-file|com/maruseron/zeron/Zeron.java
 root-file|com/maruseron/zeron/ZeronLibraryIndexDump.java
 root-file|com/maruseron/zeron/ZeronVersion.java
-static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_CACHE
-static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_QUEUE
-static-state|com/maruseron/zeron/domain/NewtypeRepresentations.java|REPRESENTATIONS

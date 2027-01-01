@@ -109,7 +109,6 @@ relevant part when touching the code.
 | --- | --- | --- |
 | `Zeron` global CLI state | CLI flags, source-line cache, and emitted diagnostic list in `Zeron.java`. Phase warnings, lint, debug, and resolution aborts now use per-run handles | Move the remaining flags into the CLI invocation object |
 | Global newtype registry | `domain/NewtypeRepresentations.REPRESENTATIONS` static map, cleared by `ResolutionService.resolveUnitsWithDiagnostics` | Store registrations in `ResolutionContext`/`ResolutionResult` |
-| Global synthetic scope counters | `analize/Resolver.LAMBDA_TYPE_SCOPES`, `analize/LambdaConstraintCollector.SCOPES`, `domain/CapturedTypeDescriptor.NEXT_ID`, `domain/JavaGenericSignatureParser.SCOPE_IDS`, `domain/TypeParameterDescriptor.NEXT_SCOPE_ID`, `domain/ZeronLibraryIndex.READ_SCOPE_IDS` | Allocate scope and synthetic IDs in the per-run context |
 | Global AST flatten cache | `ast/NamespaceMembers.FLATTEN_CACHE` static map and `FLATTEN_QUEUE` static queue | Keep only if pure, immutable-keyed, and thread-safe; otherwise move to the per-run context |
 | Static REPL warning mode | `Repl.warningsMode` | Pass through REPL state or a per-session object |
 | Commented-out debug calls and debug calls in hot phases | `DeclarationEmitter`, `ZeronLibraryIndexDump`, parser/resolver/emitter debug calls | Delete commented-out code; thread debug through options/sink |

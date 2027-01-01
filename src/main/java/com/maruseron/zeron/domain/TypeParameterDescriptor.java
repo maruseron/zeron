@@ -1,15 +1,9 @@
 package com.maruseron.zeron.domain;
 
-import java.util.Objects;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Objects;
 
 public final class TypeParameterDescriptor implements TypeDescriptor {
-    private static final AtomicInteger NEXT_SCOPE_ID = new AtomicInteger();
-
-    public static int nextScopeId() {
-        return NEXT_SCOPE_ID.incrementAndGet();
-    }
     /// Prefix for the hidden type parameter introduced by a parameter-position anonymous
     /// existential. The parameter is part of the lowered signature, but it is not written by
     /// source and does not consume an explicit call-site type argument.
@@ -53,84 +47,92 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
         this(scopeId, name, List.of(), false, Variance.INVARIANT);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final TypeDescriptor bound) {
+    public TypeParameterDescriptor(final int scopeId, final String name, final TypeDescriptor bound) {
         this(scopeId, name, bound == null ? List.of() : List.of(bound), false, Variance.INVARIANT);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds) {
+    public TypeParameterDescriptor(final int scopeId, final String name, final List<TypeDescriptor> bounds) {
         this(scopeId, name, bounds, false, Variance.INVARIANT);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded) {
+    public TypeParameterDescriptor(
+            final int scopeId, final String name, final List<TypeDescriptor> bounds, final boolean higherKinded) {
         this(scopeId, name, bounds, higherKinded, Variance.INVARIANT);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded,
-                                   final Variance variance) {
+    public TypeParameterDescriptor(
+            final int scopeId,
+            final String name,
+            final List<TypeDescriptor> bounds,
+            final boolean higherKinded,
+            final Variance variance) {
         this(scopeId, name, bounds, higherKinded, variance, false, false);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded,
-                                   final Variance variance,
-                                   final boolean nullableArguments,
-                                   final boolean effectKind) {
+    public TypeParameterDescriptor(
+            final int scopeId,
+            final String name,
+            final List<TypeDescriptor> bounds,
+            final boolean higherKinded,
+            final Variance variance,
+            final boolean nullableArguments,
+            final boolean effectKind) {
         this(scopeId, name, bounds, higherKinded, variance, nullableArguments, effectKind, false);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded,
-                                   final Variance variance,
-                                   final boolean nullableArguments,
-                                   final boolean effectKind,
-                                   final boolean mutableArguments) {
-        this(scopeId, name, bounds, higherKinded, variance, nullableArguments, effectKind, false,
-                mutableArguments);
+    public TypeParameterDescriptor(
+            final int scopeId,
+            final String name,
+            final List<TypeDescriptor> bounds,
+            final boolean higherKinded,
+            final Variance variance,
+            final boolean nullableArguments,
+            final boolean effectKind,
+            final boolean mutableArguments) {
+        this(scopeId, name, bounds, higherKinded, variance, nullableArguments, effectKind, false, mutableArguments);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded,
-                                   final Variance variance,
-                                   final boolean nullableArguments,
-                                   final boolean effectKind,
-                                   final boolean effectRowKind,
-                                   final boolean mutableArguments) {
-        this(scopeId, name, bounds, higherKinded, variance, nullableArguments, effectKind,
-                effectRowKind, mutableArguments, false);
+    public TypeParameterDescriptor(
+            final int scopeId,
+            final String name,
+            final List<TypeDescriptor> bounds,
+            final boolean higherKinded,
+            final Variance variance,
+            final boolean nullableArguments,
+            final boolean effectKind,
+            final boolean effectRowKind,
+            final boolean mutableArguments) {
+        this(
+                scopeId,
+                name,
+                bounds,
+                higherKinded,
+                variance,
+                nullableArguments,
+                effectKind,
+                effectRowKind,
+                mutableArguments,
+                false);
     }
 
-    public TypeParameterDescriptor(final int scopeId,
-                                   final String name,
-                                   final List<TypeDescriptor> bounds,
-                                   final boolean higherKinded,
-                                   final Variance variance,
-                                   final boolean nullableArguments,
-                                   final boolean effectKind,
-                                   final boolean effectRowKind,
-                                   final boolean mutableArguments,
-                                   final boolean reified) {
+    public TypeParameterDescriptor(
+            final int scopeId,
+            final String name,
+            final List<TypeDescriptor> bounds,
+            final boolean higherKinded,
+            final Variance variance,
+            final boolean nullableArguments,
+            final boolean effectKind,
+            final boolean effectRowKind,
+            final boolean mutableArguments,
+            final boolean reified) {
         this.scopeId = scopeId;
         this.name = Objects.requireNonNull(name);
         this.bounds = List.copyOf(bounds);
         this.higherKinded = higherKinded;
         this.variance = Objects.requireNonNull(variance);
-        if (nullableArguments && effectKind || effectKind && mutableArguments
+        if (nullableArguments && effectKind
+                || effectKind && mutableArguments
                 || effectKind && effectRowKind
                 || effectRowKind && (nullableArguments || mutableArguments)
                 || higherKinded && (nullableArguments || effectKind || effectRowKind || mutableArguments)
@@ -198,8 +200,7 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     }
 
     public boolean isCanonicalBound(final int boundIndex) {
-        return boundIndex >= 0 && boundIndex < canonicalBounds.size()
-                && canonicalBounds.get(boundIndex);
+        return boundIndex >= 0 && boundIndex < canonicalBounds.size() && canonicalBounds.get(boundIndex);
     }
 
     public List<Boolean> canonicalBounds() {
@@ -227,8 +228,17 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     /// same type parameter and can be used wherever the declared descriptor is expected.
     public TypeParameterDescriptor asNonNull() {
         if (!nullableArguments) return this;
-        final var copy = new TypeParameterDescriptor(scopeId, name, bounds, higherKinded, variance,
-                false, effectKind, effectRowKind, mutableArguments, reified);
+        final var copy = new TypeParameterDescriptor(
+                scopeId,
+                name,
+                bounds,
+                higherKinded,
+                variance,
+                false,
+                effectKind,
+                effectRowKind,
+                mutableArguments,
+                reified);
         copy.copyCanonicalBoundsFrom(this);
         copy.copyWitnessBindersFrom(this);
         copy.immutableArguments = immutableArguments;
@@ -246,10 +256,11 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     /// while parsing the pattern and then receives facts from the source type during resolution.
     /// Binder bounds are not part of type-parameter identity, so already-parsed branch types keep
     /// referring to the same binder.
-    public void initializeOpening(final TypeDescriptor actualType,
-                                  final List<TypeDescriptor> openingBounds,
-                                  final boolean admitsNullable,
-                                  final boolean admitsMutable) {
+    public void initializeOpening(
+            final TypeDescriptor actualType,
+            final List<TypeDescriptor> openingBounds,
+            final boolean admitsNullable,
+            final boolean admitsMutable) {
         openingBinder = true;
         openedActualType = actualType;
         bounds = List.copyOf(openingBounds);
@@ -392,11 +403,11 @@ public final class TypeParameterDescriptor implements TypeDescriptor {
     public boolean equals(final Object other) {
         return this == other
                 || other instanceof TypeParameterDescriptor that
-                && scopeId == that.scopeId
-                && name.equals(that.name)
-                && higherKinded == that.higherKinded
-                && effectRowKind == that.effectRowKind
-                && variance == that.variance;
+                        && scopeId == that.scopeId
+                        && name.equals(that.name)
+                        && higherKinded == that.higherKinded
+                        && effectRowKind == that.effectRowKind
+                        && variance == that.variance;
     }
 
     @Override

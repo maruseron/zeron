@@ -54,12 +54,6 @@ root-file|com/maruseron/zeron/TestRunner.java
 root-file|com/maruseron/zeron/Zeron.java
 root-file|com/maruseron/zeron/ZeronLibraryIndexDump.java
 root-file|com/maruseron/zeron/ZeronVersion.java
-static-state|com/maruseron/zeron/analize/LambdaConstraintCollector.java|SCOPES
-static-state|com/maruseron/zeron/analize/Resolver.java|LAMBDA_TYPE_SCOPES
 static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_CACHE
 static-state|com/maruseron/zeron/ast/NamespaceMembers.java|FLATTEN_QUEUE
-static-state|com/maruseron/zeron/domain/CapturedTypeDescriptor.java|NEXT_ID
-static-state|com/maruseron/zeron/domain/JavaGenericSignatureParser.java|SCOPE_IDS
 static-state|com/maruseron/zeron/domain/NewtypeRepresentations.java|REPRESENTATIONS
-static-state|com/maruseron/zeron/domain/TypeParameterDescriptor.java|NEXT_SCOPE_ID
-static-state|com/maruseron/zeron/domain/ZeronLibraryIndex.java|READ_SCOPE_IDS

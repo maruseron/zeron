@@ -914,7 +914,9 @@ final class TypeResolver {
                 final var lowerBound = projection.kind() == TypeProjectionDescriptor.Kind.IN
                         ? projection.bound()
                         : TypeDescriptor.ofNever();
-                substitutions.put(parameters.get(i), CapturedTypeDescriptor.create(lowerBound, upperBound));
+                substitutions.put(
+                        parameters.get(i),
+                        CapturedTypeDescriptor.create(context.scopeIds.nextCaptureId(), lowerBound, upperBound));
             } else {
                 substitutions.put(parameters.get(i), argument);
             }

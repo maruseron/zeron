@@ -176,7 +176,9 @@ final class JavaSamResolver {
         try {
             if (method.genericSignature() != null) {
                 final var parsed = JavaGenericSignatureParser.parseMethodSignature(
-                        method.genericSignature(), javaClass.typeParameters());
+                        method.genericSignature(),
+                        javaClass.typeParameters(),
+                        context.javaClassPath.signatureScopeIds());
                 if (!parsed.typeParameters().isEmpty()) return null;
                 if (parsed.parameterTypes().size() != method.descriptor().parameterCount()) return null;
                 final var parameters = parsed.parameterTypes().stream()

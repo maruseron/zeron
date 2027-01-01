@@ -3899,7 +3899,7 @@ final class ExpressionFlowResolver {
                 final var binder = index < pattern.caseParameters().size()
                         ? pattern.caseParameters().get(index)
                         : new TypeParameterDescriptor(
-                                TypeParameterDescriptor.nextScopeId(),
+                                context.scopeIds.nextTypeParameterScopeId(),
                                 declared.name(),
                                 List.of(),
                                 false,

@@ -16,6 +16,7 @@ import com.maruseron.zeron.domain.NominalDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
 import com.maruseron.zeron.domain.ResolutionError;
+import com.maruseron.zeron.domain.ScopeIdAllocator;
 import com.maruseron.zeron.domain.SymbolTable;
 import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeParameterDescriptor;
@@ -60,6 +61,7 @@ final class DeclarationRegistry {
     private final JavaClassPath javaClassPath;
     private final FunctionBindingRegistry functionBindings;
     private final ResolutionDiagnostics diagnostics;
+    private final ScopeIdAllocator scopeIds;
 
     DeclarationRegistry(
             final Set<String> types,
@@ -81,7 +83,8 @@ final class DeclarationRegistry {
             final SymbolTable symbols,
             final JavaClassPath javaClassPath,
             final FunctionBindingRegistry functionBindings,
-            final ResolutionDiagnostics diagnostics) {
+            final ResolutionDiagnostics diagnostics,
+            final ScopeIdAllocator scopeIds) {
         this.types = types;
         this.classes = classes;
         this.externalClasses = externalClasses;
@@ -102,6 +105,7 @@ final class DeclarationRegistry {
         this.javaClassPath = javaClassPath;
         this.functionBindings = functionBindings;
         this.diagnostics = diagnostics;
+        this.scopeIds = scopeIds;
     }
 
     void registerTypes(final String ownerPackage, final List<Stmt> statements) {
@@ -152,7 +156,7 @@ final class DeclarationRegistry {
         final var qualifiedName = "zeron.runtime.Cont";
         if (classes.containsKey(qualifiedName)) return;
         final var className = new Token(TokenType.IDENTIFIER, qualifiedName, null, 1);
-        final var scope = TypeParameterDescriptor.nextScopeId();
+        final var scope = scopeIds.nextTypeParameterScopeId();
         final var response = new TypeParameterDescriptor(
                 scope, "R", List.of(), false, TypeParameterDescriptor.Variance.INVARIANT, true, false, false, true);
         final var result = new TypeParameterDescriptor(

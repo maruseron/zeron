@@ -25,34 +25,41 @@ public final class JavaClassPath {
     private static final Path INTERNAL_RUNTIME_ROOT = internalRuntimeRoot();
     private static final Map<String, String> EXPORTED_JDK_PACKAGES = exportedJdkPackages();
 
-    public record JavaMethod(String name,
-                             MethodTypeDesc descriptor,
-                             boolean isStatic,
-                             boolean isVarArgs,
-                             boolean hasGenericSignature,
-                             String genericSignature,
-                             boolean isConstructor,
-                             boolean isAbstract,
-                             List<String> exceptionTypes) {
+    public record JavaMethod(
+            String name,
+            MethodTypeDesc descriptor,
+            boolean isStatic,
+            boolean isVarArgs,
+            boolean hasGenericSignature,
+            String genericSignature,
+            boolean isConstructor,
+            boolean isAbstract,
+            List<String> exceptionTypes) {
         public JavaMethod {
             exceptionTypes = List.copyOf(exceptionTypes);
         }
     }
 
-    public record JavaField(String name, java.lang.constant.ClassDesc descriptor,
-                            boolean isStatic, boolean isFinal, boolean hasGenericSignature,
-                            String genericSignature, boolean hasConstantValue) {}
+    public record JavaField(
+            String name,
+            java.lang.constant.ClassDesc descriptor,
+            boolean isStatic,
+            boolean isFinal,
+            boolean hasGenericSignature,
+            String genericSignature,
+            boolean hasConstantValue) {}
 
-    public record JavaClass(String binaryName,
-                            String superclassName,
-                            boolean isInterface,
-                            boolean isAbstract,
-                            boolean hasTypeParameters,
-                            String genericSignature,
-                            List<TypeParameterDescriptor> typeParameters,
-                            List<JavaMethod> methods,
-                            List<JavaField> fields,
-                            List<TypeDescriptor> interfaceTypes) {
+    public record JavaClass(
+            String binaryName,
+            String superclassName,
+            boolean isInterface,
+            boolean isAbstract,
+            boolean hasTypeParameters,
+            String genericSignature,
+            List<TypeParameterDescriptor> typeParameters,
+            List<JavaMethod> methods,
+            List<JavaField> fields,
+            List<TypeDescriptor> interfaceTypes) {
         public JavaClass {
             typeParameters = List.copyOf(typeParameters);
             methods = List.copyOf(methods);
@@ -65,22 +72,33 @@ public final class JavaClassPath {
         private final String binaryName;
         private final Path root;
 
-        private MetadataException(final String binaryName, final Path root, final String message,
-                                  final Throwable cause) {
+        private MetadataException(
+                final String binaryName, final Path root, final String message, final Throwable cause) {
             super(message, cause);
             this.binaryName = binaryName;
             this.root = root;
         }
 
-        public String binaryName() { return binaryName; }
-        public Path root() { return root; }
+        public String binaryName() {
+            return binaryName;
+        }
+
+        public Path root() {
+            return root;
+        }
     }
 
     private final List<Path> roots;
     private final Map<String, JavaClass> cache = new HashMap<>();
+    private final ScopeIdAllocator signatureScopeIds = new ScopeIdAllocator();
 
     public JavaClassPath(final List<Path> roots) {
-        this.roots = roots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
+        this.roots =
+                roots.stream().map(path -> path.toAbsolutePath().normalize()).toList();
+    }
+
+    public ScopeIdAllocator signatureScopeIds() {
+        return signatureScopeIds;
     }
 
     public JavaClass find(final String binaryName) {
@@ -142,20 +160,19 @@ public final class JavaClassPath {
         return false;
     }
 
-    private static JavaGenericSignatureParser.ClassSignature parseClassSignature(final String signature) {
+    private JavaGenericSignatureParser.ClassSignature parseClassSignature(final String signature) {
         try {
-            return JavaGenericSignatureParser.parseClassSignature(signature);
-        } catch (final IllegalArgumentException _) {
+            return JavaGenericSignatureParser.parseClassSignature(signature, signatureScopeIds);
+        } catch (final IllegalArgumentException ignored) {
             return new JavaGenericSignatureParser.ClassSignature(List.of(), null, List.of());
         }
     }
 
-    private static JavaClass toJavaClass(final String binaryName, final Path root, final String classEntry,
-                                         final ClassModel model) {
+    private JavaClass toJavaClass(
+            final String binaryName, final Path root, final String classEntry, final ClassModel model) {
         final var expectedInternalName = classEntry.substring(0, classEntry.length() - ".class".length());
         if (!model.thisClass().asInternalName().equals(expectedInternalName)) {
-            throw metadataError(binaryName, root,
-                    "Class entry name does not match the requested binary name.", null);
+            throw metadataError(binaryName, root, "Class entry name does not match the requested binary name.", null);
         }
         final var flags = model.flags();
         if (!flags.has(AccessFlag.PUBLIC)
@@ -165,23 +182,28 @@ public final class JavaClassPath {
             return null;
         }
         final var genericSignature = model.findAttribute(Attributes.signature())
-                .map(attribute -> attribute.signature().stringValue()).orElse(null);
+                .map(attribute -> attribute.signature().stringValue())
+                .orElse(null);
         final var classSignature = parseClassSignature(genericSignature);
         final var typeParameters = classSignature.typeParameters().isEmpty()
-                && genericSignature != null && genericSignature.startsWith("<")
-                        ? JavaGenericSignatureParser.parseClassTypeParameters(genericSignature)
-                        : classSignature.typeParameters();
+                        && genericSignature != null
+                        && genericSignature.startsWith("<")
+                ? JavaGenericSignatureParser.parseClassTypeParameters(genericSignature, signatureScopeIds)
+                : classSignature.typeParameters();
         final var methods = model.methods().stream()
                 .filter(method -> method.flags().has(AccessFlag.PUBLIC))
                 .filter(method -> !method.flags().has(AccessFlag.SYNTHETIC)
                         && !method.flags().has(AccessFlag.BRIDGE))
                 .filter(method -> !method.methodName().equalsString("<clinit>"))
-                .map(method -> new JavaMethod(method.methodName().stringValue(),
-                        method.methodTypeSymbol(), method.flags().has(AccessFlag.STATIC),
+                .map(method -> new JavaMethod(
+                        method.methodName().stringValue(),
+                        method.methodTypeSymbol(),
+                        method.flags().has(AccessFlag.STATIC),
                         method.flags().has(AccessFlag.VARARGS),
                         method.findAttribute(Attributes.signature()).isPresent(),
                         method.findAttribute(Attributes.signature())
-                                .map(attribute -> attribute.signature().stringValue()).orElse(null),
+                                .map(attribute -> attribute.signature().stringValue())
+                                .orElse(null),
                         method.methodName().equalsString("<init>"),
                         method.flags().has(AccessFlag.ABSTRACT),
                         method.findAttribute(Attributes.exceptions())
@@ -192,24 +214,36 @@ public final class JavaClassPath {
                 .toList();
         final var fields = model.fields().stream()
                 .filter(field -> field.flags().has(AccessFlag.PUBLIC))
-                .map(field -> new JavaField(field.fieldName().stringValue(), field.fieldTypeSymbol(),
-                        field.flags().has(AccessFlag.STATIC), field.flags().has(AccessFlag.FINAL),
+                .map(field -> new JavaField(
+                        field.fieldName().stringValue(),
+                        field.fieldTypeSymbol(),
+                        field.flags().has(AccessFlag.STATIC),
+                        field.flags().has(AccessFlag.FINAL),
                         field.findAttribute(Attributes.signature()).isPresent(),
                         field.findAttribute(Attributes.signature())
-                                .map(attribute -> attribute.signature().stringValue()).orElse(null),
+                                .map(attribute -> attribute.signature().stringValue())
+                                .orElse(null),
                         field.findAttribute(Attributes.constantValue()).isPresent()))
                 .toList();
         final var interfaceTypes = classSignature.interfaces().isEmpty()
                 ? model.interfaces().stream()
-                        .map(entry -> (TypeDescriptor) TypeDescriptor.ofName(
-                                entry.asInternalName().replace('/', '.')))
+                        .map(entry -> (TypeDescriptor)
+                                TypeDescriptor.ofName(entry.asInternalName().replace('/', '.')))
                         .toList()
                 : classSignature.interfaces();
-        return new JavaClass(binaryName,
-                model.superclass().map(entry -> entry.asInternalName().replace('/', '.')).orElse(null),
+        return new JavaClass(
+                binaryName,
+                model.superclass()
+                        .map(entry -> entry.asInternalName().replace('/', '.'))
+                        .orElse(null),
                 flags.has(AccessFlag.INTERFACE),
-                flags.has(AccessFlag.ABSTRACT), !typeParameters.isEmpty(), genericSignature, typeParameters,
-                methods, fields, interfaceTypes);
+                flags.has(AccessFlag.ABSTRACT),
+                !typeParameters.isEmpty(),
+                genericSignature,
+                typeParameters,
+                methods,
+                fields,
+                interfaceTypes);
     }
 
     private static Map<String, String> exportedJdkPackages() {
@@ -224,7 +258,7 @@ public final class JavaClassPath {
         return Map.copyOf(packages);
     }
 
-    private static JavaClass findJdkClass(final String binaryName) {
+    private JavaClass findJdkClass(final String binaryName) {
         final var separator = binaryName.lastIndexOf('.');
         if (separator < 0) return null;
         final var moduleName = EXPORTED_JDK_PACKAGES.get(binaryName.substring(0, separator));
@@ -238,8 +272,8 @@ public final class JavaClassPath {
             final var model = ClassFile.of().parse(Files.readAllBytes(classFile));
             return toJavaClass(binaryName, root, classEntry, model);
         } catch (final IOException | IllegalArgumentException exception) {
-            throw metadataError(binaryName, root,
-                    "Unable to read JDK module class-file entry '" + classEntry + "'.", exception);
+            throw metadataError(
+                    binaryName, root, "Unable to read JDK module class-file entry '" + classEntry + "'.", exception);
         }
     }
 
@@ -250,14 +284,14 @@ public final class JavaClassPath {
             try {
                 return ClassFile.of().parse(classFile);
             } catch (final IOException | IllegalArgumentException exception) {
-                throw metadataError(binaryName, root,
-                        "Unable to parse class-file entry '" + classEntry + "'.", exception);
+                throw metadataError(
+                        binaryName, root, "Unable to parse class-file entry '" + classEntry + "'.", exception);
             }
         }
         if (!Files.isRegularFile(root)
                 || !root.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
-            throw metadataError(binaryName, root,
-                    "Java classpath root is not an existing class directory or JAR.", null);
+            throw metadataError(
+                    binaryName, root, "Java classpath root is not an existing class directory or JAR.", null);
         }
         try (final var jar = new JarFile(root.toFile(), true, JarFile.OPEN_READ, Runtime.version())) {
             final var entry = jar.getJarEntry(classEntry);
@@ -265,19 +299,18 @@ public final class JavaClassPath {
             try (final var input = jar.getInputStream(entry)) {
                 return ClassFile.of().parse(input.readAllBytes());
             } catch (final IllegalArgumentException exception) {
-                throw metadataError(binaryName, root,
-                        "Unable to parse JAR class-file entry '" + entry.getName() + "'.", exception);
+                throw metadataError(
+                        binaryName, root, "Unable to parse JAR class-file entry '" + entry.getName() + "'.", exception);
             }
         } catch (final IOException exception) {
-            throw metadataError(binaryName, root,
-                    "Unable to read JAR class-file entry '" + classEntry + "'.", exception);
+            throw metadataError(
+                    binaryName, root, "Unable to read JAR class-file entry '" + classEntry + "'.", exception);
         }
     }
 
-    private static MetadataException metadataError(final String binaryName, final Path root,
-                                                   final String detail, final Throwable cause) {
-        return new MetadataException(binaryName, root,
-                "Java metadata for '" + binaryName + "' in '" + root + "': " + detail, cause);
+    private static MetadataException metadataError(
+            final String binaryName, final Path root, final String detail, final Throwable cause) {
+        return new MetadataException(
+                binaryName, root, "Java metadata for '" + binaryName + "' in '" + root + "': " + detail, cause);
     }
-
 }

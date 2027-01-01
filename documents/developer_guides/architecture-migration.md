@@ -32,22 +32,22 @@ enforcement gates. Stage 5 requires stage 2b to be complete.
 
 ## Current snapshot
 
-Source Java files in the formatting scope: **546** across `src/main/java`, `src/test/java`,
+Source Java files in the formatting scope: **547** across `src/main/java`, `src/test/java`,
 `src/continuation/java`, and `evaluation/src/main/java`.
 
 | Measure | Count | Where tracked |
 | --- | --- | --- |
-| Architecture/state baseline entries | **62** | `legacy-baseline.txt` |
+| Architecture/state baseline entries | **56** | `legacy-baseline.txt` |
 | Forbidden import entries | 21 | `legacy-baseline.txt` (`import\|...`) |
-| Mutable static state entries in phase packages | 9 | `legacy-baseline.txt` (`static-state\|...`) |
+| Mutable static state entries in phase packages | 3 | `legacy-baseline.txt` (`static-state\|...`) |
 | Root-package file entries | 32 | `legacy-baseline.txt` (`root-file\|...`) |
 | Bare invariant throw entries | 0 | `legacy-baseline.txt` (`bare-throw\|...`) |
 | Phase output/exit entries | 0 | `legacy-baseline.txt` (`output\|...`) |
-| Files on the formatting checklist | 188 / 546 | `java-formatting-checklist.txt` |
+| Files on the formatting checklist | 193 / 547 | `java-formatting-checklist.txt` |
 
 Baseline keys are deduplicated by file and rule kind, not by source occurrence. For example, one
 `bare-throw` entry for a file represents one or more matching throw sites in that file. Formatting is
-lazy: the 358 files not on the checklist are not required to be reformatted up front; a file is
+lazy: the 354 files not on the checklist are not required to be reformatted up front; a file is
 formatted and added when it is changed.
 
 ## Migration tracks
@@ -55,7 +55,7 @@ formatted and added when it is changed.
 ### T1. Formatting and style
 
 - **Status:** In progress (lazy ratchet active).
-- **Baseline:** 358 Java files not yet on the formatting checklist; new Java files and touched files
+- **Baseline:** 354 Java files not yet on the formatting checklist; new Java files and touched files
   must use Palantir Java Format through Spotless.
 - **Workflow:** Run `scripts/format-changed.ps1` after editing Java; `-Check` verifies changed files
   are listed and formatted.
@@ -84,18 +84,12 @@ formatted and added when it is changed.
 
 - **Status:** In progress; enforcement active.
 - **Rules:** [`state-and-diagnostics.md`](./state-and-diagnostics.md).
-- **Baseline mutable static entries in phase packages (9):**
+- **Baseline mutable static entries in phase packages (3):**
 
 | File | Field | Target |
 | --- | --- | --- |
-| `analize/LambdaConstraintCollector.java` | `SCOPES` | Per-run scope allocation |
-| `analize/Resolver.java` | `LAMBDA_TYPE_SCOPES` | Per-run scope allocation |
 | `ast/NamespaceMembers.java` | `FLATTEN_CACHE`, `FLATTEN_QUEUE` | Move cache/queue to per-run context or justify as pure concurrent cache |
-| `domain/CapturedTypeDescriptor.java` | `NEXT_ID` | Per-run ID allocation |
-| `domain/JavaGenericSignatureParser.java` | `SCOPE_IDS` | Per-run scope allocation |
 | `domain/NewtypeRepresentations.java` | `REPRESENTATIONS` | Store registrations in `ResolutionContext`/`ResolutionResult` |
-| `domain/TypeParameterDescriptor.java` | `NEXT_SCOPE_ID` | Per-run scope allocation |
-| `domain/ZeronLibraryIndex.java` | `READ_SCOPE_IDS` | Per-run scope allocation |
 
 `diagnostic/DiagnosticExplanations.CACHE` is a reviewed exception: a pure, immutable-keyed,
 thread-safe memoization cache that is never cleared for correctness. `ArchitectureBoundariesTest`
@@ -116,8 +110,12 @@ encodes the exception.
   lives in `domain`; `domain.SymbolTable` aborts through the injected callback from
   `ResolutionContext`, and `Zeron.resolutionError` is removed. Explicit failure returns for
   multiple independent diagnostics per declaration come later.
-- **Next work:** Move per-run counters/registries to `ResolutionContext`/`CompilationContext` and
-  remove the matching baseline entries.
+- **Done:** Moved type-parameter, lambda, capture, Java-signature, and library-index read scope
+  counters to per-run `domain.ScopeIdAllocator` instances owned by the parser, resolution
+  context, class path, and library-index read; removed the 6 counter baseline entries
+  (baseline 62 -> 56 entries).
+- **Next work:** Move the newtype registry (`NewtypeRepresentations`) and AST flatten cache
+  (`NamespaceMembers`) to per-run state, and remove the matching baseline entries.
 
 ### T4. Root package thinning
 

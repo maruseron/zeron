@@ -4,20 +4,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public final class JavaGenericSignatureParser {
-    public record ClassSignature(List<TypeParameterDescriptor> typeParameters,
-                                 TypeDescriptor superclass,
-                                 List<TypeDescriptor> interfaces) {
+    public record ClassSignature(
+            List<TypeParameterDescriptor> typeParameters, TypeDescriptor superclass, List<TypeDescriptor> interfaces) {
         public ClassSignature {
             interfaces = List.copyOf(interfaces);
         }
     }
 
-    public record MethodSignature(List<TypeParameterDescriptor> typeParameters,
-                                  List<TypeDescriptor> parameterTypes, TypeDescriptor returnType,
-                                  List<TypeDescriptor> throwsTypes) {
+    public record MethodSignature(
+            List<TypeParameterDescriptor> typeParameters,
+            List<TypeDescriptor> parameterTypes,
+            TypeDescriptor returnType,
+            List<TypeDescriptor> throwsTypes) {
         public MethodSignature {
             typeParameters = List.copyOf(typeParameters);
             parameterTypes = List.copyOf(parameterTypes);
@@ -29,26 +29,31 @@ public final class JavaGenericSignatureParser {
         }
     }
 
-    private static final AtomicInteger SCOPE_IDS = new AtomicInteger();
-
     private final String signature;
     private final Map<String, TypeParameterDescriptor> typeParameters;
+    private final ScopeIdAllocator scopeIds;
     private int offset;
 
-    private JavaGenericSignatureParser(final String signature,
-                                       final List<TypeParameterDescriptor> classParameters) {
+    private JavaGenericSignatureParser(
+            final String signature,
+            final List<TypeParameterDescriptor> classParameters,
+            final ScopeIdAllocator scopeIds) {
         this.signature = signature;
+        this.scopeIds = scopeIds;
         typeParameters = new HashMap<>();
         classParameters.forEach(parameter -> typeParameters.put(parameter.name(), parameter));
     }
 
     public static ClassSignature parseClassSignature(final String signature) {
+        return parseClassSignature(signature, new ScopeIdAllocator());
+    }
+
+    public static ClassSignature parseClassSignature(final String signature, final ScopeIdAllocator scopeIds) {
         if (signature == null || signature.isEmpty()) {
             return new ClassSignature(List.of(), null, List.of());
         }
-        final var parser = new JavaGenericSignatureParser(signature, List.of());
-        final var typeParameters = parser.peek('<')
-                ? parser.readTypeParameters() : List.<TypeParameterDescriptor>of();
+        final var parser = new JavaGenericSignatureParser(signature, List.of(), scopeIds);
+        final var typeParameters = parser.peek('<') ? parser.readTypeParameters() : List.<TypeParameterDescriptor>of();
         final var superclass = parser.readType();
         final var interfaces = new ArrayList<TypeDescriptor>();
         while (parser.offset < signature.length()) interfaces.add(parser.readType());
@@ -56,23 +61,43 @@ public final class JavaGenericSignatureParser {
     }
 
     public static List<TypeParameterDescriptor> parseClassTypeParameters(final String signature) {
+        return parseClassTypeParameters(signature, new ScopeIdAllocator());
+    }
+
+    public static List<TypeParameterDescriptor> parseClassTypeParameters(
+            final String signature, final ScopeIdAllocator scopeIds) {
         if (signature == null || !signature.startsWith("<")) return List.of();
-        final var parser = new JavaGenericSignatureParser(signature, List.of());
+        final var parser = new JavaGenericSignatureParser(signature, List.of(), scopeIds);
         return parser.readTypeParameters();
     }
 
-    public static TypeDescriptor parseFieldType(final String signature,
-                                                final List<TypeParameterDescriptor> classParameters) {
-        final var parser = new JavaGenericSignatureParser(signature, classParameters);
+    public static TypeDescriptor parseFieldType(
+            final String signature, final List<TypeParameterDescriptor> classParameters) {
+        return parseFieldType(signature, classParameters, new ScopeIdAllocator());
+    }
+
+    public static TypeDescriptor parseFieldType(
+            final String signature,
+            final List<TypeParameterDescriptor> classParameters,
+            final ScopeIdAllocator scopeIds) {
+        final var parser = new JavaGenericSignatureParser(signature, classParameters, scopeIds);
         final var result = parser.readType();
         if (parser.offset != signature.length()) throw parser.invalidSignature();
         return result;
     }
 
-    public static MethodSignature parseMethodSignature(final String signature,
-                                                       final List<TypeParameterDescriptor> classParameters) {
-        final var parser = new JavaGenericSignatureParser(signature, classParameters);
-        final var methodParameters = parser.peek('<') ? parser.readTypeParameters() : List.<TypeParameterDescriptor>of();
+    public static MethodSignature parseMethodSignature(
+            final String signature, final List<TypeParameterDescriptor> classParameters) {
+        return parseMethodSignature(signature, classParameters, new ScopeIdAllocator());
+    }
+
+    public static MethodSignature parseMethodSignature(
+            final String signature,
+            final List<TypeParameterDescriptor> classParameters,
+            final ScopeIdAllocator scopeIds) {
+        final var parser = new JavaGenericSignatureParser(signature, classParameters, scopeIds);
+        final var methodParameters =
+                parser.peek('<') ? parser.readTypeParameters() : List.<TypeParameterDescriptor>of();
         parser.consume('(');
         final var parameters = new ArrayList<TypeDescriptor>();
         while (!parser.peek(')')) parameters.add(parser.readType());
@@ -94,7 +119,7 @@ public final class JavaGenericSignatureParser {
         while (!peek('>')) {
             final var name = readUntil(':');
             consume(':');
-            final var placeholder = new TypeParameterDescriptor(-SCOPE_IDS.incrementAndGet(), name);
+            final var placeholder = new TypeParameterDescriptor(scopeIds.nextJavaSignatureScopeId(), name);
             typeParameters.put(name, placeholder);
             names.add(name);
 
@@ -104,10 +129,17 @@ public final class JavaGenericSignatureParser {
                 consume(':');
                 bounds.add(readType());
             }
-            bounds.removeIf(bound -> bound instanceof NullableDescriptor nullable
-                    && nullable.baseType() instanceof AnyDescriptor);
-            final var parameter = new TypeParameterDescriptor(placeholder.scopeId(), name, bounds, false,
-                    TypeParameterDescriptor.Variance.INVARIANT, true, false, true);
+            bounds.removeIf(bound ->
+                    bound instanceof NullableDescriptor nullable && nullable.baseType() instanceof AnyDescriptor);
+            final var parameter = new TypeParameterDescriptor(
+                    placeholder.scopeId(),
+                    name,
+                    bounds,
+                    false,
+                    TypeParameterDescriptor.Variance.INVARIANT,
+                    true,
+                    false,
+                    true);
             typeParameters.put(name, parameter);
             parameters.add(parameter);
         }
@@ -148,8 +180,10 @@ public final class JavaGenericSignatureParser {
             if (token == ';') {
                 offset++;
                 final var base = TypeDescriptor.ofName(binaryName.toString().replace('/', '.'));
-                return arguments.isEmpty() ? javaReference(base.name())
-                        : TypeDescriptor.genericOf((NominalDescriptor) base, arguments).toNullable();
+                return arguments.isEmpty()
+                        ? javaReference(base.name())
+                        : TypeDescriptor.genericOf((NominalDescriptor) base, arguments)
+                                .toNullable();
             }
             if (token == '<') {
                 offset++;
@@ -171,8 +205,8 @@ public final class JavaGenericSignatureParser {
     private TypeDescriptor readTypeArgument() {
         if (peek('*')) {
             offset++;
-            return new TypeProjectionDescriptor(TypeProjectionDescriptor.Kind.OUT,
-                    TypeDescriptor.ofAny().toNullable());
+            return new TypeProjectionDescriptor(
+                    TypeProjectionDescriptor.Kind.OUT, TypeDescriptor.ofAny().toNullable());
         }
         if (peek('+')) {
             offset++;

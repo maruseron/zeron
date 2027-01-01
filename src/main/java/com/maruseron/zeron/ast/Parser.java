@@ -25,6 +25,7 @@ import com.maruseron.zeron.domain.NullDescriptor;
 import com.maruseron.zeron.domain.NullableDescriptor;
 import com.maruseron.zeron.domain.ParameterMode;
 import com.maruseron.zeron.domain.ReferenceDescriptor;
+import com.maruseron.zeron.domain.ScopeIdAllocator;
 import com.maruseron.zeron.domain.SelfDescriptor;
 import com.maruseron.zeron.domain.StringDescriptor;
 import com.maruseron.zeron.domain.TypeConstructorDescriptor;
@@ -179,6 +180,7 @@ public final class Parser {
     private final Map<Token, String> documentation = new LinkedHashMap<>();
     private final List<Stmt.AnnotationSite> annotationSites = new ArrayList<>();
     private final String anonymousClassSourceId;
+    private final ScopeIdAllocator scopeIds;
     private final List<Token> forExpressionResultKeywords = new ArrayList<>();
     private final List<Token> dataClassInitializerNames = new ArrayList<>();
     private final List<Token> doYieldKeywords = new ArrayList<>();
@@ -232,6 +234,8 @@ public final class Parser {
         comments = tokens.stream().filter(token -> token.type().isComment()).toList();
         this.tokens = tokens.stream().filter(token -> !token.type().isComment()).toList();
         anonymousClassSourceId = anonymousClassSourceId(this.tokens);
+        scopeIds = new ScopeIdAllocator(
+                1_000_000_000 + (Integer.parseUnsignedInt(anonymousClassSourceId.substring(0, 8), 16) & 0x1fffffff));
     }
 
     private static String anonymousClassSourceId(final List<Token> tokens) {
@@ -2282,7 +2286,7 @@ public final class Parser {
             final String covarianceError) {
         if (!match(LESS)) return Map.of();
         final var declaredWitnessNames = new java.util.HashSet<String>();
-        final var scopeId = TypeParameterDescriptor.nextScopeId();
+        final var scopeId = scopeIds.nextTypeParameterScopeId();
         final var parameters = new LinkedHashMap<String, TypeParameterDescriptor>();
         do {
             var variance = TypeParameterDescriptor.Variance.INVARIANT;
@@ -5244,7 +5248,7 @@ public final class Parser {
                             DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                             "An opening binder cannot shadow another type parameter or repeat in one pattern.");
                 }
-                final var parameter = new TypeParameterDescriptor(TypeParameterDescriptor.nextScopeId(), name.lexeme());
+                final var parameter = new TypeParameterDescriptor(scopeIds.nextTypeParameterScopeId(), name.lexeme());
                 parameter.markOpeningBinder();
                 pendingOpeningTypeParameters.add(parameter);
                 typeArgs.add(parameter);
@@ -5435,7 +5439,7 @@ public final class Parser {
                     DiagnosticCatalog.INVALID_OPENING_PATTERN,
                     "An anonymous existential requires a bound or marker.");
         }
-        final var id = TypeParameterDescriptor.nextScopeId();
+        final var id = scopeIds.nextTypeParameterScopeId();
         final var parameter = new TypeParameterDescriptor(
                 id,
                 TypeParameterDescriptor.ANONYMOUS_EXISTENTIAL_PREFIX + id,
@@ -7302,7 +7306,7 @@ public final class Parser {
                         DiagnosticCatalog.DUPLICATE_OR_CONFLICTING_NAME,
                         "A case-local opening binder cannot shadow another type parameter or repeat in one pattern.");
             }
-            final var parameter = new TypeParameterDescriptor(TypeParameterDescriptor.nextScopeId(), name.lexeme());
+            final var parameter = new TypeParameterDescriptor(scopeIds.nextTypeParameterScopeId(), name.lexeme());
             parameter.markOpeningBinder();
             parameters.add(parameter);
         } while (match(COMMA));

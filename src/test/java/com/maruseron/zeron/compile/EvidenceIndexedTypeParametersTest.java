@@ -5,6 +5,7 @@ import com.maruseron.zeron.ast.CompilationUnit;
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.ast.Stmt;
 import com.maruseron.zeron.domain.ResolutionError;
+import com.maruseron.zeron.domain.ScopeIdAllocator;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.scan.Scanner;
@@ -604,12 +605,13 @@ public final class EvidenceIndexedTypeParametersTest {
     public void alphaRenamingAndCanonicalIndexesCompareEqual() {
         final var contract = new com.maruseron.zeron.domain.NominalDescriptor("Tag");
         final var key = new com.maruseron.zeron.domain.NominalDescriptor("Key");
+        final var scopeIds = new ScopeIdAllocator();
         final var leftParameter = new com.maruseron.zeron.domain.TypeParameterDescriptor(
-                com.maruseron.zeron.domain.TypeParameterDescriptor.nextScopeId(), "K", List.of());
+                scopeIds.nextTypeParameterScopeId(), "K", List.of());
         leftParameter.initializeWitnessBinders(
                 List.of(new com.maruseron.zeron.domain.WitnessBinder("kh", contract, false, 0)));
         final var rightParameter = new com.maruseron.zeron.domain.TypeParameterDescriptor(
-                com.maruseron.zeron.domain.TypeParameterDescriptor.nextScopeId(), "U", List.of());
+                scopeIds.nextTypeParameterScopeId(), "U", List.of());
         rightParameter.initializeWitnessBinders(
                 List.of(new com.maruseron.zeron.domain.WitnessBinder("ku", contract, false, 0)));
         final var leftRef = com.maruseron.zeron.domain.WitnessReference.boundVariable(

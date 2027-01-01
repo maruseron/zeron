@@ -8,6 +8,7 @@ import com.maruseron.zeron.domain.FunctionDescriptor;
 import com.maruseron.zeron.domain.IntrinsicRegistry;
 import com.maruseron.zeron.domain.IterationProtocol;
 import com.maruseron.zeron.domain.JavaClassPath;
+import com.maruseron.zeron.domain.ScopeIdAllocator;
 import com.maruseron.zeron.domain.SinkProtocol;
 import com.maruseron.zeron.domain.SymbolTable;
 import com.maruseron.zeron.domain.TypeDescriptor;
@@ -101,6 +102,7 @@ final class ResolutionContext {
     final IdentityHashMap<Token, LinkedHashSet<Token>> referenceUsesByTarget = new IdentityHashMap<>();
     final Map<Token, String> loopRangeDetails = new IdentityHashMap<>();
     int rangeSnapshotCounter;
+    final ScopeIdAllocator scopeIds = new ScopeIdAllocator();
     final Set<Token> mutableUses = new java.util.LinkedHashSet<>();
     final Set<Token> reassignedBindings = new java.util.LinkedHashSet<>();
     final Set<String> reassignedBindingNames = new java.util.LinkedHashSet<>();
@@ -220,7 +222,8 @@ final class ResolutionContext {
                 symbols,
                 javaClassPath,
                 Objects.requireNonNull(functionBindings),
-                diagnostics);
+                diagnostics,
+                scopeIds);
         declarationRegistrar.registerRuntimeCont();
         typePackages.put("zeron.runtime.Cont", "zeron.runtime");
         statementResolver = new StatementResolver(this);

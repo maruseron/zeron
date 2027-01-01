@@ -1,21 +1,17 @@
 package com.maruseron.zeron.domain;
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicInteger;
 
-public record CapturedTypeDescriptor(int id,
-                                     TypeDescriptor lowerBound,
-                                     TypeDescriptor upperBound) implements TypeDescriptor {
-    private static final AtomicInteger NEXT_ID = new AtomicInteger();
-
+public record CapturedTypeDescriptor(int id, TypeDescriptor lowerBound, TypeDescriptor upperBound)
+        implements TypeDescriptor {
     public CapturedTypeDescriptor {
         Objects.requireNonNull(lowerBound);
         Objects.requireNonNull(upperBound);
     }
 
-    public static CapturedTypeDescriptor create(final TypeDescriptor lowerBound,
-                                                final TypeDescriptor upperBound) {
-        return new CapturedTypeDescriptor(NEXT_ID.incrementAndGet(), lowerBound, upperBound);
+    public static CapturedTypeDescriptor create(
+            final int id, final TypeDescriptor lowerBound, final TypeDescriptor upperBound) {
+        return new CapturedTypeDescriptor(id, lowerBound, upperBound);
     }
 
     @Override

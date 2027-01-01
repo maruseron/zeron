@@ -3276,7 +3276,8 @@ final class MemberInteropResolver {
         if (field.genericSignature() == null) return JavaTypeMapping.toZeronType(field.descriptor());
         final TypeDescriptor fieldType;
         try {
-            fieldType = JavaGenericSignatureParser.parseFieldType(field.genericSignature(), javaClass.typeParameters());
+            fieldType = JavaGenericSignatureParser.parseFieldType(
+                    field.genericSignature(), javaClass.typeParameters(), context.javaClassPath.signatureScopeIds());
         } catch (final IllegalArgumentException _) {
             context.diagnostics.abort(new ResolutionError(
                     DiagnosticCatalog.UNSUPPORTED_JAVA_INTEROP_FEATURE,
@@ -3437,7 +3438,9 @@ final class MemberInteropResolver {
             if (method.genericSignature() != null) {
                 try {
                     genericSignature = JavaGenericSignatureParser.parseMethodSignature(
-                            method.genericSignature(), javaClass.typeParameters());
+                            method.genericSignature(),
+                            javaClass.typeParameters(),
+                            context.javaClassPath.signatureScopeIds());
                 } catch (final IllegalArgumentException _) {
                     if (!method.isVarArgs()
                             || call.arguments.size() != method.descriptor().parameterCount() - 1) {

@@ -24,12 +24,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 final class LambdaConstraintCollector {
     record Result(List<TypeDescriptor> parameterTypes, List<TypeParameterDescriptor> typeParameters) {}
-
-    private static final AtomicInteger SCOPES = new AtomicInteger();
 
     private final ResolutionContext context;
     private final Expr.Lambda lambda;
@@ -49,7 +46,7 @@ final class LambdaConstraintCollector {
     private LambdaConstraintCollector(final ResolutionContext context, final Expr.Lambda lambda) {
         this.context = context;
         this.lambda = lambda;
-        this.scopeId = SCOPES.incrementAndGet();
+        this.scopeId = context.scopeIds.nextLambdaConstraintScopeId();
         this.provisionalParameters = new ArrayList<>(lambda.params.size());
         for (final var parameter : lambda.params) {
             parameterIndices.put(parameter.lexeme(), addNode("LambdaT" + provisionalParameters.size()));

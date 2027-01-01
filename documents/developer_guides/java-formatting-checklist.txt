@@ -69,11 +69,16 @@ src/main/java/com/maruseron/zeron/compile/RuntimeSupportEmitter.java
 src/main/java/com/maruseron/zeron/compile/StatementEmitter.java
 src/main/java/com/maruseron/zeron/diagnostic/RunDiagnostics.java
 src/main/java/com/maruseron/zeron/domain/Bind.java
+src/main/java/com/maruseron/zeron/domain/CapturedTypeDescriptor.java
 src/main/java/com/maruseron/zeron/domain/IterationProtocol.java
+src/main/java/com/maruseron/zeron/domain/JavaClassPath.java
+src/main/java/com/maruseron/zeron/domain/JavaGenericSignatureParser.java
 src/main/java/com/maruseron/zeron/domain/ResolutionError.java
+src/main/java/com/maruseron/zeron/domain/ScopeIdAllocator.java
 src/main/java/com/maruseron/zeron/domain/SinkProtocol.java
 src/main/java/com/maruseron/zeron/domain/StandardLibraryInfo.java
 src/main/java/com/maruseron/zeron/domain/SymbolTable.java
+src/main/java/com/maruseron/zeron/domain/TypeParameterDescriptor.java
 src/main/java/com/maruseron/zeron/domain/UnitLiteral.java
 src/main/java/com/maruseron/zeron/domain/Width.java
 src/main/java/com/maruseron/zeron/domain/ZeronLibraryIndex.java

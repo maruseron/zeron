@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.maruseron.zeron.analize.Resolver.LAMBDA_TYPE_SCOPES;
 import static com.maruseron.zeron.analize.Resolver.beginScope;
 import static com.maruseron.zeron.analize.Resolver.declare;
 import static com.maruseron.zeron.analize.Resolver.define;
@@ -598,7 +597,7 @@ final class LambdaResolver {
                 && returnedParameter == null
                 && referencesAnyVariable(context, returnStmt.value(), unresolvedParameters)) return null;
 
-        final var scopeId = LAMBDA_TYPE_SCOPES.incrementAndGet();
+        final var scopeId = context.scopeIds.nextLambdaTypeScopeId();
         final var typeParameters = new ArrayList<>(inferredType.typeParameters());
         final var parameterTypes = new ArrayList<TypeDescriptor>(lambda.params.size());
         final var quantifiedParameters = new HashMap<String, TypeParameterDescriptor>();

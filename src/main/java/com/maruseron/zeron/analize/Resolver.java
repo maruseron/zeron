@@ -37,14 +37,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_IDENTIFIER;
 import static com.maruseron.zeron.ast.SyntheticNames.SYNTHETIC_VAR;
 
 public final class Resolver {
-    static final AtomicInteger LAMBDA_TYPE_SCOPES = new AtomicInteger(Integer.MIN_VALUE + 1_000);
-
     static String qualify(final String ownerPackage, final String simpleName) {
         return ownerPackage == null || ownerPackage.isEmpty() ? simpleName : ownerPackage + "." + simpleName;
     }

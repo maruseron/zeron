@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.jar.JarFile;
 
@@ -76,7 +75,6 @@ public record ZeronLibraryIndex(
     private static final String LEGACY_API_INDEX_JAR_ENTRY = "META-INF/zeron/" + LEGACY_API_INDEX_FILE_NAME;
     private static final Path LEGACY_API_INDEX_RELATIVE_PATH = Path.of("META-INF", "zeron", LEGACY_API_INDEX_FILE_NAME);
     private static final int MAX_ENTRIES = 1_000_000;
-    private static final AtomicInteger READ_SCOPE_IDS = new AtomicInteger(-1);
     private static final ThreadLocal<Integer> READ_VERSION = ThreadLocal.withInitial(() -> VERSION);
 
     public ZeronLibraryIndex {
@@ -3133,8 +3131,9 @@ public record ZeronLibraryIndex(
         final var declarations = new ArrayList<ExportedDeclaration>(count);
         final var previousVersion = READ_VERSION.get();
         READ_VERSION.set(version);
+        final var scopeIds = new ReadScopeIds();
         try {
-            for (int i = 0; i < count; i++) declarations.add(readDeclaration(input, version));
+            for (int i = 0; i < count; i++) declarations.add(readDeclaration(input, version, scopeIds));
         } finally {
             READ_VERSION.set(previousVersion);
         }
@@ -3564,14 +3563,14 @@ public record ZeronLibraryIndex(
         }
     }
 
-    private static ExportedDeclaration readDeclaration(final DataInputStream input, final int version)
-            throws IOException {
+    private static ExportedDeclaration readDeclaration(
+            final DataInputStream input, final int version, final ReadScopeIds scopeIds) throws IOException {
         return switch (input.readUnsignedByte()) {
             case 1 -> {
                 final var qualifiedName = input.readUTF();
                 final var jvmOwner = input.readUTF();
                 final var namespaceName = readOptionalString(input);
-                final var signature = readFunction(input, new ReadContext());
+                final var signature = readFunction(input, new ReadContext(scopeIds));
                 final var minimumArity = input.readInt();
                 final var variadic = input.readBoolean();
                 final var parameterNames =
@@ -3604,7 +3603,7 @@ public record ZeronLibraryIndex(
                     if (ordinal >= targetValues.length) throw new IOException("Invalid annotation target.");
                     targets.add(targetValues[ordinal]);
                 }
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var parameters = new ArrayList<AnnotationParameterExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     final var parameterName = input.readUTF();
@@ -3642,7 +3641,7 @@ public record ZeronLibraryIndex(
                 final var name = input.readUTF();
                 final var owner = input.readUTF();
                 final var namespace = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var signature = readFunction(input, context);
                 final var receiverType = readType(input, context);
                 final var receiverTypeParameterCount = input.readInt();
@@ -3670,7 +3669,7 @@ public record ZeronLibraryIndex(
             case 18 -> {
                 final var name = input.readUTF();
                 final var implementationClassName = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var contractName = input.readUTF();
                 final var contractArguments = new ArrayList<TypeDescriptor>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -3713,10 +3712,10 @@ public record ZeronLibraryIndex(
                         input.readUTF(),
                         input.readUTF(),
                         readOptionalString(input),
-                        readType(input, new ReadContext()));
+                        readType(input, new ReadContext(scopeIds)));
             case 2 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = readTypeParameters(input, context);
                 final var contracts = new ArrayList<ContractUseExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -3824,11 +3823,11 @@ public record ZeronLibraryIndex(
             }
             case 19 -> {
                 final var name = input.readUTF();
-                yield new EffectAliasExport(name, readTypes(input, new ReadContext()));
+                yield new EffectAliasExport(name, readTypes(input, new ReadContext(scopeIds)));
             }
             case 3 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = readTypeParameters(input, context);
                 final var requiredContracts = new ArrayList<ContractUseExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -3866,7 +3865,7 @@ public record ZeronLibraryIndex(
             }
             case 7 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = readTypeParameters(input, context);
                 final var cases = new ArrayList<SumCaseExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -3885,7 +3884,7 @@ public record ZeronLibraryIndex(
             }
             case 8 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = readTypeParameters(input, context);
                 final var components = new ArrayList<ProductComponentExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
@@ -3896,7 +3895,7 @@ public record ZeronLibraryIndex(
             }
             case 9 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = READ_VERSION.get() >= 15
                         ? readTypeParameters(input, context)
                         : List.<TypeParameterDescriptor>of();
@@ -3915,7 +3914,7 @@ public record ZeronLibraryIndex(
             case 10 -> {
                 final var name = input.readUTF();
                 final var javaBinaryName = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var constructors = new ArrayList<ExternalConstructorExport>();
                 for (int i = 0, count = readCount(input); i < count; i++) {
                     final var parameterTypes = new ArrayList<TypeDescriptor>();
@@ -3949,7 +3948,7 @@ public record ZeronLibraryIndex(
             }
             case 6 -> {
                 final var name = input.readUTF();
-                final var context = new ReadContext();
+                final var context = new ReadContext(scopeIds);
                 final var typeParameters = readTypeParameters(input, context);
                 final var contractType = readType(input, context);
                 final var targetType = readType(input, context);
@@ -5005,12 +5004,25 @@ public record ZeronLibraryIndex(
         }
     }
 
+    private static final class ReadScopeIds {
+        private int next = -1;
+
+        int nextRuntimeScope() {
+            return next--;
+        }
+    }
+
     private static final class ReadContext {
         private final Map<Integer, Integer> scopes = new HashMap<>();
         private final Map<WireTypeParameter, TypeParameterDescriptor> parameters = new HashMap<>();
+        private final ReadScopeIds scopeIds;
+
+        ReadContext(final ReadScopeIds scopeIds) {
+            this.scopeIds = scopeIds;
+        }
 
         int runtimeScope(final int wireScope) {
-            return scopes.computeIfAbsent(wireScope, ignored -> READ_SCOPE_IDS.getAndDecrement());
+            return scopes.computeIfAbsent(wireScope, ignored -> scopeIds.nextRuntimeScope());
         }
     }
 }

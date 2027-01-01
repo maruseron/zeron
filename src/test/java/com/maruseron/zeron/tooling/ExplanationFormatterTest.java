@@ -1,4 +1,4 @@
-package com.maruseron.zeron.diagnostic;
+package com.maruseron.zeron.tooling;
 
 import org.junit.Test;
 
@@ -27,19 +27,22 @@ public final class ExplanationFormatterTest {
 
         final var formatted = ExplanationFormatter.format(markdown);
 
-        assertEquals(String.join(System.lineSeparator(),
-                "ZR9000: Example title",
-                "",
-                "A message with inline text.",
-                "",
-                "Typical example:",
-                "",
-                "    fn run() {}",
-                "",
-                "Suggested fix:",
-                "",
-                "Use the replacement.",
-                ""), formatted);
+        assertEquals(
+                String.join(
+                        System.lineSeparator(),
+                        "ZR9000: Example title",
+                        "",
+                        "A message with inline text.",
+                        "",
+                        "Typical example:",
+                        "",
+                        "    fn run() {}",
+                        "",
+                        "Suggested fix:",
+                        "",
+                        "Use the replacement.",
+                        ""),
+                formatted);
     }
 
     @Test
@@ -53,12 +56,15 @@ public final class ExplanationFormatterTest {
 
         final var formatted = ExplanationFormatter.format(markdown);
 
-        assertEquals(String.join(System.lineSeparator(),
-                "ZR9001: Long paragraph",
-                "",
-                "This paragraph has enough words to wrap onto a second line at the formatter's",
-                "fixed terminal width, while preserving a normal space between source lines.",
-                ""), formatted);
+        assertEquals(
+                String.join(
+                        System.lineSeparator(),
+                        "ZR9001: Long paragraph",
+                        "",
+                        "This paragraph has enough words to wrap onto a second line at the formatter's",
+                        "fixed terminal width, while preserving a normal space between source lines.",
+                        ""),
+                formatted);
     }
 
     @Test

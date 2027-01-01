@@ -1288,9 +1288,9 @@ public final class Parser {
             final var closingBrace = consume(RIGHT_BRACE, "Expect '}' after witness members.");
             if (sourceName == null && bundleTarget == null) {
                 if (!isDefault) {
-                    runDiagnostics.lint(Diagnostic.atToken(
+                    runDiagnostics.lint(Diagnostic.atSpan(
                                     DiagnosticCatalog.ANONYMOUS_WITNESS_DEPRECATED,
-                                    keyword,
+                                    keyword.span(),
                                     keyword.span().sourcePath(),
                                     "Anonymous witness declarations are deprecated.")
                             .withHelps(List.of(new DiagnosticHelp("Name the witness and its declaration, for example "
@@ -5741,9 +5741,9 @@ public final class Parser {
         if (keyword.type() == WHILE
                 && condition instanceof Expr.Literal literal
                 && Boolean.TRUE.equals(literal.value)) {
-            runDiagnostics.lint(Diagnostic.atToken(
+            runDiagnostics.lint(Diagnostic.atSpan(
                     DiagnosticCatalog.WHILE_TRUE_LOOP,
-                    keyword,
+                    keyword.span(),
                     keyword.span().sourcePath(),
                     "'while (true)' can be written as 'loop'."));
         }

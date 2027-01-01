@@ -10,6 +10,7 @@ import com.maruseron.zeron.domain.TypeDescriptor;
 import com.maruseron.zeron.domain.TypeFormatter;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.scan.Token;
 
 import java.nio.file.Files;

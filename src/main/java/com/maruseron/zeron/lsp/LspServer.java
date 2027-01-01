@@ -1,14 +1,13 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.launch.LSPLauncher;
-import org.eclipse.lsp4j.services.LanguageClient;
-import org.eclipse.lsp4j.services.LanguageServer;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutionException;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
 
 public final class LspServer {
     private LspServer() {}

@@ -1,5 +1,7 @@
 package com.maruseron.zeron.diagnostic;
 
+import com.maruseron.zeron.tooling.ExplanationFormatter;
+
 import org.junit.Test;
 
 import java.io.BufferedReader;

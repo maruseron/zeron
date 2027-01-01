@@ -1,7 +1,8 @@
 package com.maruseron.zeron.lsp;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.HoverParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -14,7 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 public class Zep0261LspTest {
 
@@ -40,16 +43,21 @@ public class Zep0261LspTest {
         final var completion = completionAt(snapshot, project.entry(), source, "k.", 2);
 
         final var resume = completion.getItems().stream()
-                .filter(item -> item.getLabel().startsWith("resume(")).findFirst()
-                .orElseThrow(() -> new AssertionError("completion=" + completion.getItems()
-                        + " diagnostics=" + snapshot.diagnostics()));
+                .filter(item -> item.getLabel().startsWith("resume("))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "completion=" + completion.getItems() + " diagnostics=" + snapshot.diagnostics()));
         assertEquals("resume(value: Int)", resume.getLabel());
         assertEquals("Int", resume.getDetail());
         final var cancel = completion.getItems().stream()
-                .filter(item -> item.getLabel().equals("cancel()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("cancel()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Unit", cancel.getDetail());
         final var isDone = completion.getItems().stream()
-                .filter(item -> item.getLabel().equals("isDone()")).findFirst().orElseThrow();
+                .filter(item -> item.getLabel().equals("isDone()"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Boolean", isDone.getDetail());
     }
 
@@ -69,19 +77,24 @@ public class Zep0261LspTest {
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
 
         final var offset = source.indexOf("k.isDone()") + 1;
-        final var completion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(source, offset));
+        final var completion =
+                LspFeatures.completion(snapshot, project.entry(), DocumentCoordinates.positionAt(source, offset));
         final var item = completion.getItems().stream()
-                .filter(candidate -> candidate.getLabel().equals("k")).findFirst()
-                .orElseThrow(() -> new AssertionError("completion=" + completion.getItems()
-                        + " diagnostics=" + snapshot.diagnostics()));
+                .filter(candidate -> candidate.getLabel().equals("k"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "completion=" + completion.getItems() + " diagnostics=" + snapshot.diagnostics()));
         assertEquals("Cont<Int, Int>", item.getDetail());
 
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(
-                new TextDocumentIdentifier(project.entry().toUri().toString()),
-                DocumentCoordinates.positionAt(source, source.indexOf("k.isDone()"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
+                        DocumentCoordinates.positionAt(source, source.indexOf("k.isDone()"))));
         assertNotNull(hover);
-        assertTrue(hover.getContents().getRight().getValue(),
+        assertTrue(
+                hover.getContents().getRight().getValue(),
                 hover.getContents().getRight().getValue().contains("value k: Cont<Int, Int>"));
     }
 
@@ -99,18 +112,21 @@ public class Zep0261LspTest {
         final var completion = completionAt(snapshot, project.entry(), source, "k.res", 5);
 
         final var resume = completion.getItems().stream()
-                .filter(item -> item.getLabel().equals("resume(value: Int)")).findFirst()
-                .orElseThrow(() -> new AssertionError("completion=" + completion.getItems()
-                        + " diagnostics=" + snapshot.diagnostics()));
+                .filter(item -> item.getLabel().equals("resume(value: Int)"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "completion=" + completion.getItems() + " diagnostics=" + snapshot.diagnostics()));
         assertEquals("Int", resume.getDetail());
     }
 
-    private static CompletionList completionAt(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                               final Path path, final String source,
-                                               final String searchedText, final int relativeOffset) {
+    private static CompletionList completionAt(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        return LspFeatures.completion(snapshot, path,
-                DocumentCoordinates.positionAt(source, offset + relativeOffset));
+        return LspFeatures.completion(snapshot, path, DocumentCoordinates.positionAt(source, offset + relativeOffset));
     }
 
     private ProjectFiles project(final String source) throws Exception {
@@ -128,5 +144,5 @@ public class Zep0261LspTest {
         return new ProjectFiles(root, entry, manifest);
     }
 
-    private record ProjectFiles(Path root, Path entry, Path manifest) { }
+    private record ProjectFiles(Path root, Path entry, Path manifest) {}
 }

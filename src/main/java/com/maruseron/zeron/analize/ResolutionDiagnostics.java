@@ -34,7 +34,7 @@ final class ResolutionDiagnostics {
     }
 
     void lint(final Token token, final DiagnosticCatalog.Entry entry, final String message) {
-        shared.lint(Diagnostic.atToken(entry, token, token.span().sourcePath(), message));
+        shared.lint(Diagnostic.atSpan(entry, token.span(), token.span().sourcePath(), message));
     }
 
     void lint(final Diagnostic diagnostic) {

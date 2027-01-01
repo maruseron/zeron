@@ -1,8 +1,8 @@
 package com.maruseron.zeron;
 
 import com.maruseron.zeron.diagnostic.Diagnostic;
-import com.maruseron.zeron.diagnostic.DiagnosticFormatter;
 import com.maruseron.zeron.diagnostic.Severity;
+import com.maruseron.zeron.tooling.DiagnosticFormatter;
 
 import java.util.HashSet;
 import java.util.List;
@@ -10,12 +10,17 @@ import java.util.List;
 /// Presents collected diagnostics after provenance mapping. Filtering is presentation-only: the
 /// compiler still produced every diagnostic, and `:warnings` only decides what the prompt shows.
 final class ReplDiagnostics {
-    enum Mode { USER, ALL, SUMMARY, OFF }
+    enum Mode {
+        USER,
+        ALL,
+        SUMMARY,
+        OFF
+    }
 
     private ReplDiagnostics() {}
 
-    static void print(final List<ReplSubmission.MappedDiagnostic> diagnostics, final Mode mode,
-                      final boolean colorize) {
+    static void print(
+            final List<ReplSubmission.MappedDiagnostic> diagnostics, final Mode mode, final boolean colorize) {
         final var seen = new HashSet<String>();
         var errorCount = 0;
         var warningCount = 0;
@@ -46,14 +51,12 @@ final class ReplDiagnostics {
             }
         }
         if (mode == Mode.SUMMARY) {
-            System.out.println("REPL diagnostics: " + errorCount + " error(s), "
-                    + warningCount + " warning(s).");
+            System.out.println("REPL diagnostics: " + errorCount + " error(s), " + warningCount + " warning(s).");
             return;
         }
     }
 
     private static String key(final Diagnostic diagnostic) {
-        return diagnostic.code().value() + "|" + diagnostic.primarySpan() + "|"
-                + diagnostic.message();
+        return diagnostic.code().value() + "|" + diagnostic.primarySpan() + "|" + diagnostic.message();
     }
 }

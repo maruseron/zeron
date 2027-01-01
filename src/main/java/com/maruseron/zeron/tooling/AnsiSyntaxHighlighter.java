@@ -1,4 +1,4 @@
-package com.maruseron.zeron.diagnostic;
+package com.maruseron.zeron.tooling;
 
 import com.maruseron.zeron.ast.Parser;
 import com.maruseron.zeron.scan.Scanner;
@@ -32,23 +32,24 @@ public final class AnsiSyntaxHighlighter {
 
             output.append(source, copiedThrough, start);
             var color = colorFor(token.type());
-            if (color == null && token.type() == TokenType.IDENTIFIER
+            if (color == null
+                    && token.type() == TokenType.IDENTIFIER
                     && previousSignificantIndex(tokens, index) >= 0
                     && tokens.get(previousSignificantIndex(tokens, index)).type() == TokenType.SUFFIXABLE_NUMBER) {
                 color = "36";
             }
-            if (color == null && token.type() == TokenType.IDENTIFIER
+            if (color == null
+                    && token.type() == TokenType.IDENTIFIER
                     && previousSignificantIndex(tokens, index) >= 0
                     && tokens.get(previousSignificantIndex(tokens, index)).type() == TokenType.AT) {
                 color = "35";
             }
-            if (color == null && token.type() == TokenType.IDENTIFIER
-                    && isCodeModelType(token.lexeme())) {
+            if (color == null && token.type() == TokenType.IDENTIFIER && isCodeModelType(token.lexeme())) {
                 color = "36";
             }
             if (color == null && dataClassInitializerNames.contains(token)) color = "36";
-            if (color == null && (parsedContextualKeywords.contains(token)
-                    || isContextualKeyword(tokens, index))) color = "35";
+            if (color == null && (parsedContextualKeywords.contains(token) || isContextualKeyword(tokens, index)))
+                color = "35";
             final var text = source.substring(start, end);
             output.append(color == null ? text : AnsiColor.apply(text, color));
             copiedThrough = end;
@@ -76,17 +77,15 @@ public final class AnsiSyntaxHighlighter {
             case "alias" -> followsEffectAliasDeclaration(tokens, index);
             case "reified" -> isLeadingReifiedCapability(tokens, index);
             case "canonical" -> isCanonicalBoundQualifier(tokens, index);
-            case "immutable" -> isGenericAdmissibilityMarker(tokens, index)
-                    || followsImmutableClassModifier(tokens, index);
+            case "immutable" ->
+                isGenericAdmissibilityMarker(tokens, index) || followsImmutableClassModifier(tokens, index);
             case "nullable", "mutable" -> isGenericAdmissibilityMarker(tokens, index);
             case "where" -> followsRefinementType(tokens, index);
             case "matches" -> isMatchesOperator(tokens, index);
             case "implementation" -> followsHigherKindedImplementation(tokens, index);
             case "delegating" -> followsDelegatingDeclaration(tokens, index);
-            case "scoped" -> followsScopedMarker(tokens, index)
-                    || isGenericAdmissibilityMarker(tokens, index);
-            case "once" -> followsAffinityMarker(tokens, index, true)
-                    || isGenericAdmissibilityMarker(tokens, index);
+            case "scoped" -> followsScopedMarker(tokens, index) || isGenericAdmissibilityMarker(tokens, index);
+            case "once" -> followsAffinityMarker(tokens, index, true) || isGenericAdmissibilityMarker(tokens, index);
             case "borrow" -> followsAffinityMarker(tokens, index, true);
             default -> false;
         };
@@ -101,13 +100,17 @@ public final class AnsiSyntaxHighlighter {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         final var nextType = tokens.get(next).type();
-        if (nextType == TokenType.CLASS || nextType == TokenType.EFFECT
-                || nextType == TokenType.EXTERNAL || nextType == TokenType.CONTRACT
-                || nextType == TokenType.TYPE || nextType == TokenType.SEALED) return true;
-        return nextType == TokenType.IDENTIFIER && switch (tokens.get(next).lexeme()) {
-            case "once", "scoped", "data", "newtype", "model", "handler" -> true;
-            default -> false;
-        };
+        if (nextType == TokenType.CLASS
+                || nextType == TokenType.EFFECT
+                || nextType == TokenType.EXTERNAL
+                || nextType == TokenType.CONTRACT
+                || nextType == TokenType.TYPE
+                || nextType == TokenType.SEALED) return true;
+        return nextType == TokenType.IDENTIFIER
+                && switch (tokens.get(next).lexeme()) {
+                    case "once", "scoped", "data", "newtype", "model", "handler" -> true;
+                    default -> false;
+                };
     }
 
     private static boolean followsScopedMarker(final List<Token> tokens, final int index) {
@@ -115,9 +118,10 @@ public final class AnsiSyntaxHighlighter {
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
             case FN, MUT, AMPERSAND, CONSTRUCTOR, CLASS -> true;
-            case IDENTIFIER -> describeScopedTypeName(tokens.get(next).lexeme())
-                    || tokens.get(next).lexeme().equals("once")
-                    || tokens.get(next).lexeme().equals("immutable");
+            case IDENTIFIER ->
+                describeScopedTypeName(tokens.get(next).lexeme())
+                        || tokens.get(next).lexeme().equals("once")
+                        || tokens.get(next).lexeme().equals("immutable");
             default -> false;
         };
     }
@@ -129,16 +133,18 @@ public final class AnsiSyntaxHighlighter {
     /// `once` and `borrow` are soft keywords: method modifiers (`once fn`, `borrow fn`, `scoped once
     /// fn`), or parameter, receiver, or result markers before a type name (`once Stream`, `borrow
     /// Box`). A binding or call that happens to be named `once` or `borrow` is not.
-    private static boolean followsAffinityMarker(final List<Token> tokens, final int index,
-                                                 final boolean bindingMarker) {
+    private static boolean followsAffinityMarker(
+            final List<Token> tokens, final int index, final boolean bindingMarker) {
         final var next = nextSignificantIndex(tokens, index);
         if (next < 0) return false;
         return switch (tokens.get(next).type()) {
             case FN, MUT, CONSTRUCTOR, CLASS -> true;
-            case IDENTIFIER -> bindingMarker && describeScopedTypeName(tokens.get(next).lexeme())
-                    || bindingMarker && tokens.get(next).lexeme().equals("scoped")
-                    || bindingMarker && !tokens.get(index).lexeme().equals("borrow")
-                            && tokens.get(next).lexeme().equals("immutable");
+            case IDENTIFIER ->
+                bindingMarker && describeScopedTypeName(tokens.get(next).lexeme())
+                        || bindingMarker && tokens.get(next).lexeme().equals("scoped")
+                        || bindingMarker
+                                && !tokens.get(index).lexeme().equals("borrow")
+                                && tokens.get(next).lexeme().equals("immutable");
             default -> false;
         };
     }
@@ -180,11 +186,13 @@ public final class AnsiSyntaxHighlighter {
                 case GREATER -> genericDepth--;
                 case SHIFT_RIGHT -> genericDepth -= 2;
                 case UNSIGNED_SHIFT_RIGHT -> genericDepth -= 3;
-                default -> { }
+                default -> {}
             }
             if (genericDepth <= 0) {
                 final var body = nextSignificantIndex(tokens, cursor);
-                return genericDepth == 0 && hasConstructorPattern && body >= 0
+                return genericDepth == 0
+                        && hasConstructorPattern
+                        && body >= 0
                         && tokens.get(body).type() == TokenType.LEFT_BRACE;
             }
         }
@@ -233,8 +241,10 @@ public final class AnsiSyntaxHighlighter {
         final var next = nextSignificantIndex(tokens, index);
         if (previous < 0 || next < 0) return false;
         final var previousType = tokens.get(previous).type();
-        if (previousType != TokenType.COLON && previousType != TokenType.PLUS
-                && previousType != TokenType.COMMA && previousType != TokenType.LESS) {
+        if (previousType != TokenType.COLON
+                && previousType != TokenType.PLUS
+                && previousType != TokenType.COMMA
+                && previousType != TokenType.LESS) {
             return false;
         }
         final var nextToken = tokens.get(next);
@@ -248,8 +258,7 @@ public final class AnsiSyntaxHighlighter {
         final var next = nextSignificantIndex(tokens, index);
         if (previous < 0 || next < 0) return false;
         final var nextType = tokens.get(next).type();
-        if (nextType != TokenType.PLUS && nextType != TokenType.COMMA
-                && nextType != TokenType.GREATER) {
+        if (nextType != TokenType.PLUS && nextType != TokenType.COMMA && nextType != TokenType.GREATER) {
             return false;
         }
 
@@ -275,8 +284,9 @@ public final class AnsiSyntaxHighlighter {
 
     private static boolean insideTypeParameterList(final List<Token> tokens, final int index) {
         var nestedTypes = 0;
-        for (var cursor = previousSignificantIndex(tokens, index); cursor >= 0;
-             cursor = previousSignificantIndex(tokens, cursor)) {
+        for (var cursor = previousSignificantIndex(tokens, index);
+                cursor >= 0;
+                cursor = previousSignificantIndex(tokens, cursor)) {
             final var type = tokens.get(cursor).type();
             if (type == TokenType.GREATER) {
                 nestedTypes++;
@@ -351,7 +361,8 @@ public final class AnsiSyntaxHighlighter {
     private static boolean isTypeProjection(final List<Token> tokens, final int index) {
         final var previous = previousSignificantIndex(tokens, index);
         final var next = nextSignificantIndex(tokens, index);
-        return previous >= 0 && next >= 0
+        return previous >= 0
+                && next >= 0
                 && (tokens.get(previous).type() == TokenType.LESS
                         || tokens.get(previous).type() == TokenType.COMMA)
                 && tokens.get(next).type() != TokenType.COMMA
@@ -372,14 +383,14 @@ public final class AnsiSyntaxHighlighter {
 
     private static boolean followsSuffixCategory(final List<Token> tokens, final int index) {
         final var next = nextSignificantIndex(tokens, index);
-        return next >= 0 && tokens.get(next).type() == TokenType.COLON
-                && insideSuffixDeclaration(tokens, index);
+        return next >= 0 && tokens.get(next).type() == TokenType.COLON && insideSuffixDeclaration(tokens, index);
     }
 
     private static boolean followsSuffixStringInput(final List<Token> tokens, final int index) {
         final var previous = previousSignificantIndex(tokens, index);
         final var next = nextSignificantIndex(tokens, index);
-        return previous >= 0 && next >= 0
+        return previous >= 0
+                && next >= 0
                 && tokens.get(previous).type() == TokenType.COLON
                 && tokens.get(next).type() == TokenType.IDENTIFIER
                 && insideSuffixDeclaration(tokens, index);
@@ -387,8 +398,9 @@ public final class AnsiSyntaxHighlighter {
 
     private static boolean insideSuffixDeclaration(final List<Token> tokens, final int index) {
         var nestedBraces = 0;
-        for (var cursor = previousSignificantIndex(tokens, index); cursor >= 0;
-             cursor = previousSignificantIndex(tokens, cursor)) {
+        for (var cursor = previousSignificantIndex(tokens, index);
+                cursor >= 0;
+                cursor = previousSignificantIndex(tokens, cursor)) {
             final var type = tokens.get(cursor).type();
             if (type == TokenType.RIGHT_BRACE) {
                 nestedBraces++;
@@ -399,7 +411,8 @@ public final class AnsiSyntaxHighlighter {
                 }
                 final var name = previousSignificantIndex(tokens, cursor);
                 final var keyword = name < 0 ? -1 : previousSignificantIndex(tokens, name);
-                return name >= 0 && keyword >= 0
+                return name >= 0
+                        && keyword >= 0
                         && tokens.get(name).type() == TokenType.IDENTIFIER
                         && tokens.get(keyword).type() == TokenType.IDENTIFIER
                         && tokens.get(keyword).lexeme().equals("suffix");
@@ -417,8 +430,9 @@ public final class AnsiSyntaxHighlighter {
             if (next < 0 || tokens.get(next).type() != TokenType.IDENTIFIER) return false;
             next = nextSignificantIndex(tokens, next);
         }
-        return next >= 0 && (tokens.get(next).type() == TokenType.EQUAL
-                || tokens.get(next).type() == TokenType.LEFT_BRACE);
+        return next >= 0
+                && (tokens.get(next).type() == TokenType.EQUAL
+                        || tokens.get(next).type() == TokenType.LEFT_BRACE);
     }
 
     private static boolean followsHandleExpression(final List<Token> tokens, final int index) {
@@ -456,7 +470,8 @@ public final class AnsiSyntaxHighlighter {
 
     private static boolean followsSuppressedArm(final List<Token> tokens, final int index) {
         final var next = nextSignificantIndex(tokens, index);
-        return next >= 0 && tokens.get(next).type() == TokenType.IDENTIFIER
+        return next >= 0
+                && tokens.get(next).type() == TokenType.IDENTIFIER
                 && tokens.get(next).lexeme().equals("suppressed");
     }
 
@@ -491,20 +506,111 @@ public final class AnsiSyntaxHighlighter {
             case STRING, CHAR, TRUE, FALSE, NULL -> "32";
             case INT, LONG, DOUBLE, SUFFIXABLE_NUMBER -> "36";
             case LINE_COMMENT, BLOCK_COMMENT -> "90";
-            case AND, ANNOTATION, AS, BREAK, CASE, CLASS, CONTRACT, CONSTRUCTOR, CONTINUE, DEFAULT, ELSE,
-                    EFFECT, EXTENSION, EXTERNAL, FN, FOR, HANDLE, IF, IMPLEMENT, IMPORT,
-                    IN, IS, LET, LOOP, MATCH, MUT, NOT, NAMESPACE, OR, PACKAGE, PATTERN,
-                    OBJECT, PRIVATE, PROPERTY, PUBLIC, PERFORM, PERFORMS, RETURN, SEALED, STATIC,
-                    THEN, THIS, THROWS, TYPE, TYPEOF, UNTIL, UNDER, UNSAFE, USING, WITNESS, WHILE -> "35";
-            case LEFT_PAREN, RIGHT_PAREN, LEFT_BRACE, RIGHT_BRACE, LEFT_BRACKET, RIGHT_BRACKET,
-                    COMMA, SEMICOLON, TILDE, DOT, DOT_DOT, DOT_DOT_LT, ELLIPSIS, COLON, COLON_COLON,
-                    MINUS, MINUS_EQUAL, ARROW, PLUS, PLUS_EQUAL, PERCENT, PERCENT_EQUAL,
-                    SLASH, SLASH_EQUAL, STAR, STAR_EQUAL, PIPE, PIPE_EQUAL, AMPERSAND,
-                    AMPERSAND_EQUAL, CARET, CARET_EQUAL, SHIFT_LEFT, SHIFT_LEFT_EQUAL,
-                    SHIFT_RIGHT, SHIFT_RIGHT_EQUAL, UNSIGNED_SHIFT_RIGHT,
-                    UNSIGNED_SHIFT_RIGHT_EQUAL, BANG, BANG_EQUAL, HUH, HUH_DOT, HUH_HUH,
-                    HUH_HUH_EQUAL, EQUAL, EQUAL_EQUAL, EQUAL_EQUAL_EQUAL, GREATER,
-                    GREATER_EQUAL, LESS, LESS_EQUAL, PIPE_APPLY, PIPE_MAP, PIPE_FILTER,
+            case AND,
+                    ANNOTATION,
+                    AS,
+                    BREAK,
+                    CASE,
+                    CLASS,
+                    CONTRACT,
+                    CONSTRUCTOR,
+                    CONTINUE,
+                    DEFAULT,
+                    ELSE,
+                    EFFECT,
+                    EXTENSION,
+                    EXTERNAL,
+                    FN,
+                    FOR,
+                    HANDLE,
+                    IF,
+                    IMPLEMENT,
+                    IMPORT,
+                    IN,
+                    IS,
+                    LET,
+                    LOOP,
+                    MATCH,
+                    MUT,
+                    NOT,
+                    NAMESPACE,
+                    OR,
+                    PACKAGE,
+                    PATTERN,
+                    OBJECT,
+                    PRIVATE,
+                    PROPERTY,
+                    PUBLIC,
+                    PERFORM,
+                    PERFORMS,
+                    RETURN,
+                    SEALED,
+                    STATIC,
+                    THEN,
+                    THIS,
+                    THROWS,
+                    TYPE,
+                    TYPEOF,
+                    UNTIL,
+                    UNDER,
+                    UNSAFE,
+                    USING,
+                    WITNESS,
+                    WHILE -> "35";
+            case LEFT_PAREN,
+                    RIGHT_PAREN,
+                    LEFT_BRACE,
+                    RIGHT_BRACE,
+                    LEFT_BRACKET,
+                    RIGHT_BRACKET,
+                    COMMA,
+                    SEMICOLON,
+                    TILDE,
+                    DOT,
+                    DOT_DOT,
+                    DOT_DOT_LT,
+                    ELLIPSIS,
+                    COLON,
+                    COLON_COLON,
+                    MINUS,
+                    MINUS_EQUAL,
+                    ARROW,
+                    PLUS,
+                    PLUS_EQUAL,
+                    PERCENT,
+                    PERCENT_EQUAL,
+                    SLASH,
+                    SLASH_EQUAL,
+                    STAR,
+                    STAR_EQUAL,
+                    PIPE,
+                    PIPE_EQUAL,
+                    AMPERSAND,
+                    AMPERSAND_EQUAL,
+                    CARET,
+                    CARET_EQUAL,
+                    SHIFT_LEFT,
+                    SHIFT_LEFT_EQUAL,
+                    SHIFT_RIGHT,
+                    SHIFT_RIGHT_EQUAL,
+                    UNSIGNED_SHIFT_RIGHT,
+                    UNSIGNED_SHIFT_RIGHT_EQUAL,
+                    BANG,
+                    BANG_EQUAL,
+                    HUH,
+                    HUH_DOT,
+                    HUH_HUH,
+                    HUH_HUH_EQUAL,
+                    EQUAL,
+                    EQUAL_EQUAL,
+                    EQUAL_EQUAL_EQUAL,
+                    GREATER,
+                    GREATER_EQUAL,
+                    LESS,
+                    LESS_EQUAL,
+                    PIPE_APPLY,
+                    PIPE_MAP,
+                    PIPE_FILTER,
                     PIPE_BIND -> "33";
             default -> null;
         };
@@ -512,8 +618,16 @@ public final class AnsiSyntaxHighlighter {
 
     private static boolean isCodeModelType(final String name) {
         return switch (name) {
-            case "SourceLocation", "CodeType", "CodeLiteral", "ComparisonOperator", "CodeShape",
-                    "CodeParameter", "CaptureValue", "CodeCapture", "CodeNode", "CodeModel" -> true;
+            case "SourceLocation",
+                    "CodeType",
+                    "CodeLiteral",
+                    "ComparisonOperator",
+                    "CodeShape",
+                    "CodeParameter",
+                    "CaptureValue",
+                    "CodeCapture",
+                    "CodeNode",
+                    "CodeModel" -> true;
             default -> false;
         };
     }

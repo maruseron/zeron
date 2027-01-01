@@ -8,9 +8,7 @@ import com.maruseron.zeron.diagnostic.Diagnostic;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.diagnostic.DiagnosticCode;
 import com.maruseron.zeron.diagnostic.DiagnosticExplanations;
-import com.maruseron.zeron.diagnostic.DiagnosticFormatter;
 import com.maruseron.zeron.diagnostic.DiagnosticRecord;
-import com.maruseron.zeron.diagnostic.ExplanationFormatter;
 import com.maruseron.zeron.diagnostic.RunDiagnostics;
 import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
@@ -22,6 +20,8 @@ import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronLibraryJar;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
+import com.maruseron.zeron.tooling.DiagnosticFormatter;
+import com.maruseron.zeron.tooling.ExplanationFormatter;
 import zeron.runtime.ContinuationProviderLoader;
 
 import java.io.File;
@@ -1064,15 +1064,15 @@ public class Zeron {
         }
     }
 
-    record StandardLibrarySetup(
+    public record StandardLibrarySetup(
             boolean bundleStandardLibrarySources, List<Path> libraryRoots, List<ZeronLibraryIndex> libraries) {
-        StandardLibrarySetup {
+        public StandardLibrarySetup {
             libraryRoots = List.copyOf(libraryRoots);
             libraries = List.copyOf(libraries);
         }
     }
 
-    static StandardLibrarySetup resolveStandardLibrary(final StandardLibraryMode mode, final List<Path> libraryRoots)
+    public static StandardLibrarySetup resolveStandardLibrary(final StandardLibraryMode mode, final List<Path> libraryRoots)
             throws IOException {
         return resolveStandardLibrary(mode, libraryRoots, getZeronCommandHome());
     }
@@ -1210,7 +1210,7 @@ public class Zeron {
         }
     }
 
-    static void validateJavaClassPathRoots(final List<Path> roots) {
+    public static void validateJavaClassPathRoots(final List<Path> roots) {
         for (final var root : roots) {
             if (Files.isDirectory(root)) continue;
             if (Files.isRegularFile(root)
@@ -1337,8 +1337,8 @@ public class Zeron {
     }
 
     public static void error(final Token token, final String message) {
-        reportParseDiagnostic(Diagnostic.atToken(
-                DiagnosticCatalog.EXPECTED_SYNTAX, token, token.span().sourcePath(), message));
+        reportParseDiagnostic(Diagnostic.atSpan(
+                DiagnosticCatalog.EXPECTED_SYNTAX, token.span(), token.span().sourcePath(), message));
     }
 
     public static void reportResolutionError(final ResolutionError error) {

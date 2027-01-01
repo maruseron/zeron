@@ -52,9 +52,9 @@ public final class Compiler {
                             .metadataTypeNames()
                             .contains(contract.name().lexeme())) continue;
             if (contract.name().lexeme().equals(context.mainClassName)) {
-                diagnostics.add(Diagnostic.atToken(
+                diagnostics.add(Diagnostic.atSpan(
                         DiagnosticCatalog.GENERATED_PROGRAM_NAME_CONFLICT,
-                        contract.name(),
+                        contract.name().span(),
                         context.sourcePath(contract.name()),
                         "Contract name conflicts with generated program class: "
                                 + contract.name().lexeme()));
@@ -63,9 +63,9 @@ public final class Compiler {
         for (final var declaration : context.resolution.classes().values()) {
             if (context.metadata.metadataTypeNames().contains(declaration.name().lexeme())) continue;
             if (declaration.name().lexeme().equals(context.mainClassName)) {
-                diagnostics.add(Diagnostic.atToken(
+                diagnostics.add(Diagnostic.atSpan(
                         DiagnosticCatalog.GENERATED_PROGRAM_NAME_CONFLICT,
-                        declaration.name(),
+                        declaration.name().span(),
                         context.sourcePath(declaration.name()),
                         "Class name conflicts with generated program class: "
                                 + declaration.name().lexeme()));

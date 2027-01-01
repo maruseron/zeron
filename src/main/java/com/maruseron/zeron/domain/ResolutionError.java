@@ -21,8 +21,11 @@ public final class ResolutionError extends RuntimeException {
 
     public ResolutionError(DiagnosticCatalog.Entry catalogEntry, Token token, String message, String sourcePath) {
         this(
-                Diagnostic.atToken(
-                        Objects.requireNonNull(catalogEntry), Objects.requireNonNull(token), sourcePath, message),
+                Diagnostic.atSpan(
+                        Objects.requireNonNull(catalogEntry),
+                        Objects.requireNonNull(token).span(),
+                        sourcePath,
+                        message),
                 token);
     }
 
@@ -49,8 +52,11 @@ public final class ResolutionError extends RuntimeException {
             final Token token,
             final String message,
             final DiagnosticHelp help) {
-        final var diagnostic = Diagnostic.atToken(
-                        Objects.requireNonNull(catalogEntry), Objects.requireNonNull(token), null, message)
+        final var diagnostic = Diagnostic.atSpan(
+                        Objects.requireNonNull(catalogEntry),
+                        Objects.requireNonNull(token).span(),
+                        null,
+                        message)
                 .withHelps(List.of(Objects.requireNonNull(help)));
         return new ResolutionError(diagnostic, token);
     }

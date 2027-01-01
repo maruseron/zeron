@@ -2,7 +2,8 @@ package com.maruseron.zeron;
 
 import com.maruseron.zeron.diagnostic.DiagnosticCode;
 import com.maruseron.zeron.diagnostic.DiagnosticExplanations;
-import com.maruseron.zeron.diagnostic.ExplanationFormatter;
+import com.maruseron.zeron.tooling.ExplanationFormatter;
+
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -15,16 +16,15 @@ import static org.junit.Assert.assertTrue;
 public final class ExplainJsonTest {
     @Test
     public void jsonDocumentMatchesTheHumanExplanationBodyAndShape() {
-        final var explanation = DiagnosticExplanations.find(new DiagnosticCode("ZR2014"))
-                .orElseThrow();
+        final var explanation =
+                DiagnosticExplanations.find(new DiagnosticCode("ZR2014")).orElseThrow();
         final var document = ExplainJson.render(explanation);
 
-        assertTrue(document.startsWith("{\"schemaVersion\":1,\"code\":\"ZR2014\","
-                + "\"title\":\"Type mismatch\",\"summary\":\""));
+        assertTrue(document.startsWith(
+                "{\"schemaVersion\":1,\"code\":\"ZR2014\"," + "\"title\":\"Type mismatch\",\"summary\":\""));
         assertTrue(document.contains("\"body\":" + DiagnosticsJson.quote(explanation.body())));
         assertTrue(document.contains("\"relatedCodes\":["));
-        assertEquals(ExplanationFormatter.format(rawMarkdown("errorcode/ZR2014.md"), false),
-                explanation.body());
+        assertEquals(ExplanationFormatter.format(rawMarkdown("errorcode/ZR2014.md"), false), explanation.body());
         assertTrue(document.endsWith("]}\n"));
     }
 
@@ -48,13 +48,11 @@ public final class ExplainJsonTest {
         assertTrue(document, document.contains("\"code\":\"ZR2014\""));
         assertTrue(document, document.contains("\"summary\":"));
         assertTrue(document, document.contains("\"body\":"));
-        assertTrue(error.toString(StandardCharsets.UTF_8)
-                .contains("Unknown Zeron diagnostic code: ZR9999"));
+        assertTrue(error.toString(StandardCharsets.UTF_8).contains("Unknown Zeron diagnostic code: ZR9999"));
     }
 
     private static String rawMarkdown(final String resource) {
-        try (final var stream = ExplainJsonTest.class.getClassLoader()
-                .getResourceAsStream(resource)) {
+        try (final var stream = ExplainJsonTest.class.getClassLoader().getResourceAsStream(resource)) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (final Exception exception) {
             throw new IllegalStateException(exception);

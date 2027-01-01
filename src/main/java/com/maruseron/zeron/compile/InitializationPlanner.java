@@ -9,17 +9,28 @@ import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.TypeDescriptor;
 
 import java.lang.constant.ConstantDesc;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 final class InitializationPlanner {
     /// `order` contains only the values that still need an initializer method. Compile-time
     /// constants are removed from it because their `ConstantValue` attribute is installed by the
     /// JVM before `<clinit>` runs.
-    record Plan(List<Stmt.Var> order,
-                Map<Stmt.Var, String> initializerNames,
-                Map<Stmt.Var, ConstantDesc> constantValues,
-                List<Diagnostic> diagnostics) {
+    record Plan(
+            List<Stmt.Var> order,
+            Map<Stmt.Var, String> initializerNames,
+            Map<Stmt.Var, ConstantDesc> constantValues,
+            List<Diagnostic> diagnostics) {
         Plan {
             order = List.copyOf(order);
             initializerNames = Collections.unmodifiableMap(new IdentityHashMap<>(initializerNames));
@@ -28,10 +39,14 @@ final class InitializationPlanner {
         }
     }
 
-    Plan plan(final List<CompilationUnit> units, final List<Stmt> declarations,
-              final Function<Stmt.Var, TypeDescriptor> valueType) {
-        final var values = declarations.stream().filter(Stmt.Var.class::isInstance)
-                .map(Stmt.Var.class::cast).toList();
+    Plan plan(
+            final List<CompilationUnit> units,
+            final List<Stmt> declarations,
+            final Function<Stmt.Var, TypeDescriptor> valueType) {
+        final var values = declarations.stream()
+                .filter(Stmt.Var.class::isInstance)
+                .map(Stmt.Var.class::cast)
+                .toList();
         final var stableKeys = new IdentityHashMap<Stmt.Var, String>();
         final var initializerNames = new IdentityHashMap<Stmt.Var, String>();
         for (final var unit : units) {
@@ -39,16 +54,18 @@ final class InitializationPlanner {
             for (var index = 0; index < members.size(); index++) {
                 final var declaration = members.get(index).declaration();
                 if (declaration instanceof Stmt.Var variable) {
-                    stableKeys.put(variable, unit.packageName() + "\u0000"
-                            + sourceRootOrder(unit.sourcePath()) + "\u0000"
-                            + Objects.toString(unit.sourcePath(), "") + "\u0000" + index);
-                    initializerNames.put(variable, "$zeron$init$" + variable.name().lexeme());
+                    stableKeys.put(
+                            variable,
+                            unit.packageName() + "\u0000"
+                                    + sourceRootOrder(unit.sourcePath()) + "\u0000"
+                                    + Objects.toString(unit.sourcePath(), "") + "\u0000" + index);
+                    initializerNames.put(
+                            variable, "$zeron$init$" + variable.name().lexeme());
                 }
             }
         }
-        final var orderedValues = values.stream()
-                .sorted(Comparator.comparing(stableKeys::get))
-                .toList();
+        final var orderedValues =
+                values.stream().sorted(Comparator.comparing(stableKeys::get)).toList();
         final var valueSet = Collections.newSetFromMap(new IdentityHashMap<Stmt.Var, Boolean>());
         valueSet.addAll(values);
         final var functions = new LinkedHashMap<String, Stmt.Function>();
@@ -57,7 +74,9 @@ final class InitializationPlanner {
                 if (member.declaration() instanceof Stmt.Function function) {
                     final var functionName = member.namespaceName() == null
                             ? qualifiedName(unit.packageName(), function.name().lexeme())
-                            : NamespaceMembers.qualifiedName(unit.packageName(), member.namespaceName(),
+                            : NamespaceMembers.qualifiedName(
+                                    unit.packageName(),
+                                    member.namespaceName(),
                                     function.name().lexeme());
                     functions.put(functionName, function);
                 }
@@ -67,8 +86,12 @@ final class InitializationPlanner {
         final var dependencies = new IdentityHashMap<Stmt.Var, Set<Stmt.Var>>();
         for (final var value : values) {
             final var valueDependencies = Collections.newSetFromMap(new IdentityHashMap<Stmt.Var, Boolean>());
-            collectDependencies(value.initializer(), valueDependencies, functions,
-                    Collections.newSetFromMap(new IdentityHashMap<>()), valueSet);
+            collectDependencies(
+                    value.initializer(),
+                    valueDependencies,
+                    functions,
+                    Collections.newSetFromMap(new IdentityHashMap<>()),
+                    valueSet);
             dependencies.put(value, valueDependencies);
         }
         final var states = new IdentityHashMap<Stmt.Var, Integer>();
@@ -78,17 +101,16 @@ final class InitializationPlanner {
         final var diagnostics = new ArrayList<Diagnostic>();
         final var sourcePaths = sourcePathByValue(units);
         for (final var value : orderedValues) {
-            visit(value, dependencies, stableKeys, states, stack, result, invalidValues, diagnostics,
-                    sourcePaths);
+            visit(value, dependencies, stableKeys, states, stack, result, invalidValues, diagnostics, sourcePaths);
         }
         final var constantValues = new IdentityHashMap<Stmt.Var, ConstantDesc>();
         for (final var value : result) {
             if (value.mutability() != com.maruseron.zeron.domain.BindingMutability.IMMUTABLE) continue;
-            final var constant = ConstantFolder.constantFieldValue(valueType.apply(value),
-                    value.initializer());
+            final var constant = ConstantFolder.constantFieldValue(valueType.apply(value), value.initializer());
             if (constant != null) constantValues.put(value, constant);
         }
-        final var retained = result.stream().filter(value -> !constantValues.containsKey(value))
+        final var retained = result.stream()
+                .filter(value -> !constantValues.containsKey(value))
                 .toList();
         return new Plan(retained, initializerNames, constantValues, diagnostics);
     }
@@ -141,8 +163,10 @@ final class InitializationPlanner {
             final var newCycle = cycleValues.stream().anyMatch(member -> !invalidValues.contains(member));
             invalidValues.addAll(cycleValues);
             if (newCycle) {
-                diagnostics.add(Diagnostic.atToken(DiagnosticCatalog.TOP_LEVEL_INITIALIZATION_CYCLE,
-                        value.name(), sourcePaths.get(value),
+                diagnostics.add(Diagnostic.atSpan(
+                        DiagnosticCatalog.TOP_LEVEL_INITIALIZATION_CYCLE,
+                        value.name().span(),
+                        sourcePaths.get(value),
                         "Top-level value initialization cycle: " + String.join(" -> ", cycle) + "."));
             }
             return;
@@ -151,8 +175,16 @@ final class InitializationPlanner {
         stack.push(value);
         dependencies.getOrDefault(value, Set.of()).stream()
                 .sorted(Comparator.comparing(stableKeys::get))
-                .forEach(dependency -> visit(dependency, dependencies, stableKeys, states, stack, result,
-                        invalidValues, diagnostics, sourcePaths));
+                .forEach(dependency -> visit(
+                        dependency,
+                        dependencies,
+                        stableKeys,
+                        states,
+                        stack,
+                        result,
+                        invalidValues,
+                        diagnostics,
+                        sourcePaths));
         stack.pop();
         states.put(value, 2);
         if (!invalidValues.contains(value)) result.add(value);
@@ -180,7 +212,8 @@ final class InitializationPlanner {
         }
         if (expression instanceof Expr.Call call && call.resolvedFunctionName() != null) {
             final var function = call.resolvedFunctionDeclaration() instanceof Stmt.Function selected
-                    ? selected : functions.get(call.resolvedFunctionName());
+                    ? selected
+                    : functions.get(call.resolvedFunctionName());
             if (function != null && visitedFunctions.add(function)) {
                 for (final var statement : function.body()) {
                     collectDependencies(statement, dependencies, functions, visitedFunctions, projectValues);
@@ -191,8 +224,10 @@ final class InitializationPlanner {
             collectDependencies(call.namespaceCall(), dependencies, functions, visitedFunctions, projectValues);
         }
         if (expression instanceof Expr.MemberCall call && call.resolvedExtensionMethod() != null) {
-            call.resolvedExtensionMethod().body().forEach(statement ->
-                    collectDependencies(statement, dependencies, functions, visitedFunctions, projectValues));
+            call.resolvedExtensionMethod()
+                    .body()
+                    .forEach(statement ->
+                            collectDependencies(statement, dependencies, functions, visitedFunctions, projectValues));
         }
         for (final var field : expression.getClass().getFields()) {
             try {
@@ -202,7 +237,8 @@ final class InitializationPlanner {
                 } else if (child instanceof List<?> children) {
                     for (final var item : children) {
                         if (item instanceof Expr childExpression) {
-                            collectDependencies(childExpression, dependencies, functions, visitedFunctions, projectValues);
+                            collectDependencies(
+                                    childExpression, dependencies, functions, visitedFunctions, projectValues);
                         } else if (item instanceof Stmt statement) {
                             collectDependencies(statement, dependencies, functions, visitedFunctions, projectValues);
                         }
@@ -233,7 +269,8 @@ final class InitializationPlanner {
                         if (item instanceof Expr expression) {
                             collectDependencies(expression, dependencies, functions, visitedFunctions, projectValues);
                         } else if (item instanceof Stmt childStatement) {
-                            collectDependencies(childStatement, dependencies, functions, visitedFunctions, projectValues);
+                            collectDependencies(
+                                    childStatement, dependencies, functions, visitedFunctions, projectValues);
                         }
                     }
                 }

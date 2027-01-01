@@ -1,17 +1,16 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.diagnostic.Diagnostic;
-import com.maruseron.zeron.diagnostic.DiagnosticHelp;
 import com.maruseron.zeron.diagnostic.DiagnosticRecord;
-import com.maruseron.zeron.diagnostic.Severity;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.CodeAction;
-import org.eclipse.lsp4j.CodeActionParams;
 import org.eclipse.lsp4j.CodeActionKind;
+import org.eclipse.lsp4j.CodeActionParams;
+import org.eclipse.lsp4j.Command;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.CompletionParams;
-import org.eclipse.lsp4j.Command;
 import org.eclipse.lsp4j.DefinitionParams;
 import org.eclipse.lsp4j.DiagnosticRelatedInformation;
 import org.eclipse.lsp4j.DidChangeTextDocumentParams;
@@ -28,12 +27,11 @@ import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SignatureHelp;
 import org.eclipse.lsp4j.SignatureHelpParams;
+import org.eclipse.lsp4j.TextDocumentContentChangeEvent;
 import org.eclipse.lsp4j.TextDocumentEdit;
 import org.eclipse.lsp4j.TextEdit;
-import org.eclipse.lsp4j.TextDocumentContentChangeEvent;
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier;
 import org.eclipse.lsp4j.WorkspaceEdit;
-import org.eclipse.lsp4j.VersionedTextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.TextDocumentService;
@@ -46,8 +44,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -56,8 +54,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 final class ZeronTextDocumentService implements TextDocumentService, AutoCloseable {
     private record OpenDocument(int version, String text, String uri) {}
-    private record RevisionSnapshot(long revision, ProjectAnalysisWorkspace.Snapshot snapshot,
-                                    Map<Path, OpenDocument> documents) {}
+
+    private record RevisionSnapshot(
+            long revision, ProjectAnalysisWorkspace.Snapshot snapshot, Map<Path, OpenDocument> documents) {}
 
     private final ProjectAnalysisWorkspace workspace;
     private final ExecutorService analysisExecutor = Executors.newSingleThreadExecutor(task -> {
@@ -97,8 +96,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             return;
         }
         synchronized (lock) {
-            openDocuments.put(path, new OpenDocument(document.getVersion(), document.getText(),
-                    document.getUri()));
+            openDocuments.put(path, new OpenDocument(document.getVersion(), document.getText(), document.getUri()));
             scheduleAnalysis();
         }
     }
@@ -163,53 +161,71 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
     }
 
     @Override
-    public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(
-            final CompletionParams params) {
-        return withSnapshot(params.getTextDocument().getUri(), snapshot -> {
-            final var path = documentPath(params.getTextDocument().getUri());
-            return Either.forRight(LspFeatures.completion(snapshot, path, params.getPosition()));
-        }, Either.forRight(new CompletionList(false, List.of())));
+    public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(final CompletionParams params) {
+        return withSnapshot(
+                params.getTextDocument().getUri(),
+                snapshot -> {
+                    final var path = documentPath(params.getTextDocument().getUri());
+                    return Either.forRight(LspFeatures.completion(snapshot, path, params.getPosition()));
+                },
+                Either.forRight(new CompletionList(false, List.of())));
     }
 
     @Override
     public CompletableFuture<Hover> hover(final HoverParams params) {
-        return withSnapshot(params.getTextDocument().getUri(), snapshot -> {
-            final var path = documentPath(params.getTextDocument().getUri());
-            return LspFeatures.hover(snapshot, path, params);
-        }, null);
+        return withSnapshot(
+                params.getTextDocument().getUri(),
+                snapshot -> {
+                    final var path = documentPath(params.getTextDocument().getUri());
+                    return LspFeatures.hover(snapshot, path, params);
+                },
+                null);
     }
 
     @Override
     public CompletableFuture<SignatureHelp> signatureHelp(final SignatureHelpParams params) {
-        return withSnapshot(params.getTextDocument().getUri(), snapshot -> {
-            final var path = documentPath(params.getTextDocument().getUri());
-            return LspFeatures.signatureHelp(snapshot, path, params);
-        }, null);
+        return withSnapshot(
+                params.getTextDocument().getUri(),
+                snapshot -> {
+                    final var path = documentPath(params.getTextDocument().getUri());
+                    return LspFeatures.signatureHelp(snapshot, path, params);
+                },
+                null);
     }
 
     @Override
-    public CompletableFuture<Either<List<? extends Location>,
-            List<? extends org.eclipse.lsp4j.LocationLink>>> definition(final DefinitionParams params) {
-        return withSnapshot(params.getTextDocument().getUri(), snapshot -> {
-            final var path = documentPath(params.getTextDocument().getUri());
-            return LspFeatures.definition(snapshot, path, params);
-        }, Either.forLeft(List.of()));
+    public CompletableFuture<Either<List<? extends Location>, List<? extends org.eclipse.lsp4j.LocationLink>>>
+            definition(final DefinitionParams params) {
+        return withSnapshot(
+                params.getTextDocument().getUri(),
+                snapshot -> {
+                    final var path = documentPath(params.getTextDocument().getUri());
+                    return LspFeatures.definition(snapshot, path, params);
+                },
+                Either.forLeft(List.of()));
     }
 
     @Override
     public CompletableFuture<List<Either<Command, CodeAction>>> codeAction(final CodeActionParams params) {
         if (params.getContext() == null) return CompletableFuture.completedFuture(List.of());
         final var uri = params.getTextDocument().getUri();
-        return withSnapshot(uri, snapshot -> {
-            final var path = documentPath(uri);
-            synchronized (lock) {
-                final var document = openDocuments.get(path);
-                final var text = snapshot.sourceText().get(path);
-                if (document == null || text == null || !text.equals(document.text())) return List.of();
-                return codeActions(snapshot, path, document, params.getContext().getDiagnostics(),
-                        params.getContext().getOnly());
-            }
-        }, List.of());
+        return withSnapshot(
+                uri,
+                snapshot -> {
+                    final var path = documentPath(uri);
+                    synchronized (lock) {
+                        final var document = openDocuments.get(path);
+                        final var text = snapshot.sourceText().get(path);
+                        if (document == null || text == null || !text.equals(document.text())) return List.of();
+                        return codeActions(
+                                snapshot,
+                                path,
+                                document,
+                                params.getContext().getDiagnostics(),
+                                params.getContext().getOnly());
+                    }
+                },
+                List.of());
     }
 
     private List<Either<Command, CodeAction>> codeActions(
@@ -219,8 +235,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             final List<org.eclipse.lsp4j.Diagnostic> requestedDiagnostics,
             final List<String> only) {
         if (requestedDiagnostics == null || requestedDiagnostics.isEmpty()) return List.of();
-        if (only != null && !only.isEmpty()
-                && only.stream().noneMatch(kind -> "quickfix".equals(kind))) {
+        if (only != null && !only.isEmpty() && only.stream().noneMatch(kind -> "quickfix".equals(kind))) {
             return List.of();
         }
         final var text = snapshot.sourceText().get(path);
@@ -237,7 +252,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
                     final var edits = new java.util.ArrayList<
                             Either<org.eclipse.lsp4j.TextEdit, org.eclipse.lsp4j.SnippetTextEdit>>();
                     for (final var structuredEdit : suggestion.edits()) {
-                        edits.add(Either.forLeft(insertionEdit(text,
+                        edits.add(Either.forLeft(insertionEdit(
+                                text,
                                 structuredEdit.span().start().offset(),
                                 structuredEdit.span().end().offset(),
                                 structuredEdit.replacement())));
@@ -260,8 +276,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         return List.copyOf(actions);
     }
 
-    private static boolean sameDiagnostic(final org.eclipse.lsp4j.Diagnostic requested,
-                                          final org.eclipse.lsp4j.Diagnostic available) {
+    private static boolean sameDiagnostic(
+            final org.eclipse.lsp4j.Diagnostic requested, final org.eclipse.lsp4j.Diagnostic available) {
         return requested.getCode() != null
                 && requested.getCode().isLeft()
                 && available.getCode() != null
@@ -270,10 +286,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
                 && Objects.equals(requested.getRange(), available.getRange());
     }
 
-    private static TextEdit insertionEdit(final String source,
-                                          final int startOffset,
-                                          final int endOffset,
-                                          final String replacement) {
+    private static TextEdit insertionEdit(
+            final String source, final int startOffset, final int endOffset, final String replacement) {
         if (startOffset != endOffset) {
             return new TextEdit(DocumentCoordinates.rangeAt(source, startOffset, endOffset), replacement);
         }
@@ -285,8 +299,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         final var newline = source.contains("\r\n") ? "\r\n" : "\n";
         if (closingIndent.chars().allMatch(Character::isWhitespace)) {
             final var memberIndent = closingIndent + "    ";
-            final var inserted = indentLines(replacement, memberIndent, newline)
-                    + newline + closingIndent;
+            final var inserted = indentLines(replacement, memberIndent, newline) + newline + closingIndent;
             return new TextEdit(DocumentCoordinates.rangeAt(source, lineStart, startOffset), inserted);
         }
         final var inserted = newline + indentLines(replacement, "    ", newline) + newline;
@@ -299,9 +312,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
                 .collect(java.util.stream.Collectors.joining(newline));
     }
 
-    private <T> CompletableFuture<T> withSnapshot(final String uri,
-                                                  final SnapshotOperation<T> operation,
-                                                  final T empty) {
+    private <T> CompletableFuture<T> withSnapshot(
+            final String uri, final SnapshotOperation<T> operation, final T empty) {
         final Path path;
         try {
             path = documentPath(uri);
@@ -368,8 +380,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         final var future = new CompletableFuture<RevisionSnapshot>();
         final var task = new FutureTask<Void>(() -> {
             try {
-                future.complete(new RevisionSnapshot(requestedRevision, workspace.analyze(overlays),
-                        analyzedDocuments));
+                future.complete(
+                        new RevisionSnapshot(requestedRevision, workspace.analyze(overlays), analyzedDocuments));
             } catch (final IOException | RuntimeException | Error exception) {
                 future.completeExceptionally(exception);
                 throw exception;
@@ -401,13 +413,13 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         if (task != null) task.cancel(true);
     }
 
-    private void publishDiagnostics(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                    final Map<Path, OpenDocument> analyzedDocuments) {
+    private void publishDiagnostics(
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Map<Path, OpenDocument> analyzedDocuments) {
         final var languageClient = client;
         if (languageClient == null) return;
         for (final var diagnostic : snapshot.unassociatedDiagnostics()) {
-            final var message = diagnostic.code() + ": " + diagnostic.primarySpan().sourcePath()
-                    + ": " + diagnostic.message();
+            final var message =
+                    diagnostic.code() + ": " + diagnostic.primarySpan().sourcePath() + ": " + diagnostic.message();
             if (reportedUnassociatedDiagnostics.add(message)) log("Project analysis: " + message);
         }
         for (final var entry : analyzedDocuments.entrySet()) {
@@ -423,15 +435,13 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             final var diagnostics = snapshot.diagnostics().getOrDefault(path, List.of()).stream()
                     .map(diagnostic -> toLspDiagnostic(snapshot, diagnostic, text))
                     .toList();
-            languageClient.publishDiagnostics(new PublishDiagnosticsParams(
-                    analyzed.uri(), diagnostics, analyzed.version()));
+            languageClient.publishDiagnostics(
+                    new PublishDiagnosticsParams(analyzed.uri(), diagnostics, analyzed.version()));
         }
     }
 
     private static org.eclipse.lsp4j.Diagnostic toLspDiagnostic(
-            final ProjectAnalysisWorkspace.Snapshot snapshot,
-            final Diagnostic diagnostic,
-            final String text) {
+            final ProjectAnalysisWorkspace.Snapshot snapshot, final Diagnostic diagnostic, final String text) {
         final var record = DiagnosticRecord.of(diagnostic);
         final var span = record.primarySpan();
         final var start = span.start().offset();
@@ -441,19 +451,22 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             range = DocumentCoordinates.rangeAt(text, start, end);
         } else {
             range = new Range(
-                    new Position(span.start().line() - 1,
+                    new Position(
+                            span.start().line() - 1,
                             Math.max(0, Objects.requireNonNullElse(span.start().column(), 1) - 1)),
-                    new Position(span.end().line() - 1,
+                    new Position(
+                            span.end().line() - 1,
                             Math.max(0, Objects.requireNonNullElse(span.end().column(), 1) - 1)));
         }
         final var result = new org.eclipse.lsp4j.Diagnostic(range, record.message());
         result.setCode(record.code().value());
         result.setSource("zeron");
-        result.setSeverity(switch (record.severity()) {
-            case ERROR -> org.eclipse.lsp4j.DiagnosticSeverity.Error;
-            case WARNING -> org.eclipse.lsp4j.DiagnosticSeverity.Warning;
-            case INFO -> org.eclipse.lsp4j.DiagnosticSeverity.Information;
-        });
+        result.setSeverity(
+                switch (record.severity()) {
+                    case ERROR -> org.eclipse.lsp4j.DiagnosticSeverity.Error;
+                    case WARNING -> org.eclipse.lsp4j.DiagnosticSeverity.Warning;
+                    case INFO -> org.eclipse.lsp4j.DiagnosticSeverity.Information;
+                });
         final var relatedInformation = new java.util.ArrayList<DiagnosticRelatedInformation>();
         for (final var related : record.related()) {
             final var relatedSpan = related.span();
@@ -461,7 +474,8 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
             if (relatedPath == null) continue;
             final var relatedText = snapshot.sourceText().get(relatedPath);
             if (relatedText == null) continue;
-            final var relatedRange = DocumentCoordinates.rangeAt(relatedText,
+            final var relatedRange = DocumentCoordinates.rangeAt(
+                    relatedText,
                     Objects.requireNonNull(relatedSpan.start().offset()),
                     Objects.requireNonNull(relatedSpan.end().offset()));
             relatedInformation.add(new DiagnosticRelatedInformation(
@@ -471,8 +485,7 @@ final class ZeronTextDocumentService implements TextDocumentService, AutoCloseab
         return result;
     }
 
-    private static String applyChange(final String source,
-                                      final TextDocumentContentChangeEvent change) {
+    private static String applyChange(final String source, final TextDocumentContentChangeEvent change) {
         final var range = change.getRange();
         if (range == null) return change.getText();
         final var start = DocumentCoordinates.offsetAt(source, range.getStart());

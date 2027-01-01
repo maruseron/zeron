@@ -1,7 +1,8 @@
 package com.maruseron.zeron.lsp;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.HoverParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -39,13 +40,14 @@ public final class Zep0251LspTest {
                 };
                 """;
         final var incompleteProject = project(incomplete);
-        final var incompleteSnapshot = ProjectAnalysisWorkspace.open(incompleteProject.manifest())
-                .analyze(Map.of());
+        final var incompleteSnapshot =
+                ProjectAnalysisWorkspace.open(incompleteProject.manifest()).analyze(Map.of());
         final var completion = completionAt(incompleteSnapshot, incompleteProject.entry(), incomplete, "k.", 2);
         final var resume = completion.getItems().stream()
-                .filter(item -> item.getLabel().startsWith("resume(")).findFirst()
-                .orElseThrow(() -> new AssertionError("completion=" + completion.getItems()
-                        + " diagnostics=" + incompleteSnapshot.diagnostics()));
+                .filter(item -> item.getLabel().startsWith("resume("))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "completion=" + completion.getItems() + " diagnostics=" + incompleteSnapshot.diagnostics()));
         assertEquals("resume(value: Int)", resume.getLabel());
         assertEquals("Int", resume.getDetail());
 
@@ -60,28 +62,35 @@ public final class Zep0251LspTest {
                 """;
         final var project = project(complete);
         final var snapshot = ProjectAnalysisWorkspace.open(project.manifest()).analyze(Map.of());
-        final var valueCompletion = LspFeatures.completion(snapshot, project.entry(),
-                DocumentCoordinates.positionAt(complete, complete.indexOf("k.resume") + 1));
+        final var valueCompletion = LspFeatures.completion(
+                snapshot, project.entry(), DocumentCoordinates.positionAt(complete, complete.indexOf("k.resume") + 1));
         final var k = valueCompletion.getItems().stream()
-                .filter(candidate -> candidate.getLabel().equals("k")).findFirst()
-                .orElseThrow(() -> new AssertionError("completion=" + valueCompletion.getItems()
-                        + " diagnostics=" + snapshot.diagnostics()));
+                .filter(candidate -> candidate.getLabel().equals("k"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "completion=" + valueCompletion.getItems() + " diagnostics=" + snapshot.diagnostics()));
         assertEquals("Cont<Int, Int>", k.getDetail());
 
-        final var hover = LspFeatures.hover(snapshot, project.entry(), new HoverParams(
-                new TextDocumentIdentifier(project.entry().toUri().toString()),
-                DocumentCoordinates.positionAt(complete, complete.indexOf("k.resume"))));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                project.entry(),
+                new HoverParams(
+                        new TextDocumentIdentifier(project.entry().toUri().toString()),
+                        DocumentCoordinates.positionAt(complete, complete.indexOf("k.resume"))));
         assertNotNull(hover);
-        assertTrue(hover.getContents().getRight().getValue(),
+        assertTrue(
+                hover.getContents().getRight().getValue(),
                 hover.getContents().getRight().getValue().contains("value k: Cont<Int, Int>"));
     }
 
-    private static CompletionList completionAt(final ProjectAnalysisWorkspace.Snapshot snapshot,
-                                               final Path path, final String source,
-                                               final String searchedText, final int relativeOffset) {
+    private static CompletionList completionAt(
+            final ProjectAnalysisWorkspace.Snapshot snapshot,
+            final Path path,
+            final String source,
+            final String searchedText,
+            final int relativeOffset) {
         final var offset = source.indexOf(searchedText);
-        return LspFeatures.completion(snapshot, path,
-                DocumentCoordinates.positionAt(source, offset + relativeOffset));
+        return LspFeatures.completion(snapshot, path, DocumentCoordinates.positionAt(source, offset + relativeOffset));
     }
 
     private ProjectFiles project(final String source) throws Exception {

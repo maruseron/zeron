@@ -7,7 +7,7 @@ package com.maruseron.zeron;
  * standard-library artifact bundled with the installation and falls back to the bundled sources
  * when no artifact is available, which keeps source checkouts and tests working.
  */
-enum StandardLibraryMode {
+public enum StandardLibraryMode {
     DEFAULT,
     SOURCE,
     COMPILED

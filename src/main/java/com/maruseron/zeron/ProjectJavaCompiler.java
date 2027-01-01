@@ -6,11 +6,6 @@ import com.maruseron.zeron.diagnostic.Severity;
 import com.maruseron.zeron.diagnostic.SourcePosition;
 import com.maruseron.zeron.diagnostic.SourceSpan;
 
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
@@ -22,20 +17,27 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 
 /// Compiles project-local Java source roots with the in-process JDK compiler and derives the
 /// effective Java classpath that project builds, tests, and runtime launches consume.
-final class ProjectJavaCompiler {
+public final class ProjectJavaCompiler {
     private static final String GENERATED_DIRECTORY = "java";
 
     private ProjectJavaCompiler() {}
 
-    static Path generatedClassDirectory(final Path targetOutputDirectory) {
-        return targetOutputDirectory.resolve(GENERATED_DIRECTORY).toAbsolutePath().normalize();
+    public static Path generatedClassDirectory(final Path targetOutputDirectory) {
+        return targetOutputDirectory
+                .resolve(GENERATED_DIRECTORY)
+                .toAbsolutePath()
+                .normalize();
     }
 
-    static List<Path> effectiveJavaClassPath(final Path targetOutputDirectory,
-                                             final List<Path> configuredRoots) {
+    static List<Path> effectiveJavaClassPath(final Path targetOutputDirectory, final List<Path> configuredRoots) {
         final var entries = new ArrayList<Path>();
         final var generated = generatedClassDirectory(targetOutputDirectory);
         if (Files.isDirectory(generated)) entries.add(generated);
@@ -48,9 +50,9 @@ final class ProjectJavaCompiler {
     /// Compiles every `.java` file under the configured roots into the target's generated Java
     /// directory. Returns true for an empty configuration or a no-op root, and false after
     /// reporting Java compiler errors.
-    static boolean compile(final List<Path> sourceRoots,
-                           final List<Path> configuredClassPathRoots,
-                           final Path targetOutputDirectory) throws IOException {
+    static boolean compile(
+            final List<Path> sourceRoots, final List<Path> configuredClassPathRoots, final Path targetOutputDirectory)
+            throws IOException {
         if (sourceRoots.isEmpty()) return true;
         final var sources = discoverSources(sourceRoots);
         if (sources.isEmpty()) return true;
@@ -63,13 +65,16 @@ final class ProjectJavaCompiler {
                     Severity.ERROR,
                     "Java source compilation failed: the running JDK does not provide a Java compiler.",
                     SourceSpan.line(null, 1),
-                    List.of(), List.of(), List.of(), List.of()));
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of()));
             return false;
         }
         final var diagnostics = new DiagnosticCollector<JavaFileObject>();
         boolean succeeded;
-        try (final StandardJavaFileManager fileManager = compiler.getStandardFileManager(
-                diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
+        try (final StandardJavaFileManager fileManager =
+                compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
             final var options = new ArrayList<String>();
             options.add("-d");
             options.add(generatedDirectory.toString());
@@ -79,15 +84,13 @@ final class ProjectJavaCompiler {
                 classPath.add(root.toAbsolutePath().normalize());
             }
             final var normalizedSources = sources.stream()
-                    .map(source -> source.toAbsolutePath().normalize()).toList();
+                    .map(source -> source.toAbsolutePath().normalize())
+                    .toList();
             options.add("-classpath");
-            options.add(classPath.isEmpty()
-                    ? generatedDirectory.toString()
-                    : joinPaths(classPath));
+            options.add(classPath.isEmpty() ? generatedDirectory.toString() : joinPaths(classPath));
             final var units = fileManager.getJavaFileObjectsFromPaths(normalizedSources);
             try {
-                final var task = compiler.getTask(null, fileManager, diagnostics, options,
-                        null, units);
+                final var task = compiler.getTask(null, fileManager, diagnostics, options, null, units);
                 succeeded = Boolean.TRUE.equals(task.call());
             } catch (final RuntimeException exception) {
                 Zeron.reportCompilationDiagnostic(new Diagnostic(
@@ -95,7 +98,10 @@ final class ProjectJavaCompiler {
                         Severity.ERROR,
                         "Java source compilation failed: " + messageOf(exception),
                         SourceSpan.line(null, 1),
-                        List.of(), List.of(), List.of(), List.of()));
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of()));
                 return false;
             }
         }
@@ -111,15 +117,18 @@ final class ProjectJavaCompiler {
                     Severity.ERROR,
                     "Java source compilation failed.",
                     SourceSpan.line(null, 1),
-                    List.of(), List.of(), List.of(), List.of()));
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of()));
             return false;
         }
         return succeeded && !reportedError;
     }
 
     private static List<Path> discoverSources(final List<Path> roots) throws IOException {
-        final var sources = new TreeSet<Path>(Comparator.comparing(
-                path -> path.toString().replace('\\', '/')));
+        final var sources =
+                new TreeSet<Path>(Comparator.comparing(path -> path.toString().replace('\\', '/')));
         for (final var root : roots) {
             try (final var paths = Files.walk(root)) {
                 paths.filter(Files::isRegularFile)
@@ -131,24 +140,22 @@ final class ProjectJavaCompiler {
         return List.copyOf(sources);
     }
 
-    private static void reportJavaError(
-            final javax.tools.Diagnostic<? extends JavaFileObject> diagnostic) {
+    private static void reportJavaError(final javax.tools.Diagnostic<? extends JavaFileObject> diagnostic) {
         final var sourcePath = sourcePath(diagnostic.getSource());
         final var source = sourcePath == null ? null : readSource(sourcePath);
         final var pathText = sourcePath == null ? null : sourcePath.toString();
         final var line = diagnostic.getLineNumber() > 0 ? (int) diagnostic.getLineNumber() : 1;
-        final var column = diagnostic.getColumnNumber() > 0
-                ? (int) diagnostic.getColumnNumber() : 1;
+        final var column = diagnostic.getColumnNumber() > 0 ? (int) diagnostic.getColumnNumber() : 1;
         final var startOffset = source == null ? 0 : offsetAt(source, line, column);
         var endOffset = diagnostic.getEndPosition() >= 0 && source != null
-                ? (int) Math.min(diagnostic.getEndPosition(), source.length()) : -1;
+                ? (int) Math.min(diagnostic.getEndPosition(), source.length())
+                : -1;
         if (source == null) endOffset = Math.max(0, startOffset + 1);
-        if (endOffset < startOffset) endOffset = Math.min(
-                source == null ? Integer.MAX_VALUE : source.length(), startOffset + 1);
+        if (endOffset < startOffset)
+            endOffset = Math.min(source == null ? Integer.MAX_VALUE : source.length(), startOffset + 1);
         final var start = new SourcePosition(line, column, startOffset);
-        final var end = source == null
-                ? new SourcePosition(line, column, endOffset)
-                : positionAtOffset(source, endOffset);
+        final var end =
+                source == null ? new SourcePosition(line, column, endOffset) : positionAtOffset(source, endOffset);
         if (pathText != null && source != null) Zeron.rememberSource(pathText, source);
         var message = diagnostic.getMessage(Locale.ROOT);
         if (message == null || message.isBlank()) message = "Java source compilation error.";
@@ -157,7 +164,10 @@ final class ProjectJavaCompiler {
                 Severity.ERROR,
                 message,
                 new SourceSpan(pathText, start, end),
-                List.of(), List.of(), List.of(), List.of()));
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()));
     }
 
     private static Path sourcePath(final JavaFileObject source) {
@@ -192,8 +202,10 @@ final class ProjectJavaCompiler {
             offset++;
         }
         var remaining = Math.max(0, column - 1);
-        while (remaining > 0 && offset < source.length()
-                && source.charAt(offset) != '\n' && source.charAt(offset) != '\r') {
+        while (remaining > 0
+                && offset < source.length()
+                && source.charAt(offset) != '\n'
+                && source.charAt(offset) != '\r') {
             offset++;
             remaining--;
         }
@@ -224,7 +236,6 @@ final class ProjectJavaCompiler {
 
     private static String messageOf(final Throwable throwable) {
         final var message = throwable.getMessage();
-        return message == null || message.isBlank()
-                ? throwable.getClass().getSimpleName() : message;
+        return message == null || message.isBlank() ? throwable.getClass().getSimpleName() : message;
     }
 }

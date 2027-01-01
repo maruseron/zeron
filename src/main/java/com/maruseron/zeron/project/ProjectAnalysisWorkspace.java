@@ -1,5 +1,9 @@
-package com.maruseron.zeron;
+package com.maruseron.zeron.project;
 
+import com.maruseron.zeron.ProjectJavaCompiler;
+import com.maruseron.zeron.ProjectManifest;
+import com.maruseron.zeron.StandardLibraryMode;
+import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;

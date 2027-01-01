@@ -1,7 +1,6 @@
 package com.maruseron.zeron.lsp;
 
 import com.maruseron.zeron.CompiledStandardLibraryFixture;
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.TestPaths;
 import com.maruseron.zeron.Zeron;
 import com.maruseron.zeron.ast.Parser;
@@ -10,6 +9,7 @@ import com.maruseron.zeron.compile.CompilationService;
 import com.maruseron.zeron.diagnostic.DiagnosticCatalog;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
 import com.maruseron.zeron.domain.ZeronVersions;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.scan.Scanner;
 
 import org.eclipse.lsp4j.CodeActionContext;

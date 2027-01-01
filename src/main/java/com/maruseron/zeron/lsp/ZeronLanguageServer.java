@@ -1,6 +1,7 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.CompletionOptions;
 import org.eclipse.lsp4j.InitializeParams;
 import org.eclipse.lsp4j.InitializeResult;
@@ -70,10 +71,11 @@ final class ZeronLanguageServer implements LanguageServer, LanguageClientAware, 
     @Override
     public WorkspaceService getWorkspaceService() {
         return new WorkspaceService() {
-            @Override public void didChangeConfiguration(
-                    final org.eclipse.lsp4j.DidChangeConfigurationParams params) {}
-            @Override public void didChangeWatchedFiles(
-                    final org.eclipse.lsp4j.DidChangeWatchedFilesParams params) {}
+            @Override
+            public void didChangeConfiguration(final org.eclipse.lsp4j.DidChangeConfigurationParams params) {}
+
+            @Override
+            public void didChangeWatchedFiles(final org.eclipse.lsp4j.DidChangeWatchedFilesParams params) {}
         };
     }
 

@@ -1,6 +1,7 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.HoverParams;
 import org.eclipse.lsp4j.SignatureHelpParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -9,7 +10,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.Assert.assertFalse;
@@ -43,14 +43,15 @@ public final class ParameterRefinementLspTest {
                 stdlib = "source"
                 """);
         final var workspace = ProjectAnalysisWorkspace.open(manifest);
-        final var initial = workspace.analyze(java.util.Map.of(
-                entry, new ProjectAnalysisWorkspace.Overlay(1, source)));
+        final var initial = workspace.analyze(java.util.Map.of(entry, new ProjectAnalysisWorkspace.Overlay(1, source)));
         final var refinement = initial.diagnostics().get(entry).stream()
                 .filter(diagnostic -> diagnostic.code().value().equals("ZR2054"))
-                .findFirst().orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(initial.diagnostics().toString()));
         final var span = refinement.primarySpan();
         final var diagnostic = new org.eclipse.lsp4j.Diagnostic(
-                DocumentCoordinates.rangeAt(source, span.start().offset(), span.end().offset()),
+                DocumentCoordinates.rangeAt(
+                        source, span.start().offset(), span.end().offset()),
                 refinement.message());
         diagnostic.setCode(refinement.code().value());
         try (final var service = new ZeronTextDocumentService(workspace)) {
@@ -65,18 +66,22 @@ public final class ParameterRefinementLspTest {
             assertFalse(actions.toString(), actions.isEmpty());
             final var action = actions.getFirst().getRight();
             assertTrue(action.getTitle(), action.getTitle().contains("Guard call with '0 < amount'"));
-            final var documentEdit = action.getEdit().getDocumentChanges().getFirst().getLeft();
+            final var documentEdit =
+                    action.getEdit().getDocumentChanges().getFirst().getLeft();
             final var edit = documentEdit.getEdits().getFirst().getLeft();
-            final var start = DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
+            final var start =
+                    DocumentCoordinates.offsetAt(source, edit.getRange().getStart());
             final var end = DocumentCoordinates.offsetAt(source, edit.getRange().getEnd());
             final var updated = source.substring(0, start) + edit.getNewText() + source.substring(end);
             assertTrue(updated, updated.contains("if (0 < amount)"));
             assertTrue(updated, updated.contains("requirePositive(amount)"));
-            final var afterEdit = workspace.analyze(java.util.Map.of(
-                    entry, new ProjectAnalysisWorkspace.Overlay(2, updated)));
-            assertTrue(afterEdit.diagnostics().toString(), afterEdit.diagnostics().getOrDefault(
-                    entry, List.of()).stream().noneMatch(candidate ->
-                    candidate.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR));
+            final var afterEdit =
+                    workspace.analyze(java.util.Map.of(entry, new ProjectAnalysisWorkspace.Overlay(2, updated)));
+            assertTrue(
+                    afterEdit.diagnostics().toString(),
+                    afterEdit.diagnostics().getOrDefault(entry, List.of()).stream()
+                            .noneMatch(candidate ->
+                                    candidate.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR));
         }
     }
 
@@ -111,43 +116,55 @@ public final class ParameterRefinementLspTest {
                 stdlib = "source"
                 """);
         final var snapshot = ProjectAnalysisWorkspace.open(manifest).analyze(java.util.Map.of());
-        assertTrue(snapshot.diagnostics().toString(), snapshot.diagnostics().getOrDefault(entry,
-                java.util.List.of()).stream().noneMatch(diagnostic ->
-                diagnostic.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR));
+        assertTrue(
+                snapshot.diagnostics().toString(),
+                snapshot.diagnostics().getOrDefault(entry, java.util.List.of()).stream()
+                        .noneMatch(
+                                diagnostic -> diagnostic.severity() == com.maruseron.zeron.diagnostic.Severity.ERROR));
 
         final var callStart = source.indexOf("return requirePositive") + "return ".length();
-        final var hover = LspFeatures.hover(snapshot, entry, new HoverParams(
-                new TextDocumentIdentifier(entry.toUri().toString()),
-                DocumentCoordinates.positionAt(source, callStart)));
+        final var hover = LspFeatures.hover(
+                snapshot,
+                entry,
+                new HoverParams(
+                        new TextDocumentIdentifier(entry.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, callStart)));
         assertNotNull(hover);
         final var hoverText = hover.getContents().getRight().getValue();
         assertTrue(hoverText, hoverText.contains("refinement: where value: 0 < value"));
         assertTrue(hoverText, hoverText.contains("entry fact: value: 0 < value"));
 
-        final var parameterHover = LspFeatures.hover(snapshot, entry, new HoverParams(
-                new TextDocumentIdentifier(entry.toUri().toString()),
-                DocumentCoordinates.positionAt(source,
-                        source.indexOf("value: Int where") + 1)));
+        final var parameterHover = LspFeatures.hover(
+                snapshot,
+                entry,
+                new HoverParams(
+                        new TextDocumentIdentifier(entry.toUri().toString()),
+                        DocumentCoordinates.positionAt(source, source.indexOf("value: Int where") + 1)));
         assertNotNull(parameterHover);
         final var parameterText = parameterHover.getContents().getRight().getValue();
         assertTrue(parameterText, parameterText.contains("refinement: where value: 0 < value"));
 
-        final var signature = LspFeatures.signatureHelp(snapshot, entry, new SignatureHelpParams(
-                new TextDocumentIdentifier(entry.toUri().toString()),
-                DocumentCoordinates.positionAt(source,
-                        source.indexOf("return requirePositive") + "return requirePositive(".length())));
+        final var signature = LspFeatures.signatureHelp(
+                snapshot,
+                entry,
+                new SignatureHelpParams(
+                        new TextDocumentIdentifier(entry.toUri().toString()),
+                        DocumentCoordinates.positionAt(
+                                source,
+                                source.indexOf("return requirePositive") + "return requirePositive(".length())));
         assertNotNull(signature);
         final var label = signature.getSignatures().getFirst().getLabel();
         assertTrue(label, label.contains("requirePositive"));
         assertTrue(label, label.contains("where value: 0 < value"));
 
-        final var completionStart = source.indexOf("return requirePositive(amount);",
-                source.indexOf("fn complete")) + "return ".length();
-        final var completions = LspFeatures.completion(snapshot, entry,
-                DocumentCoordinates.positionAt(source, completionStart + 3));
+        final var completionStart =
+                source.indexOf("return requirePositive(amount);", source.indexOf("fn complete")) + "return ".length();
+        final var completions =
+                LspFeatures.completion(snapshot, entry, DocumentCoordinates.positionAt(source, completionStart + 3));
         final var item = completions.getItems().stream()
                 .filter(candidate -> candidate.getLabel().startsWith("requirePositive"))
-                .findFirst().orElse(null);
+                .findFirst()
+                .orElse(null);
         assertNotNull("Expected requirePositive completion: " + completions.getItems(), item);
         assertTrue(item.getLabel(), item.getLabel().contains("where value: 0 < value"));
         assertTrue(item.getDetail(), item.getDetail().contains("where value: 0 < value"));

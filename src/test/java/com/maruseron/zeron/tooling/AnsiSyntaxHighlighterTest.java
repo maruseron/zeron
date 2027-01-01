@@ -1,4 +1,4 @@
-package com.maruseron.zeron.diagnostic;
+package com.maruseron.zeron.tooling;
 
 import org.junit.Test;
 
@@ -9,8 +9,7 @@ import static org.junit.Assert.assertTrue;
 public class AnsiSyntaxHighlighterTest {
     @Test
     public void highlightsCurrentLiteralAndKeywordTokens() {
-        final var highlighted = AnsiSyntaxHighlighter.highlight(
-                "'x' 42L object throws unsafe using");
+        final var highlighted = AnsiSyntaxHighlighter.highlight("'x' 42L object throws unsafe using");
 
         assertTrue(highlighted.contains(AnsiColor.apply("'x'", "32")));
         assertTrue(highlighted.contains(AnsiColor.apply("42L", "36")));
@@ -22,8 +21,7 @@ public class AnsiSyntaxHighlighterTest {
 
     @Test
     public void keepsHighlightingAfterCharacterLiteralContainingDoubleQuote() {
-        final var highlighted = AnsiSyntaxHighlighter.highlight(
-                "let quote: Char = '\"'; let text = \"ok\";");
+        final var highlighted = AnsiSyntaxHighlighter.highlight("let quote: Char = '\"'; let text = \"ok\";");
 
         assertTrue(highlighted.contains(AnsiColor.apply("'\"'", "32")));
         assertTrue(highlighted.contains(AnsiColor.apply("\"ok\"", "32")));

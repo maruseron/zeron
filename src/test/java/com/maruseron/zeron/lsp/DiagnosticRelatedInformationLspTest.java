@@ -1,6 +1,7 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
+
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
 import org.eclipse.lsp4j.MessageActionItem;
 import org.eclipse.lsp4j.MessageParams;
@@ -54,14 +55,15 @@ public final class DiagnosticRelatedInformationLspTest {
         try {
             server.connect(client);
             final var uri = entry.toUri().toString();
-            server.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(
-                    new TextDocumentItem(uri, "zeron", 1, source)));
+            server.getTextDocumentService()
+                    .didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(uri, "zeron", 1, source)));
 
             PublishDiagnosticsParams published = null;
             final var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (System.nanoTime() < deadline) {
                 final var candidate = client.diagnostics.poll(100, TimeUnit.MILLISECONDS);
-                if (candidate != null && candidate.getUri().equals(uri)
+                if (candidate != null
+                        && candidate.getUri().equals(uri)
                         && !candidate.getDiagnostics().isEmpty()) {
                     published = candidate;
                     break;
@@ -73,15 +75,22 @@ public final class DiagnosticRelatedInformationLspTest {
                     .filter(item -> item.getCode() != null
                             && item.getCode().isLeft()
                             && "ZR2068".equals(item.getCode().getLeft()))
-                    .findFirst().orElseThrow();
+                    .findFirst()
+                    .orElseThrow();
             assertNotNull(diagnostic.getRelatedInformation());
             final var related = diagnostic.getRelatedInformation();
             assertFalse(related.isEmpty());
-            assertTrue(related.toString(), related.stream()
-                    .anyMatch(info -> info.getMessage().contains("field 'items'")));
-            assertTrue(related.toString(), related.stream()
-                    .anyMatch(info -> "file".equalsIgnoreCase(
-                            java.net.URI.create(info.getLocation().getUri()).getScheme())));
+            assertTrue(
+                    related.toString(),
+                    related.stream().anyMatch(info -> info.getMessage().contains("field 'items'")));
+            assertTrue(
+                    related.toString(),
+                    related.stream()
+                            .anyMatch(info -> "file"
+                                    .equalsIgnoreCase(java.net
+                                            .URI
+                                            .create(info.getLocation().getUri())
+                                            .getScheme())));
             assertEquals("zeron", diagnostic.getSource());
         } finally {
             server.close();
@@ -89,18 +98,25 @@ public final class DiagnosticRelatedInformationLspTest {
     }
 
     private static final class RecordingClient implements LanguageClient {
-        private final BlockingQueue<PublishDiagnosticsParams> diagnostics =
-                new LinkedBlockingQueue<>();
+        private final BlockingQueue<PublishDiagnosticsParams> diagnostics = new LinkedBlockingQueue<>();
 
-        @Override public void telemetryEvent(final Object object) {}
-        @Override public void publishDiagnostics(final PublishDiagnosticsParams params) {
+        @Override
+        public void telemetryEvent(final Object object) {}
+
+        @Override
+        public void publishDiagnostics(final PublishDiagnosticsParams params) {
             diagnostics.add(params);
         }
-        @Override public void showMessage(final MessageParams params) {}
-        @Override public CompletableFuture<MessageActionItem> showMessageRequest(
-                final ShowMessageRequestParams params) {
+
+        @Override
+        public void showMessage(final MessageParams params) {}
+
+        @Override
+        public CompletableFuture<MessageActionItem> showMessageRequest(final ShowMessageRequestParams params) {
             return CompletableFuture.completedFuture(null);
         }
-        @Override public void logMessage(final MessageParams params) {}
+
+        @Override
+        public void logMessage(final MessageParams params) {}
     }
 }

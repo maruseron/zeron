@@ -1,4 +1,4 @@
-package com.maruseron.zeron.diagnostic;
+package com.maruseron.zeron.tooling;
 
 final class AnsiColor {
     static final String RESET = "\u001b[0m";

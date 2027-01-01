@@ -1,6 +1,5 @@
 package com.maruseron.zeron.lsp;
 
-import com.maruseron.zeron.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.analize.ResolutionResult;
 import com.maruseron.zeron.api.PublicMemberCatalog;
 import com.maruseron.zeron.ast.CompilationUnit;
@@ -28,6 +27,7 @@ import com.maruseron.zeron.domain.TypeParameterDescriptor;
 import com.maruseron.zeron.domain.TypeProjectionDescriptor;
 import com.maruseron.zeron.domain.TypeSubstitution;
 import com.maruseron.zeron.domain.ZeronLibraryIndex;
+import com.maruseron.zeron.project.ProjectAnalysisWorkspace;
 import com.maruseron.zeron.scan.Scanner;
 import com.maruseron.zeron.scan.Token;
 import com.maruseron.zeron.scan.TokenType;

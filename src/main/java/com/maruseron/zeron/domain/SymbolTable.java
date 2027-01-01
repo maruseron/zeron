@@ -250,9 +250,9 @@ public final class SymbolTable<D> {
             // Implicit receivers (`this`) are compiler-generated and cannot be renamed, so a nested
             // receiver shadowing an outer one is not actionable for the user.
             if (reportShadowing && !name.lexeme().equals("_") && name.type() != TokenType.THIS) {
-                diagnostics.lint(Diagnostic.atToken(
+                diagnostics.lint(Diagnostic.atSpan(
                         DiagnosticCatalog.SHADOWED_LOCAL,
-                        name,
+                        name.span(),
                         name.span().sourcePath(),
                         "Local '" + name.lexeme() + "' shadows an outer declaration."));
             }

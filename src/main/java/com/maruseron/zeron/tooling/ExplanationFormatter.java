@@ -1,4 +1,4 @@
-package com.maruseron.zeron.diagnostic;
+package com.maruseron.zeron.tooling;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -83,20 +83,19 @@ public final class ExplanationFormatter {
         output.append(System.lineSeparator());
     }
 
-    private static void appendCodeBlock(final StringBuilder output,
-                                        final ArrayList<String> lines,
-                                        final String language,
-                                        final boolean colorizeZeronCode) {
+    private static void appendCodeBlock(
+            final StringBuilder output,
+            final ArrayList<String> lines,
+            final String language,
+            final boolean colorizeZeronCode) {
         while (!lines.isEmpty() && lines.getLast().isBlank()) lines.removeLast();
         if (lines.isEmpty()) return;
         appendBlankLine(output);
         final var source = String.join("\n", lines);
-        final var rendered = colorizeZeronCode && language.equals("zeron")
-                ? AnsiSyntaxHighlighter.highlight(source)
-                : source;
+        final var rendered =
+                colorizeZeronCode && language.equals("zeron") ? AnsiSyntaxHighlighter.highlight(source) : source;
         for (final var line : rendered.split("\n", -1)) {
-            output.append(line.isEmpty() ? "" : "    " + line)
-                    .append(System.lineSeparator());
+            output.append(line.isEmpty() ? "" : "    " + line).append(System.lineSeparator());
         }
     }
 
@@ -106,9 +105,10 @@ public final class ExplanationFormatter {
 
     private static void appendBlankLine(final StringBuilder output) {
         final var lineSeparator = System.lineSeparator();
-        if (!output.isEmpty() && (output.length() < lineSeparator.length() * 2
-                || !output.substring(output.length() - lineSeparator.length() * 2)
-                        .equals(lineSeparator + lineSeparator))) {
+        if (!output.isEmpty()
+                && (output.length() < lineSeparator.length() * 2
+                        || !output.substring(output.length() - lineSeparator.length() * 2)
+                                .equals(lineSeparator + lineSeparator))) {
             output.append(System.lineSeparator());
         }
     }

@@ -1,7 +1,5 @@
 package com.maruseron.zeron.diagnostic;
 
-import com.maruseron.zeron.scan.Token;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,13 +27,14 @@ public record Diagnostic(
 
     /// Compatibility constructor for diagnostics without structured suggestions. New code that has
     /// the semantic facts for a repair should use the eight-argument form.
-    public Diagnostic(final DiagnosticCode code,
-                      final Severity severity,
-                      final String message,
-                      final SourceSpan primarySpan,
-                      final List<DiagnosticLabel> labels,
-                      final List<DiagnosticNote> notes,
-                      final List<DiagnosticHelp> helps) {
+    public Diagnostic(
+            final DiagnosticCode code,
+            final Severity severity,
+            final String message,
+            final SourceSpan primarySpan,
+            final List<DiagnosticLabel> labels,
+            final List<DiagnosticNote> notes,
+            final List<DiagnosticHelp> helps) {
         this(code, severity, message, primarySpan, labels, notes, helps, List.of());
     }
 
@@ -61,15 +60,12 @@ public record Diagnostic(
         return suggestion.isDetermined() ? Optional.of(suggestion) : Optional.empty();
     }
 
-    public static Diagnostic atToken(final DiagnosticCatalog.Entry entry,
-                                     final Token token,
-                                     final String sourcePath,
-                                     final String message) {
-        final var tokenSpan = token.span();
-        final var span = tokenSpan.sourcePath() != null || sourcePath == null
-                ? tokenSpan
-                : new SourceSpan(sourcePath, tokenSpan.start(), tokenSpan.end());
-        return new Diagnostic(entry.code(), entry.severity(), message, span,
-                List.of(), List.of(), List.of(), List.of());
+    public static Diagnostic atSpan(
+            final DiagnosticCatalog.Entry entry, final SourceSpan span, final String sourcePath, final String message) {
+        final var resolvedSpan = span.sourcePath() != null || sourcePath == null
+                ? span
+                : new SourceSpan(sourcePath, span.start(), span.end());
+        return new Diagnostic(
+                entry.code(), entry.severity(), message, resolvedSpan, List.of(), List.of(), List.of(), List.of());
     }
 }

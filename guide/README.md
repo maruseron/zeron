@@ -6,6 +6,7 @@ Note: do not use the numbers preceding a file name as a chapter order. They're c
 
 1. [Install Zeron and create a project](01-install-and-create-a-project.md)
 1. [Your first program](02-your-first-program.md)
+1. [The REPL](03-the-repl.md)
 1. [Values, types, and variables](04-values-types-and-variables.md)
 1. [Expressions and control flow](05-expressions-and-control-flow.md)
 
@@ -67,7 +68,7 @@ Note: do not use the numbers preceding a file name as a chapter order. They're c
 
 ## Addendum
 
-1. [The REPL](03-the-repl.md)
+1. [The REPL in depth](49-the-repl-in-depth.md)
 1. [Why unit?](35-why-unit.md)
 1. [Contract derivation](38-contract-derivation.md)
 1. [Style and API conventions](../documents/developer_guides/style-conventions.md)

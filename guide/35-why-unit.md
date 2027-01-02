@@ -1,5 +1,5 @@
 # Why unit?
-<- [Previous: The REPL](03-the-repl.md) | [Guide index](README.md) | [Next: Contract derivation](38-contract-derivation.md) ->
+<- [Previous: The REPL in depth](49-the-repl-in-depth.md) | [Guide index](README.md) | [Next: Contract derivation](38-contract-derivation.md) ->
 
 If you're familiar with a language like C, Java, or C#, then you are also most likely used to the
 type `void` as the "this function returns nothing" type. While this is undoubtedly useful, there
@@ -148,4 +148,4 @@ In conclusion, `Unit` isn't a particularly sophisticated concept. If anything, i
 opposite: it follows the same rules as every other type, and formalizes nothing-valued returns
 into the type system.
 
-<- [Previous: The REPL](03-the-repl.md) | [Guide index](README.md) | [Next: Contract derivation](38-contract-derivation.md) ->
+<- [Previous: The REPL in depth](49-the-repl-in-depth.md) | [Guide index](README.md) | [Next: Contract derivation](38-contract-derivation.md) ->

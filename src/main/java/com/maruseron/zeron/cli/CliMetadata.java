@@ -233,7 +233,7 @@ final class CliMetadata {
                     "Execute a REPL transcript instead of reading the terminal.",
                     "The transcript format uses '>' input lines, '...' continuation lines, '#' "
                             + "comments, and ignores other lines as expected output. Prompts and color are "
-                            + "suppressed, and expected output is not compared. See guide/03-the-repl.md."),
+                            + "suppressed, and expected output is not compared. See guide/49-the-repl-in-depth.md."),
             new Option(
                     "--root",
                     "",

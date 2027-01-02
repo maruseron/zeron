@@ -1,7 +1,7 @@
 # Values, types, and variables
-<- [Previous: Your first program](02-your-first-program.md) | [Guide index](README.md) | [Next: Expressions and control flow](05-expressions-and-control-flow.md) ->
+<- [Previous: The REPL](03-the-repl.md) | [Guide index](README.md) | [Next: Expressions and control flow](05-expressions-and-control-flow.md) ->
 
-In the [last chapter](02-your-first-program.md), you wrote this line:
+In the [first program chapter](02-your-first-program.md), you wrote this line:
 
 ```zeron
 println("Hello, world!");
@@ -124,4 +124,4 @@ caller to use. Functions and their result types are introduced in a later chapte
 If you're familiar with C-like languages, you might be wondering why use `Unit` instead of `void`.
 That is covered in [this chapter](35-why-unit.md).
 
-<- [Previous: Your first program](02-your-first-program.md) | [Guide index](README.md) | [Next: Expressions and control flow](05-expressions-and-control-flow.md) ->
+<- [Previous: The REPL](03-the-repl.md) | [Guide index](README.md) | [Next: Expressions and control flow](05-expressions-and-control-flow.md) ->
